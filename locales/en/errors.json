@@ -344,6 +344,8 @@
     "LIST_CURSOR_PARAM_FORBIDDEN": "Page parameters are not allowed while this list loads in blocks.",
     "LIST_CURSOR_SORT_UNSUPPORTED": "Choose another sort or use page-based listing for this view.",
     "LIST_CURSOR_STOCK_FILTER_REQUIRED": "Choose a stock status filter before using cursor pagination on vehicle stock.",
+    "LIST_PARAMS_UNSUPPORTED": "These filter or sort parameters are not supported while this list loads in blocks.",
+    "LIST_STATUS_INVALID": "The selected status filter is not valid.",
     "LOANER_NOT_PERMITTED": "Your role does not have permission to reserve a loaner vehicle.",
     "LOCALE_UNSUPPORTED": "This locale is not supported for workshop commands.",
     "MANUAL_EXPIRY_AMBIGUITY": "Mehrere manuelle Begutachtungen am selben Tag mit unterschiedlicher Plaketten-Gültigkeit.",
