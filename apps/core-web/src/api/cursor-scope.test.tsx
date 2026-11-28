@@ -493,4 +493,18 @@ describe('cursor scope (ADR-0038)', () => {
     expect(isScopeContextQuarantined()).toBe(false)
     expect(isScopeExplicitRefreshRequired()).toBe(false)
   })
+
+  // Regression guard (AUT-1089): an unsettled pending list query (e.g. paused/idle) must still report isLoading=true.
+  it('keeps isLoading=true when list query is pending but not yet fetching', async () => {
+    const { onlineManager } = await import('@tanstack/react-query')
+    onlineManager.setOnline(false)
+    try {
+      const { result } = renderHook(() => useCursorList<Row>(baseOptions()), { wrapper: wrapper() })
+
+      expect(result.current.tableProps.isLoading).toBe(true)
+      expect(result.current.rows).toEqual([])
+    } finally {
+      onlineManager.setOnline(true)
+    }
+  })
 })

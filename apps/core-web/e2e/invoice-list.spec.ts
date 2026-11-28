@@ -620,4 +620,68 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       contentType: 'image/png',
     });
   });
+
+  // AUT-1089: WHEN the invoice list is hard-reloaded and invoices exist THEN it does not flash "0 Treffer" / "Keine Ergebnisse.".
+  test('WHEN the invoice list is hard-reloaded and invoices exist THEN it does not flash 0 Treffer or Keine Ergebnisse', async ({ page }, testInfo) => {
+    let releaseList!: () => void;
+    const listGate = new Promise<void>((resolve) => {
+      releaseList = resolve;
+    });
+    const rows = invoiceRows.slice(0, 3);
+
+    await mockCursorList(page, { path: '/api/sales/invoices', rows, unpaged: 'array' });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices'), async (route) => {
+      await listGate;
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('pagination') !== 'cursor') {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(rows) });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(e2eCursorPageBody(rows)),
+      });
+    });
+
+    await page.goto('/sales/invoices');
+    await expect(page.getByRole('heading', { level: 1, name: DE_SALES.invoices.list.title })).toBeVisible();
+    await expect(page.getByText('0 Treffer')).toHaveCount(0);
+    await expect(page.getByText(DE_COMMON.dataTable.noResults)).toHaveCount(0);
+
+    releaseList();
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    await expect(page.getByTestId('data-table-count')).toHaveText('3 Treffer');
+    await testInfo.attach('invoice-list-hard-reload-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    await testInfo.attach('invoice-list-hard-reload-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  // AUT-1089: WHEN the API returns 200 with 0 rows THEN the empty state is shown.
+  test('WHEN the invoice list API returns 200 with 0 rows THEN 0 Treffer and Keine Ergebnisse are shown', async ({ page }, testInfo) => {
+    await mockCursorList(page, { path: '/api/sales/invoices', rows: [], unpaged: 'array' });
+    await openList(page, '');
+
+    await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer');
+    await expect(page.getByText(DE_COMMON.dataTable.noResults)).toBeVisible();
+    await testInfo.attach('invoice-list-empty-200-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(page.getByText(DE_COMMON.dataTable.noResults)).toBeVisible();
+    await testInfo.attach('invoice-list-empty-200-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });

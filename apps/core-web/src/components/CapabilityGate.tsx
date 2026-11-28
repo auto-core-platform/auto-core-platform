@@ -12,12 +12,16 @@ import {
 export function CapabilityGate({
   capability,
   fallback = null,
+  loadingFallback = null,
   children,
 }: {
   capability: keyof EffectiveCapabilities
   fallback?: ReactNode
+  loadingFallback?: ReactNode
   children: ReactNode
 }) {
-  const capabilities = selectEffectiveCapabilities(useAuthSession().data)
+  const sessionQuery = useAuthSession()
+  if (sessionQuery.isPending) return <>{loadingFallback}</>
+  const capabilities = selectEffectiveCapabilities(sessionQuery.data)
   return capabilities?.[capability] === true ? <>{children}</> : <>{fallback}</>
 }

@@ -44,4 +44,20 @@ describe('CapabilityGate (AUT-686)', () => {
     expect(screen.queryByText('NoVA content')).not.toBeInTheDocument()
     expect(screen.getByText('Not available')).toBeInTheDocument()
   })
+
+  // Regression guard (AUT-1089): route gates with a 404 fallback must show loadingFallback until the session settles.
+  it('renders loadingFallback instead of fallback while the session is pending', () => {
+    mocks.session = { data: undefined, isPending: true } as { data?: Partial<AuthSession>; isPending?: boolean }
+
+    render(
+      <CapabilityGate capability="pickerl57a" fallback={<p>Seite nicht gefunden</p>} loadingFallback={<p>Loading session</p>}>
+        <p>Pickerl content</p>
+      </CapabilityGate>,
+    )
+
+    expect(screen.getByText('Loading session')).toBeInTheDocument()
+    expect(screen.queryByText('Seite nicht gefunden')).not.toBeInTheDocument()
+    expect(screen.queryByText('Pickerl content')).not.toBeInTheDocument()
+  })
 })
+

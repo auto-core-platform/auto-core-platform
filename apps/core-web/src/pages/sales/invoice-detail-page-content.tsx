@@ -35,7 +35,7 @@ const SETTLEMENT_STATUSES = new Set(['ISSUED', 'PAID'])
 
 const formatDate = (value: string) => formatDateShort(value)
 
-type InvoiceQuery = Pick<ReturnType<typeof useInvoice>, 'data' | 'isLoading' | 'isError' | 'error'>
+type InvoiceQuery = Pick<ReturnType<typeof useInvoice>, 'data' | 'isLoading' | 'isPending' | 'isError' | 'error'>
 
 /** Message shown instead of the invoice when it failed to load or does not exist. */
 function invoicePlaceholder(t: TFunction<'sales'>, query: InvoiceQuery): string | null {
@@ -44,6 +44,7 @@ function invoicePlaceholder(t: TFunction<'sales'>, query: InvoiceQuery): string 
       ? t('invoices.detail.notFound')
       : translateSalesApiError(t, query.error, 'errors.loadFailed')
   }
+  if (query.isPending || query.isLoading) return null
   return query.data ? null : t('invoices.detail.notFound')
 }
 
@@ -187,7 +188,7 @@ export default function InvoiceDetailPage() {
   const creditNotes = useInvoiceCreditNotes(id)
   const pdf = useInvoicePdfDownload(invoice)
 
-  if (invoiceQuery.isLoading) return <DetailSkeleton label={t('invoices.detail.loading')} />
+  if (invoiceQuery.isPending || invoiceQuery.isLoading) return <DetailSkeleton label={t('invoices.detail.loading')} />
   const placeholder = invoicePlaceholder(t, invoiceQuery)
   if (placeholder !== null || !invoice) {
     return (

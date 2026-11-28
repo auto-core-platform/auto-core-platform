@@ -46,12 +46,13 @@ type DataTableSurfaceBodyProps<TData extends object> = {
 
 type DataTableBannersProps = Pick<
   DataTableSurfaceBodyProps<object>,
-  'presentation' | 'isError' | 'resolvedFetchErrorMessage' | 'onRetry' | 'infiniteView' | 'onScopeRefresh'
+  'presentation' | 'isLoading' | 'isError' | 'resolvedFetchErrorMessage' | 'onRetry' | 'infiniteView' | 'onScopeRefresh'
 >
 
 /** Status lines above the rows: stale preview, "Liste aktualisieren" and a failed fetch with retry. */
 function DataTableBanners({
   presentation,
+  isLoading,
   isError,
   resolvedFetchErrorMessage,
   onRetry,
@@ -64,7 +65,7 @@ function DataTableBanners({
       <DataTableStaleStatus visible={presentation.isStalePreview} />
       <DataTableInfiniteRefresh view={infiniteView} />
       {!infiniteView && onScopeRefresh ? <ScopeRefreshNotice onRefresh={onScopeRefresh} /> : null}
-      <DataTableInfiniteCount view={infiniteView} />
+      <DataTableInfiniteCount view={infiniteView} isLoading={isLoading} />
       {showFetchError && resolvedFetchErrorMessage ? (
         <DataTableFetchError message={resolvedFetchErrorMessage} onRetry={onRetry} />
       ) : null}

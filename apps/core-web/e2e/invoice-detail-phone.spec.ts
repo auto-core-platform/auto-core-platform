@@ -246,3 +246,78 @@ test.describe('Invoice detail settlement button typography (AUT-1032)', () => {
     }
   })
 })
+
+test.describe('Invoice detail hard reload and 404 (AUT-1089)', () => {
+  test('WHEN invoice detail is hard-reloaded for an existing invoice THEN it never flashes notFound before settling', async ({
+    page,
+  }, testInfo) => {
+    let releaseInvoice!: () => void
+    const invoiceGate = new Promise<void>((resolve) => {
+      releaseInvoice = resolve
+    })
+
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), async (route) => {
+      await invoiceGate
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(issuedInvoice) })
+    })
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+      invoiceId: INVOICE_ID,
+      invoiceStatus: 'ISSUED',
+      rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+      payment: null,
+    })
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+      originalInvoiceId: INVOICE_ID,
+      coverageStatus: 'NONE',
+      creditedGross: '0.00',
+      remainingGross: '120.00',
+      creditNotes: [],
+    })
+
+    await page.goto(`/sales/invoices/${INVOICE_ID}`)
+    await expect(page.getByText(deSales.invoices.detail.notFound)).toHaveCount(0)
+
+    releaseInvoice()
+    await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0008' })).toBeVisible()
+    await testInfo.attach('invoice-detail-hard-reload-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0008' })).toBeVisible()
+    await testInfo.attach('invoice-detail-hard-reload-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN invoice detail is opened for an unknown id and API returns 404 THEN notFound is shown', async ({
+    page,
+  }, testInfo) => {
+    const missingId = 'inv-missing-404'
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${missingId}`), (route) =>
+      route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'Not found' }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${missingId}/settlement`), (route) =>
+      route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'Not found' }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${missingId}/credit-notes`), (route) =>
+      route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ message: 'Not found' }) }),
+    )
+
+    await page.goto(`/sales/invoices/${missingId}`)
+    await expect(page.getByText(deSales.invoices.detail.notFound)).toBeVisible()
+    await testInfo.attach('invoice-detail-not-found-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(page.getByText(deSales.invoices.detail.notFound)).toBeVisible()
+    await testInfo.attach('invoice-detail-not-found-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
