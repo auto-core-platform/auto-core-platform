@@ -234,7 +234,7 @@ Accountant release evidence must identify the reviewer/date, official schema rev
 
 ## Valued Stock Corrections (Bestandsveränderung, AUT-1049)
 
-- **Candidate selection**: `InventoryTransaction` rows of type `ADJUSTMENT` with a non-null `cost_basis` (unit value) within the legal entity (via `location.site.legal_entity_id`) and period (`createdAt`), excluding transactions already recorded in a completed export's `document_manifest` (`kind: 'STOCK_ADJUSTMENT'`). Unvalued historic adjustments (`cost_basis = null`) are omitted and never exported as zero.
+- **Candidate selection**: `InventoryTransaction` rows of type `ADJUSTMENT` with a non-null `cost_basis` (unit value) within the legal entity (via `location.site.legal_entity_id`) and period (`createdAt`), including adjustments already recorded in a completed export's `document_manifest`. An acknowledged overlapping run re-exports the full period (see “Replay, duplicates and empty periods”); ACP does not mark documents already booked. Unvalued historic adjustments (`cost_basis = null`) are omitted and never exported as zero.
 - **Amount & polarity**: Exported amount is the signed extended value (`quantity × cost_basis`) rounded to 2 decimals (`ROUND_HALF_UP`), emitted as unsigned `gross` with polarity `S` (plus correction) or `H` (minus correction).
 - **Tax & account mapping**: No fixed tax code (`BU-Schlüssel` stays empty). `serializerParams.stockAdjustmentAccount` is unmapped by default so the workshop sets the Bestandsveränderung account with its Steuerberater; exports still succeed when unmapped.
 - **Reversals**: Both the original adjustment and its Gegenbuchung are exported with reversal pointers in `Buchungstext` (`rev:<id>` / `revBy:<id>`).

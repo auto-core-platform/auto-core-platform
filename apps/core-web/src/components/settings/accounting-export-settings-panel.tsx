@@ -25,7 +25,7 @@ import {
   usePreviewAccountingExport,
 } from '@/api/useAccountingExports'
 import type { components } from '@/api/generated/openapi'
-import { useLegalEntities } from '@/api/site-admin'
+import { useAccountingProfile, useLegalEntities } from '@/api/site-admin'
 import { useTenantMembers } from '@/api/tenant-members'
 import { SettingsSectionHeading, SettingsSubsectionIntro } from '@/components/settings/SettingsSectionHeading'
 import {
@@ -114,6 +114,29 @@ function getBlockerSettingsLabel(tab: string, t: TFunction<'settings'>): string 
   }
 }
 
+function exportSystemLabel(
+  profile: { profile_code?: string | null } | undefined,
+  t: TFunction<'settings'>,
+): string {
+  return exportTargetLabel(profile?.profile_code, t)
+}
+
+function exportTargetLabel(
+  profileCode: string | null | undefined,
+  t: TFunction<'settings'>,
+): string {
+  switch (profileCode) {
+    case 'ACP-RZL-AT-EUR-1':
+      return t('accountingExport.overlap.systems.rzl')
+    case 'ACP-BMD-AT-EUR-1':
+      return t('accountingExport.overlap.systems.bmd')
+    case 'ACP-DATEV-DE-EUR-1':
+      return t('accountingExport.overlap.systems.datev')
+    default:
+      return t('accountingExport.overlap.systems.unknown')
+  }
+}
+
 function formatTenantMemberDisplayName(member: {
   firstName?: string | null
   lastName?: string | null
@@ -139,6 +162,8 @@ export function AccountingExportSettingsPanel({
   })
 
   const [legalEntityId, setLegalEntityId] = React.useState('')
+  const { data: accountingProfile } = useAccountingProfile(legalEntityId)
+  const exportSystem = exportSystemLabel(accountingProfile, t)
   const [dateFrom, setDateFrom] = React.useState('')
   const [dateTo, setDateTo] = React.useState('')
   const [preview, setPreview] = React.useState<AccountingExportPreviewResponseDto | null>(
@@ -281,7 +306,9 @@ export function AccountingExportSettingsPanel({
       setAcknowledgeOverlap(false)
       if (result.overlaps.length > 0) {
         toast.message(t('accountingExport.toast.overlapDetected'), {
-          description: t('accountingExport.toast.overlapDetectedDescription'),
+          description: t('accountingExport.toast.overlapDetectedDescription', {
+            system: exportSystem,
+          }),
         })
       }
     } catch (error: unknown) {
@@ -688,7 +715,7 @@ export function AccountingExportSettingsPanel({
                 ))}
               </ul>
               <p className="mt-2">
-                {t('accountingExport.overlap.warning')}
+                {t('accountingExport.overlap.warning', { system: exportSystem })}
               </p>
               <div className="mt-3 flex items-start gap-2">
                 <Checkbox
@@ -808,7 +835,7 @@ export function AccountingExportSettingsPanel({
           <AlertDialogHeader>
             <AlertDialogTitle>{t('accountingExport.overlap.dialogTitle')}</AlertDialogTitle>
             <AlertDialogDescription>
-              {t('accountingExport.overlap.dialogDescription')}
+              {t('accountingExport.overlap.dialogDescription', { system: exportSystem })}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

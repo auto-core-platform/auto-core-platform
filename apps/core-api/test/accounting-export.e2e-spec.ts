@@ -1,3 +1,4 @@
+import { StockAdjustmentReason } from '@prisma/client';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
@@ -282,6 +283,31 @@ describe('Accounting export (e2e)', () => {
 
   function openFinancePeriod() {
     return openAccountingExportFinancePeriod(tenantPrisma, tenantA.tenantId);
+  }
+
+  async function bookValuedAdjustment(input: {
+    quantity: string;
+    costBasis: string;
+    createdAt: string;
+    reason?: StockAdjustmentReason;
+  }) {
+    const location = await tenantPrisma.storageLocation.findFirstOrThrow({
+      where: { site_id: deSiteId },
+      select: { id: true },
+    });
+    return tenantPrisma.inventoryTransaction.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: deSiteId,
+        item_id: catalogItemId,
+        location_id: location.id,
+        quantity: input.quantity,
+        type: 'ADJUSTMENT',
+        cost_basis: input.costBasis,
+        reason: input.reason ?? StockAdjustmentReason.INVENTORY_COUNT,
+        createdAt: new Date(input.createdAt),
+      },
+    });
   }
 
   async function createDraftCredit(invoiceId: string, creditDate: string) {
@@ -789,7 +815,7 @@ describe('Accounting export (e2e)', () => {
     }).expect(409);
   });
 
-  it('AUT-1049: exports valued stock corrections (plus, minus, reversal, 2-decimal Wert, unmapped account), omits unvalued & already-exported, keeps invoices intact', async () => {
+  it('AUT-1102 scenario 3: acknowledged overlap re-exports the same invoice rows and already-exported Bestandsveränderung rows', async () => {
     await openFinancePeriod();
     const location = await tenantPrisma.storageLocation.findFirstOrThrow({
       where: { site_id: deSiteId },
@@ -893,13 +919,11 @@ describe('Accounting export (e2e)', () => {
     // Unvalued adjustment must never appear
     expect(csv1).not.toContain(unvaluedTx.id.slice(0, 8));
 
-    // Scenario 4 / Anti-criterion 2: second export of same period must not duplicate adjustments
     const preview2 = await previewExport({
       legalEntityId: deEntityId,
       dateFrom: '2027-02-01',
       dateTo: '2027-02-28',
     }).expect(200);
-    expect(preview2.body.documentCount).toBe(1); // Only the invoice remains
 
     const gen2 = await generateExport({
       legalEntityId: deEntityId,
@@ -907,18 +931,202 @@ describe('Accounting export (e2e)', () => {
       dateTo: '2027-02-28',
       previewHash: preview2.body.previewHash,
       profileVersion: preview2.body.profileVersion,
-      idempotencyKey: `aut1049-2-${randomUUID()}`,
+      idempotencyKey: `aut1102-2-${randomUUID()}`,
       acknowledgeOverlap: true,
     }).expect(201);
+    expect(gen2.body.id).not.toBe(gen1.body.id);
 
     const dl2 = await downloadExport(gen2.body.id);
     const csv2 = decodeDatevCsv(dl2.body as Buffer);
-    expect(csv2).not.toContain(plusTx.id.slice(0, 8));
-    expect(csv2).not.toContain(minusTx.id.slice(0, 8));
-
-    // Anti-criterion 3: invoice line (including BU-Schlüssel) is unchanged by adjustments
     const lines2 = csv2.trimEnd().split('\r\n').slice(2);
-    expect(lines2).toHaveLength(1);
-    expect(invoiceLine1).toBe(lines2[0]);
+    expect(lines2).toHaveLength(3);
+
+    const plusLine2 = lines2.find((line) => line.includes(plusTx.id.slice(0, 8)));
+    expect(plusLine2).toBe(plusLine);
+    expect(plusLine2!.split(';')[8]).toBe('');
+
+    const minusLine2 = lines2.find((line) =>
+      line.includes(minusTx.id.slice(0, 8)),
+    );
+    expect(minusLine2).toBe(minusLine);
+    expect(minusLine2!.split(';')[8]).toBe('');
+
+    const invoiceLine2 = lines2.find(
+      (line) =>
+        !line.includes(plusTx.id.slice(0, 8)) &&
+        !line.includes(minusTx.id.slice(0, 8)),
+    );
+    expect(invoiceLine2).toBe(invoiceLine1);
+    expect(csv2).not.toContain(unvaluedTx.id.slice(0, 8));
+  });
+
+  it('AUT-1102 scenario 1: overlapping preview counts include already-exported adjustments and lists the prior run', async () => {
+    await openFinancePeriod();
+    await finalizeSalesInvoice(1, 100, '2027-05-10');
+    await bookValuedAdjustment({
+      quantity: '2.000',
+      costBasis: '1.2345',
+      createdAt: '2027-05-12T10:00:00.000Z',
+    });
+    await closeFinancePeriod(prisma, tenantA.tenantId, '2027-05-31');
+
+    const preview1 = await previewExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2027-05-01',
+      dateTo: '2027-05-31',
+    }).expect(200);
+    expect(preview1.body.documentCount).toBe(2);
+    expect(preview1.body.rowCount).toBe(2);
+
+    const generated = await generateExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2027-05-01',
+      dateTo: '2027-05-31',
+      previewHash: preview1.body.previewHash,
+      profileVersion: preview1.body.profileVersion,
+      idempotencyKey: `aut1102-s1-${randomUUID()}`,
+      acknowledgeOverlap: true,
+    }).expect(201);
+
+    const preview2 = await previewExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2027-05-01',
+      dateTo: '2027-05-31',
+    }).expect(200);
+
+    expect(preview2.body.documentCount).toBe(preview1.body.documentCount);
+    expect(preview2.body.rowCount).toBe(preview1.body.rowCount);
+    expect(preview2.body.totals).toEqual(preview1.body.totals);
+    expect(preview2.body.overlaps).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: generated.body.id }),
+      ]),
+    );
+  });
+
+  it('AUT-1102 scenario 2: generate without acknowledgeOverlap returns 422 and writes no run', async () => {
+    await openFinancePeriod();
+    await finalizeSalesInvoice(1, 80, '2027-06-10');
+    await bookValuedAdjustment({
+      quantity: '1.000',
+      costBasis: '5.0000',
+      createdAt: '2027-06-11T10:00:00.000Z',
+    });
+    await closeFinancePeriod(prisma, tenantA.tenantId, '2027-06-30');
+
+    const preview = await previewExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2027-06-01',
+      dateTo: '2027-06-30',
+    }).expect(200);
+
+    await generateExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2027-06-01',
+      dateTo: '2027-06-30',
+      previewHash: preview.body.previewHash,
+      profileVersion: preview.body.profileVersion,
+      idempotencyKey: `aut1102-s2-${randomUUID()}`,
+      acknowledgeOverlap: true,
+    }).expect(201);
+
+    const overlapPreview = await previewExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2027-06-01',
+      dateTo: '2027-06-30',
+    }).expect(200);
+    const runsBefore = await tenantPrisma.accountingExport.count({
+      where: { tenant_id: tenantA.tenantId, legal_entity_id: deEntityId },
+    });
+
+    const rejected = await generateExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2027-06-01',
+      dateTo: '2027-06-30',
+      previewHash: overlapPreview.body.previewHash,
+      profileVersion: overlapPreview.body.profileVersion,
+      idempotencyKey: `aut1102-s2-deny-${randomUUID()}`,
+      acknowledgeOverlap: false,
+    }).expect(422);
+
+    expect(rejected.body.code).toBe('EXPORT_OVERLAP_NOT_ACKNOWLEDGED');
+    expect(
+      await tenantPrisma.accountingExport.count({
+        where: { tenant_id: tenantA.tenantId, legal_entity_id: deEntityId },
+      }),
+    ).toBe(runsBefore);
+  });
+
+  it('AUT-1102 scenario 4: acknowledged re-export includes old invoices, old BV rows and a later adjustment', async () => {
+    await openFinancePeriod();
+    await finalizeSalesInvoice(1, 40, '2027-08-10');
+    const original = await bookValuedAdjustment({
+      quantity: '2.000',
+      costBasis: '1.2345',
+      createdAt: '2027-08-12T10:00:00.000Z',
+    });
+    await closeFinancePeriod(prisma, tenantA.tenantId, '2027-08-31');
+
+    const preview1 = await previewExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2027-08-01',
+      dateTo: '2027-08-31',
+    }).expect(200);
+    const gen1 = await generateExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2027-08-01',
+      dateTo: '2027-08-31',
+      previewHash: preview1.body.previewHash,
+      profileVersion: preview1.body.profileVersion,
+      idempotencyKey: `aut1102-s4-a-${randomUUID()}`,
+      acknowledgeOverlap: true,
+    }).expect(201);
+    const firstCsv = decodeDatevCsv((await downloadExport(gen1.body.id)).body as Buffer);
+    const firstInvoiceLine = firstCsv
+      .trimEnd()
+      .split('\r\n')
+      .slice(2)
+      .find((line) => !line.includes(original.id.slice(0, 8)));
+
+    const added = await bookValuedAdjustment({
+      quantity: '4.000',
+      costBasis: '2.5000',
+      createdAt: '2027-08-20T10:00:00.000Z',
+      reason: 'BREAKAGE',
+    });
+
+    const preview2 = await previewExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2027-08-01',
+      dateTo: '2027-08-31',
+    }).expect(200);
+    expect(preview2.body.documentCount).toBe(3);
+
+    const gen2 = await generateExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2027-08-01',
+      dateTo: '2027-08-31',
+      previewHash: preview2.body.previewHash,
+      profileVersion: preview2.body.profileVersion,
+      idempotencyKey: `aut1102-s4-b-${randomUUID()}`,
+      acknowledgeOverlap: true,
+    }).expect(201);
+    expect(gen2.body.id).not.toBe(gen1.body.id);
+
+    const csv2 = decodeDatevCsv((await downloadExport(gen2.body.id)).body as Buffer);
+    const lines2 = csv2.trimEnd().split('\r\n').slice(2);
+    expect(lines2).toHaveLength(3);
+    expect(csv2).toContain(original.id.slice(0, 8));
+    expect(csv2).toContain(added.id.slice(0, 8));
+    const addedLine = lines2.find((line) => line.includes(added.id.slice(0, 8)));
+    expect(addedLine!.split(';')[0]).toBe('10,00');
+    expect(addedLine!.split(';')[8]).toBe('');
+    expect(
+      lines2.find(
+        (line) =>
+          !line.includes(original.id.slice(0, 8)) &&
+          !line.includes(added.id.slice(0, 8)),
+      ),
+    ).toBe(firstInvoiceLine);
   });
 });

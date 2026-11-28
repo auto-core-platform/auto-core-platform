@@ -1000,10 +1000,16 @@
     "overlap": {
       "title": "Overlapping export runs",
       "item": "{{from}} → {{to}} · {{documents}} docs · {{createdAt}}",
-      "warning": "Importing overlapping files into DATEV can duplicate bookings. Auto Core Platform does not know whether DATEV already imported a prior file.",
+      "warning": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}. Import status is unknown.",
+      "systems": {
+        "datev": "DATEV",
+        "rzl": "RZL",
+        "bmd": "BMD",
+        "unknown": "RZL, DATEV, or BMD"
+      },
       "acknowledge": "I understand duplicate import risk and still want to generate a new run.",
       "dialogTitle": "Confirm overlapping export",
-      "dialogDescription": "This period overlaps prior export runs. Importing both files into DATEV can duplicate bookings. Auto Core Platform cannot detect whether DATEV already imported an earlier file."
+      "dialogDescription": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}. Import status is unknown."
     },
     "history": {
       "title": "Export run history",
@@ -1039,7 +1045,7 @@
       "downloadFailed": "Download failed",
       "selectPeriod": "Select a legal entity and closed period dates first.",
       "overlapDetected": "Overlapping export runs detected",
-      "overlapDetectedDescription": "Importing overlapping DATEV files can duplicate bookings. Acknowledge before generating a new run.",
+      "overlapDetectedDescription": "Full period re-export, including stock corrections. Importing both files can duplicate bookings in {{system}}.",
       "previewForbidden": "You do not have access to export this legal entity for the selected period.",
       "previewFailed": "Preview failed",
       "previewFirst": "Run preview before generating an export.",

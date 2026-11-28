@@ -520,26 +520,6 @@ function withDocumentRounding(
   };
 }
 
-function collectExportedAdjustmentIds(
-  exports: { document_manifest: unknown }[],
-): Set<string> {
-  const ids = new Set<string>();
-  for (const row of exports) {
-    if (!Array.isArray(row.document_manifest)) continue;
-    for (const entry of row.document_manifest) {
-      if (
-        entry &&
-        typeof entry === 'object' &&
-        (entry as { kind?: unknown }).kind === 'STOCK_ADJUSTMENT' &&
-        typeof (entry as { id?: unknown }).id === 'string'
-      ) {
-        ids.add((entry as { id: string }).id);
-      }
-    }
-  }
-  return ids;
-}
-
 export async function loadAccountingExportCandidates(
   prisma: PrismaService,
   tenantId: string,
@@ -550,61 +530,51 @@ export async function loadAccountingExportCandidates(
   authorizedSiteIds?: Set<string>,
 ): Promise<AccountingExportCandidate[]> {
   const dateFilter = buildExportDocumentDateFilter(dateFrom, dateTo);
-  const [invoices, creditNotes, stockAdjustments, completedExports] =
-    await Promise.all([
-      prisma.invoice.findMany({
-        where: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntityId,
-          date: dateFilter,
-          status: {
-            in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
+  const [invoices, creditNotes, stockAdjustments] = await Promise.all([
+    prisma.invoice.findMany({
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        date: dateFilter,
+        status: {
+          in: [...ELIGIBLE_INVOICE_STATUSES, InvoiceStatus.CANCELLED],
+        },
+      },
+      include: { items: { orderBy: { createdAt: 'asc' } } },
+      orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.creditNote.findMany({
+      where: {
+        tenant_id: tenantId,
+        legal_entity_id: legalEntityId,
+        status: 'FINALIZED',
+        date: dateFilter,
+      },
+      include: { items: true },
+      orderBy: [{ date: 'asc' }, { credit_number: 'asc' }, { id: 'asc' }],
+    }),
+    prisma.inventoryTransaction.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: authorizedSiteIds
+          ? { in: [...authorizedSiteIds] }
+          : { not: '' },
+        type: TransactionType.ADJUSTMENT,
+        cost_basis: { not: null },
+        createdAt: dateFilter,
+        location: {
+          site: {
+            legal_entity_id: legalEntityId,
           },
         },
-        include: { items: { orderBy: { createdAt: 'asc' } } },
-        orderBy: [{ date: 'asc' }, { invoice_number: 'asc' }, { id: 'asc' }],
-      }),
-      prisma.creditNote.findMany({
-        where: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntityId,
-          status: 'FINALIZED',
-          date: dateFilter,
-        },
-        include: { items: true },
-        orderBy: [{ date: 'asc' }, { credit_number: 'asc' }, { id: 'asc' }],
-      }),
-      prisma.inventoryTransaction.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: authorizedSiteIds
-            ? { in: [...authorizedSiteIds] }
-            : { not: '' },
-          type: TransactionType.ADJUSTMENT,
-          cost_basis: { not: null },
-          createdAt: dateFilter,
-          location: {
-            site: {
-              legal_entity_id: legalEntityId,
-            },
-          },
-        },
-        include: {
-          item: { select: { sku: true, name: true } },
-          reversed_by: { select: { id: true } },
-        },
-        orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }, { id: 'asc' }],
-      }),
-      prisma.accountingExport.findMany({
-        where: {
-          tenant_id: tenantId,
-          legal_entity_id: legalEntityId,
-        },
-        select: { document_manifest: true },
-      }),
-    ]);
-
-  const exportedAdjustmentIds = collectExportedAdjustmentIds(completedExports);
+      },
+      include: {
+        item: { select: { sku: true, name: true } },
+        reversed_by: { select: { id: true } },
+      },
+      orderBy: [{ createdAt: 'asc' }, { seq: 'asc' }, { id: 'asc' }],
+    }),
+  ]);
 
   const invoiceCandidates = invoices.map((invoice) => {
     const blockers = collectBlockersForInvoice(invoice, rules);
@@ -648,8 +618,10 @@ export async function loadAccountingExportCandidates(
     );
   });
 
+  // Acknowledged overlap re-exports the full period. Do not drop adjustments
+  // already listed in a completed manifest (AUT-1102).
   const stockAdjustmentCandidates = stockAdjustments
-    .filter((tx) => tx.cost_basis !== null && !exportedAdjustmentIds.has(tx.id))
+    .filter((tx) => tx.cost_basis !== null)
     .map((tx) => {
       const documentDate = tx.createdAt.toISOString().slice(0, 10);
       const costBasis = tx.cost_basis!;
