@@ -17,13 +17,14 @@ import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { formatCurrency } from '@/lib/format'
 import { GuardedPriceStateBadge } from './GuardedPriceStateBadge'
+import { groupPriceOperations, type PriceOperationGroup } from './group-price-operations'
 
 type OperationActionsProps = {
   operation: InventoryPriceOperationDto
   status: GuardedPriceItemStatus
   isFencing: boolean
   onFence: (op: InventoryPriceOperationDto) => void
-  onMarkSeen: (key: string) => void
+  onMarkSeen: () => void
   onNewPreview?: (item: Pick<InventoryItem, 'id' | 'sku' | 'name'>) => void
 }
 
@@ -73,7 +74,7 @@ function PriceOperationActions({
               size="icon"
               className="min-h-11 min-w-11 md:min-h-8 md:min-w-8"
               aria-label={markSeenLabel}
-              onClick={() => onMarkSeen(operation.key)}
+              onClick={onMarkSeen}
             >
               <Check className="h-4 w-4" aria-hidden="true" />
             </Button>
@@ -85,23 +86,23 @@ function PriceOperationActions({
   )
 }
 
-type OperationRowProps = {
+type HistoryRowProps = {
   operation: InventoryPriceOperationDto
   statusOverride?: GuardedPriceItemStatus
   isFencing: boolean
   onFence: (op: InventoryPriceOperationDto) => void
-  onMarkSeen: (key: string) => void
+  onMarkSeenKeys: (keys: string[]) => void
   onNewPreview?: (item: Pick<InventoryItem, 'id' | 'sku' | 'name'>) => void
 }
 
-function PriceOperationRow({
+function PriceOperationHistoryRow({
   operation,
   statusOverride,
   isFencing,
   onFence,
-  onMarkSeen,
+  onMarkSeenKeys,
   onNewPreview,
-}: OperationRowProps) {
+}: HistoryRowProps) {
   const { t } = useTranslation('inventory')
   const status = statusOverride ?? mapOperationDtoToStatus(operation)
   const transition = t('bulk.adjustPrice.discovery.priceTransition', {
@@ -110,27 +111,104 @@ function PriceOperationRow({
   })
 
   return (
-    <li className="flex flex-col gap-2 rounded-md border border-border bg-background p-3 sm:flex-row sm:items-center sm:justify-between">
-      <div className="min-w-0 space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className="max-w-[14ch] truncate font-medium text-foreground sm:max-w-[18ch]"
-            title={operation.sku}
-          >
-            {operation.sku}
-          </span>
-          <GuardedPriceStateBadge status={status} />
-        </div>
-        <p className="text-xs text-muted-foreground tabular-nums">{transition}</p>
+    <li className="flex flex-col gap-2 rounded-md border border-border bg-muted/40 px-2.5 py-2 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <GuardedPriceStateBadge status={status} />
+        <span className="text-xs text-muted-foreground tabular-nums">{transition}</span>
       </div>
       <PriceOperationActions
         operation={operation}
         status={status}
         isFencing={isFencing}
         onFence={onFence}
-        onMarkSeen={onMarkSeen}
+        onMarkSeen={() => onMarkSeenKeys([operation.key])}
         onNewPreview={onNewPreview}
       />
+    </li>
+  )
+}
+
+type OperationGroupRowProps = {
+  group: PriceOperationGroup
+  statusOverrides: Record<string, GuardedPriceItemStatus>
+  fencingKey: string | null
+  historyExpanded: boolean
+  onToggleHistory: () => void
+  onFence: (op: InventoryPriceOperationDto) => void
+  onMarkSeenKeys: (keys: string[]) => void
+  onNewPreview?: (item: Pick<InventoryItem, 'id' | 'sku' | 'name'>) => void
+}
+
+function PriceOperationGroupRow({
+  group,
+  statusOverrides,
+  fencingKey,
+  historyExpanded,
+  onToggleHistory,
+  onFence,
+  onMarkSeenKeys,
+  onNewPreview,
+}: OperationGroupRowProps) {
+  const { t } = useTranslation('inventory')
+  const { primary, history, finalKeys } = group
+  const status = statusOverrides[primary.key] ?? mapOperationDtoToStatus(primary)
+  const transition = t('bulk.adjustPrice.discovery.priceTransition', {
+    basis: formatCurrency(Number(primary.basis_retail_price)),
+    target: formatCurrency(Number(primary.retail_price)),
+  })
+
+  return (
+    <li className="rounded-md border border-border bg-background p-3">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0 space-y-1">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className="max-w-[14ch] truncate font-medium text-foreground sm:max-w-[18ch]"
+              title={primary.sku}
+            >
+              {primary.sku}
+            </span>
+            <GuardedPriceStateBadge status={status} />
+            {history.length > 0 ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="min-h-11 px-2 text-xs text-muted-foreground md:min-h-7"
+                aria-expanded={historyExpanded}
+                onClick={onToggleHistory}
+              >
+                {historyExpanded ? <ChevronUp className="mr-1 h-3.5 w-3.5" aria-hidden="true" /> : <ChevronDown className="mr-1 h-3.5 w-3.5" aria-hidden="true" />}
+                {t('bulk.adjustPrice.discovery.earlierOperations', { count: history.length })}
+              </Button>
+            ) : null}
+          </div>
+          <p className="text-xs text-muted-foreground tabular-nums">{transition}</p>
+        </div>
+        <PriceOperationActions
+          operation={primary}
+          status={status}
+          isFencing={fencingKey === primary.key}
+          onFence={onFence}
+          onMarkSeen={() => onMarkSeenKeys(finalKeys)}
+          onNewPreview={onNewPreview}
+        />
+      </div>
+      {historyExpanded && history.length > 0 ? (
+        <ul className="mt-2 space-y-1.5 border-t border-border pt-2">
+          {history.map((op) => (
+            <PriceOperationHistoryRow
+              key={op.key}
+              operation={op}
+              statusOverride={statusOverrides[op.key]}
+              isFencing={fencingKey === op.key}
+              onFence={onFence}
+              onMarkSeenKeys={onMarkSeenKeys}
+              onNewPreview={onNewPreview}
+            />
+          ))}
+        </ul>
+      ) : null}
     </li>
   )
 }
@@ -176,6 +254,7 @@ export function InventoryPriceOperationsPanel({ enabled, onNewPreview }: PanelPr
   const fenceMutation = useFenceInventoryPriceOperation()
   const [seenKeys, setSeenKeys] = useState<Set<string>>(() => getSeenPriceOperationKeys())
   const [expanded, setExpanded] = useState(true)
+  const [expandedItems, setExpandedItems] = useState<Set<string>>(() => new Set())
   const [fencingKey, setFencingKey] = useState<string | null>(null)
   const [statusOverrides, setStatusOverrides] = useState<Record<string, GuardedPriceItemStatus>>({})
 
@@ -184,18 +263,32 @@ export function InventoryPriceOperationsPanel({ enabled, onNewPreview }: PanelPr
     return all.filter((op) => op.state === 'ACCEPTED' || !seenKeys.has(op.key))
   }, [discovery.data, seenKeys])
 
-  if (!enabled || visibleOperations.length === 0) return null
+  const groups = useMemo(
+    () => groupPriceOperations(visibleOperations, statusOverrides),
+    [visibleOperations, statusOverrides],
+  )
+
+  if (!enabled || groups.length === 0) return null
 
   const finalKeys = visibleOperations.filter((op) => op.state !== 'ACCEPTED').map((op) => op.key)
 
-  const handleMarkSeen = (key: string) => {
-    markPriceOperationsSeen([key])
-    setSeenKeys((prev) => new Set([...prev, key]))
+  const handleMarkSeenKeys = (keys: string[]) => {
+    if (keys.length === 0) return
+    markPriceOperationsSeen(keys)
+    setSeenKeys((prev) => new Set([...prev, ...keys]))
   }
 
   const handleMarkAllSeen = () => {
-    markPriceOperationsSeen(finalKeys)
-    setSeenKeys((prev) => new Set([...prev, ...finalKeys]))
+    handleMarkSeenKeys(finalKeys)
+  }
+
+  const handleToggleItemHistory = (itemId: string) => {
+    setExpandedItems((prev) => {
+      const next = new Set(prev)
+      if (next.has(itemId)) next.delete(itemId)
+      else next.add(itemId)
+      return next
+    })
   }
 
   const handleFence = async (op: InventoryPriceOperationDto) => {
@@ -220,7 +313,7 @@ export function InventoryPriceOperationsPanel({ enabled, onNewPreview }: PanelPr
   return (
     <section aria-label={t('bulk.adjustPrice.discovery.panelHeading')} className="mb-4 rounded-md border border-border bg-card p-3">
       <DiscoveryBannerHeader
-        count={visibleOperations.length}
+        count={groups.length}
         hasFinal={finalKeys.length > 0}
         expanded={expanded}
         onMarkAllSeen={handleMarkAllSeen}
@@ -229,14 +322,16 @@ export function InventoryPriceOperationsPanel({ enabled, onNewPreview }: PanelPr
       {expanded ? (
         <div className="mt-3 space-y-2 max-md:max-h-32 max-md:overflow-y-auto">
           <ul className="space-y-2">
-            {visibleOperations.map((op) => (
-              <PriceOperationRow
-                key={op.key}
-                operation={op}
-                statusOverride={statusOverrides[op.key]}
-                isFencing={fencingKey === op.key}
+            {groups.map((group) => (
+              <PriceOperationGroupRow
+                key={group.itemId}
+                group={group}
+                statusOverrides={statusOverrides}
+                fencingKey={fencingKey}
+                historyExpanded={expandedItems.has(group.itemId)}
+                onToggleHistory={() => handleToggleItemHistory(group.itemId)}
                 onFence={handleFence}
-                onMarkSeen={handleMarkSeen}
+                onMarkSeenKeys={handleMarkSeenKeys}
                 onNewPreview={onNewPreview}
               />
             ))}
@@ -258,3 +353,4 @@ export function InventoryPriceOperationsPanel({ enabled, onNewPreview }: PanelPr
     </section>
   )
 }
+

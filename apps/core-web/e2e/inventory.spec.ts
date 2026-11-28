@@ -661,6 +661,69 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
     await expect(panel.getByText(previous.sku)).toBeVisible();
   });
 
+  test('AUT-1092: WHEN seven operations exist for one SKU and two for another THEN panel groups by SKU, expands earlier history, and attaches 1280/375 screenshots', async ({
+    page,
+  }, testInfo) => {
+    const bulk = DE_INVENTORY.bulk.adjustPrice;
+    const skuA = 'TECDOC-BOSCH-TDQA1120R1FIL-001';
+    const skuB = 'TECDOC-ATE-TDQA2240R2PAD-002';
+    const ops: InventoryPriceOperationDto[] = [
+      ...Array.from({ length: 7 }, (_, i) => ({
+        ...priceOperation(skuA),
+        key: `op-a-${i}`,
+        itemId: 'item-a',
+        retail_price: `${107 - i}.00`,
+      })),
+      ...Array.from({ length: 2 }, (_, i) => ({
+        ...priceOperation(skuB),
+        key: `op-b-${i}`,
+        itemId: 'item-b',
+        retail_price: `${202 - i}.00`,
+      })),
+    ];
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), async (route) => {
+      await route.fulfill({ json: priceDiscoveryPage(ops) });
+    });
+
+    await openParts(page, [
+      createMockInventoryItem({ id: 'item-a', sku: skuA, name: 'Filter A', price: 107, revision: 4 }),
+      createMockInventoryItem({ id: 'item-b', sku: skuB, name: 'Pad B', price: 202, revision: 4 }),
+    ]);
+
+    const panel = page.getByRole('region', { name: bulk.discovery.panelHeading });
+    await expect(panel.getByText('2 Preisänderungen zu prüfen')).toBeVisible();
+    await expect(panel.getByText(skuA)).toHaveCount(1);
+    await expect(panel.getByText(skuB)).toHaveCount(1);
+    await testInfo.attach('aut-1092-price-panel-grouped-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await panel.getByRole('button', { name: /Frühere \(6\)/ }).click();
+    await expect(panel.getByText(/101,00/)).toBeVisible();
+    await testInfo.attach('aut-1092-price-panel-expanded-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await panel.getByRole('button', { name: /Frühere \(6\)/ }).click();
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(panel).toBeVisible();
+    await expectNoPageScroll(page);
+    await testInfo.attach('aut-1092-price-panel-grouped-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    const markSeenButtons = panel.getByRole('button', { name: bulk.discovery.markSeen });
+    await expect(markSeenButtons).toHaveCount(2);
+    await markSeenButtons.first().click();
+    await expect(panel.getByText(skuA)).toHaveCount(0);
+    await expect(panel.getByText(skuB)).toHaveCount(1);
+    await expect(panel.getByText('1 Preisänderung zu prüfen')).toBeVisible();
+  });
+
   test('AUT-1030: WHEN bulk guarded price changes apply with a conflict THEN applied rows show the new price without Liste aktualisieren and stay identical after refresh', async ({
     page,
   }) => {

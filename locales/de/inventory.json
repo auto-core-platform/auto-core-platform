@@ -150,7 +150,8 @@
         "markAllSeen": "Abgeschlossene ausblenden",
         "loadMore": "Weitere laden",
         "panelHeading": "Letzte Preisänderungen",
-        "priceTransition": "{{basis}} → {{target}}"
+        "priceTransition": "{{basis}} → {{target}}",
+        "earlierOperations": "Frühere ({{count}})"
       }
     }
   },
