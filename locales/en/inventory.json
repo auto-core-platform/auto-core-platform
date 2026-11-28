@@ -150,7 +150,8 @@
         "markAllSeen": "Dismiss completed",
         "loadMore": "Load more",
         "panelHeading": "Recent price changes",
-        "priceTransition": "{{basis}} → {{target}}"
+        "priceTransition": "{{basis}} → {{target}}",
+        "earlierOperations": "Earlier ({{count}})"
       }
     }
   },
