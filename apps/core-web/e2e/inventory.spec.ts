@@ -716,12 +716,96 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
       contentType: 'image/png',
     });
 
+    await page.setViewportSize({ width: 1280, height: 720 });
     const markSeenButtons = panel.getByRole('button', { name: bulk.discovery.markSeen });
     await expect(markSeenButtons).toHaveCount(2);
     await markSeenButtons.first().click();
     await expect(panel.getByText(skuA)).toHaveCount(0);
     await expect(panel.getByText(skuB)).toHaveCount(1);
     await expect(panel.getByText('1 Preisänderung zu prüfen')).toBeVisible();
+    await testInfo.attach('aut-1092-price-panel-dismissed-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-1092: WHEN an UNRESOLVED operation exists alongside a newer APPLIED operation on the same SKU THEN UNRESOLVED is primary, fenceable, and updates the grouped row', async ({
+    page,
+  }, testInfo) => {
+    const bulk = DE_INVENTORY.bulk.adjustPrice;
+    const skuA = 'TECDOC-BOSCH-TDQA1120R1FIL-001';
+    const olderAcceptedAt = new Date(Date.now() - 10 * 60_000).toISOString();
+    const recentAcceptedAt = new Date(Date.now() - 10_000).toISOString();
+    let fenced = false;
+
+    const appliedOp: InventoryPriceOperationDto = {
+      ...priceOperation(skuA),
+      key: 'op-applied',
+      itemId: 'item-a',
+      retail_price: '115.00',
+      basis_retail_price: '100.00',
+      acceptedAt: recentAcceptedAt,
+      finalAt: recentAcceptedAt,
+    };
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations/op-unresolved/fence'), async (route) => {
+      fenced = true;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...priceOperation(skuA),
+          key: 'op-unresolved',
+          itemId: 'item-a',
+          state: 'FENCED',
+          retail_price: '112.00',
+          basis_retail_price: '100.00',
+          acceptedAt: olderAcceptedAt,
+          finalAt: new Date().toISOString(),
+        }),
+      });
+    });
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), async (route) => {
+      const unresolvedOp: InventoryPriceOperationDto = {
+        ...priceOperation(skuA),
+        key: 'op-unresolved',
+        itemId: 'item-a',
+        state: fenced ? 'FENCED' : 'ACCEPTED',
+        retail_price: '112.00',
+        basis_retail_price: '100.00',
+        acceptedAt: olderAcceptedAt,
+        finalAt: fenced ? new Date().toISOString() : null,
+      };
+      await route.fulfill({ json: priceDiscoveryPage([appliedOp, unresolvedOp]) });
+    });
+
+    await openParts(page, [
+      createMockInventoryItem({ id: 'item-a', sku: skuA, name: 'Filter A', price: 115, revision: 4 }),
+    ]);
+
+    const panel = page.getByRole('region', { name: bulk.discovery.panelHeading });
+    await expect(panel.getByText('1 Preisänderung zu prüfen')).toBeVisible();
+    await expect(panel.getByText(skuA)).toHaveCount(1);
+    await expect(panel.getByText(bulk.states.unresolved)).toBeVisible();
+    const fenceBtn = panel.getByRole('button', { name: bulk.markNotApplied });
+    await expect(fenceBtn).toBeVisible();
+    await expect(panel.getByRole('button', { name: /Frühere \(1\)/ })).toBeVisible();
+    await testInfo.attach('aut-1092-price-panel-unresolved-primary-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await fenceBtn.click();
+    await expect.poll(() => fenced).toBe(true);
+    await expect(panel.getByText(bulk.states.unresolved)).toHaveCount(0);
+    await expect(panel.getByRole('button', { name: bulk.markNotApplied })).toHaveCount(0);
+    await expect(panel.getByText(bulk.states.applied)).toBeVisible();
+    await expect(panel.getByRole('button', { name: bulk.discovery.markSeen })).toBeVisible();
+    await testInfo.attach('aut-1092-price-panel-fenced-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test('AUT-1030: WHEN bulk guarded price changes apply with a conflict THEN applied rows show the new price without Liste aktualisieren and stay identical after refresh', async ({
