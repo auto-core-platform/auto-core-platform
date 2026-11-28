@@ -309,3 +309,65 @@ describe('InvoiceDetailPage credit notes read scope (AUT-911)', () => {
     },
   )
 })
+
+describe('InvoiceDetailPage loading vs 404 (AUT-1089)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mockIsLoading = false
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  // Regression guard: in React Query v5, an unsettled query waiting on auth/fetch has isPending=true and isLoading=false.
+  it('shows loading skeleton and never notFound while invoice query is pending with isLoading=false', async () => {
+    asMock(salesApi.useInvoice).mockReturnValue({
+      data: undefined,
+      isPending: true,
+      isLoading: false,
+      isError: false,
+      error: null,
+    })
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/sales/invoices/inv-1']}>
+          <Routes>
+            <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.queryByText(deSales.invoices.detail.notFound)).not.toBeInTheDocument()
+    expect(await screen.findByText(deSales.invoices.detail.loading)).toBeInTheDocument()
+    expect(screen.queryByText(deSales.invoices.detail.notFound)).not.toBeInTheDocument()
+  })
+
+  it('shows notFound when the invoice query settles with 404', () => {
+    const err404 = Object.assign(new Error('Not found'), { status: 404 })
+    asMock(salesApi.useInvoice).mockReturnValue({
+      data: undefined,
+      isPending: false,
+      isLoading: false,
+      isError: true,
+      error: err404,
+    })
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/sales/invoices/missing']}>
+          <Routes>
+            <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText(deSales.invoices.detail.notFound)).toBeInTheDocument()
+  })
+})
+

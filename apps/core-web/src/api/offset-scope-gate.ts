@@ -61,13 +61,13 @@ export async function readScopedOffset<T>(scopeDigest: string | undefined, read:
   return result
 }
 
-type OffsetQueryState = { isLoading: boolean; isError: boolean; refetch: () => Promise<unknown> }
+type OffsetQueryState = { isLoading: boolean; isPending?: boolean; isError: boolean; refetch: () => Promise<unknown> }
 
 /** DataTable props of an offset fallback list under its scope gate. */
 export function scopedOffsetTableProps(query: OffsetQueryState, scope: OffsetScopeGate, pageCount: number) {
   return {
     pageCount,
-    isLoading: query.isLoading || scope.waiting,
+    isLoading: Boolean(query.isPending ?? query.isLoading) || query.isLoading || scope.waiting,
     isError: query.isError && !scope.hidden,
     onRetry: scope.hidden ? undefined : () => void query.refetch(),
     onScopeRefresh: scope.onScopeRefresh,

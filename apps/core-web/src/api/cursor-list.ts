@@ -376,9 +376,10 @@ export function useCursorList<TRow extends { id: string }>({
     () => (gate.hidden ? [] : (list.data?.pages.flatMap((page) => page.data) ?? [])),
     [list.data, gate.hidden],
   )
+  const isListPending = enabled && !gate.offsetLatch && !gate.hidden && list.isPending
   const retry = retryControls(list, count, gate, t)
   const tableProps = {
-    isLoading: list.isLoading || gate.waitingForScope,
+    isLoading: isListPending || list.isLoading || gate.waitingForScope,
     isFetching: list.isFetching,
     isPlaceholderData: list.isPlaceholderData,
     isError: retry.isError,

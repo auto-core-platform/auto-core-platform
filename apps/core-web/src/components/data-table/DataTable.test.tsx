@@ -1150,6 +1150,53 @@ describe('DataTable loading primitives (AUT-879)', () => {
     expect(screen.queryByText(deCommon.dataTable.noResults)).not.toBeInTheDocument()
   })
 
+  // Regression guard (AUT-1089): infinite list must not flash "0 Treffer" or "Keine Ergebnisse." while list is still loading.
+  it('WHEN isLoading is true and totalCount is 0 THEN neither 0 Treffer nor Keine Ergebnisse is shown', () => {
+    render(
+      <LoadingHarness
+        data={[]}
+        hasUsableData={false}
+        isLoading
+        infinite={{
+          queryKey: ['invoices', 'list'],
+          hasNextPage: false,
+          isFetchingNextPage: false,
+          isFetchNextPageError: false,
+          fetchNextPage: vi.fn(),
+          totalCount: { count: 0, isCapped: false },
+          isCountError: false,
+          retryCount: vi.fn(),
+        }}
+      />,
+    )
+
+    expect(screen.queryByTestId('data-table-count')).not.toBeInTheDocument()
+    expect(screen.queryByText(deCommon.dataTable.noResults)).not.toBeInTheDocument()
+  })
+
+  it('WHEN isLoading is false and totalCount is 0 with 0 rows THEN 0 Treffer and Keine Ergebnisse are shown', () => {
+    render(
+      <LoadingHarness
+        data={[]}
+        hasUsableData={false}
+        isLoading={false}
+        infinite={{
+          queryKey: ['invoices', 'list'],
+          hasNextPage: false,
+          isFetchingNextPage: false,
+          isFetchNextPageError: false,
+          fetchNextPage: vi.fn(),
+          totalCount: { count: 0, isCapped: false },
+          isCountError: false,
+          retryCount: vi.fn(),
+        }}
+      />,
+    )
+
+    expect(screen.getByTestId('data-table-count')).toHaveTextContent('0 Treffer')
+    expect(screen.getByText(deCommon.dataTable.noResults)).toBeInTheDocument()
+  })
+
 })
 
 type CustomerValue = {

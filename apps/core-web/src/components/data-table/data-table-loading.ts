@@ -49,12 +49,12 @@ export function resolveDataTableFetchErrorMessage(
   return undefined
 }
 
-/** ADR-0035: capped count may land before page one; that ends the first-load skeleton gate. */
+/** ADR-0035: non-zero capped count may land before page one; a 0 count waits for the list query to settle. */
 export function isInfiniteListSnapshotResolved(
   hasUsableData: boolean,
   resolvedTotalCount: { count: number; isCapped: boolean } | undefined,
 ): boolean {
-  return hasUsableData || resolvedTotalCount !== undefined
+  return hasUsableData || (resolvedTotalCount !== undefined && resolvedTotalCount.count > 0)
 }
 
 export function mergeRefreshingInfinitePresentation(

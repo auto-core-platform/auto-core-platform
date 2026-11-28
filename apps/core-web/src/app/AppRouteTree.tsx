@@ -12,7 +12,9 @@ import { LightDocumentRoute } from '@/components/theme/LightDocumentRoute'
 import { useAuthSession } from '@/api/auth-session'
 
 function BankReconciliationGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
-  const session = useAuthSession().data
+  const sessionQuery = useAuthSession()
+  if (sessionQuery.isPending) return <PageLoader />
+  const session = sessionQuery.data
   const allowed =
     session?.bankReconciliationEnabled === true &&
     (session.activeRole === 'OWNER' || session.activeRole === 'ADMIN')
@@ -55,7 +57,11 @@ export function AppRoutes() {
                 <Route
                   path={APP_ROUTE_PATHS.vehiclePickerlDue}
                   element={
-                    <CapabilityGate capability="pickerl57a" fallback={<Lazy.NotFoundPage />}>
+                    <CapabilityGate
+                      capability="pickerl57a"
+                      fallback={<Lazy.NotFoundPage />}
+                      loadingFallback={<PageLoader />}
+                    >
                       <React.Suspense fallback={<PageLoader />}>
                         <Lazy.PickerlDueList />
                       </React.Suspense>

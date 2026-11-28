@@ -25,11 +25,18 @@ export function DataTableInfiniteRefresh({ view }: { view: DataTableInfiniteView
 }
 
 /** The capped match count above the rows ("1.000+ Treffer"); a failed count never blocks the rows (ADR-0035 §5). */
-export function DataTableInfiniteCount({ view }: { view: DataTableInfiniteView | undefined }) {
+export function DataTableInfiniteCount({
+  view,
+  isLoading = false,
+}: {
+  view: DataTableInfiniteView | undefined
+  isLoading?: boolean
+}) {
   const { t } = useTranslation('common')
   if (!view) return null
   const { totalCount, isCountError, retryCount } = view
   if (totalCount) {
+    if (totalCount.count === 0 && isLoading) return null
     const formatted = formatNumber(totalCount.count)
     return (
       <p className="text-sm text-muted-foreground" data-testid="data-table-count">

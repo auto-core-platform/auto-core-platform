@@ -239,3 +239,121 @@ test.describe('Bank reconciliation suggestion reasons (AUT-1004 Scenario 1)', ()
     })
   })
 })
+
+test.describe('Bank reconciliation hard reload (AUT-1089)', () => {
+  test('WHEN /finance/bank-reconciliation is hard-reloaded with flag ON THEN it never flashes 404 before settling', async ({
+    page,
+  }, testInfo) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
+    })
+    let releaseTransactions!: () => void
+    const transactionsGate = new Promise<void>((resolve) => {
+      releaseTransactions = resolve
+    })
+    let gatedOnce = false
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), async (route) => {
+      if (!gatedOnce) {
+        gatedOnce = true
+        await transactionsGate
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              id: 'tx-reload-1',
+              legal_entity_id: 'le-1',
+              import_id: 'imp-1',
+              receiving_iban: 'AT611904300234573201',
+              booking_date: '2026-11-10',
+              value_date: '2026-11-10',
+              amount: '1250.50',
+              currency: 'EUR',
+              is_credit: true,
+              non_eur: false,
+              remitter_name: 'Max Mustermann',
+              remitter_iban_last4: '4321',
+              reference_text: 'Rechnung RE-2026-0042',
+              bank_ref: 'REF-RELOAD-1',
+              status: 'UNMATCHED',
+              version: 1,
+              createdAt: '2026-11-10T10:00:00.000Z',
+            },
+          ],
+          meta: { nextCursor: null, hasNextPage: false },
+        }),
+      })
+    })
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/tx-reload-1/suggestions'),
+      async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+      },
+    )
+
+    await page.goto('/finance/bank-reconciliation')
+    await expect(page.getByRole('heading', { level: 1, name: deFinance.bankReconciliation.title })).toBeVisible()
+    await expect(page.getByRole('heading', { name: deNav.routeTitles.notFound })).toHaveCount(0)
+
+    gatedOnce = false
+    const reloadGate = new Promise<void>((resolve) => {
+      releaseTransactions = resolve
+    })
+    await page.unroute(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), async (route) => {
+      if (!gatedOnce) {
+        gatedOnce = true
+        await reloadGate
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              id: 'tx-reload-1',
+              legal_entity_id: 'le-1',
+              import_id: 'imp-1',
+              receiving_iban: 'AT611904300234573201',
+              booking_date: '2026-11-10',
+              value_date: '2026-11-10',
+              amount: '1250.50',
+              currency: 'EUR',
+              is_credit: true,
+              non_eur: false,
+              remitter_name: 'Max Mustermann',
+              remitter_iban_last4: '4321',
+              reference_text: 'Rechnung RE-2026-0042',
+              bank_ref: 'REF-RELOAD-1',
+              status: 'UNMATCHED',
+              version: 1,
+              createdAt: '2026-11-10T10:00:00.000Z',
+            },
+          ],
+          meta: { nextCursor: null, hasNextPage: false },
+        }),
+      })
+    })
+
+    await page.reload()
+    await expect(page.getByRole('heading', { name: deNav.routeTitles.notFound })).toHaveCount(0)
+    releaseTransactions()
+
+    await expect(page.getByRole('heading', { level: 1, name: deFinance.bankReconciliation.title })).toBeVisible()
+    await expect(page.getByText('RE-2026-0042').first()).toBeVisible()
+    await testInfo.attach('bank-reconciliation-hard-reload-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(page.getByRole('heading', { level: 1, name: deFinance.bankReconciliation.title })).toBeVisible()
+    await testInfo.attach('bank-reconciliation-hard-reload-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
