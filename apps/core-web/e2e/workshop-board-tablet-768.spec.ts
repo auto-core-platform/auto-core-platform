@@ -226,6 +226,12 @@ async function exerciseAssignWithTouch(page: Page) {
   await menuItem.tap()
 }
 
+async function waitForAssignToastToClear(page: Page) {
+  const toast = page.getByText(DE_WORKSHOP.board.technicianAssigned)
+  await expect(toast).toBeVisible()
+  await expect(toast).toHaveCount(0, { timeout: 10_000 })
+}
+
 async function reloadBoard(page: Page) {
   await setupTabletBoard(page)
   await page.reload()
@@ -247,6 +253,7 @@ test.describe('AUT-489: Workshop board at 768px tablet', () => {
     await exerciseAssignWithTouch(page)
     await reloadBoard(page)
     await exerciseAssignWithKeyboard(page)
+    await waitForAssignToastToClear(page)
     await expectNoCriticalA11yViolations(page)
   })
 
@@ -266,6 +273,7 @@ test.describe('AUT-489: Workshop board at 768px tablet', () => {
     await exerciseAssignWithTouch(page)
     await reloadBoard(page)
     await exerciseAssignWithKeyboard(page)
+    await waitForAssignToastToClear(page)
     await expectNoCriticalA11yViolations(page)
   })
 
