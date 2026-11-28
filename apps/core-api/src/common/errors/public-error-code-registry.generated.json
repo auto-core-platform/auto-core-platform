@@ -412,11 +412,11 @@
       "params": []
     },
     "CUSTOM_FIELD_ART9_BLOCKED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOM_FIELD_ART9_CONFIRMATION_REQUIRED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOM_FIELD_FILTER_INVALID": {
@@ -428,31 +428,31 @@
       "params": []
     },
     "CUSTOM_FIELD_KEY_CONFLICT": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOM_FIELD_LIMIT_EXCEEDED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOM_FIELD_NOT_FOUND": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOM_FIELD_PURPOSE_REQUIRED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOM_FIELD_VALUE_INVALID": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "DEVICE_BINDING_MISMATCH": {
