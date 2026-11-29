@@ -81,17 +81,19 @@ export default function InvoiceListPage() {
     },
     {
       accessorKey: 'paid_amount',
+      enableSorting: false,
       meta: { mobile: 'hidden' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.paid')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.paid')} className="text-right" />
       ),
       cell: ({ row }) => <InvoicePaidCell invoice={row.original} />,
     },
     {
       accessorKey: 'outstanding_amount',
+      enableSorting: false,
       meta: { mobile: 'hidden' },
       header: ({ column }) => (
-        <DataTableColumnHeader column={column} title={t('invoices.list.columns.outstanding')} />
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.outstanding')} className="text-right" />
       ),
       cell: ({ row }) => <InvoiceOutstandingCell invoice={row.original} />,
     },

@@ -467,4 +467,22 @@ describe('InvoiceListPage', () => {
       }
     },
   )
+
+  it('does not allow sorting by paid_amount or outstanding_amount on the cursor endpoint', async () => {
+    renderPage('/sales/invoices')
+    await screen.findByText('RE-2026-0001')
+
+    const paidHeader = screen.getByRole('columnheader', { name: deSales.invoices.list.columns.paid })
+    const outstandingHeader = screen.getByRole('columnheader', { name: deSales.invoices.list.columns.outstanding })
+
+    expect(paidHeader.querySelector('button')).toBeNull()
+    expect(outstandingHeader.querySelector('button')).toBeNull()
+
+    fireEvent.click(paidHeader)
+    fireEvent.click(outstandingHeader)
+
+    const sentSortFields = cursorRequests().map((url) => url.searchParams.get('sortField'))
+    expect(sentSortFields).not.toContain('paid_amount')
+    expect(sentSortFields).not.toContain('outstanding_amount')
+  })
 })

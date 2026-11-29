@@ -33,9 +33,10 @@ export function InvoiceCustomerCell({
   onDismiss: (localId: string) => void
 }) {
   const failure = (invoice as PendingCreateRow<Invoice>).pendingFailure
+  const customerName = formatInvoiceCustomerName(invoice)
   return (
-    <div>
-      <div>{formatInvoiceCustomerName(invoice)}</div>
+    <div className="md:max-w-[150px]">
+      <div className="md:truncate" title={customerName}>{customerName}</div>
       {failure ? <InteractionErrorMarker message={failure} onDismiss={() => onDismiss(invoice.id)} /> : null}
     </div>
   )
@@ -48,7 +49,7 @@ export function InvoiceStatusCell({ invoice }: { invoice: Invoice }) {
     return <StatusBadge status={invoice.status} />
   }
   return (
-    <div className="flex flex-wrap items-center gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-start sm:gap-1">
       <StatusBadge status={invoice.status} />
       <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} />
     </div>

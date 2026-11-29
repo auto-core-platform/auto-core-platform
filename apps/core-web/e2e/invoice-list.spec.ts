@@ -701,6 +701,15 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       },
       {
         ...invoiceRows[1],
+        id: 'inv-unpaid',
+        invoice_number: 'RE-2026-0004',
+        status: 'ISSUED',
+        total_gross: '120.00',
+        paid_amount: '0.00',
+        outstanding_amount: '120.00',
+      },
+      {
+        ...invoiceRows[1],
         id: 'inv-paid',
         invoice_number: 'RE-2026-0005',
         status: 'PAID',
@@ -727,6 +736,16 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await expect(partialDesktopRow).toContainText(DE_SALES.invoices.paymentState.partiallyPaid);
     await expect(partialDesktopRow).toContainText(/€\s*50,00/);
     await expect(partialDesktopRow).toContainText(/€\s*70,00/);
+
+    const totalHeader = page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.total });
+    await expect(totalHeader).toBeVisible();
+    const totalHeaderBox = await totalHeader.boundingBox();
+    const scrollRegionBox = await scrollRegion(page).boundingBox();
+    expect(totalHeaderBox).not.toBeNull();
+    expect(scrollRegionBox).not.toBeNull();
+    expect(totalHeaderBox!.x).toBeGreaterThanOrEqual(0);
+    expect(totalHeaderBox!.x + totalHeaderBox!.width).toBeLessThanOrEqual(1280);
+    expect(totalHeaderBox!.x + totalHeaderBox!.width).toBeLessThanOrEqual(scrollRegionBox!.x + scrollRegionBox!.width + 1);
     expect(await pageOverflow(page)).toBe(0);
     await testInfo.attach('aut-1099-invoice-list-partial-de-1280', {
       body: await page.screenshot(),
@@ -741,6 +760,51 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await expect(partialMobileRow).toContainText(/€\s*70,00/);
     expect(await pageOverflow(page)).toBe(0);
     await testInfo.attach('aut-1099-invoice-list-partial-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  // AUT-1099: WHEN an issued invoice is unpaid THEN paid is € 0,00, outstanding is the remaining gross, and status stays Ausgestellt (no Teilweise bezahlt).
+  test('AUT-1099: WHEN an issued invoice is unpaid THEN the list shows € 0,00 paid and € 120,00 outstanding without Teilweise bezahlt at desktop and 375px', async ({
+    page,
+  }, testInfo) => {
+    const unpaidRows = [
+      {
+        ...invoiceRows[1],
+        id: 'inv-unpaid',
+        invoice_number: 'RE-2026-0004',
+        status: 'ISSUED',
+        total_gross: '120.00',
+        paid_amount: '0.00',
+        outstanding_amount: '120.00',
+      },
+    ];
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockCursorList(page, { path: '/api/sales/invoices', rows: unpaidRows, unpaged: 'array' });
+    await openList(page, '');
+
+    const unpaidDesktopRow = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-2026-0004' });
+    await expect(unpaidDesktopRow).toBeVisible();
+    await expect(unpaidDesktopRow).toContainText('Ausgestellt');
+    await expect(unpaidDesktopRow).not.toContainText(DE_SALES.invoices.paymentState.partiallyPaid);
+    await expect(unpaidDesktopRow).toContainText(/€\s*0,00/);
+    await expect(unpaidDesktopRow).toContainText(/€\s*120,00/);
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('aut-1099-invoice-list-unpaid-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const unpaidMobileRow = page.locator('li[data-table-row="true"]').filter({ hasText: 'RE-2026-0004' });
+    await expect(unpaidMobileRow).toBeVisible();
+    await expect(unpaidMobileRow).toContainText('Ausgestellt');
+    await expect(unpaidMobileRow).not.toContainText(DE_SALES.invoices.paymentState.partiallyPaid);
+    await expect(unpaidMobileRow).toContainText(/€\s*0,00/);
+    await expect(unpaidMobileRow).toContainText(/€\s*120,00/);
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('aut-1099-invoice-list-unpaid-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
