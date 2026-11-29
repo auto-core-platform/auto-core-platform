@@ -2,6 +2,7 @@ import {
   ArgumentsHost,
   BadRequestException,
   ConflictException,
+  NotFoundException,
   HttpException,
   HttpStatus,
   PayloadTooLargeException,
@@ -336,6 +337,39 @@ describe('GlobalExceptionFilter', () => {
       expect(mockLoggerWarn).toHaveBeenCalledTimes(1);
     });
   });
+
+  it.each([
+    ['CUSTOM_FIELD_PURPOSE_REQUIRED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_KEY_CONFLICT', HttpStatus.CONFLICT, ConflictException],
+    ['CUSTOM_FIELD_ART9_BLOCKED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_VALUE_INVALID', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_ART9_CONFIRMATION_REQUIRED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_LIMIT_EXCEEDED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_NOT_FOUND', HttpStatus.NOT_FOUND, NotFoundException],
+    ['CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+  ] as const)(
+    'keeps %s and drops extra fields (%s)',
+    (code, status, ExceptionType) => {
+      filter.catch(
+        new ExceptionType({
+          code,
+          message: 'custom field gate',
+          matchedKeywords: ['religion'],
+        }),
+        mockHost,
+      );
+
+      expect(mockStatus).toHaveBeenCalledWith(status);
+      expect(mockJson).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusCode: status,
+          code,
+        }),
+      );
+      expect(mockJson.mock.calls[0][0]).not.toHaveProperty('matchedKeywords');
+    },
+  );
 
   it('uses an HTTP status fallback code for non-allowlisted HttpException responses', () => {
     const exception = new UnprocessableEntityException({

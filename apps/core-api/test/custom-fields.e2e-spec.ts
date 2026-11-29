@@ -3,7 +3,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
-import { createGlobalValidationPipe } from '../src/common/index.js';
+import {
+  createGlobalValidationPipe,
+  GlobalExceptionFilter,
+} from '../src/common/index.js';
+import { serializeCsv } from '../src/import/csv-parse.util.js';
 import {
   MAX_CUSTOM_FIELDS_PER_ENTITY,
   MAX_CUSTOM_FIELD_TEXT_LENGTH,
@@ -40,6 +44,7 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     app = moduleFixture.createNestApplication();
     app.setGlobalPrefix('api');
     app.useGlobalPipes(createGlobalValidationPipe());
+    app.useGlobalFilters(new GlobalExceptionFilter());
     await app.init();
 
     basePrisma = app.get<PrismaService>(PrismaService);
@@ -612,5 +617,141 @@ describe('Custom fields (AUT-1043 e2e)', () => {
     expect(dbContactPoint?.is_current).toBe(false);
     expect(dbVehicle?.custom_fields).toEqual({});
     expect(dbPartyVehicle?.custom_fields).toEqual({ stellplatz: 'OWNER-ONLY' });
+  });
+
+  it('WHEN a definition is created without purpose THEN the code is CUSTOM_FIELD_PURPOSE_REQUIRED', async () => {
+    await basePrisma.tenant.update({
+      where: { id: tenantAId },
+      data: { custom_fields_enabled: true },
+    });
+
+    const res = await request(app.getHttpServer())
+      .post('/api/custom-fields/definitions')
+      .set(auth(adminToken))
+      .send({
+        entity: 'CUSTOMER',
+        label: 'Ohne Zweck 1096',
+        type: 'TEXT',
+      })
+      .expect(422);
+
+    expect(res.body.code).toBe('CUSTOM_FIELD_PURPOSE_REQUIRED');
+  });
+
+  it('WHEN a duplicate key is posted THEN the code is CUSTOM_FIELD_KEY_CONFLICT', async () => {
+    await basePrisma.tenant.update({
+      where: { id: tenantAId },
+      data: { custom_fields_enabled: true },
+    });
+
+    await request(app.getHttpServer())
+      .post('/api/custom-fields/definitions')
+      .set(auth(adminToken))
+      .send({
+        entity: 'CUSTOMER',
+        label: 'Notiz 1096',
+        type: 'TEXT',
+        purpose: 'Interne Notiz',
+      })
+      .expect(201);
+
+    const res = await request(app.getHttpServer())
+      .post('/api/custom-fields/definitions')
+      .set(auth(adminToken))
+      .send({
+        entity: 'CUSTOMER',
+        label: 'Notiz 1096',
+        type: 'TEXT',
+        purpose: 'Interne Notiz',
+      })
+      .expect(409);
+
+    expect(res.body.code).toBe('CUSTOM_FIELD_KEY_CONFLICT');
+  });
+
+  it('WHEN the label is Religion THEN the code is CUSTOM_FIELD_ART9_BLOCKED', async () => {
+    await basePrisma.tenant.update({
+      where: { id: tenantAId },
+      data: { custom_fields_enabled: true },
+    });
+
+    const res = await request(app.getHttpServer())
+      .post('/api/custom-fields/definitions')
+      .set(auth(adminToken))
+      .send({
+        entity: 'CUSTOMER',
+        label: 'Religion',
+        type: 'TEXT',
+        purpose: 'Nicht zulässig',
+      })
+      .expect(422);
+
+    expect(res.body.code).toBe('CUSTOM_FIELD_ART9_BLOCKED');
+    expect(res.body).not.toHaveProperty('matchedKeywords');
+  });
+
+  it('WHEN a customer is created with an invalid SELECT value THEN the code is CUSTOM_FIELD_VALUE_INVALID', async () => {
+    await basePrisma.tenant.update({
+      where: { id: tenantAId },
+      data: { custom_fields_enabled: true },
+    });
+
+    await request(app.getHttpServer())
+      .post('/api/custom-fields/definitions')
+      .set(auth(adminToken))
+      .send({
+        entity: 'CUSTOMER',
+        label: 'Kanal 1096',
+        type: 'SELECT',
+        options: ['Telefon', 'E-Mail'],
+        purpose: 'Kontaktweg',
+      })
+      .expect(201);
+
+    const res = await request(app.getHttpServer())
+      .post('/api/customers')
+      .set(auth(adminToken))
+      .send({
+        first_name: 'Ada',
+        last_name: 'Select',
+        type: 'PRIVATE',
+        custom_fields: { kanal_1096: 'Fax' },
+      })
+      .expect(422);
+
+    expect(res.body.code).toBe('CUSTOM_FIELD_VALUE_INVALID');
+  });
+
+  it('WHEN an import dry-run maps an unknown custom-field key THEN the code is CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED', async () => {
+    await basePrisma.tenant.update({
+      where: { id: tenantAId },
+      data: { custom_fields_enabled: true },
+    });
+
+    const csv = serializeCsv(
+      ['Kunden-Nr', 'Typ', 'Vorname', 'Nachname', 'Extra'],
+      [['CF-1096', 'PRIVATE', 'Ada', 'Import', 'x']],
+      ';',
+    );
+
+    const res = await request(app.getHttpServer())
+      .post('/api/imports')
+      .set(auth(adminToken))
+      .field('entityType', 'CUSTOMER')
+      .field('sourceSystem', 'legacy-dms')
+      .field(
+        'mapping',
+        JSON.stringify({
+          external_id: 'Kunden-Nr',
+          type: 'Typ',
+          first_name: 'Vorname',
+          last_name: 'Nachname',
+          'custom_fields.missing_key_1096': 'Extra',
+        }),
+      )
+      .attach('file', Buffer.from(csv, 'utf8'), 'customers-cf-1096.csv')
+      .expect(422);
+
+    expect(res.body.code).toBe('CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED');
   });
 });

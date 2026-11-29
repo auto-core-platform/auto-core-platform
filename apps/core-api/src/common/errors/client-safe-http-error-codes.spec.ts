@@ -51,6 +51,46 @@ function readWebPublicErrorCodes(): Set<string> {
   );
 }
 
+/** Wire codes thrown as `CUSTOM_FIELD_*` (constants plus `code: 'CUSTOM_FIELD_…'` literals). */
+function thrownCustomFieldCodes(): string[] {
+  const codes = new Set<string>();
+  const constants = readFileSync(
+    resolve(API_SRC_ROOT, 'custom-fields/custom-fields.constants.ts'),
+    'utf8',
+  );
+  for (const match of constants.matchAll(
+    /export const CUSTOM_FIELD_[A-Z0-9_]+_CODE\s*=\s*\n?\s*'([A-Z0-9_]+)'/g,
+  )) {
+    codes.add(match[1]);
+  }
+
+  function scanDir(dir: string) {
+    for (const entry of readdirSync(dir, { withFileTypes: true })) {
+      const fullPath = resolve(dir, entry.name);
+      if (entry.isDirectory()) {
+        scanDir(fullPath);
+        continue;
+      }
+      if (
+        !entry.name.endsWith('.ts') ||
+        entry.name.endsWith('.spec.ts') ||
+        entry.name === 'client-safe-http-error-codes.ts'
+      ) {
+        continue;
+      }
+      const source = readFileSync(fullPath, 'utf8');
+      for (const match of source.matchAll(
+        /code:\s*'([A-Z0-9_]*CUSTOM_FIELD_[A-Z0-9_]*)'/g,
+      )) {
+        codes.add(match[1]);
+      }
+    }
+  }
+
+  scanDir(API_SRC_ROOT);
+  return [...codes].sort();
+}
+
 function readLocaleErrorTexts(language: 'de' | 'en'): Record<string, string> {
   const bundle = JSON.parse(
     readFileSync(resolve(REPO_ROOT, `locales/${language}/errors.json`), 'utf8'),
@@ -333,6 +373,30 @@ describe('client-safe allowlist parity', () => {
     for (const code of codes) {
       expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(true);
     }
+  });
+
+  it('forwards every thrown CUSTOM_FIELD_* code and publishes nothing else under that prefix', () => {
+    const thrown = thrownCustomFieldCodes();
+    const allowlisted = [...CLIENT_SAFE_HTTP_ERROR_CODES]
+      .filter((code) => code.startsWith('CUSTOM_FIELD_'))
+      .sort();
+    const publicCodes = readWebPublicErrorCodes();
+
+    expect(thrown).toEqual([
+      'CUSTOM_FIELD_ART9_BLOCKED',
+      'CUSTOM_FIELD_ART9_CONFIRMATION_REQUIRED',
+      'CUSTOM_FIELD_FILTER_INVALID',
+      'CUSTOM_FIELD_FILTER_REQUIRES_CURSOR',
+      'CUSTOM_FIELD_KEY_CONFLICT',
+      'CUSTOM_FIELD_LIMIT_EXCEEDED',
+      'CUSTOM_FIELD_NOT_FOUND',
+      'CUSTOM_FIELD_PURPOSE_REQUIRED',
+      'CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED',
+      'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
+      'CUSTOM_FIELD_VALUE_INVALID',
+    ]);
+    expect(allowlisted).toEqual(thrown);
+    expect(thrown.filter((code) => !publicCodes.has(code))).toEqual([]);
   });
 
   it('publishes every allowlisted code to the web app with German and English copy', () => {
