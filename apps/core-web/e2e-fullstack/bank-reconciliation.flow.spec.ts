@@ -226,7 +226,10 @@ test.describe('Bank reconciliation persistent undo (AUT-1098)', () => {
     const scenario = await seedBankReconciliationScenario(request, fixture)
 
     await gotoWithReadySession(page, '/finance/bank-reconciliation')
-    await expect(page.getByText(scenario.invoiceNumber).first()).toBeVisible()
+    const targetOption = page.getByRole('option', { name: new RegExp(scenario.invoiceNumber) })
+    await expect(targetOption).toBeVisible()
+    await targetOption.click()
+    await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })).toBeEnabled()
 
     // Confirm top suggestion
     const confirmResponsePromise = page.waitForResponse(
