@@ -98,24 +98,24 @@ describe('Customer vehicles cursor list (AUT-957 e2e)', () => {
         { key: 'bay', type: 'TEXT' },
       ] as const;
       await prisma.customFieldDefinition.createMany({
-        data: [
-          ...fields.map((field) => ({
-            ...field,
-            tenant_id: tenant.tenantId,
-            entity: 'VEHICLE',
-            label: field.key,
-            purpose: 'Vehicle classification',
-          })),
-          {
-            tenant_id: tenant.tenantId,
-            entity: 'VEHICLE',
-            key: 'retired',
-            label: 'Retired',
-            type: 'TEXT',
-            purpose: 'Vehicle classification',
-            archived: true,
-          },
-        ],
+        data: fields.map((field) => ({
+          ...field,
+          tenant_id: tenant.tenantId,
+          entity: 'VEHICLE',
+          label: field.key,
+          purpose: 'Vehicle classification',
+        })),
+      });
+      await prisma.customFieldDefinition.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          entity: 'VEHICLE',
+          key: 'retired',
+          label: 'Retired',
+          type: 'TEXT',
+          purpose: 'Vehicle classification',
+          archived: true,
+        },
       });
     });
 
