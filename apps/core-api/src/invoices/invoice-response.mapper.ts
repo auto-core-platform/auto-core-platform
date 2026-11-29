@@ -1,8 +1,19 @@
+import { InvoiceStatus } from '@prisma/client';
+import {
+  computeInvoiceBalance,
+  type DecimalInput,
+  type InvoiceBalanceCreditNote,
+  type InvoiceBalancePayment,
+} from '../finance/receivables/invoice-balance.js';
 import { resolveInvoiceMarginSchemeLegalNote } from './invoice-margin-scheme-legal-note.helpers.js';
 import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
 
 type InvoiceResponseWithPrivateFields = {
   snapshot: unknown;
+  status?: string;
+  total_gross?: DecimalInput;
+  credit_notes?: readonly InvoiceBalanceCreditNote[];
+  payments?: readonly InvoiceBalancePayment[];
   draft_number_seq?: unknown;
   date_day?: unknown;
   tax_mode?: import('@prisma/client').InvoiceTaxMode | null;
@@ -17,6 +28,8 @@ type InvoiceResponseWithPrivateFields = {
 
 type PrivateInvoiceResponseField =
   | 'snapshot'
+  | 'credit_notes'
+  | 'payments'
   | 'draft_number_seq'
   | 'date_day'
   | 'legal_entity'
@@ -27,14 +40,22 @@ type PrivateInvoiceResponseField =
   | 'pdf_storage_bucket'
   | 'pdf_storage_key';
 
+function isReceivableStatus(status: string | undefined): boolean {
+  return status !== InvoiceStatus.DRAFT && status !== InvoiceStatus.CANCELLED;
+}
+
 export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
   invoice: T,
 ): Omit<T, PrivateInvoiceResponseField> & {
   margin_scheme_legal_note?: string | null;
   rounding_amount?: string;
+  paid_amount?: string;
+  outstanding_amount?: string;
 } {
   const {
     snapshot: _snapshot,
+    credit_notes: _creditNotes,
+    payments: _payments,
     draft_number_seq: _draftNumberSeq,
     date_day: _dateDay,
     legal_entity: _legalEntity,
@@ -67,11 +88,31 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
   const rounding = isInvoiceSnapshotV2(_snapshot)
     ? _snapshot.rounding_amount
     : undefined;
+
+  const hasBalanceInputs =
+    invoice.total_gross !== undefined &&
+    (_creditNotes !== undefined || _payments !== undefined) &&
+    isReceivableStatus(invoice.status);
+
+  const balance = hasBalanceInputs
+    ? computeInvoiceBalance({
+        total_gross: invoice.total_gross!,
+        credit_notes: _creditNotes,
+        payments: _payments,
+      })
+    : undefined;
+
   return {
     ...response,
     ...(marginSchemeLegalNote
       ? { margin_scheme_legal_note: marginSchemeLegalNote }
       : {}),
     ...(typeof rounding === 'string' ? { rounding_amount: rounding } : {}),
+    ...(balance
+      ? {
+          paid_amount: balance.paid.toFixed(2),
+          outstanding_amount: balance.outstanding.toFixed(2),
+        }
+      : {}),
   };
 }

@@ -321,3 +321,53 @@ test.describe('Invoice detail hard reload and 404 (AUT-1089)', () => {
     })
   })
 })
+
+test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
+  test('WHEN an issued invoice has been paid 50 of 120 THEN detail shows Teilweise bezahlt, € 50,00 paid, and € 70,00 outstanding at desktop and 375px', async ({
+    page,
+  }, testInfo) => {
+    const partialInvoice = {
+      ...issuedInvoice,
+      invoice_number: 'RE-2026-0003',
+      paid_amount: '50.00',
+      outstanding_amount: '70.00',
+    }
+    await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, partialInvoice)
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+      invoiceId: INVOICE_ID,
+      invoiceStatus: 'ISSUED',
+      rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+      payment: null,
+      outstanding: '70.00',
+    })
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+      originalInvoiceId: INVOICE_ID,
+      coverageStatus: 'NONE',
+      creditedGross: '0.00',
+      remainingGross: '120.00',
+      creditNotes: [],
+    })
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(`/sales/invoices/${INVOICE_ID}`)
+    await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0003' })).toBeVisible()
+    await expect(page.getByText(deSales.invoices.paymentState.partiallyPaid)).toBeVisible()
+    await expect(page.getByText(deSales.invoices.detail.totals.paid, { exact: true })).toBeVisible()
+    await expect(page.getByText(/€\s*50,00/)).toBeVisible()
+    await expect(page.getByText(/€\s*70,00/).first()).toBeVisible()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1099-invoice-detail-partial-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(page.getByText(deSales.invoices.paymentState.partiallyPaid)).toBeVisible()
+    await expect(page.getByText(deSales.invoices.detail.totals.paid, { exact: true })).toBeVisible()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1099-invoice-detail-partial-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

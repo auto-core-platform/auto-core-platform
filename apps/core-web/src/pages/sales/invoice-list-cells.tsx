@@ -5,8 +5,8 @@ import type { Invoice } from '@/api/types'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
-import { formatDateShort, formatInvoiceNumber } from '@/lib/format'
-import { formatCurrency } from '@/lib/utils'
+import { formatCurrency, formatDateShort, formatInvoiceNumber } from '@/lib/format'
+import { hasInvoiceBalance, isInvoicePartiallyPaid } from './invoice-balance-display'
 
 export function InvoiceNumberCell({ invoice }: { invoice: Invoice }) {
   const { t } = useTranslation(['sales', 'common'])
@@ -42,11 +42,51 @@ export function InvoiceCustomerCell({
 }
 
 export function InvoiceStatusCell({ invoice }: { invoice: Invoice }) {
+  const { t } = useTranslation('sales')
   if (isDataTablePendingRow(invoice)) return null
-  return <StatusBadge status={invoice.status} />
+  if (!isInvoicePartiallyPaid(invoice)) {
+    return <StatusBadge status={invoice.status} />
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <StatusBadge status={invoice.status} />
+      <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} />
+    </div>
+  )
+}
+
+function InvoiceBalanceAmountCell({ invoice, field }: { invoice: Invoice; field: 'paid_amount' | 'outstanding_amount' }) {
+  const { t } = useTranslation('sales')
+  if (isDataTablePendingRow(invoice)) return null
+  if (!hasInvoiceBalance(invoice)) {
+    return <div className="text-right text-muted-foreground">{t('shared.emDash')}</div>
+  }
+  return <div className="text-right tabular-nums">{formatCurrency(Number(invoice[field]))}</div>
+}
+
+export function InvoicePaidCell({ invoice }: { invoice: Invoice }) {
+  return <InvoiceBalanceAmountCell invoice={invoice} field="paid_amount" />
+}
+
+export function InvoiceOutstandingCell({ invoice }: { invoice: Invoice }) {
+  return <InvoiceBalanceAmountCell invoice={invoice} field="outstanding_amount" />
 }
 
 export function InvoiceTotalCell({ invoice }: { invoice: Invoice }) {
+  const { t } = useTranslation('sales')
   if (isDataTablePendingRow(invoice) || invoice.total_gross === '' || invoice.total_gross == null) return null
-  return <div className="text-right font-medium">{formatCurrency(Number(invoice.total_gross))}</div>
+  const showMobileBalance = hasInvoiceBalance(invoice)
+  return (
+    <div className="text-right">
+      <div className="font-medium tabular-nums">{formatCurrency(Number(invoice.total_gross))}</div>
+      {showMobileBalance ? (
+        <div className="text-xs text-muted-foreground tabular-nums sm:hidden">
+          {t('invoices.list.balanceSummary', {
+            paid: formatCurrency(Number(invoice.paid_amount)),
+            outstanding: formatCurrency(Number(invoice.outstanding_amount)),
+          })}
+        </div>
+      ) : null}
+    </div>
+  )
 }

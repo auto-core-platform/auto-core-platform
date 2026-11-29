@@ -17,6 +17,7 @@ import { buildFormattedInvoiceItems } from './helpers/invoice-line-items.helpers
 import { reconcileDraftInvoiceItems } from './helpers/invoice-draft-reconciliation.helpers.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
+import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
 
 @Injectable()
 export class SalesService {
@@ -117,9 +118,10 @@ export class SalesService {
 
   async findAll() {
     const tenantId = await this.tenantContext.getTenantId();
+    const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
     const invoices = await this.prisma.invoice.findMany({
       where: { tenant_id: tenantId },
-      include: { customer: true, items: true },
+      include: { customer: true, items: true, credit_notes, payments },
       orderBy: { createdAt: 'desc' },
     });
     return invoices.map(omitInvoiceSnapshot);
@@ -127,12 +129,15 @@ export class SalesService {
 
   async findOne(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
+    const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
     const invoice = await this.prisma.invoice.findFirst({
       where: { id, tenant_id: tenantId },
       include: {
         customer: true,
         items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
         vehicle: true,
+        credit_notes,
+        payments,
       },
     });
 

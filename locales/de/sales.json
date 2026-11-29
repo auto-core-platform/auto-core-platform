@@ -17,15 +17,21 @@
       "newInvoice": "Rechnung",
       "saveViewTitle": "Rechnungen",
       "searchPlaceholder": "Rechnungen durchsuchen…",
+      "balanceSummary": "Bezahlt: {{paid}} · Offen: {{outstanding}}",
       "columns": {
         "invoiceNumber": "Rechnung Nr.",
         "date": "Datum",
         "customer": "Kunde",
         "status": "Status",
+        "paid": "Bezahlt",
+        "outstanding": "Offen",
         "total": "Summe"
       },
       "createUnconfirmed": "Entwurf nicht bestätigt. Bitte prüfen Sie die Rechnungsliste, bevor Sie ihn erneut anlegen.",
       "createFailed": "Rechnungsentwurf konnte nicht angelegt werden."
+    },
+    "paymentState": {
+      "partiallyPaid": "Teilweise bezahlt"
     },
     "newPage": {
       "title": "Verkaufsrechnungen benötigen einen Quellauftrag",
@@ -78,7 +84,9 @@
         "net": "Netto",
         "tax": "USt.",
         "totalSavings": "Ersparnis gesamt",
-        "total": "Summe"
+        "total": "Summe",
+        "paid": "Bezahlt",
+        "outstanding": "Offen"
       }
     },
     "draft": {

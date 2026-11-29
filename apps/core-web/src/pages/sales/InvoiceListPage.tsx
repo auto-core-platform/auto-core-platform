@@ -21,6 +21,8 @@ import {
   InvoiceCustomerCell,
   InvoiceDateCell,
   InvoiceNumberCell,
+  InvoiceOutstandingCell,
+  InvoicePaidCell,
   InvoiceStatusCell,
   InvoiceTotalCell,
 } from './invoice-list-cells'
@@ -76,6 +78,22 @@ export default function InvoiceListPage() {
         <DataTableColumnHeader column={column} title={t('invoices.list.columns.status')} />
       ),
       cell: ({ row }) => <InvoiceStatusCell invoice={row.original} />,
+    },
+    {
+      accessorKey: 'paid_amount',
+      meta: { mobile: 'hidden' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.paid')} />
+      ),
+      cell: ({ row }) => <InvoicePaidCell invoice={row.original} />,
+    },
+    {
+      accessorKey: 'outstanding_amount',
+      meta: { mobile: 'hidden' },
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('invoices.list.columns.outstanding')} />
+      ),
+      cell: ({ row }) => <InvoiceOutstandingCell invoice={row.original} />,
     },
     {
       accessorKey: 'total_gross',

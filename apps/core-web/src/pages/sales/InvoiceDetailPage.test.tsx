@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -7,6 +7,7 @@ import InvoiceDetailPage from './InvoiceDetailPage'
 import { deSales } from '@/test/de-sales'
 import enSales from '../../../../../locales/en/sales.json' with { type: 'json' }
 import { changeUiLanguage } from '@/lib/i18n'
+import { formatCurrency } from '@/lib/format'
 import * as salesApi from '@/api/sales'
 import * as invoicesApi from '@/api/invoices'
 import type { Invoice } from '@/api/types'
@@ -369,5 +370,101 @@ describe('InvoiceDetailPage loading vs 404 (AUT-1089)', () => {
 
     expect(screen.getByText(deSales.invoices.detail.notFound)).toBeInTheDocument()
   })
+
+  it.each([
+    {
+      name: 'partially paid 50 of 120',
+      invoice: makeInvoice({
+        status: 'ISSUED',
+        invoice_number: 'RE-2026-0003',
+        total_gross: '120.00',
+        paid_amount: '50.00',
+        outstanding_amount: '70.00',
+      }),
+      expectedBadge: 'Teilweise bezahlt',
+      hasPaidRow: true,
+      expectedPaid: formatCurrency(50),
+      expectedOutstanding: formatCurrency(70),
+    },
+    {
+      name: 'fully paid invoice',
+      invoice: makeInvoice({
+        status: 'PAID',
+        invoice_number: 'RE-2026-0005',
+        total_gross: '120.00',
+        paid_amount: '120.00',
+        outstanding_amount: '0.00',
+      }),
+      expectedBadge: null,
+      hasPaidRow: true,
+      expectedPaid: formatCurrency(120),
+      expectedOutstanding: formatCurrency(0),
+    },
+    {
+      name: 'unpaid invoice after credit note',
+      invoice: makeInvoice({
+        status: 'ISSUED',
+        invoice_number: 'RE-2026-0004',
+        total_gross: '120.00',
+        paid_amount: '0.00',
+        outstanding_amount: '90.00',
+      }),
+      expectedBadge: null,
+      hasPaidRow: true,
+      expectedPaid: formatCurrency(0),
+      expectedOutstanding: formatCurrency(90),
+    },
+    {
+      name: 'draft invoice omits paid and outstanding',
+      invoice: makeInvoice({
+        status: 'DRAFT',
+        invoice_number: null,
+        draft_number: 'RE-D-1042',
+        total_gross: '120.00',
+      }),
+      expectedBadge: null,
+      hasPaidRow: false,
+      expectedPaid: null,
+      expectedOutstanding: null,
+    },
+  ])(
+    'renders paid/outstanding amounts and partial badge for $name',
+    ({ invoice, expectedBadge, hasPaidRow, expectedPaid, expectedOutstanding }) => {
+      asMock(salesApi.useInvoice).mockReturnValue({
+        data: invoice,
+        isLoading: false,
+        isPending: false,
+        isError: false,
+        error: null,
+      })
+
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+      render(
+        <QueryClientProvider client={client}>
+          <MemoryRouter initialEntries={['/sales/invoices/inv-1']}>
+            <Routes>
+              <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+
+      if (expectedBadge) {
+        expect(screen.getByText(expectedBadge)).toBeInTheDocument()
+      } else {
+        expect(screen.queryByText(deSales.invoices.paymentState.partiallyPaid)).not.toBeInTheDocument()
+      }
+
+      const totalsContainer = screen.getAllByText(deSales.invoices.detail.totals.total).at(-1)!.parentElement!.parentElement!
+      if (hasPaidRow) {
+        const paidLabel = within(totalsContainer).getByText(deSales.invoices.detail.totals.paid)
+        const outstandingLabel = within(totalsContainer).getByText(deSales.invoices.detail.totals.outstanding)
+        expect(paidLabel.parentElement?.textContent).toContain(expectedPaid!)
+        expect(outstandingLabel.parentElement?.textContent).toContain(expectedOutstanding!)
+      } else {
+        expect(within(totalsContainer).queryByText(deSales.invoices.detail.totals.outstanding)).not.toBeInTheDocument()
+      }
+    },
+  )
 })
 

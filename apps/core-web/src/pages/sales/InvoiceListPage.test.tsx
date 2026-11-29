@@ -17,6 +17,7 @@ import InvoiceListPage from './InvoiceListPage'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { deSales } from '@/test/de-sales'
 import { changeUiLanguage } from '@/lib/i18n'
+import { formatCurrency } from '@/lib/format'
 import { registerGermanUiForTests } from '@/test/german-ui'
 
 registerGermanUiForTests()
@@ -395,6 +396,75 @@ describe('InvoiceListPage', () => {
       vi.advanceTimersByTime(100)
 
       expect(prefetchSpy).toHaveBeenCalledTimes(0)
+    },
+  )
+
+  it.each([
+    {
+      name: 'partially paid 50 of 120',
+      invoice: makeInvoice({
+        id: 'inv-partial',
+        invoice_number: 'RE-2026-0003',
+        status: 'ISSUED',
+        total_gross: '120.00',
+        paid_amount: '50.00',
+        outstanding_amount: '70.00',
+      }),
+      expectedTexts: ['Ausgestellt', 'Teilweise bezahlt', formatCurrency(50), formatCurrency(70), formatCurrency(120)],
+      absentTexts: [] as string[],
+    },
+    {
+      name: 'unpaid issued invoice',
+      invoice: makeInvoice({
+        id: 'inv-unpaid',
+        invoice_number: 'RE-2026-0004',
+        status: 'ISSUED',
+        total_gross: '120.00',
+        paid_amount: '0.00',
+        outstanding_amount: '120.00',
+      }),
+      expectedTexts: ['Ausgestellt', formatCurrency(0), formatCurrency(120)],
+      absentTexts: ['Teilweise bezahlt'],
+    },
+    {
+      name: 'fully paid invoice',
+      invoice: makeInvoice({
+        id: 'inv-paid',
+        invoice_number: 'RE-2026-0005',
+        status: 'PAID',
+        total_gross: '120.00',
+        paid_amount: '120.00',
+        outstanding_amount: '0.00',
+      }),
+      expectedTexts: ['Bezahlt', formatCurrency(120), formatCurrency(0)],
+      absentTexts: ['Teilweise bezahlt'],
+    },
+    {
+      name: 'draft invoice has no false outstanding',
+      invoice: makeInvoice({
+        id: 'inv-draft',
+        invoice_number: null,
+        draft_number: 'RE-D-1042',
+        status: 'DRAFT',
+        total_gross: '120.00',
+      }),
+      expectedTexts: ['Entwurf', 'RE-D-1042', formatCurrency(120)],
+      absentTexts: ['Teilweise bezahlt', formatCurrency(0)],
+    },
+  ])(
+    'shows paid, outstanding, and partial payment state for $name',
+    async ({ invoice, expectedTexts, absentTexts }) => {
+      serveInvoices(() => [invoice])
+      renderPage('/sales/invoices')
+
+      const row = (await screen.findByText(invoice.invoice_number ?? invoice.draft_number!)).closest('tr')
+      expect(row).not.toBeNull()
+      for (const text of expectedTexts) {
+        expect(row!.textContent).toContain(text)
+      }
+      for (const text of absentTexts) {
+        expect(row!.textContent).not.toContain(text)
+      }
     },
   )
 })
