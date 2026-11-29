@@ -171,7 +171,9 @@ test.describe('Sales orders infinite list (AUT-944)', () => {
         })
         expect(thisVisit().some((url) => url.searchParams.get('cursor') === 'offset:50')).toBe(true)
       }).toPass()
-      await expect(page.getByText('SO-2026-1059')).toBeAttached()
+      await expect(page.getByTestId('data-table-announcement')).toHaveText(
+        deCommon.dataTable.infinite.endReached_other.replace('{{count}}', '60'),
+      )
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await testInfo.attach(viewport.shot, { body: await page.screenshot(), contentType: 'image/png' })
     }
