@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
+import { mockCursorList } from './utils/cursor-list-mock'
+import { pageOverflow } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
@@ -61,5 +63,117 @@ test.describe('Sales orders delete (AUT-933)', () => {
     await confirmButton.click()
 
     await expect.poll(() => deleted).toBe(true)
+  })
+})
+
+const CARD_DATE = '2026-03-15T10:00:00.000Z'
+const CARD_DATE_LABEL = '15.03.2026'
+
+test.describe('Sales orders infinite list (AUT-944)', () => {
+  test('card date and vehicle at 375px', async ({ page }, testInfo) => {
+    const rows = [
+      createMockSalesOrder({
+        id: 'so-plate',
+        order_number: 'SO-2026-1001',
+        createdAt: CARD_DATE,
+        vehicle: { id: 'veh-1', make: 'Skoda', model: 'Octavia', year: 2020, plate: 'W-1001' },
+      }),
+      createMockSalesOrder({
+        id: 'so-make',
+        order_number: 'SO-2026-1002',
+        createdAt: CARD_DATE,
+        vehicle: { id: 'veh-2', make: 'VW', model: 'Golf', year: 2018, plate: '' },
+      }),
+      createMockSalesOrder({
+        id: 'so-date',
+        order_number: 'SO-2026-1003',
+        createdAt: CARD_DATE,
+        vehicle: null,
+      }),
+    ]
+    await mockCursorList(page, { path: '/api/sales-orders', rows })
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
+    const desktopRow = page.locator('[data-table-row="true"]').filter({ hasText: 'SO-2026-1001' })
+    await expect(desktopRow.getByText(CARD_DATE_LABEL)).toBeVisible()
+    await expect(desktopRow.getByText('Skoda Octavia')).toBeVisible()
+    await testInfo.attach('sales-orders-card-date-vehicle-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    const plateCard = page.locator('li[data-table-row="true"]').filter({ hasText: 'SO-2026-1001' })
+    const makeCard = page.locator('li[data-table-row="true"]').filter({ hasText: 'SO-2026-1002' })
+    const dateCard = page.locator('li[data-table-row="true"]').filter({ hasText: 'SO-2026-1003' })
+    await expect(plateCard.getByText(`${CARD_DATE_LABEL} · W-1001`)).toBeVisible()
+    await expect(makeCard.getByText(`${CARD_DATE_LABEL} · VW Golf`)).toBeVisible()
+    await expect(dateCard.getByText(CARD_DATE_LABEL, { exact: true })).toBeVisible()
+    await expect(dateCard.getByText('·')).toHaveCount(0)
+    for (const card of [plateCard, makeCard, dateCard]) {
+      const target = card.locator('[data-row-primary]')
+      await expect(target).toBeVisible()
+      const box = await target.boundingBox()
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(375)
+    }
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-orders-card-date-vehicle-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 320, height: 700 })
+    await expect(plateCard.getByText(`${CARD_DATE_LABEL} · W-1001`)).toBeVisible()
+    const narrow = await plateCard.locator('[data-row-primary]').boundingBox()
+    expect(narrow?.height ?? 0).toBeGreaterThanOrEqual(44)
+    expect((narrow?.x ?? 0) + (narrow?.width ?? 0)).toBeLessThanOrEqual(320)
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+  })
+
+  test('infinite next block', async ({ page }, testInfo) => {
+    const rows = Array.from({ length: 60 }, (_, index) =>
+      createMockSalesOrder({
+        id: `so-infinite-${index}`,
+        order_number: `SO-2026-${String(1000 + index)}`,
+        createdAt: CARD_DATE,
+      }),
+    )
+    const requests = await mockCursorList(page, { path: '/api/sales-orders', rows })
+
+    for (const viewport of [
+      { width: 1280, height: 800, shot: 'sales-orders-infinite-next-block-de-1280' },
+      { width: 375, height: 812, shot: 'sales-orders-infinite-next-block-de-375' },
+    ]) {
+      const startedAt = requests.list.length
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await new AutoCorePage(page, deSales.orders.list.title).navigate('/sales-orders')
+      const row = viewport.width < 768 ? page.locator('li[data-table-row="true"]') : page.locator('tr[data-table-row="true"]')
+      await expect(row.first()).toBeVisible()
+      await expect(page.getByTestId('data-table-count')).toHaveText('60 Treffer')
+      const thisVisit = () => requests.list.slice(startedAt)
+      const firstBlock = thisVisit().find((url) => !url.searchParams.has('cursor'))
+      expect(Object.fromEntries(firstBlock?.searchParams ?? [])).toMatchObject({ pagination: 'cursor', limit: '50' })
+      expect(firstBlock?.searchParams.has('page')).toBe(false)
+      expect(firstBlock?.searchParams.has('pageSize')).toBe(false)
+      await expect(page.getByRole('combobox', { name: deCommon.dataTable.rowsPerPageAria })).toHaveCount(0)
+
+      const loadMore = page.getByRole('button', { name: deCommon.dataTable.infinite.loadMore })
+      await expect(loadMore).toBeVisible()
+      if (viewport.width < 768) expect((await loadMore.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+
+      await expect(async () => {
+        await page.evaluate(() => {
+          window.scrollTo(0, document.documentElement.scrollHeight)
+          const scroller = document.querySelector('table')?.parentElement
+          if (scroller) scroller.scrollTop = scroller.scrollHeight
+        })
+        expect(thisVisit().some((url) => url.searchParams.get('cursor') === 'offset:50')).toBe(true)
+      }).toPass()
+      await expect(page.getByText('SO-2026-1059')).toBeAttached()
+      expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+      await testInfo.attach(viewport.shot, { body: await page.screenshot(), contentType: 'image/png' })
+    }
   })
 })
