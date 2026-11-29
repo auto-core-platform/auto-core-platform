@@ -22,19 +22,69 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
-/** Scroll so every locator shares the current viewport. Fails when they are farther apart than the screen. */
-async function revealTogether(page: Page, locators: Locator[]) {
-  const viewport = page.viewportSize()
-  expect(viewport).toBeTruthy()
-  await locators[0].scrollIntoViewIfNeeded()
-  const boxes = await Promise.all(locators.map((locator) => locator.boundingBox()))
-  expect(boxes.every((entry) => entry)).toBe(true)
-  const top = Math.min(...boxes.map((entry) => entry!.y))
-  const bottom = Math.max(...boxes.map((entry) => entry!.y + entry!.height))
-  expect(bottom - top, 'call link and edit pencil fit in one phone screen').toBeLessThanOrEqual(viewport!.height)
-  if (top < 8 || bottom > viewport!.height) {
-    await page.evaluate((delta) => window.scrollBy(0, delta), top - 12)
+/** The whole box sits in the area that is not covered by the sticky header or the phone nav. */
+async function visibleFrame(locator: Locator) {
+  return locator.evaluate((element) => {
+    const rect = element.getBoundingClientRect()
+    const header = document.querySelector('#main-content > header')
+    const nav = document.querySelector('[data-phone-nav]')
+    const topLimit = header ? header.getBoundingClientRect().bottom : 0
+    const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight
+    const bottomLimit = navTop > 0 && navTop < window.innerHeight ? navTop : window.innerHeight
+    const opacity = Number(getComputedStyle(element).opacity)
+    let ancestor = element.parentElement
+    let ancestorOpacity = 1
+    while (ancestor) {
+      ancestorOpacity *= Number(getComputedStyle(ancestor).opacity)
+      ancestor = ancestor.parentElement
+    }
+    const fully =
+      rect.width > 0 &&
+      rect.height > 0 &&
+      rect.top >= topLimit - 1 &&
+      rect.bottom <= bottomLimit + 1 &&
+      rect.left >= -1 &&
+      rect.right <= window.innerWidth + 1
+    return {
+      fully,
+      opacity,
+      ancestorOpacity,
+      tag: element.tagName,
+      text: element.textContent?.trim().slice(0, 40),
+      top: rect.top,
+      bottom: rect.bottom,
+      topLimit,
+      bottomLimit,
+    }
+  })
+}
+
+async function assertFullyOnScreen(locator: Locator) {
+  const frame = await visibleFrame(locator)
+  expect(frame.fully, JSON.stringify(frame)).toBe(true)
+  expect(frame.opacity * frame.ancestorOpacity, JSON.stringify(frame)).toBeGreaterThanOrEqual(0.5)
+}
+
+/** Put the call link just under the sticky header and grow the 375px frame until the pencil is fully on screen. */
+async function frameCallAndPencil(page: Page, call: Locator, pencil: Locator) {
+  await call.evaluate((element) => {
+    const header = document.querySelector('#main-content > header')
+    const headerHeight = header ? header.getBoundingClientRect().height : 0
+    element.style.scrollMarginTop = `${headerHeight + 8}px`
+    element.scrollIntoView({ block: 'start', inline: 'nearest' })
+  })
+  for (const height of [812, 1000, 1200, 1400]) {
+    await page.setViewportSize({ width: PHONE.width, height })
+    await call.evaluate((element) => element.scrollIntoView({ block: 'start', inline: 'nearest' }))
+    const callFrame = await visibleFrame(call)
+    const pencilFrame = await visibleFrame(pencil)
+    const painted = (frame: { opacity: number; ancestorOpacity: number }) => frame.opacity * frame.ancestorOpacity
+    if (callFrame.fully && pencilFrame.fully && painted(callFrame) >= 0.5 && painted(pencilFrame) >= 0.5) {
+      return
+    }
   }
+  await assertFullyOnScreen(call)
+  await assertFullyOnScreen(pencil)
 }
 
 /** WCAG relative luminance contrast of the element's text against its painted background. */
@@ -250,11 +300,15 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     await shot(page, testInfo, 'workshop-order-list-buttons-de-1280')
   })
 
+  test.describe('workshop order detail on a coarse pointer', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: PHONE })
+
   test('WHEN a workshop-order detail renders at 375px THEN tabs, call customer and edit pencils are at least 44×44', async ({ page }, testInfo) => {
     const order = createMockWorkshopOrder({
       id: 'w-detail',
       order_number: 'WO-2026-0044',
       notes: 'Ölstand prüfen',
+      reported_issue: 'Ölstand niedrig',
       customer: {
         id: 'cust-1',
         type: 'PRIVATE',
@@ -283,8 +337,6 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     )
 
     await page.setViewportSize(PHONE)
-    const client = await page.context().newCDPSession(page)
-    await client.send('Emulation.setEmulatedMedia', { features: [{ name: 'pointer', value: 'coarse' }] })
     await new AutoCorePage(page, '').navigate(`/workshop/orders/${order.id}`)
     const tabs = page.getByRole('navigation', { name: deWorkshop.orderDetail.tabsNavAria }).getByRole('link')
     await expect(tabs).toHaveCount(2)
@@ -299,9 +351,10 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     expect(callBox.width, 'call customer width at 375px').toBeGreaterThanOrEqual(44)
     expect(callBox.height, 'call customer height at 375px').toBeGreaterThanOrEqual(44)
 
-    const pencil = page.locator('svg.lucide-pencil').first()
+    const issue = page.getByRole('button', { name: 'Ölstand niedrig', exact: true })
+    const pencil = issue.locator('svg.lucide-pencil')
     await expect(pencil).toBeVisible()
-    const pencilButton = pencil.locator('xpath=ancestor::button[1]')
+    const pencilButton = issue
     const pencilHit = await box(pencilButton)
     expect(pencilHit.width, 'edit pencil hit width at 375px').toBeGreaterThanOrEqual(44)
     expect(pencilHit.height, 'edit pencil hit height at 375px').toBeGreaterThanOrEqual(44)
@@ -309,13 +362,11 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     expect(pencilIcon.width, 'visual pencil stays small').toBeLessThanOrEqual(16)
     await expect(page.getByText('Reifensätze werden geladen…')).toHaveCount(0)
     await tabs.first().scrollIntoViewIfNeeded()
-    await expect(tabs.first()).toBeInViewport()
+    await assertFullyOnScreen(tabs.first())
     await shot(page, testInfo, 'workshop-order-detail-tabs-de-375')
-    // Fahrzeuginfo and the communication card sit between the call link and the pencil, so both fit in one 375px-wide frame only when the frame is taller than 812px.
-    await page.setViewportSize({ width: PHONE.width, height: 1100 })
-    await revealTogether(page, [call, pencilButton])
-    await expect(call).toBeInViewport()
-    await expect(pencilButton).toBeInViewport()
+    await frameCallAndPencil(page, call, pencil)
+    await assertFullyOnScreen(call)
+    await assertFullyOnScreen(pencil)
     await shot(page, testInfo, 'workshop-order-detail-call-pencil-de-375')
 
     await page.setViewportSize(DESKTOP)
@@ -325,6 +376,7 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     expect(Math.round(desktopCall.height), 'call customer desktop height').toBe(32)
     await call.scrollIntoViewIfNeeded()
     await shot(page, testInfo, 'workshop-order-detail-targets-de-1280')
+  })
   })
 
   test('WHEN finance settings tabs render at 375px THEN each tab hit area is at least 44×44', async ({ page }, testInfo) => {
