@@ -357,3 +357,104 @@ test.describe('Bank reconciliation hard reload (AUT-1089)', () => {
     })
   })
 })
+
+test.describe('Bank reconciliation persistent undo UI (AUT-1098)', () => {
+  test('shows persistent Undo control on Zugeordnet tab and confirmation dialog at desktop and 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
+    })
+
+    let undone = false
+    await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), async (route) => {
+      const url = new URL(route.request().url())
+      const status = url.searchParams.get('status') ?? 'UNMATCHED'
+      if (status === 'MATCHED' && !undone) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [
+              {
+                id: 'tx-matched-1',
+                legal_entity_id: 'le-1',
+                import_id: 'imp-1',
+                receiving_iban: 'AT611904300234573201',
+                booking_date: '2026-11-10',
+                value_date: '2026-11-10',
+                amount: '1250.50',
+                currency: 'EUR',
+                is_credit: true,
+                non_eur: false,
+                remitter_name: 'Max Mustermann',
+                remitter_iban_last4: '4321',
+                reference_text: 'Rechnung RE-2026-0042',
+                bank_ref: 'REF-MATCHED-1',
+                status: 'MATCHED',
+                version: 2,
+                createdAt: '2026-11-10T10:00:00.000Z',
+              },
+            ],
+            meta: { nextCursor: null, hasNextPage: false },
+          }),
+        })
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false } }),
+      })
+    })
+
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/tx-matched-1/undo'),
+      async (route) => {
+        undone = true
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            id: 'tx-matched-1',
+            status: 'UNMATCHED',
+            version: 3,
+            unallocatedAmount: '1250.50',
+            allocations: [],
+          }),
+        })
+      },
+    )
+
+    await page.goto('/finance/bank-reconciliation')
+    await page.getByRole('tab', { name: deFinance.bankReconciliation.filters.matched }).click()
+    await expect(page.getByRole('option', { name: /Max Mustermann/i })).toBeVisible()
+
+    const undoButton = page.getByRole('button', { name: deFinance.bankReconciliation.actions.undo })
+    await expect(undoButton).toBeVisible()
+    await testInfo.attach('bank-reconciliation-persistent-undo-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await undoButton.scrollIntoViewIfNeeded()
+    await expect(undoButton).toBeVisible()
+    await testInfo.attach('bank-reconciliation-persistent-undo-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await undoButton.click()
+    const confirmUndoButton = page.getByRole('button', { name: deFinance.bankReconciliation.undoDialog.confirm })
+    await expect(confirmUndoButton).toBeVisible()
+    await testInfo.attach('bank-reconciliation-undo-dialog-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await confirmUndoButton.click()
+    await expect(page.getByText(deFinance.bankReconciliation.toast.undone)).toBeVisible()
+    await expect(page.getByRole('option', { name: /Max Mustermann/i })).toHaveCount(0)
+  })
+})

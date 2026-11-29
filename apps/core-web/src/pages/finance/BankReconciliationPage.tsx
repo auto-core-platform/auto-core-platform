@@ -1,10 +1,16 @@
 import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Upload } from 'lucide-react'
+import type { BankTransactionStatus } from '@/api/useBankReconciliation'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { TransactionDetailPane, TransactionListPane } from '@/components/finance/bank-reconciliation-parts'
+import {
+  TransactionDetailPane,
+  TransactionListPane,
+  UndoBankTransactionDialog,
+} from '@/components/finance/bank-reconciliation-parts'
 import { useBankReconciliationReview } from './useBankReconciliationReview'
 
 export default function BankReconciliationPage() {
@@ -58,10 +64,28 @@ export default function BankReconciliationPage() {
         }
       />
 
+      <Tabs
+        value={review.statusFilter}
+        onValueChange={(value) => review.setStatusFilter(value as BankTransactionStatus)}
+      >
+        <TabsList>
+          <TabsTrigger value="UNMATCHED" className="max-sm:min-h-11">
+            {t('bankReconciliation.filters.unmatched')}
+          </TabsTrigger>
+          <TabsTrigger value="MATCHED" className="max-sm:min-h-11">
+            {t('bankReconciliation.filters.matched')}
+          </TabsTrigger>
+          <TabsTrigger value="IGNORED" className="max-sm:min-h-11">
+            {t('bankReconciliation.filters.ignored')}
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
+
       <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
         <div className="md:col-span-5">
           <TransactionListPane
             transactions={review.transactions}
+            statusFilter={review.statusFilter}
             isLoading={review.transactionsQuery.isLoading}
             isError={review.transactionsQuery.isError}
             onRetry={() => void review.transactionsQuery.refetch()}
@@ -88,11 +112,25 @@ export default function BankReconciliationPage() {
             onSelectSuggestion={review.setSelectedSuggestionIndex}
             onConfirm={() => void review.handleConfirm()}
             onIgnore={() => void review.handleIgnore()}
+            onRequestUndo={review.requestUndoConfirmation}
+            canUndoTransaction={review.canUndoTransaction}
             isConfirming={review.isConfirming}
             isIgnoring={review.isIgnoring}
+            isUndoing={review.isUndoing}
           />
         </div>
       </div>
+
+      <UndoBankTransactionDialog
+        target={review.undoDialogTarget}
+        isUndoing={review.isUndoing}
+        onConfirm={review.confirmUndoDialog}
+        onOpenChange={(open) => {
+          if (!open) {
+            review.setUndoDialogTarget(null)
+          }
+        }}
+      />
     </div>
   )
 }
