@@ -22,6 +22,21 @@ async function shot(page: Page, testInfo: TestInfo, name: string) {
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
+/** Scroll so every locator shares the current viewport. Fails when they are farther apart than the screen. */
+async function revealTogether(page: Page, locators: Locator[]) {
+  const viewport = page.viewportSize()
+  expect(viewport).toBeTruthy()
+  await locators[0].scrollIntoViewIfNeeded()
+  const boxes = await Promise.all(locators.map((locator) => locator.boundingBox()))
+  expect(boxes.every((entry) => entry)).toBe(true)
+  const top = Math.min(...boxes.map((entry) => entry!.y))
+  const bottom = Math.max(...boxes.map((entry) => entry!.y + entry!.height))
+  expect(bottom - top, 'call link and edit pencil fit in one phone screen').toBeLessThanOrEqual(viewport!.height)
+  if (top < 8 || bottom > viewport!.height) {
+    await page.evaluate((delta) => window.scrollBy(0, delta), top - 12)
+  }
+}
+
 /** WCAG relative luminance contrast of the element's text against its painted background. */
 /** Contrast of the top border against the button's own background. A near-white outline reads as disabled. */
 async function borderContrast(locator: Locator) {
@@ -48,8 +63,13 @@ async function borderContrast(locator: Locator) {
     const style = getComputedStyle(element)
     const border = paint(style.borderTopColor)
     const background = paint(style.backgroundColor)
-    const light = Math.max(luminance(border), luminance(background))
-    const dark = Math.min(luminance(border), luminance(background))
+    const painted = {
+      r: border.r * border.a + background.r * (1 - border.a),
+      g: border.g * border.a + background.g * (1 - border.a),
+      b: border.b * border.a + background.b * (1 - border.a),
+    }
+    const light = Math.max(luminance(painted), luminance(background))
+    const dark = Math.min(luminance(painted), luminance(background))
     return (light + 0.05) / (dark + 0.05)
   })
 }
@@ -246,6 +266,18 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
       },
     })
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}`), (route) => route.fulfill(json(order)))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/estimates`), (route) =>
+      route.fulfill(json({ data: [] })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/communications`), (route) =>
+      route.fulfill(json({ data: [] })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/mechanic-findings`), (route) =>
+      route.fulfill(json([])),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/by-vehicle/${order.vehicle.id}`), (route) =>
+      route.fulfill(json({ data: [] })),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill(json([{ id: 'e2e-site-id', name: 'Wien', code: 'WIE' }])),
     )
@@ -275,14 +307,23 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     expect(pencilHit.height, 'edit pencil hit height at 375px').toBeGreaterThanOrEqual(44)
     const pencilIcon = await box(pencil)
     expect(pencilIcon.width, 'visual pencil stays small').toBeLessThanOrEqual(16)
+    await expect(page.getByText('Reifensätze werden geladen…')).toHaveCount(0)
     await tabs.first().scrollIntoViewIfNeeded()
-    await shot(page, testInfo, 'workshop-order-detail-targets-de-375')
+    await expect(tabs.first()).toBeInViewport()
+    await shot(page, testInfo, 'workshop-order-detail-tabs-de-375')
+    // Fahrzeuginfo and the communication card sit between the call link and the pencil, so both fit in one 375px-wide frame only when the frame is taller than 812px.
+    await page.setViewportSize({ width: PHONE.width, height: 1100 })
+    await revealTogether(page, [call, pencilButton])
+    await expect(call).toBeInViewport()
+    await expect(pencilButton).toBeInViewport()
+    await shot(page, testInfo, 'workshop-order-detail-call-pencil-de-375')
 
     await page.setViewportSize(DESKTOP)
     const desktopTab = await box(tabs.first())
     expect(desktopTab.height, 'workshop tab desktop height').toBeLessThan(44)
     const desktopCall = await box(call)
     expect(Math.round(desktopCall.height), 'call customer desktop height').toBe(32)
+    await call.scrollIntoViewIfNeeded()
     await shot(page, testInfo, 'workshop-order-detail-targets-de-1280')
   })
 
