@@ -479,6 +479,144 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await testInfo.attach('aut-967-invoice-list-same-date-asc-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
+  // Dates and numbers are crossed so date asc, date desc and number asc are three different orders.
+  const crossedDateRows = [
+    {
+      ...invoiceRows[0],
+      id: 'inv-mar',
+      invoice_number: 'RE-2026-0001',
+      date: '2026-03-01T00:00:00.000Z',
+      customer: { ...invoiceRows[0].customer, company_name: 'Firma März' },
+    },
+    {
+      ...invoiceRows[0],
+      id: 'inv-jan',
+      invoice_number: 'RE-2026-0002',
+      date: '2026-01-01T00:00:00.000Z',
+      customer: { ...invoiceRows[0].customer, company_name: 'Firma Jänner' },
+    },
+    {
+      ...invoiceRows[0],
+      id: 'inv-feb',
+      invoice_number: 'RE-2026-0003',
+      date: '2026-02-01T00:00:00.000Z',
+      customer: { ...invoiceRows[0].customer, company_name: 'Firma Februar' },
+    },
+  ];
+  const dateDescNumbers = ['RE-2026-0001', 'RE-2026-0003', 'RE-2026-0002'];
+  const dateAscNumbers = ['RE-2026-0002', 'RE-2026-0003', 'RE-2026-0001'];
+  const numberAscNumbers = ['RE-2026-0001', 'RE-2026-0002', 'RE-2026-0003'];
+
+  async function mockInvoicesInRequestedOrder(page: Page) {
+    await mockCursorList(page, { path: '/api/sales/invoices', rows: crossedDateRows, unpaged: 'array' });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales/invoices'), async (route) => {
+      const url = new URL(route.request().url());
+      const byNumber = url.searchParams.get('sortField') === 'invoice_number';
+      const sign = url.searchParams.get('sortDirection') === 'asc' ? 1 : -1;
+      const ordered = [...crossedDateRows].sort((left, right) => {
+        const leftValue = byNumber ? (left.invoice_number ?? '') : left.date;
+        const rightValue = byNumber ? (right.invoice_number ?? '') : right.date;
+        return leftValue.localeCompare(rightValue) * sign;
+      });
+      if (url.searchParams.get('pagination') !== 'cursor') {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ordered) });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(e2eCursorPageBody(ordered)),
+      });
+    });
+  }
+
+  const renderedNumbers = (page: Page) =>
+    page.locator('[data-table-row="true"]').evaluateAll((rows) =>
+      rows.map((row) => /RE-2026-\d{4}/.exec(row.textContent ?? '')?.[0] ?? null),
+    );
+
+  async function attachSortedList(page: Page, testInfo: TestInfo, stem: string, firstNumber: string) {
+    const subject = page.getByText(firstNumber, { exact: true }).first();
+    await expect(subject).toBeVisible();
+    const desktop = await subject.boundingBox();
+    expect(desktop).not.toBeNull();
+    expect(desktop!.y + desktop!.height).toBeLessThanOrEqual(800);
+    await testInfo.attach(`${stem}-de-1280`, { body: await page.screenshot(), contentType: 'image/png' });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(async () => {
+      const mobileSubject = page.getByText(firstNumber, { exact: true }).first();
+      await expect(mobileSubject).toBeVisible();
+      const mobile = await mobileSubject.boundingBox();
+      expect(mobile).not.toBeNull();
+      expect(mobile!.x).toBeGreaterThanOrEqual(0);
+      expect(mobile!.x + mobile!.width).toBeLessThanOrEqual(375);
+      expect(mobile!.y).toBeGreaterThanOrEqual(0);
+      expect(mobile!.y + mobile!.height).toBeLessThanOrEqual(812);
+    }).toPass();
+    await testInfo.attach(`${stem}-de-375`, { body: await page.screenshot(), contentType: 'image/png' });
+  }
+
+  test('AUT-1095: WHEN the invoice list is in its default Datum desc order and the user clicks Datum THEN the list sorts by date ascending and the header shows the asc indicator', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockInvoicesInRequestedOrder(page);
+    await openList(page, '');
+
+    const dateHeader = page.getByRole('columnheader', { name: /^Datum/ });
+    const dateButton = page.getByRole('button', { name: DE_SALES.invoices.list.columns.date, exact: true });
+    await expect.poll(() => renderedNumbers(page)).toEqual(dateDescNumbers);
+    await expect(dateHeader).toHaveAttribute('aria-sort', 'descending');
+
+    await dateButton.click();
+
+    await expect.poll(() => renderedNumbers(page)).toEqual(dateAscNumbers);
+    await expect(dateHeader).toHaveAttribute('aria-sort', 'ascending');
+    await attachSortedList(page, testInfo, 'aut-1095-invoice-list-date-asc', 'RE-2026-0002');
+  });
+
+  test('AUT-1095: WHEN the user clicks Datum again THEN it returns to date descending', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockInvoicesInRequestedOrder(page);
+    await openList(page, '');
+
+    const dateHeader = page.getByRole('columnheader', { name: /^Datum/ });
+    const dateButton = page.getByRole('button', { name: DE_SALES.invoices.list.columns.date, exact: true });
+    await expect(dateHeader).toHaveAttribute('aria-sort', 'descending');
+    await dateButton.click();
+    await expect.poll(() => renderedNumbers(page)).toEqual(dateAscNumbers);
+    await expect(dateHeader).toHaveAttribute('aria-sort', 'ascending');
+
+    await dateButton.click();
+
+    await expect.poll(() => renderedNumbers(page)).toEqual(dateDescNumbers);
+    await expect(dateHeader).toHaveAttribute('aria-sort', 'descending');
+    await attachSortedList(page, testInfo, 'aut-1095-invoice-list-date-desc', 'RE-2026-0001');
+  });
+
+  test('AUT-1095: WHEN the user sorts by number and then clicks Datum THEN the list sorts by date ascending', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockInvoicesInRequestedOrder(page);
+    await openList(page, '');
+
+    const numberButton = page.getByRole('button', { name: DE_SALES.invoices.list.columns.invoiceNumber, exact: true });
+    const dateHeader = page.getByRole('columnheader', { name: /^Datum/ });
+    const dateButton = page.getByRole('button', { name: DE_SALES.invoices.list.columns.date, exact: true });
+    await expect(dateHeader).toHaveAttribute('aria-sort', 'descending');
+
+    await numberButton.click();
+    await expect.poll(() => renderedNumbers(page)).toEqual(numberAscNumbers);
+
+    await dateButton.click();
+
+    await expect.poll(() => renderedNumbers(page)).toEqual(dateAscNumbers);
+    await expect(dateHeader).toHaveAttribute('aria-sort', 'ascending');
+    await attachSortedList(page, testInfo, 'aut-1095-invoice-list-number-then-date-asc', 'RE-2026-0002');
+  });
+
   test('AUT-967 scenario 5: WHEN a new invoice is issued while the list is open THEN Liste aktualisieren appears in German without reshuffling', async ({
     page,
   }, testInfo) => {
