@@ -88,6 +88,15 @@ function areSortingEqual(left: SortingState, right: SortingState): boolean {
   return left.every((sort, index) => sort.id === right[index]?.id && sort.desc === right[index]?.desc)
 }
 
+// An empty sort is rewritten to the list default. Clearing that same default would land on it again.
+function sortingAfterUserChange(previous: SortingState, next: SortingState, fallback: SortingState): SortingState {
+  if (next.length === 0 && fallback.length > 0 && areSortingEqual(previous, fallback)) {
+    const primary = fallback[0]
+    return [{ id: primary.id, desc: !primary.desc }]
+  }
+  return next
+}
+
 function convertParsedToTableState(
   parsed: ParsedUrlTableState,
   fallbackSorting: SortingState
@@ -190,7 +199,13 @@ export function useDataTableQuery(options: UseDataTableQueryOptions = {}) {
 
   // Table State
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(initialState.columnFilters)
-  const [sorting, setSorting] = React.useState<SortingState>(initialState.sorting)
+  const [sorting, setSortingState] = React.useState<SortingState>(initialState.sorting)
+  const setSorting = React.useCallback<React.Dispatch<React.SetStateAction<SortingState>>>((updater) => {
+    setSortingState((previous) => {
+      const next = typeof updater === 'function' ? updater(previous) : updater
+      return sortingAfterUserChange(previous, next, stableInitialSorting)
+    })
+  }, [stableInitialSorting])
   const [pagination, setPagination] = React.useState<PaginationState>(initialState.pagination)
   const [globalFilter, setGlobalFilter] = React.useState<string>(initialState.search)
 
@@ -200,7 +215,7 @@ export function useDataTableQuery(options: UseDataTableQueryOptions = {}) {
     const nextState = convertParsedToTableState(nextParsed, stableInitialSorting)
 
     setColumnFilters((previous) => (areColumnFiltersEqual(previous, nextState.columnFilters) ? previous : nextState.columnFilters))
-    setSorting((previous) => (areSortingEqual(previous, nextState.sorting) ? previous : nextState.sorting))
+    setSortingState((previous) => (areSortingEqual(previous, nextState.sorting) ? previous : nextState.sorting))
     setPagination((previous) => {
       if (previous.pageIndex === nextState.pagination.pageIndex && previous.pageSize === nextState.pagination.pageSize) {
         return previous
