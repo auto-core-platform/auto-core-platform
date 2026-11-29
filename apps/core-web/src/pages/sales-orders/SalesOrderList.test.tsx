@@ -1,13 +1,18 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { mockListLayout, settleVirtualizerTimers } from '@/components/data-table/data-table-infinite-test-utils'
 
 import { fetchWithAuth } from '@/api/client'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
+import { createEchoSafeInvalidator } from '@/features/realtime/echo-safe-invalidator'
+import { getQueryKeysToInvalidateForEntityType } from '@/features/realtime/dashboard-entity-map'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
+import deCommon from '../../../../../locales/de/common.json'
 import deSales from '../../../../../locales/de/sales.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import SalesOrderList from './SalesOrderList'
@@ -47,28 +52,53 @@ function createOrder(overrides: Record<string, unknown> = {}) {
 
 let orders = [createOrder()]
 
-function renderList() {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
-  return render(
-    <QueryClientProvider client={client}>
-      <SavedViewsProvider userKey="test-user">
-        <DashboardWidgetsProvider userKey="test-user">
-          <MemoryRouter initialEntries={['/sales-orders']}>
-            <SalesOrderList />
-            <EntityActionConfirmHost />
-          </MemoryRouter>
-        </DashboardWidgetsProvider>
-      </SavedViewsProvider>
-    </QueryClientProvider>,
-  )
+function LocationProbe() {
+  const location = useLocation()
+  return <div data-testid="loc">{`${location.pathname}${location.search}`}</div>
 }
 
+function renderList(initialPath = '/sales-orders', client?: QueryClient) {
+  const queryClient = client ?? new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  return {
+    client: queryClient,
+    ...render(
+      <QueryClientProvider client={queryClient}>
+        <SavedViewsProvider userKey="test-user">
+          <DashboardWidgetsProvider userKey="test-user">
+            <MemoryRouter initialEntries={[initialPath]}>
+              <SalesOrderList />
+              <EntityActionConfirmHost />
+              <LocationProbe />
+            </MemoryRouter>
+          </DashboardWidgetsProvider>
+        </SavedViewsProvider>
+      </QueryClientProvider>,
+    ),
+  }
+}
+
+function salesOrderRequests() {
+  return vi.mocked(fetchWithAuth).mock.calls.map((call) => String(call[0])).filter((url) => url.includes('/api/sales-orders') && !url.includes('/capped-count'))
+}
+
+let restoreLayout: () => void
+
 beforeEach(() => {
+  restoreLayout = mockListLayout()
   orders = [createOrder()]
   vi.mocked(fetchWithAuth).mockImplementation(async (url, init) => {
     const path = String(url)
     if (path.includes('/api/sales-orders/') && init?.method === 'DELETE') {
       return http(403, { statusCode: 403, message: 'Forbidden resource' })
+    }
+    if (path.includes('/capped-count')) {
+      return http(200, { count: orders.length, isCapped: false, scopeContextDigest: 'vitest-digest' })
+    }
+    if (path.includes('pagination=cursor')) {
+      return http(200, {
+        data: orders,
+        meta: { nextCursor: null, hasNextPage: false, limit: 50, scopeContextDigest: 'vitest-digest' },
+      })
     }
     if (path.startsWith('/api/sales-orders')) {
       return http(200, {
@@ -79,6 +109,12 @@ beforeEach(() => {
     return http(404, {})
   })
 })
+
+afterEach(() => {
+  restoreLayout()
+})
+
+afterAll(settleVirtualizerTimers)
 
 describe('SalesOrderList delete', () => {
   it('delete hidden for non-draft', async () => {
@@ -104,5 +140,63 @@ describe('SalesOrderList delete', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(errorsDe.codes.HTTP_403))
     expect(screen.getByText('SO-2026-0001')).toBeInTheDocument()
+  })
+})
+
+describe('SalesOrderList infinite mode', () => {
+  // A saved view sorted by customer must keep offset paging, the same sort and filters, and its href.
+  it('customer sort stays offset', async () => {
+    const href = '/sales-orders?sortField=customer&sortDirection=asc&filter_status=CONFIRMED&page=2&pageSize=10'
+    const { client } = renderList(href)
+
+    await screen.findByText('SO-2026-0001')
+    const request = salesOrderRequests().at(-1) ?? ''
+    const params = new URL(request, 'http://acp.test').searchParams
+    expect(params.get('pagination')).toBeNull()
+    expect(params.get('sortField')).toBe('customer.last_name')
+    expect(params.get('sortDirection')).toBe('asc')
+    expect(params.get('status')).toBe('CONFIRMED')
+    expect(params.get('page')).toBe('2')
+    expect(params.get('pageSize')).toBe('10')
+    expect(screen.getByTestId('loc')).toHaveTextContent('sortField=customer')
+    expect(screen.getByTestId('loc')).toHaveTextContent('filter_status=CONFIRMED')
+    expect(screen.getByTestId('loc')).toHaveTextContent('page=2')
+    const salesKeys = client.getQueryCache().getAll().filter((query) => query.queryKey[0] === 'sales-orders')
+    expect(salesKeys.some((query) => query.queryKey.includes('vitest-digest'))).toBe(true)
+  })
+
+  // A realtime event must not replace the rows already on screen.
+  it('salesOrders_explicit_realtime_refresh', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+    renderList('/sales-orders', client)
+    await screen.findByText('SO-2026-0001')
+    const callsBefore = vi.mocked(fetchWithAuth).mock.calls.length
+
+    orders = [createOrder({ id: 'so-new', order_number: 'SO-2026-0099' })]
+    act(() => {
+      for (const queryKey of getQueryKeysToInvalidateForEntityType('SALES_ORDER')) {
+        createEchoSafeInvalidator(client).invalidate(queryKey)
+      }
+    })
+
+    expect(await screen.findByRole('button', { name: deCommon.dataTable.refreshList })).toBeInTheDocument()
+    expect(screen.getByText('SO-2026-0001')).toBeInTheDocument()
+    expect(screen.queryByText('SO-2026-0099')).not.toBeInTheDocument()
+    expect(vi.mocked(fetchWithAuth).mock.calls).toHaveLength(callsBefore)
+  })
+
+  // Missing sales.order.read is a permission state, not a retryable load error.
+  it('403 no retry', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
+      if (String(url).includes('/api/sales-orders')) {
+        return http(403, { statusCode: 403, code: 'HTTP_403', message: 'Forbidden' })
+      }
+      return http(404, {})
+    })
+    renderList()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(deCommon.dataTable.loading.noPermission)
+    expect(screen.queryByRole('button', { name: deCommon.dataTable.loading.retry })).not.toBeInTheDocument()
+    expect(salesOrderRequests()).toHaveLength(1)
   })
 })

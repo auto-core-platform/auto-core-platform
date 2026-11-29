@@ -1,18 +1,23 @@
 import { useMemo } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
+import { salesOrderDetailQueryOptions } from '@/api/sales-orders'
+import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { useAuthRole } from '@/features/actions/use-auth-role'
 import {
   createSalesOrderRowActions,
   type SalesOrderRowActionRecord,
 } from '@/features/actions/sales-order-row-actions'
 import { useRegistryRowBehaviour } from '@/features/actions/use-registry-row-behaviour'
+import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 
 export function useSalesOrderListRowBehaviour() {
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const role = useAuthRole()
   const handleDelete = useSalesOrderDeleteHandler()
 
@@ -21,8 +26,12 @@ export function useSalesOrderListRowBehaviour() {
   const tableRowBehaviour = useMemo(
     () => ({
       onRowClick: (row: SalesOrderRowActionRecord) => navigate(`/sales-orders/${row.id}`),
+      onRowPrefetch: (row: SalesOrderRowActionRecord) => {
+        if (!canOpenBackOfficeDetail(role)) return
+        scheduleDetailPrefetch(queryClient, salesOrderDetailQueryOptions(row.id))
+      },
     }),
-    [navigate],
+    [navigate, queryClient, role],
   )
 
   const runContext = useMemo(
