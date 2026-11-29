@@ -46,7 +46,9 @@ describe('Accounting export (e2e)', () => {
   let userId: string;
 
   beforeAll(async () => {
-    app = await createE2eApp();
+    // QA sees GlobalExceptionFilter. Without it the raw exception code reaches the
+    // client even when the code is missing from the allowlist.
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
 
     prisma = app.get<PrismaService>(PrismaService);
     authService = app.get<AuthService>(AuthService);
