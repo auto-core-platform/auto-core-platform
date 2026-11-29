@@ -254,6 +254,55 @@ test.describe('Blueprint: Dashboard Page', () => {
   });
 });
 
+test.describe('Dashboard donut sample hint (AUT-1091)', () => {
+  test('WHEN the donut is computed from the first 50 of 320 THEN the hint is one short line', async ({ page }, testInfo) => {
+    const vehicles = Array.from({ length: 50 }, (_, index) => ({
+      id: `v${index}`,
+      make: index % 2 === 0 ? 'BMW' : 'Audi',
+      model: 'A4',
+      plate: `W-${index}`,
+      year: 2020,
+    }))
+    await seedWidgetsForApp(page, [
+      {
+        id: 'veh-donut',
+        name: 'Bestand nach Marke',
+        sourceKey: 'vehicles',
+        sourceLabel: 'Fahrzeuge',
+        href: '/vehicles',
+        displayType: 'donut',
+        groupByField: 'make',
+        createdAt: '2026-01-01T00:00:00.000Z',
+      },
+    ])
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: vehicles, meta: { total: 320, page: 1, limit: 50, pageCount: 7 } }),
+      })
+    })
+
+    for (const viewport of [
+      { name: '1280', width: 1280, height: 800 },
+      { name: '375', width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await page.goto('/dashboard')
+      const hint = page.getByTestId('widget-partial-hint')
+      await expect(hint).toBeVisible()
+      await expect(hint).toHaveText('Erste 50 von 320')
+      const text = (await hint.textContent()) ?? ''
+      expect(text.length).toBeLessThanOrEqual(40)
+      await hint.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-1091-dashboard-donut-sample-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    }
+  })
+})
+
 /**
  * Seeds widgets into the app's localStorage using the exact storage key
  * that the DashboardWidgetsProvider will read from in E2E skip-auth mode.

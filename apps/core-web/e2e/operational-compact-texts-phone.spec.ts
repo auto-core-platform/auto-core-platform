@@ -1477,6 +1477,8 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
       await page.waitForLoadState('networkidle')
       const pricePanel = page.getByRole('region', { name: deInventory.bulk.adjustPrice.discovery.panelHeading })
       await expect(pricePanel).toBeVisible()
+      const showPriceDetails = pricePanel.getByRole('button', { name: deInventory.bulk.adjustPrice.discovery.showDetails })
+      if (await showPriceDetails.isVisible()) await showPriceDetails.click()
       const markSeenBtn = pricePanel.getByRole('button', { name: deInventory.bulk.adjustPrice.discovery.markSeen })
       await expect(markSeenBtn).toBeVisible()
       await expect(markSeenBtn).toHaveText('')

@@ -143,7 +143,7 @@
     "noPreviewData": "No preview data",
     "summedValue": "Summed value",
     "totalItems": "Total items",
-    "partialResult": "Calculated from the first {{count}} of {{total}} entries.",
+    "partialResult": "First {{count}} of {{total}}",
     "emptyWidgets": "No widgets configured yet.",
     "emptyWidgetsHint": "Open a list view, apply filters, then click Add to dashboard.",
     "emptyWidgetsInfoAria": "Show note on adding widgets",

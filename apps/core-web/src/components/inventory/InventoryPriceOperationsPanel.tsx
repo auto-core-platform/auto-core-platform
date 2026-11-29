@@ -248,12 +248,19 @@ type PanelProps = {
   onNewPreview?: (item: Pick<InventoryItem, 'id' | 'sku' | 'name'>) => void
 }
 
+/** Phone starts collapsed so the parts list stays on screen. An open list scrolls with the page. */
+function pricePanelStartsExpanded(): boolean {
+  const width = window.innerWidth
+  if (!width) return true
+  return width >= 768
+}
+
 export function InventoryPriceOperationsPanel({ enabled, onNewPreview }: PanelProps) {
   const { t } = useTranslation('inventory')
   const discovery = useInventoryPriceOperationsDiscovery(enabled)
   const fenceMutation = useFenceInventoryPriceOperation()
   const [seenKeys, setSeenKeys] = useState<Set<string>>(() => getSeenPriceOperationKeys())
-  const [expanded, setExpanded] = useState(true)
+  const [expanded, setExpanded] = useState(pricePanelStartsExpanded)
   const [expandedItems, setExpandedItems] = useState<Set<string>>(() => new Set())
   const [fencingKey, setFencingKey] = useState<string | null>(null)
   const [statusOverrides, setStatusOverrides] = useState<Record<string, GuardedPriceItemStatus>>({})
@@ -320,7 +327,7 @@ export function InventoryPriceOperationsPanel({ enabled, onNewPreview }: PanelPr
         onToggleExpanded={() => setExpanded((prev) => !prev)}
       />
       {expanded ? (
-        <div className="mt-3 space-y-2 max-md:max-h-32 max-md:overflow-y-auto">
+        <div className="mt-3 space-y-2">
           <ul className="space-y-2">
             {groups.map((group) => (
               <PriceOperationGroupRow
