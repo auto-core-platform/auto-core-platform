@@ -501,8 +501,11 @@ function useBankTransactionData(
 
   const transactionsQuery = useBankTransactions(statusFilter)
   const transactions = useMemo(
-    () => transactionsQuery.data?.pages.flatMap((page) => page.data) ?? [],
-    [transactionsQuery.data],
+    () =>
+      transactionsQuery.isPlaceholderData
+        ? []
+        : (transactionsQuery.data?.pages.flatMap((page) => page.data) ?? []),
+    [transactionsQuery.data, transactionsQuery.isPlaceholderData],
   )
   const selectedTx = useMemo(
     () => resolveSelectedTransaction(transactions, selectedTxId),

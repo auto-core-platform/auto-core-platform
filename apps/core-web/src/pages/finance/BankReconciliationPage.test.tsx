@@ -548,4 +548,129 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
       expect(screen.getByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()
     })
   })
+
+  it('does not show previous status rows or actions as placeholder data while loading another tab', async () => {
+    let resolveMatched: ((res: Response) => void) | undefined
+    mockFetchWithAuth.mockImplementation(async (url: string) => {
+      if (url.includes('status=UNMATCHED')) {
+        return jsonResponse({ data: [TX_1], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url.includes('status=MATCHED')) {
+        return new Promise<Response>((resolve) => {
+          resolveMatched = resolve
+        })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') {
+        return jsonResponse(SUGGESTIONS_TX_1)
+      }
+      return jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } })
+    })
+
+    const { container } = renderPage()
+    expect(await screen.findByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore })).toBeInTheDocument()
+
+    openTab('Zugeordnet')
+
+    await waitFor(() => {
+      expect(container.querySelector('[aria-busy="true"]')).toBeInTheDocument()
+    })
+    expect(screen.queryByRole('option', { name: /Max Mustermann/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deFinance.bankReconciliation.actions.ignore })).not.toBeInTheDocument()
+
+    await act(async () => {
+      resolveMatched?.(jsonResponse({ data: [], meta: { nextCursor: null, hasNextPage: false } }))
+    })
+
+    expect(await screen.findByText(deFinance.bankReconciliation.emptyMatchedTitle)).toBeInTheDocument()
+  })
+
+  it('refreshes cached destination tab after confirm and ignore, and refreshes page one when switching onto a cached tab', async () => {
+    let matched = false
+    let ignored = false
+    let matchedFetches = 0
+
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes('status=UNMATCHED')) {
+        const rows = [
+          ...(matched ? [] : [TX_1]),
+          ...(ignored ? [] : [TX_2]),
+        ]
+        return jsonResponse({ data: rows, meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url.includes('status=MATCHED')) {
+        matchedFetches += 1
+        return jsonResponse({ data: matched ? [TX_MATCHED] : [], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url.includes('status=IGNORED')) {
+        return jsonResponse({ data: ignored ? [TX_IGNORED_CREDIT] : [], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') {
+        return jsonResponse(SUGGESTIONS_TX_1)
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-2/suggestions') {
+        return jsonResponse({ data: [] })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/confirm' && init?.method === 'POST') {
+        matched = true
+        return jsonResponse({
+          id: 'tx-1',
+          status: 'MATCHED',
+          version: 2,
+          unallocatedAmount: '0.00',
+          allocations: [{ id: 'alloc-1', invoiceId: 'inv-1', amount: '1250.50' }],
+        })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-2/ignore' && init?.method === 'POST') {
+        ignored = true
+        return jsonResponse({
+          id: 'tx-2',
+          status: 'IGNORED',
+          version: 2,
+          unallocatedAmount: '400.00',
+          allocations: [],
+        })
+      }
+      return jsonResponse({ error: 'Not found' }, 404)
+    })
+
+    renderPage()
+    expect(await screen.findByText('RE-2026-0042')).toBeInTheDocument()
+
+    // Visit Zugeordnet and Ignoriert while empty so both caches are populated with static staleTime
+    openTab('Zugeordnet')
+    expect(await screen.findByText(deFinance.bankReconciliation.emptyMatchedTitle)).toBeInTheDocument()
+    const matchedFetchesBeforeConfirm = matchedFetches
+
+    openTab('Ignoriert')
+    expect(await screen.findByText(deFinance.bankReconciliation.emptyIgnoredTitle)).toBeInTheDocument()
+
+    // Return to Offen, confirm TX_1, and ignore TX_2
+    openTab('Offen')
+    expect(await screen.findByText('RE-2026-0042')).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Enter' })
+
+    await waitFor(() => {
+      expect(screen.queryByRole('option', { name: /Max Mustermann/i })).not.toBeInTheDocument()
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
+    await waitFor(() => {
+      expect(screen.queryByRole('option', { name: /Erika Musterfrau/i })).not.toBeInTheDocument()
+    })
+
+    clearUndoEligibleEntry()
+
+    // Switching back to Zugeordnet must show TX_MATCHED and persistent Undo (not stale empty cache)
+    openTab('Zugeordnet')
+    expect(await screen.findByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.undo })).toBeEnabled()
+    expect(matchedFetches).toBeGreaterThan(matchedFetchesBeforeConfirm)
+
+    // Switching back to Ignoriert must show TX_IGNORED_CREDIT and persistent Undo
+    openTab('Ignoriert')
+    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.undo })).toBeEnabled()
+  })
 })
+

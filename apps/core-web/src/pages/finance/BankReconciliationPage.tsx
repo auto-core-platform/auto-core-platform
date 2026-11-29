@@ -90,7 +90,10 @@ export default function BankReconciliationPage() {
                   <TransactionListPane
                     transactions={review.transactions}
                     statusFilter={review.statusFilter}
-                    isLoading={review.transactionsQuery.isLoading}
+                    isLoading={
+                      review.transactionsQuery.isLoading ||
+                      review.transactionsQuery.isPlaceholderData
+                    }
                     isError={review.transactionsQuery.isError}
                     onRetry={() => void review.transactionsQuery.refetch()}
                     selectedTxId={review.selectedTx?.id ?? null}
