@@ -276,6 +276,10 @@ test.describe('Bank reconciliation persistent undo (AUT-1098)', () => {
 
     await expect(page.getByText(deFinance.bankReconciliation.toast.undone)).toBeVisible()
     await expect(matchedOption).toHaveCount(0)
+    await testInfo.attach('bank-reconciliation-cmdk-undone-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
 
     const issuedRes = await request.get(`${scenario.apiBase}/sales/invoices/${scenario.invoiceId}`, {
       headers: scenario.headers,

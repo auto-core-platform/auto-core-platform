@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { resetClientSession } from '@/auth/client-session-reset'
 import { UndoEligibleEntrySessionSync } from '@/features/interaction/use-undo-eligible-entry'
@@ -354,6 +355,7 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
   afterEach(() => {
     cleanup()
     clearUndoEligibleEntry()
+    vi.restoreAllMocks()
   })
 
   it('Scenario 1: allows undoing a confirmed allocation from the Zugeordnet tab with confirmation after toast is gone', async () => {
@@ -522,6 +524,7 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
   })
 
   it('Scenario 5: shows error and keeps matched transaction when undo fails with 409 conflict', async () => {
+    const errorSpy = vi.spyOn(toast, 'error')
     mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
       if (url.includes('status=MATCHED')) {
         return jsonResponse({ data: [TX_MATCHED], meta: { nextCursor: null, hasNextPage: false } })
@@ -540,6 +543,7 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Rückgängig machen' }))
 
     await waitFor(() => {
+      expect(errorSpy).toHaveBeenCalledWith(deFinance.bankReconciliation.toast.undoFailed)
       expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
       expect(screen.getByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()
     })
