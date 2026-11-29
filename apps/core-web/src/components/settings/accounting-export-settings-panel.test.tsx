@@ -9,6 +9,7 @@ import { AccountingExportSettingsPanel } from './accounting-export-settings-pane
 
 afterEach(() => {
   cleanup()
+  profileState.code = 'ACP-DATEV-DE-EUR-1'
 })
 
 const mockEntity = {
@@ -67,8 +68,14 @@ const historyRun = {
 const previewMutateAsync = vi.fn()
 const generateMutateAsync = vi.fn()
 
+const profileState = vi.hoisted(() => ({ code: 'ACP-DATEV-DE-EUR-1' }))
+
 vi.mock('@/api/site-admin', () => ({
   useLegalEntities: () => ({ data: [mockEntity], isLoading: false }),
+  useAccountingProfile: () => ({
+    data: { profile_code: profileState.code },
+    isLoading: false,
+  }),
 }))
 
 vi.mock('@/api/tenant-members', () => ({
@@ -189,5 +196,42 @@ describe('AccountingExportSettingsPanel', () => {
       expect(screen.queryByText(deSettings.accountingExport.preview.title)).not.toBeInTheDocument()
       expect(generateButton).toBeDisabled()
     })
+  })
+
+  it('AUT-1102 scenario 5: RZL overlap warning names Bestandsveränderung and not only DATEV', async () => {
+    profileState.code = 'ACP-RZL-AT-EUR-1'
+    previewMutateAsync.mockResolvedValue({
+      ...previewResult,
+      overlaps: [
+        {
+          id: 'prior-run',
+          dateFrom: '2026-01-01',
+          dateTo: '2026-01-31',
+          createdAt: '2026-02-01T10:00:00.000Z',
+          fileSha256: 'abc',
+          documentCount: 2,
+        },
+      ],
+    })
+
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports={true} />
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), {
+      target: { value: '01.01.2026' },
+    })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), {
+      target: { value: '31.01.2026' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    const warning = await screen.findByText(
+      'Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in RZL doppelt anlegen. Importstatus unbekannt.',
+    )
+    expect(warning).toBeInTheDocument()
+    expect(warning.textContent).not.toContain('DATEV')
   })
 })

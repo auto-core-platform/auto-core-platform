@@ -606,7 +606,7 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
     ]);
   });
 
-  it('loads valued adjustments, omits unvalued (null cost_basis) and already-exported adjustments (Anti-criteria 2 & 4)', async () => {
+  it('includes already-exported valued adjustments for DATEV, RZL and BMD and still queries only valued rows (AUT-1102)', async () => {
     const valuedNew = makeAdjustmentTx({
       id: '33333333-3333-4333-8333-333333333333',
       seq: BigInt(301),
@@ -633,16 +633,39 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
       },
     } as unknown as PrismaService;
 
-    const candidates = await loadAccountingExportCandidates(
-      prismaMock,
-      'tenant-1',
-      'le-1',
-      new Date('2026-03-01T00:00:00.000Z'),
-      new Date('2026-03-31T00:00:00.000Z'),
-      allocationRulesForProfile('ACP-DATEV-DE-EUR-1', {
-        stockAdjustmentAccount: '5800',
-      }),
-    );
+    for (const profileCode of [
+      'ACP-DATEV-DE-EUR-1',
+      'ACP-RZL-AT-EUR-1',
+      'ACP-BMD-AT-EUR-1',
+    ]) {
+      const candidates = await loadAccountingExportCandidates(
+        prismaMock,
+        'tenant-1',
+        'le-1',
+        new Date('2026-03-01T00:00:00.000Z'),
+        new Date('2026-03-31T00:00:00.000Z'),
+        allocationRulesForProfile(profileCode, {
+          stockAdjustmentAccount: '5800',
+        }),
+      );
+
+      expect(candidates.map((candidate) => candidate.id)).toEqual([
+        valuedNew.id,
+        alreadyExported.id,
+      ]);
+      expect(candidates[1]).toMatchObject({
+        kind: 'STOCK_ADJUSTMENT',
+        number: 'BV-302',
+        blockers: [],
+        rows: [
+          expect.objectContaining({
+            gross: '20.00',
+            tax: '0.00',
+            buKey: null,
+          }),
+        ],
+      });
+    }
 
     expect(
       (prismaMock.inventoryTransaction.findMany as jest.Mock).mock.calls[0][0]
@@ -650,8 +673,5 @@ describe('AUT-1049: valued stock corrections as Bestandsveränderung', () => {
     ).toMatchObject({
       cost_basis: { not: null },
     });
-    expect(candidates.map((c) => c.id)).toEqual([valuedNew.id]);
-    expect(candidates[0].kind).toBe('STOCK_ADJUSTMENT');
-    expect(candidates[0].blockers).toEqual([]);
   });
 });
