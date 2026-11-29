@@ -106,6 +106,17 @@ describe('Customer vehicles cursor list (AUT-957 e2e)', () => {
           purpose: 'Vehicle classification',
         })),
       });
+      await prisma.customFieldDefinition.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          entity: 'VEHICLE',
+          key: 'retired',
+          label: 'Retired',
+          type: 'TEXT',
+          purpose: 'Vehicle classification',
+          archived: true,
+        },
+      });
     });
 
     beforeEach(async () => {
@@ -161,6 +172,27 @@ describe('Customer vehicles cursor list (AUT-957 e2e)', () => {
       },
     );
 
+    // Regression AUT-1104: unknown/archived/malformed cf keys returned 200 with the unfiltered list.
+    it('fails closed on an unknown cf key in cursor list and capped count (422 CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED)', async () => {
+      const filter = { 'cf.nope': 'x' };
+      const page = await list(filter).expect(422);
+      const total = await count().query(filter).expect(422);
+      expect([page.body.code, total.body.code]).toEqual([
+        'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
+        'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
+      ]);
+    });
+
+    it('fails closed on an archived cf key in the cursor list (422 CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED)', async () => {
+      const page = await list({ 'cf.retired': 'x' }).expect(422);
+      expect(page.body.code).toBe('CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED');
+    });
+
+    it('fails closed on a malformed cf name in the cursor list (422 CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED)', async () => {
+      const page = await list({ 'cf.Nope!': 'x' }).expect(422);
+      expect(page.body.code).toBe('CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED');
+    });
+
     it('rejects offset mode with an active custom field filter fail-closed (400 CUSTOM_FIELD_FILTER_REQUIRES_CURSOR)', async () => {
       const response = await request(app.getHttpServer())
         .get(VEHICLES)
@@ -170,27 +202,41 @@ describe('Customer vehicles cursor list (AUT-957 e2e)', () => {
       expect(response.body.code).toBe('CUSTOM_FIELD_FILTER_REQUIRES_CURSOR');
     });
 
-    it('ignores unknown custom keys in offset mode so the list loads', async () => {
+    // Regression AUT-1104: unknown/archived cf keys in offset mode returned 200 unfiltered.
+    it('fails closed on an unknown cf key in offset mode (422 CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED)', async () => {
       const response = await request(app.getHttpServer())
         .get(VEHICLES)
         .set('Authorization', bearer)
-        .query({ page: '1', pageSize: '25', 'cf.unknown': 'x' })
-        .expect(200);
-      expect(response.body.data).toHaveLength(3);
+        .query({ page: '1', pageSize: '25', 'cf.nope': 'x' })
+        .expect(422);
+      expect(response.body.code).toBe('CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED');
     });
 
-    it('ignores active custom filters in offset mode when the custom_fields flag is off', async () => {
+    it('fails closed on an archived cf key in offset mode (422 CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED)', async () => {
+      const response = await request(app.getHttpServer())
+        .get(VEHICLES)
+        .set('Authorization', bearer)
+        .query({ page: '1', pageSize: '25', 'cf.retired': 'x' })
+        .expect(422);
+      expect(response.body.code).toBe('CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED');
+    });
+
+    it('ignores active and unknown custom filters when the custom_fields flag is off', async () => {
       await basePrisma.tenant.update({
         where: { id: tenant.tenantId },
         data: { custom_fields_enabled: false },
       });
       try {
-        const response = await request(app.getHttpServer())
+        const offset = await request(app.getHttpServer())
           .get(VEHICLES)
           .set('Authorization', bearer)
-          .query({ page: '1', pageSize: '25', 'cf.bay': 'AB1' })
+          .query({ page: '1', pageSize: '25', 'cf.bay': 'AB1', 'cf.nope': 'x' })
           .expect(200);
-        expect(response.body.data).toHaveLength(3);
+        const cursor = await list({ 'cf.nope': 'x' }).expect(200);
+        expect([
+          offset.body.data.length,
+          cursor.body.data.map((row: { model: string }) => row.model),
+        ]).toEqual([3, ['100', '10', '2']]);
       } finally {
         await basePrisma.tenant.update({
           where: { id: tenant.tenantId },
