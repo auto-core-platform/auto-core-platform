@@ -481,7 +481,7 @@ test.describe('Bank reconciliation persistent undo UI (AUT-1098)', () => {
     await expect(restoredRow).toBeVisible()
     await page.setViewportSize({ width: 1280, height: 720 })
     await expect(restoredRow).toBeVisible()
-    await expect(undoneToast).toBeInViewport()
+    await expect(undoneToast).toBeInViewport({ ratio: 1 })
     await testInfo.attach('bank-reconciliation-undo-confirmed-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -490,7 +490,7 @@ test.describe('Bank reconciliation persistent undo UI (AUT-1098)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await restoredRow.scrollIntoViewIfNeeded()
     await expect(restoredRow).toBeVisible()
-    await expect(undoneToast).toBeInViewport()
+    await expect(undoneToast).toBeInViewport({ ratio: 1 })
     await testInfo.attach('bank-reconciliation-undo-confirmed-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -652,14 +652,14 @@ test.describe('Bank reconciliation undo wording (AUT-1105)', () => {
     await expect(page.getByRole('alertdialog')).toHaveCount(0)
     await expect(page.getByText(deFinance.bankReconciliation.toast.undoFailed)).toHaveCount(0)
     await expect(matchedRow).toBeVisible()
-    await expect(lockToast).toBeInViewport()
+    await expect(lockToast).toBeInViewport({ ratio: 1 })
     await testInfo.attach('bank-reconciliation-undo-locked-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
 
     await page.setViewportSize({ width: 375, height: 812 })
-    await expect(lockToast).toBeInViewport()
+    await expect(lockToast).toBeInViewport({ ratio: 1 })
     await expect(matchedRow).toBeVisible()
     await testInfo.attach('bank-reconciliation-undo-locked-de-375', {
       body: await page.screenshot(),
