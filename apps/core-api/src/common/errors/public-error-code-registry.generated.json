@@ -632,51 +632,51 @@
       "params": []
     },
     "EXPORT_BLOCKED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "EXPORT_EMPTY_PERIOD": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "EXPORT_IDEMPOTENCY_CONFLICT": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "EXPORT_INVALID_RANGE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "EXPORT_OVERLAP_NOT_ACKNOWLEDGED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "EXPORT_PERIOD_NOT_CLOSED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "EXPORT_PREVIEW_STALE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "EXPORT_PROFILE_DISABLED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "EXPORT_PROFILE_NOT_READY": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "EXPORT_RANGE_TOO_LARGE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "EXPORT_SCOPE_INCOMPLETE": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "EXPORT_SERIALIZER_UNSUPPORTED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "EXTERNAL_RESULT_CONFLICT": {
