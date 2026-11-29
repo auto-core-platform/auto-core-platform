@@ -33,8 +33,12 @@ export type CommunicationEventSummary = {
 
 export const consentKeys = {
   all: ['customer-consent'] as const,
+  preferencesCustomer: (customerId: string) =>
+    ['customer-consent', 'preferences', customerId] as const,
   preferences: (customerId: string, controllerLegalEntityId?: string | null) =>
     ['customer-consent', 'preferences', customerId, controllerLegalEntityId ?? null] as const,
+  historyCustomer: (customerId: string) =>
+    ['customer-consent', 'history', customerId] as const,
   history: (customerId: string, controllerLegalEntityId?: string | null) =>
     ['customer-consent', 'history', customerId, controllerLegalEntityId ?? null] as const,
 }
@@ -100,8 +104,8 @@ export function useRecordCommunicationEvent(customerId: string) {
         },
       ),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['customer-consent', 'preferences', customerId] })
-      void queryClient.invalidateQueries({ queryKey: ['customer-consent', 'history', customerId] })
+      void queryClient.invalidateQueries({ queryKey: consentKeys.preferencesCustomer(customerId) })
+      void queryClient.invalidateQueries({ queryKey: consentKeys.historyCustomer(customerId) })
       void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
     },
   })
