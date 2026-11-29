@@ -24211,6 +24211,50 @@
           "CANCELLED"
         ]
       },
+      "InvoiceTaxBucketDto": {
+        "type": "object",
+        "properties": {
+          "rate": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "net": {
+            "type": "string",
+            "example": "100.00"
+          },
+          "tax": {
+            "type": "string",
+            "example": "20.00"
+          },
+          "gross": {
+            "type": "string",
+            "example": "120.00"
+          }
+        },
+        "required": [
+          "rate",
+          "net",
+          "tax",
+          "gross"
+        ]
+      },
+      "InvoicePaymentTermsDto": {
+        "type": "object",
+        "properties": {
+          "days": {
+            "type": "number",
+            "example": 14
+          },
+          "text": {
+            "type": "string",
+            "example": "Zahlbar innerhalb von 14 Tagen ohne Abzug."
+          }
+        },
+        "required": [
+          "days",
+          "text"
+        ]
+      },
       "InvoiceTaxMode": {
         "type": "string",
         "enum": [
@@ -24354,6 +24398,21 @@
             "type": "string",
             "example": "0.01",
             "description": "Frozen rounding adjustment included in the issued gross total."
+          },
+          "tax_breakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InvoiceTaxBucketDto"
+            }
+          },
+          "payment_terms": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InvoicePaymentTermsDto"
+              }
+            ]
           },
           "tax_mode": {
             "allOf": [

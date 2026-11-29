@@ -371,3 +371,220 @@ describe('InvoiceDetailPage loading vs 404 (AUT-1089)', () => {
   })
 })
 
+describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)', () => {
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    mockIsLoading = false
+    mockActiveRole = 'OWNER'
+    mockCreditContext = undefined
+    await changeUiLanguage('de')
+  })
+
+  afterEach(async () => {
+    await changeUiLanguage('de')
+    cleanup()
+  })
+
+  // AUT-1094 S1 & S2: issued multi-rate invoice shows per-rate VAT block and payment terms in DE & EN
+  it('shows per-rate VAT rows matching tax_breakdown and payment terms alongside due date in DE', () => {
+    const invoice = makeInvoice({
+      status: 'ISSUED',
+      total_net: '60.18',
+      total_tax: '9.02',
+      total_gross: '69.20',
+      payment_terms: {
+        days: 14,
+        text: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.',
+      },
+      tax_breakdown: [
+        { rate: '10.00', net: '30.12', tax: '3.01', gross: '33.13' },
+        { rate: '20.00', net: '30.06', tax: '6.01', gross: '36.07' },
+      ],
+    } as Partial<Invoice>)
+
+    asMock(salesApi.useInvoice).mockReturnValue({
+      data: invoice,
+      isLoading: false,
+      isPending: false,
+      isError: false,
+      error: null,
+    })
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/sales/invoices/inv-1']}>
+          <Routes>
+            <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText('Zahlungsbedingungen')).toBeInTheDocument()
+    expect(screen.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.')).toBeInTheDocument()
+    expect(screen.getByText('Umsatzsteuer-Aufschlüsselung')).toBeInTheDocument()
+    expect(screen.getByText(/10 % USt \(Netto €\s*30,12\)/)).toBeInTheDocument()
+    expect(screen.getByText(/€\s*3,01/)).toBeInTheDocument()
+    expect(screen.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeInTheDocument()
+    expect(screen.getByText(/€\s*6,01/)).toBeInTheDocument()
+    expect(screen.getByText(/€\s*9,02/)).toBeInTheDocument()
+  })
+
+  it('shows per-rate VAT breakdown and payment terms in EN', async () => {
+    await changeUiLanguage('en')
+    const invoice = makeInvoice({
+      status: 'ISSUED',
+      total_net: '60.18',
+      total_tax: '9.02',
+      total_gross: '69.20',
+      payment_terms: {
+        days: 14,
+        text: 'Payable within 14 days.',
+      },
+      tax_breakdown: [
+        { rate: '10.00', net: '30.12', tax: '3.01', gross: '33.13' },
+        { rate: '20.00', net: '30.06', tax: '6.01', gross: '36.07' },
+      ],
+    } as Partial<Invoice>)
+
+    asMock(salesApi.useInvoice).mockReturnValue({
+      data: invoice,
+      isLoading: false,
+      isPending: false,
+      isError: false,
+      error: null,
+    })
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/sales/invoices/inv-1']}>
+          <Routes>
+            <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText('Payment terms')).toBeInTheDocument()
+    expect(screen.getByText('Payable within 14 days.')).toBeInTheDocument()
+    expect(screen.getByText('VAT breakdown')).toBeInTheDocument()
+    expect(screen.getByText(/10% VAT \(net €\s*30,12\)/)).toBeInTheDocument()
+    expect(screen.getByText(/20% VAT \(net €\s*30,06\)/)).toBeInTheDocument()
+  })
+
+  // AUT-1094 S3 & Anti-criterion: uses frozen tax_breakdown from API, never recomputes from line items
+  it('renders frozen pre-1087 tax_breakdown without recomputing from line items', () => {
+    const invoice = makeInvoice({
+      status: 'ISSUED',
+      total_net: '60.18',
+      total_tax: '9.00',
+      total_gross: '69.18',
+      items: [
+        { id: 'l1', description: 'A', quantity: '1', unit_price: '10.02', tax_rate: 20 },
+        { id: 'l2', description: 'B', quantity: '1', unit_price: '10.02', tax_rate: 20 },
+        { id: 'l3', description: 'C', quantity: '1', unit_price: '10.02', tax_rate: 20 },
+      ],
+      tax_breakdown: [
+        { rate: '20.00', net: '30.06', tax: '6.00', gross: '36.06' },
+      ],
+    } as Partial<Invoice>)
+
+    asMock(salesApi.useInvoice).mockReturnValue({
+      data: invoice,
+      isLoading: false,
+      isPending: false,
+      isError: false,
+      error: null,
+    })
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/sales/invoices/inv-1']}>
+          <Routes>
+            <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeInTheDocument()
+    expect(screen.getByText(/€\s*6,00/)).toBeInTheDocument()
+  })
+
+  // AUT-1094 S4: draft workshop invoice shows per-rate VAT breakdown
+  it('renders per-rate VAT breakdown for DRAFT invoices', () => {
+    const invoice = makeInvoice({
+      status: 'DRAFT',
+      invoice_number: null,
+      draft_number: 'RE-D-1042',
+      workshop_order_id: 'wo-1',
+      total_net: '60.18',
+      total_tax: '9.02',
+      total_gross: '69.20',
+      tax_breakdown: [
+        { rate: '10.00', net: '30.12', tax: '3.01', gross: '33.13' },
+        { rate: '20.00', net: '30.06', tax: '6.01', gross: '36.07' },
+      ],
+    } as Partial<Invoice>)
+
+    asMock(salesApi.useInvoice).mockReturnValue({
+      data: invoice,
+      isLoading: false,
+      isPending: false,
+      isError: false,
+      error: null,
+    })
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/sales/invoices/inv-1']}>
+          <Routes>
+            <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.getByText('Umsatzsteuer-Aufschlüsselung')).toBeInTheDocument()
+    expect(screen.getByText(/€\s*3,01/)).toBeInTheDocument()
+    expect(screen.getByText(/€\s*6,01/)).toBeInTheDocument()
+  })
+
+  it('omits per-rate VAT breakdown for MARGIN_SCHEME invoices', () => {
+    const invoice = makeInvoice({
+      status: 'ISSUED',
+      tax_mode: 'MARGIN_SCHEME',
+      total_net: '15000.00',
+      total_tax: '0.00',
+      total_gross: '15000.00',
+      tax_breakdown: [],
+    } as Partial<Invoice>)
+
+    asMock(salesApi.useInvoice).mockReturnValue({
+      data: invoice,
+      isLoading: false,
+      isPending: false,
+      isError: false,
+      error: null,
+    })
+
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={['/sales/invoices/inv-1']}>
+          <Routes>
+            <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    )
+
+    expect(screen.queryByText('Umsatzsteuer-Aufschlüsselung')).not.toBeInTheDocument()
+  })
+})
+
+

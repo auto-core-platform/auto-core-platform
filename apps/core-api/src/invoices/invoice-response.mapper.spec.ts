@@ -70,6 +70,7 @@ describe('omitInvoiceSnapshot', () => {
       id: 'invoice-rounded',
       status: 'ISSUED',
       rounding_amount: '0.01',
+      payment_terms: { days: 14, text: '14 Tage netto' },
     });
   });
 
@@ -194,5 +195,112 @@ describe('omitInvoiceSnapshot', () => {
     });
 
     expect(response).not.toHaveProperty('margin_scheme_legal_note');
+  });
+
+  // AUT-1094 S1 & S2: issued invoice exposes frozen per-rate tax_breakdown and payment_terms from v2 snapshot
+  it('AUT-1094: exposes tax_breakdown and payment_terms from v2 snapshot on issued invoices', () => {
+    const taxBreakdown = [
+      { rate: '10.00', net: '30.12', tax: '3.01', gross: '33.13' },
+      { rate: '20.00', net: '30.06', tax: '6.01', gross: '36.07' },
+    ];
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-issued-multirate',
+      status: 'ISSUED',
+      tax_mode: InvoiceTaxMode.STANDARD,
+      snapshot: {
+        ...marginV2SnapshotBase,
+        seller: { name: 'Garage GmbH' },
+        tax_mode: 'STANDARD',
+        payment_terms: { days: 14, text: 'Zahlbar innerhalb von 14 Tagen.' },
+        tax_breakdown: taxBreakdown,
+        total_net: '60.18',
+        total_tax: '9.02',
+        total_gross: '69.20',
+      },
+    });
+
+    expect(response.tax_breakdown).toEqual(taxBreakdown);
+    expect(response.payment_terms).toEqual({
+      days: 14,
+      text: 'Zahlbar innerhalb von 14 Tagen.',
+    });
+  });
+
+  // AUT-1094 S3: pre-AUT-1087 frozen snapshot is returned verbatim, never recomputed from items
+  it('AUT-1094: preserves frozen pre-1087 snapshot tax_breakdown without recomputing from items', () => {
+    const frozenBreakdown = [
+      { rate: '10.00', net: '30.12', tax: '3.00', gross: '33.12' },
+      { rate: '20.00', net: '30.06', tax: '6.00', gross: '36.06' },
+    ];
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-pre-1087',
+      status: 'ISSUED',
+      tax_mode: InvoiceTaxMode.STANDARD,
+      items: [
+        { id: 'l1', quantity: '1', unit_price: '10.02', tax_rate: 20 },
+        { id: 'l2', quantity: '1', unit_price: '10.02', tax_rate: 20 },
+        { id: 'l3', quantity: '1', unit_price: '10.02', tax_rate: 20 },
+        { id: 'l4', quantity: '1', unit_price: '10.04', tax_rate: 10 },
+        { id: 'l5', quantity: '1', unit_price: '10.04', tax_rate: 10 },
+        { id: 'l6', quantity: '1', unit_price: '10.04', tax_rate: 10 },
+      ],
+      snapshot: {
+        ...marginV2SnapshotBase,
+        seller: { name: 'Garage GmbH' },
+        tax_mode: 'STANDARD',
+        tax_breakdown: frozenBreakdown,
+        total_net: '60.18',
+        total_tax: '9.00',
+        total_gross: '69.18',
+      },
+    });
+
+    expect(response.tax_breakdown).toEqual(frozenBreakdown);
+  });
+
+  // AUT-1094 S4 & Anti-criteria: draft computes per-rate tax_breakdown using AUT-1087 Decimal half-up rule
+  it('AUT-1094: computes per-rate tax_breakdown and payment_terms for DRAFT invoices', () => {
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-draft-multirate',
+      status: 'DRAFT',
+      tax_mode: InvoiceTaxMode.STANDARD,
+      snapshot: null,
+      customer: { payment_terms_days: 30 },
+      legal_entity: {
+        country_iso: 'AT',
+        payment_terms_days: 14,
+        payment_terms_text: 'Zahlbar innerhalb von 30 Tagen.',
+      },
+      items: [
+        { id: 'l1', quantity: '1', unit_price: '10.02', tax_rate: 20 },
+        { id: 'l2', quantity: '1', unit_price: '10.02', tax_rate: 20 },
+        { id: 'l3', quantity: '1', unit_price: '10.02', tax_rate: 20 },
+        { id: 'l4', quantity: '1', unit_price: '10.04', tax_rate: 10 },
+        { id: 'l5', quantity: '1', unit_price: '10.04', tax_rate: 10 },
+        { id: 'l6', quantity: '1', unit_price: '10.04', tax_rate: 10 },
+      ],
+    });
+
+    expect(response.tax_breakdown).toEqual([
+      { rate: '10.00', net: '30.12', tax: '3.01', gross: '33.13' },
+      { rate: '20.00', net: '30.06', tax: '6.01', gross: '36.07' },
+    ]);
+    expect(response.payment_terms).toEqual({
+      days: 30,
+      text: 'Zahlbar innerhalb von 30 Tagen.',
+    });
+    expect(response).not.toHaveProperty('legal_entity');
+  });
+
+  it('AUT-1094: omits tax_breakdown for MARGIN_SCHEME invoices', () => {
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-draft-margin',
+      status: 'DRAFT',
+      tax_mode: InvoiceTaxMode.MARGIN_SCHEME,
+      snapshot: null,
+      items: [{ id: 'l1', quantity: '1', unit_price: '15000.00', tax_rate: 0 }],
+    });
+
+    expect(response.tax_breakdown).toBeUndefined();
   });
 });

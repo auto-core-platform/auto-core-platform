@@ -7486,6 +7486,22 @@ export interface components {
         };
         /** @enum {string} */
         InvoiceStatus: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
+        InvoiceTaxBucketDto: {
+            /** @example 20.00 */
+            rate: string;
+            /** @example 100.00 */
+            net: string;
+            /** @example 20.00 */
+            tax: string;
+            /** @example 120.00 */
+            gross: string;
+        };
+        InvoicePaymentTermsDto: {
+            /** @example 14 */
+            days: number;
+            /** @example Zahlbar innerhalb von 14 Tagen ohne Abzug. */
+            text: string;
+        };
         /** @enum {string} */
         InvoiceTaxMode: "STANDARD" | "MARGIN_SCHEME";
         /** @enum {string} */
@@ -7532,6 +7548,8 @@ export interface components {
              * @example 0.01
              */
             rounding_amount?: string;
+            tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
+            payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
             tax_mode?: components["schemas"]["InvoiceTaxMode"];
             global_discount_type?: components["schemas"]["DiscountType"] | null;
             global_discount_value?: string | null;
