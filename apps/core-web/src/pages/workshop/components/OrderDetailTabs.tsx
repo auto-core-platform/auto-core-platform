@@ -23,7 +23,7 @@ export function OrderDetailTabs({ orderId }: OrderDetailTabsProps) {
           end={tab.end}
           className={({ isActive }) =>
             cn(
-              '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors',
+              '-mb-px border-b-2 px-3 py-2 text-sm font-medium transition-colors max-sm:inline-flex max-sm:min-h-11 max-sm:items-center',
               isActive
                 ? 'border-foreground text-foreground'
                 : 'border-transparent text-muted-foreground hover:text-foreground',

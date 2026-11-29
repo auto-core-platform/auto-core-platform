@@ -76,7 +76,7 @@ export function DataTablePagination<TData extends object>({
         <Button
           variant="outline"
           size="sm"
-          className="max-md:h-11"
+          className="max-md:h-11 max-sm:border-foreground/60 max-sm:text-foreground"
           onClick={() => table.previousPage()}
           disabled={!table.getCanPreviousPage()}
         >
@@ -91,7 +91,7 @@ export function DataTablePagination<TData extends object>({
         <Button
           variant="outline"
           size="sm"
-          className="max-md:h-11"
+          className="max-md:h-11 max-sm:border-foreground/60 max-sm:text-foreground"
           onClick={() => table.nextPage()}
           disabled={!canNext}
         >
