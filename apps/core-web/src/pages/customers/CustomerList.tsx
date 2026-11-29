@@ -83,8 +83,11 @@ export default function CustomerList() {
       cell: ({ row }) => {
         const phone = row.original.phone?.trim()
         return (
-          <div className="flex min-w-0 flex-col text-sm">
-            <span className="min-w-0 break-all">{row.original.email}</span>
+          <div className="flex w-full min-w-0 max-w-full flex-col text-sm">
+            {/* break-all splits the domain mid-token; ellipsis keeps each token intact. */}
+            <span className="block min-w-0 max-w-full truncate" title={row.original.email ?? undefined}>
+              {row.original.email}
+            </span>
             {phone ? (
               isMobile ? (
                 <a

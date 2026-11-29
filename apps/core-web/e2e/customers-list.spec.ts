@@ -345,4 +345,143 @@ test.describe('Customers list row navigation (AUT-220)', () => {
       });
     });
   });
+
+  // AUT-1093: break-all splits the domain wherever the 375px line ends ("…auto.core.a/t").
+  const shortEmail = 'qa@auto.core.at';
+  const longEmail = `${'Werkstattannahme'.repeat(4)}@auto.core.at`;
+  const contactPhone = '+43 660 7654321';
+
+  async function showContactEmails(page: import('@playwright/test').Page) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(
+          createMockListResponse([
+            createMockCustomer({
+              id: 'cust-email-short',
+              first_name: 'QA',
+              last_name: 'Kontakt',
+              email: shortEmail,
+              phone: contactPhone,
+            }),
+            createMockCustomer({
+              id: 'cust-email-long',
+              first_name: 'Lange',
+              last_name: 'Adresse',
+              email: longEmail,
+              phone: contactPhone,
+            }),
+          ]),
+        ),
+      });
+    });
+    await new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer).navigate('/customers');
+  }
+
+  async function emailLayout(email: import('@playwright/test').Locator) {
+    return email.evaluate((node) => {
+      // Overflow hidden reports the full line and the clipped fragment on the same baseline. A wrap is a second baseline.
+      const lineTops = (range: Range) => {
+        const tops = new Set<number>();
+        for (const rect of range.getClientRects()) {
+          if (rect.width > 0 && rect.height > 0) tops.add(Math.round(rect.top));
+        }
+        return tops.size;
+      };
+      const broken: string[] = [];
+      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+      let current = walker.nextNode();
+      while (current) {
+        const text = current.textContent ?? '';
+        for (const match of text.matchAll(/[A-Za-z0-9]+/g)) {
+          const range = document.createRange();
+          const start = match.index ?? 0;
+          range.setStart(current, start);
+          range.setEnd(current, start + match[0].length);
+          if (lineTops(range) > 1) broken.push(match[0]);
+        }
+        current = walker.nextNode();
+      }
+      const whole = document.createRange();
+      whole.selectNodeContents(node);
+      return {
+        broken,
+        lineCount: lineTops(whole),
+        text: node.textContent,
+        title: node.getAttribute('title'),
+        scrollWidth: node.scrollWidth,
+        clientWidth: node.clientWidth,
+      };
+    });
+  }
+
+  test('WHEN the customer list is shown at 375px with an email such as qa@auto.core.at THEN the visible text does not split inside auto or core', async ({ page }, testInfo) => {
+    const widths = [
+      { width: 1280, height: 900, shot: 'customer-list-email-wrap-de-1280' },
+      { width: 375, height: 812, shot: 'customer-list-email-wrap-de-375' },
+      { width: 390, height: 844, shot: 'customer-list-email-wrap-de-390' },
+    ] as const;
+
+    for (const viewport of widths) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await showContactEmails(page);
+
+      const shortRow = page.locator('[data-table-row="true"]').filter({ hasText: 'QA Kontakt' });
+      const short = shortRow.getByText(shortEmail, { exact: true });
+      await expect(short).toBeVisible();
+      const shortLayout = await emailLayout(short);
+      expect(shortLayout.broken, `${viewport.width}px splits a token in ${shortEmail}`).toEqual([]);
+      expect(shortLayout.text, 'saved email is rendered unchanged').toBe(shortEmail);
+      expect(shortLayout.lineCount, `${viewport.width}px wraps ${shortEmail}`).toBe(1);
+
+      const longRow = page.locator('[data-table-row="true"]').filter({ hasText: 'Lange Adresse' });
+      const long = longRow.getByText(longEmail, { exact: true });
+      await expect(long).toBeVisible();
+      const longLayout = await emailLayout(long);
+      expect(longLayout.broken, `${viewport.width}px splits a token in the long address`).toEqual([]);
+      expect(longLayout.text, 'saved email is rendered unchanged').toBe(longEmail);
+
+      if (viewport.width < 768) {
+        const tel = shortRow.locator('a[href^="tel:"]');
+        await expect(tel).toHaveText(contactPhone);
+        await expect(tel).toHaveAttribute('href', 'tel:+436607654321');
+        const box = (await tel.boundingBox())!;
+        expect(box.height).toBeGreaterThanOrEqual(43.5);
+        expect(box.width).toBeGreaterThanOrEqual(43.5);
+        expect(await pageOverflow(page), 'page is wider than the screen').toBeLessThanOrEqual(0);
+        const emailBox = (await long.boundingBox())!;
+        expect(emailBox.x + emailBox.width).toBeLessThanOrEqual(viewport.width + 1);
+      }
+
+      await expect(short).toBeVisible();
+      await testInfo.attach(viewport.shot, { body: await page.screenshot(), contentType: 'image/png' });
+    }
+  });
+
+  test('WHEN the customer email is truncated at 375px THEN the full address is available on the title', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await showContactEmails(page);
+
+    const long = page.locator('[data-table-row="true"]').filter({ hasText: 'Lange Adresse' }).getByText(longEmail, { exact: true });
+    await expect(long).toBeVisible();
+    const layout = await emailLayout(long);
+    expect(layout.lineCount, 'truncated address stays on one line').toBe(1);
+    expect(layout.scrollWidth, 'address is truncated rather than fully expanded').toBeGreaterThan(layout.clientWidth);
+    expect(layout.title, 'full address on title').toBe(longEmail);
+    expect(layout.text, 'saved email is rendered unchanged').toBe(longEmail);
+    await expect(long).toBeVisible();
+    await testInfo.attach('customer-list-email-truncated-title-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await expect(long).toBeVisible();
+    await expect(long).toHaveAttribute('title', longEmail);
+    await testInfo.attach('customer-list-email-title-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });
