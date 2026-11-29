@@ -841,5 +841,69 @@ describe('BankReconciliationPage undo wording (AUT-1105)', () => {
     })
     expect(await screen.findByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()
   })
+
+  it('Scenario 4: fast undo after unmount and remount still toasts the ignore wording', async () => {
+    const successSpy = vi.spyOn(toast, 'success')
+    let ignored = false
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes('status=UNMATCHED')) {
+        return jsonResponse({ data: ignored ? [] : [TX_2], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url.includes('status=IGNORED')) {
+        return jsonResponse({
+          data: ignored ? [{ ...TX_2, status: 'IGNORED' as const, version: 2 }] : [],
+          meta: { nextCursor: null, hasNextPage: false },
+        })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-2/suggestions') {
+        return jsonResponse({ data: [] })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-2/ignore' && init?.method === 'POST') {
+        ignored = true
+        return jsonResponse({
+          id: 'tx-2',
+          status: 'IGNORED',
+          version: 2,
+          unallocatedAmount: '400.00',
+          allocations: [],
+        })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-2/undo' && init?.method === 'POST') {
+        ignored = false
+        return jsonResponse({
+          id: 'tx-2',
+          status: 'UNMATCHED',
+          version: 3,
+          unallocatedAmount: '400.00',
+          allocations: [],
+        })
+      }
+      return jsonResponse(EMPTY_PAGE)
+    })
+
+    const { unmount } = renderPage()
+    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
+    await waitFor(() => {
+      expect(screen.queryByRole('option', { name: /Erika Musterfrau/i })).not.toBeInTheDocument()
+    })
+    expect(getBankUndoEligibleEntry()).not.toBeNull()
+
+    unmount()
+    renderPage()
+    expect(await screen.findByText(deFinance.bankReconciliation.emptyTitle)).toBeInTheDocument()
+
+    const { runLatestEligibleUndoFromShortcut } = await import('@/features/interaction/undo-eligible-entry-store')
+    act(() => {
+      runLatestEligibleUndoFromShortcut()
+    })
+
+    await waitFor(() => {
+      expect(successSpy).toHaveBeenCalledWith('Ignorierung rückgängig gemacht.')
+    })
+    expect(successSpy).not.toHaveBeenCalledWith(deFinance.bankReconciliation.toast.undone)
+    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+  })
 })
 

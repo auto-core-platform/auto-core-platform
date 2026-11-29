@@ -119,7 +119,7 @@ function isTerminalUndoError(error: unknown): boolean {
   return status === 403 || status === 404 || status === 409
 }
 
-type UndoMeta = Omit<BankUndoDialogTarget, 'transactionId' | 'expectedVersion' | 'allocationId'>
+type UndoMeta = Omit<BankUndoDialogTarget, 'transactionId' | 'expectedVersion' | 'allocationId' | 'status'>
 
 function buildFallbackUndoTarget(
   current: NonNullable<ReturnType<typeof getBankUndoEligibleEntry>>,
@@ -129,7 +129,7 @@ function buildFallbackUndoTarget(
     transactionId: current.transactionId,
     expectedVersion: current.expectedVersion,
     allocationId: current.allocationId,
-    status: lastMeta?.status ?? 'MATCHED',
+    status: current.status,
     remitterName: lastMeta?.remitterName ?? current.label,
     amount: lastMeta?.amount ?? '0',
   }
@@ -203,7 +203,7 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
       transactionId: current.transactionId,
       expectedVersion: current.expectedVersion,
       allocationId: current.allocationId,
-      status: lastUndoMetaRef.current?.status ?? 'MATCHED',
+      status: current.status,
     })
   }, [executeUndo])
 
@@ -229,7 +229,6 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
     ) => {
       dismissUndoToast()
       lastUndoMetaRef.current = {
-        status: entry.status,
         remitterName: entry.remitterName,
         amount: entry.amount,
       }
@@ -239,6 +238,7 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
         expectedVersion: entry.expectedVersion,
         allocationId: entry.allocationId,
         label: entry.label,
+        status: entry.status,
         contextGeneration: getClientSessionGeneration(),
       })
       undoToastIdRef.current = toast.success(message, {

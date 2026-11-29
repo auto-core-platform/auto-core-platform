@@ -368,6 +368,25 @@ test.describe('Bank reconciliation persistent undo UI (AUT-1098)', () => {
     })
 
     let undone = false
+    const matchedRow = {
+      id: 'tx-matched-1',
+      legal_entity_id: 'le-1',
+      import_id: 'imp-1',
+      receiving_iban: 'AT611904300234573201',
+      booking_date: '2026-11-10',
+      value_date: '2026-11-10',
+      amount: '1250.50',
+      currency: 'EUR',
+      is_credit: true,
+      non_eur: false,
+      remitter_name: 'Max Mustermann',
+      remitter_iban_last4: '4321',
+      reference_text: 'Rechnung RE-2026-0042',
+      bank_ref: 'REF-MATCHED-1',
+      status: 'MATCHED',
+      version: 2,
+      createdAt: '2026-11-10T10:00:00.000Z',
+    }
     await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), async (route) => {
       const url = new URL(route.request().url())
       const status = url.searchParams.get('status') ?? 'UNMATCHED'
@@ -376,27 +395,18 @@ test.describe('Bank reconciliation persistent undo UI (AUT-1098)', () => {
           status: 200,
           contentType: 'application/json',
           body: JSON.stringify({
-            data: [
-              {
-                id: 'tx-matched-1',
-                legal_entity_id: 'le-1',
-                import_id: 'imp-1',
-                receiving_iban: 'AT611904300234573201',
-                booking_date: '2026-11-10',
-                value_date: '2026-11-10',
-                amount: '1250.50',
-                currency: 'EUR',
-                is_credit: true,
-                non_eur: false,
-                remitter_name: 'Max Mustermann',
-                remitter_iban_last4: '4321',
-                reference_text: 'Rechnung RE-2026-0042',
-                bank_ref: 'REF-MATCHED-1',
-                status: 'MATCHED',
-                version: 2,
-                createdAt: '2026-11-10T10:00:00.000Z',
-              },
-            ],
+            data: [matchedRow],
+            meta: { nextCursor: null, hasNextPage: false },
+          }),
+        })
+        return
+      }
+      if (status === 'UNMATCHED' && undone) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [{ ...matchedRow, status: 'UNMATCHED', version: 3 }],
             meta: { nextCursor: null, hasNextPage: false },
           }),
         })
@@ -408,6 +418,13 @@ test.describe('Bank reconciliation persistent undo UI (AUT-1098)', () => {
         body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false } }),
       })
     })
+
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/tx-matched-1/suggestions'),
+      async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+      },
+    )
 
     await page.route(
       AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/tx-matched-1/undo'),
@@ -455,8 +472,29 @@ test.describe('Bank reconciliation persistent undo UI (AUT-1098)', () => {
     })
 
     await confirmUndoButton.click()
-    await expect(page.getByText(deFinance.bankReconciliation.toast.undone)).toBeVisible()
+    const undoneToast = page.getByText(deFinance.bankReconciliation.toast.undone)
+    await expect(undoneToast).toBeVisible()
     await expect(page.getByRole('option', { name: /Max Mustermann/i })).toHaveCount(0)
+
+    await page.getByRole('tab', { name: deFinance.bankReconciliation.filters.unmatched }).click()
+    const restoredRow = page.getByRole('option', { name: /Max Mustermann/i })
+    await expect(restoredRow).toBeVisible()
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await expect(restoredRow).toBeVisible()
+    await expect(undoneToast).toBeInViewport()
+    await testInfo.attach('bank-reconciliation-undo-confirmed-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await restoredRow.scrollIntoViewIfNeeded()
+    await expect(restoredRow).toBeVisible()
+    await expect(undoneToast).toBeInViewport()
+    await testInfo.attach('bank-reconciliation-undo-confirmed-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 
   test('shows error toast and keeps matched row on Zugeordnet when undo fails with 409 conflict', async ({
@@ -611,15 +649,17 @@ test.describe('Bank reconciliation undo wording (AUT-1105)', () => {
 
     const lockToast = page.getByText(deErrors.codes.FISCAL_PERIOD_LOCKED)
     await expect(lockToast).toBeVisible()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
     await expect(page.getByText(deFinance.bankReconciliation.toast.undoFailed)).toHaveCount(0)
     await expect(matchedRow).toBeVisible()
+    await expect(lockToast).toBeInViewport()
     await testInfo.attach('bank-reconciliation-undo-locked-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
 
     await page.setViewportSize({ width: 375, height: 812 })
-    await expect(lockToast).toBeVisible()
+    await expect(lockToast).toBeInViewport()
     await expect(matchedRow).toBeVisible()
     await testInfo.attach('bank-reconciliation-undo-locked-de-375', {
       body: await page.screenshot(),
