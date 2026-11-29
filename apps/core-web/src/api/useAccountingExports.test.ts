@@ -1,8 +1,50 @@
-// @vitest-environment node
-import { describe, expect, it } from 'vitest'
+import { createElement, type ReactNode } from 'react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { renderHook } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { assertBlobMatchesSha256, computeBlobSha256Hex } from './useAccountingExports'
-import { getErrorStatus } from '@/lib/error-utils'
+import { fetchWithAuth } from '@/api/client'
+import { changeUiLanguage } from '@/lib/i18n'
+import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
+import {
+  assertBlobMatchesSha256,
+  computeBlobSha256Hex,
+  usePreviewAccountingExport,
+} from './useAccountingExports'
+
+vi.mock('@/api/client', () => ({
+  fetchWithAuth: vi.fn(),
+}))
+
+const CLOSED_PERIOD_BODY = {
+  code: 'EXPORT_PERIOD_NOT_CLOSED',
+  message: 'Export period is not closed.',
+}
+
+async function rejectClosedPeriodPreview(): Promise<unknown> {
+  vi.mocked(fetchWithAuth).mockResolvedValue({
+    ok: false,
+    status: 422,
+    json: async () => CLOSED_PERIOD_BODY,
+  } as Response)
+  const client = new QueryClient({
+    defaultOptions: { mutations: { retry: false } },
+  })
+  const { result } = renderHook(() => usePreviewAccountingExport(), {
+    wrapper: ({ children }: { children: ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children),
+  })
+  try {
+    await result.current.mutateAsync({
+      legalEntityId: '00000000-0000-4000-8000-000000000001',
+      dateFrom: '2026-11-01',
+      dateTo: '2026-11-15',
+    })
+  } catch (error: unknown) {
+    return error
+  }
+  throw new Error('preview should reject a closed-period 422')
+}
 
 describe('computeBlobSha256Hex', () => {
   it('matches known SHA-256 for empty content', async () => {
@@ -17,6 +59,28 @@ describe('computeBlobSha256Hex', () => {
     const hash = await computeBlobSha256Hex(blob)
     expect(hash).toHaveLength(64)
     expect(hash).toMatch(/^[a-f0-9]+$/)
+  })
+})
+
+describe('preview error codes', () => {
+  beforeEach(() => {
+    vi.mocked(fetchWithAuth).mockReset()
+  })
+
+  it('shows the German text for EXPORT_PERIOD_NOT_CLOSED', async () => {
+    await changeUiLanguage('de')
+    const error = await rejectClosedPeriodPreview()
+    expect(getErrorMessage(error, 'Vorschau fehlgeschlagen')).toBe(
+      'Der Exportzeitraum ist nicht abgeschlossen.',
+    )
+  })
+
+  it('shows the English text for EXPORT_PERIOD_NOT_CLOSED', async () => {
+    await changeUiLanguage('en')
+    const error = await rejectClosedPeriodPreview()
+    expect(getErrorMessage(error, 'Preview failed')).toBe(
+      'Export period is not closed.',
+    )
   })
 })
 
