@@ -7,6 +7,7 @@ import { resetClientSession } from '@/auth/client-session-reset'
 import { UndoEligibleEntrySessionSync } from '@/features/interaction/use-undo-eligible-entry'
 import { clearUndoEligibleEntry, getBankUndoEligibleEntry } from '@/features/interaction/undo-eligible-entry-store'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import BankReconciliationPage from './BankReconciliationPage'
 
@@ -671,6 +672,174 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
     openTab('Ignoriert')
     expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.undo })).toBeEnabled()
+  })
+})
+
+describe('BankReconciliationPage undo wording (AUT-1105)', () => {
+  const TX_MATCHED = {
+    ...TX_1,
+    status: 'MATCHED' as const,
+    version: 2,
+  }
+  const EMPTY_PAGE = { data: [], meta: { nextCursor: null, hasNextPage: false } }
+
+  beforeEach(() => {
+    mockActiveRole = 'OWNER'
+    clearUndoEligibleEntry()
+    mockFetchWithAuth.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+    clearUndoEligibleEntry()
+    vi.restoreAllMocks()
+  })
+
+  it('Scenario 1: undo refused with FISCAL_PERIOD_LOCKED toasts the fiscal-lock copy and keeps the row matched', async () => {
+    const errorSpy = vi.spyOn(toast, 'error')
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes('status=MATCHED')) {
+        return jsonResponse({ data: [TX_MATCHED], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/undo' && init?.method === 'POST') {
+        return jsonResponse(
+          {
+            statusCode: 422,
+            code: 'FISCAL_PERIOD_LOCKED',
+            message: 'Transaction date 2026-11-10 is in a locked fiscal period.',
+          },
+          422,
+        )
+      }
+      return jsonResponse(EMPTY_PAGE)
+    })
+
+    renderPage()
+    openTab('Zugeordnet')
+    expect(await screen.findByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.undo }))
+    fireEvent.click(await screen.findByRole('button', { name: deFinance.bankReconciliation.undoDialog.confirm }))
+
+    await waitFor(() => {
+      expect(errorSpy).toHaveBeenCalledWith(deErrors.codes.FISCAL_PERIOD_LOCKED)
+    })
+    expect(errorSpy).not.toHaveBeenCalledWith(deFinance.bankReconciliation.toast.undoFailed)
+    expect(screen.getByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('Scenario 2: fast undo after ignore toasts the ignore wording and returns the transaction to Offen', async () => {
+    const successSpy = vi.spyOn(toast, 'success')
+    let ignored = false
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes('status=UNMATCHED')) {
+        return jsonResponse({ data: ignored ? [] : [TX_2], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url.includes('status=IGNORED')) {
+        return jsonResponse({
+          data: ignored ? [{ ...TX_2, status: 'IGNORED' as const, version: 2 }] : [],
+          meta: { nextCursor: null, hasNextPage: false },
+        })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-2/suggestions') {
+        return jsonResponse({ data: [] })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-2/ignore' && init?.method === 'POST') {
+        ignored = true
+        return jsonResponse({
+          id: 'tx-2',
+          status: 'IGNORED',
+          version: 2,
+          unallocatedAmount: '400.00',
+          allocations: [],
+        })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-2/undo' && init?.method === 'POST') {
+        ignored = false
+        return jsonResponse({
+          id: 'tx-2',
+          status: 'UNMATCHED',
+          version: 3,
+          unallocatedAmount: '400.00',
+          allocations: [],
+        })
+      }
+      return jsonResponse(EMPTY_PAGE)
+    })
+
+    renderPage()
+    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deFinance.bankReconciliation.actions.ignore }))
+    await waitFor(() => {
+      expect(screen.queryByRole('option', { name: /Erika Musterfrau/i })).not.toBeInTheDocument()
+    })
+
+    const { runLatestEligibleUndoFromShortcut } = await import('@/features/interaction/undo-eligible-entry-store')
+    act(() => {
+      runLatestEligibleUndoFromShortcut()
+    })
+
+    await waitFor(() => {
+      expect(successSpy).toHaveBeenCalledWith('Ignorierung rückgängig gemacht.')
+    })
+    expect(successSpy).not.toHaveBeenCalledWith(deFinance.bankReconciliation.toast.undone)
+    expect(await screen.findByRole('option', { name: /Erika Musterfrau/i })).toBeInTheDocument()
+  })
+
+  it('Scenario 3: fast undo of a match keeps the match wording and restores the row', async () => {
+    const successSpy = vi.spyOn(toast, 'success')
+    let matched = false
+    mockFetchWithAuth.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes('status=UNMATCHED')) {
+        return jsonResponse({ data: matched ? [] : [TX_1], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url.includes('status=MATCHED')) {
+        return jsonResponse({ data: matched ? [TX_MATCHED] : [], meta: { nextCursor: null, hasNextPage: false } })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/suggestions') {
+        return jsonResponse(SUGGESTIONS_TX_1)
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/confirm' && init?.method === 'POST') {
+        matched = true
+        return jsonResponse({
+          id: 'tx-1',
+          status: 'MATCHED',
+          version: 2,
+          unallocatedAmount: '0.00',
+          allocations: [{ id: 'alloc-1', invoiceId: 'inv-1', amount: '1250.50' }],
+        })
+      }
+      if (url === '/api/bank-reconciliation/transactions/tx-1/undo' && init?.method === 'POST') {
+        matched = false
+        return jsonResponse({
+          id: 'tx-1',
+          status: 'UNMATCHED',
+          version: 3,
+          unallocatedAmount: '1250.50',
+          allocations: [],
+        })
+      }
+      return jsonResponse(EMPTY_PAGE)
+    })
+
+    renderPage()
+    expect(await screen.findByText('RE-2026-0042')).toBeInTheDocument()
+    fireEvent.keyDown(document, { key: 'Enter' })
+    await waitFor(() => {
+      expect(screen.queryByRole('option', { name: /Max Mustermann/i })).not.toBeInTheDocument()
+    })
+
+    const { runLatestEligibleUndoFromShortcut } = await import('@/features/interaction/undo-eligible-entry-store')
+    act(() => {
+      runLatestEligibleUndoFromShortcut()
+    })
+
+    await waitFor(() => {
+      expect(successSpy).toHaveBeenCalledWith(deFinance.bankReconciliation.toast.undone)
+    })
+    expect(await screen.findByRole('option', { name: /Max Mustermann/i })).toBeInTheDocument()
   })
 })
 

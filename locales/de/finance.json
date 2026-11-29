@@ -518,6 +518,7 @@
       "ignored": "Umsatz ignoriert.",
       "ignoreFailed": "Umsatz konnte nicht ignoriert werden.",
       "undone": "Zuordnung rückgängig gemacht.",
+      "undoneIgnore": "Ignorierung rückgängig gemacht.",
       "undoFailed": "Aktion konnte nicht rückgängig gemacht werden."
     },
     "ignoreDefaultReason": "Manuell ignoriert",

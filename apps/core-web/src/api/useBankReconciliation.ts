@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { type InfiniteData, type QueryClient, hashKey, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useScopeContextDigest } from '@/auth/use-scope-context-digest'
-import { getErrorMessageFromResponse } from '@/lib/error-utils'
+import { getErrorMessageFromResponse, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { cancelInfiniteList, infiniteListQueryOptions, refreshInfiniteList } from '@/lib/infinite-list-query'
 import { fetchWithAuth } from './client'
@@ -244,10 +244,10 @@ export function useUndoBankTransaction() {
           }),
         },
       )
-      return parseJsonOrThrow<BankTransactionActionResult>(
-        response,
-        i18n.t('finance:bankReconciliation.toast.undoFailed'),
-      )
+      if (!response.ok) {
+        await throwHttpError(response, i18n.t('finance:bankReconciliation.toast.undoFailed'))
+      }
+      return (await response.json()) as BankTransactionActionResult
     },
     onSuccess: async (_data, variables) => {
       await Promise.all([

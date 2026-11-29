@@ -29,7 +29,7 @@ import {
   useBankUndoEligibleEntry,
 } from '@/features/interaction/undo-eligible-entry-store'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
-import { getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
 
 const UNDO_TOAST_DURATION_MS = 6000
 
@@ -162,7 +162,12 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
   }, [])
 
   const executeUndo = useCallback(
-    async (target: { transactionId: string; expectedVersion: number; allocationId?: string }) => {
+    async (target: {
+      transactionId: string
+      expectedVersion: number
+      allocationId?: string
+      status?: 'MATCHED' | 'IGNORED'
+    }) => {
       if (isUndoInFlight()) return
       dismissUndoToast()
       try {
@@ -170,12 +175,20 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
         if (!restored) return
         clearMatchingUndoEntry(target.transactionId)
         onRestored(restored.id)
-        toast.success(t('bankReconciliation.toast.undone'))
+        toast.success(
+          target.status === 'IGNORED'
+            ? t('bankReconciliation.toast.undoneIgnore')
+            : t('bankReconciliation.toast.undone'),
+        )
       } catch (error: unknown) {
         if (isTerminalUndoError(error)) {
           clearMatchingUndoEntry(target.transactionId)
         }
-        toast.error(getErrorMessage(error, t('bankReconciliation.toast.undoFailed')))
+        toast.error(
+          getErrorCode(error) === 'FISCAL_PERIOD_LOCKED'
+            ? getErrorMessage(error, t('bankReconciliation.toast.undoFailed'))
+            : t('bankReconciliation.toast.undoFailed'),
+        )
       } finally {
         setUndoDialogTarget(null)
       }
@@ -190,6 +203,7 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
       transactionId: current.transactionId,
       expectedVersion: current.expectedVersion,
       allocationId: current.allocationId,
+      status: lastUndoMetaRef.current?.status ?? 'MATCHED',
     })
   }, [executeUndo])
 
