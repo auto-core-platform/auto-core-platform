@@ -1,6 +1,17 @@
 import { useTranslation } from 'react-i18next'
-import { Check, EyeOff, Landmark, Loader2 } from 'lucide-react'
-import type { BankSuggestion, BankTransactionItem } from '@/api/useBankReconciliation'
+import { Check, EyeOff, Landmark, Loader2, Undo2 } from 'lucide-react'
+import type { BankSuggestion, BankTransactionItem, BankTransactionStatus } from '@/api/useBankReconciliation'
+import { StatusBadge } from '@/components/status/StatusBadge'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,8 +21,54 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { formatCurrency, formatDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 
+const EMPTY_KEYS_BY_STATUS = {
+  UNMATCHED: {
+    title: 'finance:bankReconciliation.emptyTitle',
+    description: 'finance:bankReconciliation.emptyDescription',
+  },
+  MATCHED: {
+    title: 'finance:bankReconciliation.emptyMatchedTitle',
+    description: 'finance:bankReconciliation.emptyMatchedDescription',
+  },
+  IGNORED: {
+    title: 'finance:bankReconciliation.emptyIgnoredTitle',
+    description: 'finance:bankReconciliation.emptyIgnoredDescription',
+  },
+} as const satisfies Record<BankTransactionStatus, { title: string; description: string }>
+
+function EmptyTransactionList({
+  statusFilter,
+  onUploadClick,
+}: {
+  statusFilter: BankTransactionStatus
+  onUploadClick: () => void
+}) {
+  const { t } = useTranslation(['finance'])
+  const emptyKeys = EMPTY_KEYS_BY_STATUS[statusFilter]
+
+  return (
+    <Empty>
+      <EmptyTitle>{t(emptyKeys.title)}</EmptyTitle>
+      <EmptyDescription>{t(emptyKeys.description)}</EmptyDescription>
+      {statusFilter === 'UNMATCHED' ? (
+        <EmptyContent>
+          <Button
+            variant="outline"
+            className="max-sm:min-h-11"
+            data-action-id={ENTITY_ACTION_IDS.bankStatementUpload}
+            onClick={onUploadClick}
+          >
+            {t('finance:bankReconciliation.uploadStatement')}
+          </Button>
+        </EmptyContent>
+      ) : null}
+    </Empty>
+  )
+}
+
 export function TransactionListPane({
   transactions,
+  statusFilter,
   isLoading,
   isError,
   onRetry,
@@ -23,6 +80,7 @@ export function TransactionListPane({
   onUploadClick,
 }: {
   transactions: readonly BankTransactionItem[]
+  statusFilter: BankTransactionStatus
   isLoading: boolean
   isError: boolean
   onRetry: () => void
@@ -59,22 +117,7 @@ export function TransactionListPane({
   }
 
   if (transactions.length === 0) {
-    return (
-      <Empty>
-        <EmptyTitle>{t('finance:bankReconciliation.emptyTitle')}</EmptyTitle>
-        <EmptyDescription>{t('finance:bankReconciliation.emptyDescription')}</EmptyDescription>
-        <EmptyContent>
-          <Button
-            variant="outline"
-            className="max-sm:min-h-11"
-            data-action-id={ENTITY_ACTION_IDS.bankStatementUpload}
-            onClick={onUploadClick}
-          >
-            {t('finance:bankReconciliation.uploadStatement')}
-          </Button>
-        </EmptyContent>
-      </Empty>
-    )
+    return <EmptyTransactionList statusFilter={statusFilter} onUploadClick={onUploadClick} />
   }
 
   return (
@@ -229,8 +272,13 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
             ) : null}
           </div>
         </div>
-        <div className="text-xl font-semibold tabular-nums text-foreground">
-          {formatCurrency(Number(transaction.amount))}
+        <div className="flex items-center gap-2">
+          {transaction.status !== 'UNMATCHED' ? (
+            <StatusBadge status={transaction.status} />
+          ) : null}
+          <div className="text-xl font-semibold tabular-nums text-foreground">
+            {formatCurrency(Number(transaction.amount))}
+          </div>
         </div>
       </div>
       {transaction.reference_text ? (
@@ -363,6 +411,100 @@ function DetailActionFooter({
   )
 }
 
+function PersistentUndoFooter({
+  isUndoing,
+  onRequestUndo,
+}: {
+  isUndoing: boolean
+  onRequestUndo: () => void
+}) {
+  const { t } = useTranslation('finance')
+
+  return (
+    <div className="flex items-center justify-end border-t border-border pt-4 max-sm:scroll-mb-24">
+      <Button
+        variant="outline"
+        className="max-sm:min-h-11"
+        data-action-id={ENTITY_ACTION_IDS.bankTransactionUndo}
+        disabled={isUndoing}
+        onClick={onRequestUndo}
+      >
+        {isUndoing ? (
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        ) : (
+          <Undo2 className="mr-2 h-4 w-4" aria-hidden="true" />
+        )}
+        {isUndoing
+          ? t('bankReconciliation.actions.undoing')
+          : t('bankReconciliation.actions.undo')}
+      </Button>
+    </div>
+  )
+}
+
+export type BankUndoDialogTarget = {
+  transactionId: string
+  expectedVersion: number
+  allocationId?: string
+  status: 'MATCHED' | 'IGNORED'
+  remitterName: string | null
+  amount: string
+}
+
+export function UndoBankTransactionDialog({
+  target,
+  isUndoing,
+  onConfirm,
+  onOpenChange,
+}: {
+  target: BankUndoDialogTarget | null
+  isUndoing: boolean
+  onConfirm: () => void
+  onOpenChange: (open: boolean) => void
+}) {
+  const { t } = useTranslation(['finance', 'common'])
+  const isIgnored = target?.status === 'IGNORED'
+  const remitter = target?.remitterName ?? t('finance:bankReconciliation.unknownRemitter')
+  const amount = target ? formatCurrency(Number(target.amount)) : ''
+
+  return (
+    <AlertDialog open={Boolean(target)} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>
+            {isIgnored
+              ? t('finance:bankReconciliation.undoDialog.ignoreTitle')
+              : t('finance:bankReconciliation.undoDialog.title')}
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {isIgnored
+              ? t('finance:bankReconciliation.undoDialog.ignoreMessage', { remitter, amount })
+              : t('finance:bankReconciliation.undoDialog.message', { remitter, amount })}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter>
+          <AlertDialogCancel className="max-sm:min-h-11" disabled={isUndoing}>
+            {t('common:actions.cancel')}
+          </AlertDialogCancel>
+          <AlertDialogAction
+            className="max-sm:min-h-11"
+            disabled={isUndoing}
+            onClick={(event) => {
+              event.preventDefault()
+              onConfirm()
+            }}
+          >
+            {isUndoing ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+            {isUndoing
+              ? t('finance:bankReconciliation.actions.undoing')
+              : t('finance:bankReconciliation.undoDialog.confirm')}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  )
+}
+
 export function TransactionDetailPane({
   transaction,
   suggestions,
@@ -373,8 +515,11 @@ export function TransactionDetailPane({
   onSelectSuggestion,
   onConfirm,
   onIgnore,
+  onRequestUndo,
+  canUndoTransaction,
   isConfirming,
   isIgnoring,
+  isUndoing,
 }: {
   transaction: BankTransactionItem | null
   suggestions: readonly BankSuggestion[]
@@ -385,32 +530,42 @@ export function TransactionDetailPane({
   onSelectSuggestion: (index: number) => void
   onConfirm: () => void
   onIgnore: () => void
+  onRequestUndo: () => void
+  canUndoTransaction: boolean
   isConfirming: boolean
   isIgnoring: boolean
+  isUndoing: boolean
 }) {
   if (!transaction) return null
 
   const hasSelectedSuggestion = Boolean(suggestions[selectedSuggestionIndex] ?? suggestions[0])
+  const isUnmatched = transaction.status === 'UNMATCHED'
 
   return (
     <Card>
       <TransactionSummaryHeader transaction={transaction} />
       <CardContent className="space-y-4">
-        <SuggestionsSection
-          suggestions={suggestions}
-          isLoading={isLoadingSuggestions}
-          isError={isSuggestionsError}
-          onRetry={onRetrySuggestions}
-          selectedIndex={selectedSuggestionIndex}
-          onSelect={onSelectSuggestion}
-        />
-        <DetailActionFooter
-          hasSelectedSuggestion={hasSelectedSuggestion}
-          isConfirming={isConfirming}
-          isIgnoring={isIgnoring}
-          onConfirm={onConfirm}
-          onIgnore={onIgnore}
-        />
+        {isUnmatched ? (
+          <>
+            <SuggestionsSection
+              suggestions={suggestions}
+              isLoading={isLoadingSuggestions}
+              isError={isSuggestionsError}
+              onRetry={onRetrySuggestions}
+              selectedIndex={selectedSuggestionIndex}
+              onSelect={onSelectSuggestion}
+            />
+            <DetailActionFooter
+              hasSelectedSuggestion={hasSelectedSuggestion}
+              isConfirming={isConfirming}
+              isIgnoring={isIgnoring}
+              onConfirm={onConfirm}
+              onIgnore={onIgnore}
+            />
+          </>
+        ) : canUndoTransaction ? (
+          <PersistentUndoFooter isUndoing={isUndoing} onRequestUndo={onRequestUndo} />
+        ) : null}
       </CardContent>
     </Card>
   )

@@ -468,6 +468,15 @@
     "suggestionsLoadFailed": "Vorschläge konnten nicht geladen werden.",
     "emptyTitle": "Keine offenen Bankumsätze",
     "emptyDescription": "Laden Sie einen Kontoauszug hoch, um Umsätze zuzuordnen.",
+    "emptyMatchedTitle": "Keine zugeordneten Bankumsätze",
+    "emptyMatchedDescription": "Bestätigte Zuordnungen erscheinen hier und können bei Bedarf rückgängig gemacht werden.",
+    "emptyIgnoredTitle": "Keine ignorierten Bankumsätze",
+    "emptyIgnoredDescription": "Ignorierte Umsätze erscheinen hier.",
+    "filters": {
+      "unmatched": "Offen",
+      "matched": "Zugeordnet",
+      "ignored": "Ignoriert"
+    },
     "loadMore": "Weitere Umsätze laden",
     "unknownRemitter": "Unbekannter Auftraggeber",
     "ibanMask": "IBAN •••• {{last4}}",
@@ -492,6 +501,13 @@
       "ignoring": "Wird ignoriert…",
       "undo": "Rückgängig",
       "undoing": "Wird rückgängig gemacht…"
+    },
+    "undoDialog": {
+      "title": "Zuordnung rückgängig machen?",
+      "ignoreTitle": "Ignorierung rückgängig machen?",
+      "message": "Die Zahlung für {{remitter}} ({{amount}}) wird zurückgenommen und die Rechnung wieder als offen markiert.",
+      "ignoreMessage": "Der Umsatz von {{remitter}} ({{amount}}) wird wieder in die offenen Bankumsätze verschoben.",
+      "confirm": "Rückgängig machen"
     },
     "cmdk": {
       "heading": "Bankabgleich"

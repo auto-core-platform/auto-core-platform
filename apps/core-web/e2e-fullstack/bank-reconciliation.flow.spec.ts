@@ -216,3 +216,76 @@ test.describe('Bank reconciliation keyboard review flow (AUT-1004 Scenarios 2, 3
     })
   })
 })
+
+test.describe('Bank reconciliation persistent undo (AUT-1098)', () => {
+  test('confirmed allocation can be undone from Zugeordnet tab after reload and via Cmd+K with confirmation', async ({
+    page,
+    request,
+  }, testInfo) => {
+    const fixture = loadE2eFullstackFixture()
+    const scenario = await seedBankReconciliationScenario(request, fixture)
+
+    await gotoWithReadySession(page, '/finance/bank-reconciliation')
+    const targetOption = page.getByRole('option', { name: new RegExp(scenario.invoiceNumber) })
+    await expect(targetOption).toBeVisible()
+    await targetOption.click()
+    await expect(page.getByRole('button', { name: deFinance.bankReconciliation.actions.confirm })).toBeEnabled()
+
+    // Confirm top suggestion
+    const confirmResponsePromise = page.waitForResponse(
+      (res) => res.request().method() === 'POST' && res.url().includes('/confirm'),
+      { timeout: 15_000 },
+    )
+    await page.keyboard.press('Enter')
+    const confirmResponse = await confirmResponsePromise
+    expect(confirmResponse.ok()).toBeTruthy()
+
+    // Reload page so any in-memory toast/undo state is gone
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: deFinance.bankReconciliation.title })).toBeVisible()
+
+    // Switch to Zugeordnet tab
+    await page.getByRole('tab', { name: deFinance.bankReconciliation.filters.matched }).click()
+    const matchedOption = page.getByRole('option', { name: new RegExp(scenario.invoiceNumber) })
+    await expect(matchedOption).toBeVisible()
+    await matchedOption.click()
+
+    const undoButton = page.getByRole('button', { name: deFinance.bankReconciliation.actions.undo })
+    await expect(undoButton).toBeVisible()
+    await testInfo.attach('bank-reconciliation-matched-undo-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    // Invoke Undo via Cmd+K -> opens confirmation dialog
+    await page.keyboard.press('Control+k')
+    const cmdkUndoItem = page.getByRole('option', { name: new RegExp(deFinance.bankReconciliation.actions.undo) })
+    await expect(cmdkUndoItem).toBeVisible()
+    await cmdkUndoItem.click()
+
+    const confirmUndoButton = page.getByRole('button', { name: deFinance.bankReconciliation.undoDialog.confirm })
+    await expect(confirmUndoButton).toBeVisible()
+
+    const undoResponsePromise = page.waitForResponse(
+      (res) => res.request().method() === 'POST' && res.url().includes('/undo'),
+      { timeout: 15_000 },
+    )
+    await confirmUndoButton.click()
+    const undoResponse = await undoResponsePromise
+    expect(undoResponse.ok()).toBeTruthy()
+
+    await expect(page.getByText(deFinance.bankReconciliation.toast.undone)).toBeVisible()
+    await expect(matchedOption).toHaveCount(0)
+    await testInfo.attach('bank-reconciliation-cmdk-undone-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    const issuedRes = await request.get(`${scenario.apiBase}/sales/invoices/${scenario.invoiceId}`, {
+      headers: scenario.headers,
+    })
+    expect(issuedRes.ok()).toBeTruthy()
+    const restoredInvoice = (await issuedRes.json()) as { status: string }
+    expect(restoredInvoice.status).toBe('ISSUED')
+  })
+})
