@@ -5,6 +5,7 @@ import {
   createMockCustomerDetailResponse,
 } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
+import { DE_STATUS, DE_CONSENT_PURPOSE } from './helpers/de-enums';
 import { PHONE_WIDTHS } from './utils/phone-layout';
 
 /**
@@ -810,7 +811,11 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     ]);
   }
 
-  function mockMultiLeConsentEndpoints(page: import('@playwright/test').Page, requestedLeIds: string[]) {
+  function mockMultiLeConsentEndpoints(
+    page: import('@playwright/test').Page,
+    requestedLeIds: string[],
+    requestedHistoryLeIds?: string[],
+  ) {
     return Promise.all([
       page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) => {
         const leId = new URL(route.request().url()).searchParams.get('controller_legal_entity_id');
@@ -855,6 +860,7 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
             }),
           });
         }
+        requestedHistoryLeIds?.push(leId);
         return route.fulfill({
           status: 200,
           contentType: 'application/json',
@@ -888,6 +894,7 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
 
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(heading).toBeVisible();
+    await heading.scrollIntoViewIfNeeded();
     await testInfo.attach('consent-multi-le-default-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -900,8 +907,9 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     await mockMultiLeConsentEndpoints(page, requestedLeIds);
 
     await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
-    await expect(page.getByRole('heading', { name: DE_CUSTOMERS.consent.title })).toBeVisible();
-    await expect(page.getByText(`${DE_CUSTOMERS.consent.controller}: ${LE_2.name}`)).toBeVisible();
+    const heading = page.getByRole('heading', { name: DE_CUSTOMERS.consent.title });
+    await expect(heading).toBeVisible();
+    await expect(page.getByRole('combobox', { name: DE_CUSTOMERS.consent.controller })).toContainText(LE_2.name);
     expect(requestedLeIds[0]).toBe(LE_2.id);
 
     await testInfo.attach('consent-single-existing-le-de-1280', {
@@ -910,7 +918,8 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     });
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await expect(page.getByRole('heading', { name: DE_CUSTOMERS.consent.title })).toBeVisible();
+    await expect(heading).toBeVisible();
+    await heading.scrollIntoViewIfNeeded();
     await testInfo.attach('consent-single-existing-le-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -919,19 +928,28 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
 
   test('Scenario 3: 2-LE tenant shows compact selector when customer has state under 2 LEs and switches LE', async ({ page }, testInfo) => {
     const requestedLeIds: string[] = [];
+    const requestedHistoryLeIds: string[] = [];
     await mockBaseCustomerRoutes(page, [SITE_1, SITE_2], [LE_1.id, LE_2.id]);
-    await mockMultiLeConsentEndpoints(page, requestedLeIds);
+    await mockMultiLeConsentEndpoints(page, requestedLeIds, requestedHistoryLeIds);
 
     await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
     const selector = page.getByRole('combobox', { name: DE_CUSTOMERS.consent.controller });
     await expect(selector).toBeVisible();
-    await expect(page.getByText(`${DE_CUSTOMERS.consent.controller}: ${LE_1.name}`)).toBeVisible();
+    await expect(selector).toContainText(LE_1.name);
 
     await selector.click();
     await page.getByRole('option', { name: LE_2.name }).click();
-    await expect(page.getByText(`${DE_CUSTOMERS.consent.controller}: ${LE_2.name}`)).toBeVisible();
+    await expect(selector).toContainText(LE_2.name);
     expect(requestedLeIds).toContain(LE_2.id);
+    expect(requestedHistoryLeIds).toContain(LE_2.id);
 
+    const historyTable = page
+      .getByRole('table')
+      .filter({ has: page.getByRole('columnheader', { name: DE_CUSTOMERS.consent.recorded }) });
+    await expect(historyTable.getByText(DE_CONSENT_PURPOSE.NEWSLETTER, { exact: true })).toBeVisible();
+    await expect(historyTable.getByText(DE_STATUS.GRANTED, { exact: true })).toBeVisible();
+
+    await historyTable.scrollIntoViewIfNeeded();
     await testInfo.attach('consent-ambiguous-le-selector-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -939,6 +957,7 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
 
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(selector).toBeVisible();
+    await selector.scrollIntoViewIfNeeded();
     const box = await selector.boundingBox();
     expect(box).not.toBeNull();
     expect(box!.height).toBeGreaterThanOrEqual(44);
@@ -955,7 +974,8 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     await mockMultiLeConsentEndpoints(page, requestedLeIds);
 
     await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
-    await expect(page.getByRole('heading', { name: DE_CUSTOMERS.consent.title })).toBeVisible();
+    const heading = page.getByRole('heading', { name: DE_CUSTOMERS.consent.title });
+    await expect(heading).toBeVisible();
     await expect(page.getByRole('combobox', { name: DE_CUSTOMERS.consent.controller })).toHaveCount(0);
 
     await testInfo.attach('consent-single-le-no-selector-de-1280', {
@@ -964,7 +984,8 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     });
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await expect(page.getByRole('heading', { name: DE_CUSTOMERS.consent.title })).toBeVisible();
+    await expect(heading).toBeVisible();
+    await heading.scrollIntoViewIfNeeded();
     await testInfo.attach('consent-single-le-no-selector-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -1017,7 +1038,9 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     });
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await expect(page.getByText(DE_CUSTOMERS.detail.tables.noVehiclesRegistered)).toBeVisible();
+    const vehiclesEmpty = page.getByText(DE_CUSTOMERS.detail.tables.noVehiclesRegistered);
+    await expect(vehiclesEmpty).toBeVisible();
+    await vehiclesEmpty.scrollIntoViewIfNeeded();
     await testInfo.attach('consent-error-tabs-still-switch-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',

@@ -21,6 +21,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ConsentErrorState } from '@/components/customers/ConsentErrorState'
 import { formatDateTime } from '@/lib/format'
+import { formatStatusLabel, translateEnumWithGenericFallback } from '@/lib/i18n'
 import type { useCustomerCommunicationHistory } from '@/api/customer-consent'
 import type { ConsentLegalEntityOption } from './customer-consent-controller'
 
@@ -96,6 +97,7 @@ function HistoryBody({
 }) {
   const { t } = useTranslation('customers')
   const { t: tCommon } = useTranslation('common')
+  useTranslation('enums')
 
   if (loading) {
     return (
@@ -125,9 +127,9 @@ function HistoryBody({
       <TableBody>
         {history.map((event) => (
           <TableRow key={event.id}>
-            <TableCell>{event.channel}</TableCell>
-            <TableCell>{event.purpose}</TableCell>
-            <TableCell>{event.status}</TableCell>
+            <TableCell>{translateEnumWithGenericFallback('consentChannel', event.channel)}</TableCell>
+            <TableCell>{translateEnumWithGenericFallback('consentPurpose', event.purpose)}</TableCell>
+            <TableCell>{formatStatusLabel(event.status)}</TableCell>
             <TableCell>{formatDateTime(event.recorded_at)}</TableCell>
           </TableRow>
         ))}
@@ -158,6 +160,7 @@ export function ConsentPreferencesContent({
   actions: React.ReactNode
 }) {
   const { t } = useTranslation('customers')
+  useTranslation('enums')
 
   if (isError) {
     return <ConsentErrorState error={error} onRetry={onRetry} />
@@ -181,9 +184,9 @@ export function ConsentPreferencesContent({
         <TableBody>
           {marketingRows.map((row) => (
             <TableRow key={`${row.channel}-${row.purpose}`}>
-              <TableCell>{row.channel}</TableCell>
-              <TableCell>{row.purpose}</TableCell>
-              <TableCell>{row.effective_status ?? '—'}</TableCell>
+              <TableCell>{translateEnumWithGenericFallback('consentChannel', row.channel)}</TableCell>
+              <TableCell>{translateEnumWithGenericFallback('consentPurpose', row.purpose)}</TableCell>
+              <TableCell>{row.effective_status ? formatStatusLabel(row.effective_status) : '—'}</TableCell>
               <TableCell>{row.allowed ? t('consent.yes') : t('consent.no')}</TableCell>
             </TableRow>
           ))}

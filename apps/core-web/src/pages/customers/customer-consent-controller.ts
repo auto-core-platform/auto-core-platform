@@ -111,7 +111,7 @@ export function useConsentControllerSelection(
 ) {
   const [selectedLegalEntityId, setSelectedLegalEntityId] = useState<string | null>(null)
   const { data: session } = useAuthSession()
-  const { data: mySites, isLoading: sitesLoading } = useMySites()
+  const { data: mySites } = useMySites()
   const { accessibleLegalEntities, activeSiteLegalEntityId } = extractAccessibleLegalEntities(
     mySites,
     session?.activeSiteId,
@@ -125,7 +125,7 @@ export function useConsentControllerSelection(
 
   return {
     ...selection,
-    sitesLoading,
+    sitesResolved: mySites !== undefined,
     setSelectedLegalEntityId,
   }
 }

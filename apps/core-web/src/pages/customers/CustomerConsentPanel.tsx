@@ -37,10 +37,10 @@ export function CustomerConsentPanel({
     controllerLegalEntityId,
     showSelector,
     options,
-    sitesLoading,
+    sitesResolved,
     setSelectedLegalEntityId,
   } = useConsentControllerSelection(existingControllerLegalEntityIds)
-  const queriesEnabled = !sitesLoading
+  const queriesEnabled = sitesResolved
 
   const {
     data: preferences,
@@ -72,7 +72,7 @@ export function CustomerConsentPanel({
     submitRevoke,
   } = useCustomerConsentActions(customerId, contactEmail, preferences)
 
-  if (!namespaceReady || sitesLoading || prefsLoading) {
+  if (!namespaceReady || !sitesResolved || prefsLoading) {
     return (
       <div role='status' aria-busy='true'>
         <span className='sr-only'>{tCommon('shell.loading')}</span>
@@ -96,7 +96,7 @@ export function CustomerConsentPanel({
               />
             </div>
           ) : null}
-          {preferences?.controller_legal_entity_name ? (
+          {!showSelector && preferences?.controller_legal_entity_name ? (
             <p className='text-sm font-medium'>
               {t('consent.controller')}: {preferences.controller_legal_entity_name}
             </p>

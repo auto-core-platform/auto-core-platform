@@ -122,4 +122,24 @@ describe('CustomerConsentPanel multi-LE controller selection (AUT-1103)', () => 
     fireEvent.click(retryBtn)
     expect(refetch).toHaveBeenCalledTimes(1)
   })
+
+  // Regression: a disabled useMySites query reports isLoading=false while the session tenant id is
+  // still missing, so gating on !sitesLoading let a cold consent open GET without controller_legal_entity_id.
+  it('gates consent queries until site data resolves so a cold open never GETs without a controller LE', async () => {
+    vi.mocked(authSessionApi.useAuthSession).mockReturnValue({
+      data: { activeSiteId: 'site-1', activeTenant: { id: 't-1', name: 'T1', slug: 't1' } },
+      isLoading: false,
+    } as unknown as ReturnType<typeof authSessionApi.useAuthSession>)
+    vi.mocked(sitesApi.useMySites).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+    } as unknown as ReturnType<typeof sitesApi.useMySites>)
+    mockQueries({ data: undefined, isLoading: false }, { data: undefined, isLoading: false })
+
+    render(<CustomerConsentPanel customerId='cust-1' existingControllerLegalEntityIds={[]} />)
+
+    expect(consentApi.useCustomerCommunicationPreferences).toHaveBeenCalledWith('cust-1', undefined, false)
+    expect(consentApi.useCustomerCommunicationHistory).toHaveBeenCalledWith('cust-1', undefined, false)
+    expect(await screen.findByRole('status')).toHaveTextContent('Laden')
+  })
 })
