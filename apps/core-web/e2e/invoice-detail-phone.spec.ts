@@ -39,7 +39,10 @@ async function mockJson(page: Page, path: string, body: unknown) {
   )
 }
 
-async function openInvoice(page: Page, settlementExtra: { outstanding?: string } = {}) {
+async function openInvoice(
+  page: Page,
+  settlementExtra: { outstanding?: string; payment?: Record<string, unknown> | null } = {},
+) {
   await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, issuedInvoice)
   await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
     invoiceId: INVOICE_ID,
@@ -159,6 +162,61 @@ test.describe('Invoice detail settlement outstanding amount (AUT-1069)', () => {
 
     await expect(page.getByText(deFinance.settlement.nothingOutstanding)).toBeVisible()
     await expect(page.getByRole('button', { name: deFinance.actions.recordSettlement })).toHaveCount(0)
+  })
+})
+
+test.describe('Invoice settlement full EUR payment (AUT-1091)', () => {
+  test('WHEN invoice detail shows the settlement card for a full EUR payment THEN the amount is not a helper sentence under the title', async ({
+    page,
+  }, testInfo) => {
+    const payment = {
+      id: 'pay-1',
+      idempotencyKey: 'idem-1',
+      status: 'SETTLED',
+      method: 'CASH',
+      amount: '96.00',
+      currency: 'EUR',
+      externalReceiptNumber: '42',
+      externalReceiptDate: '2026-09-21',
+      fiscalReceipts: [
+        {
+          id: 'rcpt-1',
+          providerReceiptId: 'prov-1',
+          receiptType: 'NORMAL',
+          state: 'PENDING',
+          receiptNumber: null,
+          timeSignature: null,
+          cashRegisterSerialNumber: null,
+          qrCodeData: null,
+          signed: null,
+          hints: null,
+          providerRequestId: null,
+        },
+      ],
+    }
+
+    for (const viewport of [
+      { name: '1280', width: 1280, height: 800 },
+      { name: '375', width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(viewport)
+      await openInvoice(page, { outstanding: '0.00', payment })
+
+      const card = page.locator('.rounded-xl').filter({
+        has: page.getByRole('heading', { name: deFinance.settlement.title }),
+      })
+      await expect(card).toBeVisible()
+      await expect(card.getByText('Zahlung Abgerechnet')).toBeVisible()
+      await expect(card.getByText(/96,00/)).toHaveCount(0)
+      await expect(card.getByText(deFinance.settlement.nothingOutstanding)).toHaveCount(0)
+      await expect(card.getByText(deFinance.settlement.externalKasseHint)).toBeVisible()
+      await expect(card.getByText(deFinance.settlement.openReceiptHint)).toBeVisible()
+      await card.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-1091-invoice-settlement-full-eur-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    }
   })
 })
 

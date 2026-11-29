@@ -159,7 +159,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     renderGrid()
 
     await waitFor(() => expect(screen.getByText('50+')).toBeInTheDocument())
-    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('ersten 50 von 75')
+    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 50 von 75')
   })
 
   it('marks a count as a lower bound when its own filter narrows a truncated page', async () => {
@@ -169,7 +169,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     renderGrid()
 
     await waitFor(() => expect(screen.getByText('17+')).toBeInTheDocument())
-    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('ersten 50 von 75')
+    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 50 von 75')
   })
 
   it('shows 100+ for 100 of 125 fetched orders that all match the status filter of the widget', async () => {
@@ -180,7 +180,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     renderGrid()
 
     await waitFor(() => expect(screen.getByText('100+')).toBeInTheDocument())
-    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('ersten 100 von 125')
+    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 100 von 125')
   })
 
   it('does not claim "no data" when the first page has no match but more entries exist', async () => {
@@ -211,7 +211,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
     renderGrid()
 
     await waitFor(() => expect(screen.getByText('50+')).toBeInTheDocument())
-    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('ersten 50 von 75')
+    expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 50 von 75')
     expect(requestedUrls()[0]).not.toContain('search=')
   })
 
@@ -232,7 +232,22 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
 
     renderGrid()
 
-    await waitFor(() => expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('ersten 50 von 75'))
+    await waitFor(() => expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 50 von 75'))
+  })
+
+  it('WHEN a donut is computed from the first 50 of 320 THEN the hint is one short labelled line', async () => {
+    mocks.widgets = [widget('donut', '/vehicles', { displayType: 'donut', groupByField: 'make' })]
+    respondWithPage(manyVehicles(50), 320)
+
+    renderGrid()
+
+    const hint = await screen.findByTestId('widget-partial-hint')
+    const text = hint.textContent ?? ''
+    expect(text).toBe('Erste 50 von 320')
+    expect(text.length).toBeLessThanOrEqual(40)
+    expect(text).not.toMatch(/Berechnet aus/)
+    expect(text).toMatch(/50/)
+    expect(text).toMatch(/320/)
   })
 
   it('says that a sum is calculated from the fetched rows only', async () => {
@@ -241,7 +256,7 @@ describe('DashboardWidgetsGrid totals beyond the fetched page (AUT-807)', () => 
 
     renderGrid()
 
-    await waitFor(() => expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('ersten 50 von 75'))
+    await waitFor(() => expect(screen.getByTestId('widget-partial-hint')).toHaveTextContent('Erste 50 von 75'))
   })
 
   it('shows no hint when the whole result fits the page', async () => {

@@ -143,7 +143,7 @@
     "noPreviewData": "Keine Vorschaudaten",
     "summedValue": "Summenwert",
     "totalItems": "Positionen gesamt",
-    "partialResult": "Berechnet aus den ersten {{count}} von {{total}} Einträgen.",
+    "partialResult": "Erste {{count}} von {{total}}",
     "emptyWidgets": "Noch keine Widgets vorhanden.",
     "emptyWidgetsHint": "Öffnen Sie eine Liste, setzen Sie Filter und klicken Sie auf „Zum Dashboard hinzufügen“.",
     "emptyWidgetsInfoAria": "Hinweis zum Hinzufügen von Widgets anzeigen",

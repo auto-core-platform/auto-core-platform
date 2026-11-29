@@ -220,3 +220,36 @@ describe('InventoryPriceOperationsPanel grouping (AUT-1092)', () => {
   })
 })
 
+describe('InventoryPriceOperationsPanel phone scroll (AUT-1091)', () => {
+  const originalWidth = window.innerWidth
+
+  afterEach(() => {
+    cleanup()
+    window.localStorage.clear()
+    vi.clearAllMocks()
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: originalWidth })
+  })
+
+  it('WHEN several price-change rows are expanded at phone width THEN the list is not a nested 128px scroller and mark-seen still removes a row', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: 375 })
+    const ops = Array.from({ length: 6 }, (_, index) => makeOp(`op-${index}`, `SKU-${index}`))
+    mockDiscovery(ops)
+    renderPanel()
+
+    const showDetails = screen.queryByRole('button', {
+      name: deInventory.bulk.adjustPrice.discovery.showDetails,
+    })
+    if (showDetails) fireEvent.click(showDetails)
+
+    const list = screen.getByRole('list')
+    const scroller = list.parentElement
+    expect(scroller?.className ?? '').not.toContain('max-h-32')
+    expect(scroller?.className ?? '').not.toContain('overflow-y-auto')
+    expect(screen.getAllByRole('listitem')).toHaveLength(6)
+
+    fireEvent.click(screen.getAllByRole('button', { name: deInventory.bulk.adjustPrice.discovery.markSeen })[0])
+    expect(screen.queryByText('SKU-0')).not.toBeInTheDocument()
+    expect(screen.getByText('SKU-1')).toBeInTheDocument()
+  })
+})
+

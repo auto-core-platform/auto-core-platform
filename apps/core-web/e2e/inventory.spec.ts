@@ -403,6 +403,8 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
       const panel = page.getByRole('region', { name: bulk.discovery.panelHeading });
       await expect(panel).toBeVisible();
       await expect(page.locator('li[data-table-row="true"]').first()).toBeInViewport();
+      const showDetails = panel.getByRole('button', { name: bulk.discovery.showDetails });
+      if (await showDetails.isVisible()) await showDetails.click();
       await testInfo.attach('inventory-price-panel-375', { body: await page.screenshot(), contentType: 'image/png' });
       const fence = panel.getByRole('button', { name: bulk.markNotApplied });
       await fence.scrollIntoViewIfNeeded();
@@ -519,6 +521,9 @@ test.describe('Inventory — multi-select (AUT-886)', () => {
       });
 
       await openParts(page);
+
+      const showDetails = page.getByRole('button', { name: bulk.discovery.showDetails });
+      if (await showDetails.isVisible()) await showDetails.click();
 
       // 1. Discovery panel: Unresolved + "Als nicht angewendet markieren" >= 44px
       const fenceButton = page.getByRole('button', { name: bulk.markNotApplied });
@@ -1111,6 +1116,60 @@ test.describe('Inventory ledger on a phone (AUT-973)', () => {
       return region.scrollWidth - region.clientWidth;
     });
     expect(tableOverflow, 'desktop ledger table fits without clipping Cost').toBeLessThanOrEqual(0);
+  });
+});
+
+test.describe('Inventory price panel page scroll (AUT-1091)', () => {
+  test('WHEN /inventory is opened with several price-change rows and the panel is expanded THEN the page scrolls, not a 120px inner box', async ({
+    page,
+  }, testInfo) => {
+    const bulk = DE_INVENTORY.bulk.adjustPrice;
+    const ops = Array.from({ length: 6 }, (_, index) => priceOperation(`SKU-${index}`));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill({ json: priceDiscoveryPage(ops) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' });
+    });
+    await mockCursorList(page, {
+      path: '/api/inventory',
+      rows: [createMockInventoryItem({ id: 'item-1', sku: 'OIL-1', name: 'Ölfilter' })],
+    });
+
+    for (const viewport of [
+      { name: '1280', width: 1280, height: 800 },
+      { name: '375', width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await new AutoCorePage(page, 'Artikel').navigate('/inventory');
+      const panel = page.getByRole('region', { name: bulk.discovery.panelHeading });
+      await expect(panel).toBeVisible();
+      const showDetails = panel.getByRole('button', { name: bulk.discovery.showDetails });
+      if (await showDetails.isVisible()) await showDetails.click();
+
+      const scroller = panel.getByRole('list').first().locator('xpath=..');
+      const metrics = await scroller.evaluate((element) => {
+        const style = getComputedStyle(element);
+        return {
+          overflowY: style.overflowY,
+          clientHeight: element.clientHeight,
+          scrollHeight: element.scrollHeight,
+        };
+      });
+      expect(metrics.overflowY).not.toBe('auto');
+      expect(metrics.overflowY).not.toBe('scroll');
+      expect(metrics.scrollHeight).toBeLessThanOrEqual(metrics.clientHeight + 1);
+      expect(metrics.clientHeight).toBeGreaterThan(160);
+
+      const markSeen = panel.getByRole('button', { name: bulk.discovery.markSeen }).first();
+      await markSeen.scrollIntoViewIfNeeded();
+      await expect(markSeen).toBeVisible();
+      await scroller.scrollIntoViewIfNeeded();
+      await testInfo.attach(`aut-1091-inventory-price-panel-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    }
   });
 });
 
