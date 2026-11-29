@@ -243,8 +243,9 @@ test.describe('Bank reconciliation persistent undo (AUT-1098)', () => {
 
     // Switch to Zugeordnet tab
     await page.getByRole('tab', { name: deFinance.bankReconciliation.filters.matched }).click()
-    const matchedOption = page.getByRole('option', { name: /Max Muster/i })
+    const matchedOption = page.getByRole('option', { name: new RegExp(scenario.invoiceNumber) })
     await expect(matchedOption).toBeVisible()
+    await matchedOption.click()
 
     const undoButton = page.getByRole('button', { name: deFinance.bankReconciliation.actions.undo })
     await expect(undoButton).toBeVisible()
