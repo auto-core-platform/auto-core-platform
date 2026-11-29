@@ -482,4 +482,14 @@ describe('client-safe allowlist parity', () => {
     expect(unpublished).toEqual([]);
     expect(untranslated).toEqual([]);
   });
+
+  // Regression (AUT-1103): missing from CLIENT_SAFE_HTTP_ERROR_CODES caused wire code HTTP_400 on multi-LE tenants.
+  it('allowlists and publishes COMMUNICATION_CONTROLLER_REQUIRED', () => {
+    expect(
+      CLIENT_SAFE_HTTP_ERROR_CODES.has('COMMUNICATION_CONTROLLER_REQUIRED'),
+    ).toBe(true);
+    expect(
+      readWebPublicErrorCodes().has('COMMUNICATION_CONTROLLER_REQUIRED'),
+    ).toBe(true);
+  });
 });

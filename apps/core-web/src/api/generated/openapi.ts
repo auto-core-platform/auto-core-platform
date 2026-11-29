@@ -7895,6 +7895,8 @@ export interface components {
             vehicles?: components["schemas"]["VehicleSummaryDto"][];
             /** @description Vehicles related to this customer by party role, newest first, including ended parties. */
             vehicle_parties?: components["schemas"]["CustomerVehiclePartyDto"][];
+            /** @description Active controller legal entity IDs with existing communication state for this customer. */
+            communication_controller_legal_entity_ids?: string[];
             sales_orders?: components["schemas"]["SalesOrderSummaryDto"][];
             workshop_orders?: components["schemas"]["WorkshopOrderSummaryDto"][];
             invoices?: components["schemas"]["InvoiceSummaryDto"][];

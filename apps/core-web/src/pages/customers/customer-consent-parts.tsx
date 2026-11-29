@@ -10,10 +10,19 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { ConsentErrorState } from '@/components/customers/ConsentErrorState'
 import { formatDateTime } from '@/lib/format'
 import type { useCustomerCommunicationHistory } from '@/api/customer-consent'
+import type { ConsentLegalEntityOption } from './customer-consent-controller'
 
 export const MARKETING_PURPOSES = new Set([
   'PICKERL_REMINDER',
@@ -24,6 +33,36 @@ export const MARKETING_PURPOSES = new Set([
 ])
 
 type HistoryEvents = ReturnType<typeof useCustomerCommunicationHistory>['data']
+
+export function ConsentControllerSelect({
+  value,
+  options,
+  onValueChange,
+}: {
+  value: string | undefined
+  options: readonly ConsentLegalEntityOption[]
+  onValueChange: (value: string) => void
+}) {
+  const { t } = useTranslation('customers')
+
+  return (
+    <div className='flex flex-col gap-1.5 sm:max-w-xs'>
+      <Label htmlFor='consent-controller-select'>{t('consent.controller')}</Label>
+      <Select value={value} onValueChange={onValueChange}>
+        <SelectTrigger id='consent-controller-select' aria-label={t('consent.controller')}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {options.map((option) => (
+            <SelectItem key={option.id} value={option.id}>
+              {option.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
 
 function PurposeSelect({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
   return (
@@ -42,7 +81,19 @@ function PurposeSelect({ id, value, onChange }: { id: string; value: string; onC
   )
 }
 
-function HistoryBody({ history, loading }: { history: HistoryEvents; loading: boolean }) {
+function HistoryBody({
+  history,
+  loading,
+  isError,
+  error,
+  onRetry,
+}: {
+  history: HistoryEvents
+  loading: boolean
+  isError?: boolean
+  error?: unknown
+  onRetry?: () => void
+}) {
   const { t } = useTranslation('customers')
   const { t: tCommon } = useTranslation('common')
 
@@ -53,6 +104,9 @@ function HistoryBody({ history, loading }: { history: HistoryEvents; loading: bo
         <Skeleton className='h-4 w-full max-w-40' />
       </div>
     )
+  }
+  if (isError && onRetry) {
+    return <ConsentErrorState error={error} onRetry={onRetry} />
   }
   if (!history || history.length === 0) {
     return <p className='text-sm text-muted-foreground'>{t('consent.emptyHistory')}</p>
@@ -82,7 +136,81 @@ function HistoryBody({ history, loading }: { history: HistoryEvents; loading: bo
   )
 }
 
-export function ConsentHistoryCard({ history, loading }: { history: HistoryEvents; loading: boolean }) {
+export function ConsentPreferencesContent({
+  preferences,
+  isError,
+  error,
+  onRetry,
+  actions,
+}: {
+  preferences: {
+    revision: number
+    preferences: Array<{
+      channel: string
+      purpose: string
+      effective_status: string | null
+      allowed: boolean
+    }>
+  } | undefined
+  isError: boolean
+  error: unknown
+  onRetry: () => void
+  actions: React.ReactNode
+}) {
+  const { t } = useTranslation('customers')
+
+  if (isError) {
+    return <ConsentErrorState error={error} onRetry={onRetry} />
+  }
+
+  const marketingRows =
+    preferences?.preferences.filter((row) => MARKETING_PURPOSES.has(row.purpose)) ?? []
+
+  return (
+    <>
+      {actions}
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('consent.channel')}</TableHead>
+            <TableHead>{t('consent.purpose')}</TableHead>
+            <TableHead>{t('consent.status')}</TableHead>
+            <TableHead>{t('consent.allowed')}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {marketingRows.map((row) => (
+            <TableRow key={`${row.channel}-${row.purpose}`}>
+              <TableCell>{row.channel}</TableCell>
+              <TableCell>{row.purpose}</TableCell>
+              <TableCell>{row.effective_status ?? '—'}</TableCell>
+              <TableCell>{row.allowed ? t('consent.yes') : t('consent.no')}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+      {preferences ? (
+        <p className='text-xs text-muted-foreground'>
+          {t('consent.revision')}: {preferences.revision}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
+export function ConsentHistoryCard({
+  history,
+  loading,
+  isError,
+  error,
+  onRetry,
+}: {
+  history: HistoryEvents
+  loading: boolean
+  isError?: boolean
+  error?: unknown
+  onRetry?: () => void
+}) {
   const { t } = useTranslation('customers')
 
   return (
@@ -91,7 +219,13 @@ export function ConsentHistoryCard({ history, loading }: { history: HistoryEvent
         <CardTitle>{t('consent.historyTitle')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <HistoryBody history={history} loading={loading} />
+        <HistoryBody
+          history={history}
+          loading={loading}
+          isError={isError}
+          error={error}
+          onRetry={onRetry}
+        />
       </CardContent>
     </Card>
   )

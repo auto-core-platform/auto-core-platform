@@ -4,24 +4,27 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useCustomerCommunicationHistory, useCustomerCommunicationPreferences } from '@/api/customer-consent'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useCustomerConsentActions } from './useCustomerConsentActions'
 import { CardSkeleton } from '@/components/ui/skeleton-presets'
+import { useConsentControllerSelection } from './customer-consent-controller'
 import {
+  ConsentControllerSelect,
   ConsentGrantDialog,
   ConsentHistoryCard,
+  ConsentPreferencesContent,
   ConsentRevokeDialog,
-  MARKETING_PURPOSES,
 } from './customer-consent-parts'
 
 type CustomerConsentPanelProps = {
   customerId: string
   contactEmail?: string | null
+  existingControllerLegalEntityIds?: string[]
 }
 
 export function CustomerConsentPanel({
   customerId,
   contactEmail,
+  existingControllerLegalEntityIds,
 }: CustomerConsentPanelProps) {
   const { t } = useTranslation('customers')
   const { t: tCommon } = useTranslation('common')
@@ -30,10 +33,29 @@ export function CustomerConsentPanel({
     void ensureNamespaceLoaded('customers').then(() => setNamespaceReady(true))
   }, [])
 
-  const { data: preferences, isLoading: prefsLoading } =
-    useCustomerCommunicationPreferences(customerId)
-  const { data: history, isLoading: historyLoading } =
-    useCustomerCommunicationHistory(customerId)
+  const {
+    controllerLegalEntityId,
+    showSelector,
+    options,
+    sitesLoading,
+    setSelectedLegalEntityId,
+  } = useConsentControllerSelection(existingControllerLegalEntityIds)
+  const queriesEnabled = !sitesLoading
+
+  const {
+    data: preferences,
+    isLoading: prefsLoading,
+    isError: prefsIsError,
+    error: prefsError,
+    refetch: refetchPrefs,
+  } = useCustomerCommunicationPreferences(customerId, controllerLegalEntityId, queriesEnabled)
+  const {
+    data: history,
+    isLoading: historyLoading,
+    isError: historyIsError,
+    error: historyError,
+    refetch: refetchHistory,
+  } = useCustomerCommunicationHistory(customerId, controllerLegalEntityId, queriesEnabled)
   const {
     grantOpen,
     setGrantOpen,
@@ -50,7 +72,7 @@ export function CustomerConsentPanel({
     submitRevoke,
   } = useCustomerConsentActions(customerId, contactEmail, preferences)
 
-  if (!namespaceReady || prefsLoading) {
+  if (!namespaceReady || sitesLoading || prefsLoading) {
     return (
       <div role='status' aria-busy='true'>
         <span className='sr-only'>{tCommon('shell.loading')}</span>
@@ -59,16 +81,21 @@ export function CustomerConsentPanel({
     )
   }
 
-  const marketingRows =
-    preferences?.preferences.filter((row) => MARKETING_PURPOSES.has(row.purpose)) ??
-    []
-
   return (
     <div className='space-y-6'>
       <Card>
         <CardHeader>
           <CardTitle>{t('consent.title')}</CardTitle>
           <p className='text-sm text-muted-foreground'>{t('consent.description')}</p>
+          {showSelector ? (
+            <div className='pt-2'>
+              <ConsentControllerSelect
+                value={controllerLegalEntityId}
+                options={options}
+                onValueChange={setSelectedLegalEntityId}
+              />
+            </div>
+          ) : null}
           {preferences?.controller_legal_entity_name ? (
             <p className='text-sm font-medium'>
               {t('consent.controller')}: {preferences.controller_legal_entity_name}
@@ -76,53 +103,42 @@ export function CustomerConsentPanel({
           ) : null}
         </CardHeader>
         <CardContent className='space-y-4'>
-          <div className='flex flex-wrap gap-2 justify-end'>
-            <Button
-              type='button'
-              variant='outline'
-              disabled={isPending}
-              onClick={() => setGrantOpen(true)}
-            >
-              {t('consent.recordGrant')}
-            </Button>
-            <Button
-              type='button'
-              variant='secondary'
-              disabled={isPending}
-              onClick={() => setRevokeOpen(true)}
-            >
-              {t('consent.recordRevoke')}
-            </Button>
-          </div>
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('consent.channel')}</TableHead>
-                <TableHead>{t('consent.purpose')}</TableHead>
-                <TableHead>{t('consent.status')}</TableHead>
-                <TableHead>{t('consent.allowed')}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {marketingRows.map((row) => (
-                <TableRow key={`${row.channel}-${row.purpose}`}>
-                  <TableCell>{row.channel}</TableCell>
-                  <TableCell>{row.purpose}</TableCell>
-                  <TableCell>{row.effective_status ?? '—'}</TableCell>
-                  <TableCell>{row.allowed ? t('consent.yes') : t('consent.no')}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {preferences ? (
-            <p className='text-xs text-muted-foreground'>
-              {t('consent.revision')}: {preferences.revision}
-            </p>
-          ) : null}
+          <ConsentPreferencesContent
+            preferences={preferences}
+            isError={prefsIsError}
+            error={prefsError}
+            onRetry={() => void refetchPrefs()}
+            actions={
+              <div className='flex flex-wrap gap-2 justify-end'>
+                <Button
+                  type='button'
+                  variant='outline'
+                  disabled={isPending || !preferences}
+                  onClick={() => setGrantOpen(true)}
+                >
+                  {t('consent.recordGrant')}
+                </Button>
+                <Button
+                  type='button'
+                  variant='secondary'
+                  disabled={isPending || !preferences}
+                  onClick={() => setRevokeOpen(true)}
+                >
+                  {t('consent.recordRevoke')}
+                </Button>
+              </div>
+            }
+          />
         </CardContent>
       </Card>
 
-      <ConsentHistoryCard history={history} loading={historyLoading} />
+      <ConsentHistoryCard
+        history={history}
+        loading={historyLoading}
+        isError={historyIsError}
+        error={historyError}
+        onRetry={() => void refetchHistory()}
+      />
 
       <ConsentGrantDialog
         open={grantOpen}

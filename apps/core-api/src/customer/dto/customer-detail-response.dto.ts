@@ -85,6 +85,14 @@ export class CustomerDetailResponseDto {
 
   @ApiProperty({
     required: false,
+    type: [String],
+    description:
+      'Active controller legal entity IDs with existing communication state for this customer.',
+  })
+  communication_controller_legal_entity_ids?: string[];
+
+  @ApiProperty({
+    required: false,
     type: () => [SalesOrderSummaryDto],
     maxItems: 100,
   })

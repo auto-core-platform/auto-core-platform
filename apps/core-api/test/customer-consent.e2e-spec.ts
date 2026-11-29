@@ -16,6 +16,7 @@ import {
   createTestAuthToken,
   createTestTenant,
 } from './tenant-test-utils.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
 jest.setTimeout(30000);
@@ -317,5 +318,140 @@ describe('Customer consent ledger (e2e)', () => {
       orderBy: { occurred_at: 'desc' },
     });
     expect(audit).toBeTruthy();
+  });
+});
+
+describe('Customer consent multi-LE (e2e, AUT-1103)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let tenantId: string;
+  let authToken: string;
+  let customerId: string;
+  let secondLeId: string;
+
+  beforeAll(async () => {
+    process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
+    const basePrisma = app.get<PrismaService>(PrismaService);
+    const authService = app.get<AuthService>(AuthService);
+
+    const tenant = await createTestTenant(basePrisma, 'aut1103');
+    tenantId = tenant.tenantId;
+    authToken = createTestAuthToken(authService, tenant);
+    prisma = createTenantAwarePrisma(basePrisma, tenantId);
+
+    const secondLe = await prisma.legalEntity.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Second Legal Entity GmbH',
+        country_iso: 'AT',
+        is_active: true,
+      },
+    });
+    secondLeId = secondLe.id;
+
+    const secondSite = await prisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: secondLeId,
+        code: 'S2',
+        name: 'Second Site',
+        is_active: true,
+      },
+    });
+
+    const user = await basePrisma.user.findFirst({
+      where: { active_tenant_id: tenantId },
+      select: { id: true },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: user!.id,
+        site_id: secondSite.id,
+        is_active: true,
+      },
+    });
+
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Multi',
+        last_name: 'Entity',
+        email: `aut1103-${Date.now()}@example.com`,
+        type: 'PRIVATE',
+      },
+    });
+    customerId = customer.id;
+  });
+
+  afterAll(async () => {
+    await cleanupTestTenantGraph(prisma, tenantId);
+    await teardownTestApp(app);
+  });
+
+  // Regression (AUT-1103): production error filter dropped COMMUNICATION_CONTROLLER_REQUIRED to HTTP_400.
+  it('returns 400 with code COMMUNICATION_CONTROLLER_REQUIRED on 2-LE tenant when param is omitted', async () => {
+    const prefsRes = await request(app.getHttpServer())
+      .get(`/api/customers/${customerId}/communication-preferences`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(400);
+    expect(prefsRes.body.code).toBe('COMMUNICATION_CONTROLLER_REQUIRED');
+
+    const historyRes = await request(app.getHttpServer())
+      .get(`/api/customers/${customerId}/communication-history`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(400);
+    expect(historyRes.body.code).toBe('COMMUNICATION_CONTROLLER_REQUIRED');
+  });
+
+  it('loads preferences and history when controller_legal_entity_id is sent and reports active state LEs on customer detail', async () => {
+    const detailBefore = await request(app.getHttpServer())
+      .get(`/api/customers/${customerId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(detailBefore.body.communication_controller_legal_entity_ids).toEqual([]);
+
+    const prefsRes = await request(app.getHttpServer())
+      .get(
+        `/api/customers/${customerId}/communication-preferences?controller_legal_entity_id=${secondLeId}`,
+      )
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(prefsRes.body.controller_legal_entity_id).toBe(secondLeId);
+
+    await request(app.getHttpServer())
+      .get(
+        `/api/customers/${customerId}/communication-history?controller_legal_entity_id=${secondLeId}`,
+      )
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+
+    await request(app.getHttpServer())
+      .post(`/api/customers/${customerId}/communication-events`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        controller_legal_entity_id: secondLeId,
+        expected_revision: prefsRes.body.revision,
+        idempotency_key: `aut1103-grant-${Date.now()}`,
+        channel: 'EMAIL',
+        purpose: 'NEWSLETTER',
+        status: 'GRANTED',
+        basis: 'CONSENT',
+        source: 'PROFILE',
+        contact_address: 'multi.entity@example.com',
+        text_version: 'mkt-v1',
+        text_language: 'de',
+        text_snapshot: 'Marketing consent text.',
+      })
+      .expect(201);
+
+    const detailAfter = await request(app.getHttpServer())
+      .get(`/api/customers/${customerId}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(detailAfter.body.communication_controller_legal_entity_ids).toEqual([
+      secondLeId,
+    ]);
   });
 });
