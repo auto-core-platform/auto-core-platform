@@ -470,6 +470,12 @@ test.describe('Customers list row navigation (AUT-220)', () => {
     expect(layout.scrollWidth, 'address is truncated rather than fully expanded').toBeGreaterThan(layout.clientWidth);
     expect(layout.title, 'full address on title').toBe(longEmail);
     expect(layout.text, 'saved email is rendered unchanged').toBe(longEmail);
+    await long.hover();
+    const tip = page.getByRole('tooltip');
+    await expect(tip).toHaveText(longEmail);
+    await expect(async () => {
+      expect(await tip.evaluate((node) => Number(getComputedStyle(node).opacity))).toBe(1);
+    }).toPass();
     await expect(long).toBeVisible();
     await testInfo.attach('customer-list-email-truncated-title-de-375', {
       body: await page.screenshot(),
@@ -479,6 +485,8 @@ test.describe('Customers list row navigation (AUT-220)', () => {
     await page.setViewportSize({ width: 1280, height: 900 });
     await expect(long).toBeVisible();
     await expect(long).toHaveAttribute('title', longEmail);
+    await long.hover();
+    await expect(page.getByRole('tooltip')).toHaveText(longEmail);
     await testInfo.attach('customer-list-email-title-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
