@@ -41,6 +41,45 @@ function clientFacingImportCodes(): string[] {
   return [...keys].map((key) => IMPORT_ERROR_CODES[key]).sort();
 }
 
+const ACCOUNTING_EXPORT_HTTP_EXCEPTION =
+  /new\s+(?:BadRequest|Unauthorized|Forbidden|NotFound|Conflict|UnprocessableEntity|Http)Exception\(\s*\{/g;
+
+/** Codes thrown as Nest HTTP exceptions under finance/accounting-export. Row-level blocker codes are not included. */
+function accountingExportHttpExceptionCodes(): string[] {
+  const codes = new Set<string>();
+  collectAccountingExportHttpExceptionCodes(
+    resolve(API_SRC_ROOT, 'finance/accounting-export'),
+    codes,
+  );
+  return [...codes].sort();
+}
+
+function collectAccountingExportHttpExceptionCodes(
+  dir: string,
+  codes: Set<string>,
+): void {
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = resolve(dir, entry.name);
+    if (entry.isDirectory()) {
+      collectAccountingExportHttpExceptionCodes(fullPath, codes);
+      continue;
+    }
+    if (!entry.name.endsWith('.ts') || entry.name.endsWith('.spec.ts')) {
+      continue;
+    }
+    const source = readFileSync(fullPath, 'utf8');
+    for (const match of source.matchAll(ACCOUNTING_EXPORT_HTTP_EXCEPTION)) {
+      const start = match.index ?? 0;
+      const code = source
+        .slice(start, start + 400)
+        .match(/code:\s*'([A-Z][A-Z0-9_]*)'/);
+      if (code) {
+        codes.add(code[1]);
+      }
+    }
+  }
+}
+
 function readWebPublicErrorCodes(): Set<string> {
   const source = readFileSync(
     resolve(REPO_ROOT, 'apps/core-web/src/api/generated/public-error-codes.ts'),
@@ -117,6 +156,31 @@ describe('client-safe HTTP error codes', () => {
   it('lists every warranty claim code', () => {
     for (const code of Object.values(WARRANTY_CLAIM_ERROR_CODES)) {
       expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(true);
+    }
+  });
+
+  // The global filter drops any code that is not in this set, so an accounting-export
+  // HTTP exception missing here arrives as HTTP_422 or HTTP_409. Row-level blocker
+  // codes are response-body issues and stay off this list.
+  it('lists every accounting-export HTTP exception code', () => {
+    const codes = accountingExportHttpExceptionCodes();
+    expect(codes).toEqual([
+      'EXPORT_BLOCKED',
+      'EXPORT_EMPTY_PERIOD',
+      'EXPORT_IDEMPOTENCY_CONFLICT',
+      'EXPORT_INVALID_RANGE',
+      'EXPORT_OVERLAP_NOT_ACKNOWLEDGED',
+      'EXPORT_PERIOD_NOT_CLOSED',
+      'EXPORT_PREVIEW_STALE',
+      'EXPORT_PROFILE_DISABLED',
+      'EXPORT_PROFILE_NOT_READY',
+      'EXPORT_RANGE_TOO_LARGE',
+      'EXPORT_SCOPE_INCOMPLETE',
+      'EXPORT_SERIALIZER_UNSUPPORTED',
+    ]);
+    for (const code of codes) {
+      expect(CLIENT_SAFE_HTTP_ERROR_CODES.has(code)).toBe(true);
+      expect(readWebPublicErrorCodes().has(code)).toBe(true);
     }
   });
 

@@ -46,7 +46,9 @@ describe('Accounting export (e2e)', () => {
   let userId: string;
 
   beforeAll(async () => {
-    app = await createE2eApp();
+    // QA sees GlobalExceptionFilter. Without it the raw exception code reaches the
+    // client even when the code is missing from the allowlist.
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
 
     prisma = app.get<PrismaService>(PrismaService);
     authService = app.get<AuthService>(AuthService);
@@ -575,7 +577,7 @@ describe('Accounting export (e2e)', () => {
 
     expect(replay.body.id).toBe(generated.body.id);
 
-    await generateExport({
+    const overlap = await generateExport({
       legalEntityId: deEntityId,
       dateFrom: '2026-03-01',
       dateTo: '2026-03-31',
@@ -584,8 +586,12 @@ describe('Accounting export (e2e)', () => {
       idempotencyKey: `other-${randomUUID()}`,
       acknowledgeOverlap: false,
     }).expect(422);
+    expect(overlap.body.code).toBe('EXPORT_OVERLAP_NOT_ACKNOWLEDGED');
+    expect(overlap.body.message).toBe(
+      'Overlapping export runs require acknowledgement.',
+    );
 
-    await generateExport({
+    const idempotencyConflict = await generateExport({
       legalEntityId: deEntityId,
       dateFrom: '2026-03-01',
       dateTo: '2026-03-31',
@@ -594,6 +600,10 @@ describe('Accounting export (e2e)', () => {
       idempotencyKey,
       acknowledgeOverlap: true,
     }).expect(409);
+    expect(idempotencyConflict.body.code).toBe('EXPORT_IDEMPOTENCY_CONFLICT');
+    expect(idempotencyConflict.body.message).toBe(
+      'This idempotency key was already used with a different request body.',
+    );
 
     const download = await downloadExport(generated.body.id);
 
@@ -622,7 +632,7 @@ describe('Accounting export (e2e)', () => {
     expect(emptyPreview.body.documentCount).toBe(0);
     expect(emptyPreview.body.canGenerate).toBe(false);
 
-    await generateExport({
+    const emptyGenerate = await generateExport({
       legalEntityId: deEntityId,
       dateFrom: '2026-04-01',
       dateTo: '2026-04-30',
@@ -630,6 +640,7 @@ describe('Accounting export (e2e)', () => {
       profileVersion: emptyPreview.body.profileVersion,
       idempotencyKey: `empty-${randomUUID()}`,
     }).expect(422);
+    expect(emptyGenerate.body.code).toBe('EXPORT_EMPTY_PERIOD');
 
     await tenantPrisma.legalEntityAccountingProfile.updateMany({
       where: {
@@ -638,6 +649,19 @@ describe('Accounting export (e2e)', () => {
       },
       data: { is_enabled: false },
     });
+
+    const disabledGenerate = await generateExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2026-04-01',
+      dateTo: '2026-04-30',
+      previewHash: emptyPreview.body.previewHash,
+      profileVersion: emptyPreview.body.profileVersion,
+      idempotencyKey: `disabled-${randomUUID()}`,
+    }).expect(422);
+    expect(disabledGenerate.body.code).toBe('EXPORT_PROFILE_DISABLED');
+    expect(disabledGenerate.body.message).toBe(
+      'Accounting export profile is not enabled.',
+    );
 
     const disabledPreview = await previewExport({
       legalEntityId: deEntityId,
@@ -805,7 +829,7 @@ describe('Accounting export (e2e)', () => {
       dateTo: '2027-01-31',
     }).expect(200);
 
-    await generateExport({
+    const stale = await generateExport({
       legalEntityId: deEntityId,
       dateFrom: '2027-01-01',
       dateTo: '2027-01-31',
@@ -813,6 +837,10 @@ describe('Accounting export (e2e)', () => {
       profileVersion: preview.body.profileVersion,
       idempotencyKey: `stale-${randomUUID()}`,
     }).expect(409);
+    expect(stale.body.code).toBe('EXPORT_PREVIEW_STALE');
+    expect(stale.body.message).toBe(
+      'Preview hash is stale. Run preview again before generating.',
+    );
   });
 
   it('AUT-1102 scenario 3: acknowledged overlap re-exports the same invoice rows and already-exported Bestandsveränderung rows', async () => {
@@ -1128,5 +1156,31 @@ describe('Accounting export (e2e)', () => {
           !line.includes(added.id.slice(0, 8)),
       ),
     ).toBe(firstInvoiceLine);
+  });
+
+  it('returns EXPORT_PERIOD_NOT_CLOSED when the preview ends after the lock date', async () => {
+    await closeFinancePeriod(prisma, tenantA.tenantId, '2026-11-01');
+
+    const response = await previewExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2026-11-01',
+      dateTo: '2026-11-15',
+    }).expect(422);
+
+    expect(response.body.code).toBe('EXPORT_PERIOD_NOT_CLOSED');
+    expect(response.body.message).toBe('Export period is not closed.');
+  });
+
+  it('returns EXPORT_INVALID_RANGE when the preview spans two fiscal years', async () => {
+    const response = await previewExport({
+      legalEntityId: deEntityId,
+      dateFrom: '2026-12-01',
+      dateTo: '2027-01-15',
+    }).expect(422);
+
+    expect(response.body.code).toBe('EXPORT_INVALID_RANGE');
+    expect(response.body.message).toBe(
+      'Export range must stay within one fiscal year.',
+    );
   });
 });
