@@ -99,6 +99,10 @@ function writeSpecs(root, files) {
 
 const specPath = (file) => `apps/core-api/test/${file}`
 
+/** The CLI refuses baseline writes when CI=true, so the regeneration cases clear it. */
+const LOCAL_ENV = { ...process.env }
+delete LOCAL_ENV.CI
+
 describe('e2e hard-coded date guard', () => {
   it('counts a bare ISO date literal with its line', () => {
     assert.deepEqual(scanSource(HARD_CODED_SPEC), [{ line: 3, literal: '2026-11-14' }])
@@ -227,6 +231,7 @@ describe('e2e hard-coded date guard', () => {
       execFileSync(process.execPath, [CHECK, '--root', root, '--baseline', baseline, '--update-baseline'], {
         cwd: REPO_ROOT,
         stdio: 'pipe',
+        env: LOCAL_ENV,
       })
       assert.deepEqual(JSON.parse(fs.readFileSync(baseline, 'utf8')).files, { [specPath('window.e2e-spec.ts')]: 3 })
       execFileSync(process.execPath, [CHECK, '--root', root, '--baseline', baseline], { cwd: REPO_ROOT, stdio: 'pipe' })
