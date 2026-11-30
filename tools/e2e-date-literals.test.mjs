@@ -158,7 +158,7 @@ describe('e2e hard-coded date guard', () => {
       findings.map((finding) => [finding.type, finding.count, finding.limit]),
       [['under-baseline', 1, 4]],
     )
-    assert.match(formatFindings(findings), new RegExp(BASELINE.replace(/\//g, '\\/')))
+    assert.ok(formatFindings(findings).includes(BASELINE))
 
     const lowered = findingsFromFixtures(
       { 'window.e2e-spec.ts': HARD_CODED_SPEC },
