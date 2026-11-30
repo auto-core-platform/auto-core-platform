@@ -31,6 +31,12 @@ Need who changed a draft line yesterday? **OWNER** / **ADMIN** → [Audit logs](
   <Accordion title="Find a sales order to invoice from search">
     **Ctrl+K → Find a sales order to invoice** opens the sales order list. Open an order and use **Create Invoice** to start a sourced draft, then edit and finalize from the draft editor. Standalone blank invoices are not supported.
   </Accordion>
+  <Accordion title="VAT and payment terms">
+    Invoice detail shows **Payment terms** and the **VAT breakdown** block. Each row reads like **20% VAT (net …)** — tax is the rate applied to the summed net for that rate, not rounded line taxes added up. If the [legal entity](/en/settings/legal-entities) has no payment terms, issuing fails with **No payment term is set for the customer or the business. Please add a payment term.**
+  </Accordion>
+  <Accordion title="Settlement after a partial credit note">
+    On an issued workshop invoice, **Settlement** shows **Outstanding** with the amount still open. A finalized partial credit note lowers that amount; the desk collects **Outstanding**, not the original gross. When nothing remains, the line reads **Nothing outstanding** and **Record settlement** is hidden. The message is **Nothing is outstanding on this invoice.** A draft credit note does not change the open amount.
+  </Accordion>
   <Accordion title="PDF language and number format">
     **Download PDF** uses the customer’s stored language (preferred language on the customer, else tenant default). Amounts on German invoice PDFs use Austrian formatting (thousands with a dot, decimals with a comma); net line totals are consistent on the PDF.
     Converting VAT-inclusive workshop prices to net prices can leave a rounding difference. The PDF shows it as **Rounding** before the gross total. VAT is calculated on the net subtotal for each rate.

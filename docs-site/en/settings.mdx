@@ -3,7 +3,7 @@ title: "Settings"
 description: "Every workshop control plane lives behind the gear: books, people, bins, and the audit trail."
 ---
 
-Click the **gear** in the app header. Settings is one tabbed page for this tenant (18 tabs). There is no separate admin site. Several tabs (legal entities, sites, team, API keys, margin rules, data import, and the Finance **Accounting export** sub-tab) are visible only to **OWNER** and **ADMIN**.
+Click the **gear** in the app header. You land on the **Settings** overview, grouped into **Company**, **Workshop**, **Finance**, and **System**. **Search settings…** filters the cards; **Clear search** empties the field. There is no tab bar and no separate admin site. **Legal entities**, **Sites**, **Team**, **API keys**, **Margin rules**, **Data import**, **Custom fields** (only when enabled for the tenant), and **Accounting export** under **Finance** are for **OWNER** and **ADMIN** only. Other roles who open a blocked address return to the overview. **Back to settings** returns from a card to the overview.
 
 <CardGroup cols={2}>
   <Card title="Finance" icon="banknote" href="/en/settings/finance">
@@ -64,6 +64,10 @@ Click the **gear** in the app header. Settings is one tabbed page for this tenan
 
   <Card title="Data import" icon="upload" href="/en/settings/data-import">
     CSV wizard for customers and vehicles (OWNER/ADMIN).
+  </Card>
+
+  <Card title="Custom fields" icon="sliders-horizontal" href="/en/settings/custom-fields">
+    Extra fields for customers and vehicles when the tenant has them enabled (OWNER/ADMIN).
   </Card>
 
   <Card title="Team" icon="shield" href="/en/settings/team">

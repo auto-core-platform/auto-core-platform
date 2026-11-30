@@ -11,7 +11,7 @@ Dieser Button gibt es bei Kunden, Fahrzeugen, Kundenaufträgen, Werkstattaufträ
 
 ### Gespeicherte Ansichten (Favoriten)
 
-Listen mit **Als Seitenleisten-Ansicht speichern** merken sich Filter und Sortierung auf dem Server (pro Benutzer und Mandant). In der Seitenleiste unter **Favoriten** gibt es Abschnitte **Persönlich** und **Team**; geteilte Ansichten tragen das Badge **Team**.
+Listen mit **Als Seitenleisten-Ansicht speichern** merken sich Filter, Sortierung, ausgeblendete Spalten (**Spalten**) und **Kompakte Zeilen** auf dem Server (pro Benutzer und Mandant). In der Seitenleiste unter **Favoriten** gibt es Abschnitte **Persönlich** und **Team**; geteilte Ansichten tragen das Badge **Team**. **Zurücksetzen** stellt die Standardspalten und die normale Zeilenhöhe wieder her.
 
 <Steps>
   <Step title="Ansicht speichern">
@@ -42,7 +42,7 @@ Frühere Ansichten, die nur im Browser lagen, übernimmt ACP einmalig beim erste
 </Steps>
 
 <Tip>
-Lange Listen für Widgets und Favoriten: **Werkstattaufträge** (Sortierung **Eröffnet**), **Rechnungen**, **Teile** und **Fahrzeugbestand** (mit Statusfilter) laden beim Scrollen weitere Zeilen nach — bis höchstens **2.000** Zeilen im Speicher. Andere Sortierungen bei Werkstattaufträgen bleiben paginiert.
+Lange Listen für Widgets und Favoriten: **Werkstattaufträge** (Sortierung **Eröffnet**), **Rechnungen**, **Teile**, **Fahrzeugbestand** (mit Statusfilter), **Kunden**, **Fahrzeuge** und **Kundenaufträge** (Standardsortierung) laden beim Scrollen weitere Zeilen nach — bis höchstens **2.000** Zeilen im Speicher. Andere Sortierungen bleiben seitenweise. **CSV exportieren** auf diesen Scroll-Listen holt alle Treffer des Filters, nicht nur die schon geladenen Zeilen (höchstens **2.000**).
 </Tip>
 
 ## Globale Suche
@@ -72,7 +72,7 @@ Die Ergebnisse erscheinen nach Typ gruppiert (sichtbare Gruppen hängen von Ihre
 Ohne Typ-Präfix listet die Palette zusätzlich:
 
 - **Navigation** — dieselben Ziele wie in der gruppierten Seitenleiste (nach Rolle gefiltert).
-- **Einstellungen** — direkte Links zu Einstellungs-Tabs, sobald Sie tippen (nur Tabs, die nicht schon in der Seitenleiste stehen).
+- **Einstellungen** — direkte Links zu Einstellungsbereichen, sobald Sie tippen (nur Bereiche, die nicht schon in der Seitenleiste stehen). **Eigene Felder** nur, wenn der Mandant sie aktiviert hat.
 - **Anlegen** — z. B. **Werkstattauftrag anlegen**, **Kundenauftrag anlegen**, **Bestellung anlegen**, **Eingangsrechnung anlegen**.
 
 Auf einer Kunden- oder Fahrzeugdetailseite füllt **Werkstattauftrag anlegen** die [Fahrzeugannahme](/workflows/workshop-intake) mit diesem Datensatz vor.

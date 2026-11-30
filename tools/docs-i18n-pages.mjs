@@ -22,6 +22,7 @@ export const guidesGroups = [
     groupKey: 'finance',
     pages: [
       'workflows/credit-notes',
+      'workflows/bank-reconciliation',
       'workflows/accounting-export',
       'settings/document-branding',
     ],
@@ -110,7 +111,7 @@ export const settingsGroups = [
   { groupKey: 'access', pages: ['settings/team'] },
   {
     groupKey: 'integrations',
-    pages: ['settings/data-import', 'settings/api-keys'],
+    pages: ['settings/data-import', 'settings/custom-fields', 'settings/api-keys'],
   },
   { groupKey: 'auditCompliance', pages: ['settings/audit-logs'] },
 ];

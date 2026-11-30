@@ -1,0 +1,54 @@
+---
+title: "Custom fields"
+description: "Add extra fields for customers and vehicles, fill them on the record, and filter lists."
+---
+
+**Custom fields** are extra values your workshop names itself — a fleet number, for example. They apply to **Customers** or **Vehicles**, not to orders or invoices.
+
+<Info>
+The **Custom fields** card sits under **Settings** in the **System** group only when custom fields are enabled for the tenant, and only for **OWNER** and **ADMIN**. If the card is missing, the feature is off. Workshop screens have no switch for it.
+</Info>
+
+<Warning>
+The screen states that your workshop is the controller for these fields, needs a lawful basis, keeps its record of processing activities up to date, and must not collect data just in case. ACP rejects field names that point at special-category data under GDPR Art. 9.
+</Warning>
+
+<Steps>
+  <Step title="Open Custom fields">
+    Gear → **Settings** overview. **Search settings…** or group **System** → **Custom fields**.
+  </Step>
+  <Step title="Create a field">
+    **Custom field**. **Label**, **Key**, **Field type** (**Text**, **Number**, **Date**, **Select**, **Yes/No**), and **Purpose (required)**. For **Select**, one option per line. Save confirms **Custom field created.**
+  </Step>
+  <Step title="Fill it on the record">
+    The customer or vehicle detail card shows a **Custom fields** section. Empty values read **Not set**.
+  </Step>
+  <Step title="Use it in the list">
+    On [Customers](/en/workflows/customers) and [Vehicles](/en/workflows/vehicles): filter **Custom fields**, then **Apply**. Show the fields under **Columns**. **Export CSV** includes the visible columns.
+  </Step>
+</Steps>
+
+| Field type | List filter |
+| --- | --- |
+| **Text** | **Contains** |
+| **Number** and **Date** | **From** / **To** or **Equals** |
+| **Select** | **Any** or one value |
+| **Yes/No** | **Yes** / **No** |
+
+<AccordionGroup>
+  <Accordion title="Personal data">
+    **Personal data (Art. 15 / erasure)** marks a field as personal data. Without the tick, the dialog still asks you to check whether a link remains (customer, plate, owner). The confirmation reads: *I explicitly confirm that no special-category personal data (GDPR Art. 9) will be stored in this field.*
+  </Accordion>
+  <Accordion title="Archive">
+    **Archive** hides the field. Badge **Archived**. **Restore** brings it back. A filter on an archived or unknown field reports **Custom field unknown or archived.**
+  </Accordion>
+  <Accordion title="Order and catalogue">
+    **Move up** and **Move down** change the display order. **Export catalogue (CSV)** downloads the field definitions, not the customer values.
+  </Accordion>
+  <Accordion title="Import from the legacy system">
+    In [Data import](/en/settings/data-import) for customers or vehicles, the **Mapping** step maps unrecognized columns under **Unmapped columns → Custom field**. **Do not import** drops the column. **+ Create new custom field…** sets label, type, options, and **Purpose (required)** and maps the column. The dry run lists **Mapped custom fields**.
+  </Accordion>
+  <Accordion title="When the list stays paged">
+    Custom-field filters apply to the default sort, which loads more rows as you scroll. Another sort reports **Custom field filters require cursor pagination mode.** At the cap: **Custom field limit exceeded.**
+  </Accordion>
+</AccordionGroup>

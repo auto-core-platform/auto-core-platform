@@ -1,0 +1,54 @@
+---
+title: "Eigene Felder"
+description: "Zusatzfelder für Kunden und Fahrzeuge anlegen, auf den Karten pflegen und in Listen filtern."
+---
+
+**Eigene Felder** sind Zusatzangaben, die Ihre Werkstatt selbst benennt — zum Beispiel eine Flottennummer. Sie gelten für **Kunden** oder **Fahrzeuge**, nicht für Aufträge oder Rechnungen.
+
+<Info>
+Die Karte **Eigene Felder** steht unter **Einstellungen** in der Gruppe **System** nur, wenn eigene Felder für den Mandanten aktiviert sind, und nur für **OWNER** und **ADMIN**. Fehlt die Karte, ist die Funktion aus. Es gibt dafür keinen Schalter in der Werkstatt-Oberfläche.
+</Info>
+
+<Warning>
+Hinweis auf dem Bildschirm: Ihre Werkstatt ist Verantwortlicher für diese Felder, braucht eine gültige Rechtsgrundlage, hält das Verzeichnis von Verarbeitungstätigkeiten aktuell und erhebt keine Daten auf Vorrat. Feldnamen, die auf besondere Kategorien nach Art. 9 DSGVO hindeuten, lehnt ACP ab.
+</Warning>
+
+<Steps>
+  <Step title="Eigene Felder öffnen">
+    Zahnrad → Übersicht **Einstellungen**. **Einstellungen durchsuchen…** oder Gruppe **System** → **Eigene Felder**.
+  </Step>
+  <Step title="Feld anlegen">
+    **Eigenes Feld**. **Bezeichnung**, **Schlüssel**, **Feldtyp** (**Text**, **Zahl**, **Datum**, **Auswahl**, **Ja/Nein**) und **Zweckbindung (Pflichtfeld)**. Bei **Auswahl** eine Option pro Zeile. Speichern bestätigt **Eigenes Feld angelegt.**
+  </Step>
+  <Step title="Auf der Karte ausfüllen">
+    Auf der Kunden- oder Fahrzeugdetailkarte erscheint der Abschnitt **Eigene Felder**. Leere Werte zeigen **Nicht angegeben**.
+  </Step>
+  <Step title="In der Liste nutzen">
+    In [Kunden](/workflows/customers) und [Fahrzeugen](/workflows/vehicles): Filter **Eigene Felder**, dann **Anwenden**. Unter **Spalten** die Felder einblenden. **CSV exportieren** übernimmt die sichtbaren Spalten.
+  </Step>
+</Steps>
+
+| Feldtyp | Filter in der Liste |
+| --- | --- |
+| **Text** | **Enthält** |
+| **Zahl** und **Datum** | **Von** / **Bis** oder **Ist gleich** |
+| **Auswahl** | **Beliebig** oder ein Wert |
+| **Ja/Nein** | **Ja** / **Nein** |
+
+<AccordionGroup>
+  <Accordion title="Personenbezug">
+    **Personenbezogene Daten (Art. 15 / Löschung)** markiert ein Feld als personenbezogen. Ohne Haken prüft der Dialog, ob der Bezug trotzdem besteht (Kunde, Kennzeichen, Halter). Die Bestätigung lautet: *Ich bestätige ausdrücklich, dass in diesem Feld keine besonderen Kategorien personenbezogener Daten (Art. 9 DSGVO) gespeichert werden.*
+  </Accordion>
+  <Accordion title="Archivieren">
+    **Archivieren** blendet das Feld aus. Badge **Archiviert**. **Wiederherstellen** holt es zurück. Ein Filter auf ein archiviertes oder unbekanntes Feld meldet **Dieses eigene Feld ist unbekannt oder archiviert.**
+  </Accordion>
+  <Accordion title="Reihenfolge und Katalog">
+    **Nach oben** und **Nach unten** ändern die Anzeige. **Katalog exportieren (CSV)** lädt die Felddefinitionen, nicht die Kundendaten.
+  </Accordion>
+  <Accordion title="Import aus dem Altsystem">
+    Im [Datenimport](/settings/data-import) für Kunden oder Fahrzeuge mappt der Schritt **Zuordnung** nicht erkannte Spalten unter **Nicht zugeordnete Spalten → Eigenes Feld**. **Nicht importieren** lässt die Spalte weg. **+ Neues eigenes Feld erstellen…** legt Bezeichnung, Typ, Optionen und **Zweck (Pflichtfeld)** an und ordnet die Spalte zu. Der Probelauf listet **Zugeordnete eigene Felder**.
+  </Accordion>
+  <Accordion title="Wenn die Liste seitenweise bleibt">
+    Filter auf eigenen Feldern gelten für die Standardsortierung, die beim Scrollen nachlädt. Bei einer anderen Sortierung meldet die Liste **Filter für eigene Felder erfordern die blockweise Seitennummerierung (Cursor-Modus).** Ist das Limit erreicht: **Die maximale Anzahl eigener Felder pro Bereich ist erreicht.**
+  </Accordion>
+</AccordionGroup>

@@ -5,7 +5,7 @@ description: "Sperrdatum setzen, Rechnungsnummern pflegen und prüfen, welche Be
 
 Nutzen Sie **Einstellungen → Finanzen**, wenn Bücher für einen Zeitraum geschlossen bleiben sollen oder wenn Sie Präfix und nächste Nummer für Rechnungen dieses Mandanten sehen möchten.
 
-Dieser Tab ist ein Formular. Änderungen gelten erst nach **Änderungen speichern**.
+Zahnrad öffnet zuerst die Übersicht. Gruppe **Finanzen** → **Finanzen**, oder **Einstellungen durchsuchen…**. Der Bereich ist ein Formular. Änderungen gelten erst nach **Änderungen speichern**. Die Unterbereiche heißen **Fiskalsteuerung** und **Buchhaltungsexport**.
 
 <CardGroup cols={3}>
   <Card title="Fiskalsteuerung" icon="calendar-lock" href="#sperrdatum">
@@ -23,8 +23,8 @@ Dieser Tab ist ein Formular. Änderungen gelten erst nach **Änderungen speicher
   <Step title="Einstellungen öffnen">
     Klicken Sie auf das Zahnrad im App-Kopf.
   </Step>
-  <Step title="Auf Finanzen bleiben">
-    **Finanzen** ist der erste Tab. Sind Sie woanders gelandet, wählen Sie **Finanzen**.
+  <Step title="Finanzen öffnen">
+    Auf der Übersicht die Karte **Finanzen** wählen (Gruppe **Finanzen** oder Suche).
   </Step>
   <Step title="Bearbeiten, dann Änderungen speichern">
     Der Speichern-Button sitzt unten rechts im Formular. Ein Toast **Einstellungen aktualisiert** bestätigt den Erfolg.
@@ -61,17 +61,17 @@ Beim **Abschließen** einer Steuerrechnung vergibt ACP `RE-` plus aktuelles Jahr
 </Tip>
 
 <AccordionGroup>
-  <Accordion title="Was dieser Tab nicht zeigt">
-    Präfixe für Kundenaufträge (`SO-…`) und Werkstattaufträge (`WO-…`) liegen am selben Finanzdatensatz in der Datenbank, sind aber nicht auf diesem Tab. Der Monat des Geschäftsjahresbeginns steht hier ebenfalls nicht.
+  <Accordion title="Was dieser Bereich nicht zeigt">
+    Präfixe für Kundenaufträge (`SO-…`) und Werkstattaufträge (`WO-…`) liegen am selben Finanzdatensatz in der Datenbank, sind aber nicht in diesem Bereich. Der Monat des Geschäftsjahresbeginns steht hier ebenfalls nicht.
   </Accordion>
   <Accordion title="Wer darf speichern">
-    **OWNER** und **ADMIN** sehen **Änderungen speichern** und können Sperrdatum sowie Rechnungsnummern ändern. **SALES** und **TECH** können den Tab lesen; Felder und Speichern sind für sie deaktiviert. Speichern Sie nur Präfix oder **Nächste Nummer**, bleibt ein bestehendes **Sperrdatum** unverändert, wenn Sie das Datumsfeld nicht anfassen.
+    **OWNER** und **ADMIN** sehen **Änderungen speichern** und können Sperrdatum sowie Rechnungsnummern ändern. **SALES** und **TECH** können den Bereich lesen; Felder und Speichern sind für sie deaktiviert. Speichern Sie nur Präfix oder **Nächste Nummer**, bleibt ein bestehendes **Sperrdatum** unverändert, wenn Sie das Datumsfeld nicht anfassen.
   </Accordion>
 </AccordionGroup>
 
 ## Exportbereitschaft
 
-**Exportbereitschaft** ist eine Seite in der Seitenleiste, kein Tab auf diesem Bildschirm. Öffnen Sie sie vor dem Buchhaltungsexport. Für einen Rechtsträger und einen Zeitraum sehen Sie, welche Rechnungen und Gutschriften exportiert werden können — und welche mit Begründung blockiert sind.
+**Exportbereitschaft** ist eine Seite in der Seitenleiste, kein Tab auf diesem Bildschirm. Öffnen Sie sie vor dem Buchhaltungsexport. Für einen Rechtsträger und einen Zeitraum sehen Sie, welche Rechnungen, Gutschriften und **Bestandsveränderungen** exportiert werden können — und welche mit Begründung blockiert sind.
 
 OWNER und Administratoren sehen den Link. Andere Rollen nicht.
 
