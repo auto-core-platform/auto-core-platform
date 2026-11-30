@@ -273,7 +273,7 @@ function CategoryTreeRow({
 
         {/* Expand / Collapse */}
         <button
-          className="flex items-center justify-center w-4 h-4 text-muted-foreground shrink-0"
+          className="flex items-center justify-center w-4 max-sm:min-w-11 h-4 max-sm:min-h-11 text-muted-foreground shrink-0"
           onClick={e => { e.stopPropagation(); setExpanded(v => !v) }}
           aria-label={expanded ? t("labor.categories.tree.collapse") : t("labor.categories.tree.expand")}
           tabIndex={-1}

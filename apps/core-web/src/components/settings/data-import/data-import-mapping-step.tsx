@@ -36,16 +36,14 @@ type ImportOptionCheckboxProps = {
 
 function ImportOptionCheckbox(props: ImportOptionCheckboxProps) {
   return (
-    <div className="flex items-center gap-2 text-sm">
+    <Label className="flex max-sm:min-h-11 cursor-pointer items-center gap-2 text-sm font-normal">
       <Checkbox
         id={props.id}
         checked={props.checked}
         onCheckedChange={(checked) => props.onCheckedChange(checked === true)}
       />
-      <Label htmlFor={props.id} className="font-normal cursor-pointer">
-        {props.label}
-      </Label>
-    </div>
+      {props.label}
+    </Label>
   )
 }
 

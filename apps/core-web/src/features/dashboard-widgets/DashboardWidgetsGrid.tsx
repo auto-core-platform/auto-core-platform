@@ -77,7 +77,7 @@ function DashboardWidgetCard({
         <div>
           <button
             type="button"
-            className="text-left"
+            className="text-left max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
             onClick={() => navigate(widget.href)}
             title={t('dashboard.openSourceTitle')}
           >

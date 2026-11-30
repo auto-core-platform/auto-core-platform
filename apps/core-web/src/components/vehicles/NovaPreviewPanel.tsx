@@ -99,7 +99,7 @@ export function NovaPreviewPanel({
 
       <fieldset className="space-y-2 text-sm">
         <legend className="text-muted-foreground">{t('novaPreview.previewMode')}</legend>
-        <label className="flex items-center gap-2">
+        <label className="flex max-sm:min-h-11 items-center gap-2">
           <input
             type="radio"
             name="nova-preview-mode"
@@ -114,7 +114,7 @@ export function NovaPreviewPanel({
           />
           <span>{t('novaPreview.modeStandard')}</span>
         </label>
-        <label className="flex items-center gap-2">
+        <label className="flex max-sm:min-h-11 items-center gap-2">
           <input
             type="radio"
             name="nova-preview-mode"

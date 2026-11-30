@@ -90,14 +90,14 @@ export function DataImportDryRunSupplierPanels(props: SupplierPanelsProps) {
   return (
     <>
       <div className="flex items-center gap-2 p-3 bg-muted/50 border rounded-md text-sm">
-        <Checkbox
-          id="step4-opt-create-catalog"
-          checked={props.options.create_new_catalog_items}
-          onCheckedChange={(checked) =>
-            props.onOptionsChange({ create_new_catalog_items: checked === true })
-          }
-        />
-        <Label htmlFor="step4-opt-create-catalog" className="font-normal cursor-pointer">
+        <Label className="flex max-sm:min-h-11 cursor-pointer items-center gap-2 font-normal">
+          <Checkbox
+            id="step4-opt-create-catalog"
+            checked={props.options.create_new_catalog_items}
+            onCheckedChange={(checked) =>
+              props.onOptionsChange({ create_new_catalog_items: checked === true })
+            }
+          />
           {t('dataImport.mapping.options.createCatalogItems')}
         </Label>
         {props.catalogOptionChanged ? (
@@ -110,14 +110,14 @@ export function DataImportDryRunSupplierPanels(props: SupplierPanelsProps) {
       {props.priceJumps.flaggedCount > 0 ? (
         <div className="flex flex-wrap items-center justify-between gap-4 p-3 bg-warning/10 border border-warning/30 rounded-md text-sm">
           <div className="flex items-center gap-2">
-            <Checkbox
-              id="step4-accept-price-jumps"
-              checked={props.priceJumps.acceptAll}
-              onCheckedChange={(checked) =>
-                props.priceJumps.onAcceptAllChange(checked === true)
-              }
-            />
-            <Label htmlFor="step4-accept-price-jumps" className="font-medium cursor-pointer">
+            <Label className="flex max-sm:min-h-11 cursor-pointer items-center gap-2">
+              <Checkbox
+                id="step4-accept-price-jumps"
+                checked={props.priceJumps.acceptAll}
+                onCheckedChange={(checked) =>
+                  props.priceJumps.onAcceptAllChange(checked === true)
+                }
+              />
               {t('dataImport.dryRun.priceJumps.accept')}
             </Label>
             <span className="text-xs text-muted-foreground">

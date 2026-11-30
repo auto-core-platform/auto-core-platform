@@ -233,7 +233,7 @@ export function buildPickerlDueColumns({
       enableSorting: false,
       cell: ({ row }) => (
         <div
-          className="flex justify-end gap-2"
+          className="flex flex-wrap justify-end gap-2 max-sm:flex-col max-sm:items-stretch max-sm:gap-3"
           role="presentation"
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.key === 'Enter' && e.stopPropagation()}

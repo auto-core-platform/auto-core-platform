@@ -40,7 +40,10 @@ export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId }: 
             <TableRow key={party.id} className={party.is_active ? undefined : 'text-muted-foreground'}>
               <TableCell>{formatVehiclePartyRole(party.role)}</TableCell>
               <TableCell>
-                <Link className='font-medium hover:underline' to={`/customers/${party.customer.id}`}>
+                <Link
+                  className='font-medium hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
+                  to={`/customers/${party.customer.id}`}
+                >
                   {formatPartyCustomerName(party.customer)}
                 </Link>
               </TableCell>

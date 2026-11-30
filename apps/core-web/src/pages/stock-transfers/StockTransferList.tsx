@@ -27,7 +27,7 @@ function TransferNumberCell({
   const { t } = useTranslation('common')
   if (!isDataTablePendingRow(transfer)) {
     return (
-      <Link to={`/stock-transfers/${transfer.id}`} className="font-medium hover:underline">
+      <Link to={`/stock-transfers/${transfer.id}`} className="font-medium hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">
         {transfer.transferNumber}
       </Link>
     )

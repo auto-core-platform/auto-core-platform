@@ -1,7 +1,8 @@
 import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { mockCursorList } from './utils/cursor-list-mock'
-import { createMockInventoryItem, createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
+import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockVehicleListItem, createMockWorkshopOrder } from './utils/mock-factories'
+import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
@@ -178,6 +179,132 @@ async function textContrast(locator: Locator) {
     const dark = Math.min(luminance(text), luminance(painted))
     return (light + 0.05) / (dark + 0.05)
   })
+}
+
+/** AUT-1108 fixtures: enough of each surface for its controls to render at phone width. */
+const WIDGETS = [
+  { id: 'w1', name: 'Werkstattaufträge Liste', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'list', createdAt: '2026-11-01T00:00:00.000Z' },
+  { id: 'w2', name: 'Werkstattaufträge Gesamt', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'metric', metricCalculation: 'count', createdAt: '2026-11-01T00:00:00.000Z' },
+  { id: 'w3', name: 'Werkstattaufträge Donut-Diagramm', sourceKey: 'workshop-orders', sourceLabel: 'Werkstattaufträge', href: '/workshop/orders', displayType: 'donut', groupByField: 'status', createdAt: '2026-11-01T00:00:00.000Z' },
+]
+
+const MOCK_TRANSFER = {
+  id: 'st-1108',
+  transferNumber: 'UM-2026-0044',
+  fromSiteId: 's1',
+  fromSiteName: 'Zentrale',
+  toSiteId: 's2',
+  toSiteName: 'Filiale',
+  status: 'PENDING',
+  version: 1,
+  requestedByUserId: 'u1',
+  approvedByUserId: null,
+  shippedByUserId: null,
+  receivedByUserId: null,
+  rejectReason: null,
+  cancelReason: null,
+  createdAt: '2026-11-20T09:00:00.000Z',
+  updatedAt: '2026-11-20T09:00:00.000Z',
+  lines: [],
+}
+
+const MOCK_VEHICLE_ID = 'veh-1108'
+
+/** Öffnungszeiten, Arbeit, Fahrzeugdaten, Benachrichtigungen, Sprachübersetzung, Datenimport and Finanzen each need their own endpoint. */
+async function mockSettingsApis(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
+    route.fulfill(json({ timezone: 'Europe/Vienna', slotMinutes: 30, holidayCountryIso: 'AT', holidaySubdivisionCode: 'Wien', openingHours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, isClosed: weekday === 0, openTime: '08:00', closeTime: '17:00' })) })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays'), (route) => route.fulfill(json({ data: [] })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/labor/categories'), (route) =>
+    route.fulfill(
+      json({
+        data: [
+          {
+            id: 'cat-1',
+            name: 'Mechanik',
+            is_active: true,
+            default_hourly_rate: 145,
+            children: [{ id: 'cat-2', name: 'Zylinderkopf', is_active: true, default_hourly_rate: null, children: [] }],
+          },
+        ],
+      }),
+    ),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/settings/catalog-providers'), (route) =>
+    route.fulfill(
+      json({
+        id: 's1',
+        awMinutes: 6,
+        hasIdentityCredential: false,
+        hasPartsAftermarketCredential: false,
+        hasLaborAftermarketCredential: false,
+        updatedAt: '2026-11-01T00:00:00.000Z',
+        oemConcerns: [{ code: 'BMW', hasPartsCredential: true, hasLaborCredential: false, memberMakes: [{ id: 1, name: 'BMW' }] }],
+      }),
+    ),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+    route.fulfill(json({ data: [{ id: 1, name: 'BMW', isVehicleMake: true, isPartManufacturer: false }], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/preferences'), (route) => route.fulfill(json({ enabledEvents: [], quietStartMin: 1260, quietEndMin: 420 })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/v1/me/push/devices'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/voice-translation/settings'), (route) => route.fulfill(json({ enabled: false, targetLanguage: 'pl' })))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/sources'), (route) =>
+    route.fulfill(json({ data: [{ id: 'src1', key: 'incadea', label: 'Incadea', is_default: false, created_at: '2026-11-01T00:00:00.000Z', updated_at: '2026-11-01T00:00:00.000Z' }] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), (route) =>
+    route.fulfill(json({ data: [{ entity_type: 'CUSTOMER', wizard: true, required_fields: ['external_id'] }] })),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) =>
+    route.fulfill(
+      json({
+        id: 'fs1',
+        fiscal_year_start_month: 1,
+        lock_date: null,
+        next_invoice_number: 1,
+        invoice_prefix: 'RE',
+        next_sales_order_number: 1,
+        sales_order_prefix: 'KA',
+        next_workshop_order_number: 1,
+        workshop_order_prefix: 'WA',
+        next_vehicle_purchase_number: 1,
+        vehicle_purchase_prefix: 'EK',
+        next_vehicle_sale_number: 1,
+        vehicle_sale_prefix: 'VK',
+        bank_reconciliation_enabled: false,
+      }),
+    ),
+  )
+}
+
+async function mockVehicle(page: Page) {
+  const vehicle = {
+    ...createMockVehicleListItem({ id: MOCK_VEHICLE_ID, year: 2005, make: 'BMW', model: '320d', plate: 'W-1108QA' }),
+    sales_orders: [],
+    workshop_orders: [],
+    invoices: [],
+    customer: createMockCustomer({ id: 'cust-1108', first_name: 'Jane', last_name: 'Doe' }),
+  }
+  const party = {
+    id: 'p1',
+    vehicle_id: MOCK_VEHICLE_ID,
+    customer_id: 'cust-1108',
+    role: 'OWNER',
+    valid_from: '2024-01-01',
+    valid_to: null,
+    source: 'MANUAL',
+    notes: null,
+    is_active: true,
+    customer: { id: 'cust-1108', type: 'PRIVATE', company_name: null, first_name: 'Jane', last_name: 'Doe' },
+    createdAt: '2024-01-01T00:00:00.000Z',
+    updatedAt: '2024-01-01T00:00:00.000Z',
+  }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${MOCK_VEHICLE_ID}`), (route) => route.fulfill(json(vehicle)))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${MOCK_VEHICLE_ID}/parties`), (route) => route.fulfill(json({ data: [party], suggested_bill_to: null })))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${MOCK_VEHICLE_ID}/inspection-records`), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${MOCK_VEHICLE_ID}/pickerl-open-order`), (route) => route.fulfill(json(null)))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inspection-source-connections'), (route) => route.fulfill(json({ data: [{ id: 'conn-1' }] })))
 }
 
 test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
@@ -456,5 +583,317 @@ test.describe('Mobile 44px targets outside primitives (AUT-1064)', () => {
     const desktop = await box(next)
     expect(Math.round(desktop.height), 'pagination desktop height').toBe(32)
     await shot(page, testInfo, 'pagination-enabled-de-1280')
+  })
+})
+
+/** AUT-1108: the touch targets AUT-1064 and AUT-1058 left under 44px — nav drawer, dashboard toggles, checkboxes, transfer rows, settings, Pickerl actions. */
+test.describe('Remaining mobile touch targets (AUT-1108)', () => {
+  const WIDTHS = PHONE_WIDTHS
+
+  /** A 16px checkbox is only a touch target through the `size-11` label the app wraps it in (AUT-1064 convention). */
+  async function hitArea(control: Locator) {
+    const wrapper = control.locator('xpath=ancestor::label[1]')
+    return (await wrapper.count()) > 0 ? wrapper : control
+  }
+
+  async function openNavDrawer(page: Page, width: number) {
+    await page.setViewportSize({ width, height: 812 })
+    await new AutoCorePage(page, '').navigate('/dashboard')
+    await page.locator('#main-content').getByRole('button', { name: deCommon.sidebar.toggle }).click()
+    await expect(page.locator('[data-sidebar="menu-button"]').first()).toBeVisible()
+  }
+
+  async function mockWidgetGrid(page: Page) {
+    await page.addInitScript((value) => {
+      window.localStorage.setItem('acp:dashboard-widgets:e2e-test-user', JSON.stringify(value))
+    }, WIDGETS)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) =>
+      route.fulfill(json(createMockListResponse([{ id: 'o1', order_number: 'WO-2026-0044', status: 'IN_PROGRESS', customer: { last_name: 'Muster' } }], 3))),
+    )
+  }
+
+  test('WHEN the nav drawer is opened at 375 and 390 THEN every menu row and group header is at least 44 px high', async ({ page }, testInfo) => {
+    for (const width of WIDTHS) {
+      await openNavDrawer(page, width)
+      const rows = page.locator('[data-sidebar="menu-button"]:visible')
+      const count = await rows.count()
+      expect(count, `nav drawer rows at ${width}px`).toBeGreaterThan(5)
+      for (let index = 0; index < count; index += 1) {
+        const row = rows.nth(index)
+        const height = (await box(row)).height
+        expect(height, `nav drawer row "${(await row.innerText()).trim().slice(0, 24)}" at ${width}px`).toBeGreaterThanOrEqual(44)
+      }
+      const headers = page.locator('button[class*="group/label"]:visible')
+      const headerCount = await headers.count()
+      expect(headerCount, `nav drawer group headers at ${width}px`).toBeGreaterThan(0)
+      for (let index = 0; index < headerCount; index += 1) {
+        const header = headers.nth(index)
+        expect((await box(header)).height, `group header "${(await header.innerText()).trim()}" at ${width}px`).toBeGreaterThanOrEqual(44)
+      }
+      await expectNoPageScroll(page)
+      await shot(page, testInfo, `nav-drawer-rows-de-${width}`)
+    }
+
+    await page.setViewportSize(DESKTOP)
+    // The sidebar header row is taller by design, so the density check uses a navigation row.
+    const navRow = page.locator('[data-sidebar="menu-button"]').filter({ hasText: 'Dashboard' }).first()
+    await expect(navRow).toBeVisible()
+    const desktopRow = await box(navRow)
+    expect(Math.round(desktopRow.height), 'nav drawer row keeps desktop density').toBe(32)
+    await shot(page, testInfo, 'nav-drawer-rows-de-1280')
+  })
+
+  test('WHEN the dashboard chart toggles are measured at 375 and 390 THEN each toggle is at least 44 px high', async ({ page }, testInfo) => {
+    await mockWidgetGrid(page)
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, '').navigate('/dashboard')
+      const toggles = page.locator('.dashboard-widgets-grid button', { hasText: /.+/ })
+      const count = await toggles.count()
+      expect(count, `dashboard toggles at ${width}px`).toBeGreaterThan(0)
+      for (let index = 0; index < count; index += 1) {
+        const toggle = toggles.nth(index)
+        const label = (await toggle.innerText()).trim()
+        expect((await box(toggle)).height, `dashboard toggle "${label}" at ${width}px`).toBeGreaterThanOrEqual(44)
+      }
+      await expectNoPageScroll(page)
+      await shot(page, testInfo, `dashboard-chart-toggles-de-${width}`)
+    }
+  })
+
+  test('WHEN WO-detail task checkboxes are measured at 375 and 390 THEN each hit area is at least 44×44', async ({ page }, testInfo) => {
+    const order = createMockWorkshopOrder({ id: 'w-detail', order_number: 'WO-2026-0044' })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/w-detail'), (route) => route.fulfill(json(order)))
+    for (const suffix of ['estimates', 'communications', 'mechanic-findings', 'measurements', 'line-items', 'tasks', 'documents', 'time-entries']) {
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/w-detail/${suffix}`), (route) => route.fulfill(json({ data: [] })))
+    }
+    // The task list comes from the order, so the patch has to land in the mocked order for the box to stay checked.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/w-detail/tasks/*'), (route) => {
+      const request = route.request()
+      if (request.method() === 'GET') return route.fulfill(json({ data: [] }))
+      const body = JSON.parse(request.postData() ?? '{}') as { status?: string; done?: boolean }
+      const tasks = ((order as unknown as { tasks?: { id: string; done: boolean }[] }).tasks ?? [])
+      const task = tasks.find((entry) => request.url().endsWith(entry.id))
+      if (task) {
+        Object.assign(task, body)
+        if (body.done === undefined && body.status) task.done = body.status === 'DONE'
+      }
+      return route.fulfill(json(task ?? {}))
+    })
+
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, '').navigate('/workshop/orders/w-detail')
+      const checkbox = page.getByRole('checkbox', { name: deWorkshop.taskList.markComplete.replace('{{title}}', 'General Inspection') })
+      await expect(checkbox).toBeVisible()
+      const wrapper = await hitArea(checkbox)
+      const hit = await box(wrapper)
+      expect(hit.width, `task checkbox hit width at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(hit.height, `task checkbox hit height at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(Math.round((await box(checkbox)).width), 'visual task checkbox stays 16px').toBeLessThanOrEqual(16)
+      // The tap that counts is the one on the padding, not the one on the 16 px box: it has to reach the checkbox.
+      const toggled = page.waitForRequest(
+        (request) => request.method() === 'PATCH' && request.url().includes('/api/workshop/orders/w-detail/tasks/'),
+      )
+      await wrapper.click({ position: { x: 3, y: 3 } })
+      await expect(toggled).resolves.toBeTruthy()
+      await shot(page, testInfo, `wo-task-checkbox-de-${width}`)
+    }
+  })
+
+  test('WHEN Lager row checkboxes are measured at 375 and 390 THEN each hit area is at least 44×44', async ({ page }, testInfo) => {
+    await mockCursorList(page, {
+      path: '/api/inventory',
+      rows: [createMockInventoryItem({ id: 'i1', sku: 'SKU-1', name: 'Ölfilter' })],
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill(json([])))
+
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, '').navigate('/inventory')
+      const checkbox = page.getByRole('checkbox', { name: deCommon.dataTable.selectRow }).first()
+      await expect(checkbox).toBeVisible()
+      const hit = await box(await hitArea(checkbox))
+      expect(hit.width, `Lager row checkbox hit width at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(hit.height, `Lager row checkbox hit height at ${width}px`).toBeGreaterThanOrEqual(44)
+      await shot(page, testInfo, `lager-row-checkbox-de-${width}`)
+    }
+  })
+
+  test('WHEN Umlagerungen row links are measured at 375 and 390 THEN each hit area is at least 44 px high', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) => route.fulfill(json([MOCK_TRANSFER])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill(json([])))
+
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, '').navigate('/stock-transfers')
+      const link = page.getByRole('link', { name: 'UM-2026-0044' })
+      await expect(link).toBeVisible()
+      expect((await box(link)).height, `Umlagerungen row link at ${width}px`).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+      await shot(page, testInfo, `umlagerungen-row-link-de-${width}`)
+    }
+  })
+
+  test('WHEN the settings checkboxes and radios are measured at 375 and 390 THEN each hit area is at least 44×44', async ({ page }, testInfo) => {
+    await mockSettingsApis(page)
+
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+
+      await new AutoCorePage(page, '').navigate('/settings/hours')
+      const weekday = page.locator('#weekday-closed-1')
+      await expect(weekday).toBeVisible()
+      const weekdayWrapper = await hitArea(weekday)
+      const weekdayHit = await box(weekdayWrapper)
+      expect(weekdayHit.height, `Öffnungszeiten weekday hit height at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(weekdayHit.width, `Öffnungszeiten weekday hit width at ${width}px`).toBeGreaterThanOrEqual(44)
+      await weekdayWrapper.click({ position: { x: 3, y: 3 } })
+      await expect(weekday).toHaveAttribute('data-state', 'checked')
+      await shot(page, testInfo, `settings-hours-checkbox-de-${width}`)
+
+      await new AutoCorePage(page, '').navigate('/settings/notifications')
+      const event = page.locator('[id^="push-event-"]').first()
+      await expect(event).toBeVisible()
+      await expect(event).toBeEnabled()
+      const eventHit = await box(await hitArea(event))
+      expect(eventHit.height, `Benachrichtigungen checkbox hit height at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(eventHit.width, `Benachrichtigungen checkbox hit width at ${width}px`).toBeGreaterThanOrEqual(44)
+      await shot(page, testInfo, `settings-notifications-checkbox-de-${width}`)
+
+      await new AutoCorePage(page, '').navigate('/settings/voice-translation')
+      const voice = page.locator('input[type=checkbox]').first()
+      await expect(voice).toBeVisible()
+      const voiceHit = await box(await hitArea(voice))
+      expect(voiceHit.height, `Sprachübersetzung checkbox hit height at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(voiceHit.width, `Sprachübersetzung checkbox hit width at ${width}px`).toBeGreaterThanOrEqual(44)
+      await shot(page, testInfo, `settings-voice-translation-checkbox-de-${width}`)
+    }
+  })
+
+  test('WHEN the Arbeit collapse and Fahrzeugdaten entfernen chips are measured at 375 and 390 THEN each hit area is at least 44×44', async ({ page }, testInfo) => {
+    await mockSettingsApis(page)
+
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+
+      await new AutoCorePage(page, '').navigate('/settings/labor')
+      const collapseLabel = new RegExp(`${deSettings.labor.categories.tree.expand}|${deSettings.labor.categories.tree.collapse}`)
+      const collapse = page.getByRole('button', { name: collapseLabel }).first()
+      await expect(collapse).toBeVisible()
+      const collapseHit = await box(collapse)
+      expect(collapseHit.height, `Arbeit collapse height at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(collapseHit.width, `Arbeit collapse width at ${width}px`).toBeGreaterThanOrEqual(44)
+      await shot(page, testInfo, `settings-labor-collapse-de-${width}`)
+
+      await new AutoCorePage(page, '').navigate('/settings/vehicle-data')
+      const chip = page.getByRole('button', { name: /entfernen/ }).first()
+      await expect(chip).toBeVisible()
+      const chipHit = await box(chip)
+      expect(chipHit.height, `Fahrzeugdaten entfernen chip height at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(chipHit.width, `Fahrzeugdaten entfernen chip width at ${width}px`).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+      await shot(page, testInfo, `settings-vehicle-data-chip-de-${width}`)
+    }
+
+    await page.setViewportSize(DESKTOP)
+    const desktopChip = await box(page.getByRole('button', { name: /entfernen/ }).first())
+    expect(desktopChip.height, 'chip keeps desktop density').toBeLessThan(44)
+    await shot(page, testInfo, 'settings-vehicle-data-chip-de-1280')
+  })
+
+  test('WHEN the Datenimport controls are measured at 375 and 390 THEN each hit area is at least 44×44', async ({ page }, testInfo) => {
+    await mockSettingsApis(page)
+
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, '').navigate('/settings/data-import')
+      const checkbox = page.getByRole('checkbox').first()
+      await expect(checkbox).toBeVisible()
+      const hit = await box(await hitArea(checkbox))
+      expect(hit.height, `Datenimport checkbox hit height at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(hit.width, `Datenimport checkbox hit width at ${width}px`).toBeGreaterThanOrEqual(44)
+      await shot(page, testInfo, `settings-data-import-checkbox-de-${width}`)
+    }
+  })
+
+  test('WHEN a vehicle detail is measured at 375 and 390 THEN the Nova radios and customer links are at least 44 px', async ({ page }, testInfo) => {
+    await mockVehicle(page)
+
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+      await page.goto(`/vehicles/${MOCK_VEHICLE_ID}`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+      const radio = page.locator('input[type=radio]').first()
+      await expect(radio).toBeVisible()
+      const radioHit = await box(await hitArea(radio))
+      expect(radioHit.height, `vehicle-detail radio hit height at ${width}px`).toBeGreaterThanOrEqual(44)
+      expect(radioHit.width, `vehicle-detail radio hit width at ${width}px`).toBeGreaterThanOrEqual(44)
+
+      const customerLink = page.getByRole('link', { name: 'Jane Doe' }).first()
+      await expect(customerLink).toBeVisible()
+      expect((await box(customerLink)).height, `vehicle customer link at ${width}px`).toBeGreaterThanOrEqual(44)
+      await expectNoPageScroll(page)
+      await shot(page, testInfo, `vehicle-detail-nova-radio-de-${width}`)
+    }
+  })
+
+  test('WHEN Pickerl fällig row actions are shown at 375 and 390 THEN each button is 44 px high and neighbours keep a clear gap', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) =>
+      route.fulfill(
+        json(
+          createMockListResponse([
+            {
+              id: 'v1',
+              make: 'VW',
+              model: 'Golf',
+              plate: 'W-MOCK-1',
+              customer: { first_name: 'A', last_name: 'B', type: 'PRIVATE' },
+              pickerl_due: { status: 'UNKNOWN', due_month: null, last_inspected_on: null, rule_id: 'm1-legacy-pre-2027', warnings: [] },
+            },
+          ], 1),
+        ),
+      ),
+    )
+
+    for (const width of WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+      await new AutoCorePage(page, '').navigate('/vehicles/pickerl-due')
+      const actions = page.locator('[role="presentation"] button').filter({ hasText: /.+/ })
+      const count = await actions.count()
+      expect(count, `Pickerl row actions at ${width}px`).toBeGreaterThanOrEqual(3)
+      const boxes: { y: number; x: number; height: number; width: number }[] = []
+      for (let index = 0; index < count; index += 1) {
+        const action = actions.nth(index)
+        const measured = await box(action)
+        boxes.push(measured)
+        expect(measured.height, `Pickerl action "${(await action.innerText()).trim()}" at ${width}px`).toBeGreaterThanOrEqual(44)
+      }
+      for (let index = 1; index < boxes.length; index += 1) {
+        const previous = boxes[index - 1]
+        const current = boxes[index]
+        const previousBottom = previous.y + previous.height
+        const previousRight = previous.x + previous.width
+        const gap = current.y >= previousBottom ? current.y - previousBottom : current.x - previousRight
+        expect(gap, `Pickerl action gap between buttons ${index - 1} and ${index} at ${width}px`).toBeGreaterThanOrEqual(12)
+      }
+      await expectNoPageScroll(page)
+      await shot(page, testInfo, `pickerl-row-actions-de-${width}`)
+    }
+  })
+
+  test('WHEN Settings → Finanzen tabs are measured at 390 THEN they stay at least 44 px (no AUT-1064 regression)', async ({ page }, testInfo) => {
+    await mockSettingsApis(page)
+    await page.setViewportSize({ width: 390, height: 812 })
+    await new AutoCorePage(page, '').navigate('/settings/finance')
+    const tabs = page.getByRole('tab')
+    const count = await tabs.count()
+    expect(count).toBeGreaterThan(0)
+    for (let index = 0; index < count; index += 1) {
+      const tab = tabs.nth(index)
+      expect((await box(tab)).height, `finance tab "${(await tab.innerText()).trim()}" at 390px`).toBeGreaterThanOrEqual(44)
+    }
+    await shot(page, testInfo, 'finance-settings-tabs-de-390')
   })
 })

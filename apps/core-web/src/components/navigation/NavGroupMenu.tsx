@@ -20,7 +20,7 @@ import { useSidebarGroupOpen } from './sidebar-state'
  * minimum on the light sidebar, so headings use the full foreground colour. Icon mode hides them.
  */
 const navGroupLabelClass =
-  'group/label flex h-8 w-full items-center justify-between gap-2 rounded-md px-2 text-xs font-medium text-sidebar-foreground outline-hidden ring-sidebar-ring transition-colors hover:text-sidebar-accent-foreground focus-visible:ring-2 group-data-[collapsible=icon]:hidden'
+  'group/label flex h-8 max-sm:min-h-11 w-full items-center justify-between gap-2 rounded-md px-2 text-xs font-medium text-sidebar-foreground outline-hidden ring-sidebar-ring transition-colors hover:text-sidebar-accent-foreground focus-visible:ring-2 group-data-[collapsible=icon]:hidden'
 
 /**
  * Open state of one group. In icon mode every entry stays reachable, so the group is shown open and its
