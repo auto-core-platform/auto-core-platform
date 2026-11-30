@@ -363,7 +363,16 @@ test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
 
     await page.setViewportSize({ width: 375, height: 812 })
     await expect(page.getByText(deSales.invoices.paymentState.partiallyPaid)).toBeVisible()
-    await expect(page.getByText(deSales.invoices.detail.totals.paid, { exact: true })).toBeVisible()
+    const paidTotal = page.getByText(deSales.invoices.detail.totals.paid, { exact: true })
+    const outstandingTotal = page.getByText(deSales.invoices.detail.totals.outstanding, { exact: true })
+    await expect(paidTotal).toBeVisible()
+    await expect(outstandingTotal).toBeVisible()
+    await expect(page.getByText(/€\s*50,00/).first()).toBeVisible()
+    await expect(page.getByText(/€\s*70,00/).first()).toBeVisible()
+    // The totals block sits below the phone fold, so scroll it into the shot instead of cropping it out.
+    await outstandingTotal.scrollIntoViewIfNeeded()
+    await expect(paidTotal).toBeInViewport({ ratio: 1 })
+    await expect(outstandingTotal).toBeInViewport({ ratio: 1 })
     await expectNoPageScroll(page)
     await testInfo.attach('aut-1099-invoice-detail-partial-de-375', {
       body: await page.screenshot(),
