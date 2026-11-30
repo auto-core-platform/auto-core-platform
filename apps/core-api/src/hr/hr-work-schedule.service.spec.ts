@@ -116,9 +116,14 @@ describe('HrWorkScheduleService', () => {
     });
 
     it('returns schedule history and resolves current by tenant-local date', async () => {
+      // Derived from the live clock: a fixed "future" day would silently become
+      // past and flip `current` (AUT-995 date-ratchet class of failure).
+      const futureFrom = new Date(Date.now() + 48 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10);
       const history = [
         createSchedule('schedule-1', '2026-01-01'),
-        createSchedule('schedule-2', '2026-12-01'),
+        createSchedule('schedule-2', futureFrom),
       ];
       prisma.employee.findFirst.mockResolvedValue({ id: 'employee-1' });
       prisma.employeeWorkSchedule.findMany.mockResolvedValue(history);
