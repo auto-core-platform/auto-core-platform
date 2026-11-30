@@ -90,4 +90,19 @@ describe('compact copy guard (AUT-1036)', () => {
     expect(deWorkshop.pick.drawer.chooseTote).toBeTruthy()
     expect(enWorkshop.pick.drawer.chooseTote).toBeTruthy()
   })
+
+  it('keeps bank reconciliation suggestion reasons as single-word chips (AUT-1100)', () => {
+    for (const [locale, finance] of [
+      ['de', deFinance],
+      ['en', enFinance],
+    ] as const) {
+      for (const [code, template] of Object.entries(finance.bankReconciliation.reasons)) {
+        const label = template.replace('{{value}}', '').replace('••••', '').trim()
+
+        expect(label, `${locale}:${code}`).not.toContain(':')
+        expect(label.split(/\s+/), `${locale}:${code}`).toHaveLength(1)
+        expect(label.length, `${locale}:${code}`).toBeLessThanOrEqual(8)
+      }
+    }
+  })
 })

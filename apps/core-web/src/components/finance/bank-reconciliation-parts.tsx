@@ -152,8 +152,17 @@ export function TransactionListPane({
                   {formatCurrency(Number(tx.amount))}
                 </span>
               </div>
-              <div className="mt-1 flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                <span className="truncate">{tx.reference_text ?? tx.bank_ref}</span>
+              <div className="mt-1 flex items-start justify-between gap-2 text-xs text-muted-foreground">
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                  {tx.reference_text ? (
+                    <span className="max-w-full truncate">{tx.reference_text}</span>
+                  ) : null}
+                  {tx.bank_ref ? (
+                    <span className="max-w-full truncate rounded border border-border/70 px-1 tabular-nums">
+                      {t('finance:bankReconciliation.bankRefChip', { value: tx.bank_ref })}
+                    </span>
+                  ) : null}
+                </div>
                 <span className="shrink-0">{formatDate(tx.booking_date)}</span>
               </div>
             </button>
@@ -236,7 +245,7 @@ function SuggestionCard({
       </div>
 
       {suggestion.reasons.length > 0 ? (
-        <div className="mt-2 flex flex-wrap gap-1.5">
+        <div className="mt-2 flex flex-wrap gap-1.5" data-reasons>
           {suggestion.reasons.map((reason, reasonIdx) => (
             <Badge key={`${reason.code}-${reasonIdx}`} variant="secondary">
               {t(`bankReconciliation.reasons.${reason.code}`, {
@@ -281,13 +290,25 @@ function TransactionSummaryHeader({ transaction }: { transaction: BankTransactio
           </div>
         </div>
       </div>
-      {transaction.reference_text ? (
-        <p className="mt-2 rounded bg-muted/50 px-2.5 py-1.5 text-sm text-foreground">
-          <span className="mr-1.5 text-xs text-muted-foreground">
-            {t('bankReconciliation.referenceLabel')}:
-          </span>
-          {transaction.reference_text}
-        </p>
+      {transaction.reference_text || transaction.bank_ref ? (
+        <div className="mt-2 flex flex-col gap-2 text-sm sm:flex-row sm:flex-wrap">
+          {transaction.reference_text ? (
+            <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground sm:flex-1">
+              <span className="mr-1.5 text-xs text-muted-foreground">
+                {t('bankReconciliation.referenceLabel')}:
+              </span>
+              {transaction.reference_text}
+            </p>
+          ) : null}
+          {transaction.bank_ref ? (
+            <p className="min-w-0 break-words rounded bg-muted/50 px-2.5 py-1.5 text-foreground">
+              <span className="mr-1.5 text-xs text-muted-foreground">
+                {t('bankReconciliation.bankRefLabel')}:
+              </span>
+              <span className="break-all tabular-nums">{transaction.bank_ref}</span>
+            </p>
+          ) : null}
+        </div>
       ) : null}
     </CardHeader>
   )
