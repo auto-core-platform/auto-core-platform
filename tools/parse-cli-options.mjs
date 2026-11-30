@@ -4,6 +4,9 @@
  *
  * `--help`/`-h` is always accepted; every other flag must be listed in the spec.
  */
+import path from 'node:path'
+import { guardrailRepoRoot } from './guardrail-repo-root.mjs'
+
 const toEntries = (map, takesValue) =>
   Object.fromEntries(Object.entries(map ?? {}).map(([flag, key]) => [flag, { key, takesValue }]))
 
@@ -53,4 +56,17 @@ export function parseCliArgs(argv, spec, usage) {
     process.exit(0)
   }
   return options
+}
+
+/**
+ * Parses argv for a check script and resolves the named options to absolute paths, so the flags
+ * work from any working directory.
+ */
+export function parseCheckOptions(argv, spec, usage, pathOptions) {
+  const parsed = parseCliArgs(argv, spec, usage)
+  const repoRoot = guardrailRepoRoot()
+  const resolved = Object.fromEntries(
+    pathOptions.map((key) => [key, path.resolve(repoRoot, parsed[key])]),
+  )
+  return { ...parsed, ...resolved }
 }

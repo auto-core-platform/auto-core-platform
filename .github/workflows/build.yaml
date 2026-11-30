@@ -91,6 +91,9 @@ jobs:
       - name: Verify spec quality guard script (unit tests)
         run: npm run spec-quality:check:test
 
+      - name: Verify e2e hard-coded date guard script (unit tests)
+        run: npm run e2e-dates:check:test
+
       - name: Verify guardrail ratchet script (unit tests)
         run: npm run guardrail-ratchet:check:test
 
