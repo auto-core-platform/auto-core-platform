@@ -5,6 +5,7 @@ import {
   createMockCustomerDetailResponse,
 } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
+import { DE_STATUS, DE_CONSENT_PURPOSE } from './helpers/de-enums';
 import enCustomers from '../../../locales/en/customers.json' with { type: 'json' };
 import { PHONE_WIDTHS } from './utils/phone-layout';
 
@@ -762,6 +763,287 @@ test.describe('Customer Notes (AUT-1040)', () => {
 
     await testInfo.attach('customer-notes-accounting-hidden-de', {
       body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    });
+  });
+});
+
+test.describe('Customer consent multi-LE (AUT-1103)', () => {
+  const LE_1 = { id: 'le-1', name: 'Autohaus Nord GmbH' };
+  const LE_2 = { id: 'le-2', name: 'Autohaus Süd GmbH' };
+  const SITE_1 = { id: 'e2e-site-id', code: 'S1', name: 'Standort Nord', legalEntityId: LE_1.id, legalEntityName: LE_1.name };
+  const SITE_2 = { id: 'site-2', code: 'S2', name: 'Standort Süd', legalEntityId: LE_2.id, legalEntityName: LE_2.name };
+
+  function mockBaseCustomerRoutes(
+    page: import('@playwright/test').Page,
+    sites: Array<typeof SITE_1>,
+    existingControllerIds: string[],
+  ) {
+    const detail = {
+      ...createMockCustomerDetailResponse({
+        id: CUSTOMER_ID,
+        first_name: 'Maria',
+        last_name: 'Huber',
+        email: 'maria.huber@example.com',
+      }),
+      communication_controller_legal_entity_ids: existingControllerIds,
+    };
+
+    return Promise.all([
+      page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sites) }),
+      ),
+      page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(detail) }),
+      ),
+      page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      ),
+      page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+        }),
+      ),
+      page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/notes`)), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+      ),
+    ]);
+  }
+
+  function mockMultiLeConsentEndpoints(
+    page: import('@playwright/test').Page,
+    requestedLeIds: string[],
+    requestedHistoryLeIds?: string[],
+  ) {
+    return Promise.all([
+      page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) => {
+        const leId = new URL(route.request().url()).searchParams.get('controller_legal_entity_id');
+        if (!leId) {
+          return route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              statusCode: 400,
+              code: 'COMMUNICATION_CONTROLLER_REQUIRED',
+              message: 'controller_legal_entity_id is required when more than one legal entity is active.',
+            }),
+          });
+        }
+        requestedLeIds.push(leId);
+        const leName = leId === LE_2.id ? LE_2.name : LE_1.name;
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            customer_id: CUSTOMER_ID,
+            controller_legal_entity_id: leId,
+            controller_legal_entity_name: leName,
+            revision: 1,
+            processing_status: 'ACTIVE',
+            preferences: [
+              { channel: 'EMAIL', purpose: 'NEWSLETTER', effective_status: leId === LE_2.id ? 'GRANTED' : null, allowed: leId === LE_2.id, reason: 'CONSENT' },
+            ],
+          }),
+        });
+      }),
+      page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-history`)), (route) => {
+        const leId = new URL(route.request().url()).searchParams.get('controller_legal_entity_id');
+        if (!leId) {
+          return route.fulfill({
+            status: 400,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              statusCode: 400,
+              code: 'COMMUNICATION_CONTROLLER_REQUIRED',
+              message: 'controller_legal_entity_id is required when more than one legal entity is active.',
+            }),
+          });
+        }
+        requestedHistoryLeIds?.push(leId);
+        return route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: leId === LE_2.id
+              ? [{ id: 'ev-2', channel: 'EMAIL', purpose: 'NEWSLETTER', status: 'GRANTED', sequence: 1, recorded_at: '2026-06-01T10:00:00.000Z', occurred_at: '2026-06-01T10:00:00.000Z', source: 'PROFILE', revoked_at: null }]
+              : [],
+            meta: { total: leId === LE_2.id ? 1 : 0, page: 1, pageSize: 25, pageCount: 1 },
+          }),
+        });
+      }),
+    ]);
+  }
+
+  test('Scenario 1: 2-LE tenant defaults to active site LE without selector when customer has no prior state', async ({ page }, testInfo) => {
+    const requestedLeIds: string[] = [];
+    await mockBaseCustomerRoutes(page, [SITE_1, SITE_2], []);
+    await mockMultiLeConsentEndpoints(page, requestedLeIds);
+
+    await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
+    const heading = page.getByRole('heading', { name: DE_CUSTOMERS.consent.title });
+    await expect(heading).toBeVisible();
+    await expect(page.getByText(`${DE_CUSTOMERS.consent.controller}: ${LE_1.name}`)).toBeVisible();
+    await expect(page.getByLabel(DE_CUSTOMERS.consent.controller)).toHaveCount(0);
+    expect(requestedLeIds).toContain(LE_1.id);
+
+    await testInfo.attach('consent-multi-le-default-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(heading).toBeVisible();
+    await heading.scrollIntoViewIfNeeded();
+    await testInfo.attach('consent-multi-le-default-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('Scenario 2: 2-LE tenant uses single existing state LE when it differs from active site LE', async ({ page }, testInfo) => {
+    const requestedLeIds: string[] = [];
+    await mockBaseCustomerRoutes(page, [SITE_1, SITE_2], [LE_2.id]);
+    await mockMultiLeConsentEndpoints(page, requestedLeIds);
+
+    await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
+    const heading = page.getByRole('heading', { name: DE_CUSTOMERS.consent.title });
+    await expect(heading).toBeVisible();
+    await expect(page.getByRole('combobox', { name: DE_CUSTOMERS.consent.controller })).toContainText(LE_2.name);
+    expect(requestedLeIds[0]).toBe(LE_2.id);
+
+    await testInfo.attach('consent-single-existing-le-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(heading).toBeVisible();
+    await heading.scrollIntoViewIfNeeded();
+    await testInfo.attach('consent-single-existing-le-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('Scenario 3: 2-LE tenant shows compact selector when customer has state under 2 LEs and switches LE', async ({ page }, testInfo) => {
+    const requestedLeIds: string[] = [];
+    const requestedHistoryLeIds: string[] = [];
+    await mockBaseCustomerRoutes(page, [SITE_1, SITE_2], [LE_1.id, LE_2.id]);
+    await mockMultiLeConsentEndpoints(page, requestedLeIds, requestedHistoryLeIds);
+
+    await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
+    const selector = page.getByRole('combobox', { name: DE_CUSTOMERS.consent.controller });
+    await expect(selector).toBeVisible();
+    await expect(selector).toContainText(LE_1.name);
+
+    await selector.click();
+    await page.getByRole('option', { name: LE_2.name }).click();
+    await expect(selector).toContainText(LE_2.name);
+    expect(requestedLeIds).toContain(LE_2.id);
+    expect(requestedHistoryLeIds).toContain(LE_2.id);
+
+    const historyTable = page
+      .getByRole('table')
+      .filter({ has: page.getByRole('columnheader', { name: DE_CUSTOMERS.consent.recorded }) });
+    await expect(historyTable.getByText(DE_CONSENT_PURPOSE.NEWSLETTER, { exact: true })).toBeVisible();
+    await expect(historyTable.getByText(DE_STATUS.GRANTED, { exact: true })).toBeVisible();
+
+    await historyTable.scrollIntoViewIfNeeded();
+    await testInfo.attach('consent-ambiguous-le-selector-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(selector).toBeVisible();
+    await selector.scrollIntoViewIfNeeded();
+    const box = await selector.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.height).toBeGreaterThanOrEqual(44);
+
+    await testInfo.attach('consent-ambiguous-le-selector-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('Scenario 5: 1-LE tenant loads preferences and history without selector', async ({ page }, testInfo) => {
+    const requestedLeIds: string[] = [];
+    await mockBaseCustomerRoutes(page, [SITE_1], []);
+    await mockMultiLeConsentEndpoints(page, requestedLeIds);
+
+    await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
+    const heading = page.getByRole('heading', { name: DE_CUSTOMERS.consent.title });
+    await expect(heading).toBeVisible();
+    await expect(page.getByRole('combobox', { name: DE_CUSTOMERS.consent.controller })).toHaveCount(0);
+
+    await testInfo.attach('consent-single-le-no-selector-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(heading).toBeVisible();
+    await heading.scrollIntoViewIfNeeded();
+    await testInfo.attach('consent-single-le-no-selector-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('Scenario 6: consent 400 failure does not block switching to other customer detail tabs', async ({ page }, testInfo) => {
+    await mockBaseCustomerRoutes(page, [SITE_1, SITE_2], []);
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 400,
+          code: 'COMMUNICATION_CONTROLLER_REQUIRED',
+          message: 'controller_legal_entity_id is required when more than one legal entity is active.',
+        }),
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-history`)), (route) =>
+      route.fulfill({
+        status: 400,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          statusCode: 400,
+          code: 'COMMUNICATION_CONTROLLER_REQUIRED',
+          message: 'controller_legal_entity_id is required when more than one legal entity is active.',
+        }),
+      }),
+    );
+
+    await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
+    await expect(page.getByRole('button', { name: 'Erneut versuchen' }).first()).toBeVisible();
+
+    await page.getByRole('tab', { name: DE_CUSTOMERS.detail.tabs.activity, exact: true }).click();
+    await expect(page.getByText(DE_CUSTOMERS.activity.empty)).toBeVisible();
+
+    await page.getByRole('tab', { name: DE_CUSTOMERS.detail.tabs.activeOrders, exact: true }).click();
+    await expect(page.getByText(DE_CUSTOMERS.detail.tables.noActiveOrders)).toBeVisible();
+
+    await page.getByRole('tab', { name: DE_CUSTOMERS.detail.tabs.invoices, exact: true }).click();
+    await expect(page.getByText(DE_CUSTOMERS.detail.tables.noRecentInvoices)).toBeVisible();
+
+    await page.getByRole('tab', { name: DE_CUSTOMERS.detail.tabs.vehicles, exact: true }).click();
+    await expect(page.getByText(DE_CUSTOMERS.detail.tables.noVehiclesRegistered)).toBeVisible();
+
+    await testInfo.attach('consent-error-tabs-still-switch-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const vehiclesEmpty = page.getByText(DE_CUSTOMERS.detail.tables.noVehiclesRegistered);
+    await expect(vehiclesEmpty).toBeVisible();
+    await vehiclesEmpty.scrollIntoViewIfNeeded();
+    await testInfo.attach('consent-error-tabs-still-switch-de-375', {
+      body: await page.screenshot(),
       contentType: 'image/png',
     });
   });

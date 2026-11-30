@@ -19,10 +19,11 @@ export interface CustomerDetailCounts {
 
 type CustomerDetailProjectionInput = Omit<
   CustomerDetailRecord,
-  'vehicles' | 'workshop_orders' | 'vehicle_parties'
+  'vehicles' | 'workshop_orders' | 'vehicle_parties' | 'communication_states'
 > & {
   vehicles?: CustomerDetailRecord['vehicles'];
   vehicle_parties?: CustomerDetailRecord['vehicle_parties'];
+  communication_states?: CustomerDetailRecord['communication_states'];
   workshop_orders?: Array<
     Record<string, unknown> & {
       vehicle?: CustomerDetailRecord['workshop_orders'][number]['vehicle'];
@@ -36,8 +37,10 @@ export function projectCustomerDetail(
   counts: CustomerDetailCounts,
   authorizedSiteIds: readonly string[],
 ) {
+  const { communication_states, ...customerRest } = customer;
+
   return {
-    ...customer,
+    ...customerRest,
     vehicles: projectVehicleListOperationalFields(
       customer.vehicles?.map((vehicle): Record<string, unknown> => {
         const stripped = omitCustomFields(
@@ -63,6 +66,9 @@ export function projectCustomerDetail(
     ),
     vehicle_parties: customer.vehicle_parties?.map((party) =>
       toCustomerVehiclePartyResponse(party, viennaIsoDay(new Date())),
+    ),
+    communication_controller_legal_entity_ids: (communication_states ?? []).map(
+      (state) => state.controller_legal_entity_id,
     ),
     workshop_orders_meta: buildHistoryMeta(pagination, counts.workshopOrders),
     invoices_meta: buildHistoryMeta(pagination, counts.invoices),

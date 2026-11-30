@@ -25891,6 +25891,13 @@
               "$ref": "#/components/schemas/CustomerVehiclePartyDto"
             }
           },
+          "communication_controller_legal_entity_ids": {
+            "description": "Active controller legal entity IDs with existing communication state for this customer.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "sales_orders": {
             "maxItems": 100,
             "type": "array",
