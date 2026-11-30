@@ -380,6 +380,20 @@ test.describe('Invoice detail hard reload and 404 (AUT-1089)', () => {
   })
 })
 
+// Centering (not minimal scroll) keeps the subjects clear of the sticky header and the fixed phone bottom nav.
+async function scrollSubjectsIntoView(page: Page, subjects: Locator[]) {
+  const boxes = await Promise.all(subjects.map((subject) => subject.boundingBox()))
+  const top = Math.min(...boxes.map((box) => box!.y))
+  const bottom = Math.max(...boxes.map((box) => box!.y + box!.height))
+  const { height } = page.viewportSize()!
+  await page.evaluate((delta) => window.scrollBy(0, delta), top - (height - (bottom - top)) / 2)
+  for (const subject of subjects) {
+    const box = (await subject.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(height)
+  }
+}
+
 test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
   test('WHEN an issued invoice has been paid 50 of 120 THEN detail shows Teilweise bezahlt, € 50,00 paid, and € 70,00 outstanding at desktop and 375px', async ({
     page,
@@ -406,52 +420,41 @@ test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
       creditNotes: [],
     })
 
+    const badge = page.getByText(deSales.invoices.paymentState.partiallyPaid)
+    // The settlement card shows its own "Offen: € 70,00", so the amount is asserted on the totals row itself.
+    const paidRow = page.getByText(deSales.invoices.detail.totals.paid, { exact: true }).locator('..')
+    const outstandingRow = page.getByText(deSales.invoices.detail.totals.outstanding, { exact: true }).locator('..')
+    const subjects = [badge, paidRow, outstandingRow]
+
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto(`/sales/invoices/${INVOICE_ID}`)
     await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0003' })).toBeVisible()
-    await expect(page.getByText(deSales.invoices.paymentState.partiallyPaid)).toBeVisible()
-    await expect(page.getByText(deSales.invoices.detail.totals.paid, { exact: true })).toBeVisible()
-    await expect(page.getByText(/€\s*50,00/)).toBeVisible()
-    await expect(page.getByText(/€\s*70,00/).first()).toBeVisible()
+    await expect(badge).toBeVisible()
+    await expect(paidRow).toContainText(/€\s*50,00/)
+    await expect(outstandingRow).toContainText(/€\s*70,00/)
     await expectNoPageScroll(page)
+    await scrollSubjectsIntoView(page, subjects)
     await testInfo.attach('aut-1099-invoice-detail-partial-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
 
     await page.setViewportSize({ width: 375, height: 812 })
-    await expect(page.getByText(deSales.invoices.paymentState.partiallyPaid)).toBeVisible()
-    const paidTotal = page.getByText(deSales.invoices.detail.totals.paid, { exact: true })
-    const outstandingTotal = page.getByText(deSales.invoices.detail.totals.outstanding, { exact: true })
-    await expect(paidTotal).toBeVisible()
-    await expect(outstandingTotal).toBeVisible()
-    await expect(page.getByText(/€\s*50,00/).first()).toBeVisible()
-    await expect(page.getByText(/€\s*70,00/).first()).toBeVisible()
-    // The totals block sits below the phone fold, so scroll it into the shot instead of cropping it out.
-    await outstandingTotal.scrollIntoViewIfNeeded()
-    await expect(paidTotal).toBeInViewport({ ratio: 1 })
-    await expect(outstandingTotal).toBeInViewport({ ratio: 1 })
+    await expect(badge).toBeVisible()
+    await expect(paidRow).toContainText(/€\s*50,00/)
+    await expect(outstandingRow).toContainText(/€\s*70,00/)
     await expectNoPageScroll(page)
+    // On a phone the badge and the totals sit more than one screen apart, so the shot grows the viewport to
+    // the whole page instead of cropping either of them out.
+    const phonePageHeight = await page.evaluate(() => document.documentElement.scrollHeight)
+    await page.setViewportSize({ width: 375, height: Math.ceil(phonePageHeight) })
+    await scrollSubjectsIntoView(page, subjects)
     await testInfo.attach('aut-1099-invoice-detail-partial-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
   })
 })
-
-// Centering (not minimal scroll) keeps the subjects clear of the sticky header and the fixed phone bottom nav.
-async function scrollSubjectsIntoView(page: Page, subjects: Locator[]) {
-  const boxes = await Promise.all(subjects.map((subject) => subject.boundingBox()))
-  const top = Math.min(...boxes.map((box) => box!.y))
-  const bottom = Math.max(...boxes.map((box) => box!.y + box!.height))
-  const { height } = page.viewportSize()!
-  await page.evaluate((delta) => window.scrollBy(0, delta), top - (height - (bottom - top)) / 2)
-  for (const subject of subjects) {
-    const box = (await subject.boundingBox())!
-    expect(box.y).toBeGreaterThanOrEqual(0)
-    expect(box.y + box.height).toBeLessThanOrEqual(height)
-  }
-}
 
 test.describe('Invoice detail per-rate VAT breakdown and payment terms (AUT-1094)', () => {
   const multiRateInvoice = {
