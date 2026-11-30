@@ -402,24 +402,7 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
       ],
     } as Partial<Invoice>)
 
-    asMock(salesApi.useInvoice).mockReturnValue({
-      data: invoice,
-      isLoading: false,
-      isPending: false,
-      isError: false,
-      error: null,
-    })
-
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/sales/invoices/inv-1']}>
-          <Routes>
-            <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderPage(invoice)
 
     expect(screen.getByText('Zahlungsbedingungen')).toBeInTheDocument()
     expect(screen.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.')).toBeInTheDocument()
@@ -448,24 +431,7 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
       ],
     } as Partial<Invoice>)
 
-    asMock(salesApi.useInvoice).mockReturnValue({
-      data: invoice,
-      isLoading: false,
-      isPending: false,
-      isError: false,
-      error: null,
-    })
-
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/sales/invoices/inv-1']}>
-          <Routes>
-            <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderPage(invoice)
 
     expect(screen.getByText('Payment terms')).toBeInTheDocument()
     expect(screen.getByText('Payable within 14 days.')).toBeInTheDocument()
@@ -491,24 +457,7 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
       ],
     } as Partial<Invoice>)
 
-    asMock(salesApi.useInvoice).mockReturnValue({
-      data: invoice,
-      isLoading: false,
-      isPending: false,
-      isError: false,
-      error: null,
-    })
-
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/sales/invoices/inv-1']}>
-          <Routes>
-            <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderPage(invoice)
 
     expect(screen.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeInTheDocument()
     expect(screen.getByText(/€\s*6,00/)).toBeInTheDocument()
@@ -530,24 +479,7 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
       ],
     } as Partial<Invoice>)
 
-    asMock(salesApi.useInvoice).mockReturnValue({
-      data: invoice,
-      isLoading: false,
-      isPending: false,
-      isError: false,
-      error: null,
-    })
-
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/sales/invoices/inv-1']}>
-          <Routes>
-            <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderPage(invoice)
 
     expect(screen.getByText('Umsatzsteuer-Aufschlüsselung')).toBeInTheDocument()
     expect(screen.getByText(/€\s*3,01/)).toBeInTheDocument()
@@ -564,24 +496,7 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
       tax_breakdown: [],
     } as Partial<Invoice>)
 
-    asMock(salesApi.useInvoice).mockReturnValue({
-      data: invoice,
-      isLoading: false,
-      isPending: false,
-      isError: false,
-      error: null,
-    })
-
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
-    render(
-      <QueryClientProvider client={client}>
-        <MemoryRouter initialEntries={['/sales/invoices/inv-1']}>
-          <Routes>
-            <Route path="/sales/invoices/:id" element={<InvoiceDetailPage />} />
-          </Routes>
-        </MemoryRouter>
-      </QueryClientProvider>,
-    )
+    renderPage(invoice)
 
     expect(screen.queryByText('Umsatzsteuer-Aufschlüsselung')).not.toBeInTheDocument()
   })

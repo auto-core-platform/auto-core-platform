@@ -292,6 +292,25 @@ describe('omitInvoiceSnapshot', () => {
     expect(response).not.toHaveProperty('legal_entity');
   });
 
+  // AUT-1094 review: issuing rejects missing days (resolveInvoicePaymentTermsDays), so a draft must not invent 0
+  it('AUT-1094: omits draft payment_terms when neither customer nor legal entity defines days', () => {
+    const response = omitInvoiceSnapshot({
+      id: 'invoice-draft-no-days',
+      status: 'DRAFT',
+      tax_mode: InvoiceTaxMode.STANDARD,
+      snapshot: null,
+      customer: { payment_terms_days: null },
+      legal_entity: {
+        country_iso: 'AT',
+        payment_terms_days: null,
+        payment_terms_text: 'Zahlbar innerhalb von 14 Tagen.',
+      },
+      items: [{ id: 'l1', quantity: '1', unit_price: '10.00', tax_rate: 20 }],
+    });
+
+    expect(response).not.toHaveProperty('payment_terms');
+  });
+
   it('AUT-1094: omits tax_breakdown for MARGIN_SCHEME invoices', () => {
     const response = omitInvoiceSnapshot({
       id: 'invoice-draft-margin',

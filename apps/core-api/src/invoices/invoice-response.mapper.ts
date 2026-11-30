@@ -123,8 +123,10 @@ function resolvePaymentTerms(
   }
   const days =
     invoice.customer?.payment_terms_days ??
-    invoice.legal_entity?.payment_terms_days ??
-    0;
+    invoice.legal_entity?.payment_terms_days;
+  if (days === null || days === undefined) {
+    return undefined;
+  }
   return { days, text: draftText };
 }
 
