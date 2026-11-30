@@ -147,7 +147,6 @@ export function CustomFieldDefinitionDialog({
               value={label}
               onChange={(e) => setLabel(e.target.value)}
               maxLength={60}
-              required
               placeholder={t('settings:customFields.dialog.labelPlaceholder')}
             />
           </div>
@@ -191,7 +190,6 @@ export function CustomFieldDefinitionDialog({
                 value={optionsText}
                 onChange={(e) => setOptionsText(e.target.value)}
                 rows={4}
-                required
                 placeholder={t('settings:customFields.dialog.optionsPlaceholder')}
               />
             </div>
@@ -206,7 +204,6 @@ export function CustomFieldDefinitionDialog({
               onChange={(e) => setPurpose(e.target.value)}
               maxLength={500}
               rows={2}
-              required
               placeholder={t('settings:customFields.dialog.purposePlaceholder')}
             />
           </div>

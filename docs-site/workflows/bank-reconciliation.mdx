@@ -1,0 +1,51 @@
+---
+title: "Bankabgleich"
+description: "Kontoauszug (camt.053) importieren und Eingänge offenen Rechnungen zuordnen oder ignorieren."
+---
+
+**Bankabgleich** ordnet eingegangene Bankumsätze offenen Rechnungen zu. Die Seite ist für **OWNER** und **ADMIN**.
+
+<Info>
+Der Menüpunkt **Bankabgleich** erscheint in der Seitenleiste unter **Finanzen** nur, wenn der Bankabgleich für Ihren Mandanten aktiviert ist. Fehlt er, ist die Funktion für diesen Mandanten aus. Es gibt dafür keinen Schalter in den Werkstatt-Einstellungen.
+</Info>
+
+<CardGroup cols={2}>
+  <Card title="Offen" icon="list">
+    Noch nicht zugeordnete Umsätze. Hier laden Sie den Auszug hoch und bestätigen Vorschläge.
+  </Card>
+  <Card title="Zugeordnet und Ignoriert" icon="undo-2">
+    Bestätigte Zahlungen und bewusst ignorierte Eingänge. Beide können Sie wieder öffnen.
+  </Card>
+</CardGroup>
+
+<Steps>
+  <Step title="Bankabgleich öffnen">
+    Seitenleiste → **Bankabgleich**.
+  </Step>
+  <Step title="Kontoauszug hochladen">
+    **Kontoauszug hochladen** und eine camt.053-XML wählen. Der Toast nennt importierte Umsätze und übersprungene Duplikate. Dieselbe Datei oder derselbe Umsatz wird nicht doppelt angelegt.
+  </Step>
+  <Step title="Vorschlag prüfen">
+    Der Umsatz zeigt **Verwendungszweck** und **Bankreferenz** – beide, wenn der Auszug beides enthält. Unter **Vorschläge** steht **Bester Treffer**, danach **Alternative 2** und **Alternative 3**. Jede Zeile zeigt **Vorschlag** und **Offen** sowie die Gründe als Kurz-Chips (**Betrag**, **Rechnung**, **IBAN**, **Name**). Fehlt ein Treffer: **Kein passender Rechnungsvorschlag gefunden.**
+  </Step>
+  <Step title="Bestätigen oder ignorieren">
+    **Bestätigen** bucht den Umsatz auf die gewählte Rechnung. Toast: **Rechnung … zugeordnet.** **Ignorieren** gilt für Zahlungseingänge, die Sie nicht zuordnen wollen (Grund intern **Manuell ignoriert**). Toast: **Umsatz ignoriert.**
+  </Step>
+</Steps>
+
+Filter über der Liste: **Offen**, **Zugeordnet**, **Ignoriert**. **Weitere Umsätze laden** holt die nächste Seite. Leere Listen heißen **Keine offenen Bankumsätze**, **Keine zugeordneten Bankumsätze** oder **Keine ignorierten Bankumsätze**.
+
+<Warning>
+**Rückgängig** auf **Zugeordnet** oder **Ignoriert** bleibt erhalten, auch nachdem der kurze Toast weg ist. Der Dialog heißt **Zuordnung rückgängig machen?** bzw. **Ignorierung rückgängig machen?** Bestätigen Sie mit **Rückgängig machen**. Erfolg: **Zuordnung rückgängig gemacht.** oder **Ignorierung rückgängig gemacht.** Liegt der Buchungstag in einer gesperrten Fiskalperiode, bleibt die Zeile und der Toast lautet **Fiskalperiode ist gesperrt.** **Strg+Z** bzw. **Cmd+Z** macht die letzte Zuordnung oder Ignorierung rückgängig, auch wenn Sie **Bankabgleich** zwischendurch verlassen und wieder öffnen.
+</Warning>
+
+<AccordionGroup>
+  <Accordion title="Tastatur">
+    Mit eingeschalteten **Einzeltasten-Kürzeln** im Profil zeigt die Fußzeile: **↑/↓ Umsatz wählen**, **1–3 Vorschlag**, **Enter Bestätigen**, **I Ignorieren**. In einem Eingabefeld greifen die Buchstaben nicht. **Strg+K** listet **Bankabgleich**, sobald die Funktion für den Mandanten aktiv ist.
+  </Accordion>
+  <Accordion title="Betrag und Konflikt">
+    **Bestätigen** darf den offenen Rechnungsbetrag nicht überschreiten. Passt der Umsatz nicht mehr, erscheint **Die Banktransaktion oder Rechnung wurde geändert oder der Betrag überschreitet den offenen Saldo. Bitte laden Sie die Seite neu und prüfen Sie die Beträge.** Ausgangsumsätze lassen sich nicht ignorieren; sie bleiben unter **Offen**.
+  </Accordion>
+</AccordionGroup>
+
+Verwandt: [Rechnungen](/workflows/invoices), [Finanzen](/settings/finance) (**Sperrdatum**).

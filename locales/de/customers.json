@@ -286,6 +286,7 @@
     "deleteConfirmTitle": "Notiz löschen?",
     "deleteConfirmDescription": "Die Notiz wird unwiderruflich gelöscht. Im Änderungsprotokoll bleibt kein Notiztext gespeichert.",
     "legalHint": "Hinweis: Erfassen Sie keine besonderen Kategorien personenbezogener Daten (z. B. Gesundheitsdaten gemäß Art. 9 DSGVO) und keine beleidigenden, abwertenden oder rein privaten Bemerkungen. Der Kunde kann den Wortlaut im Rahmen einer Auskunft einsehen.",
+    "privacyInfoAria": "Hinweis zum Datenschutz",
     "createSuccess": "Notiz gespeichert.",
     "createFailed": "Notiz konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.",
     "updateSuccess": "Notiz aktualisiert.",

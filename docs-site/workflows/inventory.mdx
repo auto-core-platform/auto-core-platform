@@ -5,7 +5,7 @@ description: "Artikel anlegen, Bestand einsehen und das Bestandsbuch lesen — s
 
 **Lager** listet Teile: Status, SKU und Marke, Bezeichnung, Preis. Beim Scrollen lädt die Tabelle weitere Zeilen nach (bis höchstens **2.000** geladene Zeilen). Suche: **Teile suchen…** Oben rechts: **+ Artikel**. Klicken Sie auf die Zeile, um das **Bestandsbuch** für diese SKU zu öffnen. Ein Link nur mit Artikel-ID (`/inventory/…` ohne `/ledger`) leitet ebenfalls zum Bestandsbuch weiter.
 
-Mehrere Zeilen: Kontrollkästchen, **Umschalt+Klick** für Bereiche, Aktionsleiste **Preis ändern** (**OWNER**/**ADMIN**) oder dieselbe Aktion über **Strg+K**, wenn Zeilen ausgewählt sind. Nach bestätigter Preisänderung aktualisiert sich die Teileliste ohne manuelles Neuladen.
+Mehrere Zeilen: Kontrollkästchen, **Umschalt+Klick** für Bereiche, Aktionsleiste **Preis ändern** (**OWNER**/**ADMIN**) oder dieselbe Aktion über **Strg+K**, wenn Zeilen ausgewählt sind. Nach bestätigter Preisänderung aktualisiert sich die Teileliste ohne manuelles Neuladen. Das Panel **Letzte Preisänderungen** fasst mehrere Änderungen derselben SKU zusammen.
 
 <Steps>
   <Step title="Teil anlegen">
@@ -15,7 +15,10 @@ Mehrere Zeilen: Kontrollkästchen, **Umschalt+Klick** für Bereiche, Aktionsleis
     Der Bestand gilt pro [Lagerort](/settings/storage-locations). Wareneingang aus einer Bestellung und Ausgang bei Rechnungsstellung schreiben beide Buchungen ins Bestandsbuch. Sie geben keine neue Menge direkt in eine Zelle ein.
   </Step>
   <Step title="Einbuchen, korrigieren oder bearbeiten im Bestandsbuch">
-    Im Bestandsbuch erhalten OWNER/ADMIN **Einbuchen** (Wareneingang in einen Lagerplatz), **Korrigieren** (vorzeichenbehaftete Korrektur mit Begründung) und **Bearbeiten** (Katalogfelder). Jede Aktion erzeugt nachvollziehbare Buchungszeilen.
+    Im Bestandsbuch erhalten OWNER/ADMIN **Einbuchen**, **Korrigieren** und **Bearbeiten**. **Bestand korrigieren** verlangt **Lagerplatz**, **Menge (mit Vorzeichen)** und **Grund** (**Inventurdifferenz**, **Bruch/Beschädigung**, **Schwund/Diebstahl**, **Fund**, **Fehlbuchung**, **Sonstiges** — bei **Sonstiges** eine **Notiz**). **Automatischer Stückwert** zeigt **Gleitender Durchschnitt** oder **Letzter Einkaufspreis** und **Korrekturwert (gesamt)**. Fehlt beides: **Kein Durchschnitt oder letzter Einkaufspreis vorhanden.** **Wert manuell überschreiben** (Stückwert und **Begründung für Überschreibung**) sehen nur OWNER/ADMIN mit dieser Berechtigung.
+  </Step>
+  <Step title="Gegenbuchung">
+    Eine gebuchte Korrektur ändern Sie nicht. **Gegenbuchung** legt eine neue Zeile mit entgegengesetzter Menge und entgegengesetztem Wert an. Dialog: **Korrektur gegenbuchen?** Badge **Storniert** auf der Ursprungszeile, **Gegenbuchung** auf der neuen. Bewertete Korrekturen erscheinen in der [Exportbereitschaft](/settings/finance#exportbereitschaft) als Belegart **Bestandsveränderung**.
   </Step>
   <Step title="Buchungstabelle lesen">
     Das Bestandsbuch listet Wareneingang, Verkaufsausgang, Korrektur, Umlagerung (Eingang/Ausgang), Anfangsbestand, Werkstattverbrauch und verwandte Bewegungsarten.

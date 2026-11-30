@@ -3,7 +3,7 @@ title: "Gutschriften"
 description: "Gutschriften zu abgeschlossenen Rechnungen ausstellen und das PDF herunterladen."
 ---
 
-Nutzen Sie **Gutschriften** in der Seitenleiste, wenn Sie einen Teil einer abgeschlossenen Steuerrechnung mindern oder stornieren müssen, ohne das Original zu bearbeiten. Gutschriften haben eine eigene Nummernkreis und erscheinen in der [Exportbereitschaft](/settings/finance#export-readiness) vor dem Buchhaltungsexport.
+Nutzen Sie **Gutschriften** in der Seitenleiste, wenn Sie einen Teil einer abgeschlossenen Steuerrechnung mindern oder stornieren müssen, ohne das Original zu bearbeiten. Gutschriften haben einen eigenen Nummernkreis. Nummer und Belegdatum folgen dem Kalender des Standorts (Wien), auch um Mitternacht zum Jahreswechsel. Sie erscheinen in der [Exportbereitschaft](/settings/finance#exportbereitschaft) vor dem Buchhaltungsexport.
 
 **OWNER**, **ADMIN** und **SALES** sehen **Gutschriften** in der Seitenleiste. **SALES** kann Listen und Details lesen und ein bereits erzeugtes PDF herunterladen; **Gutschrift** anlegen, bearbeiten und abschließen dürfen nur **OWNER** und **ADMIN**.
 
@@ -35,12 +35,12 @@ Stornierte Rechnungen können nicht exportiert werden. Eine Gutschrift, die die 
   **SALES** (Serviceberater): Lesen und PDF nur nach Erzeugung durch Büro. **TECH**: kein Menüpunkt. Anlegen und Abschluss: **OWNER** und **ADMIN** (auch von der Rechnung aus **Gutschrift**).
   </Accordion>
   <Accordion title="Buchhaltungsexport">
-    Gutschriften folgen denselben Bereitschaftsregeln wie Rechnungen. Siehe [Finanzen](/settings/finance#export-readiness) und [Buchhaltungsexport](/workflows/accounting-export).
+    Gutschriften folgen denselben Bereitschaftsregeln wie Rechnungen. Siehe [Finanzen](/settings/finance#exportbereitschaft) und [Buchhaltungsexport](/workflows/accounting-export).
   </Accordion>
   <Accordion title="PDF-Sprache und Zahlenformat">
     Wie bei [Rechnungen](/workflows/invoices): Sprache aus Kundendaten bzw. Mandanten-Standard; deutsche PDFs im österreichischen Zahlenformat.
   </Accordion>
   <Accordion title="Fiskalische Abrechnung am Beleg">
-    Liegt zu einer ausgestellten Werkstattrechnung mindestens eine **abgeschlossene** Gutschrift vor, blockiert ACP die fiskalische **Abrechnung** auf der Rechnungsdetailseite. Meldung: *Für diese Rechnung liegen ausgestellte Gutschriften vor. Abrechnung nicht möglich.* Klären Sie den Sachverhalt mit Buchhaltung, bevor Sie am Beleg kassieren.
+    Eine abgeschlossene Teilgutschrift senkt den offenen Betrag. **Abrechnung** auf der Rechnung kassiert **Offen**, nicht die ursprüngliche Bruttosumme. Ist nach einer vollen Gutschrift nichts mehr offen, zeigt die Karte **Nichts offen** und bietet **Abrechnung erfassen** nicht an. Siehe [Rechnungen](/workflows/invoices).
   </Accordion>
 </AccordionGroup>

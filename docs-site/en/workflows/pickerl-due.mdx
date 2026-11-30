@@ -13,16 +13,16 @@ Recording results and importing inspection outcomes is usually advisor or admin 
 
 <Steps>
   <Step title="Open Pickerl due">
-    Sidebar → **Pickerl due** (*Pickerl*).
+    Sidebar → **Pickerl due**. Search: **Search plate, vehicle, customer, phone, or email…**
   </Step>
   <Step title="Review the list">
-    Sort and filter by due date, customer, or plate. The [dashboard](/en/workflows/dashboard) can show a Pickerl widget when configured.
+    Filter **Window**, **Status** (**OK**, **Due soon**, **Overdue**, **Unknown**), and **Contact status** (**Contacted: Yes**, **Contacted: No**, **More than N days ago**). Column **Contacted on / via** shows the last contact.
   </Step>
-  <Step title="Record inspection on the vehicle">
-    On the vehicle detail, use the Pickerl section to set last result and next due date.
+  <Step title="Log contact">
+    **Log contact**. **Channel** (**Phone**, **Email**, **SMS**, **In person**, **Post**) and **Outcome** (**Reached**, **No answer**, **Appointment booked**, **Declined**). Without phone consent the row shows **No phone consent – do not call for marketing purposes** and needs a **Reason (without phone consent)** (**Customer called / requested callback**, **Active order**, **Marketing call without consent**). A marketing call without consent is written to the audit log for administrators. **Customer revokes consent** turns phone consent off immediately. Toast: **Contact logged.**
   </Step>
-  <Step title="Create a workshop order">
-    Use one-click order creation from the due list when offered, then complete the inspection in the workshop.
+  <Step title="Order or Pickerl">
+    **Create §57a order** or **Open §57a order**. **Record Pickerl** writes the result onto the vehicle. **Call** dials the number when one is stored.
   </Step>
 </Steps>
 

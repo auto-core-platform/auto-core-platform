@@ -5,14 +5,19 @@ description: "Privat- oder Firmenstamm öffnen, bevor Sie einen Auftrag schreibe
 
 **Kunden** ist die CRM-Liste. Ein Klick auf die Zeile öffnet die **Vorschau** (Seitenblatt) mit Kurzinfos und **Öffnen** zur Detailkarte; weitere Aktionen (z. B. **Löschen**) stecken hinter **⋯** (Aufträge und Fahrzeuge hängen an dieser Person). Oben rechts: **+ Kunde**. Suche: **Kunden suchen…** Rechtsklick **Löschen**, wenn der Datensatz keine Aufträge, Rechnungen, Jobs oder Fahrzeuge hat.
 
-Wenn eigene Felder für Ihren Mandanten freigeschaltet sind, öffnen Sie **Eigene Felder**, wählen die gewünschten Filter und klicken auf **Anwenden**. Unter **Spalten** blenden Sie eigene Felder ein. **Als Seitenleisten-Ansicht speichern** merkt sich die Filter und Spalten. **CSV exportieren** übernimmt die eingeblendeten Spalten aus der aktuellen Liste.
+Bei der Standardsortierung (neueste zuerst) lädt die Liste beim Scrollen nach (bis höchstens **2.000** Zeilen). Andere Sortierungen bleiben seitenweise. **CSV exportieren** holt in der Scroll-Ansicht alle Treffer des Filters mit den sichtbaren Spalten (höchstens **2.000**; Toast **Export auf 2.000 Zeilen begrenzt – Filter eingrenzen**). In der Seitenansicht exportiert der Button die aktuelle Seite.
+
+Wenn eigene Felder für Ihren Mandanten freigeschaltet sind, öffnen Sie **Eigene Felder**, wählen die gewünschten Filter und klicken auf **Anwenden**. Unter **Spalten** blenden Sie eigene Felder ein. **Als Seitenleisten-Ansicht speichern** merkt sich Filter, Sortierung, ausgeblendete Spalten und **Kompakte Zeilen**. Die Werte stehen auf der Detailkarte im Abschnitt **Eigene Felder**. Einrichtung: [Eigene Felder](/settings/custom-fields).
 
 <Steps>
   <Step title="Anlegen">
     Im Dialog Privat vs. Firma wählen. Firma nutzt **Firmenname**. Privat Vor- und Nachname. Adresse, E-Mail und Telefon stehen im selben Formular.
   </Step>
   <Step title="Zeile öffnen">
-    In der Detailansicht sehen Sie die Historie. Tab **Fahrzeuge** listet Fahrzeuge mit **Rolle** und **Gültigkeit**, wenn das Fahrzeug mehrere Beteiligte hat (Halter, Fahrer, Rechnungsempfänger usw.). Von hier starten Sie einen Kundenauftrag mit vorausgewähltem Kunden (`/sales-orders/new?customerId=…`).
+    Der Tab **Verlauf** ist vorausgewählt. Filter: **Aufträge**, **Rechnungen**, **E-Mails**, **Einwilligungen**, **Fahrzeughinweise**, **Leihwagen**, **Notiz**, **Änderungsprotokoll**. **Eintrag öffnen** springt zum Beleg. E-Mails erscheinen ohne Nachrichtentext. Tab **Fahrzeuge** listet Fahrzeuge mit **Rolle** und **Gültigkeit**. Von hier starten Sie einen Kundenauftrag mit vorausgewähltem Kunden (`/sales-orders/new?customerId=…`).
+  </Step>
+  <Step title="Kundennotizen">
+    **OWNER**, **ADMIN** und **SALES** sehen links **Kundennotizen**. **Notiz speichern**, **Anheften** (Badge **Angeheftet**) bzw. **Lösen**, **Bearbeiten**, **Löschen**. Der Hinweis auf der Karte verbietet Gesundheitsdaten (Art. 9 DSGVO) und abwertende Bemerkungen. **Notiz löschen?** sagt: *Die Notiz wird unwiderruflich gelöscht. Im Änderungsprotokoll bleibt kein Notiztext gespeichert.*
   </Step>
   <Step title="E-Mail für Auftragskommunikation">
     Am Kunden und bei der Fahrzeugannahme bestätigen Sie **E-Mail-Adresse für Auftragskommunikation bestätigt**, wenn der Kunde eine E-Mail für diese Reparatur angegeben hat (Kostenvoranschlag, Abholbereit-Hinweis). Das ist keine Marketing-Einwilligung. Ohne Bestätigung bleiben KVA- und Abhol-E-Mails am Auftrag mit sichtbarem Grund blockiert.

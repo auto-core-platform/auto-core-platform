@@ -5,7 +5,7 @@ description: "Create the part, see on-hand, and read the ledger instead of guess
 
 **Inventory** lists parts: status, SKU + brand, description, price. Scrolling loads more rows (up to **2,000** loaded). Search: **Search parts...** Top-right: **+ Item**. Click the row to open the **item ledger** for that SKU. A link with only the item id (`/inventory/…` without `/ledger`) also redirects to the ledger.
 
-Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price** (**OWNER**/**ADMIN**) or the same action from **Ctrl+K** when rows are selected. After a confirmed price change, the parts list updates without manually refreshing.
+Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price** (**OWNER**/**ADMIN**) or the same action from **Ctrl+K** when rows are selected. After a confirmed price change, the parts list updates without manually refreshing. The **Recent price changes** panel groups several changes of the same SKU.
 
 <Steps>
   <Step title="Add a part">
@@ -15,7 +15,10 @@ Multi-select: checkboxes, **Shift+click** for ranges, action bar **Change price*
     On-hand is per [storage location](/en/settings/storage-locations). Receiving a PO and issuing an invoice both write ledger rows. You do not type a new quantity into a cell.
   </Step>
   <Step title="Receive, adjust, or edit on the ledger">
-    On the item ledger, OWNER/ADMIN users get **Receive** (goods receipt into a bin), **Adjust** (signed correction with a reason), and **Edit** (catalog fields). Each action writes ledger rows you can audit later.
+    On the item ledger, OWNER/ADMIN users get **Receive**, **Adjust**, and **Edit**. **Adjust stock** requires **Storage bin**, **Signed quantity**, and **Reason** (**Inventory count difference**, **Breakage / damage**, **Shrinkage / theft**, **Found stock**, **Booking error**, **Other** — **Other** needs a **Note**). **Automatic unit value** shows **Moving average** or **Last purchase cost** and **Total adjustment value**. If neither exists: **No average or last purchase cost available.** **Override value manually** (unit value and **Override reason**) is limited to OWNER/ADMIN who have that permission.
+  </Step>
+  <Step title="Counter-booking">
+    You do not edit a posted correction. **Counter-booking** writes a new row with the opposite quantity and value. Dialog: **Reverse stock adjustment?** Badge **Reversed** on the original row, **Counter-booking** on the new one. Valued corrections show in [Export readiness](/en/settings/finance#export-readiness) as document kind **Stock adjustment**.
   </Step>
   <Step title="Read the ledger table">
     The ledger lists Purchase Receipt, Sale Issue, Adjustment, Transfer In/Out, Initial Balance, Workshop Consumption, and related movement types.

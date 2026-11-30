@@ -5,14 +5,19 @@ description: "Open a private or company record before you write an order or star
 
 **Customers** is the CRM list. Click a row for a **peek** side sheet, then **Open** for the detail card; more actions (e.g. **Delete**) sit behind **⋯** (orders and vehicles hang off that person). Top-right: **+ Customer**. Search: **Search customers...** Right-click **Delete** when the record has no orders, invoices, jobs, or vehicles.
 
-When custom fields are enabled for your tenant, open **Custom fields**, choose your filters, and select **Apply**. Use **Columns** to show custom fields. **Save as sidebar view** keeps the filters and columns. **Export CSV** includes the visible columns from the current list.
+At the default sort (newest first) the list loads more rows as you scroll (up to **2,000**). Other sorts stay paged. **Export CSV** on the scrolling list fetches every row that matches the filter, with the visible columns (at most **2,000**; toast **Export limited to 2.000 rows – narrow your filter**). On a paged list the button exports the current page.
+
+When custom fields are enabled for your tenant, open **Custom fields**, choose your filters, and select **Apply**. Use **Columns** to show custom fields. **Save as sidebar view** keeps filters, sort, hidden columns, and **Compact rows**. Values sit on the detail card in **Custom fields**. Setup: [Custom fields](/en/settings/custom-fields).
 
 <Steps>
   <Step title="Create">
     Choose private vs company in the dialog. Company uses **company name**. Private uses first and last name. Address, email, and phone live on the same form.
   </Step>
   <Step title="Open the row">
-    Detail shows history. The **Vehicles** tab lists cars with **Role** and **Validity** when the vehicle has multiple parties (owner, driver, bill-to, and so on). From here you start a sales order with the customer already selected (`/sales-orders/new?customerId=…`).
+    The **Activity** tab is selected. Filters: **Orders**, **Invoices**, **Emails**, **Consents**, **Vehicle notices**, **Loaners**, **Note**, **Audit log**. **Open record** jumps to the document. Emails appear without the message body. The **Vehicles** tab lists cars with **Role** and **Validity**. From here you start a sales order with the customer already selected (`/sales-orders/new?customerId=…`).
+  </Step>
+  <Step title="Customer notes">
+    **OWNER**, **ADMIN**, and **SALES** see **Customer Notes** on the left. **Save note**, **Pin** (badge **Pinned**) or **Unpin**, **Edit**, **Delete**. The card forbids health data (GDPR Art. 9) and derogatory remarks. **Delete note?** states: *The note will be permanently deleted. No note text will remain in the audit log.*
   </Step>
   <Step title="Email for order communication">
     On the customer record and at workshop intake, confirm **Email address confirmed for order communication** when the customer gave an email for this repair (estimate, ready-for-pickup notice). This is not marketing consent. Without it, estimate and ready emails stay blocked on the order with a visible reason.

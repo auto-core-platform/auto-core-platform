@@ -13,16 +13,16 @@ Das Erfassen von Ergebnissen und der Import von Prüfdaten ist in der Regel Aufg
 
 <Steps>
   <Step title="Pickerl fällig öffnen">
-    Seitenleiste → **Pickerl fällig**.
+    Seitenleiste → **Pickerl fällig**. Suche: **Kennzeichen, Fahrzeug, Kunde, Telefon oder E-Mail suchen…**
   </Step>
   <Step title="Liste prüfen">
-    Sortieren und filtern Sie nach Fälligkeit, Kunde oder Kennzeichen. Das [Dashboard](/workflows/dashboard) kann bei entsprechender Konfiguration ein Pickerl-Widget anzeigen.
+    Filtern Sie **Zeitraum**, **Status** (**OK**, **Bald fällig**, **Überfällig**, **Unbekannt**) und **Kontaktstatus** (**Kontaktiert: Ja**, **Kontaktiert: Nein**, **Vor mehr als N Tagen**). Die Spalte **Kontaktiert am / über** zeigt den letzten Kontakt.
   </Step>
-  <Step title="Überprüfung am Fahrzeug erfassen">
-    Öffnen Sie die Fahrzeugdetailseite und tragen Sie im Bereich Pickerl das letzte Ergebnis sowie das nächste Fälligkeitsdatum ein.
+  <Step title="Kontakt erfassen">
+    **Kontakt erfassen**. **Kanal** (**Telefon**, **E-Mail**, **SMS**, **Vor Ort**, **Post**) und **Ergebnis** (**Erreicht**, **Keine Antwort**, **Termin vereinbart**, **Abgelehnt**). Ohne Telefon-Einwilligung steht **Keine Telefon-Einwilligung – nicht zu Werbezwecken anrufen** und ein **Grund (ohne Telefon-Einwilligung)** ist nötig (**Kunde hat angerufen / um Rückruf gebeten**, **Laufender Auftrag**, **Werbeanruf ohne Einwilligung**). Der Werbeanruf ohne Einwilligung wird für Administratoren im Audit-Log protokolliert. **Kunde widerruft Einwilligung** schaltet die Telefon-Einwilligung sofort aus. Toast: **Kontakt erfasst.**
   </Step>
-  <Step title="Werkstattauftrag anlegen">
-    Nutzen Sie die Ein-Klick-Auftragsanlage aus der Fälligkeitsliste, sofern angeboten, und führen Sie die Überprüfung in der Werkstatt durch.
+  <Step title="Auftrag oder Pickerl">
+    **§57a-Auftrag anlegen** oder **§57a-Auftrag öffnen**. **Pickerl erfasst** schreibt das Ergebnis auf das Fahrzeug. **Anrufen** wählt die Nummer, wenn eine hinterlegt ist.
   </Step>
 </Steps>
 

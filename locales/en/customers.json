@@ -286,6 +286,7 @@
     "deleteConfirmTitle": "Delete note?",
     "deleteConfirmDescription": "The note will be permanently deleted. No note text will remain in the audit log.",
     "legalHint": "Note: Do not record special categories of personal data (e.g. health data under Art. 9 GDPR) or insulting, derogatory, or purely private remarks. The customer can see the wording in an access request.",
+    "privacyInfoAria": "Privacy note",
     "createSuccess": "Note saved.",
     "createFailed": "Could not save note. Please try again.",
     "updateSuccess": "Note updated.",
