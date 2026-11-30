@@ -67,13 +67,13 @@ function createdDefinitionPayload() {
 
 async function openCreateDialog(language: DialogLanguage = 'de') {
   const copy = dialogCopy[language]
-  fireEvent.click(await screen.findByRole('button', { name: copy.newField, exact: true }))
+  fireEvent.click(await screen.findByRole('button', { name: copy.newField }))
   return copy
 }
 
 async function selectSelectType(copy: (typeof dialogCopy)[DialogLanguage]) {
   fireEvent.click(screen.getByRole('combobox', { name: copy.type }))
-  fireEvent.click(await screen.findByRole('option', { name: copy.selectOption, exact: true }))
+  fireEvent.click(await screen.findByRole('option', { name: copy.selectOption }))
 }
 
 describe('CustomFieldsSettingsTab', () => {
@@ -228,7 +228,7 @@ describe('CustomFieldsSettingsTab', () => {
       fireEvent.change(screen.getByLabelText(copy.options), {
         target: { value: options },
       })
-      fireEvent.click(screen.getByRole('button', { name: copy.save, exact: true }))
+      fireEvent.click(screen.getByRole('button', { name: copy.save }))
 
       expect(await screen.findByRole('alert')).toHaveTextContent(expected)
       expect(screen.getByRole('dialog')).toBeInTheDocument()
@@ -250,7 +250,7 @@ describe('CustomFieldsSettingsTab', () => {
     fireEvent.change(screen.getByLabelText(copy.label), {
       target: { value: 'Flottennummer' },
     })
-    fireEvent.click(screen.getByRole('button', { name: copy.save, exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Für ein eigenes Feld muss ein Zweck angegeben werden.',
@@ -267,7 +267,7 @@ describe('CustomFieldsSettingsTab', () => {
     fireEvent.change(screen.getByLabelText(copy.purpose), {
       target: { value: 'Flottenabrechnung' },
     })
-    fireEvent.click(screen.getByRole('button', { name: copy.save, exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Die Anfrage konnte nicht verarbeitet werden.',
@@ -309,7 +309,7 @@ describe('CustomFieldsSettingsTab', () => {
     fireEvent.change(screen.getByLabelText(copy.options), {
       target: { value: 'Option A\nOption B' },
     })
-    fireEvent.click(screen.getByRole('button', { name: copy.save, exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
 
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
@@ -340,7 +340,7 @@ describe('CustomFieldsSettingsTab', () => {
     fireEvent.change(screen.getByLabelText(copy.purpose), {
       target: { value: 'Flottenabrechnung' },
     })
-    fireEvent.click(screen.getByRole('button', { name: copy.save, exact: true }))
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Ein eigenes Feld mit diesem Schlüssel existiert für diesen Bereich bereits.',
