@@ -218,10 +218,11 @@ test.describe('Bank reconciliation suggestion reasons (AUT-1004 Scenario 1)', ()
 
     await page.goto('/finance/bank-reconciliation')
     await expect(page.getByRole('heading', { level: 1, name: deFinance.bankReconciliation.title })).toBeVisible()
-    await expect(page.getByText(/Betrag exakt:\s*€\s*1\.250,50/).first()).toBeVisible()
-    await expect(page.getByText('Rechnungsnr.: RE-2026-0042')).toBeVisible()
-    await expect(page.getByText('Bekannte IBAN: •••• 4321')).toBeVisible()
-    await expect(page.getByText('Name ähnlich: Max Mustermann').first()).toBeVisible()
+    const topSuggestion = page.locator('[data-suggestion-index="0"]')
+    await expect(topSuggestion.getByText(/^Betrag\s*€\s*1\.250,50$/)).toBeVisible()
+    await expect(topSuggestion.getByText('Rechnung RE-2026-0042')).toBeVisible()
+    await expect(topSuggestion.getByText('IBAN •••• 4321')).toBeVisible()
+    await expect(topSuggestion.getByText('Name Max Mustermann')).toBeVisible()
     await expect(page.getByText('RE-2026-0041')).toBeVisible()
     await expect(page.getByText('RE-2026-0040')).toBeVisible()
 
@@ -232,7 +233,7 @@ test.describe('Bank reconciliation suggestion reasons (AUT-1004 Scenario 1)', ()
 
     await page.setViewportSize({ width: 375, height: 812 })
     await page.getByRole('heading', { name: deFinance.bankReconciliation.suggestionsHeading }).scrollIntoViewIfNeeded()
-    await expect(page.getByText('Rechnungsnr.: RE-2026-0042')).toBeVisible()
+    await expect(topSuggestion.getByText('Rechnung RE-2026-0042')).toBeVisible()
     await expect(page.getByText('RE-2026-0040')).toBeVisible()
     await testInfo.attach('bank-reconciliation-reasons-de-375', {
       body: await page.screenshot(),
@@ -605,6 +606,149 @@ function undoScenarioRow(id: string, status: 'UNMATCHED' | 'MATCHED' | 'IGNORED'
 }
 
 const emptyBankPage = { data: [], meta: { nextCursor: null, hasNextPage: false } }
+
+function aut1100Row(id: string, remitterName: string, referenceText: string | null, bankRef: string) {
+  return {
+    id,
+    legal_entity_id: 'le-1',
+    import_id: 'imp-1',
+    receiving_iban: 'AT611904300234573201',
+    booking_date: '2026-11-10',
+    value_date: '2026-11-10',
+    amount: '1250.50',
+    currency: 'EUR',
+    is_credit: true,
+    non_eur: false,
+    remitter_name: remitterName,
+    remitter_iban_last4: '4321',
+    reference_text: referenceText,
+    bank_ref: bankRef,
+    status: 'UNMATCHED',
+    version: 1,
+    createdAt: '2026-11-10T10:00:00.000Z',
+  }
+}
+
+const AUT_1100_SUGGESTION = {
+  invoiceId: 'inv-1',
+  invoiceNumber: 'RE-2026-0042',
+  outstandingAmount: '1250.50',
+  suggestedAmount: '1250.50',
+  remainingInvoiceAmount: '0.00',
+  unallocatedTransferAmount: '0.00',
+  score: 100,
+  reasons: [
+    { code: 'AMOUNT_EXACT', value: '1250.50' },
+    { code: 'INVOICE_NO_IN_REFERENCE', value: 'RE-2026-0042' },
+    { code: 'IBAN_SEEN_BEFORE', value: '4321' },
+    { code: 'NAME_SIMILAR', value: 'Max Mustermann' },
+  ],
+}
+
+test.describe('Bank reconciliation bank reference and compact reasons (AUT-1100)', () => {
+  test('shows bank_ref beside reference_text on row and panel and renders short reason chips', async ({
+    page,
+  }, testInfo) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
+    })
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            aut1100Row('tx-aut-1100-1', 'Max Mustermann', 'RE-2026-0042 zahlbar bis 20.11.', 'MREF-90042'),
+            aut1100Row('tx-aut-1100-2', 'Erika Musterfrau', null, 'MREF-90043'),
+          ],
+          meta: { nextCursor: null, hasNextPage: false },
+        }),
+      })
+    })
+
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/tx-aut-1100-1/suggestions'),
+      async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({ data: [AUT_1100_SUGGESTION] }),
+        })
+      },
+    )
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/tx-aut-1100-2/suggestions'),
+      async (route) => {
+        await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) })
+      },
+    )
+
+    await page.goto('/finance/bank-reconciliation')
+    await expect(page.getByRole('heading', { level: 1, name: deFinance.bankReconciliation.title })).toBeVisible()
+
+    const rowWithBoth = page.locator('[data-row-id="tx-aut-1100-1"]')
+    const rowWithoutReference = page.locator('[data-row-id="tx-aut-1100-2"]')
+    await expect(rowWithBoth.getByText('RE-2026-0042 zahlbar bis 20.11.')).toBeVisible()
+    await expect(rowWithBoth.getByText(/MREF-90042/)).toBeVisible()
+    await expect(rowWithoutReference.getByText(/MREF-90043/)).toBeVisible()
+
+    await expect(page.getByText(deFinance.bankReconciliation.bankRefLabel)).toBeVisible()
+    await expect(page.getByText('MREF-90042', { exact: true })).toBeVisible()
+    await expect(page.getByText(deFinance.bankReconciliation.referenceLabel)).toBeVisible()
+    expect((await rowWithBoth.boundingBox())!.height, 'transaction row touch target').toBeGreaterThanOrEqual(44)
+
+    const topSuggestion = page.locator('[data-suggestion-index="0"]')
+    await expect(topSuggestion.getByText('RE-2026-0042', { exact: true })).toBeVisible()
+    const chips = (await topSuggestion.locator('[data-reasons] > *').allTextContents()).map((text) =>
+      text.replace(/\s+/g, ' ').trim(),
+    )
+    expect(chips).toEqual(['Betrag € 1.250,50', 'Rechnung RE-2026-0042', 'IBAN •••• 4321', 'Name Max Mustermann'])
+    await testInfo.attach('bank-reconciliation-bank-ref-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await testInfo.attach('bank-reconciliation-suggestion-card-de-1280', {
+      body: await topSuggestion.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(rowWithBoth.getByText(/MREF-90042/)).toBeVisible()
+    expect(
+      await rowWithBoth
+        .getByText(/MREF-90042/)
+        .evaluate((node) => node.scrollWidth - node.clientWidth),
+      'bank_ref clipped at 375px',
+    ).toBeLessThanOrEqual(0)
+    const refField = page.locator('p', { hasText: 'zahlbar bis 20.11.' })
+    const bankRefField = page.locator('p', { hasText: 'MREF-90042' })
+    expect(
+      await refField.evaluate((node) => node.scrollWidth - node.clientWidth),
+      'reference_text overflows its field at 375px',
+    ).toBeLessThanOrEqual(0)
+    const refBox = (await refField.boundingBox())!
+    const bankRefBox = (await bankRefField.boundingBox())!
+    expect(
+      refBox.x < bankRefBox.x + bankRefBox.width &&
+        bankRefBox.x < refBox.x + refBox.width &&
+        refBox.y < bankRefBox.y + bankRefBox.height &&
+        bankRefBox.y < refBox.y + refBox.height,
+      'reference_text and bank_ref fields overlap at 375px',
+    ).toBe(false)
+    await testInfo.attach('bank-reconciliation-bank-ref-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.getByRole('heading', { name: deFinance.bankReconciliation.suggestionsHeading }).scrollIntoViewIfNeeded()
+    await expect(topSuggestion.getByText('IBAN •••• 4321')).toBeVisible()
+    await testInfo.attach('bank-reconciliation-suggestion-card-de-375', {
+      body: await topSuggestion.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
 
 test.describe('Bank reconciliation undo wording (AUT-1105)', () => {
   test('undo in a locked fiscal period toasts the fiscal-lock copy and keeps the row matched', async ({

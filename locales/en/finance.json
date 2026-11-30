@@ -481,6 +481,8 @@
     "unknownRemitter": "Unknown remitter",
     "ibanMask": "IBAN •••• {{last4}}",
     "referenceLabel": "Reference",
+    "bankRefLabel": "Bank reference",
+    "bankRefChip": "Bank ref. {{value}}",
     "bookingDateLabel": "Booking date",
     "suggestionsHeading": "Suggestions",
     "noSuggestions": "No matching invoice suggestion found.",
@@ -489,10 +491,10 @@
     "topSuggestionBadge": "Top match",
     "alternativeBadge": "Alternative {{index}}",
     "reasons": {
-      "AMOUNT_EXACT": "Exact amount: {{value}}",
-      "INVOICE_NO_IN_REFERENCE": "Invoice #: {{value}}",
-      "IBAN_SEEN_BEFORE": "Known IBAN: •••• {{value}}",
-      "NAME_SIMILAR": "Similar name: {{value}}"
+      "AMOUNT_EXACT": "Amount {{value}}",
+      "INVOICE_NO_IN_REFERENCE": "Invoice {{value}}",
+      "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
+      "NAME_SIMILAR": "Name {{value}}"
     },
     "actions": {
       "confirm": "Confirm",
