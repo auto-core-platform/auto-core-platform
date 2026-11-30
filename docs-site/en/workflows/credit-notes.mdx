@@ -3,7 +3,7 @@ title: "Credit notes"
 description: "Issue credit notes (Gutschriften) against finalized invoices and download the PDF."
 ---
 
-Use **Credit Notes** in the sidebar when you need to reduce or reverse part of a finalized tax invoice without editing the original document. Credit notes get their own number series and appear in [Export Readiness](/en/settings/finance#export-readiness) before accounting export.
+Use **Credit Notes** in the sidebar when you need to reduce or reverse part of a finalized tax invoice without editing the original document. Credit notes get their own number series. The number and document date follow the site calendar (Vienna), including midnight at the turn of the year. They appear in [Export Readiness](/en/settings/finance#export-readiness) before accounting export.
 
 **OWNER**, **ADMIN**, and **SALES** see **Credit Notes** in the sidebar. **SALES** can read lists and details and download an already generated PDF; only **OWNER** and **ADMIN** can create, edit, and finalize credit notes.
 
@@ -41,6 +41,6 @@ Cancelled invoices cannot be exported. A credit note that blocks export readines
     Same as [Invoices](/en/workflows/invoices): language from customer data or tenant default; German PDFs use Austrian number formatting.
   </Accordion>
   <Accordion title="Fiscal settlement on the invoice">
-    If at least one **finalized** credit note exists for an issued workshop invoice, ACP blocks fiscal **settlement** on the invoice detail page. Message: *This invoice has finalized credit notes and cannot be settled.* Resolve the case with accounting before recording payment on the receipt.
+    A finalized partial credit note lowers the open amount. **Settlement** on the invoice collects **Outstanding**, not the original gross. After a full credit note, when nothing remains, the card shows **Nothing outstanding** and does not offer **Record settlement**. See [Invoices](/en/workflows/invoices).
   </Accordion>
 </AccordionGroup>

@@ -6,6 +6,7 @@ import {
 } from './utils/mock-factories';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_STATUS, DE_CONSENT_PURPOSE } from './helpers/de-enums';
+import enCustomers from '../../../locales/en/customers.json' with { type: 'json' };
 import { PHONE_WIDTHS } from './utils/phone-layout';
 
 /**
@@ -573,7 +574,7 @@ test.describe('Customer activity timeline (AUT-1039)', () => {
 });
 
 test.describe('Customer Notes (AUT-1040)', () => {
-  test('Scenario 1, 2 & 3: shows Art 9 hint, pinned notes on top, and Notiz in Verlauf (desktop + 375px)', async ({ page }, testInfo) => {
+  test('Scenario 1, 2 & 3: no permanent Art 9 paragraph, pinned notes on top, and Notiz in Verlauf (desktop + 375px)', async ({ page }, testInfo) => {
     const notes = [
       {
         id: 'note-1',
@@ -644,7 +645,8 @@ test.describe('Customer Notes (AUT-1040)', () => {
     const notizChip = page.getByRole('button', { name: 'Notiz', exact: true });
 
     await expect(notesCard).toBeVisible();
-    await expect(legalHint).toContainText('Art. 9 DSGVO');
+    await expect(legalHint).toHaveCount(0);
+    await expect(notesCard.getByText(DE_CUSTOMERS.notes.legalHint)).toHaveCount(0);
     const items = notesList.locator('li');
     await expect(items.first()).toHaveAttribute('data-pinned', 'true');
     await expect(items.nth(1)).toHaveAttribute('data-pinned', 'false');
@@ -652,12 +654,11 @@ test.describe('Customer Notes (AUT-1040)', () => {
 
     await notesCard.evaluate((el) => el.scrollIntoView({ block: 'center' }));
     await expect(notesCard).toBeInViewport();
-    await expect(legalHint).toBeInViewport();
     await expect(notesList).toBeInViewport();
     await expect(items.first()).toBeInViewport();
     await expect(items.nth(1)).toBeInViewport();
 
-    await testInfo.attach('customer-notes-pinned-and-hint-de-desktop', {
+    await testInfo.attach('customer-notes-pinned-no-paragraph-de-desktop', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     });
@@ -667,7 +668,7 @@ test.describe('Customer Notes (AUT-1040)', () => {
     expect(hasHorizontalOverflow).toBe(false);
     await notesCard.evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await expect(notesCard).toBeInViewport();
-    await expect(legalHint).toBeInViewport();
+    await expect(legalHint).toHaveCount(0);
     await expect(notesList).toBeInViewport();
     await expect(page.getByRole('button', { name: DE_CUSTOMERS.notes.addAction })).toBeInViewport();
     await expect(page.getByRole('button', { name: DE_CUSTOMERS.notes.editAction }).first()).toBeInViewport();
@@ -678,7 +679,7 @@ test.describe('Customer Notes (AUT-1040)', () => {
     });
   });
 
-  test('Scenario 3 (EN): shows Art 9 GDPR hint in English on open note field', async ({ page }, testInfo) => {
+  test('Scenario 3 (EN): no permanent Art 9 GDPR paragraph on open note field', async ({ page }, testInfo) => {
     await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'));
     await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
@@ -705,11 +706,11 @@ test.describe('Customer Notes (AUT-1040)', () => {
     const notesCard = page.getByTestId('customer-notes-card');
     const legalHint = page.getByTestId('customer-note-legal-hint');
     await expect(notesCard).toBeVisible();
-    await expect(legalHint).toContainText('Art. 9 GDPR');
+    await expect(legalHint).toHaveCount(0);
+    await expect(notesCard.getByText(enCustomers.notes.legalHint)).toHaveCount(0);
     await notesCard.evaluate((el) => el.scrollIntoView({ block: 'center' }));
-    await expect(legalHint).toBeInViewport();
 
-    await testInfo.attach('customer-notes-hint-en-desktop', {
+    await testInfo.attach('customer-notes-no-paragraph-en-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
@@ -1042,6 +1043,123 @@ test.describe('Customer consent multi-LE (AUT-1103)', () => {
     await expect(vehiclesEmpty).toBeVisible();
     await vehiclesEmpty.scrollIntoViewIfNeeded();
     await testInfo.attach('consent-error-tabs-still-switch-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});
+
+test.describe('Customer notes DSGVO hint behind an info icon (AUT-1113)', () => {
+  async function mockNotesRoutes(page: import('@playwright/test').Page) {
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' })),
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/notes`)), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+      }),
+    );
+  }
+
+  async function openNotesCard(page: import('@playwright/test').Page) {
+    await mockNotesRoutes(page);
+    await page.goto(`/customers/${CUSTOMER_ID}`);
+    const notesCard = page.getByTestId('customer-notes-card');
+    await expect(notesCard).toBeVisible();
+    await notesCard.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    return notesCard;
+  }
+
+  test('WHEN the pointer is over the info icon THEN the full DE hint is visible and no paragraph remains', async ({ page }, testInfo) => {
+    const notesCard = await openNotesCard(page);
+    const icon = page.getByTestId('customer-note-privacy-info');
+
+    await expect(notesCard.getByTestId('customer-note-legal-hint')).toHaveCount(0);
+    await expect(icon).toBeVisible();
+    // Anti-criterion: no native browser tooltip in the German UI.
+    await expect(icon).not.toHaveAttribute('title');
+    await expect(icon).toHaveAccessibleName(DE_CUSTOMERS.notes.privacyInfoAria);
+
+    await icon.hover();
+    const tooltip = page.getByRole('tooltip');
+    await expect(tooltip).toHaveText(DE_CUSTOMERS.notes.legalHint);
+    await testInfo.attach('customer-notes-dsgvo-tooltip-hover-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN the info icon is focused via Tab THEN the tooltip is visible and linked with aria-describedby', async ({ page }, testInfo) => {
+    await openNotesCard(page);
+    const icon = page.getByTestId('customer-note-privacy-info');
+    const tooltip = page.getByRole('tooltip');
+
+    await icon.focus();
+    await expect(tooltip).toHaveText(DE_CUSTOMERS.notes.legalHint);
+    await expect(icon).toHaveAttribute('aria-describedby', await tooltip.getAttribute('id'));
+    await testInfo.attach('customer-notes-dsgvo-tooltip-focus-de-desktop', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.keyboard.press('Escape');
+    await expect(tooltip).toHaveCount(0);
+  });
+
+  test.describe('375px touch', () => {
+    test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
+
+    test('WHEN the user taps the info icon THEN the tooltip is unclipped on a >=44px target and tap-outside closes it', async ({ page }, testInfo) => {
+      const notesCard = await openNotesCard(page);
+      const icon = page.getByTestId('customer-note-privacy-info');
+      const tooltip = page.getByRole('tooltip');
+
+      const iconBox = (await icon.boundingBox())!;
+      expect(iconBox.width, 'info icon touch width at 375px').toBeGreaterThanOrEqual(44);
+      expect(iconBox.height, 'info icon touch height at 375px').toBeGreaterThanOrEqual(44);
+
+      await icon.tap();
+      await expect(tooltip).toHaveText(DE_CUSTOMERS.notes.legalHint);
+
+      const tipBox = (await tooltip.boundingBox())!;
+      expect(tipBox.x, 'tooltip left edge').toBeGreaterThanOrEqual(0);
+      expect(tipBox.y, 'tooltip top edge').toBeGreaterThanOrEqual(0);
+      expect(tipBox.x + tipBox.width, 'tooltip right edge past 375px').toBeLessThanOrEqual(375);
+      expect(tipBox.y + tipBox.height, 'tooltip bottom edge').toBeLessThanOrEqual(812);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), 'horizontal overflow').toBe(false);
+      await testInfo.attach('customer-notes-dsgvo-tooltip-tap-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await notesCard.getByRole('heading', { level: 2 }).tap();
+      await expect(tooltip).toHaveCount(0);
+    });
+  });
+
+  test('WHEN locale is en THEN the icon label and tooltip are in English', async ({ page }, testInfo) => {
+    await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'));
+    const notesCard = await openNotesCard(page);
+    const icon = page.getByTestId('customer-note-privacy-info');
+
+    await expect(notesCard.getByTestId('customer-note-legal-hint')).toHaveCount(0);
+    await expect(icon).toHaveAccessibleName(enCustomers.notes.privacyInfoAria);
+
+    await icon.focus();
+    await expect(page.getByRole('tooltip')).toHaveText(enCustomers.notes.legalHint);
+    await testInfo.attach('customer-notes-dsgvo-tooltip-focus-en-desktop', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

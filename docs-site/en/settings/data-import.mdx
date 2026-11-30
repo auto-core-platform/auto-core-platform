@@ -5,7 +5,7 @@ description: "Run the CSV wizard to load legacy customers, vehicles, labor opera
 
 **Data import** is the guided CSV wizard for bootstrapping a tenant from another system. It supports dry runs, row-level validation, and an audit link per import job.
 
-Only **OWNER** and **ADMIN** members see this tab.
+Only **OWNER** and **ADMIN** members see this section.
 
 <Steps>
   <Step title="Open Data import">
@@ -31,13 +31,16 @@ Imports create new rows. They do not merge duplicates by plate or email unless t
 
 <AccordionGroup>
   <Accordion title="Who can use this">
-    OWNER and ADMIN only. Advisors cannot open the tab even with a direct URL.
+    OWNER and ADMIN only. Advisors cannot open the section even with a direct URL.
   </Accordion>
   <Accordion title="Managing import sources">
     Each import source is a normalized key (lower-case alphanumeric, hyphens, underscores; max 64 characters per segment) with a display label. Canonical migration keys keep their manifest form `source_name:source_company_code` (one colon, each segment max 64 characters). The wizard only shows configured sources — typos no longer create duplicate mappings. One source can be marked as the default; it will be preselected in the wizard.
   </Accordion>
   <Accordion title="Labor operations import">
-    The **Labor operations** type creates AW codes, descriptions, AW times, hourly rates, and optional fitments (make/model/year). Category names are matched on import. Individual operations are not maintained on the [Labor](/en/settings/labor) tab afterward — that screen stays categories and rates only.
+    The **Labor operations** type creates AW codes, descriptions, AW times, hourly rates, and optional fitments (make/model/year). Category names are matched on import. Individual operations are not maintained in [Labor](/en/settings/labor) afterward — that screen stays categories and rates only.
+  </Accordion>
+  <Accordion title="Unmapped columns">
+    For customers and vehicles, when custom fields are enabled for the tenant: on the **Mapping** step, the block **Unmapped columns → Custom field**. **Do not import** drops the column. **+ Create new custom field…** requires **Purpose (required)** and the Art. 9 confirmation. The dry run shows **Mapped custom fields**. See [Custom fields](/en/settings/custom-fields).
   </Accordion>
   <Accordion title="History and resume">
     The tab has two views: **Import** (the wizard) and **History**. History lists every import job for the tenant, newest first, with status, entity, source, file, result, user, and date. Clicking a row opens the job in the wizard and resumes it: a finished dry run lands on the dry-run report, a running or completed import lands on the result. A running import keeps refreshing itself; a failed import shows the reason and can be applied again. Right-click a row for **Open** or **Resume**, **Cancel** (only while a background dry run is still cancellable, never during the apply itself), and **Download errors CSV**.

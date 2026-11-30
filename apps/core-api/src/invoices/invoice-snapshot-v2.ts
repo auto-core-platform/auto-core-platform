@@ -351,6 +351,38 @@ export function computeStandardInvoiceBilledLineAmounts(
   return amounts;
 }
 
+function buildTaxBreakdownFromLineAmounts(
+  lines: readonly InvoiceBilledLineInput[],
+  amounts: Map<string, InvoiceBilledLineAmounts>,
+): InvoiceSnapshotV2TaxBucket[] {
+  return buildTaxBreakdown(
+    lines.flatMap((line) => {
+      const entry = amounts.get(line.id);
+      if (!entry) return [];
+      return [
+        {
+          taxRate: line.taxRate,
+          net: entry.net.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP),
+        },
+      ];
+    }),
+  );
+}
+
+/** Per-rate VAT breakdown matching `buildInvoiceSnapshotV2` for STANDARD invoices. */
+export function computeStandardInvoiceTaxBreakdown(
+  lines: readonly InvoiceBilledLineInput[],
+  globalDiscountType: DiscountType | null = null,
+  globalDiscountValue: Prisma.Decimal | null = null,
+): InvoiceSnapshotV2TaxBucket[] {
+  const amounts = computeStandardInvoiceBilledLineAmounts(
+    lines,
+    globalDiscountType,
+    globalDiscountValue,
+  );
+  return buildTaxBreakdownFromLineAmounts(lines, amounts);
+}
+
 /** Invoice-level net, tax, and gross matching `buildInvoiceSnapshotV2` for STANDARD invoices. */
 export function computeStandardInvoiceTotals(
   lines: readonly InvoiceBilledLineInput[],
@@ -362,22 +394,12 @@ export function computeStandardInvoiceTotals(
     globalDiscountType,
     globalDiscountValue,
   );
-  const netByRate = new Map<string, Prisma.Decimal>();
-  for (const line of lines) {
-    const entry = amounts.get(line.id);
-    if (!entry) continue;
-    const rateKey = moneyString(line.taxRate);
-    const lineNet = entry.net.toDecimalPlaces(2, Prisma.Decimal.ROUND_HALF_UP);
-    netByRate.set(
-      rateKey,
-      (netByRate.get(rateKey) ?? new Prisma.Decimal(0)).add(lineNet),
-    );
-  }
+  const breakdown = buildTaxBreakdownFromLineAmounts(lines, amounts);
   let totalNet = new Prisma.Decimal(0);
   let totalTax = new Prisma.Decimal(0);
-  for (const [rate, rateNet] of netByRate.entries()) {
-    totalNet = totalNet.add(rateNet);
-    totalTax = totalTax.add(halfUpTax(rateNet, toMoney(rate)));
+  for (const bucket of breakdown) {
+    totalNet = totalNet.add(toMoney(bucket.net));
+    totalTax = totalTax.add(toMoney(bucket.tax));
   }
   const roundingAmount = computeGrossPriceRounding(
     lines,

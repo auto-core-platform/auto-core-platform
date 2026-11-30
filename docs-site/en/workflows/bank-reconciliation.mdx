@@ -1,0 +1,51 @@
+---
+title: "Bank reconciliation"
+description: "Import a camt.053 statement and match incoming payments to open invoices, or ignore them."
+---
+
+**Bank reconciliation** matches incoming bank transactions to open invoices. The page is for **OWNER** and **ADMIN**.
+
+<Info>
+Sidebar **Bank reconciliation** under **Finance** appears only when bank reconciliation is enabled for your tenant. If it is missing, the feature is off for this tenant. Workshop settings have no switch for it.
+</Info>
+
+<CardGroup cols={2}>
+  <Card title="Open" icon="list">
+    Transactions that are not matched yet. Upload the statement and confirm suggestions here.
+  </Card>
+  <Card title="Matched and Ignored" icon="undo-2">
+    Confirmed payments and incoming amounts you chose to ignore. You can reopen both.
+  </Card>
+</CardGroup>
+
+<Steps>
+  <Step title="Open Bank reconciliation">
+    Sidebar → **Bank reconciliation**.
+  </Step>
+  <Step title="Upload the statement">
+    **Upload statement** and choose a camt.053 XML file. The toast reports imported transactions and skipped duplicates. The same file or the same transaction is not imported twice.
+  </Step>
+  <Step title="Review a suggestion">
+    Under **Suggestions** you see **Top match**, then **Alternative 2** and **Alternative 3**. Each row shows **Suggested** and **Open** plus the reason (**Exact amount**, **Invoice #**, **Known IBAN**, **Similar name**). If nothing fits: **No matching invoice suggestion found.**
+  </Step>
+  <Step title="Confirm or ignore">
+    **Confirm** posts the transaction to the selected invoice. Toast: **Matched invoice …** **Ignore** is for incoming payments you do not want to match (internal reason **Manually ignored**). Toast: **Transaction ignored.**
+  </Step>
+</Steps>
+
+Filters above the list: **Open**, **Matched**, **Ignored**. **Load more transactions** fetches the next page. Empty lists read **No open bank transactions**, **No matched bank transactions**, or **No ignored bank transactions**.
+
+<Warning>
+**Undo** on **Matched** or **Ignored** stays available after the short toast disappears. The dialog is **Undo allocation?** or **Restore ignored transaction?** Confirm with **Undo**. Success: **Match undone.** or **Ignore undone.** If the booking date falls in a locked fiscal period, the row stays and the toast is **Fiscal period locked.** **Ctrl+Z** or **Cmd+Z** undoes the latest match or ignore, including after you leave **Bank reconciliation** and open it again.
+</Warning>
+
+<AccordionGroup>
+  <Accordion title="Keyboard">
+    With **Single-key shortcuts** on in the profile, the footer shows **↑/↓ Select transaction**, **1–3 Pick suggestion**, **Enter Confirm**, **I Ignore**. Letters do not fire inside a text field. **Ctrl+K** lists **Bank reconciliation** once the feature is on for the tenant.
+  </Accordion>
+  <Accordion title="Amount and conflict">
+    **Confirm** cannot exceed the open invoice amount. If the transaction no longer fits, you see **The transfer or invoice changed, or the allocation exceeds the available balance. Refresh and review the amounts.** Outgoing amounts cannot be ignored; they stay under **Open**.
+  </Accordion>
+</AccordionGroup>
+
+Related: [Invoices](/en/workflows/invoices), [Finance](/en/settings/finance) (**Lock Date**).

@@ -173,16 +173,25 @@ describe('Customers cursor list (AUT-957 e2e)', () => {
       ]);
     });
 
-    it('ignores archived and unknown custom keys in a bookmarked URL', async () => {
-      const page = await list({ 'cf.deleted': 'x', 'cf.unknown': 'x' }).expect(
-        200,
-      );
-      expect(names(page)).toEqual([
-        'Segment 3',
-        'Segment 2',
-        'Segment 1',
-        'Segment 0',
+    // Regression AUT-1104: unknown/archived/malformed cf keys returned 200 with the unfiltered list.
+    it('fails closed on an unknown cf key in cursor list and capped count (422 CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED)', async () => {
+      const filter = { 'cf.nope': 'x' };
+      const page = await list(filter).expect(422);
+      const total = await count().query(filter).expect(422);
+      expect([page.body.code, total.body.code]).toEqual([
+        'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
+        'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
       ]);
+    });
+
+    it('fails closed on an archived cf key in the cursor list (422 CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED)', async () => {
+      const page = await list({ 'cf.deleted': 'x' }).expect(422);
+      expect(page.body.code).toBe('CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED');
+    });
+
+    it('fails closed on a malformed cf name in the cursor list (422 CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED)', async () => {
+      const page = await list({ 'cf.Nope!': 'x' }).expect(422);
+      expect(page.body.code).toBe('CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED');
     });
 
     it('ignores active custom filters and omits values when the flag is off', async () => {
@@ -190,7 +199,10 @@ describe('Customers cursor list (AUT-957 e2e)', () => {
         where: { id: tenant.tenantId },
         data: { custom_fields_enabled: false },
       });
-      const page = await list({ 'cf.segment[unsupported]': 'x' }).expect(200);
+      const page = await list({
+        'cf.segment[unsupported]': 'x',
+        'cf.nope': 'x',
+      }).expect(200);
       expect(
         page.body.data.map(
           (row: { first_name: string; custom_fields?: unknown }) => [
@@ -213,7 +225,7 @@ describe('Customers cursor list (AUT-957 e2e)', () => {
       expect(response.body.code).toBe('CUSTOM_FIELD_FILTER_INVALID');
     });
 
-    it('returns only own-tenant matches when another tenant uses the same custom key and value', async () => {
+    it('returns only own-tenant matches and fails closed on a key defined only in another tenant', async () => {
       const other = await createTestTenant(basePrisma, 'cust-cursor-other');
       const otherPrisma = createTenantAwarePrisma(basePrisma, other.tenantId);
       try {
@@ -221,8 +233,18 @@ describe('Customers cursor list (AUT-957 e2e)', () => {
           where: { id: other.tenantId },
           data: { custom_fields_enabled: true },
         });
-        await otherPrisma.customFieldDefinition.create({
-          data: { ...segment, tenant_id: other.tenantId },
+        await otherPrisma.customFieldDefinition.createMany({
+          data: [
+            { ...segment, tenant_id: other.tenantId },
+            {
+              tenant_id: other.tenantId,
+              entity: 'CUSTOMER',
+              key: 'other_only',
+              label: 'Other only',
+              type: 'TEXT',
+              purpose: 'Other tenant grouping',
+            },
+          ],
         });
         await otherPrisma.customer.create({
           data: {
@@ -230,16 +252,23 @@ describe('Customers cursor list (AUT-957 e2e)', () => {
             type: 'PRIVATE',
             first_name: 'Other tenant',
             last_name: 'Customer',
-            custom_fields: { segment: 'Fleet, regional' },
+            custom_fields: { segment: 'Fleet, regional', other_only: 'x' },
           },
         });
         const page = await list({ 'cf.segment': 'Fleet, regional' }).expect(
           200,
         );
-        expect(names(page)).toEqual(['Segment 2', 'Segment 0']);
+        const foreign = await list({ 'cf.other_only': 'x' }).expect(422);
+        expect([names(page), foreign.body.code]).toEqual([
+          ['Segment 2', 'Segment 0'],
+          'CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED',
+        ]);
       } finally {
         await otherPrisma.customFieldDefinition.deleteMany({
-          where: { tenant_id: other.tenantId, key: segment.key },
+          where: {
+            tenant_id: other.tenantId,
+            key: { in: [segment.key, 'other_only'] },
+          },
         });
         await cleanupTestTenantGraph(otherPrisma, other.tenantId);
       }
@@ -254,13 +283,23 @@ describe('Customers cursor list (AUT-957 e2e)', () => {
       expect(response.body.code).toBe('CUSTOM_FIELD_FILTER_REQUIRES_CURSOR');
     });
 
-    it('ignores archived and unknown custom keys in offset mode so the list loads', async () => {
+    // Regression AUT-1104: unknown/archived cf keys in offset mode returned 200 unfiltered.
+    it('fails closed on an unknown cf key in offset mode (422 CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED)', async () => {
       const response = await request(app.getHttpServer())
         .get(CUSTOMERS)
         .set('Authorization', bearer)
-        .query({ page: '1', pageSize: '25', 'cf.deleted': 'x', 'cf.unknown': 'x' })
-        .expect(200);
-      expect(response.body.data).toHaveLength(4);
+        .query({ page: '1', pageSize: '25', 'cf.nope': 'x' })
+        .expect(422);
+      expect(response.body.code).toBe('CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED');
+    });
+
+    it('fails closed on an archived cf key in offset mode (422 CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED)', async () => {
+      const response = await request(app.getHttpServer())
+        .get(CUSTOMERS)
+        .set('Authorization', bearer)
+        .query({ page: '1', pageSize: '25', 'cf.deleted': 'x' })
+        .expect(422);
+      expect(response.body.code).toBe('CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED');
     });
 
     it('ignores active custom filters in offset mode when the custom_fields flag is off', async () => {
@@ -271,7 +310,7 @@ describe('Customers cursor list (AUT-957 e2e)', () => {
       const response = await request(app.getHttpServer())
         .get(CUSTOMERS)
         .set('Authorization', bearer)
-        .query({ page: '1', pageSize: '25', 'cf.segment': 'Retail' })
+        .query({ page: '1', pageSize: '25', 'cf.segment': 'Retail', 'cf.nope': 'x' })
         .expect(200);
       expect(response.body.data).toHaveLength(4);
     });

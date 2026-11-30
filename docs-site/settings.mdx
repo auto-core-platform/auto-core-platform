@@ -3,7 +3,7 @@ title: "Einstellungen"
 description: "Die gesamte Steuerzentrale Ihrer Werkstatt hinter dem Zahnrad: Bücher, Personal, Lagerplätze und der Audit-Trail."
 ---
 
-Klicken Sie auf das **Zahnrad** in der App-Kopfzeile. Einstellungen ist eine Registerkarten-Seite für diesen Mandanten (18 Tabs). Es gibt keine separate Admin-Website. Mehrere Tabs (Rechtsträger, Standorte, Team, API-Schlüssel, Margenregeln, Datenimport und der Unter-Tab Finanzen **Buchhaltungsexport**) sehen nur **OWNER** und **ADMIN**.
+Klicken Sie auf das **Zahnrad** in der App-Kopfzeile. Sie landen auf der Übersicht **Einstellungen**, gruppiert in **Unternehmen**, **Werkstatt**, **Finanzen** und **System**. **Einstellungen durchsuchen…** filtert die Karten; **Suche zurücksetzen** leert das Feld. Es gibt keine Registerleiste und keine separate Admin-Website. **Rechtsträger**, **Standorte**, **Team**, **API-Schlüssel**, **Margenregeln**, **Datenimport**, **Eigene Felder** (nur wenn für den Mandanten aktiv) und der Unterbereich **Buchhaltungsexport** unter **Finanzen** sind nur für **OWNER** und **ADMIN**. Andere Rollen, die eine gesperrte Adresse öffnen, kommen zurück zur Übersicht. **Zurück zu Einstellungen** führt von einer Karte wieder zur Übersicht.
 
 <CardGroup cols={2}>
   <Card title="Finanzen" icon="banknote" href="/settings/finance">
@@ -64,6 +64,10 @@ Klicken Sie auf das **Zahnrad** in der App-Kopfzeile. Einstellungen ist eine Reg
 
   <Card title="Datenimport" icon="upload" href="/settings/data-import">
     CSV-Assistent für Kunden und Fahrzeuge (OWNER/ADMIN).
+  </Card>
+
+  <Card title="Eigene Felder" icon="sliders-horizontal" href="/settings/custom-fields">
+    Zusatzfelder für Kunden und Fahrzeuge, wenn der Mandant sie freigeschaltet hat (OWNER/ADMIN).
   </Card>
 
   <Card title="Team" icon="shield" href="/settings/team">

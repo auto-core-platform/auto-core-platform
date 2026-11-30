@@ -518,6 +518,7 @@
       "ignored": "Transaction ignored.",
       "ignoreFailed": "Failed to ignore transaction.",
       "undone": "Match undone.",
+      "undoneIgnore": "Ignore undone.",
       "undoFailed": "Failed to undo action."
     },
     "ignoreDefaultReason": "Manually ignored",

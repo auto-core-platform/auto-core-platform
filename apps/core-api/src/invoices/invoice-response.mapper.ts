@@ -1,12 +1,41 @@
+import {
+  DiscountType,
+  InvoiceStatus,
+  InvoiceTaxMode,
+  Prisma,
+} from '@prisma/client';
 import { resolveInvoiceMarginSchemeLegalNote } from './invoice-margin-scheme-legal-note.helpers.js';
+import {
+  computeStandardInvoiceTaxBreakdown,
+  type InvoiceSnapshotV2TaxBucket,
+} from './invoice-snapshot-v2.js';
 import { isInvoiceSnapshotV2 } from './invoice-snapshot-v2.validation.js';
+
+type DraftLineInput = {
+  id?: string;
+  quantity: Prisma.Decimal | number | string;
+  unit_price: Prisma.Decimal | number | string;
+  gross_unit_price?: Prisma.Decimal | number | string | null;
+  tax_rate: Prisma.Decimal | number | string;
+  line_discount_type?: DiscountType | null;
+  line_discount_value?: Prisma.Decimal | number | string | null;
+};
 
 type InvoiceResponseWithPrivateFields = {
   snapshot: unknown;
+  status?: InvoiceStatus;
   draft_number_seq?: unknown;
   date_day?: unknown;
-  tax_mode?: import('@prisma/client').InvoiceTaxMode | null;
-  legal_entity?: { country_iso: string } | null;
+  tax_mode?: InvoiceTaxMode | null;
+  global_discount_type?: DiscountType | null;
+  global_discount_value?: Prisma.Decimal | number | string | null;
+  items?: DraftLineInput[];
+  customer?: { payment_terms_days?: number | null } | null;
+  legal_entity?: {
+    country_iso: string;
+    payment_terms_days?: number | null;
+    payment_terms_text?: string | null;
+  } | null;
   pdf_archive_bucket?: unknown;
   pdf_archive_key?: unknown;
   pdf_archive_generation?: unknown;
@@ -27,11 +56,87 @@ type PrivateInvoiceResponseField =
   | 'pdf_storage_bucket'
   | 'pdf_storage_key';
 
+type PaymentTermsSummary = { days: number; text: string };
+
+function resolveDraftTaxBreakdown(
+  invoice: InvoiceResponseWithPrivateFields,
+): InvoiceSnapshotV2TaxBucket[] | undefined {
+  if (
+    invoice.status !== InvoiceStatus.DRAFT ||
+    invoice.tax_mode === InvoiceTaxMode.MARGIN_SCHEME ||
+    !Array.isArray(invoice.items) ||
+    invoice.items.length === 0
+  ) {
+    return undefined;
+  }
+
+  const lines = invoice.items.map((item, index) => ({
+    id: item.id ?? `line-${index}`,
+    quantity: new Prisma.Decimal(item.quantity),
+    unitPrice: new Prisma.Decimal(item.unit_price),
+    grossUnitPrice:
+      item.gross_unit_price == null
+        ? null
+        : new Prisma.Decimal(item.gross_unit_price),
+    taxRate: new Prisma.Decimal(item.tax_rate),
+    lineDiscountType: item.line_discount_type ?? null,
+    lineDiscountValue:
+      item.line_discount_value == null
+        ? null
+        : new Prisma.Decimal(item.line_discount_value),
+  }));
+  const globalValue =
+    invoice.global_discount_value == null
+      ? null
+      : new Prisma.Decimal(invoice.global_discount_value);
+
+  const computed = computeStandardInvoiceTaxBreakdown(
+    lines,
+    invoice.global_discount_type ?? null,
+    globalValue,
+  );
+  return computed.length > 0 ? computed : undefined;
+}
+
+function resolvePaymentTerms(
+  invoice: InvoiceResponseWithPrivateFields,
+  snapshot: unknown,
+): PaymentTermsSummary | undefined {
+  if (isInvoiceSnapshotV2(snapshot)) {
+    const text = snapshot.payment_terms?.text?.trim();
+    if (text) {
+      return {
+        days: snapshot.payment_terms.days,
+        text,
+      };
+    }
+    return undefined;
+  }
+
+  if (invoice.status !== InvoiceStatus.DRAFT) {
+    return undefined;
+  }
+
+  const draftText = invoice.legal_entity?.payment_terms_text?.trim();
+  if (!draftText) {
+    return undefined;
+  }
+  const days =
+    invoice.customer?.payment_terms_days ??
+    invoice.legal_entity?.payment_terms_days;
+  if (days === null || days === undefined) {
+    return undefined;
+  }
+  return { days, text: draftText };
+}
+
 export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
   invoice: T,
 ): Omit<T, PrivateInvoiceResponseField> & {
   margin_scheme_legal_note?: string | null;
   rounding_amount?: string;
+  tax_breakdown?: InvoiceSnapshotV2TaxBucket[];
+  payment_terms?: PaymentTermsSummary;
 } {
   const {
     snapshot: _snapshot,
@@ -64,14 +169,27 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
     snapshot: _snapshot,
   });
 
-  const rounding = isInvoiceSnapshotV2(_snapshot)
-    ? _snapshot.rounding_amount
-    : undefined;
+  const isV2 = isInvoiceSnapshotV2(_snapshot);
+  const rounding = isV2 ? _snapshot.rounding_amount : undefined;
+
+  const taxBreakdown =
+    response.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
+      ? undefined
+      : isV2
+        ? _snapshot.tax_breakdown.length > 0
+          ? _snapshot.tax_breakdown
+          : undefined
+        : resolveDraftTaxBreakdown(invoice);
+
+  const paymentTerms = resolvePaymentTerms(invoice, _snapshot);
+
   return {
     ...response,
     ...(marginSchemeLegalNote
       ? { margin_scheme_legal_note: marginSchemeLegalNote }
       : {}),
     ...(typeof rounding === 'string' ? { rounding_amount: rounding } : {}),
+    ...(taxBreakdown ? { tax_breakdown: taxBreakdown } : {}),
+    ...(paymentTerms ? { payment_terms: paymentTerms } : {}),
   };
 }

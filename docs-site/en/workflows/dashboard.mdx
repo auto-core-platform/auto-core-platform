@@ -11,7 +11,7 @@ That button is on Customers, Vehicles, Sales Orders, Workshop Orders, **Invoices
 
 ### Saved views (favorites)
 
-Lists with **Save as sidebar view** store filters and sort on the server (per user and tenant). Under **Favorites** in the sidebar you see **Personal** and **Team** sections; shared views show a **Team** badge.
+Lists with **Save as sidebar view** store filters, sort, hidden columns (**Columns**), and **Compact rows** on the server (per user and tenant). Under **Favorites** in the sidebar you see **Personal** and **Team** sections; shared views show a **Team** badge. **Reset** restores the default columns and the normal row height.
 
 <Steps>
   <Step title="Save a view">
@@ -42,7 +42,7 @@ Views that lived only in the browser are imported once on first load after the u
 </Steps>
 
 <Tip>
-Long lists for widgets and favorites: **Workshop orders** (default **Opened** sort), **Invoices**, **Parts**, and **Vehicle stock** (with a status filter) load more rows as you scroll — up to **2,000** rows in memory. Other sorts on workshop orders stay paged.
+Long lists for widgets and favorites: **Workshop orders** (default **Opened** sort), **Invoices**, **Parts**, **Vehicle stock** (with a status filter), **Customers**, **Vehicles**, and **Sales orders** (default sort) load more rows as you scroll — up to **2,000** rows in memory. Other sorts stay paged. **Export CSV** on those scrolling lists fetches every matching row, not only the rows already loaded (at most **2,000**).
 </Tip>
 
 ## Global search
@@ -72,7 +72,7 @@ Results are grouped by type (visible groups depend on your role):
 With no type prefix, the palette also lists:
 
 - **Navigate** — the same destinations as the grouped sidebar (filtered by your role).
-- **Settings** — deep links to settings tabs once you start typing (only tabs that are not already in the sidebar).
+- **Settings** — deep links to settings sections once you start typing (only sections that are not already in the sidebar). **Custom fields** only when the tenant has them enabled.
 - **Create** — e.g. **Create workshop order**, **Create Sales Order**, **Create Purchase Order**, **Create Purchase Bill**.
 
 On a customer or vehicle detail page, **Create workshop order** opens [Workshop intake](/en/workflows/workshop-intake) with that record prefilled.

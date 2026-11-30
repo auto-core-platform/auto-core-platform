@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { i18n } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -89,15 +89,49 @@ describe('CustomerNotesCard', () => {
     })
   })
 
-  it('shows the permanent Art 9 / derogatory-remarks hint in DE and EN', async () => {
+  it('renders no permanent DSGVO paragraph under the notes textarea (AUT-1113)', () => {
     registerGermanUiForTests()
     renderCard()
-    const hint = screen.getByTestId('customer-note-legal-hint')
-    expect(hint.textContent).toContain('Art. 9 DSGVO')
+    expect(screen.queryByTestId('customer-note-legal-hint')).not.toBeInTheDocument()
+    expect(screen.getByTestId('customer-notes-card').textContent).not.toContain('Art. 9 DSGVO')
+  })
 
+  it('keeps the Art 9 hint reachable behind the info icon in DE with aria-describedby', async () => {
+    registerGermanUiForTests()
+    renderCard()
+    const trigger = screen.getByRole('button', { name: 'Hinweis zum Datenschutz' })
+    expect(trigger).not.toHaveAttribute('title')
+
+    fireEvent.focus(trigger)
+    const tooltip = await screen.findByRole('tooltip')
+    expect(tooltip.textContent).toBe(i18n.t('customers:notes.legalHint'))
+    expect(tooltip).toHaveTextContent('Art. 9 DSGVO')
+    expect(trigger).toHaveAttribute('aria-describedby', String(tooltip.id))
+  })
+
+  it('shows the English icon label and Art 9 GDPR tooltip when locale is en', async () => {
     i18n.addResourceBundle('en', 'customers', enCustomers, true, true)
     await i18n.changeLanguage('en')
-    expect(screen.getByTestId('customer-note-legal-hint').textContent).toContain('Art. 9 GDPR')
+    renderCard()
+
+    expect(screen.queryByTestId('customer-note-legal-hint')).not.toBeInTheDocument()
+    const trigger = screen.getByRole('button', { name: 'Privacy note' })
+    fireEvent.focus(trigger)
+    const tooltip = await screen.findByRole('tooltip')
+    expect(tooltip.textContent).toBe(enCustomers.notes.legalHint)
+    expect(tooltip).toHaveTextContent('Art. 9 GDPR')
+  })
+
+  it('dismisses the privacy tooltip on Escape', async () => {
+    registerGermanUiForTests()
+    renderCard()
+    const trigger = screen.getByRole('button', { name: 'Hinweis zum Datenschutz' })
+    fireEvent.focus(trigger)
+    await screen.findByRole('tooltip')
+
+    fireEvent.keyDown(document.body, { key: 'Escape' })
+
+    await waitFor(() => expect(screen.queryByRole('tooltip')).not.toBeInTheDocument())
   })
 
   it('hides customer notes for ACCOUNTING, TECH, and DEMO roles', () => {
