@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { changeUiLanguage } from '@/lib/i18n'
 import { CustomFieldsSettingsTab } from './CustomFieldsSettingsTab'
 
 const mockFetchJsonWithAuth = vi.fn()
@@ -22,6 +23,57 @@ function renderTab() {
       <CustomFieldsSettingsTab />
     </QueryClientProvider>,
   )
+}
+
+// Keep in sync with locales/{de,en}/settings.json (customFields.dialog) and common.json (actions.save).
+const dialogCopy = {
+  de: {
+    newField: 'Eigenes Feld',
+    label: 'Bezeichnung',
+    purpose: 'Zweckbindung (Pflichtfeld)',
+    type: 'Feldtyp',
+    selectOption: 'Auswahl',
+    options: 'Auswahloptionen (eine pro Zeile)',
+    save: 'Speichern',
+  },
+  en: {
+    newField: 'Custom field',
+    label: 'Label',
+    purpose: 'Purpose (required)',
+    type: 'Field type',
+    selectOption: 'Select',
+    options: 'Select options (one per line)',
+    save: 'Save',
+  },
+} as const
+
+type DialogLanguage = keyof typeof dialogCopy
+
+function mockCreateRejects(error: unknown) {
+  mockFetchJsonWithAuth.mockImplementation(
+    async (_url: unknown, _fallback: unknown, init?: { method?: string }) => {
+      if (init?.method === 'POST') throw error
+      return []
+    },
+  )
+}
+
+function createdDefinitionPayload() {
+  const createCall = mockFetchJsonWithAuth.mock.calls.find(
+    (call) => (call[2] as { method?: string } | undefined)?.method === 'POST',
+  )
+  return JSON.parse((createCall?.[2] as { body: string }).body) as Record<string, unknown>
+}
+
+async function openCreateDialog(language: DialogLanguage = 'de') {
+  const copy = dialogCopy[language]
+  fireEvent.click(await screen.findByRole('button', { name: copy.newField }))
+  return copy
+}
+
+async function selectSelectType(copy: (typeof dialogCopy)[DialogLanguage]) {
+  fireEvent.click(screen.getByRole('combobox', { name: copy.type }))
+  fireEvent.click(await screen.findByRole('option', { name: copy.selectOption }))
 }
 
 describe('CustomFieldsSettingsTab', () => {
@@ -116,5 +168,182 @@ describe('CustomFieldsSettingsTab', () => {
         screen.getByText('Noch keine eigenen Felder angelegt.'),
       ).toBeInTheDocument()
     })
+  })
+
+  // AUT-1106: native `required` let the browser show an English tooltip in the
+  // browser locale before the app's DE/EN validation could run.
+  it.each([
+    ['Bezeichnung'],
+    ['Auswahloptionen (eine pro Zeile)'],
+    ['Zweckbindung (Pflichtfeld)'],
+  ])('AUT-1106: %s is not a native required control', async (fieldLabel) => {
+    mockFetchJsonWithAuth.mockResolvedValue([])
+    renderTab()
+    const copy = await openCreateDialog()
+    await selectSelectType(copy)
+
+    expect(screen.getByLabelText(fieldLabel)).not.toBeRequired()
+  })
+
+  it.each([
+    {
+      variant: 'empty',
+      language: 'de' as DialogLanguage,
+      options: '',
+      expected: 'Für ein Auswahlfeld muss mindestens eine Option angegeben werden.',
+    },
+    {
+      variant: 'whitespace-only',
+      language: 'de' as DialogLanguage,
+      options: '   \n\t ',
+      expected: 'Für ein Auswahlfeld muss mindestens eine Option angegeben werden.',
+    },
+    {
+      variant: 'empty',
+      language: 'en' as DialogLanguage,
+      options: '',
+      expected: 'Custom field select options required.',
+    },
+  ])(
+    'AUT-1106: $variant SELECT options ($language) show the app alert and never create the field',
+    async ({ language, options, expected }) => {
+      if (language === 'en') await changeUiLanguage('en')
+      mockCreateRejects({
+        status: 422,
+        data: {
+          statusCode: 422,
+          code: 'CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED',
+          message: 'SELECT custom fields require at least one option.',
+        },
+      })
+      renderTab()
+      const copy = await openCreateDialog(language)
+      await selectSelectType(copy)
+      fireEvent.change(screen.getByLabelText(copy.label), {
+        target: { value: 'Flottennummer' },
+      })
+      fireEvent.change(screen.getByLabelText(copy.purpose), {
+        target: { value: 'Flottenabrechnung' },
+      })
+      fireEvent.change(screen.getByLabelText(copy.options), {
+        target: { value: options },
+      })
+      fireEvent.click(screen.getByRole('button', { name: copy.save }))
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(expected)
+      expect(screen.getByRole('dialog')).toBeInTheDocument()
+      expect(createdDefinitionPayload().options).toEqual([])
+    },
+  )
+
+  it('AUT-1106: empty purpose shows the localized purpose-required alert', async () => {
+    mockCreateRejects({
+      status: 422,
+      data: {
+        statusCode: 422,
+        code: 'CUSTOM_FIELD_PURPOSE_REQUIRED',
+        message: 'A purpose is required for custom fields.',
+      },
+    })
+    renderTab()
+    const copy = await openCreateDialog()
+    fireEvent.change(screen.getByLabelText(copy.label), {
+      target: { value: 'Flottennummer' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Für ein eigenes Feld muss ein Zweck angegeben werden.',
+    )
+  })
+
+  it('AUT-1106: empty label shows the localized request-error alert', async () => {
+    mockCreateRejects({
+      status: 400,
+      data: { statusCode: 400, code: 'HTTP_400', message: 'Bad Request' },
+    })
+    renderTab()
+    const copy = await openCreateDialog()
+    fireEvent.change(screen.getByLabelText(copy.purpose), {
+      target: { value: 'Flottenabrechnung' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Die Anfrage konnte nicht verarbeitet werden.',
+    )
+  })
+
+  it('AUT-1106: creates a SELECT field with one option per line and closes the dialog', async () => {
+    mockFetchJsonWithAuth.mockImplementation(
+      async (_url: unknown, _fallback: unknown, init?: { method?: string }) => {
+        if (init?.method === 'POST') {
+          return {
+            id: 'def-new',
+            entity: 'CUSTOMER',
+            key: 'flottennummer',
+            label: 'Flottennummer',
+            type: 'SELECT',
+            options: ['Option A', 'Option B'],
+            purpose: 'Flottenabrechnung',
+            personal_data: true,
+            retention_class: 'PARENT_OBJECT',
+            archived: false,
+            sort_order: 0,
+            createdAt: '2026-11-30T00:00:00.000Z',
+            updatedAt: '2026-11-30T00:00:00.000Z',
+          }
+        }
+        return []
+      },
+    )
+    renderTab()
+    const copy = await openCreateDialog()
+    await selectSelectType(copy)
+    fireEvent.change(screen.getByLabelText(copy.label), {
+      target: { value: 'Flottennummer' },
+    })
+    fireEvent.change(screen.getByLabelText(copy.purpose), {
+      target: { value: 'Flottenabrechnung' },
+    })
+    fireEvent.change(screen.getByLabelText(copy.options), {
+      target: { value: 'Option A\nOption B' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    expect(createdDefinitionPayload()).toMatchObject({
+      entity: 'CUSTOMER',
+      label: 'Flottennummer',
+      type: 'SELECT',
+      options: ['Option A', 'Option B'],
+      purpose: 'Flottenabrechnung',
+    })
+  })
+
+  it('AUT-1096: still shows the localized duplicate-key alert on CUSTOM_FIELD_KEY_CONFLICT', async () => {
+    mockCreateRejects({
+      status: 422,
+      data: {
+        statusCode: 422,
+        code: 'CUSTOM_FIELD_KEY_CONFLICT',
+        message: 'Custom field key conflict.',
+      },
+    })
+    renderTab()
+    const copy = await openCreateDialog()
+    fireEvent.change(screen.getByLabelText(copy.label), {
+      target: { value: 'Flottennummer' },
+    })
+    fireEvent.change(screen.getByLabelText(copy.purpose), {
+      target: { value: 'Flottenabrechnung' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Ein eigenes Feld mit diesem Schlüssel existiert für diesen Bereich bereits.',
+    )
   })
 })
