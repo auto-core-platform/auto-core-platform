@@ -1,6 +1,6 @@
 ---
 name: acp-testing
-description: Use when writing, changing, reviewing, or fixing tests in ACP (Jest unit/e2e in core-api, Vitest in core-web, Playwright in core-web/e2e), when a test depends on today's date or the clock, when a test is flaky or uses sleep/waitForTimeout, or when choosing unit vs e2e. Covers deterministic time, tenant isolation, and the local pre-push checks in agents.md.
+description: Use when writing, changing, reviewing, or fixing tests in ACP (Jest unit/e2e in core-api, Vitest in core-web, Playwright in core-web/e2e), when a test depends on today's date or the clock, when a test hard-codes a calendar date, when a test is flaky or uses sleep/waitForTimeout, or when choosing unit vs e2e. Covers deterministic time, tenant isolation, and the local pre-push checks in agents.md.
 ---
 
 # ACP testing
@@ -41,6 +41,14 @@ Do this instead, in order of preference:
 
 Literal `YYYY-MM-DD` values are fine in a **closed fixture period** that never meets the live clock (accounting-export windows, frozen PDF/visual snapshots, historical first-registration dates). They are not fine as soon as another value in the same flow is "today".
 
+### The date ratchet is CI-enforced (AUT-995)
+
+`tools/check-e2e-date-literals.mjs` runs inside `npm run lint --workspace=core-api`. It counts ISO date literals per file in `apps/core-api/test/**/*.e2e-spec.ts` — bare `'2026-11-14'`, inside `'2026-11-14T00:00:00.000Z'`, and inside tagged templates. Files that already hold them are frozen in `tools/e2e-date-literals-baseline.json` (path → count); **the baseline may only shrink**.
+
+- A **new** spec with any date literal fails, and a baselined spec that gains one fails.
+- A file is exempt when it pins the clock for the whole spec (`jest.useFakeTimers({ now })`, `setSystemTime(...)`, `setLoanerNowForTests(...)`, or a `const fixture…Date|Clock = new Date(...)`), or when it is listed in `CLOSED_FIXTURE_ALLOWLIST` in `tools/e2e-date-literals-lib.mjs` — that list stays short and is a review decision.
+- After you remove literals, run `npm run e2e-dates:baseline` and commit the smaller baseline. Do not add a new baseline entry or raise a count to get green; fix the spec instead.
+
 ### Time zones and boundaries
 
 - Backend CI is UTC; the product formats dates in `Europe/Vienna` (UTC+1 in winter, UTC+2 in summer). Between 00:00 and 01:00 Vienna time the calendar day in UTC is still the previous day. Between 00:00 and 01:00 UTC it is already the next day in Vienna.
@@ -79,7 +87,7 @@ A fixed delay is allowed only when the behaviour under test *is* the interval (d
 
 - No `if (process.env.NODE_ENV === 'test')` shortcuts, no hidden test-only endpoints, no production methods that exist only so a test can call them (see `writing-good-tests.md`).
 - Do not add `eslint-disable`, `@ts-ignore`, `@ts-expect-error`, `fallow-ignore`, `it.skip`, or `test.only` to make a gate green (`.agents/skills/acp-code-health/SKILL.md`).
-- Do not grow `tools/spec-quality-baseline.json` or any other ratchet baseline. Baselines only shrink.
+- Do not grow `tools/spec-quality-baseline.json`, `tools/e2e-date-literals-baseline.json` or any other ratchet baseline. Baselines only shrink.
 
 ## Assert behaviour, not implementation
 
@@ -152,7 +160,7 @@ Before pushing a change that adds or edits tests:
 
 - [ ] The test names the break it catches; I watched it fail for the right reason when the behaviour was missing (TDD, unless the change is a pure refactor).
 - [ ] Bug fix: new/changed test fails on base.
-- [ ] No new calendar literal is compared with "now" or with a record dated "today". Dates are derived from created records, or the whole scenario uses one fixture/injected clock (reset afterwards).
+- [ ] No new calendar literal is compared with "now" or with a record dated "today". Dates are derived from created records, or the whole scenario uses one fixture/injected clock (reset afterwards). Backend e2e: `npm run e2e-dates:check` is green without a baseline change.
 - [ ] I thought about UTC vs `Europe/Vienna` and midnight / month / year / `lock_date` boundaries.
 - [ ] No new sleep / `waitForTimeout` unless the interval itself is the behaviour and is documented.
 - [ ] No new skip, suppression, or baseline growth.
