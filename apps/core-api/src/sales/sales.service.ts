@@ -133,6 +133,13 @@ export class SalesService {
         customer: true,
         items: { orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
         vehicle: true,
+        legal_entity: {
+          select: {
+            country_iso: true,
+            payment_terms_days: true,
+            payment_terms_text: true,
+          },
+        },
       },
     });
 
