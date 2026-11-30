@@ -7,6 +7,7 @@ import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { expectNoPageScroll, pageOverflow, PHONE_WIDTHS } from './utils/phone-layout';
+import { emailLayout } from './utils/email-layout';
 import {
   closeListPeekSheet,
   expectListPeekForRecord,
@@ -377,43 +378,6 @@ test.describe('Customers list row navigation (AUT-220)', () => {
       });
     });
     await new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer).navigate('/customers');
-  }
-
-  async function emailLayout(email: import('@playwright/test').Locator) {
-    return email.evaluate((node) => {
-      // Overflow hidden reports the full line and the clipped fragment on the same baseline. A wrap is a second baseline.
-      const lineTops = (range: Range) => {
-        const tops = new Set<number>();
-        for (const rect of range.getClientRects()) {
-          if (rect.width > 0 && rect.height > 0) tops.add(Math.round(rect.top));
-        }
-        return tops.size;
-      };
-      const broken: string[] = [];
-      const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
-      let current = walker.nextNode();
-      while (current) {
-        const text = current.textContent ?? '';
-        for (const match of text.matchAll(/[A-Za-z0-9]+/g)) {
-          const range = document.createRange();
-          const start = match.index ?? 0;
-          range.setStart(current, start);
-          range.setEnd(current, start + match[0].length);
-          if (lineTops(range) > 1) broken.push(match[0]);
-        }
-        current = walker.nextNode();
-      }
-      const whole = document.createRange();
-      whole.selectNodeContents(node);
-      return {
-        broken,
-        lineCount: lineTops(whole),
-        text: node.textContent,
-        title: node.getAttribute('title'),
-        scrollWidth: node.scrollWidth,
-        clientWidth: node.clientWidth,
-      };
-    });
   }
 
   test('WHEN the customer list is shown at 375px with an email such as qa@auto.core.at THEN the visible text does not split inside auto or core', async ({ page }, testInfo) => {

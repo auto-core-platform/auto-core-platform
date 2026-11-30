@@ -24,6 +24,8 @@ type InlineEditProps = {
   displayClassName?: string
   inputClassName?: string
   ariaLabel?: string
+  /** Full value for a truncated display, so a cut-off e-mail or VIN stays readable. */
+  title?: string
   /** When true, uses a tel keyboard and autocomplete for phone numbers. */
   phone?: boolean
 }
@@ -376,6 +378,7 @@ interface InlineEditDisplayProps {
   isSaving: boolean
   className?: string
   displayClassName?: string
+  title?: string
   onBeginEdit: () => void
 }
 
@@ -387,6 +390,7 @@ function InlineEditDisplay({
   isSaving,
   className,
   displayClassName,
+  title,
   onBeginEdit,
 }: InlineEditDisplayProps) {
   const hasValue = normalizedValue.trim().length > 0
@@ -408,6 +412,7 @@ function InlineEditDisplay({
           isSaving && 'opacity-50',
           displayClassName,
         )}
+        title={hasValue ? title : undefined}
       >
         {displayValue}
       </span>
@@ -446,6 +451,7 @@ export function InlineEdit({
   displayClassName,
   inputClassName,
   ariaLabel,
+  title,
   phone,
 }: InlineEditProps) {
   const session = useInlineEditSession({
@@ -479,6 +485,7 @@ export function InlineEdit({
         isSaving={session.isSaving}
         className={className}
         displayClassName={displayClassName}
+        title={title}
         onBeginEdit={session.beginEdit}
       />
     )

@@ -81,7 +81,11 @@ export function EntityPeekSheet({
         {/* pr-16: the close button sits at the top right (44 px wide, 16 px from the edge); a long title wraps before it. */}
         <SheetHeader className="space-y-1 border-b py-4 pl-4 pr-16 text-left sm:pl-6">
           <SheetTitle className="break-words">{title}</SheetTitle>
-          {description ? <SheetDescription>{description}</SheetDescription> : null}
+          {description ? (
+            <SheetDescription className="min-w-0 truncate" title={description}>
+              {description}
+            </SheetDescription>
+          ) : null}
         </SheetHeader>
 
         <ScrollArea className="min-h-0 flex-1">

@@ -31,13 +31,27 @@ import {
 } from '@/components/ui/table'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 
-function memberLabel(member: {
+type SiteMember = {
   email: string
   firstName?: string | null
   lastName?: string | null
-}) {
+}
+
+function memberLabel(member: SiteMember) {
   const fullName = [member.firstName, member.lastName].filter(Boolean).join(' ').trim()
   return fullName ? `${fullName} (${member.email})` : member.email
+}
+
+/** max-w-px holds the column at the leftover width, so the label truncates instead of breaking inside the address. */
+function SiteMemberCell({ user }: { user: SiteMember }) {
+  const label = memberLabel(user)
+  return (
+    <TableCell className="max-w-px">
+      <span className="block truncate" title={label}>
+        {label}
+      </span>
+    </TableCell>
+  )
 }
 
 export function SitesSettingsTab() {
@@ -150,7 +164,7 @@ export function SitesSettingsTab() {
               <TableBody>
                 {(memberships ?? []).map((membership) => (
                   <TableRow key={membership.id}>
-                    <TableCell>{memberLabel(membership.user)}</TableCell>
+                    <SiteMemberCell user={membership.user} />
                     <TableCell>{formatTenantMemberRole(membership.tenantMember.role)}</TableCell>
                     <TableCell className="text-right">
                       <Button
