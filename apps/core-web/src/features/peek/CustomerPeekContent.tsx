@@ -26,7 +26,7 @@ export function CustomerPeekContent({
       </div>
       <div>
         <dt className="text-muted-foreground">{t('list.columns.contact')}</dt>
-        <dd>{customer.email}</dd>
+        {/* The sheet header already carries the e-mail; repeating it here would show the address twice. */}
         <dd className="text-muted-foreground">{customer.phone}</dd>
       </div>
       <div>

@@ -114,14 +114,20 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
   
         <div className='flex items-center gap-2'>
           <Mail className='h-4 w-4 text-muted-foreground' />
-          <InlineEdit
-            value={customer.email}
-            onSave={(nextValue) => handleSaveCustomerField('email', nextValue)}
-            maxLength={CUSTOMER_FIELD_MAX_LENGTH.email}
-            placeholder={t('detail.placeholders.email')}
-            emptyText={t('detail.empty.email')}
-            ariaLabel={t('detail.aria.email')}
-          />
+          {/* w-full keeps the same flex basis the button has on its own; min-w-0 then lets it shrink below the
+              address, so the text truncates instead of breaking inside `grok-bot`. */}
+          <div className='w-full min-w-0'>
+            <InlineEdit
+              value={customer.email}
+              onSave={(nextValue) => handleSaveCustomerField('email', nextValue)}
+              maxLength={CUSTOMER_FIELD_MAX_LENGTH.email}
+              placeholder={t('detail.placeholders.email')}
+              emptyText={t('detail.empty.email')}
+              ariaLabel={t('detail.aria.email')}
+              displayClassName='truncate'
+              title={customer.email ?? undefined}
+            />
+          </div>
         </div>
         <div className='flex items-center gap-2'>
           <Phone className='h-4 w-4 text-muted-foreground' />

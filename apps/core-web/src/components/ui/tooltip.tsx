@@ -44,4 +44,16 @@ const TooltipHint = ({ hint, children }: { hint: string; children: React.ReactEl
     </Tooltip>
 )
 
-export { Tooltip, TooltipHint, TooltipProvider, TooltipTrigger, TooltipContent }
+/**
+ * Hands a value that a narrow column cuts off back in full, as page content: a native `title` is drawn by the
+ * browser outside the page, so nothing in the page — or in a screenshot of it — can show the whole value.
+ * Children is the truncating element itself.
+ */
+const TruncatedValueTooltip = ({ value, children }: { value: string; children: React.ReactElement }) => (
+    <Tooltip delayDuration={0}>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipContent className="break-words">{value}</TooltipContent>
+    </Tooltip>
+)
+
+export { Tooltip, TooltipHint, TooltipProvider, TooltipTrigger, TooltipContent, TruncatedValueTooltip }
