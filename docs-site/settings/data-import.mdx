@@ -5,7 +5,7 @@ description: "CSV-Assistent ausführen, um Bestandskunden, Fahrzeuge, Arbeitswer
 
 **Datenimport** ist der geführte CSV-Assistent, um einen Mandanten aus einem anderen System zu übernehmen. Er unterstützt Probeläufe, Validierung pro Zeile und einen Audit-Link pro Importjob.
 
-Nur Mitglieder mit der Rolle **OWNER** oder **ADMIN** sehen diesen Tab.
+Nur Mitglieder mit der Rolle **OWNER** oder **ADMIN** sehen diesen Bereich.
 
 <Steps>
   <Step title="Datenimport öffnen">
@@ -31,13 +31,16 @@ Importe legen neue Zeilen an. Sie führen keine Duplikate per Kennzeichen oder E
 
 <AccordionGroup>
   <Accordion title="Wer das nutzen darf">
-    Nur OWNER und ADMIN. Berater können den Tab auch mit direkter URL nicht öffnen.
+    Nur OWNER und ADMIN. Berater können den Bereich auch mit direkter URL nicht öffnen.
   </Accordion>
   <Accordion title="Importquellen verwalten">
     Jede Importquelle ist ein normalisierter Schlüssel (Kleinbuchstaben, Ziffern, Bindestriche, Unterstriche; max. 64 Zeichen pro Segment) mit einem Anzeigenamen. Kanonische Migrationsschlüssel behalten ihre Manifest-Form `source_name:source_company_code` (ein Doppelpunkt, jedes Segment max. 64 Zeichen). Der Assistent zeigt nur konfigurierte Quellen an — Tippfehler beim Import erzeugen keine Duplikate mehr. Eine Quelle kann als Standard gesetzt werden; sie ist dann im Assistenten vorausgewählt.
   </Accordion>
   <Accordion title="Arbeitswerte importieren">
-    Der Typ **Arbeitswerte** legt AW-Codes, Beschreibungen, AW-Zeiten, Stundensätze und optionale Verwendbarkeiten (Marke/Modell/Baujahr) an. Kategorienamen werden beim Import zugeordnet. Einzelne Vorgänge pflegen Sie danach nicht auf dem Tab [Arbeit](/settings/labor) — dort bleiben nur Kategorien und Sätze.
+    Der Typ **Arbeitswerte** legt AW-Codes, Beschreibungen, AW-Zeiten, Stundensätze und optionale Verwendbarkeiten (Marke/Modell/Baujahr) an. Kategorienamen werden beim Import zugeordnet. Einzelne Vorgänge pflegen Sie danach nicht im Bereich [Arbeit](/settings/labor) — dort bleiben nur Kategorien und Sätze.
+  </Accordion>
+  <Accordion title="Nicht zugeordnete Spalten">
+    Für Kunden und Fahrzeuge, wenn eigene Felder für den Mandanten aktiv sind: im Schritt **Zuordnung** der Block **Nicht zugeordnete Spalten → Eigenes Feld**. **Nicht importieren** lässt die Spalte weg. **+ Neues eigenes Feld erstellen…** verlangt **Zweck (Pflichtfeld)** und die Bestätigung zu Art. 9 DSGVO. Der Probelauf zeigt **Zugeordnete eigene Felder**. Siehe [Eigene Felder](/settings/custom-fields).
   </Accordion>
   <Accordion title="Verlauf und Fortsetzen">
     Der Tab hat zwei Ansichten: **Import** (der Assistent) und **Verlauf**. Die Verlaufansicht listet alle Importjobs des Mandanten, neueste zuerst, mit Status, Entität, Quelle, Datei, Ergebnis, Benutzer und Datum. Ein Klick auf eine Zeile öffnet den Job im Assistenten und setzt ihn fort: ein fertiger Probelauf landet beim Probelauf-Bericht, ein laufender oder abgeschlossener Import beim Ergebnis. Ein laufender Import aktualisiert sich von selbst weiter; ein fehlgeschlagener Import zeigt den Grund und kann erneut angewendet werden. Ein Rechtsklick auf eine Zeile bietet **Öffnen** beziehungsweise **Fortsetzen**, **Abbrechen** (nur solange ein Hintergrund-Probelauf noch abbrechbar ist, nie während des eigentlichen Imports) und **Fehler-CSV herunterladen**.

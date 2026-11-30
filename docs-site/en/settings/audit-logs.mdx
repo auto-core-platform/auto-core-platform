@@ -6,7 +6,7 @@ description: "Read who changed a business record, when they changed it, and what
 Use audit logs when a price, status, or master-data field does not match what people remember. The trail is the source of truth for *mutations*, not a debug console.
 
 <Warning>
-Only **OWNER** and **ADMIN** see the **Audit Logs** tab under **Settings**. **SALES** and **TECH** have no access to the UI or read API.
+Only **OWNER** and **ADMIN** see the **Audit Logs** card under **Settings** (group **System**). **SALES** and **TECH** have no access to the UI or read API.
 </Warning>
 
 <Info>
@@ -17,10 +17,10 @@ Audit records are **append-only**. There is no delete button. You cannot edit ye
 
 <Steps>
   <Step title="Go to Settings">
-    Click the gear in the app header. Settings is the tabbed page for finance, brands, locations, and audit.
+    Click the gear in the app header. The overview groups finance, brands, locations, and audit.
   </Step>
   <Step title="Open Audit Logs">
-    Choose the **Audit Logs** tab. The table lists recent mutations for *your tenant only*.
+    Choose the **Audit Logs** card. The table lists recent mutations for *your tenant only*.
   </Step>
   <Step title="Filter, then open a row">
     Narrow by **Update** or **Delete**. Search across entity type, id, actor email, and request id. Click the row (or the eye) to open the detail sheet.

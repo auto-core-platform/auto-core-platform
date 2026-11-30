@@ -31,6 +31,12 @@ Wer gestern eine Entwurfsposition geändert hat? **OWNER** / **ADMIN** → [Audi
   <Accordion title="Kundenauftrag zum Fakturieren aus der Suche">
     **Strg+K → Kundenauftrag zum Fakturieren finden** öffnet die Kundenauftragsliste. Auftrag öffnen und **Rechnung erstellen** für einen verknüpften Entwurf, dann im Entwurfs-Editor bearbeiten und abschließen. Freistehende Blanko-Rechnungen werden nicht unterstützt.
   </Accordion>
+  <Accordion title="Umsatzsteuer und Zahlungsbedingungen">
+    Die Rechnungsdetailseite zeigt **Zahlungsbedingungen** und den Block **Umsatzsteuer-Aufschlüsselung**. Jede Zeile lautet z. B. **20 % USt (Netto …)** — die Steuer kommt aus der Summe der Nettobeträge dieses Satzes, nicht aus gerundeten Einzelsteuern. Fehlt das Zahlungsziel am [Rechtsträger](/settings/legal-entities), bricht das Ausstellen mit **Für den Kunden oder den Betrieb ist kein Zahlungsziel hinterlegt. Bitte ergänzen Sie die Zahlungsfrist.** ab.
+  </Accordion>
+  <Accordion title="Abrechnung nach Teilgutschrift">
+    Auf einer ausgestellten Werkstattrechnung zeigt **Abrechnung** **Offen** mit dem noch offenen Betrag. Eine abgeschlossene Teilgutschrift senkt diesen Betrag; kassiert wird **Offen**, nicht die ursprüngliche Bruttosumme. Steht nichts mehr offen, lautet die Zeile **Nichts offen** und **Abrechnung erfassen** fehlt. Die Meldung dazu: **Bei dieser Rechnung ist nichts offen.** Ein reiner Gutschrift-Entwurf ändert den offenen Betrag nicht.
+  </Accordion>
   <Accordion title="PDF-Sprache und Zahlenformat">
     **PDF herunterladen** liefert Text in der Kundensprache (Bevorzugte Sprache am Kunden, sonst Mandanten-Standard). Beträge und Summen auf deutschen Rechnungs-PDFs folgen dem österreichischen Format (Tausenderpunkt, Dezimalkomma); Nettozeilen zeigen konsistente Zeilensummen.
     Bei brutto erfassten Werkstattpreisen kann durch die Umrechnung auf Nettopreise eine Rundungsdifferenz entstehen. Das PDF weist sie vor dem Bruttobetrag als **Rundung** aus. Die Umsatzsteuer wird je Steuersatz aus der Summe der Nettobeträge berechnet.

@@ -144,6 +144,7 @@
                 "group": "Finanzen",
                 "pages": [
                   "workflows/credit-notes",
+                  "workflows/bank-reconciliation",
                   "workflows/accounting-export",
                   "settings/document-branding"
                 ]
@@ -260,6 +261,7 @@
                 "group": "Integrationen",
                 "pages": [
                   "settings/data-import",
+                  "settings/custom-fields",
                   "settings/api-keys"
                 ]
               },
@@ -378,6 +380,7 @@
                 "group": "Finance",
                 "pages": [
                   "en/workflows/credit-notes",
+                  "en/workflows/bank-reconciliation",
                   "en/workflows/accounting-export",
                   "en/settings/document-branding"
                 ]
@@ -494,6 +497,7 @@
                 "group": "Integrations",
                 "pages": [
                   "en/settings/data-import",
+                  "en/settings/custom-fields",
                   "en/settings/api-keys"
                 ]
               },

@@ -5,7 +5,7 @@ description: "Set the fiscal lock date, the invoice numbering fields, and check 
 
 Use **Settings → Finance** when the books for a period must stay closed, or when you need to see how this tenant stores invoice prefix and next number.
 
-This tab is one form. Changes sit in the fields until you click **Save Changes**.
+The gear opens the overview first. Group **Finance** → **Finance**, or **Search settings…**. The section is one form. Changes sit in the fields until you click **Save Changes**. The sub-sections are **Fiscal control** and **Accounting export**.
 
 <CardGroup cols={3}>
   <Card title="Fiscal Control" icon="calendar-lock" href="#lock-date">
@@ -23,8 +23,8 @@ This tab is one form. Changes sit in the fields until you click **Save Changes**
   <Step title="Open Settings">
     Click the gear in the app header.
   </Step>
-  <Step title="Stay on Finance">
-    Finance is the first tab. If you landed on another tab, click **Finance**.
+  <Step title="Open Finance">
+    On the overview, choose the **Finance** card (group **Finance**, or search).
   </Step>
   <Step title="Edit, then Save Changes">
     The save button is bottom-right of the form. A toast reads **Settings updated** when it sticks.
@@ -61,17 +61,17 @@ When you **finalize** a tax invoice, ACP assigns `RE-` plus the current year plu
 </Tip>
 
 <AccordionGroup>
-  <Accordion title="What this tab does not show">
-    Sales order prefixes (`SO-…`) and workshop order prefixes (`WO-…`) live on the same finance record in the database. They are not fields on this tab. Fiscal year start month is also not on this screen.
+  <Accordion title="What this section does not show">
+    Sales order prefixes (`SO-…`) and workshop order prefixes (`WO-…`) live on the same finance record in the database. They are not fields on this section. Fiscal year start month is also not on this screen.
   </Accordion>
   <Accordion title="Who can save">
-    **OWNER** and **ADMIN** see **Save Changes** and can edit the lock date and invoice numbering. **SALES** and **TECH** can read the tab; fields and save are disabled for them. When you save only prefix or **Next Number**, an existing **Lock Date** stays unchanged if you do not touch the date field.
+    **OWNER** and **ADMIN** see **Save Changes** and can edit the lock date and invoice numbering. **SALES** and **TECH** can read the section; fields and save are disabled for them. When you save only prefix or **Next Number**, an existing **Lock Date** stays unchanged if you do not touch the date field.
   </Accordion>
 </AccordionGroup>
 
 ## Export Readiness
 
-Export Readiness is a page in the sidebar, not a tab on this screen. Open it before you run an accounting export. For one legal entity and one period, it shows which invoices and credit notes can go out, and which are held back with the reason for each.
+Export Readiness is a page in the sidebar, not a tab on this screen. Open it before you run an accounting export. For one legal entity and one period, it shows which invoices, credit notes, and **Stock adjustment** rows can go out, and which are held back with the reason for each.
 
 Owners and admins see the link. Other roles do not.
 
