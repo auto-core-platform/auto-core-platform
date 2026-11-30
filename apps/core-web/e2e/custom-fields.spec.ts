@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type TestInfo } from "@playwright/test";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { createMockFinanceSettings, createMockListResponse } from "./utils/mock-factories";
 
@@ -339,5 +339,181 @@ test.describe("Custom fields (AUT-1043)", () => {
       body: await page.screenshot(),
       contentType: "image/png",
     });
+  });
+});
+
+// Keep in sync with locales/{de,en}/settings.json (customFields) and common.json (actions.save).
+const SELECT_DIALOG_COPY = {
+  de: {
+    newField: "Eigenes Feld",
+    label: "Bezeichnung",
+    purpose: "Zweckbindung (Pflichtfeld)",
+    type: "Feldtyp",
+    selectOption: "Auswahl",
+    options: "Auswahloptionen (eine pro Zeile)",
+    save: "Speichern",
+    optionsRequired: "Für ein Auswahlfeld muss mindestens eine Option angegeben werden.",
+    created: "Eigenes Feld angelegt.",
+  },
+  en: {
+    newField: "Custom field",
+    label: "Label",
+    purpose: "Purpose (required)",
+    type: "Field type",
+    selectOption: "Select",
+    options: "Select options (one per line)",
+    save: "Save",
+    optionsRequired: "Custom field select options required.",
+    created: "Custom field created.",
+  },
+} as const;
+
+type SelectDialogLanguage = keyof typeof SELECT_DIALOG_COPY;
+
+/** Mirrors the server rule: a SELECT definition without options is rejected with 422. */
+async function mockCustomFieldDefinitionsForCreate(page: Page) {
+  const defs: Record<string, unknown>[] = [];
+  await page.route(AutoCorePage.apiRouteMatcher("/api/custom-fields/definitions"), async (route) => {
+    if (route.request().method() === "POST") {
+      const body = route.request().postDataJSON() as {
+        label: string;
+        purpose: string;
+        options?: string[];
+      };
+      if (!Array.isArray(body.options) || body.options.length === 0) {
+        await route.fulfill({
+          status: 422,
+          contentType: "application/json",
+          body: JSON.stringify({
+            statusCode: 422,
+            code: "CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED",
+            message: "SELECT custom fields require at least one option.",
+          }),
+        });
+        return;
+      }
+      const def = {
+        id: "def-new",
+        entity: "CUSTOMER",
+        key: "flottennummer",
+        label: body.label,
+        type: "SELECT",
+        options: body.options,
+        purpose: body.purpose,
+        personal_data: true,
+        retention_class: "PARENT_OBJECT",
+        archived: false,
+        sort_order: 0,
+        createdAt: "2026-11-30T00:00:00.000Z",
+        updatedAt: "2026-11-30T00:00:00.000Z",
+      };
+      defs.push(def);
+      await route.fulfill({ status: 201, contentType: "application/json", body: JSON.stringify(def) });
+      return;
+    }
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(defs) });
+  });
+}
+
+async function openSelectCreateDialog(page: Page, language: SelectDialogLanguage) {
+  const copy = SELECT_DIALOG_COPY[language];
+  await page.getByRole("button", { name: copy.newField, exact: true }).click();
+  await page.getByLabel(copy.label).fill("Flottennummer");
+  await page.getByLabel(copy.purpose).fill("Flottenabrechnung");
+  await page.getByRole("combobox", { name: copy.type }).click();
+  await page.getByRole("option", { name: copy.selectOption, exact: true }).click();
+  await expect(page.getByLabel(copy.options)).toBeVisible();
+}
+
+async function attachDialogThenState(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: "image/png" });
+  await page.setViewportSize({ width: 375, height: 812 });
+  const hasOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > window.innerWidth,
+  );
+  expect(hasOverflow).toBe(false);
+  await testInfo.attach(`${name}-375`, { body: await page.screenshot(), contentType: "image/png" });
+}
+
+test.describe("Custom field SELECT create validation (AUT-1106)", () => {
+  test("empty options show the app alert, not the native required tooltip (de)", async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("e2e-custom-fields-enabled", "true");
+    });
+    await mockSettingsBootstrap(page);
+    await mockCustomFieldDefinitionsForCreate(page);
+
+    await page.goto("/settings/custom-fields");
+    const copy = SELECT_DIALOG_COPY.de;
+    await openSelectCreateDialog(page, "de");
+
+    const options = page.getByLabel(copy.options);
+    await expect(options).not.toHaveAttribute("required", "");
+    await page.getByRole("button", { name: copy.save, exact: true }).click();
+
+    const alert = page.getByRole("alert");
+    await expect(alert).toHaveText(copy.optionsRequired);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await attachDialogThenState(page, testInfo, "custom-field-select-empty-options-de");
+  });
+
+  test("empty options show the app alert, not the native required tooltip (en)", async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("e2e-custom-fields-enabled", "true");
+      window.localStorage.setItem("acp:ui-language", "en");
+    });
+    await mockSettingsBootstrap(page);
+    await mockCustomFieldDefinitionsForCreate(page);
+
+    await page.goto("/settings/custom-fields");
+    const copy = SELECT_DIALOG_COPY.en;
+    await openSelectCreateDialog(page, "en");
+
+    const options = page.getByLabel(copy.options);
+    await expect(options).not.toHaveAttribute("required", "");
+    await page.getByRole("button", { name: copy.save, exact: true }).click();
+
+    const alert = page.getByRole("alert");
+    await expect(alert).toHaveText(copy.optionsRequired);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await attachDialogThenState(page, testInfo, "custom-field-select-empty-options-en");
+  });
+
+  test("whitespace-only options still show the app alert (de)", async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("e2e-custom-fields-enabled", "true");
+    });
+    await mockSettingsBootstrap(page);
+    await mockCustomFieldDefinitionsForCreate(page);
+
+    await page.goto("/settings/custom-fields");
+    const copy = SELECT_DIALOG_COPY.de;
+    await openSelectCreateDialog(page, "de");
+    await page.getByLabel(copy.options).fill("   \n\t ");
+    await page.getByRole("button", { name: copy.save, exact: true }).click();
+
+    const alert = page.getByRole("alert");
+    await expect(alert).toHaveText(copy.optionsRequired);
+    await expect(page.getByRole("dialog")).toBeVisible();
+    await attachDialogThenState(page, testInfo, "custom-field-select-whitespace-options-de");
+  });
+
+  test("a SELECT field with real options is created (de)", async ({ page }, testInfo) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem("e2e-custom-fields-enabled", "true");
+    });
+    await mockSettingsBootstrap(page);
+    await mockCustomFieldDefinitionsForCreate(page);
+
+    await page.goto("/settings/custom-fields");
+    const copy = SELECT_DIALOG_COPY.de;
+    await openSelectCreateDialog(page, "de");
+    await page.getByLabel(copy.options).fill("Option A\nOption B");
+    await page.getByRole("button", { name: copy.save, exact: true }).click();
+
+    await expect(page.getByText(copy.created)).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByText("Flottennummer", { exact: true })).toBeVisible();
+    await attachDialogThenState(page, testInfo, "custom-field-select-created-de");
   });
 });
