@@ -1,4 +1,4 @@
-import { test, expect, type Locator, type Page } from '@playwright/test'
+import { test, expect, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockListResponse } from './utils/mock-factories'
 import { DE_CUSTOMERS } from './helpers/de-customers'
@@ -75,6 +75,34 @@ async function expectEmailUnbroken(shown: Locator, label: string) {
 }
 
 /**
+ * A native `title` is not page content and never shows up in a screenshot, so the full address is only proven readable
+ * when the DOM tooltip opens with it. Same tooltip the accepted customer-list cell uses, therefore attached the same
+ * way there: unconditionally, so the escape hatch is on screen even where the box happens to fit the address.
+ */
+async function expectFullValueTooltip(
+  page: Page,
+  testInfo: TestInfo,
+  shown: Locator,
+  value: string,
+  label: string,
+  shot: string,
+) {
+  await shown.hover()
+  const tip = page.getByRole('tooltip')
+  await expect(tip, `${label} has no tooltip offering the full address`).toBeVisible()
+  await expect(tip, `${label} tooltip does not carry the full address ${value}`).toContainText(value)
+  // Evidence only once the tooltip is opaque, and only while it is inside the screen the shot captures.
+  await expect(async () => {
+    expect(await tip.evaluate((node) => Number(getComputedStyle(node).opacity)), `${label} tooltip stays transparent`).toBe(1)
+  }).toPass()
+  const width = page.viewportSize()!.width
+  const box = (await tip.boundingBox())!
+  expect(box.x, `${label} tooltip runs off the left edge`).toBeGreaterThanOrEqual(-1)
+  expect(box.x + box.width, `${label} tooltip runs past the right edge`).toBeLessThanOrEqual(width + 1)
+  await testInfo.attach(shot, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+/**
  * AUT-1093 truncates on purpose, so `elementsPastTheScreen` would flag the clipped box by its scrollWidth. What must
  * hold is the document staying inside the screen and the address box itself being on it.
  */
@@ -106,6 +134,10 @@ test.describe('E-mail stays whole on customer surfaces at phone widths (AUT-1107
           body: await page.screenshot(),
           contentType: 'image/png',
         })
+        if (email === longEmail) {
+          // Only the long address is cut off in this field, so that is the one the tooltip has to hand back.
+          await expectFullValueTooltip(page, testInfo, shown, email, `detail ${width}px`, `aut-1107-customer-detail-email-tooltip-de-${width}`)
+        }
       }
     }
   })
@@ -139,6 +171,7 @@ test.describe('E-mail stays whole on customer surfaces at phone widths (AUT-1107
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+    await expectFullValueTooltip(page, testInfo, header, longEmail, 'peek header 375px', 'aut-1107-customer-peek-email-tooltip-de-375')
   })
 
   test('WHEN Settings → Standorte members is viewed at 375 and 390 THEN member e-mails do not wrap mid-token', async ({ page }, testInfo) => {
@@ -168,6 +201,10 @@ test.describe('E-mail stays whole on customer surfaces at phone widths (AUT-1107
         body: await page.screenshot(),
         contentType: 'image/png',
       })
+
+      // The label is cut off after the name, so the row has to hand the whole address back like the list cell does.
+      const longCell = page.getByRole('cell').filter({ hasText: longEmail }).first()
+      await expectFullValueTooltip(page, testInfo, longCell, longEmail, `site member ${width}px`, `aut-1107-site-members-email-tooltip-de-${width}`)
     }
   })
 })

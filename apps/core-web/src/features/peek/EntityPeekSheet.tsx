@@ -11,6 +11,7 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet'
 import { Spinner } from '@/components/ui/spinner'
+import { TruncatedValueTooltip } from '@/components/ui/tooltip'
 import {
   Empty,
   EmptyDescription,
@@ -82,9 +83,11 @@ export function EntityPeekSheet({
         <SheetHeader className="space-y-1 border-b py-4 pl-4 pr-16 text-left sm:pl-6">
           <SheetTitle className="break-words">{title}</SheetTitle>
           {description ? (
-            <SheetDescription className="min-w-0 truncate" title={description}>
-              {description}
-            </SheetDescription>
+            <TruncatedValueTooltip value={description}>
+              <SheetDescription className="min-w-0 truncate" title={description}>
+                {description}
+              </SheetDescription>
+            </TruncatedValueTooltip>
           ) : null}
         </SheetHeader>
 

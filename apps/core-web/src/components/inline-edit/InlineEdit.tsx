@@ -4,6 +4,7 @@ import { Loader2, Pencil } from 'lucide-react'
 import { mobileFieldTextClass } from '@/lib/mobile-field-text'
 import { cn } from '@/lib/utils'
 import { Input } from '@/components/ui/input'
+import { TruncatedValueTooltip } from '@/components/ui/tooltip'
 import type { ZodType } from 'zod'
 
 type InlineEditMode = 'text' | 'textarea'
@@ -382,6 +383,40 @@ interface InlineEditDisplayProps {
   onBeginEdit: () => void
 }
 
+/** The value line of a display field. A truncated value is handed back in full by the tooltip, not only by `title`. */
+function InlineEditDisplayValue({
+  value,
+  isPlaceholder,
+  mode,
+  isSaving,
+  displayClassName,
+  title,
+}: {
+  value: string
+  isPlaceholder: boolean
+  mode: InlineEditMode
+  isSaving: boolean
+  displayClassName?: string
+  title?: string
+}) {
+  const text = (
+    <span
+      className={cn(
+        'block pr-5 text-sm transition-opacity',
+        mode === 'textarea' && 'whitespace-pre-wrap',
+        isPlaceholder && 'text-muted-foreground italic',
+        isSaving && 'opacity-50',
+        displayClassName,
+      )}
+      title={title}
+    >
+      {value}
+    </span>
+  )
+
+  return title ? <TruncatedValueTooltip value={title}>{text}</TruncatedValueTooltip> : text
+}
+
 function InlineEditDisplay({
   normalizedValue,
   emptyText,
@@ -394,7 +429,6 @@ function InlineEditDisplay({
   onBeginEdit,
 }: InlineEditDisplayProps) {
   const hasValue = normalizedValue.trim().length > 0
-  const displayValue = hasValue ? normalizedValue : emptyText
 
   const displayContent = (
     <div
@@ -404,18 +438,14 @@ function InlineEditDisplay({
         className,
       )}
     >
-      <span
-        className={cn(
-          'block pr-5 text-sm transition-opacity',
-          mode === 'textarea' && 'whitespace-pre-wrap',
-          !hasValue && 'text-muted-foreground italic',
-          isSaving && 'opacity-50',
-          displayClassName,
-        )}
+      <InlineEditDisplayValue
+        value={hasValue ? normalizedValue : emptyText}
+        isPlaceholder={!hasValue}
+        mode={mode}
+        isSaving={isSaving}
+        displayClassName={displayClassName}
         title={hasValue ? title : undefined}
-      >
-        {displayValue}
-      </span>
+      />
       {!readOnly && (
         isSaving ? (
           <Loader2 className='pointer-events-none absolute right-1.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 animate-spin text-muted-foreground' />

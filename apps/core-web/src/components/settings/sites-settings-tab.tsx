@@ -30,6 +30,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
+import { TruncatedValueTooltip } from '@/components/ui/tooltip'
 
 type SiteMember = {
   email: string
@@ -47,9 +48,11 @@ function SiteMemberCell({ user }: { user: SiteMember }) {
   const label = memberLabel(user)
   return (
     <TableCell className="max-w-px">
-      <span className="block truncate" title={label}>
-        {label}
-      </span>
+      <TruncatedValueTooltip value={label}>
+        <span className="block truncate" title={label}>
+          {label}
+        </span>
+      </TruncatedValueTooltip>
     </TableCell>
   )
 }
