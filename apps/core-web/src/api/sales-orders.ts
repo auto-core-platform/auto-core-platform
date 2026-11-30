@@ -1,15 +1,24 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import type { SalesOrder } from './types'
 import { fetchWithAuth } from './client'
 import { invoiceKeys } from './sales'
 import { throwIfSalesResponseNotOk } from './sales-api-errors'
 import type { Invoice } from './types'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
+import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
 import { buildDataTableUrl } from './data-table-query'
+import type { CursorListQueryParams } from './cursor-list'
+import { readOffsetPage } from './cursor-recovery'
+import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 
 export const salesOrderKeys = {
     all: ['sales-orders'] as const,
-    list: (queryParams?: DataTableQueryParams) => [...salesOrderKeys.all, 'list', queryParams] as const,
+    lists: () => [...salesOrderKeys.all, 'list'] as const,
+    list: (queryParams?: DataTableQueryParams) => [...salesOrderKeys.lists(), queryParams] as const,
+    /** Cursor chain, separate from the offset list so a page refresh never restarts the other mode. */
+    cursorLists: () => [...salesOrderKeys.all, 'cursor'] as const,
+    cursorList: (params: CursorListQueryParams) => [...salesOrderKeys.cursorLists(), params] as const,
+    cappedCount: (filters: CursorListQueryParams) => [...salesOrderKeys.all, 'capped-count', filters] as const,
     detail: (id: string) => [...salesOrderKeys.all, 'detail', id] as const,
 }
 
@@ -25,31 +34,47 @@ type SalesOrderListResponse = {
 
 type SalesOrderMutationPayload = Record<string, unknown>
 
-export function useSalesOrders(queryParams?: DataTableQueryParams) {
+const SALES_ORDER_LIST_URL = {
+    sortFieldMap: { customer: 'customer.last_name' },
+    searchFallbackFilterFields: ['order_number'],
+    exactFilterMap: { status: 'status' },
+}
+
+export function useSalesOrders(
+    queryParams?: DataTableQueryParams,
+    /** Offset fallback under the scope gate. Cursor mode leaves this idle. */
+    options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
+) {
+    const scopeDigest = options?.scopeDigest
     return useQuery<SalesOrderListResponse>({
-        queryKey: salesOrderKeys.list(queryParams),
-        queryFn: async () => {
-            const url = buildDataTableUrl('/api/sales-orders', queryParams, {
-                sortFieldMap: { customer: 'customer.last_name' },
-                searchFallbackFilterFields: ['order_number'],
-                exactFilterMap: { status: 'status' },
-            })
-            
-            const response = await fetchWithAuth(url)
+        queryKey: scopedOffsetKey(salesOrderKeys.list(queryParams), scopeDigest),
+        enabled: options?.enabled ?? true,
+        ...(options?.fresh ? { staleTime: 0 } : {}),
+        placeholderData: keepPreviousData,
+        queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, async () => {
+            const response = await fetchWithAuth(buildDataTableUrl('/api/sales-orders', queryParams, SALES_ORDER_LIST_URL))
             if (!response.ok) throw new Error('Failed to fetch sales orders')
             return response.json()
-        },
+        })),
     })
 }
 
-export function useSalesOrder(id: string) {
-    return useQuery<SalesOrder>({
+export function salesOrderDetailQueryOptions(id: string) {
+    return {
         queryKey: salesOrderKeys.detail(id),
         queryFn: async () => {
             const response = await fetchWithAuth(`/api/sales-orders/${id}`)
             if (!response.ok) throw new Error('Failed to fetch sales order')
-            return response.json()
+            return response.json() as Promise<SalesOrder>
         },
+        staleTime: DETAIL_PREFETCH_STALE_MS,
+        gcTime: DETAIL_PREFETCH_GC_MS,
+    }
+}
+
+export function useSalesOrder(id: string) {
+    return useQuery<SalesOrder>({
+        ...salesOrderDetailQueryOptions(id),
         enabled: !!id,
     })
 }

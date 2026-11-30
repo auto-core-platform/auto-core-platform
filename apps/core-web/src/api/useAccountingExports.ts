@@ -53,7 +53,7 @@ async function parseApiError(response: Response, fallback: string): Promise<neve
   const message = Array.isArray(payload.message)
     ? payload.message.join(', ')
     : payload.message || fallback
-  throw createHttpError(message, response.status)
+  throw createHttpError(message, response.status, payload)
 }
 
 export function usePreviewAccountingExport() {

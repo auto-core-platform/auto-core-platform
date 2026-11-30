@@ -109,8 +109,38 @@ interface InvoiceDetailViewProps {
   pdf: UsePdfDownloadResult
 }
 
-function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDetailViewProps) {
+function InvoiceInfoCard({ invoice }: { invoice: Invoice }) {
   const { t } = useTranslation('sales')
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base font-semibold">{t('invoices.detail.invoiceInfo')}</CardTitle>
+      </CardHeader>
+      <CardContent className="space-y-4 text-sm">
+        <div>
+          <div className="text-muted-foreground">{t('invoices.detail.customer')}</div>
+          <div className="font-medium">{customerDisplayName(invoice.customer)}</div>
+        </div>
+        <div>
+          <div className="text-muted-foreground">{t('invoices.detail.date')}</div>
+          <div className="font-medium">{formatDate(invoice.date)}</div>
+        </div>
+        <div>
+          <div className="text-muted-foreground">{t('invoices.detail.dueDate')}</div>
+          <div className="font-medium">{formatDate(invoice.due_date)}</div>
+        </div>
+        {invoice.payment_terms?.text ? (
+          <div>
+            <div className="text-muted-foreground">{t('invoices.detail.paymentTerms')}</div>
+            <div className="font-medium">{invoice.payment_terms.text}</div>
+          </div>
+        ) : null}
+      </CardContent>
+    </Card>
+  )
+}
+
+function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDetailViewProps) {
   const showSettlement = Boolean(invoice.workshop_order_id) && SETTLEMENT_STATUSES.has(invoice.status)
 
   return (
@@ -147,25 +177,7 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
         <div className="space-y-6 lg:col-span-1">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base font-semibold">{t('invoices.detail.invoiceInfo')}</CardTitle>
-            </CardHeader>
-            <CardContent className="space-y-4 text-sm">
-              <div>
-                <div className="text-muted-foreground">{t('invoices.detail.customer')}</div>
-                <div className="font-medium">{customerDisplayName(invoice.customer)}</div>
-              </div>
-              <div>
-                <div className="text-muted-foreground">{t('invoices.detail.date')}</div>
-                <div className="font-medium">{formatDate(invoice.date)}</div>
-              </div>
-              <div>
-                <div className="text-muted-foreground">{t('invoices.detail.dueDate')}</div>
-                <div className="font-medium">{formatDate(invoice.due_date)}</div>
-              </div>
-            </CardContent>
-          </Card>
+          <InvoiceInfoCard invoice={invoice} />
         </div>
 
         <div className="lg:col-span-2">

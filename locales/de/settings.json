@@ -1000,10 +1000,16 @@
     "overlap": {
       "title": "Überlappende Exportläufe",
       "item": "{{from}} → {{to}} · {{documents}} Belege · {{createdAt}}",
-      "warning": "Der Import überlappender Dateien in DATEV kann zu doppelten Buchungen führen. Auto Core Platform weiß nicht, ob DATEV eine frühere Datei bereits importiert hat.",
+      "warning": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen. Importstatus unbekannt.",
+      "systems": {
+        "datev": "DATEV",
+        "rzl": "RZL",
+        "bmd": "BMD",
+        "unknown": "RZL, DATEV oder BMD"
+      },
       "acknowledge": "Ich verstehe das Risiko doppelter Importe und möchte trotzdem einen neuen Lauf erstellen.",
       "dialogTitle": "Überlappenden Export bestätigen",
-      "dialogDescription": "Dieser Zeitraum überlappt mit früheren Exportläufen. Der Import beider Dateien in DATEV kann zu doppelten Buchungen führen. Auto Core Platform kann nicht erkennen, ob DATEV eine frühere Datei bereits importiert hat."
+      "dialogDescription": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen. Importstatus unbekannt."
     },
     "history": {
       "title": "Exportlauf-Verlauf",
@@ -1039,7 +1045,7 @@
       "downloadFailed": "Download fehlgeschlagen",
       "selectPeriod": "Wählen Sie zuerst einen Rechtsträger und die Datumsangaben eines abgeschlossenen Zeitraums.",
       "overlapDetected": "Überlappende Exportläufe erkannt",
-      "overlapDetectedDescription": "Der Import überlappender DATEV-Dateien kann zu doppelten Buchungen führen. Bestätigen Sie dies, bevor Sie einen neuen Lauf erstellen.",
+      "overlapDetectedDescription": "Vollständiger Neu-Export inkl. Bestandsveränderung. Import beider Dateien kann Buchungen in {{system}} doppelt anlegen.",
       "previewForbidden": "Sie haben keinen Zugriff auf den Export dieses Rechtsträgers für den ausgewählten Zeitraum.",
       "previewFailed": "Vorschau fehlgeschlagen",
       "previewFirst": "Führen Sie die Vorschau aus, bevor Sie einen Export erstellen.",

@@ -1,10 +1,11 @@
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
-import { useSalesOrders } from '@/api/sales-orders'
+import { salesOrderMobileDetail, useSalesOrderListState } from '@/api/sales-order-list'
 import { Button } from '@/components/ui/button'
 import { Plus } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { formatCurrency } from '@/lib/utils'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -16,6 +17,11 @@ import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { useSalesLocaleReady } from './useSalesOrderActions'
 import { useSalesOrderListRowBehaviour } from './useSalesOrderListRowBehaviour'
+
+function SalesOrderDateCell({ order }: { order: SalesOrder }) {
+  const isMobile = useIsMobile()
+  return isMobile ? salesOrderMobileDetail(order) : formatDate(order.createdAt)
+}
 
 function customerDisplayName(customer: SalesOrder['customer']): string {
   return customer.type === 'COMPANY'
@@ -38,15 +44,14 @@ export default function SalesOrderList() {
 function SalesOrderListContent() {
   const { t } = useTranslation('sales')
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-  const { data: responseData, isLoading } = useSalesOrders(queryParams)
+  const list = useSalesOrderListState(queryParams)
   const rowBehaviour = useSalesOrderListRowBehaviour()
-
-  const data: SalesOrder[] = Array.isArray(responseData) ? responseData : responseData?.data ?? []
-  const pageCount = Array.isArray(responseData) ? 1 : responseData?.meta?.pageCount ?? 1
+  const data = list.orders
 
   const columns: ColumnDef<SalesOrder>[] = [
     {
       accessorKey: 'order_number',
+      meta: { mobile: 'title' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('orders.list.columns.orderNumber')} />
       ),
@@ -54,13 +59,15 @@ function SalesOrderListContent() {
     },
     {
       accessorKey: 'createdAt',
+      meta: { mobile: 'details' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('orders.list.columns.date')} />
       ),
-      cell: ({ row }) => formatDate(row.original.createdAt),
+      cell: ({ row }) => <SalesOrderDateCell order={row.original} />,
     },
     {
       id: 'customer',
+      meta: { mobile: 'subtitle' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('orders.list.columns.customer')} />
       ),
@@ -68,6 +75,7 @@ function SalesOrderListContent() {
     },
     {
       accessorKey: 'vehicle',
+      meta: { mobile: 'hidden' },
       header: t('orders.list.columns.vehicle'),
       enableSorting: false,
       cell: ({ row }) => (
@@ -78,6 +86,7 @@ function SalesOrderListContent() {
     },
     {
       accessorKey: 'status',
+      meta: { mobile: 'status' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('orders.list.columns.status')} />
       ),
@@ -85,6 +94,7 @@ function SalesOrderListContent() {
     },
     {
       accessorKey: 'total_amount',
+      meta: { mobile: 'trailing' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('orders.list.columns.total')} />
       ),
@@ -115,8 +125,7 @@ function SalesOrderListContent() {
         data={data}
         saveViewTitle={t('orders.list.saveViewTitle')}
         dashboardSource={DASHBOARD_WIDGET_SOURCE_SALES_ORDERS}
-        pageCount={pageCount}
-        isLoading={isLoading}
+        {...list.tableProps}
         searchColumn="order_number"
         searchPlaceholder={t('orders.list.searchPlaceholder')}
         rowBehaviour={rowBehaviour}

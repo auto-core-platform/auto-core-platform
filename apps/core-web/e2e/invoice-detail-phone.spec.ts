@@ -39,7 +39,10 @@ async function mockJson(page: Page, path: string, body: unknown) {
   )
 }
 
-async function openInvoice(page: Page, settlementExtra: { outstanding?: string } = {}) {
+async function openInvoice(
+  page: Page,
+  settlementExtra: { outstanding?: string; payment?: Record<string, unknown> | null } = {},
+) {
   await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, issuedInvoice)
   await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
     invoiceId: INVOICE_ID,
@@ -159,6 +162,61 @@ test.describe('Invoice detail settlement outstanding amount (AUT-1069)', () => {
 
     await expect(page.getByText(deFinance.settlement.nothingOutstanding)).toBeVisible()
     await expect(page.getByRole('button', { name: deFinance.actions.recordSettlement })).toHaveCount(0)
+  })
+})
+
+test.describe('Invoice settlement full EUR payment (AUT-1091)', () => {
+  test('WHEN invoice detail shows the settlement card for a full EUR payment THEN the amount is not a helper sentence under the title', async ({
+    page,
+  }, testInfo) => {
+    const payment = {
+      id: 'pay-1',
+      idempotencyKey: 'idem-1',
+      status: 'SETTLED',
+      method: 'CASH',
+      amount: '96.00',
+      currency: 'EUR',
+      externalReceiptNumber: '42',
+      externalReceiptDate: '2026-09-21',
+      fiscalReceipts: [
+        {
+          id: 'rcpt-1',
+          providerReceiptId: 'prov-1',
+          receiptType: 'NORMAL',
+          state: 'PENDING',
+          receiptNumber: null,
+          timeSignature: null,
+          cashRegisterSerialNumber: null,
+          qrCodeData: null,
+          signed: null,
+          hints: null,
+          providerRequestId: null,
+        },
+      ],
+    }
+
+    for (const viewport of [
+      { name: '1280', width: 1280, height: 800 },
+      { name: '375', width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize(viewport)
+      await openInvoice(page, { outstanding: '0.00', payment })
+
+      const card = page.locator('.rounded-xl').filter({
+        has: page.getByRole('heading', { name: deFinance.settlement.title }),
+      })
+      await expect(card).toBeVisible()
+      await expect(card.getByText('Zahlung Abgerechnet')).toBeVisible()
+      await expect(card.getByText(/96,00/)).toHaveCount(0)
+      await expect(card.getByText(deFinance.settlement.nothingOutstanding)).toHaveCount(0)
+      await expect(card.getByText(deFinance.settlement.externalKasseHint)).toBeVisible()
+      await expect(card.getByText(deFinance.settlement.openReceiptHint)).toBeVisible()
+      await card.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-1091-invoice-settlement-full-eur-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    }
   })
 })
 
@@ -379,4 +437,217 @@ test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
       contentType: 'image/png',
     })
   })
+})
+
+// Centering (not minimal scroll) keeps the subjects clear of the sticky header and the fixed phone bottom nav.
+async function scrollSubjectsIntoView(page: Page, subjects: Locator[]) {
+  const boxes = await Promise.all(subjects.map((subject) => subject.boundingBox()))
+  const top = Math.min(...boxes.map((box) => box!.y))
+  const bottom = Math.max(...boxes.map((box) => box!.y + box!.height))
+  const { height } = page.viewportSize()!
+  await page.evaluate((delta) => window.scrollBy(0, delta), top - (height - (bottom - top)) / 2)
+  for (const subject of subjects) {
+    const box = (await subject.boundingBox())!
+    expect(box.y).toBeGreaterThanOrEqual(0)
+    expect(box.y + box.height).toBeLessThanOrEqual(height)
+  }
+}
+
+test.describe('Invoice detail per-rate VAT breakdown and payment terms (AUT-1094)', () => {
+  const multiRateInvoice = {
+    ...issuedInvoice,
+    total_net: '60.18',
+    total_tax: '9.02',
+    total_gross: '69.20',
+    payment_terms: {
+      days: 14,
+      text: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.',
+    },
+    tax_breakdown: [
+      { rate: '10.00', net: '30.12', tax: '3.01', gross: '33.13' },
+      { rate: '20.00', net: '30.06', tax: '6.01', gross: '36.07' },
+    ],
+  }
+
+  // Line items recompute to 3.01 / 6.01 under the AUT-1087 rule; the frozen pre-1087 snapshot says 3.00 / 6.00.
+  const frozenPre1087Invoice = {
+    ...issuedInvoice,
+    total_net: '60.18',
+    total_tax: '9.00',
+    total_gross: '69.18',
+    items: [
+      { id: 'l1', description: 'Position 1', quantity: '1', unit_price: '10.02', tax_rate: '20.00' },
+      { id: 'l2', description: 'Position 2', quantity: '1', unit_price: '10.02', tax_rate: '20.00' },
+      { id: 'l3', description: 'Position 3', quantity: '1', unit_price: '10.02', tax_rate: '20.00' },
+      { id: 'l4', description: 'Position 4', quantity: '1', unit_price: '10.04', tax_rate: '10.00' },
+      { id: 'l5', description: 'Position 5', quantity: '1', unit_price: '10.04', tax_rate: '10.00' },
+      { id: 'l6', description: 'Position 6', quantity: '1', unit_price: '10.04', tax_rate: '10.00' },
+    ],
+    tax_breakdown: [
+      { rate: '10.00', net: '30.12', tax: '3.00', gross: '33.12' },
+      { rate: '20.00', net: '30.06', tax: '6.00', gross: '36.06' },
+    ],
+  }
+
+  for (const viewport of [
+    { width: 1280, height: 800 },
+    { width: 375, height: 812 },
+  ]) {
+    test(`WHEN an issued multi-rate invoice with payment terms opens at ${viewport.width}px in DE THEN per-rate VAT and payment terms render without overflow`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, multiRateInvoice)
+      await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+        invoiceId: INVOICE_ID,
+        invoiceStatus: 'ISSUED',
+        rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+        payment: null,
+      })
+      await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+        originalInvoiceId: INVOICE_ID,
+        coverageStatus: 'NONE',
+        creditedGross: '0.00',
+        remainingGross: '69.20',
+        creditNotes: [],
+      })
+
+      await page.goto(`/sales/invoices/${INVOICE_ID}`)
+      await expect(page.getByText(deSales.invoices.detail.paymentTerms)).toBeVisible()
+      await expect(page.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.')).toBeVisible()
+      await expect(page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle)).toBeVisible()
+      await expect(page.getByText(/10 % USt \(Netto €\s*30,12\)/)).toBeVisible()
+      await expect(page.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeVisible()
+      await expectNoPageScroll(page)
+
+      await scrollSubjectsIntoView(page, [
+        page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
+        page.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.'),
+      ])
+      await testInfo.attach(`invoice-detail-vat-terms-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`WHEN an issued multi-rate invoice with payment terms opens at ${viewport.width}px in EN THEN per-rate VAT and payment terms render in English`, async ({
+      page,
+    }, testInfo) => {
+      await page.addInitScript((storageKey) => {
+        window.localStorage.setItem(storageKey, 'en')
+      }, UI_LANGUAGE_STORAGE_KEY)
+      await page.setViewportSize(viewport)
+      await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, {
+        ...multiRateInvoice,
+        payment_terms: { days: 14, text: 'Payable within 14 days.' },
+      })
+      await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+        invoiceId: INVOICE_ID,
+        invoiceStatus: 'ISSUED',
+        rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+        payment: null,
+      })
+      await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+        originalInvoiceId: INVOICE_ID,
+        coverageStatus: 'NONE',
+        creditedGross: '0.00',
+        remainingGross: '69.20',
+        creditNotes: [],
+      })
+
+      await page.goto(`/sales/invoices/${INVOICE_ID}`)
+      await expect(page.getByText(enSales.invoices.detail.paymentTerms)).toBeVisible()
+      await expect(page.getByText('Payable within 14 days.')).toBeVisible()
+      await expect(page.getByText(enSales.invoices.detail.totals.taxBreakdownTitle)).toBeVisible()
+      await expect(page.getByText(/10% VAT \(net €\s*30,12\)/)).toBeVisible()
+      await expect(page.getByText(/20% VAT \(net €\s*30,06\)/)).toBeVisible()
+      await expectNoPageScroll(page)
+
+      await scrollSubjectsIntoView(page, [
+        page.getByText(enSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
+        page.getByText('Payable within 14 days.'),
+      ])
+      await testInfo.attach(`invoice-detail-vat-terms-en-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`WHEN a draft workshop invoice opens at ${viewport.width}px in DE THEN the per-rate VAT block is shown`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, {
+        ...multiRateInvoice,
+        status: 'DRAFT',
+        invoice_number: null,
+        draft_number: 'RE-D-1042',
+      })
+      await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+        originalInvoiceId: INVOICE_ID,
+        coverageStatus: 'NONE',
+        creditedGross: '0.00',
+        remainingGross: '69.20',
+        creditNotes: [],
+      })
+
+      await page.goto(`/sales/invoices/${INVOICE_ID}`)
+      await expect(page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle)).toBeVisible()
+      await expect(page.getByText(/€\s*3,01/)).toBeVisible()
+      await expect(page.getByText(/€\s*6,01/)).toBeVisible()
+      await expectNoPageScroll(page)
+
+      await scrollSubjectsIntoView(page, [
+        page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
+        page.getByText('Zahlbar innerhalb von 14 Tagen ohne Abzug.'),
+      ])
+      await testInfo.attach(`invoice-detail-draft-vat-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`WHEN an invoice issued before AUT-1087 opens at ${viewport.width}px in DE THEN the frozen VAT buckets are shown without recomputing from line items`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, frozenPre1087Invoice)
+      await mockJson(page, '/api/workshop/orders/wo-phone-1', {
+        id: 'wo-phone-1',
+        order_number: 'WO-2026-0001',
+        tasks: [],
+      })
+      await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+        invoiceId: INVOICE_ID,
+        invoiceStatus: 'ISSUED',
+        rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+        payment: null,
+      })
+      await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+        originalInvoiceId: INVOICE_ID,
+        coverageStatus: 'NONE',
+        creditedGross: '0.00',
+        remainingGross: '69.18',
+        creditNotes: [],
+      })
+
+      await page.goto(`/sales/invoices/${INVOICE_ID}`)
+      await expect(page.getByText(/10 % USt \(Netto €\s*30,12\)/)).toBeVisible()
+      await expect(page.getByText(/20 % USt \(Netto €\s*30,06\)/)).toBeVisible()
+      await expect(page.getByText(/€\s*3,00/)).toBeVisible()
+      await expect(page.getByText(/€\s*6,00/)).toBeVisible()
+      await expect(page.getByText(/€\s*9,00/)).toBeVisible()
+      await expect(page.getByText(/€\s*3,01/)).toHaveCount(0)
+      await expect(page.getByText(/€\s*6,01/)).toHaveCount(0)
+      await expectNoPageScroll(page)
+
+      await scrollSubjectsIntoView(page, [
+        page.getByText(deSales.invoices.detail.totals.taxBreakdownTitle).locator('..'),
+      ])
+      await testInfo.attach(`invoice-detail-frozen-vat-de-${viewport.width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
 })

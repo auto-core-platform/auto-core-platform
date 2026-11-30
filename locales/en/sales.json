@@ -68,6 +68,7 @@
       "customer": "Customer",
       "date": "Date",
       "dueDate": "Due Date",
+      "paymentTerms": "Payment terms",
       "lineItems": "Line Items",
       "columns": {
         "description": "Description",
@@ -81,6 +82,8 @@
       "noLineItems": "No line items.",
       "taskGroupsFailed": "Failed to load workshop task groups. Showing ungrouped line items.",
       "totals": {
+        "taxBreakdownTitle": "VAT breakdown",
+        "taxRateRow": "{{rate}}% VAT (net {{net}})",
         "net": "Net",
         "tax": "Tax",
         "totalSavings": "Total Savings",

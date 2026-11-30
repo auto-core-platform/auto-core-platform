@@ -5,6 +5,8 @@ description: "Sell parts over the counter: pick a customer, add lines, then revi
 
 **Sales Orders** is the counter pipeline. Top-right: **+ New order**. Click a row for a **peek** sheet.
 
+Scrolling loads further rows (at most **2,000**). Sort by customer, status or amount stays on pages. A change to an order leaves the loaded rows in place; **Refresh list** loads them again. On a phone the card shows the date and plate (otherwise make and model).
+
 **Delete** is only available in **DRAFT** status (no linked invoice) and needs the **Delete sales order** permission. Use the row context menu, **⋯** in the peek sheet, the detail page header action, or **Ctrl+K** (Windows) or **Cmd+K** (Mac) on the open order — each shows the **Delete sales order** confirmation.
 
 Status badges include **DRAFT**, **CONFIRMED**, **IN_PROGRESS**, **COMPLETED**, **INVOICED**. The header action you use every day is **Create Invoice**. It starts a linked invoice draft; it does not issue the tax invoice immediately.

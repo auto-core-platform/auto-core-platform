@@ -77,7 +77,7 @@ export function WorkshopKpiDashboardWidget() {
         )}
         <Link
           to="/workshop/reports/kpis"
-          className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
+          className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"
         >
           {t('kpi.reportLink')}
         </Link>

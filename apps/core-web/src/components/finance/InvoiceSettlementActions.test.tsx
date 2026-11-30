@@ -3,6 +3,7 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
 import { InvoiceSettlementActions } from './InvoiceSettlementActions'
 import { InvoiceSettlementPanel } from './InvoiceSettlementPanel'
+import type { SettlementPaymentSummary } from '@/api/useInvoiceSettlement'
 import deFinance from '../../../../../locales/de/finance.json'
 
 vi.mock('@/api/useInvoiceSettlement', () => ({
@@ -109,6 +110,63 @@ describe('outstanding amount after a finalized credit note (AUT-1069)', () => {
 
     const record = screen.queryByRole('button', { name: deFinance.actions.recordSettlement })
     expect(record !== null).toBe(offered)
+  })
+})
+
+const fullEurPayment: SettlementPaymentSummary = {
+  id: 'pay-1',
+  idempotencyKey: 'idem-1',
+  status: 'SETTLED',
+  method: 'CASH',
+  amount: '96.00',
+  currency: 'EUR',
+  externalReceiptNumber: '42',
+  externalReceiptDate: '2026-09-21',
+  fiscalReceipts: [],
+}
+
+describe('full EUR settlement card (AUT-1091)', () => {
+  it('WHEN the settlement card shows a full EUR payment THEN the amount is not a helper sentence under the title', () => {
+    render(
+      <InvoiceSettlementPanel outstanding={0} payment={fullEurPayment} rksvMode="REQUIRED_EXTERNAL_KASSE" />,
+    )
+
+    expect(screen.getByRole('heading', { name: deFinance.settlement.title })).toBeInTheDocument()
+    expect(screen.getByText('Zahlung Abgerechnet')).toBeInTheDocument()
+    expect(screen.queryByText(/96,00/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Volle EUR|EUR-Abrechnung/)).not.toBeInTheDocument()
+    expect(screen.queryByText(deFinance.settlement.nothingOutstanding)).not.toBeInTheDocument()
+  })
+
+  it('WHEN external Kasse and an open receipt apply THEN those hints still render', () => {
+    render(
+      <InvoiceSettlementPanel
+        outstanding={0}
+        payment={{
+          ...fullEurPayment,
+          fiscalReceipts: [
+            {
+              id: 'rcpt-1',
+              providerReceiptId: 'prov-1',
+              receiptType: 'NORMAL',
+              state: 'PENDING',
+              receiptNumber: null,
+              timeSignature: null,
+              cashRegisterSerialNumber: null,
+              qrCodeData: null,
+              signed: null,
+              hints: null,
+              providerRequestId: null,
+            },
+          ],
+        }}
+        rksvMode="REQUIRED_EXTERNAL_KASSE"
+      />,
+    )
+
+    expect(screen.getByText(deFinance.settlement.externalKasseHint)).toBeInTheDocument()
+    expect(screen.getByText(deFinance.settlement.openReceiptHint)).toBeInTheDocument()
+    expect(screen.queryByText(/96,00/)).not.toBeInTheDocument()
   })
 })
 

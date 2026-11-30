@@ -15,6 +15,7 @@ export type BankUndoEligibleEntry = {
   expectedVersion: number
   allocationId?: string
   label: string
+  status: 'MATCHED' | 'IGNORED'
   contextGeneration: number
 }
 

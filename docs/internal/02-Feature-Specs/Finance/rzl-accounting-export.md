@@ -231,7 +231,7 @@ ACP draft file choices not confirmed by a live RZL import.
 
 ## Valued Stock Corrections (Bestandsveränderung, AUT-1049)
 
-- **Candidate selection**: Valued `ADJUSTMENT` transactions (`cost_basis != null`) in the legal entity and period (`createdAt`) not already present in a completed export's `document_manifest` (`kind: 'STOCK_ADJUSTMENT'`). Unvalued adjustments are omitted.
+- **Candidate selection**: Valued `ADJUSTMENT` transactions (`cost_basis != null`) in the legal entity and period (`createdAt`), including adjustments already present in a completed export's `document_manifest`. An acknowledged overlapping run re-exports the full period (DATEV spec, “Replay, duplicates and empty periods”); ACP does not mark documents already booked. Unvalued adjustments are omitted.
 - **Amount & polarity**: Signed extended Wert (`quantity × cost_basis`) rounded to 2 decimals, emitted with `SOLL_HABEN` `S` (plus) or `H` (minus), `BUCHUNGSART` `BV`, and empty `OP_BELEGNUMMER` / `OP_MODUS`.
 - **Tax & account mapping**: `STEUERCODE` is always empty (no fixed VAT key). `GEGENKONTO` uses `serializerParams.stockAdjustmentAccount` when configured with the Steuerberater, and stays empty when unmapped without blocking the export.
 

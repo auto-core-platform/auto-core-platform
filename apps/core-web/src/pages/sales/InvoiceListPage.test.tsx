@@ -102,6 +102,41 @@ const manyInvoices = (count: number) =>
     makeInvoice({ id: `inv-${index}`, invoice_number: `RE-2026-${String(index + 1).padStart(4, '0')}` }),
   )
 
+// Dates and numbers are crossed so each sort direction is a different visible order.
+const crossedDateInvoices = [
+  makeInvoice({ id: 'inv-mar', invoice_number: 'RE-2026-0001', date: '2026-03-01T00:00:00.000Z' }),
+  makeInvoice({ id: 'inv-jan', invoice_number: 'RE-2026-0002', date: '2026-01-01T00:00:00.000Z' }),
+  makeInvoice({ id: 'inv-feb', invoice_number: 'RE-2026-0003', date: '2026-02-01T00:00:00.000Z' }),
+]
+const DATE_DESC_NUMBERS = ['RE-2026-0001', 'RE-2026-0003', 'RE-2026-0002']
+const DATE_ASC_NUMBERS = ['RE-2026-0002', 'RE-2026-0003', 'RE-2026-0001']
+const NUMBER_ASC_NUMBERS = ['RE-2026-0001', 'RE-2026-0002', 'RE-2026-0003']
+
+/** Cursor responses follow the requested sort. A missing sort is the API default: date descending. */
+function serveInvoicesInRequestedOrder(rows: Invoice[]) {
+  vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
+    const parsed = new URL(String(url), 'http://acp.test')
+    const field = parsed.searchParams.get('sortField')
+    const direction = parsed.searchParams.get('sortDirection')
+    const byNumber = field === 'invoice_number'
+    const sign = direction === 'asc' ? 1 : -1
+    const ordered = [...rows].sort((left, right) => {
+      const leftValue = byNumber ? (left.invoice_number ?? '') : left.date
+      const rightValue = byNumber ? (right.invoice_number ?? '') : right.date
+      return leftValue.localeCompare(rightValue) * sign
+    })
+    if (parsed.pathname.endsWith('/capped-count')) return jsonResponse({ count: rows.length, isCapped: false })
+    if (parsed.searchParams.get('pagination') !== 'cursor') return jsonResponse(ordered)
+    return jsonResponse({
+      data: ordered,
+      meta: { nextCursor: null, hasNextPage: false, limit: BLOCK },
+    })
+  })
+}
+
+const dateHeader = () => screen.getByRole('columnheader', { name: /Datum/ })
+const clickColumn = (name: string) => fireEvent.click(screen.getByRole('button', { name }))
+
 /** Every list request (not the count, not a detail) the page sent, as parsed URLs. */
 const listRequests = () =>
   vi
@@ -484,5 +519,60 @@ describe('InvoiceListPage', () => {
     const sentSortFields = cursorRequests().map((url) => url.searchParams.get('sortField'))
     expect(sentSortFields).not.toContain('paid_amount')
     expect(sentSortFields).not.toContain('outstanding_amount')
+  })
+
+  // AUT-1095: clearing the default date-desc sort used to fall straight back to date desc, so the click looked like a no-op.
+  it('AUT-1095: WHEN the invoice list is in its default Datum desc order and the user clicks Datum THEN the list sorts by date ascending and the header shows the asc indicator', async () => {
+    serveInvoicesInRequestedOrder(crossedDateInvoices)
+    renderPage()
+
+    await screen.findByText('RE-2026-0001')
+    expect(loadedNumbers()).toEqual(DATE_DESC_NUMBERS)
+    expect(dateHeader()).toHaveAttribute('aria-sort', 'descending')
+
+    clickColumn(deSales.invoices.list.columns.date)
+
+    await waitFor(() => expect(loadedNumbers()).toEqual(DATE_ASC_NUMBERS))
+    expect(dateHeader()).toHaveAttribute('aria-sort', 'ascending')
+    expect(Object.fromEntries(cursorRequests().at(-1)!.searchParams)).toMatchObject({
+      sortField: 'date',
+      sortDirection: 'asc',
+    })
+  })
+
+  it('AUT-1095: WHEN the user clicks Datum again THEN it returns to date descending', async () => {
+    serveInvoicesInRequestedOrder(crossedDateInvoices)
+    renderPage()
+
+    await screen.findByText('RE-2026-0001')
+    clickColumn(deSales.invoices.list.columns.date)
+    await waitFor(() => expect(loadedNumbers()).toEqual(DATE_ASC_NUMBERS))
+
+    clickColumn(deSales.invoices.list.columns.date)
+
+    await waitFor(() => expect(loadedNumbers()).toEqual(DATE_DESC_NUMBERS))
+    expect(dateHeader()).toHaveAttribute('aria-sort', 'descending')
+    expect(Object.fromEntries(cursorRequests().at(-1)!.searchParams)).toMatchObject({
+      sortField: 'date',
+      sortDirection: 'desc',
+    })
+  })
+
+  it('AUT-1095: WHEN the user sorts by number and then clicks Datum THEN the list sorts by date ascending', async () => {
+    serveInvoicesInRequestedOrder(crossedDateInvoices)
+    renderPage()
+
+    await screen.findByText('RE-2026-0001')
+    clickColumn(deSales.invoices.list.columns.invoiceNumber)
+    await waitFor(() => expect(loadedNumbers()).toEqual(NUMBER_ASC_NUMBERS))
+
+    clickColumn(deSales.invoices.list.columns.date)
+
+    await waitFor(() => expect(loadedNumbers()).toEqual(DATE_ASC_NUMBERS))
+    expect(dateHeader()).toHaveAttribute('aria-sort', 'ascending')
+    expect(Object.fromEntries(cursorRequests().at(-1)!.searchParams)).toMatchObject({
+      sortField: 'date',
+      sortDirection: 'asc',
+    })
   })
 })

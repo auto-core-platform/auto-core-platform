@@ -138,6 +138,13 @@ export class SalesService {
         vehicle: true,
         credit_notes,
         payments,
+        legal_entity: {
+          select: {
+            country_iso: true,
+            payment_terms_days: true,
+            payment_terms_text: true,
+          },
+        },
       },
     });
 

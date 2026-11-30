@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Check, EyeOff, Undo2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
+import { useAuthSession } from '@/api/auth-session'
 import {
+  useBankTransactions,
   useBankTransactionSuggestions,
   useConfirmBankTransaction,
   useIgnoreBankTransaction,
   useImportBankStatement,
-  useUnmatchedBankTransactions,
   useUndoBankTransaction,
   type BankSuggestion,
   type BankTransactionItem,
+  type BankTransactionStatus,
 } from '@/api/useBankReconciliation'
 import { getClientSessionGeneration } from '@/auth/client-session-reset'
+import type { BankUndoDialogTarget } from '@/components/finance/bank-reconciliation-parts'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import {
@@ -25,9 +29,30 @@ import {
   useBankUndoEligibleEntry,
 } from '@/features/interaction/undo-eligible-entry-store'
 import { useShortcutHandler } from '@/features/shortcuts/shortcut-dispatcher'
-import { getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage, getHttpErrorStatus } from '@/lib/error-utils'
 
 const UNDO_TOAST_DURATION_MS = 6000
+
+function parseStatusFilter(raw: string | null): BankTransactionStatus {
+  if (raw === 'MATCHED' || raw === 'IGNORED') return raw
+  return 'UNMATCHED'
+}
+
+function isBankTransactionUndoEligible(tx: BankTransactionItem | null): boolean {
+  if (!tx) return false
+  return tx.status === 'MATCHED' || (tx.status === 'IGNORED' && tx.is_credit)
+}
+
+function toUndoDialogTarget(tx: BankTransactionItem): BankUndoDialogTarget | null {
+  if (tx.status !== 'MATCHED' && tx.status !== 'IGNORED') return null
+  return {
+    transactionId: tx.id,
+    expectedVersion: tx.version,
+    status: tx.status,
+    remitterName: tx.remitter_name,
+    amount: tx.amount,
+  }
+}
 
 function shouldSkipEnterShortcut(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -83,57 +108,137 @@ function dispatchBankShortcut(
   return false
 }
 
+function clearMatchingUndoEntry(transactionId: string) {
+  if (getBankUndoEligibleEntry()?.transactionId === transactionId) {
+    clearUndoEligibleEntry()
+  }
+}
+
+function isTerminalUndoError(error: unknown): boolean {
+  const status = getHttpErrorStatus(error)
+  return status === 403 || status === 404 || status === 409
+}
+
+type UndoMeta = Omit<BankUndoDialogTarget, 'transactionId' | 'expectedVersion' | 'allocationId' | 'status'>
+
+function buildFallbackUndoTarget(
+  current: NonNullable<ReturnType<typeof getBankUndoEligibleEntry>>,
+  lastMeta: UndoMeta | null,
+): BankUndoDialogTarget {
+  return {
+    transactionId: current.transactionId,
+    expectedVersion: current.expectedVersion,
+    allocationId: current.allocationId,
+    status: current.status,
+    remitterName: lastMeta?.remitterName ?? current.label,
+    amount: lastMeta?.amount ?? '0',
+  }
+}
+
+function resolveUndoDialogTarget(
+  selectedTx: BankTransactionItem | null,
+  lastMeta: UndoMeta | null,
+): BankUndoDialogTarget | null {
+  if (isBankTransactionUndoEligible(selectedTx) && selectedTx) {
+    return toUndoDialogTarget(selectedTx)
+  }
+  const current = getBankUndoEligibleEntry()
+  return current ? buildFallbackUndoTarget(current, lastMeta) : null
+}
+
 function useBankReconciliationUndo(onRestored: (id: string) => void) {
   const { t } = useTranslation('finance')
   const undoMutation = useUndoBankTransaction()
   const undoEntry = useBankUndoEligibleEntry()
   const undoToastIdRef = useRef<string | number | null>(null)
+  const lastUndoMetaRef = useRef<UndoMeta | null>(null)
+  const [undoDialogTarget, setUndoDialogTarget] = useState<BankUndoDialogTarget | null>(null)
 
-  const handleUndo = useCallback(async () => {
-    const current = getBankUndoEligibleEntry()
-    if (!current || isUndoInFlight()) {
-      return
-    }
+  const dismissUndoToast = useCallback(() => {
     if (undoToastIdRef.current !== null) {
       toast.dismiss(undoToastIdRef.current)
       undoToastIdRef.current = null
     }
-    try {
-      const restored = await runUndoInFlight(() =>
-        undoMutation.mutateAsync({
-          transactionId: current.transactionId,
-          expectedVersion: current.expectedVersion,
-          allocationId: current.allocationId,
-        }),
-      )
-      if (!restored) return
-      clearUndoEligibleEntry()
-      onRestored(restored.id)
-      toast.success(t('bankReconciliation.toast.undone'))
-    } catch (error: unknown) {
-      const status = getHttpErrorStatus(error)
-      if (status === 403 || status === 404 || status === 409) {
-        clearUndoEligibleEntry()
+  }, [])
+
+  const executeUndo = useCallback(
+    async (target: {
+      transactionId: string
+      expectedVersion: number
+      allocationId?: string
+      status?: 'MATCHED' | 'IGNORED'
+    }) => {
+      if (isUndoInFlight()) return
+      dismissUndoToast()
+      try {
+        const restored = await runUndoInFlight(() => undoMutation.mutateAsync(target))
+        if (!restored) return
+        clearMatchingUndoEntry(target.transactionId)
+        onRestored(restored.id)
+        toast.success(
+          target.status === 'IGNORED'
+            ? t('bankReconciliation.toast.undoneIgnore')
+            : t('bankReconciliation.toast.undone'),
+        )
+      } catch (error: unknown) {
+        if (isTerminalUndoError(error)) {
+          clearMatchingUndoEntry(target.transactionId)
+        }
+        toast.error(
+          getErrorCode(error) === 'FISCAL_PERIOD_LOCKED'
+            ? getErrorMessage(error, t('bankReconciliation.toast.undoFailed'))
+            : t('bankReconciliation.toast.undoFailed'),
+        )
+      } finally {
+        setUndoDialogTarget(null)
       }
-      toast.error(getErrorMessage(error, t('bankReconciliation.toast.undoFailed')))
-    }
-  }, [onRestored, t, undoMutation])
+    },
+    [dismissUndoToast, onRestored, t, undoMutation],
+  )
+
+  const handleFastUndo = useCallback(async () => {
+    const current = getBankUndoEligibleEntry()
+    if (!current) return
+    await executeUndo({
+      transactionId: current.transactionId,
+      expectedVersion: current.expectedVersion,
+      allocationId: current.allocationId,
+      status: current.status,
+    })
+  }, [executeUndo])
 
   useEffect(() => {
     setBankUndoRunner(() => {
-      void handleUndo()
+      void handleFastUndo()
     })
     return () => setBankUndoRunner(null)
-  }, [handleUndo])
+  }, [handleFastUndo])
 
   const recordUndoAndNotify = useCallback(
-    (entry: { transactionId: string; expectedVersion: number; allocationId?: string; label: string }, message: string) => {
-      if (undoToastIdRef.current !== null) {
-        toast.dismiss(undoToastIdRef.current)
+    (
+      entry: {
+        transactionId: string
+        expectedVersion: number
+        allocationId?: string
+        label: string
+        status: 'MATCHED' | 'IGNORED'
+        remitterName: string | null
+        amount: string
+      },
+      message: string,
+    ) => {
+      dismissUndoToast()
+      lastUndoMetaRef.current = {
+        remitterName: entry.remitterName,
+        amount: entry.amount,
       }
       setBankUndoEligibleEntry({
         actionId: ENTITY_ACTION_IDS.bankTransactionUndo,
-        ...entry,
+        transactionId: entry.transactionId,
+        expectedVersion: entry.expectedVersion,
+        allocationId: entry.allocationId,
+        label: entry.label,
+        status: entry.status,
         contextGeneration: getClientSessionGeneration(),
       })
       undoToastIdRef.current = toast.success(message, {
@@ -141,19 +246,36 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
         action: {
           label: t('bankReconciliation.actions.undo'),
           onClick: () => {
-            void handleUndo()
+            void handleFastUndo()
           },
         },
       })
     },
-    [handleUndo, t],
+    [dismissUndoToast, handleFastUndo, t],
   )
 
-  const canUndo = Boolean(undoEntry) && !isUndoInFlight()
-  return { handleUndo, recordUndoAndNotify, canUndo }
+  const openUndoConfirmation = useCallback((selectedTx: BankTransactionItem | null) => {
+    if (isUndoInFlight()) return
+    const target = resolveUndoDialogTarget(selectedTx, lastUndoMetaRef.current)
+    if (target) {
+      setUndoDialogTarget(target)
+    }
+  }, [])
+
+  return {
+    undoEntry,
+    undoDialogTarget,
+    setUndoDialogTarget,
+    isUndoing: undoMutation.isPending,
+    executeUndo,
+    recordUndoAndNotify,
+    openUndoConfirmation,
+  }
 }
 
 function useBankReconciliationPalette(params: {
+  isAllowedRole: boolean
+  isUnmatchedView: boolean
   hasTx: boolean
   hasSuggestion: boolean
   canUndo: boolean
@@ -163,14 +285,28 @@ function useBankReconciliationPalette(params: {
   onUpload: () => void
 }) {
   const { t } = useTranslation('finance')
-  const { hasTx, hasSuggestion, canUndo, onConfirm, onIgnore, onUndo, onUpload } = params
+  const {
+    isAllowedRole,
+    isUnmatchedView,
+    hasTx,
+    hasSuggestion,
+    canUndo,
+    onConfirm,
+    onIgnore,
+    onUndo,
+    onUpload,
+  } = params
 
   useEffect(() => {
+    if (!isAllowedRole) {
+      publishSelectionPaletteSection(null)
+      return () => publishSelectionPaletteSection(null)
+    }
     const items = [
-      ...(hasTx && hasSuggestion
+      ...(isUnmatchedView && hasTx && hasSuggestion
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionConfirm, label: t('bankReconciliation.actions.confirm'), description: '', icon: Check, onSelect: onConfirm }]
         : []),
-      ...(hasTx
+      ...(isUnmatchedView && hasTx
         ? [{ id: ENTITY_ACTION_IDS.bankTransactionIgnore, label: t('bankReconciliation.actions.ignore'), description: '', icon: EyeOff, onSelect: onIgnore }]
         : []),
       ...(canUndo
@@ -180,7 +316,7 @@ function useBankReconciliationPalette(params: {
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, hasSuggestion, hasTx, onConfirm, onIgnore, onUndo, onUpload, t])
+  }, [canUndo, hasSuggestion, hasTx, isAllowedRole, isUnmatchedView, onConfirm, onIgnore, onUndo, onUpload, t])
 }
 
 function useBankReconciliationMutations(params: {
@@ -189,7 +325,15 @@ function useBankReconciliationMutations(params: {
   selectedSuggestion: BankSuggestion | null
   setSelectedTxId: (id: string | null) => void
   recordUndoAndNotify: (
-    entry: { transactionId: string; expectedVersion: number; allocationId?: string; label: string },
+    entry: {
+      transactionId: string
+      expectedVersion: number
+      allocationId?: string
+      label: string
+      status: 'MATCHED' | 'IGNORED'
+      remitterName: string | null
+      amount: string
+    },
     message: string,
   ) => void
 }) {
@@ -215,6 +359,9 @@ function useBankReconciliationMutations(params: {
           expectedVersion: result.version,
           allocationId: result.allocations[0]?.id,
           label: selectedSuggestion.invoiceNumber,
+          status: 'MATCHED',
+          remitterName: selectedTx.remitter_name,
+          amount: selectedTx.amount,
         },
         t('bankReconciliation.toast.confirmed', { invoiceNumber: selectedSuggestion.invoiceNumber }),
       )
@@ -238,6 +385,9 @@ function useBankReconciliationMutations(params: {
           transactionId: result.id,
           expectedVersion: result.version,
           label: selectedTx.remitter_name ?? selectedTx.bank_ref,
+          status: 'IGNORED',
+          remitterName: selectedTx.remitter_name,
+          amount: selectedTx.amount,
         },
         t('bankReconciliation.toast.ignored'),
       )
@@ -273,16 +423,104 @@ function useBankReconciliationMutations(params: {
   }
 }
 
-export function useBankReconciliationReview(onTriggerUpload: () => void) {
-  const transactionsQuery = useUnmatchedBankTransactions()
-  const transactions = useMemo(
-    () => transactionsQuery.data?.pages.flatMap((page) => page.data) ?? [],
-    [transactionsQuery.data],
+function useBankStatusFilter(onResetSelection: () => void) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const statusFilter = parseStatusFilter(searchParams.get('status'))
+
+  const setStatusFilter = useCallback(
+    (nextStatus: BankTransactionStatus) => {
+      onResetSelection()
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev)
+          if (nextStatus === 'UNMATCHED') {
+            next.delete('status')
+          } else {
+            next.set('status', nextStatus)
+          }
+          return next
+        },
+        { replace: true },
+      )
+    },
+    [onResetSelection, setSearchParams],
   )
 
-  const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
+  return { statusFilter, setStatusFilter, isUnmatchedView: statusFilter === 'UNMATCHED' }
+}
+
+function useBankRowShortcuts(params: {
+  transactions: readonly BankTransactionItem[]
+  selectedTx: BankTransactionItem | null
+  suggestionsCount: number
+  hasSuggestion: boolean
+  isUnmatchedView: boolean
+  isAllowedRole: boolean
+  setSelectedTxId: (id: string | null) => void
+  setSelectedSuggestionIndex: (index: number) => void
+  onConfirm: () => Promise<void>
+  onIgnore: () => Promise<void>
+}) {
+  const {
+    transactions,
+    selectedTx,
+    suggestionsCount,
+    hasSuggestion,
+    isUnmatchedView,
+    isAllowedRole,
+    setSelectedTxId,
+    setSelectedSuggestionIndex,
+    onConfirm,
+    onIgnore,
+  } = params
+
+  const moveSelection = useCallback(
+    (delta: -1 | 1) => {
+      if (transactions.length === 0) return
+      const currentIdx = selectedTx ? transactions.findIndex((tx) => tx.id === selectedTx.id) : -1
+      const nextIdx = Math.max(0, Math.min(transactions.length - 1, currentIdx + delta))
+      setSelectedTxId(transactions[nextIdx].id)
+    },
+    [selectedTx, setSelectedTxId, transactions],
+  )
+
+  useShortcutHandler('row', (key, event) =>
+    dispatchBankShortcut(key, event, {
+      moveSelection,
+      pickSuggestion: (index) => {
+        if (!isUnmatchedView || index >= suggestionsCount) return false
+        setSelectedSuggestionIndex(index)
+        return true
+      },
+      confirmSelected: () => {
+        if (!isUnmatchedView || !isAllowedRole || !selectedTx || !hasSuggestion) return false
+        void onConfirm()
+        return true
+      },
+      ignoreSelected: () => {
+        if (!isUnmatchedView || !isAllowedRole || !selectedTx) return false
+        void onIgnore()
+        return true
+      },
+    }),
+  )
+}
+
+function useBankTransactionData(
+  statusFilter: BankTransactionStatus,
+  isUnmatchedView: boolean,
+  selectedTxId: string | null,
+) {
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
 
+  const transactionsQuery = useBankTransactions(statusFilter)
+  const transactions = useMemo(
+    () =>
+      transactionsQuery.isPlaceholderData
+        ? []
+        : (transactionsQuery.data?.pages.flatMap((page) => page.data) ?? []),
+    [transactionsQuery.data, transactionsQuery.isPlaceholderData],
+  )
   const selectedTx = useMemo(
     () => resolveSelectedTransaction(transactions, selectedTxId),
     [transactions, selectedTxId],
@@ -293,75 +531,98 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     setSelectedSuggestionIndex(0)
   }, [activeTxId])
 
-  const suggestionsQuery = useBankTransactionSuggestions(activeTxId)
+  const suggestionsQuery = useBankTransactionSuggestions(isUnmatchedView ? activeTxId : null)
   const suggestions = useMemo(
-    () => (suggestionsQuery.data?.data ?? []).slice(0, 3),
-    [suggestionsQuery.data],
+    () => (isUnmatchedView ? (suggestionsQuery.data?.data ?? []).slice(0, 3) : []),
+    [isUnmatchedView, suggestionsQuery.data],
   )
-
   const selectedSuggestion: BankSuggestion | null =
     suggestions[selectedSuggestionIndex] ?? suggestions[0] ?? null
-
-  const { handleUndo, recordUndoAndNotify, canUndo } = useBankReconciliationUndo(setSelectedTxId)
-  const mutations = useBankReconciliationMutations({
-    transactions,
-    selectedTx,
-    selectedSuggestion,
-    setSelectedTxId,
-    recordUndoAndNotify,
-  })
-
-  const moveSelection = useCallback(
-    (delta: -1 | 1) => {
-      if (transactions.length === 0) return
-      const currentIdx = selectedTx ? transactions.findIndex((tx) => tx.id === selectedTx.id) : -1
-      const nextIdx = Math.max(0, Math.min(transactions.length - 1, currentIdx + delta))
-      setSelectedTxId(transactions[nextIdx].id)
-    },
-    [selectedTx, transactions],
-  )
-
-  useShortcutHandler('row', (key, event) =>
-    dispatchBankShortcut(key, event, {
-      moveSelection,
-      pickSuggestion: (index) => {
-        if (index >= suggestions.length) return false
-        setSelectedSuggestionIndex(index)
-        return true
-      },
-      confirmSelected: () => {
-        if (!selectedTx || !selectedSuggestion) return false
-        void mutations.handleConfirm()
-        return true
-      },
-      ignoreSelected: () => {
-        if (!selectedTx) return false
-        void mutations.handleIgnore()
-        return true
-      },
-    }),
-  )
-
-  useBankReconciliationPalette({
-    hasTx: Boolean(selectedTx),
-    hasSuggestion: Boolean(selectedSuggestion),
-    canUndo,
-    onConfirm: () => void mutations.handleConfirm(),
-    onIgnore: () => void mutations.handleIgnore(),
-    onUndo: () => void handleUndo(),
-    onUpload: onTriggerUpload,
-  })
 
   return {
     transactions,
     transactionsQuery,
     selectedTx,
-    setSelectedTxId,
     suggestions,
     suggestionsQuery,
     selectedSuggestionIndex,
     setSelectedSuggestionIndex,
     selectedSuggestion,
+  }
+}
+
+export function useBankReconciliationReview(onTriggerUpload: () => void) {
+  const [selectedTxId, setSelectedTxId] = useState<string | null>(null)
+  const resetSelection = useCallback(() => setSelectedTxId(null), [])
+  const { statusFilter, setStatusFilter, isUnmatchedView } = useBankStatusFilter(resetSelection)
+
+  const sessionQuery = useAuthSession()
+  const activeRole = sessionQuery.data?.activeRole
+  const isAllowedRole = activeRole === 'OWNER' || activeRole === 'ADMIN'
+
+  const data = useBankTransactionData(statusFilter, isUnmatchedView, selectedTxId)
+  const undo = useBankReconciliationUndo(setSelectedTxId)
+  const mutations = useBankReconciliationMutations({
+    transactions: data.transactions,
+    selectedTx: data.selectedTx,
+    selectedSuggestion: data.selectedSuggestion,
+    setSelectedTxId,
+    recordUndoAndNotify: undo.recordUndoAndNotify,
+  })
+
+  useBankRowShortcuts({
+    transactions: data.transactions,
+    selectedTx: data.selectedTx,
+    suggestionsCount: data.suggestions.length,
+    hasSuggestion: Boolean(data.selectedSuggestion),
+    isUnmatchedView,
+    isAllowedRole,
+    setSelectedTxId,
+    setSelectedSuggestionIndex: data.setSelectedSuggestionIndex,
+    onConfirm: mutations.handleConfirm,
+    onIgnore: mutations.handleIgnore,
+  })
+
+  const canUndoTransaction = isAllowedRole && isBankTransactionUndoEligible(data.selectedTx)
+  const canUndoInPalette =
+    isAllowedRole && !isUndoInFlight() && (canUndoTransaction || Boolean(undo.undoEntry))
+
+  const requestUndoConfirmation = useCallback(() => {
+    if (isAllowedRole) {
+      undo.openUndoConfirmation(data.selectedTx)
+    }
+  }, [data.selectedTx, isAllowedRole, undo])
+
+  const confirmUndoDialog = useCallback(() => {
+    const target = undo.undoDialogTarget
+    if (target) {
+      void undo.executeUndo(target)
+    }
+  }, [undo])
+
+  useBankReconciliationPalette({
+    isAllowedRole,
+    isUnmatchedView,
+    hasTx: Boolean(data.selectedTx),
+    hasSuggestion: Boolean(data.selectedSuggestion),
+    canUndo: canUndoInPalette,
+    onConfirm: () => void mutations.handleConfirm(),
+    onIgnore: () => void mutations.handleIgnore(),
+    onUndo: requestUndoConfirmation,
+    onUpload: onTriggerUpload,
+  })
+
+  return {
+    statusFilter,
+    setStatusFilter,
+    setSelectedTxId,
+    ...data,
+    canUndoTransaction,
+    requestUndoConfirmation,
+    undoDialogTarget: undo.undoDialogTarget,
+    setUndoDialogTarget: undo.setUndoDialogTarget,
+    confirmUndoDialog,
+    isUndoing: undo.isUndoing,
     ...mutations,
   }
 }

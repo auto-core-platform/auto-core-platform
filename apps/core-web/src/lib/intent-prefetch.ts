@@ -34,7 +34,7 @@ import {
  * | Invoices | `InvoiceListPage` | Eligible (wired) | `invoiceKeys.detail(id)` via `invoiceDetailQueryOptions` (`canOpenBackOfficeDetail`) |
  * | Stock vehicles | `VehicleStockList` | Eligible (wired) | `vehicleStockKeys.detail(id)` or `vehicleStockKeys.purchase(draft_purchase_id)` (`canOpenBackOfficeDetail`) |
  * | Parts (Inventory) | `InventoryList` | Eligible (wired) | `inventoryKeys.detail(id)` via `inventoryItemDetailQueryOptions` (`canOpenBackOfficeDetail`); prefetches item detail only (`useInventoryHistory` loads on ledger mount) |
- * | Sales orders | `SalesOrderList` / `useSalesOrderListRowBehaviour` | Deferred (out of scope for AUT-875) | Navigable to `/sales-orders/:id`; deferred to module migration slice |
+ * | Sales orders | `SalesOrderList` / `useSalesOrderListRowBehaviour` | Eligible (wired) | `salesOrderKeys.detail(id)` via `salesOrderDetailQueryOptions` (`canOpenBackOfficeDetail`) |
  * | Workshop estimates | `WorkshopEstimateListPage` | Deferred (out of scope for AUT-875) | Navigable to `/workshop/estimates/:id`; deferred to module migration slice |
  * | Purchase orders | `PurchaseOrderList` | Deferred (out of scope for AUT-875) | Navigable to `/purchase-orders/:id`; deferred to module migration slice |
  * | Purchase invoices | `PurchaseInvoiceListPage` | Deferred (out of scope for AUT-875) | Navigable to `/purchase-invoices/:id`; deferred to module migration slice |

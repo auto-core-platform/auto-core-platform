@@ -92,8 +92,17 @@ test('Scenario 3: passes with Screenshots: n/a – <reason> and fails without re
   )
 })
 
-test('Scenario 3b: passes with Screenshots: Playwright attachments – <names> and fails without names', () => {
-  const changedPaths = ['apps/core-web/src/pages/x/Foo.tsx']
+test('Scenario 3b: passes with Screenshots: Playwright attachments – <names> when changed spec produces them and fails without names', () => {
+  const changedPaths = ['apps/core-web/src/pages/x/Foo.tsx', 'apps/core-web/e2e/foo.spec.ts']
+  const specSource = `
+    import { test } from '@playwright/test';
+    test('WHEN Foo opens THEN it renders', async ({ page }, testInfo) => {
+      await testInfo.attach('picker-cleared-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+      await testInfo.attach('picker-cleared-en-375', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  `
+  const readHeadFile = () => specSource
+  const readBaseFile = () => null
   const cases = [
     ['Screenshots: Playwright attachments – picker-cleared-de-375, picker-cleared-en-375', true],
     ['Screenshots: playwright attachment - picker-cleared-de-375', true],
@@ -103,7 +112,7 @@ test('Scenario 3b: passes with Screenshots: Playwright attachments – <names> a
     ['<!-- Screenshots: Playwright attachments – picker-cleared-de-375 -->', false],
   ]
   for (const [prBody, ok] of cases) {
-    assert.equal(verifyUiScreenshots({ changedPaths, prBody }).ok, ok, prBody)
+    assert.equal(verifyUiScreenshots({ changedPaths, prBody, readHeadFile, readBaseFile }).ok, ok, prBody)
   }
 })
 
@@ -139,6 +148,168 @@ test('Scenario 5 & Anti-criterion: passes when only backend, docs, or .ts files 
 
   assert.equal(result.ok, true)
   assert.deepEqual(result.uiFiles, [])
+})
+
+test('AUT-1057 Scenario 1: fails and names the test when a PR adds a UI WHEN/THEN test without attach', () => {
+  const changedPaths = ['apps/core-web/e2e/foo.spec.ts']
+  const specSource = `
+    import { test, expect } from '@playwright/test';
+    test('WHEN user opens Foo THEN heading is visible', async ({ page }) => {
+      await expect(page.getByRole('heading')).toBeVisible();
+    });
+  `
+  const result = verifyUiScreenshots({
+    changedPaths,
+    prBody: 'Screenshots: Playwright attachments – foo-de-1280',
+    readHeadFile: () => specSource,
+    readBaseFile: () => null,
+  })
+
+  assert.equal(result.ok, false)
+  assert.equal(result.missingAttachTests.length, 1)
+  assert.equal(result.missingAttachTests[0].title, 'WHEN user opens Foo THEN heading is visible')
+
+  const errors = []
+  const exitCode = runUiScreenshotsCheckCli(
+    {
+      baseRef: 'main',
+      prBody: 'Screenshots: Playwright attachments – foo-de-1280',
+      repoRoot: REPO_ROOT,
+    },
+    {
+      changedPaths,
+      readHeadFile: () => specSource,
+      readBaseFile: () => null,
+      logError: (msg) => errors.push(msg),
+    },
+  )
+
+  assert.equal(exitCode, 1)
+  assert.equal(errors.length, 1)
+  assert.match(errors[0], /WHEN user opens Foo THEN heading is visible/)
+})
+
+test('AUT-1057 Scenario 2: fails when PR body names an attachment no changed test produces', () => {
+  const changedPaths = ['apps/core-web/src/pages/x/Foo.tsx', 'apps/core-web/e2e/foo.spec.ts']
+  const specSource = `
+    import { test } from '@playwright/test';
+    test('WHEN user opens Foo THEN heading is visible', async ({ page }, testInfo) => {
+      await testInfo.attach('actual-shot-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  `
+  const result = verifyUiScreenshots({
+    changedPaths,
+    prBody: 'Screenshots: Playwright attachments – actual-shot-de-1280, nonexistent-shot-375',
+    readHeadFile: () => specSource,
+    readBaseFile: () => null,
+  })
+
+  assert.equal(result.ok, false)
+  assert.deepEqual(result.unmatchedAttachments, ['nonexistent-shot-375'])
+
+  const errors = []
+  const exitCode = runUiScreenshotsCheckCli(
+    {
+      baseRef: 'main',
+      prBody: 'Screenshots: Playwright attachments – nonexistent-shot-375',
+      repoRoot: REPO_ROOT,
+    },
+    {
+      changedPaths,
+      readHeadFile: () => specSource,
+      readBaseFile: () => null,
+      logError: (msg) => errors.push(msg),
+    },
+  )
+
+  assert.equal(exitCode, 1)
+  assert.match(errors[0], /nonexistent-shot-375/)
+})
+
+test('AUT-1057 Scenario 2b: fails when PR body names Playwright attachments without any changed e2e spec', () => {
+  const result = verifyUiScreenshots({
+    changedPaths: ['apps/core-web/src/pages/x/Foo.tsx'],
+    prBody: 'Screenshots: Playwright attachments – phantom-shot-375',
+  })
+
+  assert.equal(result.ok, false)
+  assert.deepEqual(result.unmatchedAttachments, ['phantom-shot-375'])
+})
+
+test('AUT-1057 Scenario 3: passes when PR body says Screenshots: n/a – <reason> even with WHEN/THEN without attach', () => {
+  const changedPaths = ['apps/core-web/src/pages/x/Foo.tsx', 'apps/core-web/e2e/foo.spec.ts']
+  const specSource = `
+    import { test } from '@playwright/test';
+    test('WHEN user opens Foo THEN redirect happens', async ({ page }) => {
+      await page.goto('/foo');
+    });
+  `
+  const result = verifyUiScreenshots({
+    changedPaths,
+    prBody: 'Screenshots: n/a – redirect-only behaviour, no visual state',
+    readHeadFile: () => specSource,
+    readBaseFile: () => null,
+  })
+
+  assert.equal(result.ok, true)
+})
+
+test('AUT-1057 Scenario 4: passes when a template attach (${...}) or local attach helper matches the body name', () => {
+  const changedPaths = ['apps/core-web/src/pages/x/Foo.tsx', 'apps/core-web/e2e/foo.spec.ts']
+  const specSource = `
+    import { test, type Page, type TestInfo } from '@playwright/test';
+
+    async function expectDraftFits(page: Page, testInfo: TestInfo, attachmentName: string) {
+      await testInfo.attach(attachmentName, { body: await page.screenshot(), contentType: 'image/png' });
+    }
+
+    test('WHEN Foo renders at multiple widths THEN it fits', async ({ page }, testInfo) => {
+      for (const width of [375, 1280]) {
+        await testInfo.attach(\`foo-panel-\${width}\`, { body: await page.screenshot(), contentType: 'image/png' });
+      }
+      await expectDraftFits(page, testInfo, 'foo-draft-de-375');
+    });
+  `
+  const result = verifyUiScreenshots({
+    changedPaths,
+    prBody: 'Screenshots: Playwright attachments – foo-panel-375, foo-panel-1280, foo-draft-de-375',
+    readHeadFile: () => specSource,
+    readBaseFile: () => null,
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.missingAttachTests, [])
+  assert.deepEqual(result.unmatchedAttachments, [])
+})
+
+test('AUT-1057 Anti-criterion: untouched legacy WHEN/THEN tests without attach do not fail the check', () => {
+  const changedPaths = ['apps/core-web/e2e/legacy.spec.ts']
+  const baseSpec = `
+    import { test, expect } from '@playwright/test';
+    test('WHEN legacy page opens THEN old heading is visible', async ({ page }) => {
+      await expect(page.getByRole('heading')).toBeVisible();
+    });
+  `
+  const headSpec = `
+    import { test, expect } from '@playwright/test';
+    test('WHEN legacy page opens THEN old heading is visible', async ({ page }) => {
+      await expect(page.getByRole('heading')).toBeVisible();
+    });
+
+    test('WHEN new button is clicked THEN dialog is visible', async ({ page }, testInfo) => {
+      await testInfo.attach('new-dialog-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  `
+  const result = verifyUiScreenshots({
+    changedPaths,
+    prBody: 'Screenshots: Playwright attachments – new-dialog-de-1280',
+    readHeadFile: () => headSpec,
+    readBaseFile: () => baseSpec,
+  })
+
+  assert.equal(result.ok, true)
+  assert.deepEqual(result.missingAttachTests, [])
+  assert.deepEqual(result.unmatchedAttachments, [])
 })
 
 test('Anti-criterion: build.yaml passes PR_BODY only via env and never interpolates it into shell', () => {

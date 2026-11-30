@@ -2,6 +2,7 @@ import {
   ArgumentsHost,
   BadRequestException,
   ConflictException,
+  NotFoundException,
   HttpException,
   HttpStatus,
   PayloadTooLargeException,
@@ -337,6 +338,39 @@ describe('GlobalExceptionFilter', () => {
     });
   });
 
+  it.each([
+    ['CUSTOM_FIELD_PURPOSE_REQUIRED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_KEY_CONFLICT', HttpStatus.CONFLICT, ConflictException],
+    ['CUSTOM_FIELD_ART9_BLOCKED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_VALUE_INVALID', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_ART9_CONFIRMATION_REQUIRED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_LIMIT_EXCEEDED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+    ['CUSTOM_FIELD_NOT_FOUND', HttpStatus.NOT_FOUND, NotFoundException],
+    ['CUSTOM_FIELD_SELECT_OPTIONS_REQUIRED', HttpStatus.UNPROCESSABLE_ENTITY, UnprocessableEntityException],
+  ] as const)(
+    'keeps %s and drops extra fields (%s)',
+    (code, status, ExceptionType) => {
+      filter.catch(
+        new ExceptionType({
+          code,
+          message: 'custom field gate',
+          matchedKeywords: ['religion'],
+        }),
+        mockHost,
+      );
+
+      expect(mockStatus).toHaveBeenCalledWith(status);
+      expect(mockJson).toHaveBeenCalledWith(
+        expect.objectContaining({
+          statusCode: status,
+          code,
+        }),
+      );
+      expect(mockJson.mock.calls[0][0]).not.toHaveProperty('matchedKeywords');
+    },
+  );
+
   it('uses an HTTP status fallback code for non-allowlisted HttpException responses', () => {
     const exception = new UnprocessableEntityException({
       code: 'INTERNAL_LEDGER_STATE_UNLISTED',
@@ -353,6 +387,80 @@ describe('GlobalExceptionFilter', () => {
       }),
     );
   });
+
+  it('keeps an unlisted accounting-export-shaped code as HTTP_422', () => {
+    filter.catch(
+      new UnprocessableEntityException({
+        code: 'EXPORT_NOT_A_WIRE_CODE',
+        message: 'This code is not a client-safe export gate.',
+      }),
+      mockHost,
+    );
+
+    expect(mockStatus).toHaveBeenCalledWith(HttpStatus.UNPROCESSABLE_ENTITY);
+    expect(mockJson).toHaveBeenCalledWith(
+      expect.objectContaining({
+        statusCode: 422,
+        message: 'This code is not a client-safe export gate.',
+        code: 'HTTP_422',
+      }),
+    );
+  });
+
+  it.each([
+    [
+      'EXPORT_PERIOD_NOT_CLOSED',
+      422,
+      'Export period is not closed.',
+      UnprocessableEntityException,
+    ],
+    [
+      'EXPORT_INVALID_RANGE',
+      422,
+      'Export range must stay within one fiscal year.',
+      UnprocessableEntityException,
+    ],
+    [
+      'EXPORT_PROFILE_DISABLED',
+      422,
+      'Accounting export profile is not enabled.',
+      UnprocessableEntityException,
+    ],
+    [
+      'EXPORT_PREVIEW_STALE',
+      409,
+      'Preview hash is stale. Run preview again before generating.',
+      ConflictException,
+    ],
+    [
+      'EXPORT_OVERLAP_NOT_ACKNOWLEDGED',
+      422,
+      'Overlapping export runs require acknowledgement.',
+      UnprocessableEntityException,
+    ],
+    [
+      'FISCAL_LOCK_DATE_CANNOT_REWIND',
+      422,
+      'Fiscal lock date cannot be cleared or moved to an earlier date.',
+      UnprocessableEntityException,
+    ],
+    [
+      'FISCAL_PERIOD_LOCKED',
+      422,
+      'Transaction date is in a locked fiscal period.',
+      UnprocessableEntityException,
+    ],
+  ] as const)(
+    'forwards %s with its status and message',
+    (code, statusCode, message, ExceptionType) => {
+      filter.catch(new ExceptionType({ code, message }), mockHost);
+
+      expect(mockStatus).toHaveBeenCalledWith(statusCode);
+      expect(mockJson).toHaveBeenCalledWith(
+        expect.objectContaining({ statusCode, message, code }),
+      );
+    },
+  );
 
   it('forwards field_issues for listing readiness 422 responses', () => {
     const exception = new UnprocessableEntityException({

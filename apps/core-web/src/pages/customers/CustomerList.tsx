@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useCustomerListState } from '@/api/customer-list'
 import type { Customer } from '@/api/types'
 import { Button } from '@/components/ui/button'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CustomerDialog } from '@/components/customers/CustomerDialog'
 import { CustomFieldListFilters } from '@/components/custom-fields/CustomFieldListFilters'
 import { useCustomFieldList } from '@/components/custom-fields/use-custom-field-list'
@@ -82,9 +83,22 @@ export default function CustomerList() {
       ),
       cell: ({ row }) => {
         const phone = row.original.phone?.trim()
+        const email = row.original.email
         return (
-          <div className="flex min-w-0 flex-col text-sm">
-            <span className="min-w-0 break-all">{row.original.email}</span>
+          <div className="flex w-full min-w-0 max-w-full flex-col text-sm">
+            {/* Ellipsis keeps each token intact; the tooltip and title keep the full address. */}
+            {email ? (
+              <Tooltip delayDuration={0}>
+                <TooltipTrigger asChild>
+                  <span className="block min-w-0 max-w-full truncate" title={email}>
+                    {email}
+                  </span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs break-words">{email}</TooltipContent>
+              </Tooltip>
+            ) : (
+              <span className="block min-w-0 max-w-full truncate" />
+            )}
             {phone ? (
               isMobile ? (
                 <a

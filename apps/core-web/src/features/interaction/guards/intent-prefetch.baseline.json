@@ -7,7 +7,6 @@
     "pages/finance/CreditNotesPage.tsx::DataTable::missing-intent-prefetch",
     "pages/purchase-bills/PurchaseBillsPage.tsx::DataTable::missing-intent-prefetch",
     "pages/purchase-orders/PurchaseOrderList.tsx::DataTable::missing-intent-prefetch",
-    "pages/sales-orders/SalesOrderList.tsx::DataTable::missing-intent-prefetch",
     "pages/stock-transfers/StockTransferList.tsx::DataTable::missing-intent-prefetch",
     "pages/tyre-storage/TyreStorageListPage.tsx::DataTable::missing-intent-prefetch",
     "pages/vehicles/GewaehrleistungDueList.tsx::DataTable::missing-intent-prefetch",

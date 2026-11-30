@@ -43,6 +43,31 @@ export class InvoiceItemResponseDto {
   revenue_group_name?: string | null;
 }
 
+export class InvoiceTaxBucketDto {
+  @ApiProperty({ type: String, example: '20.00' })
+  rate!: string;
+
+  @ApiProperty({ type: String, example: '100.00' })
+  net!: string;
+
+  @ApiProperty({ type: String, example: '20.00' })
+  tax!: string;
+
+  @ApiProperty({ type: String, example: '120.00' })
+  gross!: string;
+}
+
+export class InvoicePaymentTermsDto {
+  @ApiProperty({ type: Number, example: 14 })
+  days!: number;
+
+  @ApiProperty({
+    type: String,
+    example: 'Zahlbar innerhalb von 14 Tagen ohne Abzug.',
+  })
+  text!: string;
+}
+
 export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
   @ApiProperty()
   id!: string;
@@ -100,6 +125,12 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
       'Frozen rounding adjustment included in the issued gross total.',
   })
   rounding_amount?: string;
+
+  @ApiPropertyOptional({ type: [InvoiceTaxBucketDto] })
+  tax_breakdown?: InvoiceTaxBucketDto[];
+
+  @ApiPropertyOptional({ type: InvoicePaymentTermsDto, nullable: true })
+  payment_terms?: InvoicePaymentTermsDto | null;
 
   @ApiProperty({
     enum: InvoiceTaxMode,

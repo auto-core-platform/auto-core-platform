@@ -1,11 +1,19 @@
 import { useCallback, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Upload } from 'lucide-react'
+import type { BankTransactionStatus } from '@/api/useBankReconciliation'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { TransactionDetailPane, TransactionListPane } from '@/components/finance/bank-reconciliation-parts'
+import {
+  TransactionDetailPane,
+  TransactionListPane,
+  UndoBankTransactionDialog,
+} from '@/components/finance/bank-reconciliation-parts'
 import { useBankReconciliationReview } from './useBankReconciliationReview'
+
+const STATUS_TABS = ['UNMATCHED', 'MATCHED', 'IGNORED'] as const
 
 export default function BankReconciliationPage() {
   const { t } = useTranslation('finance')
@@ -58,41 +66,82 @@ export default function BankReconciliationPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
-        <div className="md:col-span-5">
-          <TransactionListPane
-            transactions={review.transactions}
-            isLoading={review.transactionsQuery.isLoading}
-            isError={review.transactionsQuery.isError}
-            onRetry={() => void review.transactionsQuery.refetch()}
-            selectedTxId={review.selectedTx?.id ?? null}
-            onSelect={review.setSelectedTxId}
-            hasNextPage={review.transactionsQuery.hasNextPage}
-            isFetchingNextPage={review.transactionsQuery.isFetchingNextPage}
-            onLoadMore={() => void review.transactionsQuery.fetchNextPage()}
-            onUploadClick={triggerUpload}
-          />
-        </div>
+      <Tabs
+        value={review.statusFilter}
+        onValueChange={(value) => review.setStatusFilter(value as BankTransactionStatus)}
+      >
+        <TabsList>
+          <TabsTrigger value="UNMATCHED" className="max-sm:min-h-11">
+            {t('bankReconciliation.filters.unmatched')}
+          </TabsTrigger>
+          <TabsTrigger value="MATCHED" className="max-sm:min-h-11">
+            {t('bankReconciliation.filters.matched')}
+          </TabsTrigger>
+          <TabsTrigger value="IGNORED" className="max-sm:min-h-11">
+            {t('bankReconciliation.filters.ignored')}
+          </TabsTrigger>
+        </TabsList>
 
-        <div className="md:col-span-7">
-          <TransactionDetailPane
-            transaction={review.selectedTx}
-            suggestions={review.suggestions}
-            isLoadingSuggestions={
-              review.suggestionsQuery.isLoading ||
-              (review.suggestions.length === 0 && review.suggestionsQuery.isFetching)
-            }
-            isSuggestionsError={review.suggestionsQuery.isError}
-            onRetrySuggestions={() => void review.suggestionsQuery.refetch()}
-            selectedSuggestionIndex={review.selectedSuggestionIndex}
-            onSelectSuggestion={review.setSelectedSuggestionIndex}
-            onConfirm={() => void review.handleConfirm()}
-            onIgnore={() => void review.handleIgnore()}
-            isConfirming={review.isConfirming}
-            isIgnoring={review.isIgnoring}
-          />
-        </div>
-      </div>
+        {STATUS_TABS.map((status) => (
+          <TabsContent key={status} value={status} className="mt-6">
+            {review.statusFilter === status ? (
+              <div className="grid grid-cols-1 gap-6 md:grid-cols-12">
+                <div className="md:col-span-5">
+                  <TransactionListPane
+                    transactions={review.transactions}
+                    statusFilter={review.statusFilter}
+                    isLoading={
+                      review.transactionsQuery.isLoading ||
+                      review.transactionsQuery.isPlaceholderData
+                    }
+                    isError={review.transactionsQuery.isError}
+                    onRetry={() => void review.transactionsQuery.refetch()}
+                    selectedTxId={review.selectedTx?.id ?? null}
+                    onSelect={review.setSelectedTxId}
+                    hasNextPage={review.transactionsQuery.hasNextPage}
+                    isFetchingNextPage={review.transactionsQuery.isFetchingNextPage}
+                    onLoadMore={() => void review.transactionsQuery.fetchNextPage()}
+                    onUploadClick={triggerUpload}
+                  />
+                </div>
+
+                <div className="md:col-span-7">
+                  <TransactionDetailPane
+                    transaction={review.selectedTx}
+                    suggestions={review.suggestions}
+                    isLoadingSuggestions={
+                      review.suggestionsQuery.isLoading ||
+                      (review.suggestions.length === 0 && review.suggestionsQuery.isFetching)
+                    }
+                    isSuggestionsError={review.suggestionsQuery.isError}
+                    onRetrySuggestions={() => void review.suggestionsQuery.refetch()}
+                    selectedSuggestionIndex={review.selectedSuggestionIndex}
+                    onSelectSuggestion={review.setSelectedSuggestionIndex}
+                    onConfirm={() => void review.handleConfirm()}
+                    onIgnore={() => void review.handleIgnore()}
+                    onRequestUndo={review.requestUndoConfirmation}
+                    canUndoTransaction={review.canUndoTransaction}
+                    isConfirming={review.isConfirming}
+                    isIgnoring={review.isIgnoring}
+                    isUndoing={review.isUndoing}
+                  />
+                </div>
+              </div>
+            ) : null}
+          </TabsContent>
+        ))}
+      </Tabs>
+
+      <UndoBankTransactionDialog
+        target={review.undoDialogTarget}
+        isUndoing={review.isUndoing}
+        onConfirm={review.confirmUndoDialog}
+        onOpenChange={(open) => {
+          if (!open) {
+            review.setUndoDialogTarget(null)
+          }
+        }}
+      />
     </div>
   )
 }

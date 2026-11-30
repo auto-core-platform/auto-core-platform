@@ -3,7 +3,10 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { CustomFieldType, type Prisma } from '@prisma/client';
-import { MAX_CUSTOM_FIELD_SELECT_OPTIONS } from './custom-fields.constants.js';
+import {
+  CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED_CODE,
+  MAX_CUSTOM_FIELD_SELECT_OPTIONS,
+} from './custom-fields.constants.js';
 import {
   validateSingleValue,
   type CustomFieldDefinitionLike,
@@ -28,6 +31,13 @@ function invalidFilter(): never {
   throw new UnprocessableEntityException({
     code: 'CUSTOM_FIELD_FILTER_INVALID',
     message: 'Check the custom field filter.',
+  });
+}
+
+function unknownOrArchivedFilter(key: string): never {
+  throw new UnprocessableEntityException({
+    code: CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED_CODE,
+    message: `Custom field "${key}" does not exist or is archived.`,
   });
 }
 
@@ -93,13 +103,15 @@ export function buildCustomFieldListFilters(
   definitions: readonly CustomFieldDefinitionLike[] | null,
   params: URLSearchParams | undefined,
 ): CustomFieldClause[] {
-  if (!definitions?.length || !params) return [];
+  // null = custom fields disabled (ignore cf.*); [] = enabled without active definitions.
+  if (!definitions || !params) return [];
   const active = new Map(definitions.map((def) => [def.key, def]));
   const clauses: CustomFieldClause[] = [];
   for (const name of [...new Set(params.keys())].sort()) {
     if (!name.startsWith('cf.')) continue;
-    const def = active.get(name.slice(3).split('[', 1)[0]);
-    if (!def) continue;
+    const key = name.slice(3).split('[', 1)[0];
+    const def = active.get(key);
+    if (!def) unknownOrArchivedFilter(key);
     const match = CUSTOM_FIELD_PARAM.exec(name);
     const operator = match?.[2] ?? 'eq';
     const allowed: readonly string[] = OPERATOR_BY_TYPE[def.type];
@@ -113,16 +125,15 @@ export function assertNoCustomFieldFiltersInOffsetMode(
   definitions: readonly CustomFieldDefinitionLike[] | null,
   params: URLSearchParams | undefined,
 ): void {
-  if (!definitions?.length || !params?.size) return;
+  if (!definitions || !params?.size) return;
   const active = new Set(definitions.map((def) => def.key));
   for (const name of params.keys()) {
     if (!name.startsWith('cf.')) continue;
     const key = name.slice(3).split('[', 1)[0];
-    if (active.has(key)) {
-      throw new BadRequestException({
-        code: 'CUSTOM_FIELD_FILTER_REQUIRES_CURSOR',
-        message: 'Custom field filters require cursor pagination mode.',
-      });
-    }
+    if (!active.has(key)) unknownOrArchivedFilter(key);
+    throw new BadRequestException({
+      code: 'CUSTOM_FIELD_FILTER_REQUIRES_CURSOR',
+      message: 'Custom field filters require cursor pagination mode.',
+    });
   }
 }

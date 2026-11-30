@@ -68,6 +68,7 @@
       "customer": "Kunde",
       "date": "Datum",
       "dueDate": "Fällig am",
+      "paymentTerms": "Zahlungsbedingungen",
       "lineItems": "Positionen",
       "columns": {
         "description": "Beschreibung",
@@ -81,6 +82,8 @@
       "noLineItems": "Keine Positionen.",
       "taskGroupsFailed": "Werkstattaufgaben konnten nicht geladen werden. Die Positionen werden ohne Gruppierung angezeigt.",
       "totals": {
+        "taxBreakdownTitle": "Umsatzsteuer-Aufschlüsselung",
+        "taxRateRow": "{{rate}} % USt (Netto {{net}})",
         "net": "Netto",
         "tax": "USt.",
         "totalSavings": "Ersparnis gesamt",

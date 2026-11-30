@@ -81,6 +81,8 @@ function InvoiceSettlementPanelLoaded({
     (receipt) => receipt.state === 'PENDING' || receipt.state === 'UNKNOWN',
   )
 
+  const fullyPaid = Boolean(payment) && outstanding <= 0
+
   return (
     <Card>
       <CardHeader className="flex flex-row items-center justify-between">
@@ -105,11 +107,13 @@ function InvoiceSettlementPanelLoaded({
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
-        <p className="text-sm text-muted-foreground">
-          {outstanding > 0
-            ? t('settlement.outstanding', { amount: formatCurrency(outstanding) })
-            : t('settlement.nothingOutstanding')}
-        </p>
+        {fullyPaid ? null : (
+          <p className="text-sm text-muted-foreground">
+            {outstanding > 0
+              ? t('settlement.outstanding', { amount: formatCurrency(outstanding) })
+              : t('settlement.nothingOutstanding')}
+          </p>
+        )}
         {openReceipt ? (
           <p className="text-sm text-muted-foreground">{t('settlement.openReceiptHint')}</p>
         ) : null}

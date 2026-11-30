@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import type { SortingState } from '@tanstack/react-table'
 import { MemoryRouter, useLocation, useNavigate } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useDataTableQuery } from './useDataTableQuery'
@@ -55,6 +56,27 @@ function HookHarness({ maxPageSize }: { maxPageSize?: number }) {
       </button>
       <button type="button" onClick={() => setPagination({ pageIndex: 0, pageSize: 10 })}>
         Choose 10 Rows
+      </button>
+    </div>
+  )
+}
+
+function DefaultSortHarness({ initialSorting }: { initialSorting: SortingState }) {
+  const { queryParams, setSorting } = useDataTableQuery({
+    defaultPageSize: 10,
+    debounceMs: URL_DEBOUNCE_MS,
+    initialSorting,
+  })
+
+  return (
+    <div>
+      <span data-testid="sort-field">{queryParams.sortField ?? ''}</span>
+      <span data-testid="sort-direction">{queryParams.sortDirection ?? ''}</span>
+      <button type="button" onClick={() => setSorting([])}>
+        Clear sort
+      </button>
+      <button type="button" onClick={() => setSorting([{ id: 'invoice_number', desc: true }])}>
+        Sort number desc
       </button>
     </div>
   )
@@ -151,5 +173,41 @@ describe('useDataTableQuery', () => {
 
     expect(screen.getByTestId('page-size')).toHaveTextContent('10')
     expect(screen.getByTestId('url-search')).not.toHaveTextContent('pageSize')
+  })
+
+  // AUT-1095: clearing a default desc sort used to be rewritten to that same desc sort.
+  it('WHEN the list default is date descending and the user clears that sort THEN the sort becomes date ascending', () => {
+    render(
+      <MemoryRouter initialEntries={['/sales/invoices']}>
+        <DefaultSortHarness initialSorting={[{ id: 'date', desc: true }]} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByTestId('sort-field')).toHaveTextContent('date')
+    expect(screen.getByTestId('sort-direction')).toHaveTextContent('desc')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear sort' }))
+
+    expect(screen.getByTestId('sort-field')).toHaveTextContent('date')
+    expect(screen.getByTestId('sort-direction')).toHaveTextContent(/^asc$/)
+  })
+
+  it('WHEN the user clears a sort that is not the list default THEN the default sort comes back', async () => {
+    render(
+      <MemoryRouter initialEntries={['/sales/invoices']}>
+        <DefaultSortHarness initialSorting={[{ id: 'date', desc: true }]} />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sort number desc' }))
+    await flushUrlDebounce()
+    expect(screen.getByTestId('sort-field')).toHaveTextContent('invoice_number')
+    expect(screen.getByTestId('sort-direction')).toHaveTextContent('desc')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear sort' }))
+    await flushUrlDebounce()
+
+    expect(screen.getByTestId('sort-field')).toHaveTextContent('date')
+    expect(screen.getByTestId('sort-direction')).toHaveTextContent('desc')
   })
 })
