@@ -603,9 +603,14 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
 
     const firstTotal = page.getByText(/€\s*120,00|120,00\s*€/).first();
     await expect(firstTotal).toBeVisible();
-    const totalBox = (await firstTotal.boundingBox())!;
-    expect(totalBox.x).toBeGreaterThanOrEqual(0);
-    expect(totalBox.x + totalBox.width).toBeLessThanOrEqual(640);
+    // The mobile cards are virtualized and re-measured, so a single boundingBox() read can land on a
+    // node the list has just recycled; retry until the settled row is inside the 640px screen.
+    await expect(async () => {
+      const totalBox = await firstTotal.boundingBox();
+      expect(totalBox).not.toBeNull();
+      expect(totalBox!.x).toBeGreaterThanOrEqual(0);
+      expect(totalBox!.x + totalBox!.width).toBeLessThanOrEqual(640);
+    }).toPass();
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
 
     await testInfo.attach('invoice-list-zoom-200-de-640', {
