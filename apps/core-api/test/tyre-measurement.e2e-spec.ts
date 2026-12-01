@@ -89,6 +89,7 @@ describe('Tyre measurements (e2e)', () => {
   let branchId: string;
   let branchOrderId: string;
   let noCheckInOrderId: string;
+  let employeeId: string;
   let mediaId: string;
   const mockMediaStorage: Partial<MechanicMediaStorage> = {
     uploadOrderPhoto: jest.fn().mockImplementation(async (params) => ({
@@ -148,6 +149,7 @@ describe('Tyre measurements (e2e)', () => {
         role: 'MECHANIC',
       },
     });
+    employeeId = employee.id;
     mediaId = (
       await a.db.workshopMedia.create({
         data: {
@@ -706,5 +708,71 @@ describe('Tyre measurements (e2e)', () => {
       });
     }
   });
+
+  it('excludes task photos and check-in damage photos from order tyre media list and rejects them as wheel mediaId', async () => {
+    const task = await a.db.workshopTask.create({
+      data: {
+        tenant_id: a.tenantId,
+        workshop_order_id: a.order.id,
+        title: 'Synthetic task',
+      },
+    });
+    const taskPhoto = await a.db.workshopMedia.create({
+      data: {
+        tenant_id: a.tenantId,
+        workshop_order_id: a.order.id,
+        workshop_task_id: task.id,
+        purpose: 'GENERAL',
+        uploaded_by_employee_id: employeeId,
+        storage_bucket: 'synthetic',
+        storage_key: `tenants/${a.tenantId}/orders/${a.order.id}/tasks/${task.id}/task-photo.jpg`,
+        url_strategy: 'SIGNED',
+        mime_type: 'image/jpeg',
+        size_bytes: 100,
+      },
+    });
+    const damagePhoto = await a.db.workshopMedia.create({
+      data: {
+        tenant_id: a.tenantId,
+        workshop_order_id: a.order.id,
+        check_in_id: a.checkIn.id,
+        purpose: 'CHECK_IN',
+        uploaded_by_employee_id: employeeId,
+        storage_bucket: 'synthetic',
+        storage_key: `tenants/${a.tenantId}/orders/${a.order.id}/check-in/${a.checkIn.id}/damage.jpg`,
+        url_strategy: 'SIGNED',
+        mime_type: 'image/jpeg',
+        size_bytes: 100,
+      },
+    });
+
+    await a.db.tenantMember.updateMany({
+      where: { tenant_id: a.tenantId, user_id: a.user.id },
+      data: { role: 'TECH' },
+    });
+    try {
+      const listed = await get(
+        `workshop-orders/${a.order.id}/tyre-measurements/media`,
+      ).expect(200);
+      const ids = (listed.body.data as Array<{ id: string }>).map((m) => m.id);
+      expect(ids).not.toContain(taskPhoto.id);
+      expect(ids).not.toContain(damagePhoto.id);
+      // Saved check-in tyre photo already referenced by a wheel reading still previews.
+      expect(ids).toContain(mediaId);
+
+      await post(`workshop-orders/${a.order.id}/tyre-measurements`, {
+        wheels: [{ ...wheel, mediaId: taskPhoto.id }],
+      }).expect(404);
+      await post(`workshop-orders/${a.order.id}/tyre-measurements`, {
+        wheels: [{ ...wheel, mediaId: damagePhoto.id }],
+      }).expect(404);
+    } finally {
+      await a.db.tenantMember.updateMany({
+        where: { tenant_id: a.tenantId, user_id: a.user.id },
+        data: { role: 'ADMIN' },
+      });
+    }
+  });
 });
+
 

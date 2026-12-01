@@ -17,6 +17,7 @@ import type {
   TyreMeasurementResponseDto,
 } from './tyre-measurement.dto.js';
 import { createTyreMeasurementRow } from './tyre-measurement-create.js';
+import { orderTyreMediaScope } from './tyre-measurement-media-scope.js';
 import { toTyreMeasurementResponse } from './tyre-measurement-response.js';
 
 type CaptureParent = { kind: 'order' | 'checkIn'; id: string };
@@ -221,19 +222,7 @@ export class TyreMeasurementService {
     const purposeScope: Prisma.WorkshopMediaWhereInput =
       input.parentKind === 'checkIn'
         ? { check_in_id: input.checkInId, purpose: 'CHECK_IN' }
-        : {
-            OR: [
-              { purpose: 'GENERAL', check_in_id: null },
-              ...(input.checkInId
-                ? [
-                    {
-                      purpose: 'CHECK_IN' as const,
-                      check_in_id: input.checkInId,
-                    },
-                  ]
-                : []),
-            ],
-          };
+        : orderTyreMediaScope(scope.tenantId, input.orderId);
     const media = await tx.workshopMedia.findMany({
       where: {
         tenant_id: scope.tenantId,

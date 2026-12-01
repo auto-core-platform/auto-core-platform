@@ -18,6 +18,10 @@ import { assertMcpWorkshopMediaUploadDeclared } from '../workshop/workshop-check
 import { resolveCheckInMediaUploaderEmployeeId } from '../workshop/workshop-check-in-media-attribution.js';
 import { CHECK_IN_PHOTO_MAIN_LIMITS } from '../workshop/workshop-check-in-photo-limits.js';
 import { CHECK_IN_ERROR_CODES } from '../workshop/workshop-check-in.rules.js';
+import {
+  ORDER_TYRE_MEDIA_LIMIT,
+  orderTyreMediaScope,
+} from './tyre-measurement-media-scope.js';
 import type {
   OrderTyreMediaItemDto,
   OrderTyreMediaListDto,
@@ -63,12 +67,11 @@ export class TyreMeasurementMediaService {
       where: {
         tenant_id: scope.tenantId,
         workshop_order_id: orderId,
-        purpose: {
-          in: [WorkshopMediaPurpose.GENERAL, WorkshopMediaPurpose.CHECK_IN],
-        },
         mime_type: { startsWith: 'image/' },
+        ...orderTyreMediaScope(scope.tenantId, orderId),
       },
-      orderBy: { createdAt: 'asc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: ORDER_TYRE_MEDIA_LIMIT,
       select: mediaRowSelect,
     });
     const data = await Promise.all(rows.map((row) => this.toDto(row)));
