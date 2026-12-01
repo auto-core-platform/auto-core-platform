@@ -125,18 +125,33 @@ function legacyMechanicAccess(route: RegisteredRoute): boolean {
   return route.mechanicAccessible || route.id.startsWith('MechanicController.');
 }
 
+const LEGACY_CONTROLLER_ACCESS: Readonly<
+  Record<string, (id: string, role: string | undefined) => boolean>
+> = {
+  MechanicController: (_id, role) => role === 'TECH',
+  CatalogProviderSettingsController: (_id, role) =>
+    role === 'OWNER' || role === 'ADMIN',
+  TenantApiKeyController: (_id, role) => role === 'OWNER' || role === 'ADMIN',
+  VoiceTranslationController: (id, role) =>
+    role === 'OWNER' ||
+    role === 'ADMIN' ||
+    (id === 'VoiceTranslationController.transcribe' && role === 'SALES'),
+};
+
 function legacySessionAllows(
   route: RegisteredRoute,
   user: AuthenticatedUser,
 ): boolean {
   if (route.isPublic || isApiKeyPrincipal(user)) return true;
-  // MechanicIdentityService also required TECH on the old controller paths.
-  if (route.controller.name === 'MechanicController')
-    return user.role === 'TECH';
-  if (user.role === 'TECH') return legacyMechanicAccess(route);
+  if (user.role === 'TECH' && !legacyMechanicAccess(route)) return false;
+  if (
+    user.role === 'DEMO' &&
+    !isDemoMutationAllowed(route.method, samplePath(route))
+  )
+    return false;
   return (
-    user.role !== 'DEMO' ||
-    isDemoMutationAllowed(route.method, samplePath(route))
+    LEGACY_CONTROLLER_ACCESS[route.controller.name]?.(route.id, user.role) ??
+    true
   );
 }
 
@@ -321,7 +336,7 @@ function routeBasis(
   }
   return kind === 'protected' &&
     principal !== 'API_KEY' &&
-    route.controller.name !== 'MechanicController'
+    !Object.hasOwn(LEGACY_CONTROLLER_ACCESS, route.controller.name)
     ? 'guards_and_services'
     : 'guards';
 }

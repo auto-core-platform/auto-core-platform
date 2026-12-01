@@ -1,7 +1,6 @@
 import {
   Body,
   Controller,
-  ForbiddenException,
   Get,
   HttpCode,
   Patch,
@@ -31,25 +30,20 @@ import {
   MIN_TRANSCRIPT_BYTES,
   VoiceTranscriptResponseDto,
 } from './dto/voice-transcript.dto.js';
-import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { VoiceTranslationService } from './voice-translation.service.js';
-import {
-  VoiceTranscriptGuard,
-  TRANSCRIPT_ROLES,
-} from './voice-transcript.guard.js';
 
 @ApiTags('voice-translation')
 @Controller('voice-translation')
+@UseGuards(PermissionGuard)
 export class VoiceTranslationController {
   constructor(
-    private readonly tenantContext: TenantContextService,
     private readonly voiceTranslationService: VoiceTranslationService,
   ) {}
 
   @Get('settings')
   @ApiOkResponse({ type: VoiceTranslationSettingsResponseDto })
   getSettings(): Promise<VoiceTranslationSettingsResponseDto> {
-    this.assertTenantAdminAccess();
     return this.voiceTranslationService.getSettings();
   }
 
@@ -58,13 +52,11 @@ export class VoiceTranslationController {
   updateSettings(
     @Body() dto: UpdateVoiceTranslationSettingsDto,
   ): Promise<VoiceTranslationSettingsResponseDto> {
-    this.assertTenantAdminAccess();
     return this.voiceTranslationService.updateSettings(dto);
   }
 
   @Post('transcribe')
   @HttpCode(200)
-  @UseGuards(VoiceTranscriptGuard)
   @UseInterceptors(
     FileInterceptor('audio', { limits: { fileSize: MAX_TRANSCRIPT_BYTES } }),
   )
@@ -95,7 +87,6 @@ export class VoiceTranslationController {
   async transcribe(
     @UploadedFile() file: Express.Multer.File,
   ): Promise<VoiceTranscriptResponseDto> {
-    this.assertTranscriptAccess();
     this.assertAudio(file);
     const mimeType = (file.mimetype ?? '').split(';')[0].trim().toLowerCase();
     const result = await this.voiceTranslationService.transcribeVoiceNote({
@@ -111,15 +102,6 @@ export class VoiceTranslationController {
       });
     }
     return result;
-  }
-
-  private assertTranscriptAccess(): void {
-    const user = this.tenantContext.getAuthenticatedUser();
-    if (!user || !user.role || !TRANSCRIPT_ROLES.has(user.role)) {
-      throw new ForbiddenException(
-        'Voice commands are available to OWNER, ADMIN, and SALES roles only.',
-      );
-    }
   }
 
   private assertAudio(file: Express.Multer.File | undefined): void {
@@ -141,13 +123,6 @@ export class VoiceTranslationController {
         code: 'AUDIO_UNSUPPORTED_TYPE',
         message: `Unsupported audio type: ${mimeType || 'unknown'}.`,
       });
-    }
-  }
-
-  private assertTenantAdminAccess(): void {
-    const user = this.tenantContext.getAuthenticatedUser();
-    if (!user || (user.role !== 'ADMIN' && user.role !== 'OWNER')) {
-      throw new ForbiddenException('Tenant admin access is required.');
     }
   }
 }

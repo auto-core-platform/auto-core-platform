@@ -1,11 +1,14 @@
 import {
   BadRequestException,
+  type ExecutionContext,
   ForbiddenException,
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { CatalogOemConcernCode } from '@prisma/client';
 import { SANDBOX_CATALOG_ADAPTER_IDS } from '../catalog/catalog-adapter-ids.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CatalogProviderSettingsController } from './catalog-provider-settings.controller.js';
 import { CatalogProviderSettingsService } from './catalog-provider-settings.service.js';
@@ -364,16 +367,30 @@ describe('CatalogProviderSettingsService', () => {
 });
 
 describe('CatalogProviderSettingsController auth', () => {
-  it('requires tenant admin access', () => {
-    const tenantContext = {
-      getAuthenticatedUser: jest.fn().mockReturnValue({ role: 'TECH' }),
-    };
-    const controller = new CatalogProviderSettingsController(
-      tenantContext as unknown as TenantContextService,
-      {} as CatalogProviderSettingsService,
-    );
+  it('refuses settings access after an administrator loses the permission', async () => {
+    const resolver = new PermissionResolver({
+      tenantMember: {
+        findFirst: async () => ({
+          role: 'SALES',
+          demo_access_expires_at: null,
+        }),
+      },
+    } as never);
+    const guard = new PermissionGuard(resolver);
+    const context = {
+      getClass: () => CatalogProviderSettingsController,
+      getHandler: () => CatalogProviderSettingsController.prototype.getSettings,
+      switchToHttp: () => ({
+        getRequest: () => ({
+          method: 'GET',
+          path: '/api/settings/catalog-providers',
+          user: { tenantId, userId: 'member-1', role: 'ADMIN' },
+        }),
+      }),
+    } as unknown as ExecutionContext;
 
-    expect(() => controller.getSettings()).toThrow(ForbiddenException);
+    await expect(guard.canActivate(context)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 });
-
