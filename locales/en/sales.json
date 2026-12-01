@@ -17,15 +17,21 @@
       "newInvoice": "Invoice",
       "saveViewTitle": "Invoices",
       "searchPlaceholder": "Search invoices...",
+      "balanceSummary": "Paid: {{paid}} · Outstanding: {{outstanding}}",
       "columns": {
         "invoiceNumber": "Invoice #",
         "date": "Date",
         "customer": "Customer",
         "status": "Status",
+        "paid": "Paid",
+        "outstanding": "Outstanding",
         "total": "Total"
       },
       "createUnconfirmed": "Draft not confirmed. Check the invoice list before creating it again.",
       "createFailed": "The invoice draft could not be created."
+    },
+    "paymentState": {
+      "partiallyPaid": "Partially paid"
     },
     "newPage": {
       "title": "Sales invoices need a source order",
@@ -81,7 +87,9 @@
         "net": "Net",
         "tax": "Tax",
         "totalSavings": "Total Savings",
-        "total": "Total"
+        "total": "Total",
+        "paid": "Paid",
+        "outstanding": "Outstanding"
       }
     },
     "draft": {
