@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import {
   LaborPauseReason,
   WorkshopMediaUrlStrategy,
@@ -72,6 +73,7 @@ describe('MechanicController', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         MechanicController,
+        { provide: PermissionResolver, useValue: {} },
         { provide: MechanicIdentityService, useValue: mockMechanicService },
         { provide: MechanicExecutionService, useValue: mockMechanicService },
         { provide: MechanicMediaService, useValue: mockMechanicService },
@@ -140,11 +142,9 @@ describe('MechanicController', () => {
     await expect(
       controller.updateTaskChecklist(TASK_ID, payload),
     ).resolves.toEqual({ id: 'inspection-1' });
-    expect(mockInspectionService.updateTaskChecklistForMechanic).toHaveBeenCalledWith(
-      'order-1',
-      TASK_ID,
-      payload,
-    );
+    expect(
+      mockInspectionService.updateTaskChecklistForMechanic,
+    ).toHaveBeenCalledWith('order-1', TASK_ID, payload);
   });
 
   it('startTask calls resolveMechanic then startTask', async () => {
