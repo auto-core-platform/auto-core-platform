@@ -107,7 +107,7 @@ export function BrandMultiSelect({
                     <button
                       type="button"
                       disabled={isDisabled}
-                      className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 hover:bg-muted-foreground/30 p-0.5 disabled:cursor-not-allowed"
+                      className="ml-1 rounded-full outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 hover:bg-muted-foreground/30 p-0.5 max-sm:min-h-11 max-sm:min-w-11 disabled:cursor-not-allowed"
                       onClick={(e) => handleRemove(e, brand.id)}
                     >
                       <X className="h-3 w-3" />

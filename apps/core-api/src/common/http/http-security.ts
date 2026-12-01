@@ -1,3 +1,4 @@
+import type { Server as HttpServer } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import helmet from 'helmet';
 import type { AppEnv } from '../../config/env.js';
@@ -28,5 +29,34 @@ export function configureHttpSecurity(
   configureHttpCors(app, {
     dashboardOrigins: resolveCorsOrigins(options.frontendUrl, options.nodeEnv),
     landingPageOrigins: resolveLandingPageOrigins(),
+  });
+}
+
+export interface UpgradeSocketErrorLogger {
+  warn(message: string): void;
+}
+
+const SOCKET_ERROR_CODE_PATTERN = /^[A-Z][A-Z0-9_]{0,24}$/;
+
+function toSocketErrorCode(error: unknown): string {
+  const code = (error as { code?: unknown } | undefined)?.code;
+  return typeof code === 'string' && SOCKET_ERROR_CODE_PATTERN.test(code)
+    ? code
+    : 'ERR_UPGRADE_SOCKET';
+}
+
+// An upgrade socket that errors without a listener is an uncaught exception,
+// so the guard keeps the HTTP server (and the Socket.IO gateway) alive.
+export function attachUpgradeSocketErrorHandler(
+  server: HttpServer,
+  logger: UpgradeSocketErrorLogger,
+): void {
+  server.on('upgrade', (_request, socket) => {
+    socket.on('error', (error) => {
+      logger.warn(
+        `Aborted upgrade on socket error ${toSocketErrorCode(error)}`,
+      );
+      socket.destroy();
+    });
   });
 }

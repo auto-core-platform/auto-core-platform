@@ -1,4 +1,5 @@
 import type { Prisma } from '@prisma/client';
+import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
 import type { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
 
 /** MCP offset cursors and optional vehicle filter extend the REST list query. */
@@ -49,12 +50,17 @@ export function buildTyreSetListWhere(
   }
   if (query.vehicleSearch) {
     const term = query.vehicleSearch.trim();
-    where.vehicle = {
-      OR: [
-        { plate: { contains: term, mode: 'insensitive' } },
-        { vin: { contains: term, mode: 'insensitive' } },
-      ],
-    };
+    // plate_normalized is what a plate typed with spaces, hyphens or dots collapses to; a term of only separators searches for nothing.
+    const normalized = normalizePlate(term);
+    if (normalized) {
+      where.vehicle = {
+        OR: [
+          { plate_normalized: { contains: normalized } },
+          { plate: { contains: term, mode: 'insensitive' } },
+          { vin: { contains: term, mode: 'insensitive' } },
+        ],
+      };
+    }
   }
   return where;
 }

@@ -73,17 +73,18 @@ export function PushPreferencesCard() {
         </CardHeader>
         <CardContent className="space-y-4">
           {PUSH_USER_EVENT_TYPES.map((event) => (
-            <div key={event} className="flex min-h-11 items-start gap-3">
+            <Label
+              key={event}
+              className="flex min-h-11 cursor-pointer items-center gap-3"
+            >
               <Checkbox
                 id={`push-event-${event}`}
                 checked={data?.enabledEvents.includes(event) ?? false}
                 disabled={!data || update.isPending}
                 onCheckedChange={(checked) => void toggleEvent(event, checked === true)}
               />
-              <Label htmlFor={`push-event-${event}`} className="font-medium cursor-pointer">
-                {t(`notifications.events.${event}.label`)}
-              </Label>
-            </div>
+              {t(`notifications.events.${event}.label`)}
+            </Label>
           ))}
         </CardContent>
       </Card>
@@ -92,17 +93,15 @@ export function PushPreferencesCard() {
           <CardTitle>{t('notifications.quietHours.title')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex min-h-11 items-center gap-3">
+          <Label className="flex min-h-11 cursor-pointer items-center gap-3 font-normal">
             <Checkbox
               id="push-quiet-hours"
               checked={quietOn}
               disabled={!data}
               onCheckedChange={(checked) => setQuietOn(checked === true)}
             />
-            <Label htmlFor="push-quiet-hours" className="font-normal">
-              {t('notifications.quietHours.enabled')}
-            </Label>
-          </div>
+            {t('notifications.quietHours.enabled')}
+          </Label>
           {quietOn ? (
             <div className="flex flex-wrap items-end gap-3">
               <div className="grid gap-1">

@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
 import { InlineEditCommandPicker } from '@/components/inline-edit/InlineEditCommandPicker'
@@ -455,17 +456,20 @@ function TaskAccordionRow({
       className='w-full rounded-lg border transition-colors hover:bg-accent'
     >
       <div className='flex items-start gap-3 px-3 py-2.5'>
-        <Checkbox
-          checked={task.done}
-          onCheckedChange={(checked) => onToggleTask(task.id, checked === true)}
-          disabled={isLocked}
-          onClick={(event) => event.stopPropagation()}
-          aria-label={
-            task.done
-              ? t('taskList.markIncomplete', { title: task.title })
-              : t('taskList.markComplete', { title: task.title })
-          }
-        />
+        {/* The 16px box stays, the label gives it the 44px touch area of the list rows (AUT-1064 convention). */}
+        <Label className='flex max-sm:size-11 shrink-0 cursor-pointer items-center justify-center'>
+          <Checkbox
+            checked={task.done}
+            onCheckedChange={(checked) => onToggleTask(task.id, checked === true)}
+            disabled={isLocked}
+            onClick={(event) => event.stopPropagation()}
+            aria-label={
+              task.done
+                ? t('taskList.markIncomplete', { title: task.title })
+                : t('taskList.markComplete', { title: task.title })
+            }
+          />
+        </Label>
         <TaskRowFace
           task={task}
           totalLabel={formatCurrency(taskTotals.total)}

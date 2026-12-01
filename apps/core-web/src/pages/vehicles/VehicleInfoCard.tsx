@@ -179,7 +179,7 @@ export function VehicleInfoCard({ vehicle, onChangeCustomer }: VehicleInfoCardPr
           </div>
           {vehicle.customer ? (
             <Link
-              className='font-medium hover:underline'
+              className='font-medium hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
               to={`/customers/${vehicle.customer.id}`}
               data-testid='vehicle-customer-link'
             >
