@@ -9,6 +9,7 @@ import {
 } from '@/api/tyre-storage'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
+import { formatIsoDateOnly } from '@/lib/format'
 import { Button } from '@/components/ui/button'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -19,6 +20,42 @@ type Props = {
   customerId?: string
   readOnly?: boolean
   as?: 'h2' | 'h3'
+}
+
+function TyreSetChip({ set, readOnly, setEditSet }: { set: TyreSet; readOnly: boolean; setEditSet: (set: TyreSet) => void }) {
+  const { t } = useTranslation('inventory')
+  return (
+    <div className="inline-flex max-w-full items-center gap-1">
+      <Link
+        to={APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', set.id)}
+        className="inline-flex min-h-11 max-w-full flex-wrap items-center gap-x-2 gap-y-0.5 rounded-full border px-3 py-1.5 text-sm hover:bg-accent sm:min-h-0"
+      >
+        <span className="font-medium">{set.label}</span>
+        <StatusBadge status={set.status} label={formatTyreSetStatusLabel(set.status)} />
+        {set.status === 'IN_STORAGE' && set.locationCode ? (
+          <span className="text-xs text-muted-foreground">
+            {set.binLabel ? `${set.locationCode} · ${set.binLabel}` : set.locationCode}
+          </span>
+        ) : null}
+        {set.plannedSwapOn ? (
+          <span className="text-xs text-muted-foreground">
+            {t('tyreStorage.summary.swapDate', { date: formatIsoDateOnly(set.plannedSwapOn) })}
+          </span>
+        ) : null}
+      </Link>
+      {!readOnly ? (
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-7 px-2 text-xs min-h-11 sm:min-h-0"
+          onClick={() => setEditSet(set)}
+        >
+          {t('tyreStorage.summary.edit')}
+        </Button>
+      ) : null}
+    </div>
+  )
 }
 
 export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: Heading = 'h3' }: Props) {
@@ -62,31 +99,11 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
         <p className="text-sm text-muted-foreground">{t('tyreStorage.summary.empty')}</p>
       ) : (
         <div className="flex flex-wrap gap-2">
-          {sets.map((set) => (
-            <div
-              key={set.id}
-              className="inline-flex items-center gap-1 rounded-full border px-2 py-1 text-sm"
-            >
-              <Link
-                to={APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', set.id)}
-                className="hover:underline"
-              >
-                {set.label}
-              </Link>
-              <StatusBadge status={set.status} label={formatTyreSetStatusLabel(set.status)} />
-              {!readOnly ? (
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="h-7 px-2 text-xs"
-                  onClick={() => setEditSet(set)}
-                >
-                  {t('tyreStorage.summary.edit')}
-                </Button>
-              ) : null}
-            </div>
-          ))}
+          {[...sets]
+            .sort((a, b) => Number(b.status === 'IN_STORAGE') - Number(a.status === 'IN_STORAGE'))
+            .map((set) => (
+              <TyreSetChip key={set.id} set={set} readOnly={readOnly} setEditSet={setEditSet} />
+            ))}
         </div>
       )}
       {resolvedCustomerId && !readOnly ? (
