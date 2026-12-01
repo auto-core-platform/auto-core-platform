@@ -342,7 +342,7 @@
         "allSeason": "All season",
         "new": "Not stored",
         "inStorage": "In storage",
-        "returned": "Returned",
+        "onVehicle": "On Vehicle",
         "disposed": "Disposed"
       },
       "columns": {
@@ -366,6 +366,8 @@
       "bin": "Bin: {{value}}",
       "location": "Location: {{value}}",
       "storedSince": "Stored since: {{value}}",
+      "checkedOutAt": "Checked out on: {{value}}",
+      "disposedAt": "Disposed on: {{value}}",
       "plannedSwap": "Planned swap: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Event timeline"

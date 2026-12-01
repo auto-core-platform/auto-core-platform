@@ -342,7 +342,7 @@
         "allSeason": "Ganzjahres",
         "new": "Nicht eingelagert",
         "inStorage": "Eingelagert",
-        "returned": "Zurückgegeben",
+        "onVehicle": "Am Fahrzeug",
         "disposed": "Entsorgt"
       },
       "columns": {
@@ -366,6 +366,8 @@
       "bin": "Lagerplatz: {{value}}",
       "location": "Lagerort: {{value}}",
       "storedSince": "Eingelagert seit: {{value}}",
+      "checkedOutAt": "Ausgelagert am: {{value}}",
+      "disposedAt": "Entsorgt am: {{value}}",
       "plannedSwap": "Geplanter Wechsel: {{value}}",
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Ereignisverlauf"

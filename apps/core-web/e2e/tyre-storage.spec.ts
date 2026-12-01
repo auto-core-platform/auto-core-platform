@@ -1,9 +1,11 @@
 import { test, expect } from '@playwright/test'
+import type { Locator } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse } from './utils/mock-factories'
 import { deErrorCode } from './helpers/de-errors'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
+import { measurement } from '../src/features/tyre-report/tyre-report.test-fixtures'
 
 const mockTyreSet = {
   id: 'tyre-set-1',
@@ -31,6 +33,11 @@ const mockTyreSet = {
   customerPhone: '+43123456789',
   customerEmail: 'pilot@example.com',
   events: [],
+}
+
+/** Document-relative vertical position, independent of the current scroll offset. */
+async function documentTop(locator: Locator): Promise<number> {
+  return locator.evaluate((element) => element.getBoundingClientRect().top + window.scrollY)
 }
 
 test.describe('Reifenlager', () => {
@@ -133,5 +140,57 @@ test.describe('Reifenlager', () => {
     await page.getByRole('option', { name: 'RACK-A' }).click()
     await page.getByRole('button', { name: DE_COMMON_ACTIONS.confirm }).click()
     await expect(page.getByText(deErrorCode('HTTP_409'))).toBeVisible()
+  })
+
+  test('puts the Lagerung card above the wheels on phones and below the report on desktop', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([]),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...mockTyreSet, latestMeasurement: measurement }),
+      })
+    })
+
+    await corePage.navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await waitForDeNamespace(page, 'workshop')
+    const storageTitle = page.getByRole('heading', {
+      name: DE_INVENTORY.tyreStorage.detail.storageTitle,
+    })
+    const firstWheel = page.getByRole('article', { name: 'Vorne links' })
+    const binRow = page.getByText(`Lagerplatz: ${mockTyreSet.binLabel}`)
+    await expect(storageTitle).toBeVisible({ timeout: 20_000 })
+    await expect(firstWheel).toBeVisible({ timeout: 20_000 })
+
+    await page.setViewportSize({ width: 1280, height: 900 })
+    expect(await documentTop(storageTitle)).toBeGreaterThan(await documentTop(firstWheel))
+    await storageTitle.scrollIntoViewIfNeeded()
+    await expect(binRow).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('tyre-set-detail-storage-order-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    expect(await documentTop(storageTitle)).toBeLessThan(await documentTop(firstWheel))
+    await storageTitle.scrollIntoViewIfNeeded()
+    await expect(binRow).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('tyre-set-detail-storage-order-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })

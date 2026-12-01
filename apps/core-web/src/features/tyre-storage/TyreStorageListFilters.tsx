@@ -100,7 +100,7 @@ export function TyreStorageListFilters({
               <SelectItem value={TYRE_STORAGE_FILTER_ALL}>{t('tyreStorage.list.filters.all')}</SelectItem>
               <SelectItem value="NEW">{t('tyreStorage.list.filters.new')}</SelectItem>
               <SelectItem value="IN_STORAGE">{t('tyreStorage.list.filters.inStorage')}</SelectItem>
-              <SelectItem value="RETURNED">{t('tyreStorage.list.filters.returned')}</SelectItem>
+              <SelectItem value="ON_VEHICLE">{t('tyreStorage.list.filters.onVehicle')}</SelectItem>
               <SelectItem value="DISPOSED">{t('tyreStorage.list.filters.disposed')}</SelectItem>
             </SelectContent>
           </Select>

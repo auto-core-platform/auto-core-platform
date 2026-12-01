@@ -31,7 +31,13 @@ export function buildTyreSetListWhere(
   if (query.vehicleId) where.vehicle_id = query.vehicleId;
   if (query.locationId) where.location_id = query.locationId;
   if (query.season) where.season = query.season;
-  if (query.status) where.status = query.status;
+  if (query.status) {
+    where.status =
+      query.status === 'ON_VEHICLE'
+        ? // Sets checked out before AUT-831 are still stored as RETURNED.
+          { in: ['ON_VEHICLE', 'RETURNED'] }
+        : query.status;
+  }
   if (query.dueFrom || query.dueTo) {
     where.planned_swap_on = {};
     if (query.dueFrom) {
