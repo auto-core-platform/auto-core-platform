@@ -372,8 +372,7 @@ test.describe('Reifenlager', () => {
     })
   })
 
-  // AUT-1127 scenario 5: WorkshopOrderPicker shows order number + appointment date and >= 44px touch targets at 375px.
-  test('WHEN the order picker is opened at 375px THEN options show order number + appointment date and are >= 44px', async ({ page }, testInfo) => {
+  async function mockTyreSetOrderPickerRoutes(page: import('@playwright/test').Page) {
     const order = {
       ...createMockWorkshopOrder({ id: 'wo-aut1127', order_number: 'WO-2026-0074', status: 'SCHEDULED' }),
       bay_id: 'bay-1',
@@ -410,6 +409,46 @@ test.describe('Reifenlager', () => {
         body: JSON.stringify(createMockListResponse(matchesVehicle ? [order] : [])),
       })
     })
+  }
+
+  // AUT-1127 scenario 3: Einlagern preselects the vehicle's order when its appointment is today.
+  test('WHEN Einlagern opens for a vehicle with an appointment today THEN that order is preselected', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(new Date('2026-12-02T09:00:00+01:00'))
+    await mockTyreSetOrderPickerRoutes(page)
+
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByRole('heading', { name: "Winter 18\"" })).toBeVisible({
+      timeout: 15_000,
+    })
+
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+    const orderCombobox = page.getByRole('combobox', { name: DE_INVENTORY.tyreStorage.actionDialog.workshopOrderId })
+    await expect(orderCombobox).toBeVisible()
+    await expect(orderCombobox).toContainText('WO-2026-0074')
+    await expect(orderCombobox).toContainText('02.12.2026')
+    await testInfo.attach('aut-1127-order-picker-preselected-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.keyboard.press('Escape')
+    await expect(orderCombobox).toBeHidden()
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+    await expect(orderCombobox).toBeVisible()
+    await expect(orderCombobox).toContainText('WO-2026-0074')
+    await expect(orderCombobox).toContainText('02.12.2026')
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1127-order-picker-preselected-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  // AUT-1127 scenario 5: WorkshopOrderPicker shows order number + appointment date and >= 44px touch targets at 375px.
+  test('WHEN the order picker is opened at 375px THEN options show order number + appointment date and are >= 44px', async ({ page }, testInfo) => {
+    await mockTyreSetOrderPickerRoutes(page)
 
     await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
     await waitForDeNamespace(page, 'inventory')
@@ -431,7 +470,16 @@ test.describe('Reifenlager', () => {
       contentType: 'image/png',
     })
 
+    await page.keyboard.press('Escape')
+    await expect(option).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(orderCombobox).toBeHidden()
+
     await page.setViewportSize({ width: 375, height: 812 })
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+    await expect(orderCombobox).toBeVisible()
+    await orderCombobox.click()
+
     await expect(option).toBeVisible()
     const box = await option.boundingBox()
     expect(box!.height, 'order picker option touch target at 375px').toBeGreaterThanOrEqual(43.5)
