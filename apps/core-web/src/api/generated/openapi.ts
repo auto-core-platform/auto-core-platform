@@ -7544,6 +7544,16 @@ export interface components {
             /** @example 120.00 */
             total_gross: string;
             /**
+             * @description Settled payment total from the shared invoice balance calculation (omitted on drafts and cancelled invoices).
+             * @example 50.00
+             */
+            paid_amount?: string;
+            /**
+             * @description Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).
+             * @example 70.00
+             */
+            outstanding_amount?: string;
+            /**
              * @description Frozen rounding adjustment included in the issued gross total.
              * @example 0.01
              */

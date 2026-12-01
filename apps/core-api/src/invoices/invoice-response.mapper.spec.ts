@@ -1,4 +1,9 @@
-import { InvoiceTaxMode } from '@prisma/client';
+import {
+  CreditNoteStatus,
+  InvoiceStatus,
+  InvoiceTaxMode,
+  PaymentStatus,
+} from '@prisma/client';
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { MARGIN_SCHEME_LEGAL_NOTES } from './margin-scheme-legal-notes.js';
 
@@ -196,6 +201,91 @@ describe('omitInvoiceSnapshot', () => {
 
     expect(response).not.toHaveProperty('margin_scheme_legal_note');
   });
+
+  it.each([
+    {
+      name: 'unpaid issued invoice',
+      status: InvoiceStatus.ISSUED,
+      total_gross: '120.00',
+      credit_notes: [],
+      payments: [],
+      expectedPaid: '0.00',
+      expectedOutstanding: '120.00',
+    },
+    {
+      name: 'partially paid 50 of 120',
+      status: InvoiceStatus.ISSUED,
+      total_gross: '120.00',
+      credit_notes: [],
+      payments: [{ status: PaymentStatus.SETTLED, amount: '50.00' }],
+      expectedPaid: '50.00',
+      expectedOutstanding: '70.00',
+    },
+    {
+      name: 'fully paid invoice',
+      status: InvoiceStatus.PAID,
+      total_gross: '120.00',
+      credit_notes: [],
+      payments: [{ status: PaymentStatus.SETTLED, amount: '120.00' }],
+      expectedPaid: '120.00',
+      expectedOutstanding: '0.00',
+    },
+    {
+      name: 'credit note reduces gross before payment',
+      status: InvoiceStatus.ISSUED,
+      total_gross: '120.00',
+      credit_notes: [
+        { status: CreditNoteStatus.FINALIZED, total_gross: '30.00' },
+        { status: CreditNoteStatus.DRAFT, total_gross: '50.00' },
+      ],
+      payments: [{ status: PaymentStatus.SETTLED_EXTERNAL, amount: '50.00' }],
+      expectedPaid: '50.00',
+      expectedOutstanding: '40.00',
+    },
+  ])(
+    'computes paid_amount and outstanding_amount for $name and strips raw relations',
+    ({
+      status,
+      total_gross,
+      credit_notes,
+      payments,
+      expectedPaid,
+      expectedOutstanding,
+    }) => {
+      const response = omitInvoiceSnapshot({
+        id: 'invoice-balance',
+        status,
+        total_gross,
+        snapshot: null,
+        credit_notes,
+        payments,
+      });
+
+      expect(response.paid_amount).toBe(expectedPaid);
+      expect(response.outstanding_amount).toBe(expectedOutstanding);
+      expect(response).not.toHaveProperty('credit_notes');
+      expect(response).not.toHaveProperty('payments');
+    },
+  );
+
+  it.each([InvoiceStatus.DRAFT, InvoiceStatus.CANCELLED])(
+    'omits paid_amount and outstanding_amount for %s invoices so no false outstanding is shown',
+    (status) => {
+      const response = omitInvoiceSnapshot({
+        id: 'invoice-non-receivable',
+        status,
+        total_gross: '120.00',
+        snapshot: null,
+        credit_notes: [],
+        payments: [],
+      });
+
+      expect(response).not.toHaveProperty('paid_amount');
+      expect(response).not.toHaveProperty('outstanding_amount');
+      expect(response).not.toHaveProperty('credit_notes');
+      expect(response).not.toHaveProperty('payments');
+    },
+  );
 
   // AUT-1094 S1 & S2: issued invoice exposes frozen per-rate tax_breakdown and payment_terms from v2 snapshot
   it('AUT-1094: exposes tax_breakdown and payment_terms from v2 snapshot on issued invoices', () => {
