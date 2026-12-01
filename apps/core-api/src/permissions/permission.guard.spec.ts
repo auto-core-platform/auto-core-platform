@@ -1,6 +1,7 @@
 import { ForbiddenException, type ExecutionContext } from '@nestjs/common';
 import { describe, expect, it, jest } from '@jest/globals';
 import { InventoryController } from '../inventory/inventory.controller.js';
+import { MechanicController } from '../mechanic/mechanic.controller.js';
 import { assertSiteReadAccess } from '../site/site.authorization.js';
 import { PermissionGuard } from './permission.guard.js';
 import { PermissionResolver } from './permission-resolver.js';
@@ -135,6 +136,18 @@ describe('permission guard', () => {
       false,
     ],
     ['no active membership', null, findOne, {}, false],
+    [
+      'denies a former technician whose current membership lost the tablet permission',
+      sales,
+      {
+        controller: MechanicController,
+        handler: MechanicController.prototype.getTaskDetail,
+      },
+      {
+        user: { userId: 'firebase-uid-1', tenantId: 'tenant-1', role: 'TECH' },
+      },
+      false,
+    ],
   ])('%s', async (_label, membership, target, request, allowed) => {
     const { guard, context } = setup(membership, target, request);
 

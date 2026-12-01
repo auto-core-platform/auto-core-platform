@@ -1,16 +1,18 @@
 import {
   CanActivate,
   ExecutionContext,
-  ForbiddenException,
   Injectable,
+  type Type,
 } from '@nestjs/common';
+import { GUARDS_METADATA } from '@nestjs/common/constants.js';
 import { Reflector } from '@nestjs/core';
 import type { Request } from 'express';
 import { ALLOW_PLATFORM_ADMIN_KEY } from '../common/decorators/allow-platform-admin.decorator.js';
 import { MECHANIC_ACCESSIBLE_KEY } from '../common/decorators/mechanic-accessible.decorator.js';
 import { IS_PUBLIC_KEY } from '../common/decorators/public.decorator.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
+import { assertLegacySessionAccess } from '../permissions/legacy-session-access.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { AuthService } from './auth.service.js';
 import {
   isApiKeyPrincipal,
@@ -64,37 +66,22 @@ export class JwtAuthGuard implements CanActivate {
       this.tenantContext.setAuthenticatedUser(request.user);
     }
 
-    // ADR-0014 §8.2: A mechanic-mode session (role === TECH) may only access
-    // endpoints explicitly marked with @MechanicAccessible(). All other
-    // back-office endpoints must reject the request even if the underlying
-    // tenant member still maps to TenantMemberRole.TECH.
-    if ('role' in request.user && request.user.role === 'DEMO') {
-      const path =
-        request.path ??
-        request.url?.split('?')[0] ??
-        request.originalUrl?.split('?')[0] ??
-        '';
-      if (!isDemoMutationAllowed(request.method, path)) {
-        throw new ForbiddenException(
-          'Demo accounts cannot perform this action.',
-        );
-      }
-    }
-
-    if ('role' in request.user && request.user.role === 'TECH') {
-      const isMechanicAccessible =
-        this.reflector.getAllAndOverride<boolean>(MECHANIC_ACCESSIBLE_KEY, [
-          context.getHandler(),
-          context.getClass(),
-        ]) ?? false;
-
-      if (!isMechanicAccessible) {
-        throw new ForbiddenException(
-          'Mechanic-mode sessions may only access endpoints marked @MechanicAccessible().',
-        );
-      }
-    }
-
+    assertLegacySessionAccess(request.user.role, request, () =>
+      this.hasMechanicRouteAuthorization(context),
+    );
     return true;
+  }
+
+  private hasMechanicRouteAuthorization(context: ExecutionContext): boolean {
+    const targets = [context.getHandler(), context.getClass()];
+    return (
+      this.reflector
+        .getAllAndMerge<Type<CanActivate>[]>(GUARDS_METADATA, targets)
+        .includes(PermissionGuard) ||
+      this.reflector.getAllAndOverride<boolean>(
+        MECHANIC_ACCESSIBLE_KEY,
+        targets,
+      ) === true
+    );
   }
 }

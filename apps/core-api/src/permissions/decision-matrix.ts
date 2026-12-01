@@ -4,9 +4,12 @@ import { Test } from '@nestjs/testing';
 import { ApiKeyAuthGuard } from '../public-api/api-keys/api-key.guard.js';
 import { toApiKeyTenantUser } from '../public-api/api-keys/api-key-principal.js';
 import { PUBLIC_API_SCOPES } from '../public-api/public-api-scopes.js';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
-import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
+import {
+  isApiKeyPrincipal,
+  type AuthenticatedUser,
+} from '../auth/types/authenticated-user.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
 import { MCP_SUPERVISOR_READ_TOOL_NAMES } from '../mcp/mcp.constants.js';
 import { McpAuthorization } from '../mcp/mcp.authorization.js';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
@@ -117,6 +120,26 @@ function samplePath(route: RegisteredRoute): string {
   return route.path.replace(/:[A-Za-z0-9_]+/g, 'sample');
 }
 
+/** MechanicController had a class-level marker before AUT-865 enabled PermissionGuard. */
+function legacyMechanicAccess(route: RegisteredRoute): boolean {
+  return route.mechanicAccessible || route.id.startsWith('MechanicController.');
+}
+
+function legacySessionAllows(
+  route: RegisteredRoute,
+  user: AuthenticatedUser,
+): boolean {
+  if (route.isPublic || isApiKeyPrincipal(user)) return true;
+  // MechanicIdentityService also required TECH on the old controller paths.
+  if (route.controller.name === 'MechanicController')
+    return user.role === 'TECH';
+  if (user.role === 'TECH') return legacyMechanicAccess(route);
+  return (
+    user.role !== 'DEMO' ||
+    isDemoMutationAllowed(route.method, samplePath(route))
+  );
+}
+
 async function decide(run: () => Promise<boolean> | boolean): Promise<Outcome> {
   try {
     return (await run())
@@ -141,7 +164,7 @@ function contextOf(route: RegisteredRoute, request: object): ExecutionContext {
   } as unknown as ExecutionContext;
 }
 
-/** The guards the app runs today for a route: the global API key and session guards, then the route's own. */
+/** The original guard chain with the pre-migration session decision preserved as a fixture. */
 async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
   const reflector = new Reflector();
   let current: AuthenticatedUser = memberUser('OWNER');
@@ -152,11 +175,6 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
     getAuthenticatedUser: () => current,
     getTenantId: () => Promise.resolve(TENANT_ID),
   };
-  const jwt = new JwtAuthGuard(
-    reflector,
-    { authenticateBearerToken: () => Promise.resolve(current) } as never,
-    tenantContext as never,
-  );
   const apiKey = new ApiKeyAuthGuard(
     reflector,
     {
@@ -177,7 +195,11 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
     { record: () => Promise.resolve() } as never,
   );
   const routeGuardTypes = [
-    ...new Set(routes.flatMap((route) => route.guardTypes)),
+    ...new Set(
+      routes
+        .flatMap((route) => route.guardTypes)
+        .filter((guard) => guard !== PermissionGuard),
+    ),
   ];
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -221,6 +243,7 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
       url: samplePath(route),
       query: {},
       body: {},
+      user: undefined as AuthenticatedUser | undefined,
       headers: {
         authorization:
           principal === 'API_KEY'
@@ -232,10 +255,15 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
     const context = contextOf(route, request);
     const chain: CanActivate[] = [
       apiKey,
-      jwt,
-      ...route.guardTypes.map((type) =>
-        moduleRef.get<CanActivate>(type as Type<CanActivate>),
-      ),
+      {
+        canActivate: () => {
+          if (!route.isPublic) request.user = current;
+          return legacySessionAllows(route, current);
+        },
+      },
+      ...route.guardTypes
+        .filter((guard) => guard !== PermissionGuard)
+        .map((type) => moduleRef.get<CanActivate>(type as Type<CanActivate>)),
     ];
     return decide(async () => {
       for (const guard of chain) {
@@ -283,11 +311,17 @@ function legacyMcpDecision(tool: string, user: AuthenticatedUser): Outcome {
     : { decision: 'deny', error: 'ForbiddenException' };
 }
 
-function routeBasis(kind: string, principal: MatrixPrincipal): RowBasis {
+function routeBasis(
+  route: RegisteredRoute,
+  kind: string,
+  principal: MatrixPrincipal,
+): RowBasis {
   if (principal === 'EMPTY_ROLE') {
     return 'product_rule';
   }
-  return kind === 'protected' && principal !== 'API_KEY'
+  return kind === 'protected' &&
+    principal !== 'API_KEY' &&
+    route.controller.name !== 'MechanicController'
     ? 'guards_and_services'
     : 'guards';
 }
@@ -330,8 +364,8 @@ async function routeRows(
         operation: route.id,
         kind,
         principal,
-        mechanicAccessible: route.mechanicAccessible,
-        basis: routeBasis(kind, principal),
+        mechanicAccessible: legacyMechanicAccess(route),
+        basis: routeBasis(route, kind, principal),
         legacy: legacy.decision,
         legacyError: legacy.error,
         resolver: resolver.decision,
@@ -427,7 +461,7 @@ function summarize(
 }
 
 /**
- * Evaluates every route and MCP tool for every principal twice: with the guards the app runs today
+ * Evaluates every route and MCP tool for every principal twice: with the pre-migration decisions
  * (global API key and session guards, the route guards read from controller metadata, the MCP transport
  * and supervisor rules) and with the resolver behind PermissionGuard. Fixtures are identical for both sides:
  * one tenant, one member, one membership row per role.
