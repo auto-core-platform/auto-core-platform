@@ -1,5 +1,6 @@
 import { McpAuditReadService } from './mcp-audit-read.service.js';
 import { McpAvailabilityReadService } from './mcp-availability-read.service.js';
+import { McpAuthorization } from './mcp.authorization.js';
 import { McpCapabilitiesService } from './mcp-capabilities.service.js';
 import { McpCapabilityGateService } from './mcp-capability-gate.service.js';
 import { McpCatalogReadService } from './mcp-catalog-read.service.js';
@@ -26,6 +27,7 @@ import { McpWritePipelineService } from './mcp-write-pipeline.service.js';
 import { MCP_STACK_PROVIDERS_WAVE2 } from './mcp-stack.providers.wave2.js';
 
 export const MCP_NEST_PROVIDERS = [
+  McpAuthorization,
   McpToolHandlerService,
   McpToolHandlerComplianceWrapper,
   McpToolHandlerWave2Wrapper,

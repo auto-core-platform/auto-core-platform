@@ -185,6 +185,9 @@ export async function listRegisteredMcpTools(
   const server = createMcpServerWithWave2Reads(idleHandler, {
     agentId: 'permission-inventory',
     onBehalfOfUserId: 'permission-inventory',
+    authorize: () => {
+      throw new Error('The inventory only lists MCP tools');
+    },
   });
   extend?.(server);
   const client = new Client({ name: 'permission-inventory', version: '1.0.0' });

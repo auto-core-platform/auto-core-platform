@@ -74,6 +74,7 @@ export async function connectClient(harness: ReturnType<typeof buildHarness>) {
   const server = createMcpServerWithWave2Reads(toolHandler, {
     agentId: 'agent',
     onBehalfOfUserId: 'user-1',
+    authorize: () => Promise.resolve(),
   });
   const [clientTransport, serverTransport] =
     InMemoryTransport.createLinkedPair();

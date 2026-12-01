@@ -1,6 +1,5 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { DomainEventFeedAuthorization } from './domain-event-feed.authorization.js';
 import { DomainEventFeedService } from './domain-event-feed.service.js';
 import { DomainEventFeedListResponseDto } from './dto/domain-event-feed-response.dto.js';
 import { QueryDomainEventsDto } from './dto/query-domain-events.dto.js';
@@ -8,10 +7,7 @@ import { QueryDomainEventsDto } from './dto/query-domain-events.dto.js';
 @ApiTags('Agent domain events')
 @Controller('agent/domain-events')
 export class DomainEventFeedController {
-  constructor(
-    private readonly feed: DomainEventFeedService,
-    private readonly authorization: DomainEventFeedAuthorization,
-  ) {}
+  constructor(private readonly feed: DomainEventFeedService) {}
 
   @Get()
   @ApiOperation({
@@ -23,7 +19,6 @@ export class DomainEventFeedController {
   list(
     @Query() query: QueryDomainEventsDto,
   ): Promise<DomainEventFeedListResponseDto> {
-    this.authorization.assertSupervisorOrAdmin();
     return this.feed.listFeed({
       cursor: query.cursor,
       pageSize: query.pageSize,

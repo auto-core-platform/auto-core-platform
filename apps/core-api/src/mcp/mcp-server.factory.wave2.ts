@@ -2,7 +2,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { MCP_SERVER_IMPLEMENTATION } from './mcp.constants.js';
 import { MCP_TOOL_NAMES_WITH_WAVE2 } from './mcp-read-wave2-catalog.js';
 import type { McpToolNameWithWave2 } from './mcp-read-wave2-catalog.js';
-import { McpToolHandlerWave2Wrapper } from './mcp-tool-handler.wave2-wrapper.js';
+import type { McpToolHandlerWave2Wrapper } from './mcp-tool-handler.wave2-wrapper.js';
 import { toMcpJsonObject } from './mcp-output.util.js';
 import { MCP_TOOL_DESCRIPTIONS_WITH_WAVE2 } from './mcp-tool-descriptions.merged.wave2.js';
 import { mcpToolOutputSchemasWithWave2 as mcpToolOutputSchemas } from './mcp-tool-output-schemas.merged.wave2.js';
@@ -54,7 +54,7 @@ const REGISTERED_TOOL_INPUT_SCHEMAS: Record<
 export type { McpServerSessionContext };
 
 export function createMcpServerWithWave2Reads(
-  toolHandler: McpToolHandlerWave2Wrapper,
+  toolHandler: Pick<McpToolHandlerWave2Wrapper, 'executeTool'>,
   session: McpServerSessionContext,
 ): McpServer {
   const server = new McpServer(MCP_SERVER_IMPLEMENTATION, {
@@ -70,6 +70,7 @@ export function createMcpServerWithWave2Reads(
         outputSchema: mcpToolOutputSchemas[toolName],
       },
       async (args: unknown) => {
+        await session.authorize(toolName);
         const result = await toolHandler.executeTool(toolName, args, {
           agentId: session.agentId,
           onBehalfOfUserId: session.onBehalfOfUserId,

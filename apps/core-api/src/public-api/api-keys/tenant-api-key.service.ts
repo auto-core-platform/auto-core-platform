@@ -7,8 +7,9 @@ import {
 } from '@nestjs/common';
 import { AuditLogAction } from '@prisma/client';
 import { AuditService } from '../../audit/audit.service.js';
-import { isApiKeyPrincipal } from '../../auth/types/authenticated-user.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import type { PermissionId } from '../../permissions/permission-catalogue.js';
+import { PermissionResolver } from '../../permissions/permission-resolver.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   TenantApiKeyCreatedResponseDto,
@@ -28,7 +29,6 @@ import {
 export const TENANT_API_KEY_AUDIT_ENTITY_TYPE = 'TenantApiKey';
 export const TENANT_API_KEY_AUDIT_SOURCE = 'tenant-api-keys';
 
-const KEY_MANAGER_ROLES: ReadonlySet<string> = new Set(['OWNER', 'ADMIN']);
 const KEY_MANAGER_DENIED_MESSAGE =
   'Only tenant owners and admins can manage API keys.';
 
@@ -58,10 +58,11 @@ export class TenantApiKeyService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly audit: AuditService,
+    private readonly permissions: PermissionResolver,
   ) {}
 
   async list(now: Date = new Date()): Promise<TenantApiKeyListResponseDto> {
-    const { tenantId } = await this.assertKeyManager();
+    const { tenantId } = await this.assertKeyManager('api_key.read');
 
     const rows = await this.prisma.tenantApiKey.findMany({
       where: { tenant_id: tenantId },
@@ -77,7 +78,8 @@ export class TenantApiKeyService {
     dto: CreateTenantApiKeyDto,
     now: Date = new Date(),
   ): Promise<TenantApiKeyCreatedResponseDto> {
-    const { tenantId, actorUserId } = await this.assertKeyManager();
+    const { tenantId, actorUserId } =
+      await this.assertKeyManager('api_key.create');
 
     const pepper = resolveApiKeyPepper();
     if (!pepper) {
@@ -134,7 +136,8 @@ export class TenantApiKeyService {
     id: string,
     now: Date = new Date(),
   ): Promise<TenantApiKeyResponseDto> {
-    const { tenantId, actorUserId } = await this.assertKeyManager();
+    const { tenantId, actorUserId } =
+      await this.assertKeyManager('api_key.revoke');
 
     const existing = await this.prisma.tenantApiKey.findFirst({
       where: { id, tenant_id: tenantId },
@@ -180,18 +183,16 @@ export class TenantApiKeyService {
     return toResponse(current, now);
   }
 
-  private async assertKeyManager(): Promise<{
+  private async assertKeyManager(
+    permission: Extract<PermissionId, `api_key.${string}`>,
+  ): Promise<{
     tenantId: string;
     actorUserId: string;
   }> {
     const user = this.tenantContext.getAuthenticatedUser();
     const tenantId = user?.tenantId;
-    if (
-      !user ||
-      !tenantId ||
-      isApiKeyPrincipal(user) ||
-      !KEY_MANAGER_ROLES.has(user.role ?? '')
-    ) {
+    const access = await this.permissions.resolveUser(user);
+    if (!user || !tenantId || !access?.permissions.has(permission)) {
       throw new ForbiddenException(KEY_MANAGER_DENIED_MESSAGE);
     }
 

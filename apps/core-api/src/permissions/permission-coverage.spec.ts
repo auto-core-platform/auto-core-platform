@@ -9,6 +9,7 @@ import { RequirePublicApiScope } from '../public-api/decorators/require-public-a
 import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
 import { findCoverageProblems } from './permission-coverage.js';
+import { PermissionGuard } from './permission.guard.js';
 import {
   listRegisteredMcpTools,
   listRegisteredRoutes,
@@ -190,7 +191,11 @@ describe('permission coverage', () => {
       if (!legacy || !route) {
         continue;
       }
-      if (legacy.includes('TECH') && !route.mechanicAccessible) {
+      if (
+        legacy.includes('TECH') &&
+        !route.mechanicAccessible &&
+        !route.guardTypes.includes(PermissionGuard)
+      ) {
         violations.push(
           `${id}: TECH listed but route is not mechanic-accessible`,
         );

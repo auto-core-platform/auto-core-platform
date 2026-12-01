@@ -12,6 +12,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WorkshopEstimateDecidedConsumerService } from '../src/workshop/workshop-estimate-decided-consumer.service.js';
 import {
   cleanupTestTenantGraph,
+  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -36,6 +37,7 @@ describe('Domain event store (e2e, AUT-536)', () => {
   let tenantId: string;
   let siteId: string;
   let adminToken: string;
+  let fixtureTenant: Awaited<ReturnType<typeof createTestTenant>>;
   let customerId: string;
   let vehicleId: string;
   let bayId: string;
@@ -47,6 +49,7 @@ describe('Domain event store (e2e, AUT-536)', () => {
 
     basePrisma = app.get(PrismaService);
     const testTenant = await createTestTenant(basePrisma, 'domain-event-store');
+    fixtureTenant = testTenant;
     tenantId = testTenant.tenantId;
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     siteId = await resolveTestMainSiteId(basePrisma, tenantId);
@@ -209,6 +212,20 @@ describe('Domain event store (e2e, AUT-536)', () => {
       .expect(200);
 
     expect(replay.body).toEqual(second.body);
+  });
+
+  it('returns 403 when a SALES member reads the domain event feed', async () => {
+    const bearer = await createMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      fixtureTenant,
+      'SALES',
+    );
+
+    await request(app.getHttpServer())
+      .get('/api/agent/domain-events')
+      .set('Authorization', bearer)
+      .expect(403);
   });
 
   it('rejects a foreign tenant cursor without leaking rows', async () => {
