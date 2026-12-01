@@ -82,20 +82,15 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
       <TableCell className="text-xs max-w-md whitespace-pre-wrap">
         {issues.join('\n') || '—'}
         {props.entityType === 'SUPPLIER_PRICE_LIST' && isPriceJump ? (
-          <div className="mt-1 flex items-center gap-1.5">
+          <label className="mt-1 flex max-sm:min-h-11 cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
             <Checkbox
               id={`accept-row-${row.row_no}`}
               checked={props.acceptAllPriceJumps || props.acceptedRowNumbers.includes(row.row_no)}
               disabled={props.acceptAllPriceJumps}
               onCheckedChange={(checked) => props.onToggleRowAcceptance(row.row_no, checked === true)}
             />
-            <label
-              htmlFor={`accept-row-${row.row_no}`}
-              className="text-xs text-muted-foreground cursor-pointer"
-            >
-              {t('dataImport.dryRun.priceJumps.acceptRow')}
-            </label>
-          </div>
+            {t('dataImport.dryRun.priceJumps.acceptRow')}
+          </label>
         ) : null}
       </TableCell>
     </TableRow>

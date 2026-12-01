@@ -9,6 +9,15 @@ import { invoiceEditorLineToPayloadItem } from "./invoice-draft-item-payload"
 type InvoiceEditor = ReturnType<typeof useInvoiceEditor>
 type UpdateInvoiceMutation = ReturnType<typeof useUpdateInvoice>
 
+// Module level on purpose: `useDebouncedAutoSave` keeps `shouldSave` in its callback
+// dependencies, so a per-render closure would re-arm the debounce timer on every render.
+const shouldSaveDraft = (payload: CreateInvoicePayload) =>
+  Boolean(
+    payload.customerId &&
+      payload.items.length > 0 &&
+      payload.items.every((item) => item.description.trim() !== ""),
+  )
+
 interface UseInvoiceDraftAutosaveOptions {
   invoiceId: string | undefined
   invoice: Invoice | undefined
@@ -93,12 +102,7 @@ export function useInvoiceDraftAutosave({
   const { saveStatus, triggerAutoSave, clearPendingSave, abortInFlightSave } = useDebouncedAutoSave({
     save: saveDraft,
     enabled: Boolean(invoiceId && invoice?.status === "DRAFT" && invoice.sales_order_id),
-    shouldSave: (payload) =>
-      Boolean(
-        payload.customerId &&
-          payload.items.length > 0 &&
-          payload.items.every((item) => item.description.trim() !== ""),
-      ),
+    shouldSave: shouldSaveDraft,
   })
 
   React.useEffect(() => {
