@@ -5,8 +5,10 @@ import {
   type ExecutionContext,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
+import { AuthLocalePreferencesController } from '../../auth/auth-locale-preferences.controller.js';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { RequirePublicApiScope } from '../decorators/require-public-api-scope.decorator.js';
+import { PUBLIC_API_SCOPES } from '../public-api-scopes.js';
 import { ApiKeyAuthGuard } from './api-key.guard.js';
 
 class SampleController {
@@ -33,17 +35,22 @@ const PRINCIPAL = {
 function createContext(
   handler: keyof SampleController,
   headers: Record<string, string> = { authorization: `Bearer ${TOKEN}` },
+  target = {
+    controller: SampleController as object,
+    handler: SampleController.prototype[handler] as object,
+    path: '/api/public/v1/customers',
+  },
 ) {
   const response = { setHeader: jest.fn() };
   const request: Record<string, unknown> = {
     headers,
     method: 'GET',
-    path: '/api/public/v1/customers',
-    route: { path: '/api/public/v1/customers' },
+    path: target.path,
+    route: { path: target.path },
   };
   const context = {
-    getHandler: () => SampleController.prototype[handler],
-    getClass: () => SampleController,
+    getHandler: () => target.handler,
+    getClass: () => target.controller,
     switchToHttp: () => ({
       getRequest: () => request,
       getResponse: () => response,
@@ -140,6 +147,22 @@ describe('ApiKeyAuthGuard', () => {
       expect.objectContaining({ scope: null, httpStatus: 403, reason: 'unmapped_endpoint' }),
     );
     expect(authenticator.consumeRateLimit).not.toHaveBeenCalled();
+  });
+
+  it('refuses even a fully scoped key on the session-only locale preferences route', async () => {
+    authenticator.verifyToken.mockResolvedValue({
+      ...PRINCIPAL,
+      scopes: PUBLIC_API_SCOPES,
+    });
+    const { context } = createContext('unmapped', undefined, {
+      controller: AuthLocalePreferencesController,
+      handler: AuthLocalePreferencesController.prototype.getPreferences,
+      path: '/api/auth/me/preferences',
+    });
+
+    await expect(guard.canActivate(context)).rejects.toMatchObject({
+      status: 403,
+    });
   });
 
   it('rejects a key that lacks the route scope with 403 and audits it', async () => {

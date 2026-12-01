@@ -129,7 +129,7 @@ export class StockTransferCommitService {
       transfer.from_site_id,
       transfer.to_site_id,
     );
-    this.realtimeService.emitStockTransferUpdated(tenantId, {
+    await this.realtimeService.emitStockTransferUpdated(tenantId, {
       action,
       fromSiteId: transfer.from_site_id,
       toSiteId: transfer.to_site_id,

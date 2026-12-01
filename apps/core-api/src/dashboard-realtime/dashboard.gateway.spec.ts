@@ -6,6 +6,7 @@ import type { AuthService } from '../auth/auth.service.js';
 import type { SiteContextService } from '../site/site-context.service.js';
 import type { TenantAuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { asFake } from '../invoices/invoice-fixtures.spec.support.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import {
   AUTH_CLAIMS_UPDATED_EVENT,
   DASHBOARD_ENTITY_UPDATED_EVENT,
@@ -166,6 +167,7 @@ describe('engine.io connection error logging', () => {
     const authService = { authenticateBearerToken: jest.fn() };
     const namespaceGateway = new DashboardGateway(
       authService as unknown as AuthService,
+      asFake<PermissionResolver>({}),
     );
 
     try {
@@ -326,10 +328,12 @@ describe('session maximum age (AUT-747)', () => {
     function liveGateway() {
       const gateway = new DashboardGateway(
         asFake<AuthService>({
-          authenticateBearerToken: jest.fn<
-            (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
-          >(),
+          authenticateBearerToken:
+            jest.fn<
+              (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
+            >(),
         }),
+        asFake<PermissionResolver>({}),
       );
       const server = asFake<Server>({
         use: jest.fn<(fn: unknown) => Server>(),
@@ -490,15 +494,21 @@ describe('DashboardGateway', () => {
     >;
   };
   let siteContext: jest.Mocked<Pick<SiteContextService, 'resolveSiteId'>>;
+  const findMembers = jest.fn<() => Promise<object[]>>();
+  const permissions = new PermissionResolver({
+    tenantMember: { findMany: findMembers },
+  } as never);
   let gateway: InstanceType<typeof DashboardGateway>;
   const createGateway = () =>
     new DashboardGateway(
       asFake<AuthService>(authService),
+      permissions,
       asFake<SiteContextService>(siteContext),
     );
   let middleware: (socket: any, next: (err?: Error) => void) => void;
 
   beforeEach(() => {
+    findMembers.mockReset();
     authService = {
       authenticateBearerToken: jest.fn<
         (authorizationHeader?: string) => Promise<TenantAuthenticatedUser>
@@ -828,14 +838,34 @@ describe('DashboardGateway', () => {
     expect(emit).toHaveBeenCalledWith(SITE_ACCESS_SCOPE_UPDATED_EVENT, payload);
   });
 
-  it('redacts source locations per transfer recipient', () => {
+  function connectTransferRecipients(
+    users: { userId: string; tenantId: string }[],
+  ) {
     const emit = jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
-    const to = jest
-      .fn<Server['to']>()
-      .mockReturnValue(asFake<ReturnType<Server['to']>>({ emit }));
-    gateway.server = asFake<Server>({ to });
+    gateway.server = asFake<Server>({
+      in: () => ({
+        fetchSockets: async () => users.map((data) => ({ data, emit })),
+      }),
+    });
+    return emit;
+  }
 
-    gateway.emitStockTransferUpdated('tenant-a', {
+  function transferMember(firebaseUid: string, role = 'ADMIN') {
+    return { role, demo_access_expires_at: null, user: { firebaseUid } };
+  }
+
+  it('redacts source locations for destination members and keeps delivery in the transfer tenant', async () => {
+    findMembers.mockResolvedValue([
+      transferMember('from-user'),
+      transferMember('to-user'),
+    ]);
+    const emit = connectTransferRecipients([
+      { tenantId: 'tenant-a', userId: 'from-user' },
+      { tenantId: 'tenant-a', userId: 'to-user' },
+      { tenantId: 'tenant-b', userId: 'from-user' },
+    ]);
+
+    await gateway.emitStockTransferUpdated('tenant-a', {
       action: 'UPDATED',
       fromSiteId: 'site-from',
       toSiteId: 'site-to',
@@ -849,10 +879,6 @@ describe('DashboardGateway', () => {
       ],
     });
 
-    expect(to).toHaveBeenNthCalledWith(1, 'site_site-from');
-    expect(to).toHaveBeenNthCalledWith(2, 'site_site-to');
-    expect(to).toHaveBeenNthCalledWith(3, 'user_from-user');
-    expect(to).toHaveBeenNthCalledWith(4, 'user_to-user');
     expect(
       emit.mock.calls.map(([, eventPayload]) => eventPayload.transfer),
     ).toEqual([
@@ -864,18 +890,34 @@ describe('DashboardGateway', () => {
         id: 'transfer-1',
         lines: [{ id: 'line-1', sourceLocationId: null }],
       },
-      {
-        id: 'transfer-1',
-        lines: [{ id: 'line-1', sourceLocationId: 'bin-from' }],
-      },
-      {
-        id: 'transfer-1',
-        lines: [{ id: 'line-1', sourceLocationId: null }],
-      },
     ]);
     expect(
-      emit.mock.calls.every(([eventName]) => eventName === STOCK_TRANSFER_UPDATED_EVENT),
+      emit.mock.calls.every(
+        ([eventName]) => eventName === STOCK_TRANSFER_UPDATED_EVENT,
+      ),
     ).toBe(true);
+  });
+
+  it('stops sending stock transfer projections to a connected member after a downgrade', async () => {
+    findMembers.mockResolvedValueOnce([transferMember('user-1')]);
+    const emit = connectTransferRecipients([
+      { tenantId: 'tenant-a', userId: 'user-1' },
+    ]);
+    const input = {
+      action: 'UPDATED' as const,
+      fromSiteId: 'site-from',
+      toSiteId: 'site-to',
+      transfer: { id: 'transfer-1' },
+      recipients: [{ firebaseUid: 'user-1', includeSourceBin: true }],
+    };
+
+    await gateway.emitStockTransferUpdated('tenant-a', input);
+    findMembers.mockResolvedValueOnce([transferMember('user-1', 'TECH')]);
+    await gateway.emitStockTransferUpdated('tenant-a', input);
+
+    expect(emit.mock.calls.map(([event]) => event)).toEqual([
+      STOCK_TRANSFER_UPDATED_EVENT,
+    ]);
   });
 
   it('moves every user-room socket to the new site room then emits site context updated', async () => {
@@ -959,7 +1001,8 @@ describe('DashboardGateway', () => {
   it('uses the remote socket room set when moving a socket repeatedly', async () => {
     const leave = jest.fn();
     const join = jest.fn();
-    const emit = jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
+    const emit =
+      jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     const remoteSocket = (activeSiteId: string, siteRoom: string) =>
       asFake<RemoteSocketFake>({
         data: { activeSiteId },
