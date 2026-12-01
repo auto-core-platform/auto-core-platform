@@ -1,0 +1,167 @@
+import type { TFunction } from 'i18next'
+import type { NavigateFunction } from 'react-router-dom'
+import { Calculator, CheckCircle2, Lock, Printer, Send, XCircle } from 'lucide-react'
+
+import type { WarrantyClaim, WarrantyClaimStatus } from '@/api/types'
+import { formatDate } from '@/lib/format'
+import {
+  availableStatusChanges,
+  isWarrantyClaimContentEditable,
+  warrantyClaimTypeLabel,
+} from '@/features/workshop/warranty-claims/warranty-claim-form'
+import { canOpenBackOfficeDetail } from './action-role-predicates'
+import {
+  ENTITY_ACTION_IDS,
+  type EntityActionChild,
+  type EntityActionDefinition,
+} from './entity-action'
+import { buildActionDialogHref } from './use-action-dialog-param'
+import { workOrderWarrantyClaimsPath } from './work-order-detail-actions'
+import { sanitizeActionIdSegment } from './work-order-row-actions'
+
+export type WarrantyClaimActionClaim = Pick<WarrantyClaim, 'id' | 'type' | 'status' | 'updatedAt'>
+
+/** The claims of one work order. The editor passes only its open claim, the palette all claims of the order. */
+export type WarrantyClaimsActionRecord = {
+  /** The work order id. */
+  id: string
+  claims: WarrantyClaimActionClaim[]
+}
+
+/** Handlers of the open claim editor. Without them (palette) an action opens the warranty tab with `?action=<id>`. */
+export type WarrantyClaimPageHandlers = {
+  print?: () => void
+  submit?: () => void
+  approve?: () => void
+  reject?: () => void
+  /** Opens the close confirmation of the editor. */
+  close?: () => void
+  /** Sets the claimed amount to the net total of the selected lines (autosaved like a typed amount). */
+  useLinesTotal?: () => void
+}
+
+export type WarrantyClaimActionContext = {
+  navigate: NavigateFunction
+  page?: WarrantyClaimPageHandlers
+}
+
+export type WarrantyClaimActionDefinition = EntityActionDefinition<
+  WarrantyClaimsActionRecord,
+  WarrantyClaimActionContext
+>
+
+/** The query param the warranty tab selects its claim by. */
+export const WARRANTY_CLAIM_SEARCH_PARAM = 'claim'
+
+type PageHandlerKey = keyof WarrantyClaimPageHandlers
+
+function claimChildren(
+  t: TFunction<'workshop'>,
+  parentId: string,
+  handler: PageHandlerKey,
+  record: WarrantyClaimsActionRecord,
+  isAvailable: (claim: WarrantyClaimActionClaim) => boolean,
+): EntityActionChild<WarrantyClaimsActionRecord, WarrantyClaimActionContext>[] {
+  return record.claims.filter(isAvailable).map((claim) => {
+    const id = `${parentId}.${sanitizeActionIdSegment(claim.id)}`
+    return {
+      id,
+      label: t('registryActions.warrantyClaimOption', {
+        type: warrantyClaimTypeLabel(claim.type),
+        date: formatDate(claim.updatedAt),
+      }),
+      run: (row, context) => {
+        const run = context.page?.[handler]
+        if (run) {
+          run()
+          return
+        }
+        const search = new URLSearchParams({ [WARRANTY_CLAIM_SEARCH_PARAM]: claim.id }).toString()
+        context.navigate(buildActionDialogHref(workOrderWarrantyClaimsPath(row.id), id, search))
+      },
+    }
+  })
+}
+
+function canChangeTo(status: Exclude<WarrantyClaimStatus, 'DRAFT'>) {
+  return (claim: WarrantyClaimActionClaim) => availableStatusChanges(claim.status).includes(status)
+}
+
+function claimAction(
+  t: TFunction<'workshop'>,
+  spec: Pick<WarrantyClaimActionDefinition, 'id' | 'kind' | 'label' | 'icon'> & {
+    handler: PageHandlerKey
+    isAvailable: (claim: WarrantyClaimActionClaim) => boolean
+  },
+): WarrantyClaimActionDefinition {
+  return {
+    id: spec.id,
+    kind: spec.kind,
+    label: spec.label,
+    icon: spec.icon,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: (record) => record.claims.some(spec.isAvailable),
+    children: (record) => claimChildren(t, spec.id, spec.handler, record, spec.isAvailable),
+    run: () => undefined,
+  }
+}
+
+/** Record actions of a warranty claim (Garantie/Kulanz tab of the work order). */
+export function createWarrantyClaimActions(t: TFunction<'workshop'>): WarrantyClaimActionDefinition[] {
+  return [
+    claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimPrint,
+      kind: 'run',
+      label: t('registryActions.warrantyPrint'),
+      icon: Printer,
+      handler: 'print',
+      isAvailable: () => true,
+    }),
+    claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimSubmit,
+      kind: 'run',
+      label: t('registryActions.warrantySubmit'),
+      icon: Send,
+      handler: 'submit',
+      isAvailable: canChangeTo('SUBMITTED_EXTERNALLY'),
+    }),
+    claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimApprove,
+      kind: 'dialog',
+      label: t('registryActions.warrantyApprove'),
+      icon: CheckCircle2,
+      handler: 'approve',
+      isAvailable: canChangeTo('APPROVED'),
+    }),
+    claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimReject,
+      kind: 'dialog',
+      label: t('registryActions.warrantyReject'),
+      icon: XCircle,
+      handler: 'reject',
+      isAvailable: canChangeTo('REJECTED'),
+    }),
+    // Opens the close confirmation of the editor, from the page and from the palette.
+    claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimClose,
+      kind: 'dialog',
+      label: t('registryActions.warrantyClose'),
+      icon: Lock,
+      handler: 'close',
+      isAvailable: canChangeTo('CLOSED'),
+    }),
+    claimAction(t, {
+      id: ENTITY_ACTION_IDS.warrantyClaimUseLinesTotal,
+      kind: 'run',
+      label: t('registryActions.warrantyUseLinesTotal'),
+      icon: Calculator,
+      handler: 'useLinesTotal',
+      isAvailable: (claim) => isWarrantyClaimContentEditable(claim.status),
+    }),
+  ]
+}
+
+/** The child id of an action for one claim, e.g. `warrantyClaim.print.<claim>`. */
+export function warrantyClaimActionId(parentId: string, claimId: string): string {
+  return `${parentId}.${sanitizeActionIdSegment(claimId)}`
+}

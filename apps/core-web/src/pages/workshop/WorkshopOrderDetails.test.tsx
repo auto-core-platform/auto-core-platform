@@ -1407,6 +1407,36 @@ describe("WorkshopOrderDetails Characterization", () => {
   // P1: Checkout View
   // =====================================================================
 
+  describe("Cmd+K links (?action=<registry id>)", () => {
+    const renderAt = (search: string) =>
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter initialEntries={[`/workshop/orders/order-1${search}`]}>
+            <Routes>
+              <Route path="/workshop/orders/:id" element={<WorkshopOrderDetails />} />
+            </Routes>
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+
+    // WHEN Cmd+K runs the checkout action THEN the page opens its checkout, as the footer button does.
+    it("opens the checkout for workOrder.checkout", () => {
+      setupDefaultMocks(completedOrder);
+      renderAt("?action=workOrder.checkout");
+
+      expect(screen.getByText(checkoutSummaryCopy.title)).toBeInTheDocument();
+    });
+
+    // WHEN Cmd+K deletes a task THEN the page asks with its own delete confirmation, naming the task.
+    it("opens the task delete confirmation for workOrder.deleteTask.<task>", () => {
+      renderAt("?action=workOrder.deleteTask.task1");
+
+      const dialog = screen.getByRole("alertdialog");
+      expect(within(dialog).getByText(deWorkshop.orderDetail.deleteTaskTitle)).toBeInTheDocument();
+      expect(within(dialog).getByText(/Oil Change/)).toBeInTheDocument();
+    });
+  });
+
   describe("checkout view", () => {
     it("shows net total labelled Summe netto and Checkout in the footer while order is IN_PROGRESS", () => {
       renderComponent();

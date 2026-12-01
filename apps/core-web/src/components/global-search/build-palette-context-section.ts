@@ -1,11 +1,18 @@
 import type { TyreSet } from '@/api/tyre-storage'
+import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
+import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
+import {
+  createLoanerBookingActions,
+  createLoanerFleetActions,
+  toLoanerBookingActionBooking,
+} from '@/features/actions/loaner-actions'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Customer } from '@/api/types'
 import type { Vehicle } from '@/api/types'
 import type { WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
 import type { EstimateRowActionContext } from '@/features/actions/estimate-row-actions'
 import { createEstimateRowActions } from '@/features/actions/estimate-row-actions'
-import type { SalesOrder, WorkshopOrder } from '@/api/types'
+import type { SalesOrder, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
@@ -16,6 +23,8 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import type { WorkshopOrderRowActionContext } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from '@/features/actions/work-order-undo-notes-action'
+import { createWorkOrderDetailActions } from '@/features/actions/work-order-detail-actions'
+import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
@@ -46,6 +55,9 @@ type PaletteContextRunContexts = {
 
 type PaletteRecords = {
   order?: WorkshopOrder
+  warrantyClaims?: WarrantyClaim[]
+  loanerFleet?: LoanerVehicle[]
+  loanerBookings?: LoanerBooking[]
   customer?: Customer
   vehicle?: Vehicle
   estimate?: WorkshopEstimateVersionDetail
@@ -101,6 +113,10 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     input.translations.nav,
   )
+  const describeOrder = () =>
+    input.translations.nav('globalSearch.contextActions.workOrder', {
+      orderNo: order.order_number ?? order.id,
+    })
   const undoItems = mapRegistryActionsToPalette(
     [createWorkshopOrderUndoNotesAction(workshop)],
     input.role,
@@ -108,7 +124,61 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     () => order.order_number ?? order.id,
   )
-  return [...rowActions, ...undoItems]
+  // Checkout, invoice, task and warranty actions of the order page: from Cmd+K they open the page with `?action=<id>`.
+  const detailItems = mapRegistryActionsToPalette(
+    createWorkOrderDetailActions(workshop),
+    input.role,
+    order,
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const warrantyItems = mapRegistryActionsToPalette(
+    createWarrantyClaimActions(workshop),
+    input.role,
+    { id: order.id, claims: input.records.warrantyClaims ?? [] },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const loaner = order.loanerBooking
+  const loanerItems = loaner
+    ? mapRegistryActionsToPalette(
+        createLoanerBookingActions(workshop),
+        input.role,
+        {
+          id: loaner.loanerVehicleId,
+          bookings: [toLoanerBookingActionBooking(loaner, workshopOrderToListRow(order).customer)],
+        },
+        input.runContexts.workshop,
+        describeOrder,
+      )
+    : []
+  return [...rowActions, ...undoItems, ...detailItems, ...warrantyItems, ...loanerItems]
+}
+
+/** The loaner fleet page: new vehicle, and for the focused fleet row a new booking and its booking actions. */
+function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const workshop = input.translations.workshop
+  const vehicle = input.records.loanerFleet?.find((candidate) => candidate.id === input.ref.id)
+  const describe = () => vehicle?.displayName ?? workshop('loaner.title')
+  const fleetItems = mapRegistryActionsToPalette(
+    createLoanerFleetActions(workshop),
+    input.role,
+    { vehicle: vehicle ? { id: vehicle.id } : null },
+    input.runContexts.workshop,
+    describe,
+  )
+  if (!vehicle) return fleetItems
+  const bookings = (input.records.loanerBookings ?? [])
+    .filter((booking) => booking.loanerVehicleId === vehicle.id)
+    .map((booking) => toLoanerBookingActionBooking(booking, getLoanerBookingCustomerLabel(booking)))
+  const bookingItems = mapRegistryActionsToPalette(
+    createLoanerBookingActions(workshop),
+    input.role,
+    { id: vehicle.id, bookings },
+    input.runContexts.workshop,
+    describe,
+  )
+  return [...fleetItems, ...bookingItems]
 }
 
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
@@ -192,6 +262,7 @@ const PALETTE_ITEMS: Record<
   vehicle: vehicleItems,
   estimate: estimateItems,
   tyre_set: tyreSetItems,
+  loaner_vehicle: loanerVehicleItems,
   credit_note: creditNoteItems,
   sales_order: salesOrderItems,
 }

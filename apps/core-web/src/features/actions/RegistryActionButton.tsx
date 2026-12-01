@@ -1,20 +1,26 @@
 import type { ComponentProps } from 'react'
-import { Loader2 } from 'lucide-react'
+import { Loader2, type LucideIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
-import { executeEntityAction, type EntityActionDefinition } from './entity-action'
+import {
+  executeEntityAction,
+  findEntityActionById,
+  type EntityActionDefinition,
+} from './entity-action'
 
 function ActionButtonIcon<TRecord, TRunContext>({
   action,
+  icon,
   showIcon,
   loading,
 }: {
   action: EntityActionDefinition<TRecord, TRunContext>
+  icon?: LucideIcon
   showIcon: boolean
   loading: boolean
 }) {
-  const Icon = loading ? Loader2 : showIcon ? action.icon : undefined
+  const Icon = loading ? Loader2 : showIcon ? (icon ?? action.icon) : undefined
   if (!Icon) {
     return null
   }
@@ -35,9 +41,16 @@ export type RegistryActionButtonProps<TRecord, TRunContext> = Omit<
   runContext: TRunContext
   role: string | undefined
   label?: string
+  /** Page icon when it differs from the registry icon (e.g. a close button of the same toggle action). */
+  icon?: LucideIcon
   showIcon?: boolean
   /** Shows a spinner and disables the button while an async action is in flight. */
   loading?: boolean
+  /**
+   * What the page shows when the role may run the action but the record does not allow it right now:
+   * `hide` (default) or a disabled button, for pages that always showed the button. Roles without access never see it.
+   */
+  whenUnavailable?: 'hide' | 'disable'
 }
 
 export function RegistryActionButton<TRecord, TRunContext>({
@@ -46,13 +59,19 @@ export function RegistryActionButton<TRecord, TRunContext>({
   runContext,
   role,
   label,
+  icon,
   showIcon = true,
   loading = false,
+  whenUnavailable = 'hide',
   variant,
   disabled,
   ...buttonProps
 }: RegistryActionButtonProps<TRecord, TRunContext>) {
-  if (!action.isAllowedForRole(role) || !action.isEnabled(record)) {
+  if (!action.isAllowedForRole(role)) {
+    return null
+  }
+  const available = action.isEnabled(record)
+  if (!available && whenUnavailable === 'hide') {
     return null
   }
 
@@ -61,14 +80,36 @@ export function RegistryActionButton<TRecord, TRunContext>({
       type="button"
       data-action-id={action.id}
       variant={variant ?? (action.destructive ? 'destructive' : 'outline')}
-      disabled={disabled || loading}
+      disabled={disabled || loading || !available}
       onClick={() => {
         executeEntityAction(action, record, runContext)
       }}
       {...buttonProps}
     >
-      <ActionButtonIcon action={action} showIcon={showIcon} loading={loading} />
+      <ActionButtonIcon action={action} icon={icon} showIcon={showIcon} loading={loading} />
       {label ?? action.label}
     </Button>
   )
+}
+
+export type RegistryActionByIdButtonProps<TRecord, TRunContext> = Omit<
+  RegistryActionButtonProps<TRecord, TRunContext>,
+  'action'
+> & {
+  definitions: EntityActionDefinition<TRecord, TRunContext>[]
+  /** A top-level id or a child id (e.g. `warrantyClaim.print.<claim>`). */
+  actionId: string
+}
+
+/** A page button for one definition or child of a registry list, gated and run like the Cmd+K entry. */
+export function RegistryActionByIdButton<TRecord, TRunContext>({
+  definitions,
+  actionId,
+  record,
+  runContext,
+  ...props
+}: RegistryActionByIdButtonProps<TRecord, TRunContext>) {
+  const action = findEntityActionById(definitions, actionId, record, runContext)
+  if (!action) return null
+  return <RegistryActionButton action={action} record={record} runContext={runContext} {...props} />
 }

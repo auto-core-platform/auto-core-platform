@@ -11,6 +11,8 @@ export type GlobalSearchRecordRef =
   | { entity: 'sales_order'; id: string }
   /** An estimate version of the estimates list, known only while its row has focus. */
   | { entity: 'estimate'; id: string }
+  /** The loaner fleet page: the focused fleet row, or an empty id for the page-level actions. */
+  | { entity: 'loaner_vehicle'; id: string }
 
 const RESERVED_VEHICLE_DETAIL_SEGMENTS = new Set([
   APP_ROUTE_PATHS.vehiclePickerlDue.replace('/vehicles/', ''),
@@ -34,7 +36,13 @@ export function parseGlobalSearchRecordRef(
     return { entity: 'sales_order', id: focusedListRowId }
   }
 
-  const workshopOrder = matchPath({ path: APP_ROUTE_PATHS.workshopOrderDetail, end: true }, pathname)
+  if (matchPath({ path: APP_ROUTE_PATHS.workshopLoanerVehicles, end: true }, pathname)) {
+    return { entity: 'loaner_vehicle', id: focusedListRowId ?? '' }
+  }
+
+  const workshopOrder =
+    matchPath({ path: APP_ROUTE_PATHS.workshopOrderDetail, end: true }, pathname) ??
+    matchPath({ path: APP_ROUTE_PATHS.workshopOrderWarrantyClaims, end: true }, pathname)
   if (workshopOrder?.params.id) {
     return { entity: 'workshop_order', id: workshopOrder.params.id }
   }

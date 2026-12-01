@@ -1,5 +1,11 @@
-import { useCallback, useEffect } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
+
+import {
+  executeEntityAction,
+  findEntityActionById,
+  type EntityActionDefinition,
+} from './entity-action'
 
 export const ACTION_DIALOG_SEARCH_PARAM = 'action'
 
@@ -60,4 +66,59 @@ export function useActionParamOpen(actionId: string | readonly string[], onOpen:
       { replace: true },
     )
   }, [matches, onOpen, setSearchParams])
+}
+
+/**
+ * For pages whose registry actions run page handlers: `?action=<id>` calls `dispatch(id)`. When it returns true
+ * (the page owns the id) the param leaves the URL; ids it does not know stay for other listeners.
+ * A dispatch that returns false (data still loading) runs again once its identity changes.
+ */
+export function useActionParamDispatch(dispatch: (actionId: string) => boolean) {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const current = searchParams.get(ACTION_DIALOG_SEARCH_PARAM)
+  // The id this link already ran: a re-render before the URL update must not run it twice.
+  const handledRef = useRef<string | null>(null)
+
+  useEffect(() => {
+    if (current === null) {
+      handledRef.current = null
+      return
+    }
+    if (handledRef.current === current) return
+    if (!dispatch(current)) return
+    handledRef.current = current
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev)
+        next.delete(ACTION_DIALOG_SEARCH_PARAM)
+        return next
+      },
+      { replace: true },
+    )
+  }, [current, dispatch, setSearchParams])
+}
+
+/**
+ * Runs `?action=<id>` (a definition or child id) on a record page with the same gate as the page button.
+ * Waits while the role or the record is still loading.
+ */
+export function useRegistryActionParam<TRecord, TRunContext>(
+  definitions: EntityActionDefinition<TRecord, TRunContext>[],
+  record: TRecord | null | undefined,
+  runContext: TRunContext,
+  role: string | undefined,
+) {
+  const dispatch = useCallback(
+    (actionId: string) => {
+      if (!record || role === undefined) return false
+      const action = findEntityActionById(definitions, actionId, record, runContext)
+      if (!action) return false
+      if (action.isAllowedForRole(role) && action.isEnabled(record)) {
+        executeEntityAction(action, record, runContext)
+      }
+      return true
+    },
+    [definitions, record, role, runContext],
+  )
+  useActionParamDispatch(dispatch)
 }

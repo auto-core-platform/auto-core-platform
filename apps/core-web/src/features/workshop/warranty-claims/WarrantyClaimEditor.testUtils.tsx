@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, vi } from "vitest";
 import { fetchWithAuth } from "@/api/client";
 import type { WarrantyClaim, WorkshopTask } from "@/api/types";
@@ -84,7 +85,11 @@ export const tasks = [
 
 function queryClientWrapper(queryClient: QueryClient) {
   return function Wrapper({ children }: { children: ReactNode }) {
-    return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+    return (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={["/workshop/orders/order-1/garantie-kulanz"]}>{children}</MemoryRouter>
+      </QueryClientProvider>
+    );
   };
 }
 
@@ -102,6 +107,7 @@ export function renderEditor(
       claim={claim}
       tasks={options.orderTasks ?? tasks}
       lineClaimedElsewhere={options.lineClaimedElsewhere ?? new Map()}
+      role="SALES"
     />,
     { wrapper: queryClientWrapper(queryClient) },
   );

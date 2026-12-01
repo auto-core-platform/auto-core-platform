@@ -3,7 +3,6 @@ import type React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
-import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
@@ -18,9 +17,17 @@ import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/type
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import { TaskLineItemsSavingStatus } from '@/components/workshop/TaskLineItemsSavingStatus'
-import { WORKSHOP_TASK_STATUSES } from '@/features/actions/work-order-row-actions'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import {
+  sanitizeActionIdSegment,
+  WORKSHOP_TASK_STATUSES,
+} from '@/features/actions/work-order-row-actions'
 import type { TaskTotals } from '../hooks/useWorkshopCalculations'
 import { WorkshopTaskInspectionChecklist } from '@/components/workshop/WorkshopTaskInspectionChecklist'
+import {
+  WorkOrderDetailActionButton,
+  type WorkOrderDetailActionBinding,
+} from './WorkOrderDetailActionButton'
 
 function taskFeesSegment(fees: number, segment: string) {
   if (fees <= 0) return ''
@@ -87,6 +94,9 @@ export interface TaskListProps {
   onSaveNotes: (value: string) => void
   undoNotesAction?: React.ReactNode
   onOpenFitmentSearch?: (taskId: string) => void
+  actionBinding: WorkOrderDetailActionBinding
+  /** The new-task field, focused when Cmd+K runs the add-task action. */
+  newTaskInputRef?: React.Ref<HTMLInputElement>
 }
 
 export function TaskList({
@@ -158,6 +168,8 @@ function RepairTasksCard({
   canDeleteTask,
   isDeletingTask,
   actions,
+  actionBinding,
+  newTaskInputRef,
 }: RepairTasksCardProps) {
   const { t } = useTranslation('workshop')
 
@@ -172,6 +184,8 @@ function RepairTasksCard({
             isAddingTask={isAddingTask}
             onNewTaskTitleChange={onNewTaskTitleChange}
             onAddTask={onAddTask}
+            actionBinding={actionBinding}
+            inputRef={newTaskInputRef}
           />
         </div>
       </CardHeader>
@@ -200,6 +214,7 @@ function RepairTasksCard({
             canDeleteTask={canDeleteTask}
             isDeletingTask={isDeletingTask}
             onOpenFitmentSearch={actions.onOpenFitmentSearch}
+            actionBinding={actionBinding}
           />
         ))}
       </CardContent>
@@ -284,6 +299,8 @@ interface TaskQuickAddFormProps {
   isAddingTask: boolean
   onNewTaskTitleChange: (value: string) => void
   onAddTask: () => void
+  actionBinding: WorkOrderDetailActionBinding
+  inputRef?: React.Ref<HTMLInputElement>
 }
 
 function TaskQuickAddForm({
@@ -292,12 +309,15 @@ function TaskQuickAddForm({
   isAddingTask,
   onNewTaskTitleChange,
   onAddTask,
+  actionBinding,
+  inputRef,
 }: TaskQuickAddFormProps) {
   const { t } = useTranslation('workshop')
 
   return (
     <div className='flex w-full items-center gap-2 sm:max-w-md'>
       <Input
+        ref={inputRef}
         value={newTaskTitle}
         onChange={(e) => onNewTaskTitleChange(e.target.value)}
         onKeyDown={(e) => {
@@ -312,16 +332,18 @@ function TaskQuickAddForm({
         className='h-11 sm:h-8 min-w-0 flex-1'
         disabled={isLocked}
       />
-      <Button
+      <WorkOrderDetailActionButton
+        binding={actionBinding}
+        actionId={ENTITY_ACTION_IDS.workOrderAddTask}
+        page={{ addTask: onAddTask }}
+        whenUnavailable='disable'
         variant='outline'
         size='sm'
         className='h-11 sm:h-8 shrink-0'
-        onClick={onAddTask}
         disabled={isLocked || isAddingTask}
-      >
-        <Plus className='h-3.5 w-3.5 mr-1' />
-        {t('taskList.addTask')}
-      </Button>
+        icon={Plus}
+        label={t('taskList.addTask')}
+      />
     </div>
   )
 }
@@ -341,6 +363,7 @@ interface TaskAccordionRowProps {
   canDeleteTask: boolean
   isDeletingTask: boolean
   onOpenFitmentSearch?: (taskId: string) => void
+  actionBinding: WorkOrderDetailActionBinding
 }
 
 function TaskRowFace({
@@ -398,8 +421,14 @@ function TaskAccordionRow({
   canDeleteTask,
   isDeletingTask,
   onOpenFitmentSearch,
+  actionBinding,
 }: TaskAccordionRowProps) {
   const { t } = useTranslation('workshop')
+  const taskSegment = sanitizeActionIdSegment(task.id)
+  const page = {
+    openFitmentSearch: onOpenFitmentSearch,
+    requestDeleteTask: onTaskDelete,
+  }
   const lineItems: TaskLineItem[] = (task.lineItems ?? []).map((item, index) => ({
     id: item.id ?? `tmp-${task.id}-${index}`,
     type: item.type,
@@ -490,29 +519,30 @@ function TaskAccordionRow({
             </div>
             <div className='flex items-center gap-2'>
               {!isLocked && onOpenFitmentSearch && (
-                <Button
-                  type='button'
+                <WorkOrderDetailActionButton
+                  binding={actionBinding}
+                  actionId={`${ENTITY_ACTION_IDS.workOrderFitmentSearch}.${taskSegment}`}
+                  page={page}
                   variant='outline'
                   size='sm'
                   className='h-8'
-                  onClick={() => onOpenFitmentSearch(task.id)}
                   data-testid='open-fitment-search-button'
-                >
-                  <Search className='mr-1.5 h-3.5 w-3.5' />
-                  {t('taskList.fitmentSearch')}
-                </Button>
+                  icon={Search}
+                  label={t('taskList.fitmentSearch')}
+                />
               )}
-              <Button
-                type='button'
+              <WorkOrderDetailActionButton
+                binding={actionBinding}
+                actionId={`${ENTITY_ACTION_IDS.workOrderDeleteTask}.${taskSegment}`}
+                page={page}
+                whenUnavailable='disable'
                 variant='ghost'
                 size='sm'
                 className='h-8 text-destructive hover:text-destructive'
-                onClick={() => onTaskDelete(task.id)}
                 disabled={!canDeleteTask || isDeletingTask}
-              >
-                <Trash2 className='mr-1.5 h-3.5 w-3.5' />
-                {t('taskList.deleteTask')}
-              </Button>
+                icon={Trash2}
+                label={t('taskList.deleteTask')}
+              />
             </div>
           </div>
 

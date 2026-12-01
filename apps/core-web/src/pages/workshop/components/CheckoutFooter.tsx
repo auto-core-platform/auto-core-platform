@@ -1,10 +1,16 @@
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { isWorkOrderInvoiceOpenable } from '@/features/actions/work-order-detail-actions'
 import { cn, formatCurrency } from '@/lib/utils'
 import { useStickyBottomChromeHeight } from '@/components/layout/use-sticky-bottom-chrome-height'
 import type { CheckoutFooterTotalKind } from '@/lib/workshop-checkout-billing'
-import { CheckoutSummary, type CheckoutSummaryProps } from "./CheckoutSummary";
+import {
+  CheckoutSummary,
+  type CheckoutActionBindingProps,
+  type CheckoutSummaryProps,
+} from "./CheckoutSummary";
+import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
 
 export interface CheckoutFooterProps extends CheckoutSummaryProps {
   checkoutFooterTotal: number;
@@ -23,7 +29,7 @@ export function CheckoutFooter({
   onPrimaryAction,
   onClose,
   ...summaryProps
-}: CheckoutFooterProps) {
+}: CheckoutFooterProps & CheckoutActionBindingProps) {
   const { t } = useTranslation('workshop')
   const stickyChromeRef = useStickyBottomChromeHeight<HTMLDivElement>()
 
@@ -54,9 +60,19 @@ export function CheckoutFooter({
               {formatCurrency(checkoutFooterTotal)}
             </div>
           </div>
-          <Button className="max-md:min-h-11" onClick={onPrimaryAction}>
-            {primaryActionLabel}
-          </Button>
+          <WorkOrderDetailActionButton
+            binding={summaryProps.actionBinding}
+            actionId={
+              isWorkOrderInvoiceOpenable(summaryProps.actionBinding.record)
+                ? ENTITY_ACTION_IDS.workOrderOpenInvoice
+                : ENTITY_ACTION_IDS.workOrderCheckout
+            }
+            page={{ toggleCheckout: onPrimaryAction }}
+            variant="default"
+            showIcon={false}
+            label={primaryActionLabel}
+            className="max-md:min-h-11"
+          />
         </div>
       </div>
 
@@ -71,10 +87,16 @@ export function CheckoutFooter({
                 {t("checkout.description")}
               </p>
             </div>
-            <Button variant="outline" size="sm" className="max-md:min-h-11" onClick={onClose}>
-              <X className="mr-1.5 h-4 w-4" />
-              {t("checkout.close")}
-            </Button>
+            <WorkOrderDetailActionButton
+              binding={summaryProps.actionBinding}
+              actionId={ENTITY_ACTION_IDS.workOrderCheckout}
+              page={{ toggleCheckout: onClose }}
+              variant="outline"
+              size="sm"
+              icon={X}
+              label={t("checkout.close")}
+              className="max-md:min-h-11"
+            />
           </div>
           <CheckoutSummary {...summaryProps} />
         </div>

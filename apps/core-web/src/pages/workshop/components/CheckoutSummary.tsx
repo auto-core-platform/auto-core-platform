@@ -2,7 +2,7 @@ import { Fragment, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -22,7 +22,13 @@ import {
 import { cn, formatCurrency } from '@/lib/utils'
 import { formatInvoiceNumber } from '@/lib/format'
 import type { Invoice } from '@/api/types'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { sanitizeActionIdSegment } from '@/features/actions/work-order-row-actions'
 import type { GroupedCheckoutTask } from '../hooks/useWorkshopCalculations'
+import {
+  WorkOrderDetailActionButton,
+  type WorkOrderDetailActionBinding,
+} from './WorkOrderDetailActionButton'
 
 // Phone layout stacks the table cells, so headers move into a data-label prefix.
 const mobileLabel =
@@ -55,6 +61,11 @@ export interface CheckoutSummaryProps {
   onReopenTask: (taskId: string) => void
 }
 
+/** The page passes the registry binding next to the props the checkout hook builds. */
+export type CheckoutActionBindingProps = {
+  actionBinding: WorkOrderDetailActionBinding
+}
+
 export function CheckoutSummary({
   activeInvoiceId,
   fetchedInvoice,
@@ -80,8 +91,14 @@ export function CheckoutSummary({
   onCreateDraftInvoice,
   onIssueInvoice,
   onReopenTask,
-}: CheckoutSummaryProps) {
+  actionBinding,
+}: CheckoutSummaryProps & CheckoutActionBindingProps) {
   const { t } = useTranslation('workshop')
+  const page = {
+    createDraftInvoice: onCreateDraftInvoice,
+    issueInvoice: onIssueInvoice,
+    reopenTask: onReopenTask,
+  }
 
   return (
     <Card className='border-primary/20'>
@@ -100,28 +117,34 @@ export function CheckoutSummary({
               </span>
             )}
             {!activeInvoiceId && (
-              <Button
+              <WorkOrderDetailActionButton
+                binding={actionBinding}
+                actionId={ENTITY_ACTION_IDS.workOrderCreateDraftInvoice}
+                page={page}
+                whenUnavailable='disable'
+                variant='default'
                 size='sm'
+                showIcon={false}
                 className='max-md:min-h-11'
-                onClick={onCreateDraftInvoice}
                 disabled={!canCreateDraftInCheckout || createDraftPending}
                 aria-busy={createDraftPending}
-              >
-                {t('checkoutSummary.createDraft')}
-                {createDraftPending ? <span className='sr-only'>{t('checkoutSummary.creatingDraft')}</span> : null}
-              </Button>
+                loading={createDraftPending}
+              />
             )}
             {activeInvoiceId && fetchedInvoice?.status === 'DRAFT' && (
-              <Button
+              <WorkOrderDetailActionButton
+                binding={actionBinding}
+                actionId={ENTITY_ACTION_IDS.workOrderIssueInvoice}
+                page={page}
+                whenUnavailable='disable'
+                variant='default'
                 size='sm'
+                showIcon={false}
                 className='max-md:min-h-11'
-                onClick={onIssueInvoice}
                 disabled={!canIssueInvoiceInCheckout || issuePending}
                 aria-busy={issuePending}
-              >
-                {t('checkoutSummary.issue')}
-                {issuePending ? <span className='sr-only'>{t('checkoutSummary.issuing')}</span> : null}
-              </Button>
+                loading={issuePending}
+              />
             )}
             {activeInvoiceId && isInvoiceLoading && (
               <span className='text-xs text-muted-foreground'>{t('checkoutSummary.loadingInvoice')}</span>
@@ -159,11 +182,14 @@ export function CheckoutSummary({
                       <TableCell colSpan={3} className='max-md:basis-full'>
                         <div className='flex items-center justify-between gap-2'>
                           <div className='flex items-center gap-1'>
-                            <Button
+                            {/* Expands the line rows: a view disclosure like the task rows, not a record action. */}
+                            <button
                               type='button'
-                              variant='ghost'
-                              size='icon'
-                              className='h-7 w-7 max-md:size-11'
+                              className={cn(
+                                buttonVariants({ variant: 'ghost', size: 'icon' }),
+                                'h-7 w-7 max-md:size-11',
+                              )}
+                              aria-expanded={isExpanded}
                               aria-label={
                                 isExpanded
                                   ? t('checkoutSummary.collapse', { task: task.title })
@@ -176,7 +202,7 @@ export function CheckoutSummary({
                               ) : (
                                 <ChevronRight className='h-4 w-4 text-muted-foreground' />
                               )}
-                            </Button>
+                            </button>
                             <button
                               type='button'
                               className='font-semibold text-left max-md:min-h-11'
@@ -186,14 +212,16 @@ export function CheckoutSummary({
                             </button>
                           </div>
                           {!isLocked && (
-                            <Button
+                            <WorkOrderDetailActionButton
+                              binding={actionBinding}
+                              actionId={`${ENTITY_ACTION_IDS.workOrderReopenTask}.${sanitizeActionIdSegment(task.id)}`}
+                              page={page}
                               variant='ghost'
                               size='sm'
+                              showIcon={false}
+                              label={t('checkoutSummary.reopenTask')}
                               className='h-7 px-2 max-md:min-h-11'
-                              onClick={() => onReopenTask(task.id)}
-                            >
-                              {t('checkoutSummary.reopenTask')}
-                            </Button>
+                            />
                           )}
                         </div>
                       </TableCell>

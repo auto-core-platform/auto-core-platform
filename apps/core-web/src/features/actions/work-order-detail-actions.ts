@@ -1,0 +1,269 @@
+import type { TFunction } from 'i18next'
+import type { NavigateFunction } from 'react-router-dom'
+import {
+  FileText,
+  ListPlus,
+  Receipt,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  ShoppingCart,
+  Trash2,
+} from 'lucide-react'
+
+import type { WorkshopOrder, WorkshopTask } from '@/api/types'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import {
+  canManageWorkshopTasks,
+  canOpenBackOfficeDetail,
+  isWorkshopOrderLockedStatus,
+} from './action-role-predicates'
+import {
+  ENTITY_ACTION_IDS,
+  type EntityActionChild,
+  type EntityActionDefinition,
+} from './entity-action'
+import { buildActionDialogHref } from './use-action-dialog-param'
+import { sanitizeActionIdSegment } from './work-order-row-actions'
+
+/** What the work order detail actions read: the order, plus the invoice state the checkout knows on the page. */
+export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoice'> & {
+  tasks?: Pick<WorkshopTask, 'id' | 'title'>[] | null
+  /** Status of the linked invoice once the page loaded it. Unknown (undefined) in the palette. */
+  invoiceStatus?: string | null
+  /** Draft invoice created in the checkout before the order refetch links it. */
+  checkoutInvoiceId?: string | null
+  /** The checkout panel is open on the page: it can still be closed after the order got invoiced. */
+  isCheckoutOpen?: boolean
+}
+
+/** Handlers of the open work order page. Without them (palette) an action opens the page with `?action=<id>`. */
+export type WorkOrderDetailPageHandlers = {
+  toggleCheckout?: () => void
+  createDraftInvoice?: () => void
+  issueInvoice?: () => void
+  reopenTask?: (taskId: string) => void
+  addTask?: () => void
+  openFitmentSearch?: (taskId: string) => void
+  requestDeleteTask?: (taskId: string) => void
+  createWarrantyClaim?: () => void
+}
+
+export type WorkOrderDetailActionContext = {
+  navigate: NavigateFunction
+  page?: WorkOrderDetailPageHandlers
+}
+
+export type WorkOrderDetailActionDefinition = EntityActionDefinition<
+  WorkOrderDetailRecord,
+  WorkOrderDetailActionContext
+>
+type Child = EntityActionChild<WorkOrderDetailRecord, WorkOrderDetailActionContext>
+
+export function workOrderDetailPath(orderId: string): string {
+  return APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', orderId)
+}
+
+export function workOrderWarrantyClaimsPath(orderId: string): string {
+  return APP_ROUTE_PATHS.workshopOrderWarrantyClaims.replace(':id', orderId)
+}
+
+function openOnPage(context: WorkOrderDetailActionContext, path: string, actionId: string) {
+  context.navigate(buildActionDialogHref(path, actionId))
+}
+
+function linkedInvoiceId(record: WorkOrderDetailRecord): string | null {
+  return record.invoice?.id ?? record.checkoutInvoiceId ?? null
+}
+
+/** The footer opens the invoice instead of the checkout once the order is invoiced. */
+export function isWorkOrderInvoiceOpenable(record: WorkOrderDetailRecord): boolean {
+  return record.status === 'INVOICED' && Boolean(record.invoice?.id)
+}
+
+export function canCreateWorkOrderDraftInvoice(record: WorkOrderDetailRecord): boolean {
+  return record.status === 'COMPLETED' && !linkedInvoiceId(record)
+}
+
+/** The page knows the invoice status; the palette offers it for any linked invoice and the page checks again. */
+export function canIssueWorkOrderInvoice(record: WorkOrderDetailRecord): boolean {
+  if (!linkedInvoiceId(record) || isWorkshopOrderLockedStatus(record.status)) return false
+  return record.invoiceStatus === undefined || record.invoiceStatus === 'DRAFT'
+}
+
+/** Mirrors `canDeleteTasks` of the page: no task is deleted from an invoiced order or once an invoice is linked. */
+export function canDeleteWorkOrderTasks(record: WorkOrderDetailRecord): boolean {
+  return !isWorkshopOrderLockedStatus(record.status) && !linkedInvoiceId(record)
+}
+
+function isOrderOpen(record: WorkOrderDetailRecord): boolean {
+  return !isWorkshopOrderLockedStatus(record.status)
+}
+
+function hasTasks(record: WorkOrderDetailRecord): boolean {
+  return (record.tasks?.length ?? 0) > 0
+}
+
+/** One child per task. On the page it runs the page handler, from the palette it opens the page with its id. */
+function taskChildren(
+  parentId: string,
+  record: WorkOrderDetailRecord,
+  runOnPage: (taskId: string, page: WorkOrderDetailPageHandlers) => void,
+): Child[] {
+  return (record.tasks ?? []).map((task) => {
+    const id = `${parentId}.${sanitizeActionIdSegment(task.id)}`
+    return {
+      id,
+      label: task.title,
+      run: (row, context) => {
+        if (context.page) runOnPage(task.id, context.page)
+        else openOnPage(context, workOrderDetailPath(row.id), id)
+      },
+    }
+  })
+}
+
+/** Runs the page handler, or opens the work order page with `?action=<id>` so the page runs it. */
+function pageOrLink(
+  id: string,
+  handler: (page: WorkOrderDetailPageHandlers) => (() => void) | undefined,
+  path: (orderId: string) => string = workOrderDetailPath,
+) {
+  return (record: WorkOrderDetailRecord, context: WorkOrderDetailActionContext) => {
+    const run = context.page ? handler(context.page) : undefined
+    if (run) run()
+    else openOnPage(context, path(record.id), id)
+  }
+}
+
+function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition[] {
+  return [
+    {
+      id: ENTITY_ACTION_IDS.workOrderCheckout,
+      kind: 'dialog',
+      label: t('checkout.primaryAction'),
+      icon: ShoppingCart,
+      isAllowedForRole: canOpenBackOfficeDetail,
+      isEnabled: (record) => !isWorkOrderInvoiceOpenable(record) || record.isCheckoutOpen === true,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderCheckout, (page) => page.toggleCheckout),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderOpenInvoice,
+      kind: 'navigate',
+      label: t('checkout.openInvoice'),
+      icon: Receipt,
+      isAllowedForRole: canOpenBackOfficeDetail,
+      isEnabled: isWorkOrderInvoiceOpenable,
+      run: (record, { navigate }) => {
+        if (record.invoice?.id) navigate(`/sales/invoices/${record.invoice.id}`)
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderCreateDraftInvoice,
+      kind: 'run',
+      label: t('checkoutSummary.createDraft'),
+      icon: FileText,
+      isAllowedForRole: canOpenBackOfficeDetail,
+      isEnabled: canCreateWorkOrderDraftInvoice,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderCreateDraftInvoice, (page) => page.createDraftInvoice),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderIssueInvoice,
+      kind: 'run',
+      label: t('checkoutSummary.issue'),
+      icon: Receipt,
+      isAllowedForRole: canOpenBackOfficeDetail,
+      isEnabled: canIssueWorkOrderInvoice,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderIssueInvoice, (page) => page.issueInvoice),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderReopenTask,
+      kind: 'run',
+      label: t('checkoutSummary.reopenTask'),
+      icon: RotateCcw,
+      isAllowedForRole: canOpenBackOfficeDetail,
+      isEnabled: (record) => isOrderOpen(record) && hasTasks(record),
+      children: (record) =>
+        taskChildren(ENTITY_ACTION_IDS.workOrderReopenTask, record, (taskId, page) =>
+          page.reopenTask?.(taskId),
+        ),
+      run: () => undefined,
+    },
+  ]
+}
+
+function taskActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition[] {
+  return [
+    {
+      id: ENTITY_ACTION_IDS.workOrderAddTask,
+      kind: 'dialog',
+      label: t('registryActions.addTask'),
+      icon: ListPlus,
+      isAllowedForRole: canManageWorkshopTasks,
+      isEnabled: isOrderOpen,
+      run: pageOrLink(ENTITY_ACTION_IDS.workOrderAddTask, (page) => page.addTask),
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderFitmentSearch,
+      kind: 'dialog',
+      label: t('taskList.fitmentSearch'),
+      icon: Search,
+      isAllowedForRole: canManageWorkshopTasks,
+      isEnabled: (record) => isOrderOpen(record) && hasTasks(record),
+      children: (record) =>
+        taskChildren(ENTITY_ACTION_IDS.workOrderFitmentSearch, record, (taskId, page) =>
+          page.openFitmentSearch?.(taskId),
+        ),
+      run: () => undefined,
+    },
+    {
+      // Opens the delete confirmation of the page (DeleteTaskDialog), from the page and from the palette.
+      id: ENTITY_ACTION_IDS.workOrderDeleteTask,
+      kind: 'dialog',
+      label: t('taskList.deleteTask'),
+      icon: Trash2,
+      isAllowedForRole: canManageWorkshopTasks,
+      isEnabled: (record) => canDeleteWorkOrderTasks(record) && hasTasks(record),
+      children: (record) =>
+        taskChildren(ENTITY_ACTION_IDS.workOrderDeleteTask, record, (taskId, page) =>
+          page.requestDeleteTask?.(taskId),
+        ),
+      run: () => undefined,
+    },
+  ]
+}
+
+export function createWorkOrderCreateWarrantyClaimAction(
+  t: TFunction<'workshop'>,
+): WorkOrderDetailActionDefinition {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderCreateWarrantyClaim,
+    kind: 'run',
+    label: t('registryActions.createWarrantyClaim'),
+    icon: ShieldCheck,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: pageOrLink(
+      ENTITY_ACTION_IDS.workOrderCreateWarrantyClaim,
+      (page) => page.createWarrantyClaim,
+      workOrderWarrantyClaimsPath,
+    ),
+  }
+}
+
+/** Record actions of the work order page (checkout, invoice, tasks) and of its warranty tab. */
+export function createWorkOrderDetailActions(
+  t: TFunction<'workshop'>,
+): WorkOrderDetailActionDefinition[] {
+  return [...checkoutActions(t), ...taskActions(t), createWorkOrderCreateWarrantyClaimAction(t)]
+}
+
+/** One action of `createWorkOrderDetailActions` by id, for a page button. */
+export function pickWorkOrderDetailAction(
+  definitions: WorkOrderDetailActionDefinition[],
+  id: string,
+): WorkOrderDetailActionDefinition {
+  const definition = definitions.find((candidate) => candidate.id === id)
+  if (!definition) throw new Error(`Unknown work order detail action ${id}`)
+  return definition
+}

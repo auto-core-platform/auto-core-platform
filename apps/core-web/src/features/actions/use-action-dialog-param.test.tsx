@@ -1,8 +1,15 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { useState } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { buildActionDialogHref, useActionDialogParam, useActionParamOpen } from './use-action-dialog-param'
+import type { EntityActionDefinition } from './entity-action'
+import {
+  buildActionDialogHref,
+  useActionDialogParam,
+  useActionParamOpen,
+  useRegistryActionParam,
+} from './use-action-dialog-param'
 
 function ActionDialogHarness({ actionId }: { actionId: string | readonly string[] }) {
   const location = useLocation()
@@ -89,5 +96,91 @@ describe('useActionParamOpen', () => {
 
     expect(onOpen).not.toHaveBeenCalled()
     expect(screen.getByTestId('search')).toHaveTextContent('?action=other')
+  })
+})
+
+type ParamRecord = { id: string; status: string }
+const paramRun = vi.fn()
+const paramDefinitions: EntityActionDefinition<ParamRecord, object>[] = [
+  {
+    id: 'item.archive',
+    kind: 'run',
+    label: 'Archive',
+    isAllowedForRole: (role) => role === 'ADMIN',
+    isEnabled: (record) => record.status === 'OPEN',
+    run: paramRun,
+  },
+]
+
+function RegistryParamHarness({ role, record }: { role: string | undefined; record: ParamRecord | null }) {
+  const [, forceRender] = useState(0)
+  useRegistryActionParam(paramDefinitions, record, {}, role)
+  return (
+    <div>
+      <span data-testid="search">{useLocation().search}</span>
+      <button type="button" onClick={() => forceRender((count) => count + 1)}>
+        rerender
+      </button>
+    </div>
+  )
+}
+
+describe('useRegistryActionParam', () => {
+  afterEach(() => {
+    cleanup()
+    paramRun.mockClear()
+  })
+
+  // Catches a Cmd+K link that runs twice (re-render before the URL update) or skips the page gate.
+  it('runs a registered ?action once with the page gate and removes the param', () => {
+    const record = { id: 'r1', status: 'OPEN' }
+    render(
+      <MemoryRouter initialEntries={['/items/r1?tab=2&action=item.archive']}>
+        <RegistryParamHarness role="ADMIN" record={record} />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'rerender' }))
+    expect(paramRun).toHaveBeenCalledTimes(1)
+    expect(paramRun).toHaveBeenCalledWith(record, {})
+    expect(screen.getByTestId('search')).toHaveTextContent('?tab=2')
+  })
+
+  it.each([
+    ['a role without access', 'SALES', { id: 'r1', status: 'OPEN' }],
+    ['a record the action does not apply to', 'ADMIN', { id: 'r1', status: 'DONE' }],
+  ])('drops the link without running it for %s', (_case, role, record) => {
+    render(
+      <MemoryRouter initialEntries={['/items/r1?action=item.archive']}>
+        <RegistryParamHarness role={role} record={record} />
+      </MemoryRouter>,
+    )
+
+    expect(paramRun).not.toHaveBeenCalled()
+    expect(screen.getByTestId('search')).toBeEmptyDOMElement()
+  })
+
+  it('leaves unknown ids and waits while the record is loading', () => {
+    const { rerender } = render(
+      <MemoryRouter initialEntries={['/items/r1?action=item.archive']}>
+        <RegistryParamHarness role="ADMIN" record={null} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('search')).toHaveTextContent('?action=item.archive')
+
+    rerender(
+      <MemoryRouter initialEntries={['/items/r1?action=item.archive']}>
+        <RegistryParamHarness role="ADMIN" record={{ id: 'r1', status: 'OPEN' }} />
+      </MemoryRouter>,
+    )
+    expect(paramRun).toHaveBeenCalledTimes(1)
+
+    cleanup()
+    render(
+      <MemoryRouter initialEntries={['/items/r1?action=recordTyreMeasurement']}>
+        <RegistryParamHarness role="ADMIN" record={{ id: 'r1', status: 'OPEN' }} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByTestId('search')).toHaveTextContent('?action=recordTyreMeasurement')
   })
 })

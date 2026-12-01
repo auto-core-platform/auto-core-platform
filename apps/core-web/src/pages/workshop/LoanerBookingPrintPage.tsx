@@ -1,15 +1,25 @@
-import { useParams } from 'react-router-dom'
+import { useMemo } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { formatDateTime } from '@/lib/format'
 import { useTranslation } from 'react-i18next'
 import { useLoanerBooking, getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useAuthSession } from '@/api/auth-session'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import {
+  createLoanerBookingPrintAction,
+  LOANER_VEHICLE_SEARCH_PARAM,
+} from '@/features/actions/loaner-actions'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
 export default function LoanerBookingPrintPage() {
   const { t } = useTranslation('workshop')
   const { id = '' } = useParams<{ id: string }>()
   const { data: booking, isLoading, isError } = useLoanerBooking(id)
+  const role = useAuthSession()?.data?.activeRole
+  const printAction = useMemo(() => createLoanerBookingPrintAction(t), [t])
 
   useDocumentTitle(booking?.id)
 
@@ -34,10 +44,22 @@ export default function LoanerBookingPrintPage() {
       `}</style>
       <div className='mx-auto max-w-3xl space-y-8 p-8 print:p-0'>
         <div className='loaner-print-actions flex justify-end gap-2'>
-          <Button variant='outline' onClick={() => window.history.back()}>
-            {t('loanerPrint.back')}
+          <Button variant='outline' asChild>
+            <Link
+              to={`${APP_ROUTE_PATHS.workshopLoanerVehicles}?${LOANER_VEHICLE_SEARCH_PARAM}=${encodeURIComponent(booking.loanerVehicleId)}`}
+            >
+              {t('loanerPrint.back')}
+            </Link>
           </Button>
-          <Button onClick={() => window.print()}>{t('loanerPrint.print')}</Button>
+          <RegistryActionButton
+            action={printAction}
+            record={booking}
+            runContext={{}}
+            role={role}
+            variant='default'
+            showIcon={false}
+            label={t('loanerPrint.print')}
+          />
         </div>
 
         <header className='space-y-2 border-b border-border pb-4'>

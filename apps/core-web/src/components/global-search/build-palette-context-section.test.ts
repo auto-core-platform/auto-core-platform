@@ -4,7 +4,7 @@ import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { TyreSet } from '@/api/tyre-storage'
-import type { WorkshopOrder } from '@/api/types'
+import type { WarrantyClaim, WorkshopOrder } from '@/api/types'
 import { downloadCreditNotePdf, type CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { canPrintCreditNote, canRecordTyreMeasurement } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS, isRegisteredEntityActionId } from '@/features/actions/entity-action'
@@ -497,5 +497,84 @@ describe('credit note print page and palette parity', () => {
     await waitFor(() => expect(downloadCreditNotePdf).toHaveBeenCalledWith('cn-1', { poll: false }))
     expect(triggerBlobDownload).toHaveBeenCalledWith(blob, 'credit_note_cn_2026_0001.pdf')
     expect(generateAndDownload).not.toHaveBeenCalled()
+  })
+})
+
+describe('work order page actions in the palette (AUT-703)', () => {
+  const completedOrder: WorkshopOrder = {
+    id: 'order-1',
+    order_number: 'WO-703',
+    status: 'COMPLETED',
+    purpose: 'CUSTOMER_REPAIR',
+    vehicle_id: 'vehicle-1',
+    odometer: 1000,
+    fuel_level: 50,
+    customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example' },
+    vehicle: { id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2024 },
+    tasks: [],
+    createdAt: '2026-01-01T12:00:00Z',
+    loanerBooking: {
+      id: 'booking-1',
+      status: 'RESERVED',
+      plannedFrom: '2026-12-01T07:00:00.000Z',
+      plannedTo: '2026-12-02T16:00:00.000Z',
+      loanerVehicleId: 'loaner-1',
+      displayName: 'Golf',
+      vehicleMake: 'VW',
+      vehicleModel: 'Golf',
+      vehiclePlate: null,
+    },
+  }
+  const draftClaim = {
+    id: 'claim-1',
+    type: 'GARANTIE',
+    status: 'DRAFT',
+    updatedAt: '2026-11-20T10:00:00.000Z',
+  } as unknown as WarrantyClaim
+
+  function sectionFor(role: string) {
+    const navigate = vi.fn()
+    const section = buildPaletteContextSection(
+      { entity: 'workshop_order', id: completedOrder.id },
+      role,
+      '',
+      { order: completedOrder, warrantyClaims: [draftClaim] },
+      translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+    return { items: section?.items ?? [], navigate }
+  }
+
+  // WHEN an advisor opens Cmd+K on the order THEN checkout, warranty and loaner actions open the page that runs them.
+  it('opens the checkout, warranty claim and loaner pages with the registry action id', () => {
+    const { items, navigate } = sectionFor('SALES')
+    const byId = (id: string) => items.find((item) => item.id === id)
+
+    byId(ENTITY_ACTION_IDS.workOrderCreateDraftInvoice)?.onSelect()
+    byId(ENTITY_ACTION_IDS.warrantyClaimPrint)?.children?.[0]?.onSelect()
+    byId(ENTITY_ACTION_IDS.loanerBookingHandOver)?.children?.[0]?.onSelect()
+
+    expect(navigate.mock.calls).toEqual([
+      ['/workshop/orders/order-1?action=workOrder.createDraftInvoice'],
+      ['/workshop/orders/order-1/garantie-kulanz?claim=claim-1&action=warrantyClaim.print.claim1'],
+      ['/workshop/loaner-vehicles?vehicle=loaner-1&action=loanerBooking.handOver.booking1'],
+    ])
+    expect(byId(ENTITY_ACTION_IDS.workOrderIssueInvoice)).toBeUndefined()
+    expect(byId(ENTITY_ACTION_IDS.loanerBookingReturn)).toBeUndefined()
+  })
+
+  it('withholds the page actions from a technician, who has none of these buttons', () => {
+    const ids = sectionFor('TECH').items.map((item) => item.id)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderCheckout)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.warrantyClaimPrint)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.loanerBookingCancel)
   })
 })
