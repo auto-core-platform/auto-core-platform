@@ -1,4 +1,6 @@
 import './instrument.js';
+import type { Server as HttpServer } from 'node:http';
+import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { ApiRootModule } from './api-root.module.js';
 import {
@@ -6,6 +8,7 @@ import {
   isObserveTelemetryConfigured,
 } from './common/index.js';
 import { configureCoreHttpApp } from './common/http/configure-core-http-app.js';
+import { attachUpgradeSocketErrorHandler } from './common/http/http-security.js';
 import { LogLevelService } from './common/logging/index.js';
 import { validateEnv } from './config/env.js';
 import { assertE2eFullstackInMemoryPdfAllowed } from './e2e-fullstack/assert-in-memory-pdf-allowed.js';
@@ -53,6 +56,10 @@ async function bootstrap() {
   });
 
   const port = env.PORT || 3000;
+  attachUpgradeSocketErrorHandler(
+    app.getHttpServer() as HttpServer,
+    new Logger('UpgradeSocketGuard'),
+  );
   await app.listen(port, '0.0.0.0');
   console.log(`Application is running on: http://0.0.0.0:${port}`);
   runStartupScheduledJobTrigger(app);

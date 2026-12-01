@@ -1,6 +1,9 @@
 import { INestApplication } from '@nestjs/common';
+import type { Server as HttpServer } from 'node:http';
+import { createConnection, type Socket as NetSocket } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
 import { AuthService } from '../src/auth/auth.service.js';
+import { attachUpgradeSocketErrorHandler } from '../src/common/http/http-security.js';
 import {
   DASHBOARD_ENTITY_UPDATED_EVENT,
   type DashboardEntityUpdatedPayload,
@@ -12,6 +15,37 @@ import {
   runWithTenantContext,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+
+const UNRELATED_UPGRADE_PATH = '/api/unrelated-upgrade-path';
+
+async function abortUpgradeOnUnrelatedPath(
+  server: HttpServer,
+  port: number,
+): Promise<void> {
+  const upgradedSocket = await new Promise<NetSocket>((resolve) => {
+    server.once('upgrade', (_request, socket) => resolve(socket as NetSocket));
+    const client = createConnection({ host: '127.0.0.1', port }, () => {
+      client.write(
+        [
+          `GET ${UNRELATED_UPGRADE_PATH} HTTP/1.1`,
+          `Host: 127.0.0.1:${port}`,
+          'Upgrade: websocket',
+          'Connection: Upgrade',
+          'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==',
+          'Sec-WebSocket-Version: 13',
+          '',
+          '',
+        ].join('\r\n'),
+      );
+    });
+    // The gateway never answers this handshake, so the client side drops.
+    client.on('error', () => client.destroy());
+  });
+
+  upgradedSocket.destroy(
+    Object.assign(new Error('aborted upgrade'), { code: 'ECONNABORTED' }),
+  );
+}
 
 async function connectRealtimeSocket(
   baseUrl: string,
@@ -235,5 +269,40 @@ describe('Dashboard realtime authenticated socket (e2e)', () => {
     expect(receivedA.map((item) => item.entityId)).not.toContain(
       rolledBackCustomerId,
     );
+  });
+
+  it('accepts a gateway upgrade and emits events after an aborted upgrade on another path', async () => {
+    const warnings: string[] = [];
+    const httpServer = app.getHttpServer() as HttpServer;
+    attachUpgradeSocketErrorHandler(httpServer, {
+      warn: (message: string) => warnings.push(message),
+    });
+    await abortUpgradeOnUnrelatedPath(httpServer, Number(new URL(baseUrl).port));
+
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('ECONNABORTED');
+    expect(warnings[0]).not.toContain('127.0.0.1');
+
+    const socket = await connectRealtimeSocket(baseUrl, tenantA.authToken);
+    openSockets.push(socket);
+
+    const emittedEvent = waitForMatchingEvent(
+      socket,
+      (payload) => payload.type === 'CUSTOMER' && payload.action === 'CREATED',
+    );
+    const customer = await runWithTenantContext(tenantA.tenantId, () =>
+      tenantA.prisma.customer.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          type: 'PRIVATE',
+          first_name: 'AfterAbort',
+          last_name: 'Realtime',
+          email: `rt-abort-${Date.now()}@example.com`,
+        },
+      }),
+    );
+    const payload = await emittedEvent;
+
+    expect(payload.entityId).toBe(customer.id);
   });
 });
