@@ -301,6 +301,7 @@
   "LABOR_NOT_AVAILABLE": "Arbeitsposition erfordert einen konfigurierten Arbeitsvorgang.",
   "LANDING_DEMO_ACCOUNT_CONFLICT": "Demo-Zugang kann für diese E-Mail nicht bereitgestellt werden.",
   "LANDING_DEMO_CAPTCHA_FAILED": "Die Sicherheitsprüfung konnte nicht bestanden werden.",
+  "LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED": "Der Demo-Zugang ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.",
   "LANDING_DEMO_INVALID_REQUEST": "Name und Betriebsname sind erforderlich.",
   "LANDING_DEMO_RATE_LIMITED": "Zu viele Anfragen – bitte später erneut versuchen.",
   "LANDING_DEMO_SIGN_IN_GRANT_INVALID": "Demo-Anmeldegrant ungültig.",

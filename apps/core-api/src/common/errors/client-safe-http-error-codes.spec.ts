@@ -492,4 +492,18 @@ describe('client-safe allowlist parity', () => {
       readWebPublicErrorCodes().has('COMMUNICATION_CONTROLLER_REQUIRED'),
     ).toBe(true);
   });
+
+  // Regression (AUT-741): missing from CLIENT_SAFE_HTTP_ERROR_CODES caused 503 masking to "Something went wrong (ref: ...)".
+  it('allowlists and publishes LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED', () => {
+    expect(
+      CLIENT_SAFE_HTTP_ERROR_CODES.has(
+        'LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED',
+      ),
+    ).toBe(true);
+    expect(
+      readWebPublicErrorCodes().has(
+        'LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED',
+      ),
+    ).toBe(true);
+  });
 });
