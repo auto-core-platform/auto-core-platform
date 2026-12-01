@@ -51,7 +51,7 @@
     "agent-eval:fixtures": "node scripts/generate-agent-eval-fixtures.mjs"
   },
   "dependencies": {
-    "@google-cloud/speech": "^8.0.1",
+    "@google-cloud/speech": "^8.2.1",
     "@google-cloud/storage": "^8.0.0",
     "@google-cloud/tasks": "^7.3.0",
     "@google-cloud/translate": "^10.0.1",
