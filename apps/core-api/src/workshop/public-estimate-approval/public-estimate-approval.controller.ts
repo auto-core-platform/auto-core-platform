@@ -7,9 +7,11 @@ import {
   Param,
   Post,
   Req,
+  Res,
 } from '@nestjs/common';
 import {
   ApiConflictResponse,
+  ApiFoundResponse,
   ApiGoneResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -19,7 +21,7 @@ import {
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { Public } from '../../common/decorators/public.decorator.js';
 import { ESTIMATE_APPROVAL_IP_THROTTLER } from './public-estimate-approval.constants.js';
 import { PublicEstimateDecisionDto } from './public-estimate-approval.dto.js';
@@ -71,6 +73,30 @@ export class PublicEstimateApprovalController {
   @ApiTooManyRequestsResponse({ description: 'Too many requests.' })
   read(@Param('token') token: string): Promise<PublicEstimateView> {
     return this.approvals.read(token);
+  }
+
+  @Public()
+  @Get(':token/tyre-photos/:position')
+  @Throttle({ [ESTIMATE_APPROVAL_IP_THROTTLER]: { limit: 120, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Redirect to a short-lived signed URL for a tyre report photo',
+    description:
+      'Validates the approval token and redirects to a short-lived signed read URL for the frozen wheel photo.',
+  })
+  @ApiFoundResponse({ description: 'Redirects to the signed photo URL.' })
+  @ApiNotFoundResponse({ description: 'The link or photo is not valid.' })
+  @ApiGoneResponse({ description: 'The link has expired or was used.' })
+  @ApiConflictResponse({
+    description: 'The estimate can no longer be decided.',
+  })
+  @ApiTooManyRequestsResponse({ description: 'Too many requests.' })
+  async readTyrePhoto(
+    @Param('token') token: string,
+    @Param('position') position: string,
+    @Res() response: Response,
+  ): Promise<void> {
+    const signedUrl = await this.approvals.readTyrePhotoUrl(token, position);
+    response.redirect(HttpStatus.FOUND, signedUrl);
   }
 
   @Public()

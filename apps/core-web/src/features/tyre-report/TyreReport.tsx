@@ -9,8 +9,15 @@ import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import sketchSvg from '@/features/workshop/check-in/assets/check-in-vehicle-sketch-v1.svg?raw'
 
-type Measurement = components['schemas']['TyreMeasurementResponseDto']
-type Wheel = components['schemas']['TyreWheelResponseDto']
+export type TyreReportWheel = Omit<components['schemas']['TyreWheelResponseDto'], 'id' | 'mediaId'> & {
+  id?: string
+  mediaId?: string | null
+}
+export type TyreReportMeasurement = {
+  worstStatus: components['schemas']['TyreMeasurementResponseDto']['worstStatus']
+  wheels: TyreReportWheel[]
+}
+type Wheel = TyreReportWheel
 const POINTS = ['treadInnerMm', 'treadMiddleMm', 'treadOuterMm'] as const
 const STATUS_ICONS = { GOOD: CircleCheck, RECOMMENDED: TriangleAlert, URGENT: OctagonAlert }
 const WHEEL_PLACEMENT = {
@@ -137,7 +144,7 @@ function TyreWheelCard({ wheel, photoUrl }: { wheel: Wheel; photoUrl?: string })
         <div><dt className="text-muted-foreground">{t('tyreReport.fields.winterMarking')}</dt><dd>{t(`tyreReport.markings.${wheel.winterMarking}`)}</dd></div>
         <div><dt className="text-muted-foreground">{t('tyreReport.ageLabel')}</dt><dd>{ageDisplay}</dd></div>
       </dl>
-      {photoUrl && <img src={photoUrl} alt={t('tyreReport.photo', { position })} className="h-24 w-24 rounded-md object-cover" />}
+      {photoUrl && <img src={photoUrl} alt={t('tyreReport.photo', { position })} referrerPolicy="no-referrer" className="h-24 w-24 rounded-md object-cover" />}
       {reasonLine && (
         <div className="flex items-center gap-1.5">
           <p className="whitespace-nowrap text-sm font-medium text-foreground">{reasonLine}</p>
@@ -163,7 +170,7 @@ function TyreWheelCard({ wheel, photoUrl }: { wheel: Wheel; photoUrl?: string })
   )
 }
 
-export function TyreReport({ measurement, mediaUrls = {} }: { measurement: Measurement; mediaUrls?: Record<string, string> }) {
+export function TyreReport({ measurement, mediaUrls = {} }: { measurement: TyreReportMeasurement; mediaUrls?: Record<string, string> }) {
   const { t } = useTranslation('workshop')
   const { t: tEnums } = useTranslation('enums')
   return (
@@ -176,9 +183,14 @@ export function TyreReport({ measurement, mediaUrls = {} }: { measurement: Measu
       </div>
       <div data-testid="tyre-wheel-layout" className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <div aria-hidden="true" className="mx-auto w-full max-w-40 self-center sm:col-span-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:row-span-2 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: sketchSvg }} />
-        {measurement.wheels.map((wheel) => <div key={wheel.id} className={WHEEL_PLACEMENT[wheel.position]}>
-          <TyreWheelCard wheel={wheel} photoUrl={wheel.mediaId ? mediaUrls[wheel.mediaId] : undefined} />
-        </div>)}
+        {measurement.wheels.map((wheel) => {
+          const mediaKey = wheel.mediaId !== undefined ? wheel.mediaId : wheel.position
+          return (
+            <div key={wheel.id ?? wheel.position} className={WHEEL_PLACEMENT[wheel.position]}>
+              <TyreWheelCard wheel={wheel} photoUrl={mediaKey ? mediaUrls[mediaKey] : undefined} />
+            </div>
+          )
+        })}
       </div>
     </div>
   )

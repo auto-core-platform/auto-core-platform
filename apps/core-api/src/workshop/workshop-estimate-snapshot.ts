@@ -1,4 +1,13 @@
-import type { CustomerType } from '@prisma/client';
+import type {
+  CustomerType,
+  TyreConstruction,
+  TyreMeasurementSource,
+  TyreSeason,
+  TyreVehicleWeightClass,
+  TyreWeightClassSource,
+  TyreWheelPosition,
+  TyreWinterMarking,
+} from '@prisma/client';
 import { hashCanonicalJson } from '../invoices/invoice-snapshot-hash.js';
 import type {
   InvoiceCustomerSnapshot,
@@ -30,6 +39,39 @@ import {
   type DisplayLanguage,
 } from '../common/i18n/display-language.js';
 import { createPdfTranslator } from '../common/i18n/pdf-i18n.js';
+import type { TyreEvaluation } from '../tyre-measurement/tyre-evaluation.js';
+
+export type WorkshopEstimateTyrePhotoSnapshot = {
+  storage_bucket: string;
+  storage_key: string;
+  mime_type: string;
+};
+
+export type WorkshopEstimateTyreWheelSnapshot = {
+  position: TyreWheelPosition;
+  tread_inner_mm: number | null;
+  tread_middle_mm: number;
+  tread_outer_mm: number | null;
+  brand: string | null;
+  model: string | null;
+  size: string | null;
+  dot: string | null;
+  season: TyreSeason;
+  construction: TyreConstruction;
+  winter_marking: TyreWinterMarking;
+  evaluation: TyreEvaluation;
+  photo: WorkshopEstimateTyrePhotoSnapshot | null;
+};
+
+export type WorkshopEstimateTyreReportSnapshot = {
+  measured_at: string;
+  country: string;
+  weight_class: TyreVehicleWeightClass;
+  weight_class_source: TyreWeightClassSource;
+  source: TyreMeasurementSource;
+  worst_status: TyreEvaluation['status'];
+  wheels: WorkshopEstimateTyreWheelSnapshot[];
+};
 
 /**
  * Immutable record of what the customer was offered (ADR-0025 §4). Built once
@@ -72,6 +114,7 @@ export type WorkshopEstimateSnapshot = {
   };
   branding: WorkshopEstimateBranding;
   legal: WorkshopEstimateLegalBlock;
+  tyre_report?: WorkshopEstimateTyreReportSnapshot | null;
 } & Partial<DocumentSnapshotLocaleFields>;
 
 /** Frozen ADR-0024 branding, labelled with the estimate renderer version. */
@@ -109,6 +152,7 @@ export type BuildWorkshopEstimateSnapshotInput = {
   branding: InvoiceSnapshotV2Branding;
   documentLocale?: DisplayLanguage;
   legalTextVersion?: string | null;
+  tyreReport?: WorkshopEstimateTyreReportSnapshot | null;
 };
 
 /** Business-time date for the document ("24.10.2026"). */
@@ -193,6 +237,9 @@ export function buildWorkshopEstimateSnapshot(
       freeOfCharge: input.freeOfCharge,
       validUntilLabel: formatWorkshopEstimateValidUntil(input.validUntil),
     }),
+    ...(input.tyreReport !== undefined
+      ? { tyre_report: input.tyreReport }
+      : {}),
   };
 }
 
