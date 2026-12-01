@@ -28,7 +28,10 @@ function MainContactLine({ contact, partiesLoaded }: { contact: MainContact | nu
       <div className='flex flex-wrap items-center gap-2'>
         <span className='text-muted-foreground'>{t('parties.mainContact')}</span>
         {contact ? (
-          <Link className='font-medium hover:underline' to={`/customers/${contact.id}`}>
+          <Link
+            className='font-medium hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
+            to={`/customers/${contact.id}`}
+          >
             {contact.name}
           </Link>
         ) : null}

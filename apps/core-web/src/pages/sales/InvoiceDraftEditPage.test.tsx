@@ -1008,8 +1008,7 @@ describe('InvoiceDraftEditPage autosave', () => {
       expect(mockNavigate).not.toHaveBeenCalled()
     })
 
-    it('re-arms the draft autosave when finalize starts, so the same draft is saved again', async () => {
-      // Current behavior, kept as-is in this refactor; fixing it is a separate ticket.
+    it('does not autosave the draft again once finalize starts', async () => {
       const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
       mockUpdate(updateMutation)
       mockFinalize(
@@ -1026,8 +1025,31 @@ describe('InvoiceDraftEditPage autosave', () => {
       })
       await waitForDebounce()
 
-      expect(updateMutation).toHaveBeenCalledTimes(2)
-      expect(updateMutation.mock.calls[1][0].payload).toEqual(updateMutation.mock.calls[0][0].payload)
+      expect(updateMutation).toHaveBeenCalledTimes(1)
+      expect(updateMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          id: 'inv-1',
+          payload: expect.objectContaining({
+            items: [expect.objectContaining({ description: 'Brake pads premium' })],
+          }),
+        }),
+      )
+    })
+
+    it('does not autosave the draft again once a failed finalize starts', async () => {
+      const updateMutation = vi.fn().mockResolvedValue(mockInvoice)
+      mockUpdate(updateMutation)
+      mockFinalize(vi.fn().mockRejectedValue(new Error('network down')))
+
+      renderPage()
+      fireEvent.change(descriptionInput(), { target: { value: 'Brake pads premium' } })
+      openFinalizeDialog()
+      confirmFinalize()
+
+      expect(await screen.findByText(deSales.errors.generic)).toBeInTheDocument()
+      await waitForDebounce()
+
+      expect(updateMutation).toHaveBeenCalledTimes(1)
     })
 
     it('does not save a changed invoice date on its own', async () => {

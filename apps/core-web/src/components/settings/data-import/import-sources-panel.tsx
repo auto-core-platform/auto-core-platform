@@ -131,7 +131,7 @@ export function ImportSourcesPanel() {
           />
         </div>
         <div className="flex flex-wrap items-center gap-3 md:pb-2">
-          <div className="flex items-center gap-2">
+          <Label className="flex max-sm:min-h-11 cursor-pointer items-center gap-2">
             <Checkbox
               id="import-source-default"
               checked={form.isDefault}
@@ -139,8 +139,8 @@ export function ImportSourcesPanel() {
                 setForm((prev) => ({ ...prev, isDefault: checked === true }))
               }
             />
-            <Label htmlFor="import-source-default">{t('dataImport.sources.defaultLabel')}</Label>
-          </div>
+            {t('dataImport.sources.defaultLabel')}
+          </Label>
           <Button type="submit" disabled={createSource.isPending}>
             {createSource.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
             {t('dataImport.sources.add')}
