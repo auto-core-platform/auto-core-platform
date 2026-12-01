@@ -167,9 +167,14 @@ export class PermissionResolver {
   resolveUser(
     user: AuthenticatedUser | undefined,
   ): Promise<EffectiveAccess | null> {
-    return user?.tenantId && !isApiKeyPrincipal(user)
-      ? this.resolve(user, { userId: user.userId, tenantId: user.tenantId })
-      : Promise.resolve(null);
+    if (
+      !user?.tenantId ||
+      isApiKeyPrincipal(user) ||
+      ('servicePrincipal' in user && user.servicePrincipal)
+    ) {
+      return Promise.resolve(null);
+    }
+    return this.resolve(user, { userId: user.userId, tenantId: user.tenantId });
   }
 
   /** Recheck a projection's recipients in one query, independently of socket age. */

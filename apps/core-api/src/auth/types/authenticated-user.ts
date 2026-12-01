@@ -1,3 +1,5 @@
+export type ServiceJobPolicy = 'workshop-estimate-decided';
+
 export type TenantAuthenticatedUser = {
   userId: string;
   email: string;
@@ -5,6 +7,10 @@ export type TenantAuthenticatedUser = {
   role: string;
   activeSiteId?: string | null;
   platformRole?: string;
+  /** Issued by trusted service entry points for the current tenant context. */
+  servicePrincipal?:
+    | { kind: 'worker'; policy?: ServiceJobPolicy }
+    | { kind: 'public-estimate-approval' };
   /** `auth_time` of the verified ID token: the sign-in lineage that a Scope Context is bound to (ADR-0038 §3). */
   authTimeSeconds?: number;
   /**
