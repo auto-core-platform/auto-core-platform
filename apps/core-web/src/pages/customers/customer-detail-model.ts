@@ -27,6 +27,7 @@ type WorkshopOrderSummary = {
   order_number?: string
   status: WorkshopOrderStatus
   createdAt: string
+  scheduled_start_at?: string | null
   vehicle_id?: string
   tasks?: WorkshopTaskSummary[]
   vehicle?: Vehicle | null
@@ -100,6 +101,8 @@ export type ActiveOrderRow = {
   type: 'Sales' | 'Service'
   number: string
   createdAt: string
+  /** Date shown in the tab: appointment for workshop orders, creation date otherwise. */
+  date: string
   status: SalesOrderStatus | WorkshopOrderStatus
   total: number
 }
@@ -133,6 +136,7 @@ export function getActiveOrders(customer: CustomerDetailResponse): ActiveOrderRo
       type: 'Sales',
       number: order.order_number || `#${order.id.slice(0, 8)}`,
       createdAt: order.createdAt,
+      date: order.createdAt,
       status: order.status,
       total: toNumber(order.total_amount),
     }))
@@ -144,6 +148,7 @@ export function getActiveOrders(customer: CustomerDetailResponse): ActiveOrderRo
       type: 'Service',
       number: order.order_number ?? `#${order.id}`,
       createdAt: order.createdAt,
+      date: order.scheduled_start_at ?? order.createdAt,
       status: order.status,
       total: getWorkshopOrderTotal(order),
     }))
