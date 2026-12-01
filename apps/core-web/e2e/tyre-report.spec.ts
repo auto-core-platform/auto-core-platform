@@ -572,18 +572,18 @@ test.describe('Public estimate approval tyre report (AUT-805)', () => {
     }
 
     await assertIntactLabelsAndNoOverflow()
-    await tyreHeading.evaluate((el) => el.scrollIntoView({ block: 'start' }))
     await testInfo.attach('public-estimate-tyre-report-de-1280', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
 
     await page.setViewportSize({ width: 375, height: 812 })
     await assertIntactLabelsAndNoOverflow()
-    await tyreHeading.evaluate((el) => el.scrollIntoView({ block: 'start' }))
     await expect(tyreHeading).toBeVisible()
+    await expect(photo).toBeVisible()
+    await expect(lineItems).toBeVisible()
     await testInfo.attach('public-estimate-tyre-report-de-375', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
   })
