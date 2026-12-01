@@ -104,6 +104,22 @@ export class InvoiceResponseDto extends CustomerVehicleReferenceDto {
 
   @ApiPropertyOptional({
     type: String,
+    example: '50.00',
+    description:
+      'Settled payment total from the shared invoice balance calculation (omitted on drafts and cancelled invoices).',
+  })
+  paid_amount?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    example: '70.00',
+    description:
+      'Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).',
+  })
+  outstanding_amount?: string;
+
+  @ApiPropertyOptional({
+    type: String,
     example: '0.01',
     description:
       'Frozen rounding adjustment included in the issued gross total.',

@@ -5,7 +5,8 @@ import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { useWorkshopOrder } from '@/api/workshop'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
-import { formatCurrency } from '@/lib/utils'
+import { formatCurrency } from '@/lib/format'
+import { hasInvoiceBalance } from './invoice-balance-display'
 import {
   calculateTotalSavings,
   formatLineDiscount,
@@ -146,6 +147,24 @@ function InvoiceLineItemRows({
   )
 }
 
+function InvoiceBalanceTotals({ invoice }: { invoice: Invoice }) {
+  const { t } = useTranslation('sales')
+  if (!hasInvoiceBalance(invoice)) return null
+
+  return (
+    <div className="space-y-1 border-t pt-2">
+      <div className="flex justify-between">
+        <span className="text-muted-foreground">{t('invoices.detail.totals.paid')}</span>
+        <span className="tabular-nums">{formatCurrency(Number(invoice.paid_amount))}</span>
+      </div>
+      <div className="flex justify-between font-semibold">
+        <span>{t('invoices.detail.totals.outstanding')}</span>
+        <span className="tabular-nums">{formatCurrency(Number(invoice.outstanding_amount))}</span>
+      </div>
+    </div>
+  )
+}
+
 function InvoiceTaxBreakdownSection({ taxBreakdown }: { taxBreakdown: NonNullable<Invoice['tax_breakdown']> }) {
   const { t } = useTranslation('sales')
   if (taxBreakdown.length === 0) return null
@@ -180,6 +199,7 @@ function InvoiceTotals({ invoice, totalSavings }: { invoice: Invoice; totalSavin
           <span>{t('invoices.detail.totals.total')}</span>
           <span>{formatCurrency(Number(invoice.total_gross))}</span>
         </div>
+        <InvoiceBalanceTotals invoice={invoice} />
         {invoice.margin_scheme_legal_note ? (
           <p className="text-xs text-muted-foreground">
             {invoice.margin_scheme_legal_note}
@@ -210,6 +230,7 @@ function InvoiceTotals({ invoice, totalSavings }: { invoice: Invoice; totalSavin
         <span>{t('invoices.detail.totals.total')}</span>
         <span>{formatCurrency(Number(invoice.total_gross))}</span>
       </div>
+      <InvoiceBalanceTotals invoice={invoice} />
     </>
   )
 }
