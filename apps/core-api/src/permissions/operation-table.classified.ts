@@ -115,6 +115,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'public',
     'Customer estimate approval by signed token. Throttled.',
   ),
+  'PublicEstimateApprovalController.readTyrePhoto': classified(
+    'public',
+    'Customer estimate tyre photo by signed token. Throttled.',
+  ),
   'PublicCustomerConsentUnsubscribeController.unsubscribe': classified(
     'public',
     'Customer unsubscribe by signed token. Throttled.',

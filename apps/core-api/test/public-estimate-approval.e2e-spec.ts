@@ -138,7 +138,6 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     async (_bucket: string, key: string, _mime: string, ttl: number) =>
       `https://storage.example.test/signed/${encodeURIComponent(key)}?ttl=${ttl}`,
   );
-  let adminUserId: string;
 
   beforeAll(async () => {
     previousSendFlag = process.env[SEND_FLAG];
@@ -170,7 +169,6 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     prisma = basePrisma;
     const testTenant = await createTestTenant(prisma);
     tenantId = testTenant.tenantId;
-    adminUserId = testTenant.userId;
     prisma = createTenantAwarePrisma(prisma, tenantId);
     adminToken = createTestAuthToken(app.get(AuthService), testTenant);
     await seedReadySellerAndAccountingProfile(prisma, tenantId);
@@ -501,9 +499,8 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
       (await prisma.employee.create({
         data: {
           tenant_id: tenantId,
-          user_id: adminUserId,
-          first_name: 'Tech',
-          last_name: 'Tester',
+          name: 'Test Mechanic',
+          role: 'MECHANIC',
         },
         select: { id: true },
       }));
@@ -514,6 +511,8 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
         status: 'DRAFT',
         condition_json: {},
         damage_markers_json: [],
+        odometer: 120000,
+        fuel_level: 40,
       },
       select: { id: true },
     });
