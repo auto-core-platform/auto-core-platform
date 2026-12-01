@@ -30,7 +30,12 @@ export async function bankFixture(prisma: PrismaService, tenantId: string) {
           bank_reconciliation_enabled: enabled,
         },
       }),
-    invoice: (number: string, gross = 120, id?: string) =>
+    invoice: (
+      number: string,
+      gross = 120,
+      id?: string,
+      status: 'ISSUED' | 'FINALIZED' = 'ISSUED',
+    ) =>
       prisma.invoice.create({
         data: {
           ...ownership,
@@ -38,7 +43,7 @@ export async function bankFixture(prisma: PrismaService, tenantId: string) {
           customer_id: customer.id,
           id,
           invoice_number: number,
-          status: 'ISSUED',
+          status,
           date,
           due_date: date,
           total_gross: gross,

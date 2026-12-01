@@ -307,7 +307,8 @@ export class VehicleStockReportsService {
     const invoiceWhere: Prisma.InvoiceWhereInput = {
       tenant_id: tenantId,
       site_id: siteId,
-      status: InvoiceStatus.FINALIZED,
+      // A vehicle sale paid in full by bank transfer moves FINALIZED -> PAID (AUT-1078).
+      status: { in: [InvoiceStatus.FINALIZED, InvoiceStatus.PAID] },
       date: { gte: start, lte: end },
       credit_notes: { none: { tenant_id: tenantId, status: 'FINALIZED' } },
     };
