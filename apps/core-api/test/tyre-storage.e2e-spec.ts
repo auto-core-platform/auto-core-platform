@@ -6,6 +6,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { assertSetMatchesEventLedger } from '../src/tyre-storage/tyre-set-event.helpers.js';
 import { evaluateTyreWheel } from '../src/tyre-measurement/tyre-evaluation.js';
 import { TyreStorageClock } from '../src/tyre-storage/tyre-storage.clock.js';
+import { normalizePlate } from '../src/vehicle/vehicle-plate.util.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
@@ -30,6 +31,62 @@ describe('Tyre storage (e2e)', () => {
   let storageLocation3Id: string;
   let otherSiteLocationId: string;
   let branchSiteId: string;
+
+  const PLATE_SEARCH_LABELS = ['Winter', 'Summer', 'Spare'].map(
+    (variant) => `Plate search ${variant}`,
+  );
+
+  /** Vehicle written straight through Prisma, so plate_normalized is filled like every plate write path does. */
+  async function createPlateSearchVehicle(
+    plate: string,
+    vin?: string,
+  ): Promise<string> {
+    const vehicle = await tenantPrisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        make: 'Skoda',
+        model: 'Octavia',
+        year: 2018,
+        plate,
+        plate_normalized: normalizePlate(plate),
+        vin,
+        inventory_role: 'CUSTOMER',
+      },
+    });
+    return vehicle.id;
+  }
+
+  function createPlateSearchSet(
+    searchVehicleId: string,
+    setSiteId: string,
+    label: string,
+  ) {
+    return tenantPrisma.tyreSet.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customerId,
+        vehicle_id: searchVehicleId,
+        site_id: setSiteId,
+        location_id:
+          setSiteId === branchSiteId ? otherSiteLocationId : storageLocationId,
+        label,
+        season: 'WINTER',
+        status: 'IN_STORAGE',
+      },
+    });
+  }
+
+  async function labelsForVehicleSearch(
+    vehicleSearch: string,
+  ): Promise<string[]> {
+    const res = await request(app.getHttpServer())
+      .get('/api/tyre-sets')
+      .query({ vehicleSearch, pageSize: 100 })
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    return res.body.data.map((row: { label: string }) => row.label);
+  }
 
   beforeAll(async () => {
     app = await createE2eApp();
@@ -141,6 +198,25 @@ describe('Tyre storage (e2e)', () => {
         },
       })
     ).id;
+
+    const plateSearchVehicle = await createPlateSearchVehicle(
+      'W-471-TS',
+      'TESTVIN90001',
+    );
+    for (const label of PLATE_SEARCH_LABELS) {
+      await createPlateSearchSet(plateSearchVehicle, siteId, label);
+    }
+    // Same normalised plate on a site the caller does not view, and an unrelated plate.
+    await createPlateSearchSet(
+      await createPlateSearchVehicle('W 471 TS'),
+      branchSiteId,
+      'Plate search twin',
+    );
+    await createPlateSearchSet(
+      await createPlateSearchVehicle('X-999-ZZ'),
+      siteId,
+      'Plate search other',
+    );
   });
 
   afterAll(async () => {
@@ -790,5 +866,32 @@ describe('Tyre storage (e2e)', () => {
         where: { tenant_id: tenantId, tyre_set_id: created.id },
       }),
     ).toBe(1);
+  });
+
+  it('finds all sets of a vehicle when the plate is typed with spaces', async () => {
+    const labels = await labelsForVehicleSearch('W 471 TS');
+    expect(labels).toEqual(expect.arrayContaining(PLATE_SEARCH_LABELS));
+  });
+
+  it('finds all sets of a vehicle when the plate is typed lower case with hyphen', async () => {
+    const labels = await labelsForVehicleSearch('w-471-ts');
+    expect(labels).toEqual(expect.arrayContaining(PLATE_SEARCH_LABELS));
+  });
+
+  it('finds all sets of a vehicle when the plate is typed without separators', async () => {
+    const labels = await labelsForVehicleSearch('W471TS');
+    expect(labels).toEqual(expect.arrayContaining(PLATE_SEARCH_LABELS));
+  });
+
+  it('finds sets of a vehicle by a VIN part', async () => {
+    const labels = await labelsForVehicleSearch('VIN9000');
+    expect(labels).toEqual(expect.arrayContaining(PLATE_SEARCH_LABELS));
+  });
+
+  it('keeps plate search inside the active site', async () => {
+    const labels = await labelsForVehicleSearch('W 471 TS');
+    expect(labels).toEqual(expect.arrayContaining(PLATE_SEARCH_LABELS));
+    expect(labels).not.toContain('Plate search twin');
+    expect(labels).not.toContain('Plate search other');
   });
 });
