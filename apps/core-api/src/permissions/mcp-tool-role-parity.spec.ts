@@ -1,11 +1,14 @@
 import { listCapabilitiesForRole } from '../mcp/mcp-capabilities.service.spec.support.js';
-import { MCP_ALLOWED_TENANT_ROLES } from '../mcp/mcp.authorization.js';
 import { MCP_TOOL_NAMES_WITH_WAVE2 } from '../mcp/mcp-read-wave2-catalog.js';
 import type { LegacyRole } from './operation-types.js';
 import { isMcpToolAllowed, legacyAccess } from './permission-resolver.js';
 import { listRegisteredMcpTools } from './route-inventory.js';
 
-const MCP_SESSION_ROLES = [...MCP_ALLOWED_TENANT_ROLES] as LegacyRole[];
+const MCP_SESSION_ROLES = [
+  'OWNER',
+  'ADMIN',
+  'SALES',
+] as const satisfies readonly LegacyRole[];
 
 const PARITY_CASES = MCP_TOOL_NAMES_WITH_WAVE2.flatMap((tool) =>
   MCP_SESSION_ROLES.map((role) => ({ tool, role })),

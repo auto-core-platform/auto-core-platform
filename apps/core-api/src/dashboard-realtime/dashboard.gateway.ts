@@ -21,6 +21,7 @@ import { resolveCorsOrigins } from '../common/http/cors-origins.js';
 import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import {
   AUTH_CLAIMS_UPDATED_EVENT,
   AuthClaimsUpdatedPayload,
@@ -265,6 +266,8 @@ export class DashboardGateway
   constructor(
     @Inject(AUTH_SERVICE_TOKEN)
     authService: AuthService,
+    @Inject(forwardRef(() => PermissionResolver))
+    private readonly permissions: PermissionResolver,
     @Optional()
     @Inject(forwardRef(() => SiteContextService))
     siteContext?: SiteContextService,
@@ -498,43 +501,57 @@ export class DashboardGateway
     this.emitToUser(firebaseUid, SITE_ACCESS_SCOPE_UPDATED_EVENT, payload);
   }
 
-  emitStockTransferUpdated(
+  async emitStockTransferUpdated(
     tenantId: string,
     input: EmitStockTransferUpdatedInput,
-  ): void {
+  ): Promise<void> {
     SideEffectGuard.assertAllowed('NOTIFICATION');
     if (!this.ensureServer(STOCK_TRANSFER_UPDATED_EVENT)) {
       return;
     }
 
-    const redactedTransfer = redactTransferForSockets(input.transfer);
+    if (input.recipients.length === 0) {
+      return;
+    }
+    const byUser = new Map(
+      input.recipients.map(({ firebaseUid, includeSourceBin }) => [
+        firebaseUid,
+        includeSourceBin,
+      ]),
+    );
+    const sockets = await this.server
+      .in([...byUser.keys()].map((uid) => `${USER_ROOM_PREFIX}${uid}`))
+      .fetchSockets();
+    const recipients = sockets.flatMap((socket) => {
+      const data = socket.data as { tenantId?: string; userId?: string };
+      return data.tenantId === tenantId &&
+        data.userId &&
+        byUser.has(data.userId)
+        ? [{ socket, userId: data.userId }]
+        : [];
+    });
+    if (recipients.length === 0) {
+      return;
+    }
+    const eligible = await this.permissions.resolveRecipients(
+      tenantId,
+      [...new Set(recipients.map(({ userId }) => userId))],
+      'stock.transfer.read',
+    );
     const timestamp = new Date().toISOString();
-
-    this.server
-      .to(`${SITE_ROOM_PREFIX}${input.fromSiteId}`)
-      .emit(
-        STOCK_TRANSFER_UPDATED_EVENT,
-        buildStockTransferPayload(input, true, redactedTransfer, timestamp),
-      );
-    this.server
-      .to(`${SITE_ROOM_PREFIX}${input.toSiteId}`)
-      .emit(
-        STOCK_TRANSFER_UPDATED_EVENT,
-        buildStockTransferPayload(input, false, redactedTransfer, timestamp),
-      );
-
-    for (const recipient of input.recipients) {
-      this.server
-        .to(`${USER_ROOM_PREFIX}${recipient.firebaseUid}`)
-        .emit(
+    const redactedTransfer = redactTransferForSockets(input.transfer);
+    for (const { socket, userId } of recipients) {
+      if (eligible.has(userId)) {
+        socket.emit(
           STOCK_TRANSFER_UPDATED_EVENT,
           buildStockTransferPayload(
             input,
-            recipient.includeSourceBin,
+            byUser.get(userId) === true,
             redactedTransfer,
             timestamp,
           ),
         );
+      }
     }
 
     this.logger.debug(

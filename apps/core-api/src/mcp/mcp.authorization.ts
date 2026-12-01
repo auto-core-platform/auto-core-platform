@@ -1,8 +1,10 @@
-import { ForbiddenException } from '@nestjs/common';
+import { ForbiddenException, Injectable } from '@nestjs/common';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
-
-/** Tenant roles allowed to use the MCP read-only tools (ADVISOR ≡ SALES). */
-export const MCP_ALLOWED_TENANT_ROLES = new Set(['OWNER', 'ADMIN', 'SALES']);
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import {
+  isMcpToolAllowed,
+  PermissionResolver,
+} from '../permissions/permission-resolver.js';
 
 /** Roles that may call the supervisor-only reads in MCP_SUPERVISOR_READ_TOOL_NAMES. */
 export const MCP_SUPERVISOR_ROLES: readonly string[] = ['OWNER', 'ADMIN'];
@@ -11,14 +13,41 @@ export function isMcpSupervisorRole(role: string | null | undefined): boolean {
   return typeof role === 'string' && MCP_SUPERVISOR_ROLES.includes(role);
 }
 
-export function assertMcpTenantAccess(user: AuthenticatedUser): void {
-  if (!user.tenantId) {
-    throw new ForbiddenException('MCP requires an active tenant membership');
+@Injectable()
+export class McpAuthorization {
+  constructor(
+    private readonly permissions: PermissionResolver,
+    private readonly tenantContext: TenantContextService,
+  ) {}
+
+  async assertTenantAccess(user: AuthenticatedUser): Promise<void> {
+    const access = await this.permissions.resolveUser(user);
+    if (!access) {
+      throw new ForbiddenException('MCP requires an active tenant membership');
+    }
+    if (!isMcpToolAllowed('whoami', access)) {
+      throw new ForbiddenException(
+        'MCP is available to OWNER, ADMIN, and ADVISOR (SALES) roles only',
+      );
+    }
   }
-  const role = 'role' in user ? user.role : undefined;
-  if (!role || !MCP_ALLOWED_TENANT_ROLES.has(role)) {
-    throw new ForbiddenException(
-      'MCP is available to OWNER, ADMIN, and ADVISOR (SALES) roles only',
-    );
+
+  async assertToolForSession(
+    tool: string,
+    userId: string,
+    tenantId: string,
+  ): Promise<void> {
+    const user = this.tenantContext.getAuthenticatedUser();
+    const access =
+      user?.userId === userId && user.tenantId === tenantId
+        ? await this.permissions.resolveUser(user)
+        : null;
+    if (!isMcpToolAllowed(tool, access)) {
+      throw new ForbiddenException('Missing permission for this MCP tool.');
+    }
+  }
+
+  forSession(userId: string, tenantId: string) {
+    return (tool: string) => this.assertToolForSession(tool, userId, tenantId);
   }
 }

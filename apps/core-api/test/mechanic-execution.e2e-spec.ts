@@ -229,7 +229,7 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(task.taskStatus).toBe('NOT_STARTED');
   });
 
-  it('GET /tasks/:taskId returns task detail without financial info', async () => {
+  it('GET /tasks/:taskId projects the assigned task and rejects an unassigned task for the same technician', async () => {
     const res = await request(app.getHttpServer())
       .get(`/api/mechanic/tasks/${taskId}`)
       .set('Authorization', `Bearer ${authToken}`)
@@ -241,6 +241,43 @@ describe('Mechanic Execution Engine (e2e)', () => {
     expect(res.body).not.toHaveProperty('unitPrice');
     expect(res.body).not.toHaveProperty('lineTotal');
     expect(res.body).not.toHaveProperty('totalAmount');
+
+    const unassigned = await runWithTenantContext(tenantId, async () => {
+      const { customer_id, vehicle_id, odometer, fuel_level } =
+        await basePrisma.workshopOrder.findFirstOrThrow({
+          where: { id: orderId, tenant_id: tenantId, site_id: mainSiteId },
+          select: {
+            customer_id: true,
+            vehicle_id: true,
+            odometer: true,
+            fuel_level: true,
+          },
+        });
+      const order = await basePrisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: mainSiteId,
+          order_number: `WO-UNASSIGNED-${orderId}`,
+          customer_id,
+          vehicle_id,
+          odometer,
+          fuel_level,
+          status: 'INTAKE',
+        },
+      });
+      return basePrisma.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: order.id,
+          title: 'Unassigned check',
+          sequence: 1,
+        },
+      });
+    });
+    await request(app.getHttpServer())
+      .get(`/api/mechanic/tasks/${unassigned.id}`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(403);
   });
 
   it('GET /queue rejects non-TECH token with 403', async () => {

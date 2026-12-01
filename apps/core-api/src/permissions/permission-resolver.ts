@@ -1,5 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, forwardRef } from '@nestjs/common';
 import { isMembershipCurrentlyValid } from '../auth/membership-validity.js';
+import {
+  isApiKeyPrincipal,
+  type AuthenticatedUser,
+} from '../auth/types/authenticated-user.js';
 import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { PermissionId } from './permission-catalogue.js';
@@ -154,7 +158,56 @@ export class PermissionResolver {
     Promise<EffectiveAccess | null>
   >();
 
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    @Inject(forwardRef(() => PrismaService))
+    private readonly prisma: PrismaService,
+  ) {}
+
+  /** The verified session object is shared by guards and services for one HTTP request. */
+  resolveUser(
+    user: AuthenticatedUser | undefined,
+  ): Promise<EffectiveAccess | null> {
+    if (
+      !user?.tenantId ||
+      isApiKeyPrincipal(user) ||
+      ('servicePrincipal' in user && user.servicePrincipal)
+    ) {
+      return Promise.resolve(null);
+    }
+    return this.resolve(user, { userId: user.userId, tenantId: user.tenantId });
+  }
+
+  /** Recheck a projection's recipients in one query, independently of socket age. */
+  async resolveRecipients(
+    tenantId: string,
+    userIds: readonly string[],
+    permission: PermissionId,
+  ): Promise<ReadonlySet<string>> {
+    const members = await this.prisma.tenantMember.findMany({
+      where: {
+        tenant_id: tenantId,
+        is_active: true,
+        user: { firebaseUid: { in: [...userIds] } },
+      },
+      select: {
+        role: true,
+        demo_access_expires_at: true,
+        user: { select: { firebaseUid: true } },
+      },
+    });
+    const eligible = new Set<string>();
+    for (const member of members) {
+      const { firebaseUid } = member.user;
+      if (
+        firebaseUid &&
+        isMembershipCurrentlyValid(member) &&
+        legacyAccess(member.role).permissions.has(permission)
+      ) {
+        eligible.add(firebaseUid);
+      }
+    }
+    return eligible;
+  }
 
   resolve(
     scope: object,

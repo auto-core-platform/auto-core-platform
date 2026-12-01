@@ -1,9 +1,14 @@
-import { ExecutionContext, ForbiddenException } from '@nestjs/common';
+import {
+  ExecutionContext,
+  ForbiddenException,
+  UseGuards,
+} from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { describe, expect, it, jest, beforeEach } from '@jest/globals';
 import { MECHANIC_ACCESSIBLE_KEY } from '../common/decorators/mechanic-accessible.decorator.js';
 import { IS_PUBLIC_KEY } from '../common/decorators/public.decorator.js';
 import { ALLOW_PLATFORM_ADMIN_KEY } from '../common/decorators/allow-platform-admin.decorator.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { JwtAuthGuard } from './jwt-auth.guard.js';
 
 const TECH_USER = {
@@ -36,7 +41,9 @@ function buildGuard(
     });
 
   const authService = {
-    authenticateBearerToken: jest.fn<() => Promise<object>>().mockResolvedValue(user),
+    authenticateBearerToken: jest
+      .fn<() => Promise<object>>()
+      .mockResolvedValue(user),
   };
 
   const tenantContext = {
@@ -72,6 +79,16 @@ describe('JwtAuthGuard — mechanic-mode restrictions (ADR-0014 §8.2)', () => {
     const { guard, context } = buildGuard(TECH_USER, {
       [MECHANIC_ACCESSIBLE_KEY]: true,
     });
+    await expect(guard.canActivate(context)).resolves.toBe(true);
+  });
+
+  it('lets the registered PermissionGuard authorize a technician on a migrated route', async () => {
+    @UseGuards(PermissionGuard)
+    class PermissionProtectedController {}
+
+    const { guard, context } = buildGuard(TECH_USER);
+    Object.assign(context, { getClass: () => PermissionProtectedController });
+
     await expect(guard.canActivate(context)).resolves.toBe(true);
   });
 

@@ -22,6 +22,7 @@ export class TenantContextService {
       email: '',
       tenantId,
       role: PUBLIC_ESTIMATE_APPROVAL_ROLE,
+      servicePrincipal: { kind: 'public-estimate-approval' },
     });
   }
 
@@ -31,6 +32,7 @@ export class TenantContextService {
       email: '',
       tenantId,
       role: 'worker',
+      servicePrincipal: { kind: 'worker' },
     });
     // Override the source to JOB; preserve the requestId that TenantContextMiddleware
     // already generated for this HTTP context (Cloud Tasks delivers via HTTP).

@@ -16,10 +16,8 @@ export class MechanicIdentityService {
 
   async resolveMechanic(): Promise<string> {
     const user = this.tenantContext.getAuthenticatedUser();
-    if (!user || user.role !== 'TECH') {
-      throw new ForbiddenException(
-        'Only technicians (TECH role) may access mechanic endpoints.',
-      );
+    if (!user?.tenantId) {
+      throw new ForbiddenException('Active tenant membership is required.');
     }
 
     const tenantId = await this.tenantContext.getTenantId();
@@ -38,40 +36,5 @@ export class MechanicIdentityService {
     }
 
     return employeeId;
-  }
-
-  /**
-   * Resolves and validates the current authenticated user as a MECHANIC
-   * employee for the given tenant.
-   *
-   * Throws ForbiddenException if the user is not a TECH tenant member.
-   * Throws NotFoundException if no active MECHANIC employee exists for the
-   * given mechanicId within the tenant.
-   */
-  async assertMechanicAccess(mechanicId: string): Promise<void> {
-    const user = this.tenantContext.getAuthenticatedUser();
-    if (!user || user.role !== 'TECH') {
-      throw new ForbiddenException(
-        'Only technicians (TECH role) may access mechanic endpoints.',
-      );
-    }
-
-    const tenantId = await this.tenantContext.getTenantId();
-
-    const employee = await this.prisma.employee.findFirst({
-      where: {
-        id: mechanicId,
-        tenant_id: tenantId,
-        role: 'MECHANIC',
-        is_active: true,
-      },
-      select: { id: true },
-    });
-
-    if (!employee) {
-      throw new NotFoundException(
-        `Active mechanic employee ${mechanicId} not found in this tenant.`,
-      );
-    }
   }
 }

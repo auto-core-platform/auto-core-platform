@@ -2915,7 +2915,10 @@ describe('MCP server (e2e)', () => {
             name,
             args,
           );
-          expect(result.isError).toBe(true);
+          expect(result).toMatchObject({
+            isError: true,
+            content: [{ text: 'Missing permission for this MCP tool.' }],
+          });
         }
       });
     });

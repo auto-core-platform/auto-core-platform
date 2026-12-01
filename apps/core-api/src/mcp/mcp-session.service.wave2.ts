@@ -10,6 +10,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
+import { McpAuthorization } from './mcp.authorization.js';
 import { MCP_MAX_OPEN_SESSIONS } from './mcp.constants.js';
 import type { McpServerSessionContext } from './mcp-server.factory.js';
 import { createMcpServerWithWave2Reads } from './mcp-server.factory.wave2.js';
@@ -43,6 +44,7 @@ export class McpSessionServiceWave2 implements OnModuleInit, OnModuleDestroy {
   constructor(
     private readonly toolHandler: McpToolHandlerWave2Wrapper,
     private readonly capabilityGate: McpCapabilityGateService,
+    private readonly authorization: McpAuthorization,
   ) {}
 
   onModuleInit(): void {
@@ -92,6 +94,7 @@ export class McpSessionServiceWave2 implements OnModuleInit, OnModuleDestroy {
       const context: McpServerSessionContext = {
         agentId: formatMcpAgentId(clientName),
         onBehalfOfUserId: user.userId,
+        authorize: this.authorization.forSession(user.userId, tenantId),
       };
 
       const transport = new StreamableHTTPServerTransport({
@@ -140,7 +143,6 @@ export class McpSessionServiceWave2 implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    session.context.onBehalfOfUserId = user.userId;
     session.lastActiveMs = Date.now();
     await this.recordInvalidWriteArguments(body, session.context);
     await session.transport.handleRequest(req, res, body);

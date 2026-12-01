@@ -35,7 +35,7 @@ const MEMBER_ROUTE_KINDS: ReadonlySet<OperationEntry['kind']> = new Set([
 ]);
 
 /**
- * Authorizes a request from the 1a operation table. Not registered anywhere yet (AUT-865/866 switch consumers).
+ * Authorizes a request from the 1a operation table.
  * A granted permission is necessary only: tenant, site, employee and business-state checks stay in the services.
  * Routes outside tenant roles keep their own guard (public and MCP transport, Cloud Tasks and cron workers,
  * platform admin, tenant API key scope). A tenant principal is never a worker, and a tenant API key
@@ -70,11 +70,7 @@ export class PermissionGuard implements CanActivate {
     if (isApiKeyPrincipal(user)) {
       return this.admitApiKey(operation);
     }
-    const access = await this.resolveMember(
-      request,
-      user.userId,
-      user.tenantId,
-    );
+    const access = await this.resolveMember(user);
     if (!isMemberAllowed(operation, access, requestOf(request))) {
       throw new ForbiddenException('Missing permission for this operation.');
     }
@@ -108,11 +104,9 @@ export class PermissionGuard implements CanActivate {
   }
 
   private async resolveMember(
-    request: MemberRequest,
-    userId: string,
-    tenantId: string,
+    user: AuthenticatedUser,
   ): Promise<EffectiveAccess> {
-    const access = await this.resolver.resolve(request, { userId, tenantId });
+    const access = await this.resolver.resolveUser(user);
     if (!access) {
       throw new ForbiddenException('Active tenant membership is required.');
     }
