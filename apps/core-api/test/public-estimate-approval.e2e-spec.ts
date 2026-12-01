@@ -211,6 +211,11 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     await prisma.workshopEstimateVersion.deleteMany();
     await prisma.workshopEstimate.deleteMany();
     await prisma.workshopEstimateSequence.deleteMany();
+    await prisma.tyreWheelReading.deleteMany();
+    await prisma.tyreMeasurement.deleteMany();
+    await prisma.workshopMedia.deleteMany();
+    await prisma.workshopCheckIn.deleteMany();
+    await prisma.employee.deleteMany();
     await prisma.workshopTaskLineItem.deleteMany();
     await prisma.workshopTask.deleteMany();
     await prisma.workshopOrder.deleteMany();
@@ -533,24 +538,29 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
       select: { id: true },
     });
 
-    await api()
-      .post(`/api/workshop-orders/${orderId}/tyre-measurements`)
-      .set(adminAuth())
-      .send({
-        weightClass: 'UP_TO_3500_KG',
-        wheels: [
-          {
-            position: 'FL',
-            treadMiddleMm: 3.5,
-            season: 'SUMMER',
-            mediaId: media.id,
-          },
-          { position: 'FR', treadMiddleMm: 6.0, season: 'SUMMER' },
-          { position: 'RL', treadMiddleMm: 6.0, season: 'SUMMER' },
-          { position: 'RR', treadMiddleMm: 6.0, season: 'SUMMER' },
-        ],
-      })
-      .expect(201);
+    const postMeasurement = (flMiddleMm: number, mediaId?: string) =>
+      api()
+        .post(`/api/workshop-orders/${orderId}/tyre-measurements`)
+        .set(adminAuth())
+        .send({
+          weightClass: 'UP_TO_3500_KG',
+          wheels: [
+            {
+              position: 'FL',
+              treadInnerMm: 4.0,
+              treadMiddleMm: flMiddleMm,
+              treadOuterMm: 4.5,
+              season: 'SUMMER',
+              ...(mediaId ? { mediaId } : {}),
+            },
+            { position: 'FR', treadInnerMm: 6.0, treadMiddleMm: 6.0, treadOuterMm: 6.0, season: 'SUMMER' },
+            { position: 'RL', treadInnerMm: 6.0, treadMiddleMm: 6.0, treadOuterMm: 6.0, season: 'SUMMER' },
+            { position: 'RR', treadInnerMm: 6.0, treadMiddleMm: 6.0, treadOuterMm: 6.0, season: 'SUMMER' },
+          ],
+        })
+        .expect(201);
+
+    await postMeasurement(3.5, media.id);
 
     const created = await api()
       .post(`/api/workshop/orders/${orderId}/estimates`)
@@ -560,19 +570,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     const rawToken = await sendWithEmail(versionId);
 
     // Later tyre measurement edit must not change the already-sent snapshot.
-    await api()
-      .post(`/api/workshop-orders/${orderId}/tyre-measurements`)
-      .set(adminAuth())
-      .send({
-        weightClass: 'UP_TO_3500_KG',
-        wheels: [
-          { position: 'FL', treadMiddleMm: 1.0, season: 'SUMMER' },
-          { position: 'FR', treadMiddleMm: 6.0, season: 'SUMMER' },
-          { position: 'RL', treadMiddleMm: 6.0, season: 'SUMMER' },
-          { position: 'RR', treadMiddleMm: 6.0, season: 'SUMMER' },
-        ],
-      })
-      .expect(201);
+    await postMeasurement(1.0);
 
     const read = await publicRead(rawToken).expect(200);
     expect(read.body.tyre_report.worst_status).toBe('RECOMMENDED');
