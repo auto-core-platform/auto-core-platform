@@ -18,6 +18,11 @@ vi.mock('@/api/tyre-storage', () => ({
   useUpdateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 vi.mock('@/api/locations', () => ({ useLocations }))
+vi.mock('@/api/workshop', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/workshop')>()
+  return { ...actual, useWorkshopOrders: () => ({ data: { data: [] }, isLoading: false }) }
+})
+vi.mock('@/api/bays', () => ({ useBays: () => ({ data: { data: [] } }) }))
 registerGermanUiForTests()
 afterEach(cleanup)
 beforeEach(() => {
