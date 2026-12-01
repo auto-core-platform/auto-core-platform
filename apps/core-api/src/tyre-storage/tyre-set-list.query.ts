@@ -19,6 +19,58 @@ export function tyreSetListSkipOffset(
   return (page - 1) * pageSize;
 }
 
+function applyStatusFilter(
+  where: Prisma.TyreSetWhereInput,
+  status: TyreSetListQuery['status'],
+): void {
+  if (!status) {
+    return;
+  }
+  where.status =
+    status === 'ON_VEHICLE'
+      ? // Sets checked out before AUT-831 are still stored as RETURNED.
+        { in: ['ON_VEHICLE', 'RETURNED'] }
+      : status;
+}
+
+function applyDueFilter(
+  where: Prisma.TyreSetWhereInput,
+  dueFrom?: string,
+  dueTo?: string,
+): void {
+  if (!dueFrom && !dueTo) {
+    return;
+  }
+  where.planned_swap_on = {};
+  if (dueFrom) {
+    where.planned_swap_on.gte = new Date(dueFrom);
+  }
+  if (dueTo) {
+    where.planned_swap_on.lte = new Date(dueTo);
+  }
+}
+
+function applyVehicleSearchFilter(
+  where: Prisma.TyreSetWhereInput,
+  vehicleSearch?: string,
+): void {
+  if (!vehicleSearch) {
+    return;
+  }
+  const term = vehicleSearch.trim();
+  // plate_normalized is what a plate typed with spaces, hyphens or dots collapses to; a term of only separators searches for nothing.
+  const normalized = normalizePlate(term);
+  if (normalized) {
+    where.vehicle = {
+      OR: [
+        { plate_normalized: { contains: normalized } },
+        { plate: { contains: term, mode: 'insensitive' } },
+        { vin: { contains: term, mode: 'insensitive' } },
+      ],
+    };
+  }
+}
+
 export function buildTyreSetListWhere(
   tenantId: string,
   siteId: string,
@@ -32,29 +84,8 @@ export function buildTyreSetListWhere(
   if (query.vehicleId) where.vehicle_id = query.vehicleId;
   if (query.locationId) where.location_id = query.locationId;
   if (query.season) where.season = query.season;
-  if (query.status) where.status = query.status;
-  if (query.dueFrom || query.dueTo) {
-    where.planned_swap_on = {};
-    if (query.dueFrom) {
-      where.planned_swap_on.gte = new Date(query.dueFrom);
-    }
-    if (query.dueTo) {
-      where.planned_swap_on.lte = new Date(query.dueTo);
-    }
-  }
-  if (query.vehicleSearch) {
-    const term = query.vehicleSearch.trim();
-    // plate_normalized is what a plate typed with spaces, hyphens or dots collapses to; a term of only separators searches for nothing.
-    const normalized = normalizePlate(term);
-    if (normalized) {
-      where.vehicle = {
-        OR: [
-          { plate_normalized: { contains: normalized } },
-          { plate: { contains: term, mode: 'insensitive' } },
-          { vin: { contains: term, mode: 'insensitive' } },
-        ],
-      };
-    }
-  }
+  applyStatusFilter(where, query.status);
+  applyDueFilter(where, query.dueFrom, query.dueTo);
+  applyVehicleSearchFilter(where, query.vehicleSearch);
   return where;
 }

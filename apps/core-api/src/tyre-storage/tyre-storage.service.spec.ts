@@ -292,6 +292,28 @@ describe('TyreStorageService', () => {
       });
       expect(persisted?.status).toBe('ON_VEHICLE');
     });
+
+    it('keeps stored_since and bin_label on checkout so the last bin is reusable', async () => {
+      await service.create({
+        customerId,
+        label: 'Set 1',
+        season: 'SUMMER',
+        locationId,
+        binLabel: 'B-1',
+      });
+      const storedSince = (
+        await mockPrisma.tyreSet.findFirst({ where: { id: setId } })
+      )?.stored_since;
+
+      await service.checkOut(setId, {});
+
+      const persisted = await mockPrisma.tyreSet.findFirst({
+        where: { id: setId },
+      });
+      expect(persisted?.location_id).toBeNull();
+      expect(persisted?.bin_label).toBe('B-1');
+      expect(persisted?.stored_since).toEqual(storedSince);
+    });
   });
 
   describe('listDueForSwap', () => {

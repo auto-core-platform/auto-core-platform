@@ -106,6 +106,63 @@ describe('TyreSetDetailPage', () => {
     expect(screen.queryByText(/&#x2F;/)).not.toBeInTheDocument()
   })
 
+  function withStoredFixture() {
+    state.tyreSet.binLabel = 'B-4'
+    state.tyreSet.locationCode = 'RACK-A'
+    state.tyreSet.storedSince = '2026-01-10T10:00:00Z'
+    state.tyreSet.dimension = '205/55 R16'
+  }
+
+  it('shows bin, location and stored-since for an IN_STORAGE set (AUT-1115)', async () => {
+    withStoredFixture()
+    renderPage()
+    expect(await screen.findByText('Lagerplatz: B-4')).toBeVisible()
+    expect(screen.getByText('Lagerort: RACK-A')).toBeVisible()
+    expect(screen.getByText('Eingelagert seit: 10.01.2026')).toBeVisible()
+  })
+
+  it.each([
+    ['ON_VEHICLE', 'CHECK_OUT'],
+    ['RETURNED', 'CHECK_OUT'],
+  ] as const)('replaces the stale storage rows with the checkout date for %s (AUT-1115)', async (status, eventType) => {
+    withStoredFixture()
+    state.tyreSet.status = status
+    state.tyreSet.events = [
+      { id: 'event-1', eventType: 'CHECK_IN', occurredAt: '2026-01-10T10:00:00Z' },
+      { id: 'event-2', eventType, occurredAt: '2026-04-15T10:00:00Z' },
+      { id: 'event-3', eventType, occurredAt: '2025-05-02T10:00:00Z' },
+    ]
+    renderPage()
+    expect(await screen.findByText('Ausgelagert am: 15.04.2026')).toBeVisible()
+    expect(screen.queryByText(/Eingelagert seit/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Lagerplatz/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Lagerort/)).not.toBeInTheDocument()
+    expect(screen.getByText('Dimension: 205/55 R16')).toBeVisible()
+  })
+
+  it('shows the disposal date instead of storage rows for a DISPOSED set (AUT-1115)', async () => {
+    withStoredFixture()
+    state.tyreSet.status = 'DISPOSED'
+    state.tyreSet.events = [{ id: 'event-1', eventType: 'DISPOSED', occurredAt: '2026-06-01T10:00:00Z' }]
+    renderPage()
+    expect(await screen.findByText('Entsorgt am: 01.06.2026')).toBeVisible()
+    expect(screen.queryByText(/Eingelagert seit/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Lagerplatz/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Lagerort/)).not.toBeInTheDocument()
+  })
+
+  it('shows no storage rows and no dates for a NEW set (AUT-1115)', async () => {
+    withStoredFixture()
+    state.tyreSet.status = 'NEW'
+    renderPage()
+    expect(await screen.findByText('Dimension: 205/55 R16')).toBeVisible()
+    expect(screen.queryByText(/Eingelagert seit/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Lagerplatz/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Lagerort/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Ausgelagert am/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Entsorgt am/)).not.toBeInTheDocument()
+  })
+
   it.each(['OWNER', 'ADMIN', 'SALES', 'TECH'])('offers the registered inspection action to %s and opens the dialog via URL', async (role) => {
     state.role = role
     renderPage('?tab=history')

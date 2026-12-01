@@ -479,6 +479,44 @@ describe('Tyre storage (e2e)', () => {
     ).toBe(false);
   });
 
+  it('lists ON_VEHICLE sets for the Am Fahrzeug filter including legacy RETURNED rows', async () => {
+    async function seedStatusSet(
+      label: string,
+      status: 'ON_VEHICLE' | 'RETURNED',
+    ) {
+      return tenantPrisma.tyreSet.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          vehicle_id: vehicleId,
+          site_id: siteId,
+          label,
+          season: 'WINTER',
+          status,
+        },
+      });
+    }
+
+    const onVehicle = await seedStatusSet('On vehicle filter', 'ON_VEHICLE');
+    const legacy = await seedStatusSet('Legacy returned filter', 'RETURNED');
+    const seededIds = new Set([onVehicle.id, legacy.id]);
+
+    async function listIdsFor(status: string): Promise<string[]> {
+      const res = await request(app.getHttpServer())
+        .get(`/api/tyre-sets?status=${status}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      return res.body.data
+        .map((row: { id: string }) => row.id)
+        .filter((id: string) => seededIds.has(id));
+    }
+
+    expect(await listIdsFor('ON_VEHICLE')).toEqual(
+      expect.arrayContaining([onVehicle.id, legacy.id]),
+    );
+    expect(await listIdsFor('RETURNED')).toEqual([legacy.id]);
+  });
+
   it('rejects concurrent moves with 409', async () => {
     const createRes = await request(app.getHttpServer())
       .post('/api/tyre-sets')

@@ -138,7 +138,7 @@ function LatestTyreReport({ measurement }: { measurement: TyreSet['latestMeasure
   const { t } = useTranslation('workshop')
 
   return (
-    <section className="no-print" aria-label={t('tyreReport.title')}>
+    <section className="no-print order-2 md:order-1" aria-label={t('tyreReport.title')}>
       {measurement ? (
         <TyreReport measurement={measurement} />
       ) : (
@@ -150,6 +150,20 @@ function LatestTyreReport({ measurement }: { measurement: TyreSet['latestMeasure
   )
 }
 
+function latestEventDate(
+  events: TyreSet['events'],
+  eventType: 'CHECK_OUT' | 'DISPOSED',
+): string | null {
+  let latest: string | null = null
+  for (const event of events ?? []) {
+    if (event.eventType !== eventType) continue
+    if (!latest || new Date(event.occurredAt).getTime() > new Date(latest).getTime()) {
+      latest = event.occurredAt
+    }
+  }
+  return latest
+}
+
 function TyreSetStorageDetails({ tyreSet }: { tyreSet: TyreSet }) {
   const { t } = useTranslation('inventory')
   const emDash = t('shared.emDash')
@@ -159,25 +173,50 @@ function TyreSetStorageDetails({ tyreSet }: { tyreSet: TyreSet }) {
     | 'tyreStorage.detail.storedSince'
     | 'tyreStorage.detail.plannedSwap'
     | 'tyreStorage.detail.dimension'
+    | 'tyreStorage.detail.checkedOutAt'
+    | 'tyreStorage.detail.disposedAt'
 
   const field = (labelKey: DetailFieldKey, value: string | null | undefined) =>
     t(labelKey, { value: value ?? emDash })
 
-  const fieldDate = (
-    labelKey: 'tyreStorage.detail.storedSince' | 'tyreStorage.detail.plannedSwap',
-    value: string | null | undefined,
-  ) => t(labelKey, { value: value ? formatIsoDateOnly(value) : emDash })
+  const fieldDate = (labelKey: DetailFieldKey, value: string | null | undefined) =>
+    t(labelKey, { value: value ? formatIsoDateOnly(value) : emDash })
+
+  const showsStorage = tyreSet.status === 'IN_STORAGE'
+  const showsCheckOutDate =
+    tyreSet.status === 'ON_VEHICLE' || tyreSet.status === 'RETURNED'
+  const showsDisposeDate = tyreSet.status === 'DISPOSED'
 
   return (
-    <div className="no-print grid gap-4 md:grid-cols-2">
+    <div className="no-print order-1 grid gap-4 md:order-2 md:grid-cols-2">
       <Card>
         <CardHeader>
           <CardTitle>{t('tyreStorage.detail.storageTitle')}</CardTitle>
         </CardHeader>
         <CardContent className="space-y-2 text-sm">
-          <p>{field('tyreStorage.detail.bin', tyreSet.binLabel)}</p>
-          <p>{field('tyreStorage.detail.location', tyreSet.locationCode ?? tyreSet.locationId)}</p>
-          <p>{fieldDate('tyreStorage.detail.storedSince', tyreSet.storedSince)}</p>
+          {showsStorage ? (
+            <>
+              <p>{field('tyreStorage.detail.bin', tyreSet.binLabel)}</p>
+              <p>{field('tyreStorage.detail.location', tyreSet.locationCode ?? tyreSet.locationId)}</p>
+              <p>{fieldDate('tyreStorage.detail.storedSince', tyreSet.storedSince)}</p>
+            </>
+          ) : null}
+          {showsCheckOutDate ? (
+            <p>
+              {fieldDate(
+                'tyreStorage.detail.checkedOutAt',
+                latestEventDate(tyreSet.events, 'CHECK_OUT'),
+              )}
+            </p>
+          ) : null}
+          {showsDisposeDate ? (
+            <p>
+              {fieldDate(
+                'tyreStorage.detail.disposedAt',
+                latestEventDate(tyreSet.events, 'DISPOSED'),
+              )}
+            </p>
+          ) : null}
           <p>{fieldDate('tyreStorage.detail.plannedSwap', tyreSet.plannedSwapOn)}</p>
           <p>{field('tyreStorage.detail.dimension', tyreSet.dimension)}</p>
         </CardContent>
@@ -344,10 +383,12 @@ function TyreSetDetailView({
         setAction={setAction}
       />
 
-      <LazyNamespaceContentGate namespaces={['workshop']}>
-        <LatestTyreReport measurement={tyreSet.latestMeasurement} />
-      </LazyNamespaceContentGate>
-      <TyreSetStorageDetails tyreSet={tyreSet} />
+      <div className="flex flex-col gap-6">
+        <LazyNamespaceContentGate namespaces={['workshop']}>
+          <LatestTyreReport measurement={tyreSet.latestMeasurement} />
+        </LazyNamespaceContentGate>
+        <TyreSetStorageDetails tyreSet={tyreSet} />
+      </div>
 
       <div ref={printRef} className="tyre-set-print-tag">
         <h1 className="text-xl font-semibold">{String(tyreSet.customerName ?? '')}</h1>

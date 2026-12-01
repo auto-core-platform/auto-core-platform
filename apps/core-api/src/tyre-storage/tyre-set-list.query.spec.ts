@@ -6,6 +6,30 @@ const TENANT_ID = '11111111-1111-4111-8111-111111111111';
 const SITE_ID = '22222222-2222-4222-8222-222222222222';
 const PLATE = 'W-471-TS';
 
+describe('buildTyreSetListWhere', () => {
+  const whereFor = (status?: string) =>
+    buildTyreSetListWhere('tenant-1', 'site-1', {
+      status: status as never,
+    });
+
+  it('includes legacy RETURNED rows in the Am Fahrzeug filter', () => {
+    expect(whereFor('ON_VEHICLE').status).toEqual({
+      in: ['ON_VEHICLE', 'RETURNED'],
+    });
+  });
+
+  it.each(['RETURNED', 'IN_STORAGE', 'NEW', 'DISPOSED'] as const)(
+    'matches %s exactly',
+    (status) => {
+      expect(whereFor(status).status).toBe(status);
+    },
+  );
+
+  it('does not constrain status when the filter is empty', () => {
+    expect(whereFor().status).toBeUndefined();
+  });
+});
+
 function vehicleClauses(vehicleSearch: string): Prisma.VehicleWhereInput[] {
   const clauses = buildTyreSetListWhere(TENANT_ID, SITE_ID, {
     vehicleSearch,
