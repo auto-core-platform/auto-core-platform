@@ -302,6 +302,7 @@
     "LABOR_NOT_AVAILABLE": "Labor position requires a configured labor operation",
     "LANDING_DEMO_ACCOUNT_CONFLICT": "Demo access cannot be provisioned for this email.",
     "LANDING_DEMO_CAPTCHA_FAILED": "Die Sicherheitsprüfung ist fehlgeschlagen.",
+    "LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED": "Demo access is temporarily unavailable. Please try again later.",
     "LANDING_DEMO_INVALID_REQUEST": "Name und Betrieb sind erforderlich.",
     "LANDING_DEMO_RATE_LIMITED": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
     "LANDING_DEMO_SIGN_IN_GRANT_INVALID": "Landing demo sign in grant invalid.",

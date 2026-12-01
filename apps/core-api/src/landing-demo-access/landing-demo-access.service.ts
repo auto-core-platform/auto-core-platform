@@ -4,6 +4,7 @@ import {
   HttpStatus,
   Injectable,
   Logger,
+  type OnModuleInit,
   ServiceUnavailableException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -14,7 +15,10 @@ import {
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { ActionCodeSettings } from 'firebase-admin/auth';
-import { getFirebaseAdminAuth } from '../auth/firebase-admin.js';
+import {
+  getFirebaseAdminApp,
+  getFirebaseAdminAuth,
+} from '../auth/firebase-admin.js';
 import {
   NotificationOutboxService,
   type NotificationOutboxTxClient,
@@ -49,11 +53,73 @@ export type LandingDemoSubmitMeta = {
   ip: string | null;
 };
 
+export const LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED_CODE =
+  'LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED';
+const LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED_MESSAGE =
+  'Der Demo-Zugang ist vorübergehend nicht verfügbar. Bitte versuchen Sie es später erneut.';
+
 const RATE_LIMIT_SCOPE_IP = 'landing_demo_ip';
 const RATE_LIMIT_SCOPE_EMAIL = 'landing_demo_email';
 
+function isFirebaseEmailLinkProviderDisabledError(cause: unknown): boolean {
+  if (!cause || typeof cause !== 'object') {
+    return false;
+  }
+  const err = cause as { code?: unknown; errorInfo?: { code?: unknown } };
+  const code =
+    typeof err.code === 'string'
+      ? err.code
+      : typeof err.errorInfo?.code === 'string'
+        ? err.errorInfo.code
+        : undefined;
+  return (
+    code === 'auth/operation-not-allowed' || code === 'operation-not-allowed'
+  );
+}
+
+type FirebaseEmailSignInConfig = {
+  enabled?: boolean;
+  passwordRequired?: boolean;
+};
+
+async function fetchFirebaseEmailSignInConfig(): Promise<
+  FirebaseEmailSignInConfig | undefined
+> {
+  const app = getFirebaseAdminApp();
+  const projectId =
+    app.options.projectId ??
+    process.env.FIREBASE_PROJECT_ID ??
+    process.env.GOOGLE_CLOUD_PROJECT;
+  const credential = app.options.credential;
+  if (!projectId || !credential?.getAccessToken) {
+    return undefined;
+  }
+
+  const { access_token: accessToken } = await credential.getAccessToken();
+  if (!accessToken) {
+    return undefined;
+  }
+
+  const emulatorHost = process.env.FIREBASE_AUTH_EMULATOR_HOST?.trim();
+  const baseUrl = emulatorHost
+    ? `http://${emulatorHost}/identitytoolkit.googleapis.com`
+    : 'https://identitytoolkit.googleapis.com';
+  const response = await fetch(
+    `${baseUrl}/admin/v2/projects/${encodeURIComponent(projectId)}/config`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+  if (!response.ok) {
+    return undefined;
+  }
+
+  const config = (await response.json()) as {
+    signIn?: { email?: FirebaseEmailSignInConfig };
+  };
+  return config.signIn?.email ?? {};
+}
+
 @Injectable()
-export class LandingDemoAccessService {
+export class LandingDemoAccessService implements OnModuleInit {
   private readonly logger = new Logger(LandingDemoAccessService.name);
   private readonly config: LandingDemoAccessConfig;
 
@@ -70,6 +136,29 @@ export class LandingDemoAccessService {
 
   getConfig(): LandingDemoAccessConfig {
     return this.config;
+  }
+
+  onModuleInit(): void {
+    void this.warnIfEmailLinkProviderDisabled();
+  }
+
+  async warnIfEmailLinkProviderDisabled(): Promise<void> {
+    if (!this.config.enabled) {
+      return;
+    }
+    try {
+      const emailSignIn = await fetchFirebaseEmailSignInConfig();
+      if (
+        emailSignIn &&
+        (!emailSignIn.enabled || emailSignIn.passwordRequired === true)
+      ) {
+        this.logger.warn(
+          `[${LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED_CODE}] LANDING_DEMO_ACCESS_ENABLED=true, but Firebase Auth email-link sign-in (passwordless) is disabled for this project. Enable Email/Password -> Email link (passwordless sign-in) in Firebase Console -> Authentication -> Sign-in method.`,
+        );
+      }
+    } catch {
+      // Non-fatal startup probe; runtime request handling still classifies auth/operation-not-allowed.
+    }
   }
 
   async submit(
@@ -263,27 +352,54 @@ export class LandingDemoAccessService {
         }
       });
     } catch (cause) {
-      this.logger.error(
-        `Landing demo outbox transaction failed for ${normalizedEmail}: ${
-          cause instanceof Error ? cause.message : String(cause)
-        }`,
-      );
-      await this.systemPrisma.landingDemoSignInGrant.updateMany({
-        where: {
-          user_id: userId,
-          access_request_id: accessRequest.id,
-          consumed_at: null,
-        },
-        data: { invalidated_at: now },
+      await this.handleOutboxTransactionError({
+        cause,
+        userId,
+        accessRequestId: accessRequest.id,
+        normalizedEmail,
+        now,
       });
-      throw new ServiceUnavailableException(
-        'Demo access could not be completed right now.',
-      );
     }
 
     await this.syncDemoClaims(firebaseUid, demoTenant.id);
 
     return { ok: true };
+  }
+
+  private async handleOutboxTransactionError(input: {
+    cause: unknown;
+    userId: string;
+    accessRequestId: string;
+    normalizedEmail: string;
+    now: Date;
+  }): Promise<never> {
+    await this.systemPrisma.landingDemoSignInGrant.updateMany({
+      where: {
+        user_id: input.userId,
+        access_request_id: input.accessRequestId,
+        consumed_at: null,
+      },
+      data: { invalidated_at: input.now },
+    });
+
+    if (isFirebaseEmailLinkProviderDisabledError(input.cause)) {
+      this.logger.error(
+        `[${LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED_CODE}] Firebase Auth email-link sign-in (passwordless) is disabled for this project (email=${input.normalizedEmail}). Enable Email/Password -> Email link (passwordless sign-in) in Firebase Console -> Authentication -> Sign-in method.`,
+      );
+      throw new ServiceUnavailableException({
+        code: LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED_CODE,
+        message: LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED_MESSAGE,
+      });
+    }
+
+    this.logger.error(
+      `Landing demo outbox transaction failed for ${input.normalizedEmail}: ${
+        input.cause instanceof Error ? input.cause.message : String(input.cause)
+      }`,
+    );
+    throw new ServiceUnavailableException(
+      'Demo access could not be completed right now.',
+    );
   }
 
   private async enqueueOperatorAlertOnly(input: {

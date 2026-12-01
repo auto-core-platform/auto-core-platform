@@ -1203,6 +1203,10 @@
       "public": false,
       "params": []
     },
+    "LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED": {
+      "public": true,
+      "params": []
+    },
     "LANDING_DEMO_INVALID_REQUEST": {
       "public": false,
       "params": []

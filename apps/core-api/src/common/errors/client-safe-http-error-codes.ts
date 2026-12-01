@@ -201,6 +201,8 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'FISCAL_RECEIPT_ENV_MISMATCH',
   // AUT-548 demo magic-link grant on GET /api/auth/me for DEMO memberships.
   'LANDING_DEMO_SIGN_IN_GRANT_INVALID',
+  // AUT-741 disabled Firebase email-link provider on POST /api/public/landing-demo/access.
+  'LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED',
   // AUT-592 §57a C3 brake measurement import (pickerl device contracts).
   'NOT_CONFIGURED',
   'UNSUPPORTED_SCHEMA_VERSION',
