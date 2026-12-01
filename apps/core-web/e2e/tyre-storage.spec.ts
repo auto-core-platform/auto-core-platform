@@ -197,7 +197,7 @@ test.describe('Reifenlager', () => {
 
     await corePage.navigate('/workshop/tyre-storage/tyre-set-1')
     await waitForDeNamespace(page, 'inventory')
-    await expect(page.getByRole('heading', { name: 'Winter 18"' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: "Winter 18\"" })).toBeVisible({
       timeout: 15_000,
     })
     await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
@@ -214,8 +214,8 @@ test.describe('Reifenlager', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await new AutoCorePage(page, 'Reifenlager').navigate('/vehicles/veh-1')
 
-    const storedChip = page.getByRole('link', { name: /Winter 18"/ })
-    const onVehicleChip = page.getByRole('link', { name: /Sommer 17"/ })
+    const storedChip = page.getByRole('link', { name: "Winter 18\"" })
+    const onVehicleChip = page.getByRole('link', { name: "Sommer 17\"" })
     await expect(storedChip).toBeVisible()
     await expect(onVehicleChip).toBeVisible()
     await expect(storedChip).toContainText('QA1130R-R01 · QA1130R-R01-A3')
@@ -252,11 +252,11 @@ test.describe('Reifenlager', () => {
     await new AutoCorePage(page, 'Reifenlager').navigate('/vehicles/veh-1')
     await waitForDeNamespace(page, 'inventory')
 
-    const storedChip = page.getByRole('link', { name: /Winter 18"/ })
+    const storedChip = page.getByRole('link', { name: "Winter 18\"" })
     await expect(storedChip).toBeVisible()
     await storedChip.getByText(DE_STATUS.IN_STORAGE).click()
     await expect(page).toHaveURL(/\/workshop\/tyre-storage\/tyre-set-1$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Winter 18"' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: "Winter 18\"" })).toBeVisible()
     await expect(page.getByText(DE_STATUS.IN_STORAGE, { exact: true })).toBeVisible()
     await expect(page.getByText(detailField('bin', 'QA1130R-R01-A3'))).toBeVisible()
     await expect(page.getByText(detailField('location', 'QA1130R-R01'))).toBeVisible()
@@ -268,11 +268,11 @@ test.describe('Reifenlager', () => {
     })
 
     await page.goBack()
-    const onVehicleChip = page.getByRole('link', { name: /Sommer 17"/ })
+    const onVehicleChip = page.getByRole('link', { name: "Sommer 17\"" })
     await expect(onVehicleChip).toBeVisible()
     await onVehicleChip.getByText(DE_STATUS.ON_VEHICLE).click()
     await expect(page).toHaveURL(/\/workshop\/tyre-storage\/tyre-set-2$/)
-    await expect(page.getByRole('heading', { level: 1, name: 'Sommer 17"' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: "Sommer 17\"" })).toBeVisible()
     await expect(page.getByText(DE_STATUS.ON_VEHICLE, { exact: true })).toBeVisible()
     await waitForRouteFade(page)
     await testInfo.attach('aut-1119-chip-status-badge-opens-set-sommer', {
@@ -313,7 +313,7 @@ test.describe('Reifenlager', () => {
 
     await new AutoCorePage(page, 'Reifenlager').navigate('/customers/cust-1')
     await waitForDeNamespace(page, 'inventory')
-    await expect(page.getByRole('link', { name: /Winter 18"/ })).toBeVisible()
+    await expect(page.getByRole('link', { name: "Winter 18\"" })).toBeVisible()
 
     const urlBefore = page.url()
     await page.getByRole('button', { name: DE_INVENTORY.tyreStorage.summary.edit }).first().click()
@@ -321,7 +321,7 @@ test.describe('Reifenlager', () => {
     const dialog = page.getByRole('dialog')
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole('heading', { name: DE_INVENTORY.tyreStorage.form.editTitle })).toBeVisible()
-    await expect(dialog.locator('input').first()).toHaveValue('Winter 18"')
+    await expect(dialog.locator('input').first()).toHaveValue("Winter 18\"")
     await expect(page).toHaveURL(urlBefore)
     await testInfo.attach('aut-1119-customer-bearbeiten-dialog', {
       body: await page.screenshot(),
@@ -361,8 +361,8 @@ test.describe('Reifenlager', () => {
       has: page.getByRole('heading', { level: 2, name: DE_INVENTORY.tyreStorage.summary.title }),
     })
     await expect(embed.getByRole('heading', { level: 2, name: DE_INVENTORY.tyreStorage.summary.title })).toBeVisible()
-    await expect(embed.getByRole('link', { name: /Winter 18"/ })).toBeVisible()
-    await expect(embed.getByRole('link', { name: /Sommer 17"/ })).toBeVisible()
+    await expect(embed.getByRole('link', { name: "Winter 18\"" })).toBeVisible()
+    await expect(embed.getByRole('link', { name: "Sommer 17\"" })).toBeVisible()
     await expect(embed.getByRole('button', { name: DE_INVENTORY.tyreStorage.summary.edit })).toHaveCount(0)
     await expect(embed.getByRole('button', { name: DE_INVENTORY.tyreStorage.summary.addSet })).toHaveCount(0)
     await embed.scrollIntoViewIfNeeded()
