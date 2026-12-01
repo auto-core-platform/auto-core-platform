@@ -1,0 +1,63 @@
+import type { Prisma } from '@prisma/client';
+import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { buildTyreSetListWhere } from './tyre-set-list.query.js';
+
+const TENANT_ID = '11111111-1111-4111-8111-111111111111';
+const SITE_ID = '22222222-2222-4222-8222-222222222222';
+const PLATE = 'W-471-TS';
+
+function vehicleClauses(vehicleSearch: string): Prisma.VehicleWhereInput[] {
+  const clauses = buildTyreSetListWhere(TENANT_ID, SITE_ID, {
+    vehicleSearch,
+  }).vehicle?.OR;
+  return clauses ?? [];
+}
+
+function containsNormalized(vehicleSearch: string) {
+  return vehicleClauses(vehicleSearch).filter(
+    (clause) => clause.plate_normalized !== undefined,
+  );
+}
+
+describe('buildTyreSetListWhere vehicleSearch', () => {
+  it.each([
+    ['plate typed with spaces', 'W 471 TS'],
+    ['lower case with hyphen', 'w-471-ts'],
+    ['no separators', 'W471TS'],
+    ['trailing separator', 'W 471 TS -'],
+  ])('matches %s on the normalised plate', (_label, vehicleSearch) => {
+    expect(containsNormalized(vehicleSearch)).toEqual([
+      { plate_normalized: { contains: normalizePlate(PLATE) } },
+    ]);
+  });
+
+  it('keeps matching the raw plate and the vin', () => {
+    expect(vehicleClauses('W 471 TS')).toEqual(
+      expect.arrayContaining([
+        { plate: { contains: 'W 471 TS', mode: 'insensitive' } },
+        { vin: { contains: 'W 471 TS', mode: 'insensitive' } },
+      ]),
+    );
+  });
+
+  it.each([
+    ['empty', ''],
+    ['only hyphens', ' - '],
+    ['only dots', '..'],
+  ])(
+    'does not filter the list for a term that is %s',
+    (_label, vehicleSearch) => {
+      expect(
+        buildTyreSetListWhere(TENANT_ID, SITE_ID, { vehicleSearch }),
+      ).toEqual(buildTyreSetListWhere(TENANT_ID, SITE_ID, {}));
+    },
+  );
+
+  it('keeps tenant and site scoping next to the vehicle filter', () => {
+    const where = buildTyreSetListWhere(TENANT_ID, SITE_ID, {
+      vehicleSearch: PLATE,
+    });
+    expect(where.tenant_id).toBe(TENANT_ID);
+    expect(where.site_id).toBe(SITE_ID);
+  });
+});
