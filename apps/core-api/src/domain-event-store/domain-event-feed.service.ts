@@ -1,10 +1,12 @@
 import {
   BadRequestException,
+  ForbiddenException,
   Inject,
   Injectable,
   Optional,
 } from '@nestjs/common';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -39,12 +41,21 @@ export class DomainEventFeedService {
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
     private readonly siteContext: SiteContextService,
+    private readonly permissions: PermissionResolver,
     @Optional()
     @Inject(DOMAIN_EVENT_QUERY_POOL)
     private readonly queryPool?: DomainEventQueryPool,
   ) {}
 
   async listFeed(query: ListDomainEventsQuery): Promise<DomainEventFeedPage> {
+    const access = await this.permissions.resolveUser(
+      this.tenantContext.getAuthenticatedUser(),
+    );
+    if (!access?.permissions.has('agent.domain_event.read')) {
+      throw new ForbiddenException(
+        'Domain event feed requires the owner or admin role.',
+      );
+    }
     const tenantId = await this.tenantContext.getTenantId();
     const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     if (authorizedSiteIds.length === 0) {

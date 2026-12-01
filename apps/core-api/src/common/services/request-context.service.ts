@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
+import type { ServiceJobPolicy } from '../../auth/types/authenticated-user.js';
 import {
   TenantContextStorage,
   type AuditSource,
@@ -18,6 +19,7 @@ export type WorkerContextOptions = {
    * Pass `'SCRIPT'` for one-off migration / maintenance scripts.
    */
   source?: AuditSource;
+  serviceJobPolicy?: ServiceJobPolicy;
 };
 
 /**
@@ -81,6 +83,7 @@ export class RequestContextService {
         email,
         tenantId,
         role: 'worker',
+        servicePrincipal: { kind: 'worker', policy: options?.serviceJobPolicy },
       });
 
       const traceId = randomUUID();

@@ -1,6 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron, CronExpression } from '@nestjs/schedule';
-import { DOMAIN_EVENT_TYPES } from '../domain-event-store/domain-event.constants.js';
 import { queryVisibleDomainEvents } from '../domain-event-store/domain-event-visibility.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -62,25 +61,30 @@ export class DomainEventConsumerRecoveryService {
   private async tenantHasPendingEstimateDecidedEvents(
     tenantId: string,
   ): Promise<boolean> {
-    return this.requestContext.runAsWorker(tenantId, async () => {
-      const progress = await this.prisma.domainEventConsumerProgress.findFirst({
-        where: {
-          tenant_id: tenantId,
-          consumer_key: this.estimateDecidedConsumer.consumerKey,
-        },
-        select: { cursor_sequence: true },
-      });
-      const cursor = progress?.cursor_sequence ?? BigInt(0);
-      const pending = await queryVisibleDomainEvents(
-        {
-          tenantId,
-          eventType: DOMAIN_EVENT_TYPES.workshopEstimateDecidedV1,
-          afterSequence: cursor,
-          limit: 1,
-        },
-        this.prisma.pool,
-      );
-      return pending.length > 0;
-    });
+    return this.requestContext.runAsWorker(
+      tenantId,
+      async () => {
+        const progress =
+          await this.prisma.domainEventConsumerProgress.findFirst({
+            where: {
+              tenant_id: tenantId,
+              consumer_key: this.estimateDecidedConsumer.consumerKey,
+            },
+            select: { cursor_sequence: true },
+          });
+        const cursor = progress?.cursor_sequence ?? BigInt(0);
+        const pending = await queryVisibleDomainEvents(
+          {
+            tenantId,
+            serviceJobPolicy: 'workshop-estimate-decided',
+            afterSequence: cursor,
+            limit: 1,
+          },
+          this.prisma.pool,
+        );
+        return pending.length > 0;
+      },
+      { serviceJobPolicy: 'workshop-estimate-decided' },
+    );
   }
 }
