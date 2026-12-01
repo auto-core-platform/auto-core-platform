@@ -12,6 +12,12 @@ import { computeInvoiceBalance } from '../finance/receivables/invoice-balance.js
 type Access = { tenantId: string; userId: string; siteIds: string[] };
 type Database = Prisma.TransactionClient;
 
+/** Open invoice statuses a bank transfer can settle (ADR-0040 amendment, AUT-1078). */
+export const BANK_OPEN_INVOICE_STATUSES: InvoiceStatus[] = [
+  InvoiceStatus.ISSUED,
+  InvoiceStatus.FINALIZED,
+];
+
 const SETTLED = [PaymentStatus.SETTLED, PaymentStatus.SETTLED_EXTERNAL];
 const PENDING = [PaymentStatus.PENDING, PaymentStatus.UNKNOWN];
 
@@ -77,7 +83,7 @@ export function loadBankInvoices(
       ? { id: { in: lookup.ids } }
       : {
           id: lookup.afterId ? { gt: lookup.afterId } : undefined,
-          status: InvoiceStatus.ISSUED,
+          status: { in: BANK_OPEN_INVOICE_STATUSES },
           total_gross: { gt: 0 },
           payments: { none: { ...ownership, status: { in: PENDING } } },
         };

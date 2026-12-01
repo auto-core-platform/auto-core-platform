@@ -426,6 +426,64 @@ describe('Bank reconciliation matching (e2e)', () => {
     });
   });
 
+  describe('FINALIZED invoices (AUT-1078, ADR-0040 amendment)', () => {
+    const finalized = (number: string) =>
+      fixture.invoice(number, 120, undefined, 'FINALIZED');
+    const invoiceStatus = async (id: string) =>
+      (
+        await prisma.invoice.findFirstOrThrow({
+          where: { ...fixture.ownership, id },
+          select: { status: true },
+        })
+      ).status;
+    const partiallyPaid = async (number: string) => {
+      const invoice = await finalized(number);
+      await confirm((await fixture.transfer(number, 40)).id, invoice.id).expect(
+        200,
+      );
+      return invoice;
+    };
+
+    // Regression: candidates were ISSUED-only, so FINALIZED sales and vehicle invoices never showed up.
+    it('lists a FINALIZED invoice with outstanding balance as a candidate', async () => {
+      const invoice = await finalized('RE-FIN-CANDIDATE');
+      const transfer = await fixture.transfer('RE-FIN-CANDIDATE');
+      const response = await listSuggestions(transfer.id).expect(200);
+      expect(response.body.data[0]).toMatchObject({
+        invoiceId: invoice.id,
+        outstandingAmount: '120.00',
+      });
+    });
+
+    // Regression: a partial bank payment lifted a FINALIZED invoice to ISSUED.
+    it('keeps a partially paid FINALIZED invoice FINALIZED and lowers its outstanding', async () => {
+      const invoice = await partiallyPaid('RE-FIN-PARTIAL');
+      expect(await invoiceStatus(invoice.id)).toBe('FINALIZED');
+      const next = await fixture.transfer('RE-FIN-PARTIAL', 80);
+      const response = await listSuggestions(next.id).expect(200);
+      expect(response.body.data[0]).toMatchObject({
+        invoiceId: invoice.id,
+        outstandingAmount: '80.00',
+      });
+    });
+
+    it('marks a FINALIZED invoice PAID when the remaining amount is allocated', async () => {
+      const invoice = await partiallyPaid('RE-FIN-REMAINDER');
+      const rest = await fixture.transfer('RE-FIN-REMAINDER', 80);
+      await confirm(rest.id, invoice.id).expect(200);
+      expect(await invoiceStatus(invoice.id)).toBe('PAID');
+    });
+
+    // Regression: undo reopened every paid invoice as ISSUED, regardless of its status before the payment.
+    it('returns a paid FINALIZED invoice to FINALIZED when its allocation is undone', async () => {
+      const invoice = await partiallyPaid('RE-FIN-UNDO');
+      const rest = await fixture.transfer('RE-FIN-UNDO', 80);
+      await confirm(rest.id, invoice.id).expect(200);
+      await undo(rest.id).expect(200);
+      expect(await invoiceStatus(invoice.id)).toBe('FINALIZED');
+    });
+  });
+
   it('rejects competing confirmations that would collectively overpay an invoice', async () => {
     const invoice = await fixture.invoice('RE-COMPETING');
     const transfers = await Promise.all([

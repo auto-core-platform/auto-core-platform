@@ -30,6 +30,7 @@ import {
   invalidBankAllocation,
 } from './bank-matching.errors.js';
 import {
+  BANK_OPEN_INVOICE_STATUSES,
   hasPendingSettlement,
   loadBankAccess,
   loadBankInvoices,
@@ -137,12 +138,14 @@ function actionResponse(context: ActionContext): BankTransactionActionDto {
   };
 }
 
+// A balance left open keeps (or restores) the invoice's open status: FINALIZED is never lifted to ISSUED.
 async function updateInvoice(
   context: ActionContext,
   invoice: BankInvoice,
   balance: Prisma.Decimal,
+  openStatus: InvoiceStatus,
 ): Promise<BankInvoice> {
-  const status = balance.gt(0) ? InvoiceStatus.ISSUED : InvoiceStatus.PAID;
+  const status = balance.gt(0) ? openStatus : InvoiceStatus.PAID;
   const updatedAt = new Date(
     Math.max(Date.now(), invoice.updatedAt.getTime() + 1),
   );
@@ -179,7 +182,7 @@ function buildAllocationPlan(
         ? Prisma.Decimal.min(balance, available)
         : new Prisma.Decimal(line.amount);
     if (
-      invoice.status !== InvoiceStatus.ISSUED ||
+      !BANK_OPEN_INVOICE_STATUSES.includes(invoice.status) ||
       hasPendingSettlement(invoice) ||
       !amount.gt(0) ||
       amount.gt(balance)
@@ -342,6 +345,7 @@ export class BankAllocationService {
       context,
       invoice,
       balance.minus(amount),
+      invoice.status,
     );
     return tx.payment.create({
       data: {
@@ -359,6 +363,7 @@ export class BankAllocationService {
         bank_transaction_id: transfer.id,
         bank_confirm_version: command.version + 1,
         bank_invoice_revision: invoiceRevision(updated),
+        bank_reopen_status: invoice.status,
       },
     });
   }
@@ -395,7 +400,13 @@ export class BankAllocationService {
         invoiceRevision(invoice, payment.id) !== payment.bank_invoice_revision
       )
         throw bankMatchConflict();
-      await updateInvoice(context, invoice, outstanding(invoice, payment.id));
+      await updateInvoice(
+        context,
+        invoice,
+        outstanding(invoice, payment.id),
+        // Allocations confirmed before AUT-1078 could only settle ISSUED invoices.
+        payment.bank_reopen_status ?? InvoiceStatus.ISSUED,
+      );
     }
 
     const ids = selected.map(({ id }) => id);
