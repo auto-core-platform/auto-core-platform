@@ -376,5 +376,35 @@ describe('TyreStorageService', () => {
         }),
       });
     });
+
+    it('excludes checked-out ON_VEHICLE set with kept binLabel A3 from listDueForSwap', async () => {
+      await service.create({
+        customerId,
+        label: 'Checked-Out Set',
+        season: 'WINTER',
+        locationId,
+        binLabel: 'A3',
+        plannedSwapOn: clock.now().toISOString(),
+      });
+
+      const dueBefore = await service.listDueForSwap();
+      expect(dueBefore.data).toHaveLength(1);
+      expect(dueBefore.data[0].binLabel).toBe('A3');
+
+      const checkedOut = await service.checkOut(setId, {});
+      expect(checkedOut.status).toBe('ON_VEHICLE');
+      expect(checkedOut.locationId).toBeNull();
+      expect(checkedOut.binLabel).toBe('A3');
+
+      const dueAfter = await service.listDueForSwap();
+      expect(dueAfter.data).toEqual([]);
+      expect(mockPrisma.tyreSet.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: 'IN_STORAGE',
+          }),
+        }),
+      );
+    });
   });
 });
