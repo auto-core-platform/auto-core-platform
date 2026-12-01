@@ -71,3 +71,15 @@ export default defineConfig([
   },
 ])
 ```
+
+## API Route Contract Check
+
+`npm run api:routes:check --workspace=core-web` verifies that every `/api/...` HTTP call in `src/` (`fetchWithAuth`, `fetchJsonWithAuth`, `fetch`, `resolveApiUrl`) matches a route and method in `apps/core-api/openapi/openapi.json`.
+
+If the check fails in CI or locally:
+
+1. **Missing backend route or stale OpenAPI spec (most common):** implement or fix the route in `apps/core-api`, then regenerate the contract artifacts:
+   - `npm --prefix apps/core-api run openapi:generate`
+   - `npm --prefix apps/core-web run api:types:generate`
+2. **Intentional exception (e.g. `@ApiExclude*` endpoint or tracked follow-up):** add an entry with a `reason` (and ticket reference) to `apps/core-web/scripts/api-routes.allowlist.json`. Remove the allowlist entry once the route appears in `openapi.json` (stale entries fail the check).
+
