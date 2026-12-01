@@ -11,7 +11,7 @@ import { Public } from '../common/decorators/public.decorator.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { AuthService } from '../auth/auth.service.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
-import { assertMcpTenantAccess } from './mcp.authorization.js';
+import { McpAuthorization } from './mcp.authorization.js';
 import { isMcpServerEnabled } from './mcp.config.js';
 import { McpSessionService } from './mcp-session.service.js';
 
@@ -23,6 +23,7 @@ export class McpController {
     private readonly authService: AuthService,
     private readonly mcpSessions: McpSessionService,
     private readonly tenantContext: TenantContextService,
+    private readonly authorization: McpAuthorization,
   ) {}
 
   @Public()
@@ -33,7 +34,7 @@ export class McpController {
     }
 
     const user = await this.resolveUser(req);
-    assertMcpTenantAccess(user);
+    await this.authorization.assertTenantAccess(user);
 
     await this.mcpSessions.handleHttpRequest(req, res, req.body, user);
   }

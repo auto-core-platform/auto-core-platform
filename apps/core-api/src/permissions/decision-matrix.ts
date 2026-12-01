@@ -8,20 +8,13 @@ import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
 import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { MCP_SUPERVISOR_READ_TOOL_NAMES } from '../mcp/mcp.constants.js';
-import {
-  assertMcpTenantAccess,
-  isMcpSupervisorRole,
-} from '../mcp/mcp.authorization.js';
+import { McpAuthorization } from '../mcp/mcp.authorization.js';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
 import type { LegacyRole } from './operation-types.js';
 import { PermissionGuard } from './permission.guard.js';
 import { EffectiveCapabilitiesService } from '../common/country-pack/effective-capabilities.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import {
-  PermissionResolver,
-  isMcpToolAllowed,
-  type EffectiveAccess,
-} from './permission-resolver.js';
+import { PermissionResolver } from './permission-resolver.js';
 import type { RegisteredRoute } from './route-inventory.js';
 
 export type Decision = 'allow' | 'deny';
@@ -279,20 +272,15 @@ function memberRole(principal: MatrixPrincipal): LegacyRole | null {
 }
 
 function legacyMcpDecision(tool: string, user: AuthenticatedUser): Outcome {
-  try {
-    assertMcpTenantAccess(user);
-    const role = 'role' in user ? user.role : undefined;
-    return (MCP_SUPERVISOR_READ_TOOL_NAMES as readonly string[]).includes(
-      tool,
-    ) && !isMcpSupervisorRole(role)
-      ? { decision: 'deny', error: 'ForbiddenException' }
-      : { decision: 'allow', error: null };
-  } catch (error) {
-    return {
-      decision: 'deny',
-      error: error instanceof Error ? error.constructor.name : 'Error',
-    };
-  }
+  const role = user.role ?? '';
+  const isSupervisor = ['OWNER', 'ADMIN'].includes(role);
+  const supervisorTool = (
+    MCP_SUPERVISOR_READ_TOOL_NAMES as readonly string[]
+  ).includes(tool);
+  return user.tenantId &&
+    (isSupervisor || (role === 'SALES' && !supervisorTool))
+    ? { decision: 'allow', error: null }
+    : { decision: 'deny', error: 'ForbiddenException' };
 }
 
 function routeBasis(kind: string, principal: MatrixPrincipal): RowBasis {
@@ -357,7 +345,7 @@ async function routeRows(
 function toolRow(
   tool: string,
   principal: MatrixPrincipal,
-  access: EffectiveAccess | null,
+  resolver: Outcome,
 ): MatrixRow {
   const legacy: Outcome =
     principal === 'EMPTY_ROLE'
@@ -372,8 +360,8 @@ function toolRow(
     basis: principal === 'EMPTY_ROLE' ? 'product_rule' : 'guards',
     legacy: legacy.decision,
     legacyError: legacy.error,
-    resolver: isMcpToolAllowed(tool, access) ? 'allow' : 'deny',
-    resolverError: null,
+    resolver: resolver.decision,
+    resolverError: resolver.error,
   };
 }
 
@@ -383,14 +371,16 @@ async function toolRows(tools: readonly string[]): Promise<MatrixRow[]> {
   for (const tool of tools) {
     for (const principal of MATRIX_PRINCIPALS) {
       setRole(memberRole(principal));
-      const access =
-        principal === 'API_KEY'
-          ? null
-          : await resolver.resolve(
-              {},
-              { userId: MEMBER_UID, tenantId: TENANT_ID },
-            );
-      rows.push(toolRow(tool, principal, access));
+      const user = memberUser(principal);
+      const authorization = new McpAuthorization(resolver, {
+        getAuthenticatedUser: () => user,
+      } as TenantContextService);
+      const outcome = await decide(async () => {
+        await authorization.assertTenantAccess(user);
+        await authorization.assertToolForSession(tool, user.userId, TENANT_ID);
+        return true;
+      });
+      rows.push(toolRow(tool, principal, outcome));
     }
   }
   return rows;

@@ -4,7 +4,7 @@ import {
   MCP_SERVER_IMPLEMENTATION,
   type McpToolName,
 } from './mcp.constants.js';
-import { McpToolHandlerService } from './mcp-tool-handler.service.js';
+import type { McpToolHandlerService } from './mcp-tool-handler.service.js';
 import { toMcpJsonObject } from './mcp-output.util.js';
 import { MCP_TOOL_DESCRIPTIONS } from './mcp-tool-descriptions.js';
 import { mcpToolOutputSchemas } from './mcp-tool-output-schemas.js';
@@ -96,10 +96,11 @@ export const MCP_REGISTERED_TOOL_INPUT_SCHEMAS: Record<
 export type McpServerSessionContext = {
   agentId: string;
   onBehalfOfUserId: string;
+  authorize: (tool: string) => Promise<void>;
 };
 
 export function createMcpServer(
-  toolHandler: McpToolHandlerService,
+  toolHandler: Pick<McpToolHandlerService, 'executeTool'>,
   session: McpServerSessionContext,
 ): McpServer {
   const server = new McpServer(MCP_SERVER_IMPLEMENTATION, {
@@ -115,6 +116,7 @@ export function createMcpServer(
         outputSchema: mcpToolOutputSchemas[toolName],
       },
       async (args: unknown) => {
+        await session.authorize(toolName);
         const result = await toolHandler.executeTool(toolName, args, {
           agentId: session.agentId,
           onBehalfOfUserId: session.onBehalfOfUserId,
