@@ -66,6 +66,22 @@ async function assertFullyOnScreen(locator: Locator) {
   expect(frame.opacity * frame.ancestorOpacity, JSON.stringify(frame)).toBeGreaterThanOrEqual(0.5)
 }
 
+/** Scroll the element so it sits entirely between the sticky header and the phone nav, then assert it. */
+async function scrollFullyAboveNav(locator: Locator) {
+  await locator.evaluate((element) => {
+    const header = document.querySelector('#main-content > header')
+    const nav = document.querySelector('[data-phone-nav]')
+    const topLimit = (header ? header.getBoundingClientRect().bottom : 0) + 8
+    const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight
+    const bottomLimit = navTop > 0 && navTop < window.innerHeight ? navTop : window.innerHeight
+    const rect = element.getBoundingClientRect()
+    if (rect.bottom > bottomLimit - 8 || rect.top < topLimit) {
+      window.scrollBy({ top: rect.bottom - bottomLimit + 8 })
+    }
+  })
+  await assertFullyOnScreen(locator)
+}
+
 /** Put the call link just under the sticky header and grow the 375px frame until the pencil is fully on screen. */
 async function frameCallAndPencil(page: Page, call: Locator, pencil: Locator) {
   await call.evaluate((element) => {
@@ -213,7 +229,7 @@ const MOCK_VEHICLE_ID = 'veh-1108'
 /** Öffnungszeiten, Arbeit, Fahrzeugdaten, Benachrichtigungen, Sprachübersetzung, Datenimport and Finanzen each need their own endpoint. */
 async function mockSettingsApis(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
-    route.fulfill(json({ timezone: 'Europe/Vienna', slotMinutes: 30, holidayCountryIso: 'AT', holidaySubdivisionCode: 'Wien', openingHours: [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, isClosed: weekday === 0, openTime: '08:00', closeTime: '17:00' })) })),
+    route.fulfill(json({ timezone: 'Europe/Vienna', slotMinutes: 30, holidayCountryIso: 'AT', holidaySubdivisionCode: 'Wien', openingHours: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({ weekday, isClosed: weekday === 7, openTime: '08:00', closeTime: '17:00' })) })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/holidays'), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/labor/categories'), (route) =>
@@ -648,7 +664,8 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
     for (const width of WIDTHS) {
       await page.setViewportSize({ width, height: 812 })
       await new AutoCorePage(page, '').navigate('/dashboard')
-      const toggles = page.locator('.dashboard-widgets-grid button', { hasText: /.+/ })
+      const grid = page.locator('.dashboard-widgets-grid')
+      const toggles = grid.locator('button', { hasText: /.+/ })
       const count = await toggles.count()
       expect(count, `dashboard toggles at ${width}px`).toBeGreaterThan(0)
       for (let index = 0; index < count; index += 1) {
@@ -656,6 +673,13 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
         const label = (await toggle.innerText()).trim()
         expect((await box(toggle)).height, `dashboard toggle "${label}" at ${width}px`).toBeGreaterThanOrEqual(44)
       }
+      for (const widget of WIDGETS) {
+        const titleButton = grid.getByRole('button', { name: widget.name, exact: true })
+        await expect(titleButton, `dashboard title button "${widget.name}" at ${width}px`).toBeVisible()
+        expect((await box(titleButton)).height, `dashboard title button "${widget.name}" height at ${width}px`).toBeGreaterThanOrEqual(44)
+      }
+      const donutTitle = grid.getByRole('button', { name: 'Werkstattaufträge Donut-Diagramm', exact: true })
+      await scrollFullyAboveNav(donutTitle)
       await expectNoPageScroll(page)
       await shot(page, testInfo, `dashboard-chart-toggles-de-${width}`)
     }
@@ -742,6 +766,9 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
       await page.setViewportSize({ width, height: 812 })
 
       await new AutoCorePage(page, '').navigate('/settings/hours')
+      await expect(page.getByText('workshopHours.weekdays')).toHaveCount(0)
+      await expect(page.getByText(deSettings.workshopHours.weekdays['1'], { exact: true })).toBeVisible()
+      await expect(page.getByText(deSettings.workshopHours.weekdays['7'], { exact: true })).toBeVisible()
       const weekday = page.locator('#weekday-closed-1')
       await expect(weekday).toBeVisible()
       const weekdayWrapper = await hitArea(weekday)
@@ -762,11 +789,17 @@ test.describe('Remaining mobile touch targets (AUT-1108)', () => {
       await shot(page, testInfo, `settings-notifications-checkbox-de-${width}`)
 
       await new AutoCorePage(page, '').navigate('/settings/voice-translation')
-      const voice = page.locator('input[type=checkbox]').first()
+      const showCredentialLabel = deSettings.voiceTranslation.showCredential
+      const voiceLabel = page.locator('label').filter({ hasText: showCredentialLabel })
+      await expect(voiceLabel).toBeVisible()
+      const voice = voiceLabel.locator('input[type=checkbox]')
       await expect(voice).toBeVisible()
-      const voiceHit = await box(await hitArea(voice))
+      const wrapper = await hitArea(voice)
+      const voiceHit = await box(wrapper)
       expect(voiceHit.height, `Sprachübersetzung checkbox hit height at ${width}px`).toBeGreaterThanOrEqual(44)
       expect(voiceHit.width, `Sprachübersetzung checkbox hit width at ${width}px`).toBeGreaterThanOrEqual(44)
+      await scrollFullyAboveNav(voiceLabel)
+      await expect(page.getByText(showCredentialLabel, { exact: true })).toBeVisible()
       await shot(page, testInfo, `settings-voice-translation-checkbox-de-${width}`)
     }
   })
