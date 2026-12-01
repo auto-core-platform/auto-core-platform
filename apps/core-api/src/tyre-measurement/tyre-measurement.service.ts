@@ -78,6 +78,7 @@ export class TyreMeasurementService {
         ),
         orderId: order.id,
         checkInId: checkIn?.id,
+        parentKind: parent.kind,
       });
       const result = await createTyreMeasurementRow(tx, {
         scope,
@@ -205,21 +206,42 @@ export class TyreMeasurementService {
   private async validateMedia(
     tx: Prisma.TransactionClient,
     scope: Scope,
-    input: { ids: string[]; orderId: string; checkInId?: string },
+    input: {
+      ids: string[];
+      orderId: string;
+      checkInId?: string;
+      parentKind: CaptureParent['kind'];
+    },
   ): Promise<void> {
     const ids = [...new Set(input.ids)];
     if (ids.length === 0) return;
-    if (!input.checkInId)
+    if (input.parentKind === 'checkIn' && !input.checkInId) {
       throw new NotFoundException({ code: 'TYRE_MEASUREMENT_MEDIA_INVALID' });
+    }
+    const purposeScope: Prisma.WorkshopMediaWhereInput =
+      input.parentKind === 'checkIn'
+        ? { check_in_id: input.checkInId, purpose: 'CHECK_IN' }
+        : {
+            OR: [
+              { purpose: 'GENERAL', check_in_id: null },
+              ...(input.checkInId
+                ? [
+                    {
+                      purpose: 'CHECK_IN' as const,
+                      check_in_id: input.checkInId,
+                    },
+                  ]
+                : []),
+            ],
+          };
     const media = await tx.workshopMedia.findMany({
       where: {
         tenant_id: scope.tenantId,
         id: { in: ids },
         workshop_order_id: input.orderId,
         workshop_order: { tenant_id: scope.tenantId, site_id: scope.siteId },
-        check_in_id: input.checkInId,
-        purpose: 'CHECK_IN',
         mime_type: { startsWith: 'image/' },
+        ...purposeScope,
       },
       select: { id: true },
     });

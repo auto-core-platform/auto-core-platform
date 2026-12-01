@@ -44,6 +44,7 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
   const forbiddenOrderFetches: string[] = []
   const completions: unknown[] = []
   const requestedPaths: string[] = []
+  const uploadedOrderMedia: Array<{ id: string; purpose: string; mime_type: string; size_bytes: number; preview_url: string; processing_status: string }> = []
   const checkIn = {
     id: CHECK_IN_ID, workshop_order_id: ORDER_ID, status: 'DRAFT', revision: 1,
     condition_json: { schema_version: 1, tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
@@ -87,6 +88,21 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
         })),
       }
       return json(endpoint === HOTEL_ENDPOINT ? tyreSet() : latest, 201)
+    }
+    if (endpoint === `${ORDER_ENDPOINT}/media`) {
+      if (method === 'POST') {
+        const item = {
+          id: `83200000-0000-4000-8000-00000000000${uploadedOrderMedia.length + 1}`,
+          purpose: 'GENERAL',
+          mime_type: 'image/jpeg',
+          size_bytes: 128,
+          preview_url: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+          processing_status: 'READY',
+        }
+        uploadedOrderMedia.push(item)
+        return json(item, 201)
+      }
+      return json({ data: uploadedOrderMedia })
     }
     if ([ORDER_ENDPOINT, CHECK_IN_ENDPOINT].includes(endpoint)) return json(createMockListResponse([latest]))
     if (endpoint === `/api/workshop/orders/${ORDER_ID}`) {
@@ -325,7 +341,7 @@ test.describe('Synthetic tyre reports', () => {
     })
   }
 
-  test('opening work-order detail without a check-in logs zero 404 responses or console 404s and skips check-in media', async ({ page }) => {
+  test('opening work-order detail without a check-in logs zero 404 responses or console 404s and loads order tyre media', async ({ page }) => {
     const api404s: string[] = []
     const console404s: string[] = []
     page.on('response', (response) => {
@@ -345,25 +361,46 @@ test.describe('Synthetic tyre reports', () => {
 
     expect(api404s).toEqual([])
     expect(console404s).toEqual([])
-    expect(state.requestedPaths).toContain(`/api/workshop/orders/${ORDER_ID}/check-in`)
+    expect(state.requestedPaths).toContain(`${ORDER_ENDPOINT}/media`)
     expect(state.requestedPaths).not.toContain(`/api/workshop/orders/${ORDER_ID}/check-in/media`)
   })
 
-  test('opening work-order detail with a check-in loads the check-in and its media with 200', async ({ page }) => {
-    const checkInStatuses: number[] = []
-    page.on('response', (response) => {
-      if (new URL(response.url()).pathname === `/api/workshop/orders/${ORDER_ID}/check-in`) {
-        checkInStatuses.push(response.status())
-      }
+  test('TECH opens work-order tyre measurement dialog without a check-in, sees photo slots, and uploads a wheel photo', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const state = await mockTyreReport(page, 'TECH', false, false)
+    const localeReady = waitForDeNamespace(page, 'workshop', 1000)
+    await new AutoCorePage(page, report.title).navigate(`${ORDER_PATH}?action=recordTyreMeasurement`)
+    await localeReady
+
+    const dialog = page.getByRole('dialog', { name: report.record })
+    await expect(dialog).toBeVisible()
+    const flPhotoInput = dialog.getByLabel(`${report.positions.FL} ${report.capture}`, { exact: true })
+    await expect(flPhotoInput).toBeAttached()
+    await flPhotoInput.setInputFiles({
+      name: 'tyre-fl.png',
+      mimeType: 'image/png',
+      buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64'),
+    })
+    const flPhotoPreview = dialog.getByAltText(report.photo.replace('{{position}}', report.positions.FL))
+    await expect(flPhotoPreview).toBeVisible()
+    await testInfo.attach('work-order-tyre-photo-slot-tech-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
     })
 
-    const state = await mockTyreReport(page, 'ADMIN', false, true)
-    await navigateToPlacement(page, 'order')
-    await page.waitForLoadState('networkidle')
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(flPhotoPreview).toBeVisible()
+    await flPhotoPreview.scrollIntoViewIfNeeded()
+    await testInfo.attach('work-order-tyre-photo-slot-tech-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
 
-    expect(checkInStatuses).toEqual([200])
-    expect(state.requestedPaths).toContain(`/api/workshop/orders/${ORDER_ID}/check-in`)
-    expect(state.requestedPaths).toContain(`/api/workshop/orders/${ORDER_ID}/check-in/media`)
+    await fillMeasurement(dialog)
+    await dialog.getByRole('button', { name: report.save, exact: true }).click()
+    await expect(dialog).not.toBeVisible()
+    expect(state.submissions).toHaveLength(1)
+    expect(state.submissions[0].body.wheels[0].mediaId).toBe('83200000-0000-4000-8000-000000000001')
   })
 
   for (const [locale, localeWorkshop] of [['de', deWorkshop], ['en', enWorkshop]] as const) {

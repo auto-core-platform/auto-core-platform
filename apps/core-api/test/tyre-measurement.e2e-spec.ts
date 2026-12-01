@@ -1,6 +1,8 @@
 import type { INestApplication } from '@nestjs/common';
 import request from 'supertest';
+import sharp from 'sharp';
 import { AuthService } from '../src/auth/auth.service.js';
+import { MechanicMediaStorage } from '../src/mechanic/mechanic-media.storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
@@ -86,10 +88,23 @@ describe('Tyre measurements (e2e)', () => {
   let b: Fixture;
   let branchId: string;
   let branchOrderId: string;
+  let noCheckInOrderId: string;
   let mediaId: string;
+  const mockMediaStorage: Partial<MechanicMediaStorage> = {
+    uploadOrderPhoto: jest.fn().mockImplementation(async (params) => ({
+      storageBucket: 'test-workshop-media-bucket',
+      storageKey: `tenants/${params.tenantId}/orders/${params.orderId}/tyre-measurements/${params.objectId ?? 'photo'}.jpg`,
+    })),
+    generateSignedReadUrl: jest
+      .fn()
+      .mockResolvedValue('https://example.test/tyre-photo.jpg'),
+    deleteObjectIfExists: jest.fn().mockResolvedValue(undefined),
+  };
 
   beforeAll(async () => {
-    app = await createE2eApp();
+    app = await createE2eApp((builder) =>
+      builder.overrideProvider(MechanicMediaStorage).useValue(mockMediaStorage),
+    );
     a = await createFixture(app, 'tyre-measurement-a');
     b = await createFixture(app, 'tyre-measurement-b');
     const branch = await a.db.site.create({
@@ -113,9 +128,22 @@ describe('Tyre measurements (e2e)', () => {
         },
       })
     ).id;
+    noCheckInOrderId = (
+      await a.db.workshopOrder.create({
+        data: {
+          tenant_id: a.tenantId,
+          site_id: a.site.id,
+          vehicle_id: a.vehicle.id,
+          order_number: 'WO-NO-CHECK-IN',
+          odometer: 100,
+          fuel_level: 50,
+        },
+      })
+    ).id;
     const employee = await a.db.employee.create({
       data: {
         tenant_id: a.tenantId,
+        user_id: a.user.id,
         name: 'Test Mechanic',
         role: 'MECHANIC',
       },
@@ -606,4 +634,77 @@ describe('Tyre measurements (e2e)', () => {
     const saved = await get(`tyre-measurements/${result.body.id}`).expect(200);
     expect(saved.body.measuredByName).toBe(a.email);
   });
+
+  it('allows TECH to upload, list, and attach tyre photos on a work order without a check-in', async () => {
+    const pngBytes = await sharp({
+      create: { width: 4, height: 4, channels: 3, background: { r: 10, g: 20, b: 30 } },
+    })
+      .png()
+      .toBuffer();
+    const clientUploadId = '83200000-0000-4000-8000-000000000001';
+
+    await a.db.tenantMember.updateMany({
+      where: { tenant_id: a.tenantId, user_id: a.user.id },
+      data: { role: 'TECH' },
+    });
+    try {
+      const uploaded = await request(app.getHttpServer())
+        .post(`/api/workshop-orders/${noCheckInOrderId}/tyre-measurements/media`)
+        .set('Authorization', `Bearer ${a.token}`)
+        .field('client_upload_id', clientUploadId)
+        .attach('file', pngBytes, 'tyre-fl.png')
+        .expect(201);
+
+      expect(uploaded.body).toMatchObject({
+        id: clientUploadId,
+        purpose: 'GENERAL',
+        mime_type: 'image/jpeg',
+        preview_url: 'https://example.test/tyre-photo.jpg',
+        processing_status: 'READY',
+      });
+
+      const retried = await request(app.getHttpServer())
+        .post(`/api/workshop-orders/${noCheckInOrderId}/tyre-measurements/media`)
+        .set('Authorization', `Bearer ${a.token}`)
+        .field('client_upload_id', clientUploadId)
+        .attach('file', pngBytes, 'tyre-fl.png')
+        .expect(200);
+      expect(retried.body.id).toBe(clientUploadId);
+
+      const listed = await get(
+        `workshop-orders/${noCheckInOrderId}/tyre-measurements/media`,
+      ).expect(200);
+      expect(listed.body.data).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            id: clientUploadId,
+            purpose: 'GENERAL',
+            preview_url: 'https://example.test/tyre-photo.jpg',
+          }),
+        ]),
+      );
+
+      const saved = await post(
+        `workshop-orders/${noCheckInOrderId}/tyre-measurements`,
+        { wheels: [{ ...wheel, mediaId: clientUploadId }] },
+      ).expect(201);
+      expect(saved.body.checkInId).toBeNull();
+      expect(saved.body.wheels[0].mediaId).toBe(clientUploadId);
+
+      // Foreign tenant and other site are hidden.
+      await get(
+        `workshop-orders/${noCheckInOrderId}/tyre-measurements/media`,
+        b.token,
+      ).expect(404);
+      await get(
+        `workshop-orders/${branchOrderId}/tyre-measurements/media`,
+      ).expect(404);
+    } finally {
+      await a.db.tenantMember.updateMany({
+        where: { tenant_id: a.tenantId, user_id: a.user.id },
+        data: { role: 'ADMIN' },
+      });
+    }
+  });
 });
+

@@ -72,6 +72,7 @@ beforeEach(() => {
   vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
     if (url === '/api/auth/me') return jsonResponse(currentSession)
     if (url === '/api/me/active-site') return jsonResponse({ activeSiteId: currentSession.activeSiteId })
+    if (String(url).endsWith('/tyre-measurements/media')) return jsonResponse({ data: [] })
     if (String(url).endsWith('/tyre-measurements')) return reportRequest()
     throw new Error(`Unexpected request: ${String(url)}`)
   })
