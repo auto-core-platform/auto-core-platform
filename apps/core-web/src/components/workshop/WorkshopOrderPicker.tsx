@@ -1,0 +1,249 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Check, ChevronsUpDown, X } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+
+import { useBays } from '@/api/bays'
+import type { WorkshopOrder } from '@/api/types'
+import { useWorkshopOrders } from '@/api/workshop'
+import { StatusBadge } from '@/components/status/StatusBadge'
+import { Button } from '@/components/ui/button'
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { formatDate, formatLocalDateInZone } from '@/lib/format'
+import { DEFAULT_TIME_ZONE, ensureNamespaceLoaded } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
+
+const ORDER_PICKER_PAGE_SIZE = 50
+
+export type WorkshopOrderPickerProps = {
+  vehicleId?: string | null
+  customerId?: string | null
+  value: string
+  onChange: (orderId: string) => void
+  preselectToday?: boolean
+  disabled?: boolean
+  id?: string
+  ariaLabel?: string
+}
+
+function getAppointmentDate(order: WorkshopOrder): string | null {
+  return order.scheduledStartAt ?? order.scheduled_start_at ?? null
+}
+
+function findTodayOrder(orders: WorkshopOrder[]): WorkshopOrder | undefined {
+  const today = formatLocalDateInZone(new Date(), DEFAULT_TIME_ZONE)
+  return orders.find((order) => {
+    const start = getAppointmentDate(order)
+    return start ? formatLocalDateInZone(new Date(start), DEFAULT_TIME_ZONE) === today : false
+  })
+}
+
+function formatTriggerLabel(selectedOrder: WorkshopOrder | undefined, value: string, placeholder: string): string {
+  if (!selectedOrder) return value || placeholder
+  const appointment = getAppointmentDate(selectedOrder)
+  return appointment ? `${selectedOrder.order_number} · ${formatDate(appointment)}` : selectedOrder.order_number
+}
+
+function useBayNameMap() {
+  const { data } = useBays()
+  return useMemo(() => {
+    const map = new Map<string, string>()
+    for (const bay of data?.data ?? []) map.set(bay.id, bay.name)
+    return map
+  }, [data])
+}
+
+function usePreselectTodayOrder(params: {
+  preselectToday: boolean
+  value: string
+  orders: WorkshopOrder[]
+  scopeKey: string
+  onChange: (orderId: string) => void
+}) {
+  const { preselectToday, value, orders, scopeKey, onChange } = params
+  const didAutoSelectRef = useRef(false)
+  useEffect(() => {
+    didAutoSelectRef.current = false
+  }, [scopeKey])
+  useEffect(() => {
+    if (!preselectToday || value || didAutoSelectRef.current || orders.length === 0) return
+    const todayOrder = findTodayOrder(orders)
+    if (todayOrder) {
+      didAutoSelectRef.current = true
+      onChange(todayOrder.id)
+    }
+  }, [preselectToday, value, orders, onChange])
+
+  return (nextValue: string) => {
+    didAutoSelectRef.current = true
+    onChange(nextValue)
+  }
+}
+
+function useOrderPickerData(vehicleId: string | null | undefined, customerId: string | null | undefined, open: boolean) {
+  const filters = useMemo(() => [
+    ...(vehicleId ? [{ field: 'vehicle_id', value: vehicleId }] : []),
+    ...(customerId ? [{ field: 'customer_id', value: customerId }] : []),
+  ], [vehicleId, customerId])
+
+  const { data, isLoading } = useWorkshopOrders(
+    { page: 1, pageSize: ORDER_PICKER_PAGE_SIZE, filters },
+    { enabled: Boolean(vehicleId || customerId || open) },
+  )
+  const orders = useMemo(() => data?.data ?? [], [data?.data])
+  const bayNameById = useBayNameMap()
+  return { orders, isLoading, bayNameById }
+}
+
+type WorkshopOrderOptionProps = {
+  order: WorkshopOrder
+  selected: boolean
+  bayName?: string
+  noAppointmentLabel: string
+  onSelect: (orderId: string) => void
+}
+
+function WorkshopOrderOption({ order, selected, bayName, noAppointmentLabel, onSelect }: WorkshopOrderOptionProps) {
+  const appointment = getAppointmentDate(order)
+  const dateLabel = appointment ? formatDate(appointment) : noAppointmentLabel
+  const searchValue = [order.order_number, dateLabel, bayName, order.status].filter(Boolean).join(' ')
+  const subtitle = bayName ? `${dateLabel} · ${bayName}` : dateLabel
+
+  return (
+    <CommandItem value={searchValue} className="min-h-11 py-2" onSelect={() => onSelect(order.id)}>
+      <Check className={cn('mr-1 h-4 w-4 shrink-0', selected ? 'opacity-100' : 'opacity-0')} />
+      <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <div className="truncate font-medium">{order.order_number}</div>
+          <div className="truncate text-xs text-muted-foreground">{subtitle}</div>
+        </div>
+        <StatusBadge status={order.status} className="shrink-0" />
+      </div>
+    </CommandItem>
+  )
+}
+
+function ClearOrderButton({ visible, label, onClear }: { visible: boolean; label: string; onClear: () => void }) {
+  if (!visible) return null
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className="min-h-11 min-w-11 shrink-0"
+      aria-label={label}
+      onClick={onClear}
+    >
+      <X className="h-4 w-4" />
+    </Button>
+  )
+}
+
+type WorkshopOrderCommandContentProps = {
+  orders: WorkshopOrder[]
+  value: string
+  isLoading: boolean
+  bayNameById: Map<string, string>
+  onSelect: (orderId: string) => void
+}
+
+function WorkshopOrderCommandContent({
+  orders,
+  value,
+  isLoading,
+  bayNameById,
+  onSelect,
+}: WorkshopOrderCommandContentProps) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Command>
+      <CommandInput placeholder={t('orderPicker.searchPlaceholder')} />
+      <CommandList>
+        <CommandEmpty>{isLoading ? t('orderPicker.loading') : t('orderPicker.empty')}</CommandEmpty>
+        <CommandGroup>
+          {orders.map((order) => (
+            <WorkshopOrderOption
+              key={order.id}
+              order={order}
+              selected={order.id === value}
+              bayName={bayNameById.get(order.bayId ?? order.bay_id ?? '')}
+              noAppointmentLabel={t('orderPicker.noAppointment')}
+              onSelect={onSelect}
+            />
+          ))}
+        </CommandGroup>
+      </CommandList>
+    </Command>
+  )
+}
+
+export function WorkshopOrderPicker({
+  vehicleId,
+  customerId,
+  value,
+  onChange,
+  preselectToday = false,
+  disabled = false,
+  id,
+  ariaLabel,
+}: WorkshopOrderPickerProps) {
+  const { t } = useTranslation(['workshop', 'common'])
+  useEffect(() => {
+    void ensureNamespaceLoaded('workshop')
+  }, [])
+
+  const [open, setOpen] = useState(false)
+  const { orders, isLoading, bayNameById } = useOrderPickerData(vehicleId, customerId, open)
+  const selectManualOrder = usePreselectTodayOrder({
+    preselectToday,
+    value,
+    orders,
+    scopeKey: `${vehicleId ?? ''}:${customerId ?? ''}`,
+    onChange,
+  })
+
+  const selectedOrder = orders.find((order) => order.id === value)
+  const triggerLabel = formatTriggerLabel(selectedOrder, value, t('workshop:orderPicker.placeholder'))
+  const hasSelection = Boolean(selectedOrder || value)
+
+  return (
+    <div className="flex min-w-0 items-center gap-1">
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button
+            id={id}
+            type="button"
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            aria-label={ariaLabel ?? t('workshop:orderPicker.label')}
+            disabled={disabled}
+            className="min-h-11 min-w-0 flex-1 justify-between font-normal"
+          >
+            <span className={cn('truncate', !hasSelection && 'text-muted-foreground')}>
+              {triggerLabel}
+            </span>
+            <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-[min(24rem,calc(100vw-2rem))] p-0" align="start">
+          <WorkshopOrderCommandContent
+            orders={orders}
+            value={value}
+            isLoading={isLoading}
+            bayNameById={bayNameById}
+            onSelect={(orderId) => {
+              selectManualOrder(orderId)
+              setOpen(false)
+            }}
+          />
+        </PopoverContent>
+      </Popover>
+      <ClearOrderButton
+        visible={Boolean(value && !disabled)}
+        label={t('workshop:orderPicker.clear')}
+        onClear={() => selectManualOrder('')}
+      />
+    </div>
+  )
+}

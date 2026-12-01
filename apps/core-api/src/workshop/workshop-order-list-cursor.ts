@@ -23,6 +23,7 @@ const WORKSHOP_ORDER_CURSOR_SORTS = {
 export type WorkshopOrderCursorQuery = {
   search?: string;
   customerId?: string;
+  vehicleId?: string;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: string;
@@ -71,5 +72,9 @@ export function resolveWorkshopOrderCursorLimit(limit?: string): number {
 export function workshopOrderListFilterContext(
   query: WorkshopOrderCursorQuery,
 ) {
-  return { search: query.search ?? '', customerId: query.customerId ?? '' };
+  return {
+    search: query.search ?? '',
+    customerId: query.customerId ?? '',
+    vehicleId: query.vehicleId ?? '',
+  };
 }

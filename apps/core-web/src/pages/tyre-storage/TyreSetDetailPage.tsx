@@ -238,6 +238,7 @@ function TyreSetActionDialogHost({
       action={action}
       currentLocationId={tyreSet.locationId}
       vehicleId={tyreSet.vehicleId}
+      customerId={tyreSet.customerId}
       initialMeasurement={tyreSet.latestMeasurement ?? undefined}
     />
   )
