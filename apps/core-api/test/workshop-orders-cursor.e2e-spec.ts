@@ -288,7 +288,7 @@ describe('Workshop orders cursor list (AUT-956 e2e)', () => {
           site_id: siteId,
           order_number: 'WO-2026-0076',
           vehicle_id: vehicleId,
-          status: 'CANCELLED',
+          status: 'INVOICED',
           odometer: 1000,
           fuel_level: 50,
         },
