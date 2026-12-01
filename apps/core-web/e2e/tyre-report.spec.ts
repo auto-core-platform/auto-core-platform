@@ -553,14 +553,34 @@ test.describe('Public estimate approval tyre report (AUT-805)', () => {
     await expect(photo).toBeVisible()
     await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
 
-    await tyreHeading.scrollIntoViewIfNeeded()
+    const layout = page.getByTestId('tyre-wheel-layout')
+    const assertIntactLabelsAndNoOverflow = async () => {
+      await assertNoOverflow(layout)
+      await assertNoOverflow(page.locator('html'))
+      for (const card of await layout.getByRole('article').all()) {
+        await assertNoOverflow(card)
+        for (const label of ['Winterkennzeichnung', 'Sommerreifen', 'Reifenalter']) {
+          const dt = card.locator('dt, dd').filter({ hasText: label }).first()
+          const lineCount = await dt.evaluate((el) => {
+            const range = document.createRange()
+            range.selectNodeContents(el)
+            return range.getClientRects().length
+          })
+          expect(lineCount).toBe(1)
+        }
+      }
+    }
+
+    await assertIntactLabelsAndNoOverflow()
+    await tyreHeading.evaluate((el) => el.scrollIntoView({ block: 'start' }))
     await testInfo.attach('public-estimate-tyre-report-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
 
     await page.setViewportSize({ width: 375, height: 812 })
-    await tyreHeading.scrollIntoViewIfNeeded()
+    await assertIntactLabelsAndNoOverflow()
+    await tyreHeading.evaluate((el) => el.scrollIntoView({ block: 'start' }))
     await expect(tyreHeading).toBeVisible()
     await testInfo.attach('public-estimate-tyre-report-de-375', {
       body: await page.screenshot(),
