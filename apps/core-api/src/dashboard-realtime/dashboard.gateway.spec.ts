@@ -843,9 +843,11 @@ describe('DashboardGateway', () => {
   ) {
     const emit = jest.fn<(event: string, payload: Record<string, unknown>) => boolean>();
     gateway.server = asFake<Server>({
-      in: () => ({
-        fetchSockets: async () => users.map((data) => ({ data, emit })),
-      }),
+      in: () =>
+        asFake<ReturnType<Server['in']>>({
+          fetchSockets: async () =>
+            users.map((data) => asFake<RemoteSocketFake>({ data, emit })),
+        }),
     });
     return emit;
   }
