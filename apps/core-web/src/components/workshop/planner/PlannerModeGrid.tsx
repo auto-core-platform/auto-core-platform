@@ -21,6 +21,7 @@ export function PlannerModeGrid({
   bookings,
   onDaySlotClick,
   onWeekDayClick,
+  onShowDay,
 }: {
   viewMode: PlannerViewMode
   bays: Array<{ id: string; name: string }>
@@ -34,6 +35,7 @@ export function PlannerModeGrid({
   bookings: PlannerBooking[]
   onDaySlotClick: (bayId: string, startIso: string) => void
   onWeekDayClick: (bayId: string, date: string, startIso: string) => void
+  onShowDay: (date: string) => void
 }) {
   if (viewMode === 'day') {
     return (
@@ -58,6 +60,7 @@ export function PlannerModeGrid({
       holidays={holidays}
       bookings={bookings}
       onDayClick={onWeekDayClick}
+      onShowDay={onShowDay}
     />
   )
 }

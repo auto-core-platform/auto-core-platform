@@ -44,6 +44,7 @@ vi.mock('@dnd-kit/core', () => {
     KeyboardSensor: function KeyboardSensor() {},
     useSensor: () => ({}),
     useSensors: () => [],
+    pointerWithin: () => [],
     useDroppable: () => ({ isOver: false, setNodeRef: () => {} }),
     useDraggable: () => ({
       attributes: {},

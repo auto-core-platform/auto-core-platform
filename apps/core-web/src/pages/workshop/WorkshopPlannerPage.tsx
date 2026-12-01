@@ -1,4 +1,4 @@
-import { DndContext, DragOverlay } from '@dnd-kit/core'
+import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core'
 import { Calendar, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { PlannerBooking } from '@/api/workshop'
@@ -37,6 +37,7 @@ type WorkshopPlannerPageViewProps = {
   navigate: NavigateFunction
   viewMode: PlannerViewMode
   setViewMode: (mode: PlannerViewMode) => void
+  showDay: (date: string) => void
   anchorDate: string
   shiftAnchor: (days: number) => void
   pendingMoves: ReadonlySet<string>
@@ -71,6 +72,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
     navigate,
     viewMode,
     setViewMode,
+    showDay,
     anchorDate,
     shiftAnchor,
     pendingMoves,
@@ -144,6 +146,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
         />
       ) : (
         <WorkshopPlannerBoard
+          showDay={showDay}
           viewMode={viewMode}
           anchorDate={anchorDate}
           pendingMoves={pendingMoves}
@@ -185,6 +188,7 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
 type WorkshopPlannerBoardProps = Pick<
   WorkshopPlannerPageViewProps,
   | 'viewMode'
+  | 'showDay'
   | 'anchorDate'
   | 'pendingMoves'
   | 'bays'
@@ -204,6 +208,7 @@ type WorkshopPlannerBoardProps = Pick<
 
 function WorkshopPlannerBoard({
   viewMode,
+  showDay,
   anchorDate,
   pendingMoves,
   bays,
@@ -224,6 +229,7 @@ function WorkshopPlannerBoard({
     <PlannerPendingMovesContext.Provider value={pendingMoves}>
       <DndContext
         sensors={drag.sensors}
+        collisionDetection={pointerWithin}
         onDragStart={drag.handleDragStart}
         onDragEnd={drag.handleDragEnd}
       >
@@ -255,11 +261,16 @@ function WorkshopPlannerBoard({
           bookings={bookings}
           onDaySlotClick={createSheet.handleDaySlotClick}
           onWeekDayClick={createSheet.handleWeekDayClick}
+          onShowDay={showDay}
         />
 
         <DragOverlay>
           {drag.activeBooking && (
-            <PlannerBookingBlock booking={drag.activeBooking} isDragging />
+            <PlannerBookingBlock
+              booking={drag.activeBooking}
+              isDragging
+              week={viewMode === 'week' ? { date: anchorDate, timezone: plannerTimezone } : undefined}
+            />
           )}
         </DragOverlay>
       </DndContext>
