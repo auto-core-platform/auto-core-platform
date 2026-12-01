@@ -148,11 +148,29 @@ test.describe('AUT-1118 Aktive Aufträge appointment dates', () => {
 
     const card = page.getByRole('button', { name: new RegExp(scheduledWorkshopOrder.order_number) })
     await expect(card).toBeVisible()
-    await expect(card.getByText(`${deVehicles.detail.orderTypes.service} · 01.12.2026`)).toBeVisible()
+    const subtitle = card.getByText(`${deVehicles.detail.orderTypes.service} · 01.12.2026`)
+    await expect(subtitle).toBeVisible()
     await expectNoPageScroll(page)
 
+    await card.evaluate((element) => {
+      const header = document.querySelector('#main-content > header')
+      const nav = document.querySelector('[data-phone-nav]')
+      const topLimit = (header ? header.getBoundingClientRect().bottom : 0) + 8
+      const navTop = nav ? nav.getBoundingClientRect().top : window.innerHeight
+      const bottomLimit = navTop > 0 && navTop < window.innerHeight ? navTop : window.innerHeight
+      const rect = element.getBoundingClientRect()
+      if (rect.bottom > bottomLimit - 8 || rect.top < topLimit) {
+        window.scrollBy({ top: rect.top - topLimit })
+      }
+    })
+    const subtitleInView = await subtitle.evaluate((element) => {
+      const rect = element.getBoundingClientRect()
+      return rect.top >= 0 && rect.bottom <= window.innerHeight
+    })
+    expect(subtitleInView, 'subtitle must be inside the viewport for the screenshot').toBe(true)
+
     await testInfo.attach('aut1118-vehicle-active-orders-card-de-375', {
-      body: await page.screenshot(),
+      body: await card.screenshot(),
       contentType: 'image/png',
     })
   })
