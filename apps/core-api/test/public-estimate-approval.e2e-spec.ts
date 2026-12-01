@@ -560,7 +560,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
         })
         .expect(201);
 
-    await postMeasurement(3.5, media.id);
+    await postMeasurement(2.5, media.id);
 
     const created = await api()
       .post(`/api/workshop/orders/${orderId}/estimates`)
@@ -579,7 +579,7 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     );
     expect(flWheel).toMatchObject({
       position: 'FL',
-      tread_middle_mm: 3.5,
+      tread_middle_mm: 2.5,
       has_photo: true,
     });
     const serialised = JSON.stringify(read.body);
