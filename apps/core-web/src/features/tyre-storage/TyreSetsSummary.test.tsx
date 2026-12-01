@@ -1,0 +1,170 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+import deEnums from '../../../../../locales/de/enums.json'
+import deInventory from '../../../../../locales/de/inventory.json'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import { TyreSetsSummary } from './TyreSetsSummary'
+
+registerGermanUiForTests()
+
+const mocks = vi.hoisted(() => ({ fetchWithAuth: vi.fn() }))
+
+vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
+vi.mock('./TyreSetFormDialog', () => ({
+  TyreSetFormDialog: ({ open, existing }: { open: boolean; existing: unknown }) =>
+    open ? <div data-testid={existing ? 'edit-dialog' : 'create-dialog'} /> : null,
+}))
+
+const winterSet = {
+  id: 'set-winter',
+  customerId: 'cust-1',
+  vehicleId: 'veh-1',
+  siteId: 'site-1',
+  locationId: 'loc-1',
+  locationCode: 'QA1130R-R01',
+  label: 'Winter 18"',
+  season: 'WINTER',
+  tyreCount: 4,
+  rimType: 'ALLOY',
+  dotCodes: [],
+  status: 'IN_STORAGE',
+  storedSince: '2026-11-25',
+  plannedSwapOn: '2026-12-01',
+  binLabel: 'QA1130R-R01-A3',
+}
+
+const summerSet = {
+  ...winterSet,
+  id: 'set-summer',
+  locationCode: 'QA1130R-R02',
+  label: 'Sommer 17"',
+  season: 'SUMMER',
+  status: 'ON_VEHICLE',
+  storedSince: null,
+  plannedSwapOn: null,
+  binLabel: 'QA1130R-R02-B1',
+}
+
+const rackOnlySet = {
+  ...winterSet,
+  id: 'set-rack-only',
+  label: 'Ganzjahr 16"',
+  locationCode: 'QA1130R-R03',
+  plannedSwapOn: null,
+  binLabel: null,
+}
+
+function PathDisplay() {
+  const { pathname } = useLocation()
+  return <div data-testid="path">{pathname}</div>
+}
+
+function renderSummary(props: Parameters<typeof TyreSetsSummary>[0]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/start']}>
+        <TyreSetsSummary {...props} />
+        <PathDisplay />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+beforeEach(() => {
+  mocks.fetchWithAuth.mockReset().mockResolvedValue({
+    ok: true,
+    json: async () => ({ data: [summerSet, winterSet] }),
+  })
+})
+
+describe('TyreSetsSummary chips', () => {
+  it('navigates to the set when any part of each chip is clicked (AUT-1119)', async () => {
+    renderSummary({ vehicleId: 'veh-1', readOnly: true })
+    await screen.findByText('Winter 18"')
+
+    fireEvent.click(screen.getByText(deEnums.status.IN_STORAGE))
+    expect(screen.getByTestId('path')).toHaveTextContent('/workshop/tyre-storage/set-winter')
+
+    fireEvent.click(screen.getByText(deEnums.status.ON_VEHICLE))
+    expect(screen.getByTestId('path')).toHaveTextContent('/workshop/tyre-storage/set-summer')
+  })
+
+  it('exposes each whole chip as one link to the set detail', async () => {
+    renderSummary({ vehicleId: 'veh-1', readOnly: true })
+    await screen.findByText('Winter 18"')
+
+    const winterBadge = screen.getByText(deEnums.status.IN_STORAGE)
+    expect(winterBadge.closest('a')).toHaveAttribute('href', '/workshop/tyre-storage/set-winter')
+    const summerBadge = screen.getByText(deEnums.status.ON_VEHICLE)
+    expect(summerBadge.closest('a')).toHaveAttribute('href', '/workshop/tyre-storage/set-summer')
+  })
+
+  it('shows no edit control on read-only surfaces', async () => {
+    renderSummary({ vehicleId: 'veh-1', readOnly: true })
+    await screen.findByText('Winter 18"')
+
+    expect(
+      screen.queryAllByRole('button', { name: deInventory.tyreStorage.summary.edit }),
+    ).toHaveLength(0)
+  })
+
+  it('shows rack, bin and planned swap date on a stored chip', async () => {
+    renderSummary({ vehicleId: 'veh-1', readOnly: true })
+    const winterChip = (await screen.findByText('Winter 18"')).closest('a')!
+
+    expect(winterChip?.textContent).toContain('QA1130R-R01 · QA1130R-R01-A3')
+    expect(winterChip?.textContent).toContain('01.12.2026')
+  })
+
+  it('shows only the rack code when a stored set has no bin', async () => {
+    mocks.fetchWithAuth.mockResolvedValue({
+      ok: true,
+      json: async () => ({ data: [rackOnlySet] }),
+    })
+    renderSummary({ vehicleId: 'veh-1', readOnly: true })
+    const chip = (await screen.findByText('Ganzjahr 16"')).closest('a')!
+
+    expect(chip.textContent).toContain('QA1130R-R03')
+    expect(chip.textContent).not.toContain('·')
+  })
+
+  it('shows no rack or bin on an on-vehicle chip', async () => {
+    renderSummary({ vehicleId: 'veh-1', readOnly: true })
+    const summerChip = (await screen.findByText('Sommer 17"')).closest('a')!
+
+    expect(summerChip.textContent).not.toContain('QA1130R-R02')
+  })
+
+  it('lists stored sets before the rest', async () => {
+    renderSummary({ vehicleId: 'veh-1', readOnly: true })
+    await screen.findByText('Winter 18"')
+
+    const chips = screen.getAllByRole('link')
+    expect(chips[0]?.textContent).toContain('Winter 18"')
+    expect(chips[1]?.textContent).toContain('Sommer 17"')
+  })
+
+  it('opens the edit dialog without navigating when Bearbeiten is clicked', async () => {
+    renderSummary({ customerId: 'cust-1' })
+    await screen.findByText('Winter 18"')
+
+    fireEvent.click(
+      screen.getAllByRole('button', { name: deInventory.tyreStorage.summary.edit })[0]!,
+    )
+
+    expect(screen.getByTestId('edit-dialog')).toBeInTheDocument()
+    expect(screen.getByTestId('path')).toHaveTextContent('/start')
+  })
+
+  it('loads the chips from a single by-vehicle request', async () => {
+    renderSummary({ vehicleId: 'veh-1', readOnly: true })
+    await screen.findByText('Winter 18"')
+
+    expect(mocks.fetchWithAuth).toHaveBeenCalledTimes(1)
+    expect(mocks.fetchWithAuth).toHaveBeenCalledWith('/api/tyre-sets/by-vehicle/veh-1')
+  })
+})

@@ -1,10 +1,16 @@
 import { test, expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockListResponse } from './utils/mock-factories'
+import {
+  createMockListResponse,
+  createMockCustomerDetailResponse,
+  createMockWorkshopOrder,
+} from './utils/mock-factories'
 import { deErrorCode } from './helpers/de-errors'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
+import { DE_STATUS } from './helpers/de-enums'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
+import { expectNoPageScroll } from './utils/phone-layout'
 import { measurement } from '../src/features/tyre-report/tyre-report.test-fixtures'
 
 const mockTyreSet = {
@@ -103,6 +109,72 @@ async function mockTyreSetListRoutes(
   })
 }
 
+const chipSets = [
+  { ...mockTyreSet, id: 'tyre-set-1', locationCode: 'QA1130R-R01', binLabel: 'QA1130R-R01-A3', plannedSwapOn: '2026-12-01' },
+  { ...mockTyreSet, id: 'tyre-set-2', label: 'Sommer 17"', season: 'SUMMER', status: 'ON_VEHICLE', plannedSwapOn: null, binLabel: null },
+]
+
+/** Minimal vehicle-detail mocks so the vehicle page renders the two tyre chips. */
+async function mockVehiclePageWithTyreChips(page: import('@playwright/test').Page) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1'), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        id: 'veh-1',
+        vin: 'WAUZZZ8V1GA000001',
+        make: 'Audi',
+        model: 'A3',
+        year: 2018,
+        license_plate: 'W-12345X',
+        status: 'ACTIVE',
+        customer: { id: 'cust-1', type: 'PRIVATE', first_name: 'Max', last_name: 'Muster' },
+        pickerl_due: { due_date: '2027-03-31', due_month: '2027-03', status: 'OK', warnings: [] },
+        sales: [],
+        sales_orders: [],
+        workshop_orders: [],
+        invoices: [],
+      }),
+    }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/parties'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], suggested_bill_to: null }) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/inspection-records'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/pickerl-open-order'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(null) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inspection-source-connections'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-1'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: chipSets }) }),
+  )
+}
+
+/** Interpolates a German tyreStorage.detail field template ("Lagerplatz: {{value}}"). */
+function detailField(key: 'bin' | 'location' | 'plannedSwap', value: string) {
+  return DE_INVENTORY.tyreStorage.detail[key].replace('{{value}}', value)
+}
+
+/** Waits out the 200 ms framer-motion route fade so screenshots capture the final state, not a transition. */
+async function waitForRouteFade(page: import('@playwright/test').Page) {
+  await expect(async () => {
+    const opacity = await page.evaluate(() => {
+      const heading = document.querySelector('h1')
+      if (!heading) return 0
+      let effective = 1
+      for (let node: Element | null = heading; node; node = node.parentElement) {
+        effective *= Number(getComputedStyle(node).opacity)
+      }
+      return effective
+    })
+    expect(opacity).toBeGreaterThan(0.99)
+  }).toPass({ timeout: 5_000 })
+}
+
 test.describe('Reifenlager', () => {
   test('shows tyre storage list', async ({ page }) => {
     const corePage = new AutoCorePage(page, 'Reifenlager')
@@ -195,11 +267,11 @@ test.describe('Reifenlager', () => {
 
     await corePage.navigate('/workshop/tyre-storage/tyre-set-1')
     await waitForDeNamespace(page, 'inventory')
-    await expect(page.getByRole('heading', { name: 'Winter 18"' })).toBeVisible({
+    await expect(page.getByRole('heading', { name: "Winter 18\"" })).toBeVisible({
       timeout: 15_000,
     })
     await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
-    await page.getByRole('combobox').click()
+    await page.getByRole('combobox', { name: DE_INVENTORY.tyreStorage.actionDialog.location }).click()
     await page.getByRole('option', { name: 'RACK-A' }).click()
     await page.getByRole('button', { name: DE_COMMON_ACTIONS.confirm }).click()
     await expect(page.getByText(deErrorCode('HTTP_409'))).toBeVisible()
@@ -353,6 +425,289 @@ test.describe('Reifenlager', () => {
     await expect(onVehicleOption).toBeVisible()
     await expect(page.getByRole('option', { name: 'Zurückgegeben' })).toHaveCount(0)
     await testInfo.attach('aut-1115-status-filter-menu-am-fahrzeug-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  // AUT-1119 scenario 4: on a phone the tyre chips are one-tap targets that wrap instead of widening the page.
+  test('WHEN the vehicle page shows tyre chips at 375px THEN each chip is at least 44px high, wraps and does not overflow', async ({ page }, testInfo) => {
+    await mockVehiclePageWithTyreChips(page)
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/vehicles/veh-1')
+
+    const storedChip = page.getByRole('link', { name: "Winter 18\"" })
+    const onVehicleChip = page.getByRole('link', { name: "Sommer 17\"" })
+    await expect(storedChip).toBeVisible()
+    await expect(onVehicleChip).toBeVisible()
+    await expect(storedChip).toContainText('QA1130R-R01 · QA1130R-R01-A3')
+    await expect(storedChip).toContainText('01.12.2026')
+
+    for (const chip of [storedChip, onVehicleChip]) {
+      const box = await chip.boundingBox()
+      expect(box!.height, 'chip touch target at 375px').toBeGreaterThanOrEqual(43.5)
+      expect(box!.width, 'chip stays inside the screen').toBeLessThanOrEqual(375)
+    }
+    // The chips wrap: they do not sit side by side beyond the screen.
+    const storedBox = (await storedChip.boundingBox())!
+    const onVehicleBox = (await onVehicleChip.boundingBox())!
+    const sameRow = Math.abs(storedBox.y - onVehicleBox.y) < 8
+    expect(sameRow ? storedBox.width + onVehicleBox.width <= 375 : true, 'chips wrap or fit at 375px').toBe(true)
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1119-vehicle-tyre-chips-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  // AUT-1119 scenario 1: the whole chip is a link—clicking its status badge opens that set's detail page.
+  test('WHEN the status badge of each chip is clicked THEN the set detail page opens for that set', async ({ page }, testInfo) => {
+    const [winterSet, summerSet] = chipSets
+    await mockVehiclePageWithTyreChips(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(winterSet) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-2'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(summerSet) }),
+    )
+
+    await new AutoCorePage(page, 'Reifenlager').navigate('/vehicles/veh-1')
+    await waitForDeNamespace(page, 'inventory')
+
+    const storedChip = page.getByRole('link', { name: "Winter 18\"" })
+    await expect(storedChip).toBeVisible()
+    await storedChip.getByText(DE_STATUS.IN_STORAGE).click()
+    await expect(page).toHaveURL(/\/workshop\/tyre-storage\/tyre-set-1$/)
+    await expect(page.getByRole('heading', { level: 1, name: "Winter 18\"" })).toBeVisible()
+    await expect(page.getByText(DE_STATUS.IN_STORAGE, { exact: true })).toBeVisible()
+    await expect(page.getByText(detailField('bin', 'QA1130R-R01-A3'))).toBeVisible()
+    await expect(page.getByText(detailField('location', 'QA1130R-R01'))).toBeVisible()
+    await expect(page.getByText(detailField('plannedSwap', '01.12.2026'))).toBeVisible()
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-1119-chip-status-badge-opens-set-winter', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.goBack()
+    const onVehicleChip = page.getByRole('link', { name: "Sommer 17\"" })
+    await expect(onVehicleChip).toBeVisible()
+    await onVehicleChip.getByText(DE_STATUS.ON_VEHICLE).click()
+    await expect(page).toHaveURL(/\/workshop\/tyre-storage\/tyre-set-2$/)
+    await expect(page.getByRole('heading', { level: 1, name: "Sommer 17\"" })).toBeVisible()
+    await expect(page.getByText(DE_STATUS.ON_VEHICLE, { exact: true })).toBeVisible()
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-1119-chip-status-badge-opens-set-sommer', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  // AUT-1119 scenario 5: Bearbeiten opens the edit dialog in place instead of navigating.
+  test('WHEN Bearbeiten is clicked on the customer card THEN the edit dialog opens and the URL does not change', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockCustomerDetailResponse({ id: 'cust-1', first_name: 'Max', last_name: 'Muster' })),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-customer/cust-1'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: chipSets }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1/activity'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1/notes'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: 'loc-1', code: 'RACK-A', name: 'Rack A', type: 'customer_storage' }]),
+      }),
+    )
+
+    await new AutoCorePage(page, 'Reifenlager').navigate('/customers/cust-1')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByRole('link', { name: "Winter 18\"" })).toBeVisible()
+
+    const urlBefore = page.url()
+    await page.getByRole('button', { name: DE_INVENTORY.tyreStorage.summary.edit }).first().click()
+
+    const dialog = page.getByRole('dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('heading', { name: DE_INVENTORY.tyreStorage.form.editTitle })).toBeVisible()
+    await expect(dialog.locator('input').first()).toHaveValue("Winter 18\"")
+    await expect(page).toHaveURL(urlBefore)
+    await testInfo.attach('aut-1119-customer-bearbeiten-dialog', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  // AUT-1119 anti-criterion: the work-order Reifenlager embed is read-only—chips without any Bearbeiten control.
+  test('WHEN the work order shows the Reifenlager embed THEN chips render without a Bearbeiten control', async ({ page }, testInfo) => {
+    const order = createMockWorkshopOrder({ id: 'wo-aut1119', order_number: 'WO-2026-1119' })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/estimates`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/communications`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/mechanic-findings`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop-orders/${order.id}/tyre-measurements`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/by-vehicle/${order.vehicle.id}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: chipSets }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'e2e-site-id', name: 'Wien', code: 'WIE' }]) }),
+    )
+
+    await new AutoCorePage(page, 'Reifenlager').navigate(`/workshop/orders/${order.id}`)
+    await waitForDeNamespace(page, 'inventory')
+
+    const embed = page.locator('div.border-t').filter({
+      has: page.getByRole('heading', { level: 2, name: DE_INVENTORY.tyreStorage.summary.title }),
+    })
+    await expect(embed.getByRole('heading', { level: 2, name: DE_INVENTORY.tyreStorage.summary.title })).toBeVisible()
+    await expect(embed.getByRole('link', { name: "Winter 18\"" })).toBeVisible()
+    await expect(embed.getByRole('link', { name: "Sommer 17\"" })).toBeVisible()
+    await expect(embed.getByRole('button', { name: DE_INVENTORY.tyreStorage.summary.edit })).toHaveCount(0)
+    await expect(embed.getByRole('button', { name: DE_INVENTORY.tyreStorage.summary.addSet })).toHaveCount(0)
+    await embed.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-1119-work-order-readonly-no-bearbeiten', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  async function mockTyreSetOrderPickerRoutes(page: import('@playwright/test').Page) {
+    const order = {
+      ...createMockWorkshopOrder({ id: 'wo-aut1127', order_number: 'WO-2026-0074', status: 'SCHEDULED' }),
+      bay_id: 'bay-1',
+      scheduled_start_at: '2026-12-02T09:00:00.000Z',
+      createdAt: '2026-11-01T08:00:00.000Z',
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...mockTyreSet, status: 'RETURNED', locationId: null }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: 'loc-1', code: 'RACK-A', name: 'Rack A', type: 'customer_storage' }]),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/bays'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [{ id: 'bay-1', name: 'Bühne 1' }] }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => {
+      const url = new URL(route.request().url())
+      const matchesVehicle = url.searchParams.get('vehicleId') === 'veh-1'
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse(matchesVehicle ? [order] : [])),
+      })
+    })
+  }
+
+  // AUT-1127 scenario 3: Einlagern preselects the vehicle's order when its appointment is today.
+  test('WHEN Einlagern opens for a vehicle with an appointment today THEN that order is preselected', async ({ page }, testInfo) => {
+    await page.clock.setFixedTime(new Date('2026-12-02T09:00:00+01:00'))
+    await mockTyreSetOrderPickerRoutes(page)
+
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByRole('heading', { name: "Winter 18\"" })).toBeVisible({
+      timeout: 15_000,
+    })
+
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+    const orderCombobox = page.getByRole('combobox', { name: DE_INVENTORY.tyreStorage.actionDialog.workshopOrderId })
+    await expect(orderCombobox).toBeVisible()
+    await expect(orderCombobox).toContainText('WO-2026-0074')
+    await expect(orderCombobox).toContainText('02.12.2026')
+    await testInfo.attach('aut-1127-order-picker-preselected-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.keyboard.press('Escape')
+    await expect(orderCombobox).toBeHidden()
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+    await expect(orderCombobox).toBeVisible()
+    await expect(orderCombobox).toContainText('WO-2026-0074')
+    await expect(orderCombobox).toContainText('02.12.2026')
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1127-order-picker-preselected-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  // AUT-1127 scenario 5: WorkshopOrderPicker shows order number + appointment date and >= 44px touch targets at 375px.
+  test('WHEN the order picker is opened at 375px THEN options show order number + appointment date and are >= 44px', async ({ page }, testInfo) => {
+    await mockTyreSetOrderPickerRoutes(page)
+
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.getByRole('heading', { name: "Winter 18\"" })).toBeVisible({
+      timeout: 15_000,
+    })
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+
+    const orderCombobox = page.getByRole('combobox', { name: DE_INVENTORY.tyreStorage.actionDialog.workshopOrderId })
+    await expect(orderCombobox).toBeVisible()
+    await orderCombobox.click()
+
+    const option = page.getByRole('option', { name: /WO-2026-0074/ })
+    await expect(option).toBeVisible()
+    await expect(option).toContainText('02.12.2026')
+    await expect(option).not.toContainText('01.11.2026')
+    await testInfo.attach('aut-1127-order-picker-open-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.keyboard.press('Escape')
+    await expect(option).toBeHidden()
+    await page.keyboard.press('Escape')
+    await expect(orderCombobox).toBeHidden()
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+    await expect(orderCombobox).toBeVisible()
+    await orderCombobox.click()
+
+    await expect(option).toBeVisible()
+    const box = await option.boundingBox()
+    expect(box!.height, 'order picker option touch target at 375px').toBeGreaterThanOrEqual(43.5)
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1127-order-picker-open-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

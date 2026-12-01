@@ -15,17 +15,22 @@ export function assertEventAllowed(
   eventType: TyreSetEventType,
 ): void {
   if (currentStatus === 'DISPOSED' && eventType !== 'INSPECTED') {
-    throw new ConflictException(
-      'Tyre set is disposed; no further storage events are allowed.',
-    );
+    throw new ConflictException({
+      code: 'TYRE_SET_STATE_CHANGED',
+      message: 'Tyre set is disposed; no further storage events are allowed.',
+    });
   }
   if (eventType === 'CHECK_IN' && currentStatus === 'IN_STORAGE') {
-    throw new ConflictException('Tyre set is already checked in to storage.');
+    throw new ConflictException({
+      code: 'TYRE_SET_STATE_CHANGED',
+      message: 'Tyre set is already checked in to storage.',
+    });
   }
   if (eventType === 'CHECK_OUT' && currentStatus !== 'IN_STORAGE') {
-    throw new ConflictException(
-      'Check-out is only allowed while the set is in storage.',
-    );
+    throw new ConflictException({
+      code: 'TYRE_SET_STATE_CHANGED',
+      message: 'Check-out is only allowed while the set is in storage.',
+    });
   }
   if (eventType === 'MOVED' && currentStatus !== 'IN_STORAGE') {
     throw new UnprocessableEntityException(
@@ -33,7 +38,10 @@ export function assertEventAllowed(
     );
   }
   if (eventType === 'DISPOSED' && currentStatus === 'DISPOSED') {
-    throw new ConflictException('Tyre set is already disposed.');
+    throw new ConflictException({
+      code: 'TYRE_SET_STATE_CHANGED',
+      message: 'Tyre set is already disposed.',
+    });
   }
 }
 

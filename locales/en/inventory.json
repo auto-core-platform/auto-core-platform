@@ -394,7 +394,7 @@
       "selectRack": "Select rack",
       "odometer": "Odometer",
       "note": "Note",
-      "workshopOrderId": "Workshop order id",
+      "workshopOrderId": "Workshop order",
       "success": "Updated",
       "failed": "Action failed"
     },
@@ -403,7 +403,8 @@
       "loading": "Loading tyre sets…",
       "empty": "No stored tyre sets.",
       "addSet": "Add set",
-      "edit": "Edit"
+      "edit": "Edit",
+      "swapDate": "Swap {{date}}"
     }
   }
 }

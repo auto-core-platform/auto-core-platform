@@ -42,6 +42,14 @@ export class FindAllWorkshopOrdersQueryDto {
   customerId?: string;
 
   @ApiPropertyOptional({
+    description:
+      'When set, only orders for this vehicle are returned (open workshop statuses only).',
+  })
+  @IsOptional()
+  @IsUUID()
+  vehicleId?: string;
+
+  @ApiPropertyOptional({
     enum: ['offset', 'cursor'],
     description:
       'Use `cursor` for keyset paging (ADR-0035). Omit or `offset` keeps the page/pageSize contract. Cursor mode needs the X-ACP-Scope-Context header and rejects `page` / `pageSize`.',
@@ -82,4 +90,12 @@ export class WorkshopOrdersCappedCountQueryDto {
   @IsOptional()
   @IsUUID()
   customerId?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Same vehicle restriction as the list (open workshop statuses only).',
+  })
+  @IsOptional()
+  @IsUUID()
+  vehicleId?: string;
 }

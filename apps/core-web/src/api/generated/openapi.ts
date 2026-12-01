@@ -13146,6 +13146,7 @@ export interface components {
         };
         TyreSetLocationActionDto: {
             locationId?: string;
+            binLabel?: string | null;
             odometer?: number;
             treadDepthMm?: components["schemas"]["TreadDepthDto"];
             /** @description Measurements recorded with this event; supported on check-in, check-out and inspection. */
@@ -18225,6 +18226,8 @@ export interface operations {
                 sortDirection?: "asc" | "desc";
                 /** @description Field name to sort by */
                 sortField?: string;
+                /** @description When set, only orders for this vehicle are returned (open workshop statuses only). */
+                vehicleId?: string;
             };
             header?: {
                 /** @description Required in cursor mode (ADR-0038). */
@@ -18283,6 +18286,8 @@ export interface operations {
                 customerId?: string;
                 /** @description Same search as the workshop order list */
                 search?: string;
+                /** @description Same vehicle restriction as the list (open workshop statuses only). */
+                vehicleId?: string;
             };
             header: {
                 "X-ACP-Scope-Context": string;

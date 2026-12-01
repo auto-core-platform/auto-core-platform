@@ -97,6 +97,7 @@ export class WorkshopOrdersController {
       sortField: query.sortField,
       sortDirection: query.sortDirection,
       customerId: query.customerId,
+      vehicleId: query.vehicleId,
     });
   }
 

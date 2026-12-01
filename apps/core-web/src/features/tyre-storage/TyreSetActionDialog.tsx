@@ -15,6 +15,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Checkbox } from '@/components/ui/checkbox'
 import { TyreMeasurementForm } from '@/features/tyre-report/TyreMeasurementForm'
+import { WorkshopOrderPicker } from '@/components/workshop/WorkshopOrderPicker'
 import {
   Select,
   SelectContent,
@@ -35,6 +36,7 @@ type Props = {
   action: ActionKind
   currentLocationId?: string | null
   vehicleId?: string | null
+  customerId?: string | null
   initialMeasurement?: components['schemas']['TyreMeasurementResponseDto']
 }
 
@@ -65,10 +67,22 @@ type HotelEventFieldsProps = {
   onChange: (fields: HotelEventFields) => void
   requiresLocation: boolean
   storageLocations: StorageLocation[]
+  vehicleId?: string | null
+  customerId?: string | null
+  preselectToday: boolean
   disabled: boolean
 }
 
-function HotelEventFields({ fields, onChange, requiresLocation, storageLocations, disabled }: HotelEventFieldsProps) {
+function HotelEventFields({
+  fields,
+  onChange,
+  requiresLocation,
+  storageLocations,
+  vehicleId,
+  customerId,
+  preselectToday,
+  disabled,
+}: HotelEventFieldsProps) {
   const { t } = useTranslation('inventory')
 
   return (
@@ -100,12 +114,15 @@ function HotelEventFields({ fields, onChange, requiresLocation, storageLocations
       </div>
       <div className="space-y-2">
         <Label htmlFor="tyre-action-order">{t('tyreStorage.actionDialog.workshopOrderId')}</Label>
-        <Input
+        <WorkshopOrderPicker
           id="tyre-action-order"
-          className="min-h-11"
-          disabled={disabled}
+          ariaLabel={t('tyreStorage.actionDialog.workshopOrderId')}
+          vehicleId={vehicleId}
+          customerId={customerId}
           value={fields.workshopOrderId}
-          onChange={(e) => onChange({ ...fields, workshopOrderId: e.target.value })}
+          onChange={(workshopOrderId) => onChange({ ...fields, workshopOrderId })}
+          preselectToday={preselectToday}
+          disabled={disabled}
         />
       </div>
     </>
@@ -164,6 +181,7 @@ export function TyreSetActionDialog({
   action,
   currentLocationId,
   vehicleId,
+  customerId,
   initialMeasurement,
 }: Props) {
   const { t } = useTranslation(['inventory', 'common', 'workshop'])
@@ -226,6 +244,9 @@ export function TyreSetActionDialog({
             onChange={setEventFields}
             requiresLocation={requiresLocation}
             storageLocations={storageLocations}
+            vehicleId={vehicleId}
+            customerId={customerId}
+            preselectToday={action === 'check-in' || action === 'check-out'}
             disabled={runAction.isPending}
           />
         </TyreSetMeasurementContent>

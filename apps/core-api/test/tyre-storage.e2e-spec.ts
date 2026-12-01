@@ -932,4 +932,63 @@ describe('Tyre storage (e2e)', () => {
     expect(labels).not.toContain('Plate search twin');
     expect(labels).not.toContain('Plate search other');
   });
+
+  it('normalizes binLabel on check-in, keeps it on check-out, allows same-rack move to new bin, and clears on empty check-in', async () => {
+    const createRes = await request(app.getHttpServer())
+      .post('/api/tyre-sets')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId,
+        label: 'Fach lifecycle',
+        season: 'WINTER',
+      })
+      .expect(201);
+    const setId = createRes.body.id;
+
+    // Scenario 1: Einlagern with binLabel " a3 " stores "A3"
+    const checkInRes = await setAction(setId, 'check-in', {
+      locationId: storageLocationId,
+      binLabel: ' a3 ',
+    }).expect(200);
+    expect(checkInRes.body.binLabel).toBe('A3');
+
+    // Scenario 2: Umlagern with same rack and new Fach returns 200, MOVED event, updated binLabel
+    const moveRes = await setAction(setId, 'move', {
+      locationId: storageLocationId,
+      binLabel: ' b4 ',
+    }).expect(200);
+    expect(moveRes.body.locationId).toBe(storageLocationId);
+    expect(moveRes.body.binLabel).toBe('B4');
+    expect(moveRes.body.events[0].eventType).toBe('MOVED');
+
+    // Scenario 4: Auslagern clears locationId and keeps binLabel unchanged
+    const checkOutRes = await setAction(setId, 'check-out', {}).expect(200);
+    expect(checkOutRes.body.status).toBe('ON_VEHICLE');
+    expect(checkOutRes.body.locationId).toBeNull();
+    expect(checkOutRes.body.binLabel).toBe('B4');
+
+    // Anti-criterion: Einlagern with binLabel "" after kept Fach stores NULL
+    const reCheckInRes = await setAction(setId, 'check-in', {
+      locationId: storageLocationId,
+      binLabel: '',
+    }).expect(200);
+    expect(reCheckInRes.body.binLabel).toBeNull();
+
+    // Scenario 5: Double tap Einlagern on IN_STORAGE set returns 409 TYRE_SET_STATE_CHANGED with no second CHECK_IN event
+    const doubleTapRes = await setAction(setId, 'check-in', {
+      locationId: storageLocationId,
+      binLabel: 'C1',
+    }).expect(409);
+    expect(doubleTapRes.body.code).toBe('TYRE_SET_STATE_CHANGED');
+
+    const checkInCount = await tenantPrisma.tyreSetEvent.count({
+      where: {
+        tenant_id: tenantId,
+        tyre_set_id: setId,
+        event_type: 'CHECK_IN',
+      },
+    });
+    expect(checkInCount).toBe(2);
+  });
 });

@@ -394,7 +394,7 @@
       "selectRack": "Regal wählen",
       "odometer": "Kilometerstand",
       "note": "Notiz",
-      "workshopOrderId": "Werkstattauftrag-ID",
+      "workshopOrderId": "Werkstattauftrag",
       "success": "Aktualisiert",
       "failed": "Aktion fehlgeschlagen"
     },
@@ -403,7 +403,8 @@
       "loading": "Reifensätze werden geladen…",
       "empty": "Keine eingelagerten Reifensätze.",
       "addSet": "Satz hinzufügen",
-      "edit": "Bearbeiten"
+      "edit": "Bearbeiten",
+      "swapDate": "Wechsel {{date}}"
     }
   }
 }
