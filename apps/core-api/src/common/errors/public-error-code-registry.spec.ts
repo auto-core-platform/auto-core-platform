@@ -16,4 +16,9 @@ describe('public error code registry', () => {
     expect(codes.length).toBeGreaterThan(100);
     expect(codes).toContain('CHECK_IN_CONFLICT');
   });
+
+  it('includes TYRE_SET_STATE_CHANGED and TYRE_SET_IDEMPOTENCY_CONFLICT as public wire codes', () => {
+    expect(isPublicWireErrorCode('TYRE_SET_STATE_CHANGED')).toBe(true);
+    expect(isPublicWireErrorCode('TYRE_SET_IDEMPOTENCY_CONFLICT')).toBe(true);
+  });
 });

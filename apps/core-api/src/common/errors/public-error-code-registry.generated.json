@@ -1915,6 +1915,14 @@
       "public": true,
       "params": []
     },
+    "TYRE_SET_IDEMPOTENCY_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SET_STATE_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_THRESHOLDS_INVALID": {
       "public": true,
       "params": [

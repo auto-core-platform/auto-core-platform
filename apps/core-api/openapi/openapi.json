@@ -44007,6 +44007,10 @@
           "locationId": {
             "type": "string"
           },
+          "binLabel": {
+            "type": "string",
+            "nullable": true
+          },
           "odometer": {
             "type": "number"
           },
