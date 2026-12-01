@@ -249,4 +249,81 @@ describe('Workshop orders cursor list (AUT-956 e2e)', () => {
       .expect(200);
     expect(offset.body.meta).toMatchObject({ page: 1, pageSize: 25 });
   });
+
+  // Regression: GET /workshop/orders?vehicleId= returns orders of other vehicles or closed/cancelled orders (AUT-1127).
+  it('filters live orders by vehicleId and excludes other vehicles and closed/cancelled orders', async () => {
+    const otherVehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        make: 'VW',
+        model: 'Golf',
+        year: 2022,
+        vin: 'WOCURSORE2E000002',
+      },
+    });
+    const liveOrder = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        order_number: 'WO-2026-0074',
+        vehicle_id: vehicleId,
+        status: 'INTAKE',
+        odometer: 1000,
+        fuel_level: 50,
+      },
+    });
+    await prisma.workshopOrder.createMany({
+      data: [
+        {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          order_number: 'WO-2026-0075',
+          vehicle_id: vehicleId,
+          status: 'COMPLETED',
+          odometer: 1000,
+          fuel_level: 50,
+        },
+        {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          order_number: 'WO-2026-0076',
+          vehicle_id: vehicleId,
+          status: 'CANCELLED',
+          odometer: 1000,
+          fuel_level: 50,
+        },
+        {
+          tenant_id: tenant.tenantId,
+          site_id: siteId,
+          order_number: 'WO-2026-0077',
+          vehicle_id: otherVehicle.id,
+          status: 'INTAKE',
+          odometer: 1000,
+          fuel_level: 50,
+        },
+      ],
+    });
+
+    const offsetRes = await request(app.getHttpServer())
+      .get(ORDERS)
+      .query({ vehicleId })
+      .set('Authorization', bearer)
+      .expect(200);
+    expect(offsetRes.body.data.map((row: { id: string }) => row.id)).toEqual([
+      liveOrder.id,
+    ]);
+
+    const cursorRes = await list({ vehicleId }).expect(200);
+    expect(cursorRes.body.data.map((row: { id: string }) => row.id)).toEqual([
+      liveOrder.id,
+    ]);
+
+    const countRes = await request(app.getHttpServer())
+      .get(COUNT)
+      .query({ vehicleId })
+      .set('Authorization', bearer)
+      .set(SCOPE_CONTEXT_HEADER, scopeContext)
+      .expect(200);
+    expect(countRes.body).toMatchObject({ count: 1, isCapped: false });
+  });
 });

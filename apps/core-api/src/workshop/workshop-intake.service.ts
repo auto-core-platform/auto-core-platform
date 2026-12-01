@@ -114,6 +114,7 @@ export class WorkshopIntakeService {
     sortField?: string;
     sortDirection?: 'asc' | 'desc';
     customerId?: string;
+    vehicleId?: string;
   }) {
     const services = this.getServices();
     const tenantId = await services.tenantContext.getTenantId();

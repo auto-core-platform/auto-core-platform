@@ -77,6 +77,7 @@ export interface FindAllWorkshopOrdersParams {
   sortField?: string;
   sortDirection?: 'asc' | 'desc';
   customerId?: string;
+  vehicleId?: string;
 }
 
 export function resolveFindAllPagination(
@@ -149,22 +150,23 @@ export function buildWorkshopOrderFindAllWhere(
 
 /**
  * The one visibility resolver of the workshop order list: tenant, active site, search and the
- * `customerId` + live-status restriction. Offset list, cursor list and capped count all use it.
+ * `customerId`/`vehicleId` + live-status restriction. Offset list, cursor list and capped count all use it.
  */
 export function buildWorkshopOrderListWhere(
   tenantId: string,
   siteId: string,
-  params: Pick<FindAllWorkshopOrdersParams, 'search' | 'customerId'>,
+  params: Pick<
+    FindAllWorkshopOrdersParams,
+    'search' | 'customerId' | 'vehicleId'
+  >,
 ): Prisma.WorkshopOrderWhereInput {
+  const hasLiveFilter = Boolean(params.customerId || params.vehicleId);
   return {
     ...buildWorkshopOrderFindAllWhere(tenantId, siteId, params.search),
     site_id: siteId,
-    ...(params.customerId
-      ? {
-          customer_id: params.customerId,
-          status: { in: LIVE_ORDER_STATUSES },
-        }
-      : {}),
+    ...(params.customerId ? { customer_id: params.customerId } : {}),
+    ...(params.vehicleId ? { vehicle_id: params.vehicleId } : {}),
+    ...(hasLiveFilter ? { status: { in: LIVE_ORDER_STATUSES } } : {}),
   };
 }
 

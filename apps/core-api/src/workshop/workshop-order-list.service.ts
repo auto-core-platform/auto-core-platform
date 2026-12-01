@@ -78,7 +78,10 @@ export class WorkshopOrderListService {
 
   /** Same resolver as the list, no keyset and no sort (ADR-0035 §5). */
   async cappedListCount(
-    query: Pick<WorkshopOrderCursorQuery, 'search' | 'customerId'>,
+    query: Pick<
+      WorkshopOrderCursorQuery,
+      'search' | 'customerId' | 'vehicleId'
+    >,
     scopeContextHeader: string | undefined,
   ) {
     return this.scopeContext.read(

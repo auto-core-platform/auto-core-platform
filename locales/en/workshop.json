@@ -1706,5 +1706,14 @@
     "loadingMore": "Loading…",
     "loadErrorTitle": "Estimates unavailable",
     "loadErrorFallback": "Estimates could not be loaded."
+  },
+  "orderPicker": {
+    "label": "Workshop order",
+    "placeholder": "Select workshop order",
+    "searchPlaceholder": "Search order number…",
+    "loading": "Loading orders…",
+    "empty": "No open workshop orders found.",
+    "clear": "Clear workshop order",
+    "noAppointment": "No appointment"
   }
 }

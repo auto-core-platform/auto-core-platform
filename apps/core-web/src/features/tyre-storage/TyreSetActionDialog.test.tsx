@@ -4,23 +4,64 @@ import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { TyreSetActionDialog } from './TyreSetActionDialog'
 
-const { mutateAsync, useLocations } = vi.hoisted(() => ({
+const { mutateAsync, useLocations, useWorkshopOrders, useBays } = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
   useLocations: vi.fn(() => ({ data: [
     { id: 'rack-1', code: 'Rack 1', type: 'customer_storage' },
     { id: 'rack-2', code: 'Rack 2', type: 'customer_storage' },
     { id: 'warehouse-1', code: 'Warehouse', type: 'warehouse' },
   ] })),
+  useWorkshopOrders: vi.fn(() => ({
+    data: {
+      data: [
+        {
+          id: 'order-1',
+          order_number: 'WO-2026-0074',
+          status: 'SCHEDULED',
+          bayId: 'bay-1',
+          scheduledStartAt: '2026-06-14T08:00:00.000Z',
+          createdAt: '2026-06-01T08:00:00.000Z',
+        },
+        {
+          id: 'order-2',
+          order_number: 'WO-2026-0075',
+          status: 'INTAKE',
+          bayId: 'bay-2',
+          scheduledStartAt: '2026-06-15T10:00:00.000Z',
+          createdAt: '2026-06-02T08:00:00.000Z',
+        },
+      ],
+    },
+    isLoading: false,
+  })),
+  useBays: vi.fn(() => ({
+    data: {
+      data: [
+        { id: 'bay-1', name: 'Bühne 1' },
+        { id: 'bay-2', name: 'Bühne 2' },
+      ],
+    },
+  })),
 }))
 vi.mock('@/api/locations', () => ({ useLocations }))
+vi.mock('@/api/workshop', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/workshop')>()
+  return { ...actual, useWorkshopOrders }
+})
+vi.mock('@/api/bays', () => ({ useBays }))
 vi.mock('@/api/tyre-storage', () => ({
   useTyreSetAction: () => ({ mutateAsync, isPending: false }),
 }))
 registerGermanUiForTests()
-afterEach(cleanup)
+afterEach(() => {
+  vi.useRealTimers()
+  cleanup()
+})
 beforeEach(() => {
   mutateAsync.mockReset().mockResolvedValue({})
   useLocations.mockClear()
+  useWorkshopOrders.mockClear()
+  useBays.mockClear()
 })
 
 function fillTreads() {
@@ -44,12 +85,19 @@ describe('TyreSetActionDialog', () => {
     renderDialog(action)
     await screen.findByRole('dialog')
     expect(useLocations).toHaveBeenCalledWith({ enabled })
-    expect(Boolean(screen.queryByRole('combobox'))).toBe(enabled)
+    expect(Boolean(screen.queryByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))).toBe(enabled)
+  })
+
+  it('renders no free UUID textbox for the workshop order', async () => {
+    renderDialog('check-in')
+    await screen.findByRole('dialog')
+    expect(screen.queryByRole('textbox', { name: /Werkstattauftrag/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: deInventory.tyreStorage.actionDialog.workshopOrderId })).toBeVisible()
   })
 
   it('offers only customer storage racks other than the current location', async () => {
     render(<TyreSetActionDialog open onOpenChange={vi.fn()} tyreSetId="set-1" action="move" currentLocationId="rack-1" />)
-    fireEvent.click(await screen.findByRole('combobox'))
+    fireEvent.click(await screen.findByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
     expect(await screen.findByRole('option', { name: 'Rack 2' })).toBeVisible()
     expect(screen.queryByRole('option', { name: 'Rack 1' })).not.toBeInTheDocument()
     expect(screen.queryByRole('option', { name: 'Warehouse' })).not.toBeInTheDocument()
@@ -66,13 +114,30 @@ describe('TyreSetActionDialog', () => {
     expect(document.querySelector('input[type="file"]')).toBeNull()
   })
 
+  // Regression: Einlagern dialog must preselect today's appointment for the vehicle (AUT-1127 scenario 3).
+  it('preselects the vehicle order with an appointment today when Einlagern opens', async () => {
+    vi.useFakeTimers({ now: new Date('2026-06-15T09:00:00.000Z'), shouldAdvanceTime: true })
+    renderDialog('check-in')
+    const orderCombobox = await screen.findByRole('combobox', { name: deInventory.tyreStorage.actionDialog.workshopOrderId })
+    expect(orderCombobox).toHaveTextContent('WO-2026-0075')
+    fireEvent.click(screen.getByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
+    fireEvent.click(await screen.findByRole('option', { name: 'Rack 1' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Bestätigen' }))
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({
+      id: 'set-1',
+      action: 'check-in',
+      body: expect.objectContaining({ locationId: 'rack-1', workshopOrderId: 'order-2' }),
+    }))
+  })
+
   it('combines check-in readings with location, odometer, note and workshop order', async () => {
     const close = renderDialog('check-in')
-    fireEvent.click(await screen.findByRole('combobox'))
+    fireEvent.click(await screen.findByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
     fireEvent.click(await screen.findByRole('option', { name: 'Rack 1' }))
     fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.actionDialog.odometer), { target: { value: '42000' } })
     fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.actionDialog.note), { target: { value: 'Checked' } })
-    fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.actionDialog.workshopOrderId), { target: { value: 'order-1' } })
+    fireEvent.click(screen.getByRole('combobox', { name: deInventory.tyreStorage.actionDialog.workshopOrderId }))
+    fireEvent.click(await screen.findByRole('option', { name: /WO-2026-0074/ }))
     fireEvent.click(screen.getByRole('checkbox', { name: 'Reifenmessung erfassen' }))
     fillTreads()
     fireEvent.change(screen.getByLabelText('Gewichtsklasse'), { target: { value: 'OVER_3500_KG' } })

@@ -449,7 +449,7 @@ async function parseErrorResponse(response: Response, fallbackMessage: string): 
 async function fetchWorkshopOrdersPage(queryParams: DataTableQueryParams): Promise<WorkshopOrderResponse> {
   const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
     searchFallbackFilterFields: ['order_number', 'id', 'customer.first_name', 'customer.last_name', 'vehicle.make', 'vehicle.model', 'vehicle.plate'],
-    exactFilterMap: { customer_id: 'customerId' },
+    exactFilterMap: { customer_id: 'customerId', vehicle_id: 'vehicleId' },
   })
 
   const response = await fetchWithAuth(url)
@@ -479,7 +479,7 @@ export function useWorkshopOrders(
     queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, async () => {
       const url = buildDataTableUrl(`${WORKSHOP_API}/orders`, queryParams, {
         searchFallbackFilterFields: WORKSHOP_ORDER_SEARCH_FILTER_FIELDS,
-        exactFilterMap: { customer_id: 'customerId' },
+        exactFilterMap: { customer_id: 'customerId', vehicle_id: 'vehicleId' },
       })
       const response = await fetchWithAuth(url)
       if (!response.ok) throw new Error('Failed to fetch workshop orders')
