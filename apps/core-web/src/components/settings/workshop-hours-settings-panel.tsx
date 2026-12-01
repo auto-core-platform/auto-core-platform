@@ -371,7 +371,7 @@ export function WorkshopHoursSettingsPanel() {
                   className='grid gap-3 items-center md:grid-cols-[140px_120px_1fr_1fr] border rounded-md p-3'
                 >
                   <span className='text-sm font-medium'>{t(`workshopHours.weekdays.${hour.weekday as WeekdayNumber}`)}</span>
-                  <div className='flex items-center gap-2'>
+                  <Label className='flex max-sm:min-h-11 cursor-pointer items-center gap-2'>
                     <Checkbox
                       id={`weekday-closed-${hour.weekday}`}
                       checked={hour.isClosed}
@@ -380,8 +380,8 @@ export function WorkshopHoursSettingsPanel() {
                         updateOpeningHour(hour.weekday, { isClosed: checked === true })
                       }}
                     />
-                    <Label htmlFor={`weekday-closed-${hour.weekday}`}>{t('workshopHours.closed')}</Label>
-                  </div>
+                    {t('workshopHours.closed')}
+                  </Label>
                   <TimeField
                     aria-label={t('workshopHours.openTimeAria', { day: t(`workshopHours.weekdays.${hour.weekday as WeekdayNumber}`) })}
                     value={hour.openTime}
