@@ -39,6 +39,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The associated record for this tire measurement was not found. Reload the page and check the association.',
   TYRE_MEASUREMENT_VEHICLE_REQUIRED:
     'Tread readings require a tire set linked to a vehicle. Link a vehicle to the set first.',
+  TYRE_SET_IDEMPOTENCY_CONFLICT:
+    'This tire set was already saved with different data. Reload the page.',
+  TYRE_SET_STATE_CHANGED:
+    'The tire set status has changed in the meantime. Reload the page.',
   TYRE_THRESHOLDS_INVALID:
     'The tire evaluation thresholds are invalid. Check the recommended thresholds; they must not be below the defaults or above 20 mm. Legal minimums cannot be changed.',
   TYRE_TREAD_INVALID:

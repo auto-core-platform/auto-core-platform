@@ -334,7 +334,7 @@ export class TyreStorageService {
           status: dto.locationId ? 'IN_STORAGE' : 'NEW',
           stored_since: dto.locationId ? now : null,
           planned_swap_on: planned,
-          bin_label: dto.binLabel ?? null,
+          bin_label: normalizeBinLabel(dto.binLabel),
           created_by_user_id: userId,
         },
       });
@@ -404,7 +404,10 @@ export class TyreStorageService {
               : (dto.treadDepthMm as Prisma.InputJsonValue),
         condition_notes:
           dto.conditionNotes === undefined ? undefined : dto.conditionNotes,
-        bin_label: dto.binLabel === undefined ? undefined : dto.binLabel,
+        bin_label:
+          dto.binLabel === undefined
+            ? undefined
+            : normalizeBinLabel(dto.binLabel),
         planned_swap_on: planned === undefined ? undefined : planned,
       },
     });
@@ -540,6 +543,8 @@ export class TyreStorageService {
       eventType,
       set.location_id,
       dto.locationId,
+      set.bin_label,
+      dto.binLabel,
     );
     if (toLocationId) {
       await this.assertLocationOnSite(tenantId, set.site_id, toLocationId);
@@ -595,6 +600,11 @@ export class TyreStorageService {
       draft.toLocationId,
       draft.occurredAt,
     );
+    const nextBinLabel =
+      (draft.eventType === 'CHECK_IN' || draft.eventType === 'MOVED') &&
+      dto.binLabel !== undefined
+        ? normalizeBinLabel(dto.binLabel)
+        : undefined;
     const updated = await tx.tyreSet.updateMany({
       where: {
         id: set.id,
@@ -602,18 +612,21 @@ export class TyreStorageService {
         site_id: siteId,
         status: set.status,
         location_id: set.location_id,
+        bin_label: set.bin_label,
       },
       data: {
         status: patch.status,
         location_id: patch.location_id,
         stored_since: patch.stored_since,
+        ...(nextBinLabel !== undefined ? { bin_label: nextBinLabel } : {}),
         tread_depth_mm_json: dto.treadDepthMm as Prisma.InputJsonValue,
       },
     });
     if (updated.count === 0) {
-      throw new ConflictException(
-        'Tyre set status changed concurrently. Please refresh.',
-      );
+      throw new ConflictException({
+        code: 'TYRE_SET_STATE_CHANGED',
+        message: 'Tyre set status changed concurrently. Please refresh.',
+      });
     }
   }
 
@@ -857,10 +870,17 @@ function assertLocationEventPayload(
   }
 }
 
+function normalizeBinLabel(value: string | null | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed.toUpperCase() : null;
+}
+
 function resolveEventLocationId(
   eventType: LocationEventType,
   currentLocationId: string | null,
   requestedLocationId: string | undefined,
+  currentBinLabel: string | null,
+  requestedBinLabel: string | null | undefined,
 ): string | null {
   if (eventType === 'CHECK_OUT' || eventType === 'DISPOSED') return null;
   if (eventType === 'INSPECTED') return currentLocationId;
@@ -868,7 +888,15 @@ function resolveEventLocationId(
   if (!requiredTarget) {
     throw new UnprocessableEntityException('locationId is required');
   }
-  if (eventType === 'MOVED' && requiredTarget === currentLocationId) {
+  const nextBinLabel =
+    requestedBinLabel !== undefined
+      ? normalizeBinLabel(requestedBinLabel)
+      : currentBinLabel;
+  if (
+    eventType === 'MOVED' &&
+    requiredTarget === currentLocationId &&
+    nextBinLabel === currentBinLabel
+  ) {
     throw new UnprocessableEntityException(
       'Destination must differ from the current location.',
     );

@@ -120,7 +120,9 @@ describe('TyreStorageService', () => {
                 s.id === where.id &&
                 (where.status === undefined || s.status === where.status) &&
                 (where.location_id === undefined ||
-                  s.location_id === where.location_id),
+                  s.location_id === where.location_id) &&
+                (where.bin_label === undefined ||
+                  s.bin_label === where.bin_label),
             );
             if (!match) return { count: 0 };
             Object.assign(match, data);
@@ -129,6 +131,14 @@ describe('TyreStorageService', () => {
             }
             return { count: 1 };
           }),
+        update: jest.fn().mockImplementation(async ({ where, data }: any) => {
+          const match = storedTyreSets.find((s) => s.id === where.id);
+          if (!match) return null;
+          for (const [key, val] of Object.entries(data)) {
+            if (val !== undefined) match[key] = val;
+          }
+          return match;
+        }),
         findMany: jest.fn().mockImplementation(async ({ where }: any) => {
           return storedTyreSets.filter(
             (s) =>
@@ -291,6 +301,104 @@ describe('TyreStorageService', () => {
       await service.listDueForSwap();
 
       expect(mockPrisma.tyreSet.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            status: 'IN_STORAGE',
+          }),
+        }),
+      );
+    });
+  });
+
+  describe('binLabel normalization and location actions (AUT-1126)', () => {
+    it('trims and uppercases binLabel on create and update, turning empty into null', async () => {
+      const created = await service.create({
+        customerId,
+        label: 'Norm Set',
+        season: 'WINTER',
+        locationId,
+        binLabel: '  a3 ',
+      });
+      expect(created.binLabel).toBe('A3');
+
+      const updated = await service.update(created.id, { binLabel: ' b2 ' });
+      expect(updated.binLabel).toBe('B2');
+
+      const cleared = await service.update(created.id, { binLabel: '   ' });
+      expect(cleared.binLabel).toBeNull();
+    });
+
+    it('clears kept binLabel when checkIn submits empty binLabel', async () => {
+      await service.create({
+        customerId,
+        label: 'Re-Einlagern Set',
+        season: 'WINTER',
+        locationId,
+        binLabel: 'A3',
+      });
+      const checkedOut = await service.checkOut(setId, {});
+      expect(checkedOut.binLabel).toBe('A3');
+
+      const reCheckedIn = await service.checkIn(setId, {
+        locationId,
+        binLabel: '',
+      });
+      expect(reCheckedIn.binLabel).toBeNull();
+    });
+
+    it('rejects move to the same rack and same Fach with 4xx', async () => {
+      await service.create({
+        customerId,
+        label: 'Same Bin Move',
+        season: 'WINTER',
+        locationId,
+        binLabel: 'A3',
+      });
+
+      await expect(
+        service.move(setId, { locationId, binLabel: ' a3 ' }),
+      ).rejects.toThrow('Destination must differ from the current location.');
+    });
+
+    it('throws ConflictException with TYRE_SET_STATE_CHANGED on concurrent state change', async () => {
+      await service.create({
+        customerId,
+        label: 'Race Set',
+        season: 'WINTER',
+        locationId,
+        binLabel: 'A3',
+      });
+      mockPrisma.tyreSet.updateMany.mockResolvedValueOnce({ count: 0 });
+
+      await expect(service.checkOut(setId, {})).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'TYRE_SET_STATE_CHANGED',
+        }),
+      });
+    });
+
+    it('excludes checked-out ON_VEHICLE set with kept binLabel A3 from listDueForSwap', async () => {
+      await service.create({
+        customerId,
+        label: 'Checked-Out Set',
+        season: 'WINTER',
+        locationId,
+        binLabel: 'A3',
+        plannedSwapOn: clock.now().toISOString(),
+      });
+
+      const dueBefore = await service.listDueForSwap();
+      expect(dueBefore.data).toHaveLength(1);
+      expect(dueBefore.data[0].binLabel).toBe('A3');
+
+      const checkedOut = await service.checkOut(setId, {});
+      expect(checkedOut.status).toBe('ON_VEHICLE');
+      expect(checkedOut.locationId).toBeNull();
+      expect(checkedOut.binLabel).toBe('A3');
+
+      const dueAfter = await service.listDueForSwap();
+      expect(dueAfter.data).toEqual([]);
+      expect(mockPrisma.tyreSet.findMany).toHaveBeenLastCalledWith(
         expect.objectContaining({
           where: expect.objectContaining({
             status: 'IN_STORAGE',

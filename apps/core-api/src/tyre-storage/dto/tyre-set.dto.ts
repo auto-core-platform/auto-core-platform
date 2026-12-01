@@ -214,6 +214,11 @@ export class TyreSetLocationActionDto {
   @IsUUID()
   locationId?: string;
 
+  @ApiPropertyOptional({ type: String, nullable: true })
+  @IsOptional()
+  @IsString()
+  binLabel?: string | null;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsInt()

@@ -13146,6 +13146,7 @@ export interface components {
         };
         TyreSetLocationActionDto: {
             locationId?: string;
+            binLabel?: string | null;
             odometer?: number;
             treadDepthMm?: components["schemas"]["TreadDepthDto"];
             /** @description Measurements recorded with this event; supported on check-in, check-out and inspection. */
