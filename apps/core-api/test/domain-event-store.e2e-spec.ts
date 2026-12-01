@@ -1,5 +1,6 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
+import { SchedulerRegistry } from '@nestjs/schedule';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -9,6 +10,7 @@ import { DOMAIN_EVENT_TYPES } from '../src/domain-event-store/domain-event.const
 import { encodeDomainEventFeedCursor } from '../src/domain-event-store/domain-event.cursor.js';
 import { DomainEventStoreService } from '../src/domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { isSchedulerEnabled } from '../src/scheduler/scheduler-enabled.js';
 import { WorkshopEstimateDecidedConsumerService } from '../src/workshop/workshop-estimate-decided-consumer.service.js';
 import {
   cleanupTestTenantGraph,
@@ -44,6 +46,10 @@ describe('Domain event store (e2e, AUT-536)', () => {
 
   beforeAll(async () => {
     app = await createE2eApp();
+    // The tests invoke recovery directly. The timer can recreate deliveries during cleanup.
+    if (isSchedulerEnabled()) {
+      app.get(SchedulerRegistry).deleteCronJob('domain-event-consumer-recovery');
+    }
 
     basePrisma = app.get(PrismaService);
     const testTenant = await createTestTenant(basePrisma, 'domain-event-store');
