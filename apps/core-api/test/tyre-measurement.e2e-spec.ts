@@ -773,6 +773,40 @@ describe('Tyre measurements (e2e)', () => {
       });
     }
   });
+
+  it('rejects ACCOUNTING on order tyre media list and upload with 403', async () => {
+    const pngBytes = await sharp({
+      create: {
+        width: 4,
+        height: 4,
+        channels: 3,
+        background: { r: 10, g: 20, b: 30 },
+      },
+    })
+      .png()
+      .toBuffer();
+
+    await a.db.tenantMember.updateMany({
+      where: { tenant_id: a.tenantId, user_id: a.user.id },
+      data: { role: 'ACCOUNTING' },
+    });
+    try {
+      await get(
+        `workshop-orders/${noCheckInOrderId}/tyre-measurements/media`,
+      ).expect(403);
+      await request(app.getHttpServer())
+        .post(
+          `/api/workshop-orders/${noCheckInOrderId}/tyre-measurements/media`,
+        )
+        .set('Authorization', `Bearer ${a.token}`)
+        .field('client_upload_id', '83200000-0000-4000-8000-000000000002')
+        .attach('file', pngBytes, 'tyre-fl.png')
+        .expect(403);
+    } finally {
+      await a.db.tenantMember.updateMany({
+        where: { tenant_id: a.tenantId, user_id: a.user.id },
+        data: { role: 'ADMIN' },
+      });
+    }
+  });
 });
-
-
