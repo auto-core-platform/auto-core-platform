@@ -50,16 +50,19 @@ type PaletteSubPage = {
 }
 
 function getSessionSearchMeta(session: ReturnType<typeof useAuthSession>['data']) {
-  if (!session) return { recentKey: null, roleInfo: null, activeSiteId: null }
+  if (!session) return { recentKey: null, roleInfo: null, activeSiteId: null, searchScope: null }
+  const recentKey = recentItemsKey(session.userId, session.activeTenant.id)
+  const activeSiteId = session.activeSiteId ?? null
   return {
-    recentKey: recentItemsKey(session.userId, session.activeTenant.id),
+    recentKey,
     roleInfo: {
       platformRole: session.platformRole ?? null,
       activeRole: session.activeRole,
       capabilities: selectEffectiveCapabilities(session),
       bankReconciliationEnabled: Boolean(session.bankReconciliationEnabled),
     },
-    activeSiteId: session.activeSiteId ?? null,
+    activeSiteId,
+    searchScope: JSON.stringify([recentKey, activeSiteId, session.activeRole]),
   }
 }
 
@@ -231,9 +234,7 @@ function PaletteActionGroups({
 /** Search results once the user typed, the recent items and the prefix help before. */
 function PaletteResultsOrRecent({
   query,
-  groups,
-  isLoading,
-  error,
+  searchResults,
   hasSections,
   activeSiteId,
   sites,
@@ -241,9 +242,7 @@ function PaletteResultsOrRecent({
   openItem,
 }: {
   query: string
-  groups: ReturnType<typeof useGlobalSearch>['groups']
-  isLoading: boolean
-  error: ReturnType<typeof useGlobalSearch>['error']
+  searchResults: ReturnType<typeof useGlobalSearch>
   hasSections: boolean
   activeSiteId: string | null
   sites: NonNullable<ReturnType<typeof useMySites>['data']>
@@ -260,9 +259,7 @@ function PaletteResultsOrRecent({
   }
   return (
     <SearchResults
-      groups={groups}
-      isLoading={isLoading}
-      error={error}
+      {...searchResults}
       hasSections={hasSections}
       activeSiteId={activeSiteId}
       sites={sites}
@@ -296,9 +293,7 @@ function SearchPaletteBody({
   query,
   subPage,
   commandEntryVisible,
-  groups,
-  isLoading,
-  error,
+  searchResults,
   sections,
   savedViewManageSection,
   selectionSection,
@@ -313,9 +308,7 @@ function SearchPaletteBody({
   query: string
   subPage: ReturnType<typeof usePaletteSubPages>
   commandEntryVisible: boolean
-  groups: ReturnType<typeof useGlobalSearch>['groups']
-  isLoading: boolean
-  error: ReturnType<typeof useGlobalSearch>['error']
+  searchResults: ReturnType<typeof useGlobalSearch>
   sections: ReturnType<typeof getPaletteSections>
   savedViewManageSection: PaletteContextActionSection | null
   /** Actions for the rows selected in the list on screen (AUT-886). */
@@ -336,9 +329,7 @@ function SearchPaletteBody({
           {commandEntryVisible ? <CommandEntryGroup onSelect={onOpenCommand} /> : null}
           <PaletteResultsOrRecent
             query={query}
-            groups={groups}
-            isLoading={isLoading}
-            error={error}
+            searchResults={searchResults}
             hasSections={sections.length > 0}
             activeSiteId={activeSiteId}
             sites={sites}
@@ -375,7 +366,7 @@ function SearchPalette({
   const authSession = useAuthSession().data
   const sessionMeta = getSessionSearchMeta(authSession)
   const sites = useMySites().data ?? []
-  const { groups, isLoading, error } = useGlobalSearch(search)
+  const searchResults = useGlobalSearch(open ? search : '', sessionMeta.searchScope)
   const recent = useRecentItems(sessionMeta.recentKey, open)
 
   React.useEffect(() => {
@@ -456,9 +447,7 @@ function SearchPalette({
           query={query}
           subPage={subPage}
           commandEntryVisible={commandEntryVisible}
-          groups={groups}
-          isLoading={isLoading}
-          error={error}
+          searchResults={searchResults}
           sections={sections}
           savedViewManageSection={savedViewManageSection}
           selectionSection={selectionSection}

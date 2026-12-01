@@ -1,47 +1,77 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { fetchSearch, searchKeys } from './search'
+import { fetchSearchGroups, searchKeys } from './search'
 import * as client from './client'
 
 vi.mock('./client', () => ({ fetchWithAuth: vi.fn() }))
 
-describe('fetchSearch', () => {
+describe('fetchSearchGroups', () => {
   beforeEach(() => {
     vi.mocked(client.fetchWithAuth).mockReset()
     vi.mocked(client.fetchWithAuth).mockResolvedValue(
-      new Response(JSON.stringify({ groups: [] }), { status: 200 }),
+      new Response(''),
     )
   })
 
-  it('sends one GET /api/search with the encoded query and the abort signal', async () => {
+  it('sends the query in the POST body and forwards the abort signal', async () => {
     const controller = new AbortController()
 
-    await expect(fetchSearch('RE-2026 0012', undefined, controller.signal)).resolves.toEqual({
-      groups: [],
-    })
+    await fetchSearchGroups('RE-2026 0012', undefined, controller.signal).next()
 
     const [url, init] = vi.mocked(client.fetchWithAuth).mock.calls[0]
-    expect(url).toBe('/api/search?q=RE-2026+0012')
-    expect(init?.signal).toBe(controller.signal)
+    expect([url, init]).toEqual(['/api/search/stream', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ q: 'RE-2026 0012' }),
+      signal: controller.signal,
+    }])
   })
 
   it('joins the types into one comma-separated parameter', async () => {
-    await fetchSearch('golf', ['vehicle', 'stock_vehicle'])
+    await fetchSearchGroups('golf', ['vehicle', 'stock_vehicle']).next()
 
-    expect(vi.mocked(client.fetchWithAuth).mock.calls[0][0]).toBe(
-      '/api/search?q=golf&types=vehicle%2Cstock_vehicle',
+    expect(vi.mocked(client.fetchWithAuth).mock.calls[0][1]?.body).toBe(
+      '{"q":"golf","types":"vehicle,stock_vehicle"}',
     )
   })
 
   it('throws when the request fails', async () => {
     vi.mocked(client.fetchWithAuth).mockResolvedValue(new Response('{}', { status: 500 }))
 
-    await expect(fetchSearch('golf')).rejects.toThrow()
+    await expect(fetchSearchGroups('golf').next()).rejects.toMatchObject({ status: 500 })
+  })
+
+  it('decodes an NDJSON group when UTF-8 bytes are split across chunks', async () => {
+    const group = {
+      type: 'customer',
+      results: [{ type: 'customer', id: 'c1', title: 'Müller', href: '/customers/c1', score: 1, subtitle: null }],
+    }
+    const bytes = new TextEncoder().encode(`${JSON.stringify(group)}\n`)
+    const splitAt = bytes.indexOf(0xc3) + 1
+    vi.mocked(client.fetchWithAuth).mockResolvedValue(new Response(new ReadableStream({
+      start(controller) {
+        controller.enqueue(bytes.slice(0, splitAt))
+        controller.enqueue(bytes.slice(splitAt))
+        controller.close()
+      },
+    })))
+    const groups = fetchSearchGroups('Mueller')
+
+    await expect(groups.next()).resolves.toEqual({ done: false, value: group })
+    await groups.return(undefined)
+  })
+
+  it('surfaces a response that ended halfway through a group', async () => {
+    vi.mocked(client.fetchWithAuth).mockResolvedValue(new Response('{"type":"vehicle"'))
+
+    await expect(fetchSearchGroups('golf').next()).rejects.toThrow('Incomplete search response')
   })
 })
 
 describe('searchKeys', () => {
-  it('includes the query and the types so each combination caches on its own', () => {
-    expect(searchKeys.results('golf', ['vehicle'])).not.toEqual(searchKeys.results('golf', undefined))
-    expect(searchKeys.results('golf', undefined)).not.toEqual(searchKeys.results('polo', undefined))
+  it('includes the scope, query and types so each combination caches on its own', () => {
+    const key = searchKeys.results('site-a', 'golf', undefined)
+    expect(key).not.toEqual(searchKeys.results('site-a', 'golf', ['vehicle']))
+    expect(key).not.toEqual(searchKeys.results('site-a', 'polo', undefined))
+    expect(key).not.toEqual(searchKeys.results('site-b', 'golf', undefined))
   })
 })

@@ -125,6 +125,29 @@ describe('SearchService', () => {
   });
 
   describe('partial failure', () => {
+    it('marks a stalled provider unavailable while keeping completed results', async () => {
+      jest.useFakeTimers();
+      try {
+        const { service } = buildService(
+          [
+            fakeProvider('customer', ['ADMIN'], () => new Promise(() => {})),
+            fakeProvider('part', ['ADMIN'], async () => [hit('part', 'p1', 1)]),
+          ],
+          'ADMIN',
+        );
+        const completed = jest.fn();
+        void service.search({ q: 'sample' }).then(completed);
+        await jest.advanceTimersByTimeAsync(3000);
+
+        expect(completed).toHaveBeenCalledWith({ groups: [
+          { type: 'customer', results: [], error: 'unavailable' },
+          { type: 'part', results: [hit('part', 'p1', 1)] },
+        ] });
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
     it('marks only the failing group unavailable and returns the others', async () => {
       const providers = [
         fakeProvider('customer', ['ADMIN'], () =>
@@ -159,6 +182,28 @@ describe('SearchService', () => {
       expect(line).toBe('search provider failed type=vehicle error=TypeError');
       expect(line).not.toMatch(/Max|Mustermann/);
     });
+  });
+
+  it('records each provider duration without logging the search text', async () => {
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    try {
+      const { service } = buildService(
+        [fakeProvider('vehicle', ['ADMIN']), fakeProvider('customer', ['ADMIN'])],
+        'ADMIN',
+      );
+      await service.search({ q: 'private-test-search' });
+
+      const entries = log.mock.calls.map(([entry]) => String(entry));
+      expect(entries).toEqual(
+        expect.arrayContaining([
+          expect.stringMatching(/type=vehicle\b.*durationMs=\d+/),
+          expect.stringMatching(/type=customer\b.*durationMs=\d+/),
+        ]),
+      );
+      expect(entries.join('\n')).not.toContain('private-test-search');
+    } finally {
+      log.mockRestore();
+    }
   });
 
   describe('site rule', () => {

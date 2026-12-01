@@ -57,7 +57,7 @@ describe('GlobalSearch locale', () => {
   beforeEach(async () => {
     await changeUiLanguage('de')
     vi.clearAllMocks()
-    vi.mocked(searchHook.useGlobalSearch).mockReturnValue({ groups: [], isLoading: false, error: null })
+    vi.mocked(searchHook.useGlobalSearch).mockReturnValue({ groups: [], isLoading: false, isSearching: false, error: null })
     vi.mocked(authSession.useAuthSession).mockReturnValue({
       data: { userId: 'u', activeTenant: { id: 't' }, activeRole: 'ADMIN', activeSiteId: null },
     } as unknown as ReturnType<typeof authSession.useAuthSession>)
