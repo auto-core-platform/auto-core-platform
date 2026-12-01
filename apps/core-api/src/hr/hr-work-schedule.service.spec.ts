@@ -21,6 +21,17 @@ function createPayload(effectiveFrom = '2026-09-01') {
   return { effectiveFrom, siteId: 'site-1', days: scheduleDays };
 }
 
+// Midday UTC: 14:00 in Europe/Vienna, far from any midnight boundary.
+const FROZEN_NOW = new Date('2026-06-15T12:00:00.000Z');
+const PAST_DAYS = -120;
+const FUTURE_DAYS = 120;
+
+function shiftedDateOnly(days: number): string {
+  const date = new Date(FROZEN_NOW.getTime());
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+
 function createSchedule(id = 'schedule-1', effectiveFrom = '2026-01-01') {
   return {
     id,
@@ -116,22 +127,45 @@ describe('HrWorkScheduleService', () => {
     });
 
     it('returns schedule history and resolves current by tenant-local date', async () => {
-      // Derived from the live clock: a fixed "future" day would silently become
-      // past and flip `current` (AUT-995 date-ratchet class of failure).
-      const futureFrom = new Date(Date.now() + 48 * 60 * 60 * 1000)
-        .toISOString()
-        .slice(0, 10);
-      const history = [
-        createSchedule('schedule-1', '2026-01-01'),
-        createSchedule('schedule-2', futureFrom),
-      ];
-      prisma.employee.findFirst.mockResolvedValue({ id: 'employee-1' });
-      prisma.employeeWorkSchedule.findMany.mockResolvedValue(history);
+      jest.useFakeTimers().setSystemTime(FROZEN_NOW);
+      try {
+        const history = [
+          createSchedule('schedule-1', shiftedDateOnly(PAST_DAYS)),
+          createSchedule('schedule-2', shiftedDateOnly(FUTURE_DAYS)),
+        ];
+        prisma.employee.findFirst.mockResolvedValue({ id: 'employee-1' });
+        prisma.employeeWorkSchedule.findMany.mockResolvedValue(history);
 
-      const result = await service.findForEmployee('employee-1');
+        const result = await service.findForEmployee('employee-1');
 
-      expect(result.history).toHaveLength(2);
-      expect(result.current?.id).toBe('schedule-1');
+        expect(result.history).toHaveLength(2);
+        expect(result.current?.id).toBe('schedule-1');
+      } finally {
+        jest.useRealTimers();
+      }
+    });
+
+    it('switches to the later schedule once the frozen clock passes its effective date', async () => {
+      jest.useFakeTimers().setSystemTime(FROZEN_NOW);
+      try {
+        const history = [
+          createSchedule('schedule-1', shiftedDateOnly(PAST_DAYS)),
+          createSchedule('schedule-2', shiftedDateOnly(FUTURE_DAYS)),
+        ];
+        prisma.employee.findFirst.mockResolvedValue({ id: 'employee-1' });
+        prisma.employeeWorkSchedule.findMany.mockResolvedValue(history);
+
+        const effectiveFrom = new Date(
+          `${shiftedDateOnly(FUTURE_DAYS)}T00:00:00.000Z`,
+        );
+        jest.setSystemTime(new Date(effectiveFrom.getTime() + 36_000_000));
+
+        const result = await service.findForEmployee('employee-1');
+
+        expect(result.current?.id).toBe('schedule-2');
+      } finally {
+        jest.useRealTimers();
+      }
     });
 
     it('rejects duplicate effective dates with ConflictException', async () => {
