@@ -401,7 +401,8 @@
       "loading": "Loading tyre sets…",
       "empty": "No stored tyre sets.",
       "addSet": "Add set",
-      "edit": "Edit"
+      "edit": "Edit",
+      "swapDate": "Swap {{date}}"
     }
   }
 }

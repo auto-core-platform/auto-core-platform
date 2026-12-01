@@ -4,6 +4,7 @@ import { createMockListResponse } from './utils/mock-factories'
 import { deErrorCode } from './helpers/de-errors'
 import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
+import { expectNoPageScroll } from './utils/phone-layout'
 
 const mockTyreSet = {
   id: 'tyre-set-1',
@@ -133,5 +134,75 @@ test.describe('Reifenlager', () => {
     await page.getByRole('option', { name: 'RACK-A' }).click()
     await page.getByRole('button', { name: DE_COMMON_ACTIONS.confirm }).click()
     await expect(page.getByText(deErrorCode('HTTP_409'))).toBeVisible()
+  })
+
+  // AUT-1119 scenario 4: on a phone the tyre chips are one-tap targets that wrap instead of widening the page.
+  test('WHEN the vehicle page shows tyre chips at 375px THEN each chip is at least 44px high, wraps and does not overflow', async ({ page }, testInfo) => {
+    const phoneTyreSets = [
+      { ...mockTyreSet, id: 'tyre-set-1', locationCode: 'QA1130R-R01', binLabel: 'QA1130R-R01-A3', plannedSwapOn: '2026-12-01' },
+      { ...mockTyreSet, id: 'tyre-set-2', label: 'Sommer 17"', season: 'SUMMER', status: 'ON_VEHICLE', plannedSwapOn: null },
+    ]
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'veh-1',
+          vin: 'WAUZZZ8V1GA000001',
+          make: 'Audi',
+          model: 'A3',
+          year: 2018,
+          license_plate: 'W-12345X',
+          status: 'ACTIVE',
+          customer: { id: 'cust-1', type: 'PRIVATE', first_name: 'Max', last_name: 'Muster' },
+          pickerl_due: { due_date: '2027-03-31', due_month: '2027-03', status: 'OK', warnings: [] },
+          sales: [],
+          sales_orders: [],
+          workshop_orders: [],
+          invoices: [],
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/parties'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], suggested_bill_to: null }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/inspection-records'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/pickerl-open-order'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(null) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inspection-source-connections'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-1'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: phoneTyreSets }) }),
+    )
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/vehicles/veh-1')
+
+    const storedChip = page.getByRole('link', { name: /Winter 18"/ })
+    const onVehicleChip = page.getByRole('link', { name: /Sommer 17"/ })
+    await expect(storedChip).toBeVisible()
+    await expect(onVehicleChip).toBeVisible()
+    await expect(storedChip).toContainText('QA1130R-R01 · QA1130R-R01-A3')
+    await expect(storedChip).toContainText('01.12.2026')
+
+    for (const chip of [storedChip, onVehicleChip]) {
+      const box = await chip.boundingBox()
+      expect(box!.height, 'chip touch target at 375px').toBeGreaterThanOrEqual(43.5)
+      expect(box!.width, 'chip stays inside the screen').toBeLessThanOrEqual(375)
+    }
+    // The chips wrap: they do not sit side by side beyond the screen.
+    const storedBox = (await storedChip.boundingBox())!
+    const onVehicleBox = (await onVehicleChip.boundingBox())!
+    const sameRow = Math.abs(storedBox.y - onVehicleBox.y) < 8
+    expect(sameRow ? storedBox.width + onVehicleBox.width <= 375 : true, 'chips wrap or fit at 375px').toBe(true)
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1119-vehicle-tyre-chips-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
   })
 })

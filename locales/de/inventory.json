@@ -401,7 +401,8 @@
       "loading": "Reifensätze werden geladen…",
       "empty": "Keine eingelagerten Reifensätze.",
       "addSet": "Satz hinzufügen",
-      "edit": "Bearbeiten"
+      "edit": "Bearbeiten",
+      "swapDate": "Wechsel {{date}}"
     }
   }
 }
