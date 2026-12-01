@@ -147,6 +147,9 @@ jobs:
       - name: Verify frontend generated API types are up to date
         run: npm run api:types:check --workspace=core-web
 
+      - name: Verify frontend API calls exist in OpenAPI spec
+        run: npm run api:routes:check --workspace=core-web
+
       - name: Verify backend/frontend contract alignment
         run: |
           node - <<'NODE'
