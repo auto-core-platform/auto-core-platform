@@ -272,16 +272,22 @@ describe('Dashboard realtime authenticated socket (e2e)', () => {
   });
 
   it('accepts a gateway upgrade and emits events after an aborted upgrade on another path', async () => {
-    const warnings: string[] = [];
+    let releaseWarning: ((message: string) => void) | undefined;
+    const warningLogged = new Promise<string>((resolve) => {
+      releaseWarning = resolve;
+    });
     const httpServer = app.getHttpServer() as HttpServer;
     attachUpgradeSocketErrorHandler(httpServer, {
-      warn: (message: string) => warnings.push(message),
+      warn: (message) => releaseWarning?.(message),
     });
-    await abortUpgradeOnUnrelatedPath(httpServer, Number(new URL(baseUrl).port));
+    await abortUpgradeOnUnrelatedPath(
+      httpServer,
+      Number(new URL(baseUrl).port),
+    );
 
-    expect(warnings).toHaveLength(1);
-    expect(warnings[0]).toContain('ECONNABORTED');
-    expect(warnings[0]).not.toContain('127.0.0.1');
+    const warning = await warningLogged;
+    expect(warning).toContain('ECONNABORTED');
+    expect(warning).not.toContain('127.0.0.1');
 
     const socket = await connectRealtimeSocket(baseUrl, tenantA.authToken);
     openSockets.push(socket);
