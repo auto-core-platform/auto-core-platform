@@ -1,5 +1,5 @@
-import { renderHook } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, renderHook } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { CreateInvoicePayload, useUpdateInvoice } from '@/api/sales'
 import type { Customer, Invoice } from '@/api/types'
 import { DOCUMENT_AUTOSAVE_DEBOUNCE_MS } from '@/hooks/useDebouncedAutoSave'
@@ -112,5 +112,61 @@ describe('useInvoiceDraftAutosave', () => {
     const { result } = renderAutosave()
 
     expect(result.current.saveStatus).toBe('idle')
+  })
+
+  describe('re-arming', () => {
+    beforeEach(() => {
+      vi.useFakeTimers()
+    })
+
+    afterEach(() => {
+      vi.useRealTimers()
+    })
+
+    it('does not arm another save when the page re-renders without an edit', async () => {
+      const mutateAsync = vi.fn(() => new Promise<unknown>(() => {}))
+      const editor = editorWith({
+        customer,
+        items: [
+          {
+            tempId: 'line-1',
+            id: 'line-1',
+            description: 'Brake pads premium',
+            quantity: 1,
+            unit_price: 1,
+            tax_rate: 20,
+          },
+        ],
+      })
+      const buildPayload = () => ({
+        customerId: 'cust-1',
+        items: [
+          {
+            catalogItemId: undefined,
+            description: 'Brake pads premium',
+            quantity: 1,
+            unitPrice: 1,
+            taxRate: 20,
+          },
+        ],
+        notes: undefined,
+      })
+
+      const { rerender } = renderAutosave({ editor, mutateAsync, buildPayload })
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS)
+      })
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+
+      rerender()
+      rerender()
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(DOCUMENT_AUTOSAVE_DEBOUNCE_MS + 100)
+      })
+
+      expect(mutateAsync).toHaveBeenCalledTimes(1)
+    })
   })
 })
