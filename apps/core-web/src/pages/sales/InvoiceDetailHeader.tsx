@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
+import { isInvoicePartiallyPaid } from './invoice-balance-display'
 
 type CoverageStatus = InvoiceCreditContextResponseDto['coverageStatus']
 
@@ -37,14 +38,18 @@ type InvoiceDetailActionsProps = Omit<InvoiceDetailHeaderProps, 'creditContext'>
 function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; coverageStatus?: CoverageStatus }) {
   const { t } = useTranslation('sales')
   const coverageLabelKey = coverageStatus ? COVERAGE_LABEL_KEYS[coverageStatus] : undefined
+  const partiallyPaid = isInvoicePartiallyPaid(invoice)
 
   return (
-    <div className="flex items-center gap-3 max-sm:flex-wrap max-sm:gap-y-2">
+    <div className="flex flex-wrap items-center gap-3 max-sm:gap-y-2">
       <h1 className="whitespace-nowrap text-2xl font-semibold tracking-tight">
         {invoice.invoice_number ??
           t('shared.invoiceFallback', { id: invoice.id.slice(0, 8) })}
       </h1>
       <StatusBadge status={invoice.status} />
+      {partiallyPaid ? (
+        <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} />
+      ) : null}
       {coverageLabelKey ? (
         <StatusBadge status="PARTIAL" label={t(coverageLabelKey)} />
       ) : null}

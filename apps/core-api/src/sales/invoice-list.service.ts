@@ -5,6 +5,7 @@ import {
   fetchKeysetListPage,
 } from '../common/list-cursor/index.js';
 import { omitInvoiceSnapshot } from '../invoices/invoice-response.mapper.js';
+import { invoiceBalanceSelect } from '../finance/receivables/invoice-balance.js';
 import {
   INVOICE_CURSOR_ENDPOINT,
   buildInvoiceListWhere,
@@ -43,13 +44,20 @@ export class InvoiceListService {
             baseWhere: buildInvoiceListWhere(tenantId, query),
           },
           {
-            findMany: (where, orderBy, take) =>
-              tx.invoice.findMany({
+            findMany: (where, orderBy, take) => {
+              const { credit_notes, payments } = invoiceBalanceSelect(tenantId);
+              return tx.invoice.findMany({
                 where,
-                include: { customer: true, items: true },
+                include: {
+                  customer: true,
+                  items: true,
+                  credit_notes,
+                  payments,
+                },
                 orderBy,
                 take,
-              }),
+              });
+            },
             mapRow: omitInvoiceSnapshot,
             readSortValue: (invoice, prismaField) =>
               invoice[prismaField as keyof typeof invoice],

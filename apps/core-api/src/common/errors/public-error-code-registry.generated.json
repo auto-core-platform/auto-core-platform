@@ -344,7 +344,7 @@
       "params": []
     },
     "COMMUNICATION_CONTROLLER_REQUIRED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CONTEXT_MISMATCH": {

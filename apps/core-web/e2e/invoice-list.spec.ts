@@ -741,9 +741,14 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
 
     const firstTotal = page.getByText(/€\s*120,00|120,00\s*€/).first();
     await expect(firstTotal).toBeVisible();
-    const totalBox = (await firstTotal.boundingBox())!;
-    expect(totalBox.x).toBeGreaterThanOrEqual(0);
-    expect(totalBox.x + totalBox.width).toBeLessThanOrEqual(640);
+    // The mobile cards are virtualized and re-measured, so a single boundingBox() read can land on a
+    // node the list has just recycled; retry until the settled row is inside the 640px screen.
+    await expect(async () => {
+      const totalBox = await firstTotal.boundingBox();
+      expect(totalBox).not.toBeNull();
+      expect(totalBox!.x).toBeGreaterThanOrEqual(0);
+      expect(totalBox!.x + totalBox!.width).toBeLessThanOrEqual(640);
+    }).toPass();
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
 
     await testInfo.attach('invoice-list-zoom-200-de-640', {
@@ -818,6 +823,131 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await expect(page.getByText(DE_COMMON.dataTable.noResults)).toBeVisible();
     await testInfo.attach('invoice-list-empty-200-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  // AUT-1099: WHEN an issued invoice has been paid 50 of 120 THEN the list shows paid € 50,00, outstanding € 70,00, and Teilweise bezahlt (desktop and 375px).
+  test('AUT-1099: WHEN an issued invoice is paid 50 of 120 THEN the list shows paid, outstanding, and Teilweise bezahlt at desktop and 375px', async ({
+    page,
+  }, testInfo) => {
+    const balanceRows = [
+      {
+        ...invoiceRows[0],
+        id: 'inv-partial',
+        invoice_number: 'RE-2026-0003',
+        status: 'ISSUED',
+        total_gross: '120.00',
+        paid_amount: '50.00',
+        outstanding_amount: '70.00',
+      },
+      {
+        ...invoiceRows[1],
+        id: 'inv-unpaid',
+        invoice_number: 'RE-2026-0004',
+        status: 'ISSUED',
+        total_gross: '120.00',
+        paid_amount: '0.00',
+        outstanding_amount: '120.00',
+      },
+      {
+        ...invoiceRows[1],
+        id: 'inv-paid',
+        invoice_number: 'RE-2026-0005',
+        status: 'PAID',
+        total_gross: '120.00',
+        paid_amount: '120.00',
+        outstanding_amount: '0.00',
+      },
+      {
+        ...invoiceRows[2],
+        id: 'inv-draft',
+        invoice_number: null,
+        draft_number: 'RE-D-1042',
+        status: 'DRAFT',
+        total_gross: '120.00',
+      },
+    ];
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockCursorList(page, { path: '/api/sales/invoices', rows: balanceRows, unpaged: 'array' });
+    await openList(page, '');
+
+    const partialDesktopRow = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-2026-0003' });
+    await expect(partialDesktopRow).toBeVisible();
+    await expect(partialDesktopRow).toContainText('Ausgestellt');
+    await expect(partialDesktopRow).toContainText(DE_SALES.invoices.paymentState.partiallyPaid);
+    await expect(partialDesktopRow).toContainText(/€\s*50,00/);
+    await expect(partialDesktopRow).toContainText(/€\s*70,00/);
+
+    const totalHeader = page.locator('thead th').filter({ hasText: DE_SALES.invoices.list.columns.total });
+    await expect(totalHeader).toBeVisible();
+    const totalHeaderBox = await totalHeader.boundingBox();
+    const scrollRegionBox = await scrollRegion(page).boundingBox();
+    expect(totalHeaderBox).not.toBeNull();
+    expect(scrollRegionBox).not.toBeNull();
+    expect(totalHeaderBox!.x).toBeGreaterThanOrEqual(0);
+    expect(totalHeaderBox!.x + totalHeaderBox!.width).toBeLessThanOrEqual(1280);
+    expect(totalHeaderBox!.x + totalHeaderBox!.width).toBeLessThanOrEqual(scrollRegionBox!.x + scrollRegionBox!.width + 1);
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('aut-1099-invoice-list-partial-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const partialMobileRow = page.locator('li[data-table-row="true"]').filter({ hasText: 'RE-2026-0003' });
+    await expect(partialMobileRow).toBeVisible();
+    await expect(partialMobileRow).toContainText(DE_SALES.invoices.paymentState.partiallyPaid);
+    await expect(partialMobileRow).toContainText(/€\s*50,00/);
+    await expect(partialMobileRow).toContainText(/€\s*70,00/);
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('aut-1099-invoice-list-partial-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  // AUT-1099: WHEN an issued invoice is unpaid THEN paid is € 0,00, outstanding is the remaining gross, and status stays Ausgestellt (no Teilweise bezahlt).
+  test('AUT-1099: WHEN an issued invoice is unpaid THEN the list shows € 0,00 paid and € 120,00 outstanding without Teilweise bezahlt at desktop and 375px', async ({
+    page,
+  }, testInfo) => {
+    const unpaidRows = [
+      {
+        ...invoiceRows[1],
+        id: 'inv-unpaid',
+        invoice_number: 'RE-2026-0004',
+        status: 'ISSUED',
+        total_gross: '120.00',
+        paid_amount: '0.00',
+        outstanding_amount: '120.00',
+      },
+    ];
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await mockCursorList(page, { path: '/api/sales/invoices', rows: unpaidRows, unpaged: 'array' });
+    await openList(page, '');
+
+    const unpaidDesktopRow = page.locator('tbody tr[data-table-row="true"]').filter({ hasText: 'RE-2026-0004' });
+    await expect(unpaidDesktopRow).toBeVisible();
+    await expect(unpaidDesktopRow).toContainText('Ausgestellt');
+    await expect(unpaidDesktopRow).not.toContainText(DE_SALES.invoices.paymentState.partiallyPaid);
+    await expect(unpaidDesktopRow).toContainText(/€\s*0,00/);
+    await expect(unpaidDesktopRow).toContainText(/€\s*120,00/);
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('aut-1099-invoice-list-unpaid-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const unpaidMobileRow = page.locator('li[data-table-row="true"]').filter({ hasText: 'RE-2026-0004' });
+    await expect(unpaidMobileRow).toBeVisible();
+    await expect(unpaidMobileRow).toContainText('Ausgestellt');
+    await expect(unpaidMobileRow).not.toContainText(DE_SALES.invoices.paymentState.partiallyPaid);
+    await expect(unpaidMobileRow).toContainText(/€\s*0,00/);
+    await expect(unpaidMobileRow).toContainText(/€\s*120,00/);
+    expect(await pageOverflow(page)).toBe(0);
+    await testInfo.attach('aut-1099-invoice-list-unpaid-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

@@ -241,7 +241,11 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
       </TabsContent>
 
       <TabsContent value='consent' className='mt-4'>
-        <CustomerConsentPanel customerId={customer.id} contactEmail={customer.email} />
+        <CustomerConsentPanel
+          customerId={customer.id}
+          contactEmail={customer.email}
+          existingControllerLegalEntityIds={customer.communication_controller_legal_entity_ids}
+        />
       </TabsContent>
     </Tabs>
   )

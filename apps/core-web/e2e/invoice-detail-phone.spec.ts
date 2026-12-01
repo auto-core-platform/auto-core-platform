@@ -394,6 +394,68 @@ async function scrollSubjectsIntoView(page: Page, subjects: Locator[]) {
   }
 }
 
+test.describe('Invoice detail paid and outstanding amounts (AUT-1099)', () => {
+  test('WHEN an issued invoice has been paid 50 of 120 THEN detail shows Teilweise bezahlt, € 50,00 paid, and € 70,00 outstanding at desktop and 375px', async ({
+    page,
+  }, testInfo) => {
+    const partialInvoice = {
+      ...issuedInvoice,
+      invoice_number: 'RE-2026-0003',
+      paid_amount: '50.00',
+      outstanding_amount: '70.00',
+    }
+    await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, partialInvoice)
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+      invoiceId: INVOICE_ID,
+      invoiceStatus: 'ISSUED',
+      rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+      payment: null,
+      outstanding: '70.00',
+    })
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+      originalInvoiceId: INVOICE_ID,
+      coverageStatus: 'NONE',
+      creditedGross: '0.00',
+      remainingGross: '120.00',
+      creditNotes: [],
+    })
+
+    const badge = page.getByText(deSales.invoices.paymentState.partiallyPaid)
+    // The settlement card shows its own "Offen: € 70,00", so the amount is asserted on the totals row itself.
+    const paidRow = page.getByText(deSales.invoices.detail.totals.paid, { exact: true }).locator('..')
+    const outstandingRow = page.getByText(deSales.invoices.detail.totals.outstanding, { exact: true }).locator('..')
+    const subjects = [badge, paidRow, outstandingRow]
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto(`/sales/invoices/${INVOICE_ID}`)
+    await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0003' })).toBeVisible()
+    await expect(badge).toBeVisible()
+    await expect(paidRow).toContainText(/€\s*50,00/)
+    await expect(outstandingRow).toContainText(/€\s*70,00/)
+    await expectNoPageScroll(page)
+    await scrollSubjectsIntoView(page, subjects)
+    await testInfo.attach('aut-1099-invoice-detail-partial-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(badge).toBeVisible()
+    await expect(paidRow).toContainText(/€\s*50,00/)
+    await expect(outstandingRow).toContainText(/€\s*70,00/)
+    await expectNoPageScroll(page)
+    // On a phone the badge and the totals sit more than one screen apart, so the shot grows the viewport to
+    // the whole page instead of cropping either of them out.
+    const phonePageHeight = await page.evaluate(() => document.documentElement.scrollHeight)
+    await page.setViewportSize({ width: 375, height: Math.ceil(phonePageHeight) })
+    await scrollSubjectsIntoView(page, subjects)
+    await testInfo.attach('aut-1099-invoice-detail-partial-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 test.describe('Invoice detail per-rate VAT breakdown and payment terms (AUT-1094)', () => {
   const multiRateInvoice = {
     ...issuedInvoice,
@@ -592,4 +654,3 @@ test.describe('Invoice detail per-rate VAT breakdown and payment terms (AUT-1094
     })
   }
 })
-

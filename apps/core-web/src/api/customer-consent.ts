@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { fetchWithAuth } from './client'
+import { fetchJsonWithAuth } from './api-error'
+import { customerKeys } from './customers'
 
 export type CommunicationPreferenceRow = {
   channel: string
@@ -30,44 +31,61 @@ export type CommunicationEventSummary = {
   revoked_at: string | null
 }
 
-const consentKeys = {
+export const consentKeys = {
   all: ['customer-consent'] as const,
-  preferences: (customerId: string) => ['customer-consent', 'preferences', customerId] as const,
-  history: (customerId: string) => ['customer-consent', 'history', customerId] as const,
+  preferencesCustomer: (customerId: string) =>
+    ['customer-consent', 'preferences', customerId] as const,
+  preferences: (customerId: string, controllerLegalEntityId?: string | null) =>
+    ['customer-consent', 'preferences', customerId, controllerLegalEntityId ?? null] as const,
+  historyCustomer: (customerId: string) =>
+    ['customer-consent', 'history', customerId] as const,
+  history: (customerId: string, controllerLegalEntityId?: string | null) =>
+    ['customer-consent', 'history', customerId, controllerLegalEntityId ?? null] as const,
 }
 
-async function readJson<T>(response: Response): Promise<T> {
-  if (!response.ok) {
-    const body = await response.text()
-    throw new Error(body || response.statusText)
+function buildConsentUrl(
+  customerId: string,
+  endpoint: 'communication-preferences' | 'communication-history',
+  controllerLegalEntityId?: string | null,
+) {
+  const base = `/api/customers/${customerId}/${endpoint}`
+  if (!controllerLegalEntityId) {
+    return base
   }
-  return response.json() as Promise<T>
+  return `${base}?controller_legal_entity_id=${encodeURIComponent(controllerLegalEntityId)}`
 }
 
-export function useCustomerCommunicationPreferences(customerId: string) {
+export function useCustomerCommunicationPreferences(
+  customerId: string,
+  controllerLegalEntityId?: string | null,
+  enabled = true,
+) {
   return useQuery({
-    queryKey: consentKeys.preferences(customerId),
-    queryFn: async () => {
-      const response = await fetchWithAuth(
-        `/api/customers/${customerId}/communication-preferences`,
-      )
-      return readJson<CommunicationPreferencesResponse>(response)
-    },
-    enabled: Boolean(customerId),
+    queryKey: consentKeys.preferences(customerId, controllerLegalEntityId),
+    queryFn: () =>
+      fetchJsonWithAuth<CommunicationPreferencesResponse>(
+        buildConsentUrl(customerId, 'communication-preferences', controllerLegalEntityId),
+        'Failed to load communication preferences',
+      ),
+    enabled: Boolean(customerId) && enabled,
   })
 }
 
-export function useCustomerCommunicationHistory(customerId: string) {
+export function useCustomerCommunicationHistory(
+  customerId: string,
+  controllerLegalEntityId?: string | null,
+  enabled = true,
+) {
   return useQuery({
-    queryKey: consentKeys.history(customerId),
+    queryKey: consentKeys.history(customerId, controllerLegalEntityId),
     queryFn: async () => {
-      const response = await fetchWithAuth(
-        `/api/customers/${customerId}/communication-history`,
+      const payload = await fetchJsonWithAuth<{ data: CommunicationEventSummary[] }>(
+        buildConsentUrl(customerId, 'communication-history', controllerLegalEntityId),
+        'Failed to load communication history',
       )
-      const payload = await readJson<{ data: CommunicationEventSummary[] }>(response)
       return payload.data
     },
-    enabled: Boolean(customerId),
+    enabled: Boolean(customerId) && enabled,
   })
 }
 
@@ -75,20 +93,20 @@ export function useRecordCommunicationEvent(customerId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...consentKeys.all, 'record-event'],
-    mutationFn: async (body: Record<string, unknown>) => {
-      const response = await fetchWithAuth(
+    mutationFn: (body: Record<string, unknown>) =>
+      fetchJsonWithAuth<unknown>(
         `/api/customers/${customerId}/communication-events`,
+        'Failed to record communication event',
         {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
         },
-      )
-      return readJson(response)
-    },
+      ),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: consentKeys.preferences(customerId) })
-      queryClient.invalidateQueries({ queryKey: consentKeys.history(customerId) })
+      void queryClient.invalidateQueries({ queryKey: consentKeys.preferencesCustomer(customerId) })
+      void queryClient.invalidateQueries({ queryKey: consentKeys.historyCustomer(customerId) })
+      void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
     },
   })
 }

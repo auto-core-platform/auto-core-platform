@@ -481,6 +481,8 @@
     "unknownRemitter": "Unbekannter Auftraggeber",
     "ibanMask": "IBAN •••• {{last4}}",
     "referenceLabel": "Verwendungszweck",
+    "bankRefLabel": "Bankreferenz",
+    "bankRefChip": "Bankref. {{value}}",
     "bookingDateLabel": "Buchungstag",
     "suggestionsHeading": "Vorschläge",
     "noSuggestions": "Kein passender Rechnungsvorschlag gefunden.",
@@ -489,10 +491,10 @@
     "topSuggestionBadge": "Bester Treffer",
     "alternativeBadge": "Alternative {{index}}",
     "reasons": {
-      "AMOUNT_EXACT": "Betrag exakt: {{value}}",
-      "INVOICE_NO_IN_REFERENCE": "Rechnungsnr.: {{value}}",
-      "IBAN_SEEN_BEFORE": "Bekannte IBAN: •••• {{value}}",
-      "NAME_SIMILAR": "Name ähnlich: {{value}}"
+      "AMOUNT_EXACT": "Betrag {{value}}",
+      "INVOICE_NO_IN_REFERENCE": "Rechnung {{value}}",
+      "IBAN_SEEN_BEFORE": "IBAN •••• {{value}}",
+      "NAME_SIMILAR": "Name {{value}}"
     },
     "actions": {
       "confirm": "Bestätigen",

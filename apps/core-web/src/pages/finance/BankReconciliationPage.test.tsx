@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -178,10 +178,13 @@ describe('BankReconciliationPage (AUT-1004)', () => {
     renderPage()
 
     expect(await screen.findByText('RE-2026-0042')).toBeInTheDocument()
-    expect(screen.getAllByText(/Betrag exakt:\s*€\s*1\.250,50/).length).toBeGreaterThan(0)
-    expect(screen.getByText('Rechnungsnr.: RE-2026-0042')).toBeInTheDocument()
-    expect(screen.getByText('Bekannte IBAN: •••• 4321')).toBeInTheDocument()
-    expect(screen.getAllByText('Name ähnlich: Max Mustermann').length).toBeGreaterThan(0)
+    const topCard = screen.getByRole('button', {
+      name: new RegExp(deFinance.bankReconciliation.topSuggestionBadge),
+    })
+    expect(within(topCard).getByText(/^Betrag\s*€\s*1\.250,50$/)).toBeInTheDocument()
+    expect(within(topCard).getByText(/^Rechnung\s+RE-2026-0042$/)).toBeInTheDocument()
+    expect(within(topCard).getByText(/^IBAN\s*•+\s*4321$/)).toBeInTheDocument()
+    expect(within(topCard).getByText(/^Name\s+Max Mustermann$/)).toBeInTheDocument()
     expect(screen.getByText('RE-2026-0041')).toBeInTheDocument()
     expect(screen.getByText('RE-2026-0040')).toBeInTheDocument()
   })
@@ -297,7 +300,7 @@ describe('BankReconciliationPage (AUT-1004)', () => {
   it('Anti-criterion: tenant switch session reset clears the transaction list and undo entry', async () => {
     const { queryClient } = renderPage()
 
-    await screen.findByText('Rechnungsnr.: RE-2026-0042')
+    await screen.findByRole('button', { name: new RegExp(deFinance.bankReconciliation.topSuggestionBadge) })
     fireEvent.keyDown(document, { key: 'Enter' })
 
     await waitFor(() => {
@@ -321,6 +324,104 @@ describe('BankReconciliationPage (AUT-1004)', () => {
       expect(screen.queryByText('Max Mustermann')).not.toBeInTheDocument()
       expect(screen.getByText(deFinance.bankReconciliation.emptyTitle)).toBeInTheDocument()
     })
+  })
+})
+
+describe('BankReconciliationPage bank reference and compact reasons (AUT-1100)', () => {
+  const TX_WITH_BOTH = {
+    ...TX_1,
+    id: 'tx-both',
+    reference_text: 'RE-2026-0042 zahlbar bis 20.11.',
+    bank_ref: 'MREF-90042',
+  }
+  const TX_WITHOUT_REFERENCE = {
+    ...TX_2,
+    id: 'tx-without-reference',
+    reference_text: null,
+    bank_ref: 'MREF-90043',
+  }
+  const TX_WITH_EMPTY_REFERENCE = {
+    ...TX_2,
+    id: 'tx-empty-reference',
+    reference_text: '',
+    bank_ref: 'MREF-90044',
+  }
+
+  beforeEach(() => {
+    mockActiveRole = 'OWNER'
+    clearUndoEligibleEntry()
+    mockFetchWithAuth.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+    clearUndoEligibleEntry()
+  })
+
+  function mockBankRows(rows: readonly Record<string, unknown>[]) {
+    mockFetchWithAuth.mockImplementation(async (url: string) => {
+      const href = String(url)
+      if (href.includes('/suggestions')) {
+        return jsonResponse(href.includes('/tx-both/') ? SUGGESTIONS_TX_1 : { data: [] })
+      }
+      if (href.startsWith('/api/bank-reconciliation/transactions')) {
+        return jsonResponse({ data: rows, meta: { nextCursor: null, hasNextPage: false } })
+      }
+      return jsonResponse({ data: [] })
+    })
+  }
+
+  it('Scenario 1: list row shows reference_text and the stable bank_ref, not one instead of the other', async () => {
+    mockBankRows([TX_WITH_BOTH])
+    renderPage()
+
+    const row = await screen.findByRole('option', { name: /Max Mustermann/i })
+    expect(within(row).getByText(TX_WITH_BOTH.reference_text)).toBeInTheDocument()
+    expect(within(row).getByText(/MREF-90042/)).toBeInTheDocument()
+  })
+
+  it('Scenario 1: selected transaction panel shows bank_ref as its own labelled field next to reference_text', async () => {
+    mockBankRows([TX_WITH_BOTH])
+    renderPage()
+
+    expect(await screen.findByText('RE-2026-0042')).toBeInTheDocument()
+    const bankRefLabel = screen.getByText(new RegExp(deFinance.bankReconciliation.bankRefLabel))
+    expect(bankRefLabel.closest('p')?.textContent).toContain('MREF-90042')
+    expect(screen.getByText('MREF-90042')).toBeInTheDocument()
+    expect(screen.getAllByText(TX_WITH_BOTH.reference_text)).toHaveLength(2)
+  })
+
+  it('Scenario 2: bank_ref stays visible when reference_text is null or empty', async () => {
+    mockBankRows([TX_WITHOUT_REFERENCE, TX_WITH_EMPTY_REFERENCE])
+    renderPage()
+
+    const rows = await screen.findAllByRole('option')
+    expect(within(rows[0]).getByText(/MREF-90043/)).toBeInTheDocument()
+    expect(within(rows[1]).getByText(/MREF-90044/)).toBeInTheDocument()
+    expect(screen.getByText('MREF-90043')).toBeInTheDocument()
+    expect(screen.queryByText(new RegExp(deFinance.bankReconciliation.referenceLabel))).not.toBeInTheDocument()
+  })
+
+  it('Scenario 3: every suggestion reason renders as one short chip with the value, without sentence copy', async () => {
+    mockBankRows([TX_WITH_BOTH])
+    const { container } = renderPage()
+
+    await screen.findByText('RE-2026-0042')
+    const chips = Array.from(
+      container.querySelectorAll('[data-suggestion-index="0"] [data-reasons] > *'),
+      (chip) => chip.textContent ?? '',
+    )
+
+    expect(chips).toEqual([
+      expect.stringMatching(/^Betrag\s*€\s*1\.250,50$/),
+      'Rechnung RE-2026-0042',
+      'IBAN •••• 4321',
+      'Name Max Mustermann',
+    ])
+    for (const chip of chips) {
+      expect(chip).not.toContain(':')
+      expect(chip.split(' ')[0].length).toBeLessThanOrEqual(8)
+    }
   })
 })
 

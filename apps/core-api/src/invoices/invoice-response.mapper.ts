@@ -4,6 +4,12 @@ import {
   InvoiceTaxMode,
   Prisma,
 } from '@prisma/client';
+import {
+  computeInvoiceBalance,
+  type DecimalInput,
+  type InvoiceBalanceCreditNote,
+  type InvoiceBalancePayment,
+} from '../finance/receivables/invoice-balance.js';
 import { resolveInvoiceMarginSchemeLegalNote } from './invoice-margin-scheme-legal-note.helpers.js';
 import {
   computeStandardInvoiceTaxBreakdown,
@@ -24,6 +30,9 @@ type DraftLineInput = {
 type InvoiceResponseWithPrivateFields = {
   snapshot: unknown;
   status?: InvoiceStatus;
+  total_gross?: DecimalInput;
+  credit_notes?: readonly InvoiceBalanceCreditNote[];
+  payments?: readonly InvoiceBalancePayment[];
   draft_number_seq?: unknown;
   date_day?: unknown;
   tax_mode?: InvoiceTaxMode | null;
@@ -46,6 +55,8 @@ type InvoiceResponseWithPrivateFields = {
 
 type PrivateInvoiceResponseField =
   | 'snapshot'
+  | 'credit_notes'
+  | 'payments'
   | 'draft_number_seq'
   | 'date_day'
   | 'legal_entity'
@@ -55,6 +66,10 @@ type PrivateInvoiceResponseField =
   | 'pdf_archive_sha256'
   | 'pdf_storage_bucket'
   | 'pdf_storage_key';
+
+function isReceivableStatus(status: string | undefined): boolean {
+  return status !== InvoiceStatus.DRAFT && status !== InvoiceStatus.CANCELLED;
+}
 
 type PaymentTermsSummary = { days: number; text: string };
 
@@ -135,11 +150,15 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
 ): Omit<T, PrivateInvoiceResponseField> & {
   margin_scheme_legal_note?: string | null;
   rounding_amount?: string;
+  paid_amount?: string;
+  outstanding_amount?: string;
   tax_breakdown?: InvoiceSnapshotV2TaxBucket[];
   payment_terms?: PaymentTermsSummary;
 } {
   const {
     snapshot: _snapshot,
+    credit_notes: _creditNotes,
+    payments: _payments,
     draft_number_seq: _draftNumberSeq,
     date_day: _dateDay,
     legal_entity: _legalEntity,
@@ -172,6 +191,19 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
   const isV2 = isInvoiceSnapshotV2(_snapshot);
   const rounding = isV2 ? _snapshot.rounding_amount : undefined;
 
+  const hasBalanceInputs =
+    invoice.total_gross !== undefined &&
+    (_creditNotes !== undefined || _payments !== undefined) &&
+    isReceivableStatus(invoice.status);
+
+  const balance = hasBalanceInputs
+    ? computeInvoiceBalance({
+        total_gross: invoice.total_gross!,
+        credit_notes: _creditNotes,
+        payments: _payments,
+      })
+    : undefined;
+
   const taxBreakdown =
     response.tax_mode === InvoiceTaxMode.MARGIN_SCHEME
       ? undefined
@@ -189,6 +221,12 @@ export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(
       ? { margin_scheme_legal_note: marginSchemeLegalNote }
       : {}),
     ...(typeof rounding === 'string' ? { rounding_amount: rounding } : {}),
+    ...(balance
+      ? {
+          paid_amount: balance.paid.toFixed(2),
+          outstanding_amount: balance.outstanding.toFixed(2),
+        }
+      : {}),
     ...(taxBreakdown ? { tax_breakdown: taxBreakdown } : {}),
     ...(paymentTerms ? { payment_terms: paymentTerms } : {}),
   };

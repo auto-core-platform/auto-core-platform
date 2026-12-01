@@ -92,6 +92,7 @@ export type CustomerDetailResponse = Customer & {
   vehicles?: Vehicle[]
   /** Vehicles by party role, including ended parties and previous owners. */
   vehicle_parties?: CustomerVehicleParty[]
+  communication_controller_legal_entity_ids?: string[]
 }
 
 export type ActiveOrderRow = {
