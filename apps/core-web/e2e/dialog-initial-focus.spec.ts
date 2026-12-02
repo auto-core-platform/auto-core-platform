@@ -91,7 +91,7 @@ for (const width of [375, 1280]) {
     test.use({ viewport: { width, height: 812 } })
 
     for (const { name, slug, field, open, text } of CASES) {
-      test(`typing right after opening the ${name} dialog reaches the first input`, async ({ page, testInfo }) => {
+      test(`typing right after opening the ${name} dialog reaches the first input`, async ({ page }, testInfo) => {
         await open(page)
         const input = field(page)
         await expect(input, `${name}: focus must start in the first input, not the close X`).toBeFocused()

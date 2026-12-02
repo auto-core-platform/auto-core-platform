@@ -442,7 +442,7 @@ test.describe('AUT-663: global search palette', () => {
   });
 
   // AUT-1163: the palette opened with focus on the close X, so the first keystrokes never reached the input.
-  test('keeps typed text in the input and filters the results', async ({ page, testInfo }) => {
+  test('keeps typed text in the input and filters the results', async ({ page }, testInfo) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
