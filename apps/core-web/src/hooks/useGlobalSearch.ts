@@ -26,11 +26,12 @@ export function useGlobalSearch(input: string, scope: string | null) {
   }, [parsed])
 
   const { q, types } = parsed
-  const wantsSearch = scope !== null && isSearchableQuery(q)
+  const searchScope = isSearchableQuery(q) ? scope : null
+  const wantsSearch = searchScope !== null
   const isDebouncing = parsed !== debounced
   const enabled = wantsSearch && !isDebouncing
   const query = useQuery({
-    queryKey: searchKeys.results(scope, q, types),
+    queryKey: searchKeys.results(searchScope, q, types),
     queryFn: experimental_streamedQuery({
       streamFn: ({ signal }) => fetchSearchGroups(q, types, signal),
       refetchMode: 'replace',
@@ -42,11 +43,11 @@ export function useGlobalSearch(input: string, scope: string | null) {
     refetchOnWindowFocus: false,
   })
 
-  const currentGroups = wantsSearch ? query.data : undefined
+  const currentGroups = query.data
   const replacement = query.isFetching && !currentGroups?.some((group) => group.results.length)
     ? undefined
     : currentGroups
-  const retained = useRetainedSearchGroups(wantsSearch ? scope : null, replacement)
+  const retained = useRetainedSearchGroups(searchScope, replacement)
 
   return {
     groups: retained ?? currentGroups ?? [],

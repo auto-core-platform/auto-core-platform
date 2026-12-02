@@ -49,7 +49,7 @@ type PaletteSubPage = {
   items: PaletteContextAction[]
 }
 
-function getSessionSearchMeta(session: ReturnType<typeof useAuthSession>['data']) {
+function getSessionSearchMeta(session: ReturnType<typeof useAuthSession>['data'], open: boolean) {
   if (!session) return { recentKey: null, roleInfo: null, activeSiteId: null, searchScope: null }
   const recentKey = recentItemsKey(session.userId, session.activeTenant.id)
   const activeSiteId = session.activeSiteId ?? null
@@ -62,7 +62,7 @@ function getSessionSearchMeta(session: ReturnType<typeof useAuthSession>['data']
       bankReconciliationEnabled: Boolean(session.bankReconciliationEnabled),
     },
     activeSiteId,
-    searchScope: JSON.stringify([recentKey, activeSiteId, session.activeRole]),
+    searchScope: open ? JSON.stringify([recentKey, activeSiteId, session.activeRole]) : null,
   }
 }
 
@@ -364,9 +364,9 @@ function SearchPalette({
   const newTabRef = React.useRef(false)
   const navigate = useNavigate()
   const authSession = useAuthSession().data
-  const sessionMeta = getSessionSearchMeta(authSession)
+  const sessionMeta = getSessionSearchMeta(authSession, open)
   const sites = useMySites().data ?? []
-  const searchResults = useGlobalSearch(open ? search : '', sessionMeta.searchScope)
+  const searchResults = useGlobalSearch(search, sessionMeta.searchScope)
   const recent = useRecentItems(sessionMeta.recentKey, open)
 
   React.useEffect(() => {
