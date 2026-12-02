@@ -1209,12 +1209,10 @@ describe('Global search (e2e)', () => {
       },
     );
 
-    it.each([
-      ['TECH', techToken],
-      ['DEMO', demoToken],
-    ])(
+    it.each(['TECH', 'DEMO'] as const)(
       'WHEN a role without tyre.set.read (%s) searches W-1130QA THEN no tyre_set group is returned',
-      async (_role: string, token: string) => {
+      async (role) => {
+        const token = role === 'TECH' ? techToken : demoToken;
         const groups = await groupsFor(token, 'W-1130QA');
         expect(groups.find((g) => g.type === 'tyre_set')).toBeUndefined();
       },
