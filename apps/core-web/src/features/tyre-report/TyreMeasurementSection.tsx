@@ -1,9 +1,8 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useAuthSession } from '@/api/auth-session'
-import { useCreateTyreMeasurement, useTyreMeasurements, type TyreMeasurementParent } from '@/api/tyre-measurements'
+import { useCreateTyreMeasurement, useOrderTyreMediaList, useTyreMeasurements, uploadOrderTyreMedia, type TyreMeasurementParent } from '@/api/tyre-measurements'
 import { useGenerateWorkshopPdf } from '@/api/workshop'
-import { useWorkshopCheckIn, useWorkshopCheckInMedia, uploadWorkshopCheckInMedia } from '@/api/workshop-check-in'
 import { translateApiError } from '@/api/api-error'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createWorkshopOrderTyreMeasurementAction } from '@/features/actions/work-order-row-actions'
@@ -27,15 +26,13 @@ type Props = {
   mediaUrls?: Record<string, string>
 }
 
-function useOrderTyreMedia(orderId: string, enabled: boolean) {
-  const checkIn = useWorkshopCheckIn(orderId, enabled)
-  const media = useWorkshopCheckInMedia(orderId, enabled && Boolean(checkIn.data?.id))
+function useOrderTyreMedia(orderId: string, editable: boolean) {
+  const media = useOrderTyreMediaList(orderId, true)
   const urls = Object.fromEntries((media.data ?? []).filter((item) => item.preview_url).map((item) => [item.id, item.preview_url as string]))
-  const uploadPhoto = enabled && checkIn.data?.status === 'DRAFT' ? async (file: File) => {
-    const fresh = await checkIn.refetch({ throwOnError: true })
-    const result = await uploadWorkshopCheckInMedia(orderId, { file, clientUploadId: generateId(), expectedRevision: fresh.data!.revision })
+  const uploadPhoto = editable ? async (file: File) => {
+    const result = await uploadOrderTyreMedia(orderId, { file, clientUploadId: generateId() })
     await media.refetch()
-    return result.media.id
+    return result.id
   } : undefined
   return { urls, uploadPhoto }
 }
@@ -112,8 +109,7 @@ function OrderTyreSection({
 
   const editable = !readOnly
   const { isModalOpen, closeModal } = useOrderModalAction(editable)
-  const isTech = role === 'TECH'
-  const media = useOrderTyreMedia(orderId, editable && !isTech)
+  const media = useOrderTyreMedia(orderId, editable)
   const urls = { ...media.urls, ...mediaUrls }
 
   const handleSave = async (body: Parameters<typeof create.mutateAsync>[0]) => {

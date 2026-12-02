@@ -18413,6 +18413,84 @@
         ]
       }
     },
+    "/api/workshop-orders/{id}/tyre-measurements/media": {
+      "get": {
+        "operationId": "TyreMeasurementController_listOrderMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTyreMediaListDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-measurements"
+        ]
+      },
+      "post": {
+        "operationId": "TyreMeasurementController_uploadOrderMedia",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/UploadOrderTyreMediaBodyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTyreMediaItemDto"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OrderTyreMediaItemDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "tyre-measurements"
+        ]
+      }
+    },
     "/api/workshop-check-ins/{id}/tyre-measurements": {
       "post": {
         "operationId": "TyreMeasurementController_createForCheckIn",
@@ -44142,6 +44220,76 @@
         },
         "required": [
           "wheels"
+        ]
+      },
+      "OrderTyreMediaItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "GENERAL",
+              "CHECK_IN"
+            ]
+          },
+          "mime_type": {
+            "type": "string"
+          },
+          "size_bytes": {
+            "type": "number"
+          },
+          "preview_url": {
+            "type": "string",
+            "nullable": true
+          },
+          "processing_status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "READY",
+              "FAILED"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "purpose",
+          "mime_type",
+          "size_bytes"
+        ]
+      },
+      "OrderTyreMediaListDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OrderTyreMediaItemDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "UploadOrderTyreMediaBodyDto": {
+        "type": "object",
+        "properties": {
+          "file": {
+            "type": "string",
+            "format": "binary"
+          },
+          "client_upload_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "file"
         ]
       },
       "TyreMeasurementListResponseDto": {

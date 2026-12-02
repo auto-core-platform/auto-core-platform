@@ -5738,6 +5738,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop-orders/{id}/tyre-measurements/media": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["TyreMeasurementController_listOrderMedia"];
+        put?: never;
+        post: operations["TyreMeasurementController_uploadOrderMedia"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop-check-ins/{id}/tyre-measurements": {
         parameters: {
             query?: never;
@@ -13199,6 +13215,26 @@ export interface components {
              * @description Optional set belonging to this vehicle and active site.
              */
             tyreSetId?: string;
+        };
+        OrderTyreMediaItemDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            purpose: "GENERAL" | "CHECK_IN";
+            mime_type: string;
+            size_bytes: number;
+            preview_url?: string | null;
+            /** @enum {string} */
+            processing_status?: "PENDING" | "READY" | "FAILED";
+        };
+        OrderTyreMediaListDto: {
+            data: components["schemas"]["OrderTyreMediaItemDto"][];
+        };
+        UploadOrderTyreMediaBodyDto: {
+            /** Format: binary */
+            file: string;
+            /** Format: uuid */
+            client_upload_id?: string;
         };
         TyreMeasurementListResponseDto: {
             data: components["schemas"]["TyreMeasurementResponseDto"][];
@@ -25345,6 +25381,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreMeasurementResponseDto"];
+                };
+            };
+        };
+    };
+    TyreMeasurementController_listOrderMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTyreMediaListDto"];
+                };
+            };
+        };
+    };
+    TyreMeasurementController_uploadOrderMedia: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": components["schemas"]["UploadOrderTyreMediaBodyDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTyreMediaItemDto"];
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderTyreMediaItemDto"];
                 };
             };
         };

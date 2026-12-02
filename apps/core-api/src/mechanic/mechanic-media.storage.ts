@@ -190,6 +190,40 @@ export class MechanicMediaStorage {
     return { storageBucket: bucketName, storageKey };
   }
 
+  async uploadOrderPhoto(params: {
+    tenantId: string;
+    orderId: string;
+    bytes: Buffer;
+    mimeType: string;
+    objectId?: string;
+  }): Promise<{ storageBucket: string; storageKey: string }> {
+    if (params.mimeType !== 'image/jpeg') {
+      throw new BadRequestException(
+        `Order tyre photos must be stored as image/jpeg (got ${params.mimeType}).`,
+      );
+    }
+    const bucketName = this.getBucketName();
+    const objectId = params.objectId ?? crypto.randomUUID();
+    const storageKey = `tenants/${params.tenantId}/orders/${params.orderId}/tyre-measurements/${objectId}.jpg`;
+    const file = this.storage.bucket(bucketName).file(storageKey);
+    try {
+      await file.save(params.bytes, {
+        resumable: false,
+        contentType: params.mimeType,
+        metadata: { cacheControl: 'private, max-age=0' },
+      });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      this.logger.error(
+        `Failed to store order tyre photo key=${storageKey}: ${message}`,
+      );
+      throw new InternalServerErrorException(
+        'Failed to store order tyre photo. Please try again.',
+      );
+    }
+    return { storageBucket: bucketName, storageKey };
+  }
+
   async uploadCheckInSignature(params: {
     tenantId: string;
     orderId: string;
