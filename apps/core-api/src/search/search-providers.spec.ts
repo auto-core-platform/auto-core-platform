@@ -112,6 +112,23 @@ const PROVIDER_FIXTURES: Record<SearchResultType, ProviderFixture> = {
       site_id: 'site-a',
     },
   },
+  tyre_set: {
+    model: 'tyreSet',
+    q: 'Winterräder T-1130QA',
+    row: {
+      id: 'ts1',
+      label: 'Winterräder T-1130QA',
+      status: 'IN_STORAGE',
+      bin_label: 'A3',
+      site_id: 'site-a',
+      location: { code: 'R1' },
+      customer: {
+        first_name: 'Max',
+        last_name: 'Mustermann',
+        company_name: null,
+      },
+    },
+  },
   workshop_order: {
     model: 'workshopOrder',
     q: 'WO-2026-1',
@@ -1173,4 +1190,99 @@ describe('external id (incadea) matching and new providers', () => {
     }
   });
 });
+
+describe('tyre set provider', () => {
+  it('registers tyre_set right after vehicle and stock_vehicle', () => {
+    const { prisma } = createPrismaMock();
+    const types = createSearchProviders(prisma).map((p) => p.type);
+    const stockIndex = types.indexOf('stock_vehicle');
+    expect(types[stockIndex + 1]).toBe('tyre_set');
+  });
+
+  it('excludes TECH (no tyre.set.read) and allows OWNER, ADMIN, SALES, DEMO', () => {
+    const { prisma } = createPrismaMock();
+    const tyreProvider = provider(createSearchProviders(prisma), 'tyre_set');
+    expect(tyreProvider.allowedRoles).toEqual(['OWNER', 'ADMIN', 'SALES', 'DEMO']);
+  });
+
+  it('WHEN searching "Winterräder T-1130QA" THEN that set is a hit with status, location/bin, and customer', async () => {
+    const row = {
+      id: 'ts1',
+      label: 'Winterräder T-1130QA',
+      status: 'IN_STORAGE',
+      bin_label: 'A3',
+      site_id: 'site-a',
+      location: { code: 'R1' },
+      customer: {
+        first_name: 'Max',
+        last_name: 'Mustermann',
+        company_name: null,
+      },
+    };
+    const findMany = jest.fn().mockResolvedValueOnce([row]).mockResolvedValue([]);
+    const results = await provider(
+      createSearchProviders({ tyreSet: { findMany } } as never),
+      'tyre_set',
+    ).search(ctx('Winterräder T-1130QA'));
+
+    expect(results).toEqual([
+      {
+        type: 'tyre_set',
+        id: 'ts1',
+        title: 'Winterräder T-1130QA',
+        subtitle: 'IN_STORAGE · R1 · A3 · Max Mustermann',
+        href: '/workshop/tyre-storage/ts1',
+        score: 1,
+        siteId: 'site-a',
+      },
+    ]);
+    expect(findMany.mock.calls[0][0].take).toBe(5);
+  });
+
+  it('omits location and bin from subtitle when not IN_STORAGE', async () => {
+    const row = {
+      id: 'ts2',
+      label: 'Sommerräder W-1130QA',
+      status: 'ON_VEHICLE',
+      bin_label: 'A3',
+      site_id: 'site-a',
+      location: { code: 'R1' },
+      customer: {
+        first_name: 'Max',
+        last_name: 'Mustermann',
+        company_name: null,
+      },
+    };
+    const findMany = jest.fn().mockResolvedValueOnce([row]).mockResolvedValue([]);
+    const [result] = await provider(
+      createSearchProviders({ tyreSet: { findMany } } as never),
+      'tyre_set',
+    ).search(ctx('W-1130QA'));
+
+    expect(result.subtitle).toBe('ON_VEHICLE · Max Mustermann');
+  });
+
+  it('scopes nested vehicle and customer filters to tenant_id and fails closed without sites', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ tyreSet: { findMany } } as never),
+      'tyre_set',
+    ).search(ctx('W-1130QA'));
+
+    const { where } = findMany.mock.calls[0][0];
+    const vehicleClause = where.OR.find((c: any) => c.vehicle);
+    const customerClause = where.OR.find((c: any) => c.customer);
+    expect(vehicleClause.vehicle.tenant_id).toBe('tenant-a');
+    expect(customerClause.customer.tenant_id).toBe('tenant-a');
+
+    const emptyFind = jest.fn();
+    const emptyHits = await provider(
+      createSearchProviders({ tyreSet: { findMany: emptyFind } } as never),
+      'tyre_set',
+    ).search(ctx('W-1130QA', { siteScope: { activeSiteId: null, siteIds: [] } }));
+    expect(emptyHits).toEqual([]);
+    expect(emptyFind).not.toHaveBeenCalled();
+  });
+});
+
 

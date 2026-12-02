@@ -44,6 +44,7 @@ const EXPECTED_TRGM_INDEXES = [
   'labor_operations_code_trgm_idx',
   'labor_operations_description_trgm_idx',
   'external_id_mappings_external_id_trgm_idx',
+  'tyre_sets_label_trgm_idx',
 ] as const;
 
 type TrgmExplainProbe = {
@@ -64,6 +65,7 @@ const SEARCHED_TEXT_COLUMN_PROBES: readonly TrgmExplainProbe[] = [
   { table: 'invoices', column: 'invoice_number', index: 'invoices_invoice_number_trgm_idx' },
   { table: 'catalog_items', column: 'name', index: 'catalog_items_name_trgm_idx' },
   { table: 'catalog_items', column: 'sku', index: 'catalog_items_sku_trgm_idx' },
+  { table: 'tyre_sets', column: 'label', index: 'tyre_sets_label_trgm_idx' },
 ];
 
 type PlanNode = {
@@ -233,12 +235,31 @@ describe('AUT-661 pg_trgm and GIN trigram indexes (e2e)', () => {
       FROM generate_series(1, ${rowCount}) AS g
     `;
 
+    const mainSite = await prisma.site.findFirstOrThrow({
+      where: { tenant_id: tenantId },
+      select: { id: true },
+    });
+
+    await prisma.$executeRaw`
+      INSERT INTO "tyre_sets" ("id", "tenant_id", "customer_id", "site_id", "label", "season", "updatedAt")
+      SELECT
+        ${`trgm-tyre-${suffix}-`} || g::text,
+        ${tenantId},
+        ${anchorCustomerId},
+        ${mainSite.id},
+        CASE WHEN g = 1 THEN 'NeedleTrgmTyreSet' ELSE 'TyreSet-' || g::text END,
+        'WINTER'::"TyreSeason",
+        NOW()
+      FROM generate_series(1, ${rowCount}) AS g
+    `;
+
     for (const table of [
       'customers',
       'vehicles',
       'workshop_orders',
       'invoices',
       'catalog_items',
+      'tyre_sets',
     ]) {
       await prisma.$executeRawUnsafe(`VACUUM ANALYZE "${table}"`);
     }
