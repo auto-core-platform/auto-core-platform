@@ -10,7 +10,10 @@ vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 vi.mock('@/api/customers', () => ({ useCustomer: () => ({ isLoading: false }) }))
 vi.mock('@/api/vehicles', () => ({ useVehicle: () => ({ isLoading: false }) }))
 vi.mock('@/api/workshop', () => ({ useWorkshopOrder: () => ({ isLoading: false }) }))
-vi.mock('@/api/workshop-estimates', () => ({ useWorkshopEstimateVersion: () => ({ isLoading: false }) }))
+vi.mock('@/api/workshop-estimates', () => ({
+  useWorkshopEstimateVersion: () => ({ isLoading: false }),
+  useWorkshopOrderEstimate: () => ({ isLoading: false }),
+}))
 
 function wrapper({ children }: PropsWithChildren) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } })

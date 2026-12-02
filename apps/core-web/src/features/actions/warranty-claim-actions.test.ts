@@ -1,7 +1,6 @@
 import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 
-import { i18n } from '@/lib/i18n'
 import { ENTITY_ACTION_IDS, findEntityActionById, resolveEntityActionChildren } from './entity-action'
 import {
   createWarrantyClaimActions,
@@ -11,7 +10,7 @@ import {
   type WarrantyClaimsActionRecord,
 } from './warranty-claim-actions'
 
-const t = i18n.getFixedT('de', 'workshop') as TFunction<'workshop'>
+const t = ((key: string) => key) as unknown as TFunction<'workshop'>
 const definitions = createWarrantyClaimActions(t)
 
 function claim(id: string, status: WarrantyClaimActionClaim['status']): WarrantyClaimActionClaim {

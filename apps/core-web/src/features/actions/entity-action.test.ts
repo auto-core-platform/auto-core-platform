@@ -32,6 +32,8 @@ import { createCreditNotePrintAction } from './credit-note-row-actions'
 import { createSavedViewActions } from './saved-view-actions'
 import { createBankReconciliationActions } from './bank-reconciliation-actions'
 import { createWorkOrderDetailActions } from './work-order-detail-actions'
+import { createWorkOrderEstimateActions } from './work-order-estimate-actions'
+import { createWorkOrderMeasurementActions } from './work-order-measurement-actions'
 import { createWarrantyClaimActions } from './warranty-claim-actions'
 import {
   createLoanerBookingActions,
@@ -103,6 +105,8 @@ describe('entity action registry helpers', () => {
       ...createWorkshopOrderRowActions(passthroughT as TFunction<'workshop'>),
       createWorkshopOrderUndoNotesAction(passthroughT as TFunction<'workshop'>),
       ...createWorkOrderDetailActions(passthroughT as TFunction<'workshop'>),
+      ...createWorkOrderMeasurementActions(passthroughT as TFunction<'workshop'>),
+      ...createWorkOrderEstimateActions(passthroughT as TFunction<'workshop'>),
       ...createWarrantyClaimActions(passthroughT as TFunction<'workshop'>),
       ...createLoanerFleetActions(passthroughT as TFunction<'workshop'>),
       ...createLoanerBookingActions(passthroughT as TFunction<'workshop'>),

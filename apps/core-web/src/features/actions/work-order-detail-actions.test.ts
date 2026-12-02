@@ -1,7 +1,6 @@
 import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 
-import { i18n } from '@/lib/i18n'
 import { ENTITY_ACTION_IDS, filterEntityActions, findEntityActionById } from './entity-action'
 import {
   createWorkOrderDetailActions,
@@ -9,7 +8,7 @@ import {
   type WorkOrderDetailRecord,
 } from './work-order-detail-actions'
 
-const t = i18n.getFixedT('de', 'workshop') as TFunction<'workshop'>
+const t = ((key: string) => key) as unknown as TFunction<'workshop'>
 const definitions = createWorkOrderDetailActions(t)
 const task = { id: 'task-1', title: 'Ölwechsel' }
 

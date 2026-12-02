@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+import { useAuthSession } from '@/api/auth-session'
 import {
   useApplyWorkshopMeasurement,
   useInspectionDeviceSources,
@@ -27,9 +29,36 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
+import {
+  createWorkOrderMeasurementActions,
+  type WorkOrderMeasurementActionContext,
+  type WorkOrderMeasurementRecord,
+} from '@/features/actions/work-order-measurement-actions'
 
 type WorkshopOrderMeasurementsSectionProps = {
   orderId: string
+}
+
+function useMeasurementSectionAction(
+  orderId: string,
+  t: ReturnType<typeof useTranslation<'workshop'>>['t'],
+  onOpenImport: () => void,
+) {
+  const role = useAuthSession()?.data?.activeRole
+  const navigate = useNavigate()
+  const measurementActions = useMemo(() => createWorkOrderMeasurementActions(t), [t])
+  const measurementRecord = useMemo<WorkOrderMeasurementRecord>(
+    () => ({ id: orderId }),
+    [orderId],
+  )
+  const measurementRunContext = useMemo<WorkOrderMeasurementActionContext>(
+    () => ({ navigate, page: { openImport: onOpenImport } }),
+    [navigate, onOpenImport],
+  )
+  useRegistryActionParam(measurementActions, measurementRecord, measurementRunContext, role)
+  return { role, measurementActions, measurementRecord, measurementRunContext }
 }
 
 export function WorkshopOrderMeasurementsSection({
@@ -54,11 +83,19 @@ export function WorkshopOrderMeasurementsSection({
   const meta = measurementsQuery.data?.meta
   const totalPages = meta?.pageCount ?? 1
 
-  const resetDialog = () => {
+  const resetDialog = useCallback(() => {
     setPreview(null)
     previewMutation.reset()
     applyMutation.reset()
-  }
+  }, [applyMutation, previewMutation])
+
+  const openImport = useCallback(() => {
+    resetDialog()
+    setDialogOpen(true)
+  }, [resetDialog])
+
+  const { role, measurementActions, measurementRecord, measurementRunContext } =
+    useMeasurementSectionAction(orderId, t, openImport)
 
   return (
     <Card className='min-w-0 overflow-hidden'>
@@ -66,16 +103,15 @@ export function WorkshopOrderMeasurementsSection({
         <div className='min-w-0'>
           <CardTitle>{t('measurementsSection.title')}</CardTitle>
         </div>
-        <Button
+        <RegistryActionButton
+          action={measurementActions[0]}
+          record={measurementRecord}
+          runContext={measurementRunContext}
+          role={role}
           variant='outline'
+          showIcon={false}
           className='shrink-0 self-start sm:self-center'
-          onClick={() => {
-            resetDialog()
-            setDialogOpen(true)
-          }}
-        >
-          {t('measurementsSection.import')}
-        </Button>
+        />
       </CardHeader>
       <CardContent className='space-y-2'>
         {(measurementsQuery.data?.data ?? []).length === 0 ? (

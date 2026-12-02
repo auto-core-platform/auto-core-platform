@@ -9,7 +9,7 @@ import {
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Customer } from '@/api/types'
 import type { Vehicle } from '@/api/types'
-import type { WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
+import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
 import type { EstimateRowActionContext } from '@/features/actions/estimate-row-actions'
 import { createEstimateRowActions } from '@/features/actions/estimate-row-actions'
 import type { SalesOrder, WarrantyClaim, WorkshopOrder } from '@/api/types'
@@ -19,11 +19,14 @@ import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-
 import { createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
 import type { VehicleRowActionContext } from '@/features/actions/vehicle-row-actions'
 import { createVehicleRowActions } from '@/features/actions/vehicle-row-actions'
+import { isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import type { WorkshopOrderRowActionContext } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from '@/features/actions/work-order-undo-notes-action'
 import { createWorkOrderDetailActions } from '@/features/actions/work-order-detail-actions'
+import { createWorkOrderEstimateActions } from '@/features/actions/work-order-estimate-actions'
+import { createWorkOrderMeasurementActions } from '@/features/actions/work-order-measurement-actions'
 import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
@@ -55,6 +58,7 @@ type PaletteContextRunContexts = {
 
 type PaletteRecords = {
   order?: WorkshopOrder
+  workOrderEstimate?: WorkshopEstimate | null
   warrantyClaims?: WarrantyClaim[]
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
@@ -132,6 +136,28 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     describeOrder,
   )
+  const measurementItems = mapRegistryActionsToPalette(
+    createWorkOrderMeasurementActions(workshop),
+    input.role,
+    { id: order.id },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const estimateItemsForOrder = mapRegistryActionsToPalette(
+    createWorkOrderEstimateActions(workshop),
+    input.role,
+    {
+      orderId: order.id,
+      orderStatus: order.status,
+      isLocked: isWorkshopOrderLockedStatus(order.status),
+      estimate: input.records.workOrderEstimate ?? null,
+      waitingCustomerTaskCount: (order.tasks ?? []).filter(
+        (task) => task.status === 'WAITING_CUSTOMER',
+      ).length,
+    },
+    input.runContexts.workshop,
+    describeOrder,
+  )
   const warrantyItems = mapRegistryActionsToPalette(
     createWarrantyClaimActions(workshop),
     input.role,
@@ -152,7 +178,15 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
         describeOrder,
       )
     : []
-  return [...rowActions, ...undoItems, ...detailItems, ...warrantyItems, ...loanerItems]
+  return [
+    ...rowActions,
+    ...undoItems,
+    ...detailItems,
+    ...measurementItems,
+    ...estimateItemsForOrder,
+    ...warrantyItems,
+    ...loanerItems,
+  ]
 }
 
 /** The loaner fleet page: new vehicle, and for the focused fleet row a new booking and its booking actions. */

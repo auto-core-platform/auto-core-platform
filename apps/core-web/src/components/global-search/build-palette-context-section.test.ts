@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { TyreSet } from '@/api/tyre-storage'
 import type { WarrantyClaim, WorkshopOrder } from '@/api/types'
+import type { WorkshopEstimate } from '@/api/workshop-estimates'
 import { downloadCreditNotePdf, type CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { canPrintCreditNote, canRecordTyreMeasurement } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS, isRegisteredEntityActionId } from '@/features/actions/entity-action'
@@ -576,5 +577,128 @@ describe('work order page actions in the palette (AUT-703)', () => {
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderCheckout)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.warrantyClaimPrint)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.loanerBookingCancel)
+  })
+})
+
+describe('work order measurement, estimate and resume-waiting-tasks actions in Cmd+K', () => {
+  const openOrder: WorkshopOrder = {
+    id: 'order-est-1',
+    order_number: 'WO-EST-1',
+    status: 'IN_PROGRESS',
+    purpose: 'CUSTOMER_REPAIR',
+    vehicle_id: 'vehicle-1',
+    odometer: 1000,
+    fuel_level: 50,
+    customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example' },
+    vehicle: { id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2024 },
+    tasks: [
+      {
+        id: 'task-wait',
+        title: 'Brake pads',
+        lineItemsVersion: 0,
+        status: 'WAITING_CUSTOMER',
+        done: false,
+        lineItems: [],
+      },
+    ],
+    createdAt: '2026-01-01T12:00:00Z',
+  }
+
+  const sentEstimate: WorkshopEstimate = {
+    id: 'est-1',
+    workshop_order_id: 'order-est-1',
+    estimate_number: 'KV-2026-0001',
+    year: 2026,
+    created_at: '2026-10-10T08:00:00.000Z',
+    versions: [
+      {
+        id: 'v1',
+        approval: null,
+        version: 1,
+        status: 'SENT',
+        sent_at: '2026-10-10T08:05:00.000Z',
+        valid_from: null,
+        valid_until: '2026-10-24T08:05:00.000Z',
+        total_net: '180.00',
+        total_tax: '36.00',
+        total_gross: '216.00',
+        snapshot_sha256: null,
+        legal_text_version: null,
+        retain_until: null,
+        legal_hold: false,
+        pdf_generated_at: '2026-10-10T08:05:00.000Z',
+        pdf_generation_error: null,
+      },
+    ],
+    overrun_warning: null,
+    send_enabled: true,
+    customer_send_blockers: [],
+    overrun_threshold_pct: '15.00',
+  }
+
+  function buildOrderSection(role: string | undefined, workOrderEstimate: WorkshopEstimate | null = null) {
+    const navigate = vi.fn()
+    const section = buildPaletteContextSection(
+      { entity: 'workshop_order', id: openOrder.id },
+      role,
+      '',
+      { order: openOrder, workOrderEstimate },
+      translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+    return { items: section?.items ?? [], navigate }
+  }
+
+  it('offers measurement import, create estimate, and resume waiting tasks for SALES and navigates with ?action', () => {
+    const { items, navigate } = buildOrderSection('SALES', null)
+    const ids = items.map((item) => item.id)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderImportMeasurement)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderCreateEstimate)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)
+
+    items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderImportMeasurement)?.onSelect()
+    items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderCreateEstimate)?.onSelect()
+    items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)?.onSelect()
+
+    expect(navigate.mock.calls).toEqual([
+      ['/workshop/orders/order-est-1?action=workOrder.importMeasurement'],
+      ['/workshop/orders/order-est-1?action=workOrder.createEstimate'],
+      ['/workshop/orders/order-est-1?action=workOrder.resumeWaitingTasks'],
+    ])
+  })
+
+  it('offers revise, recordDecision, and downloadPdf when estimate has a SENT version', () => {
+    const { items } = buildOrderSection('ADMIN', sentEstimate)
+    const ids = items.map((item) => item.id)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderReviseEstimate)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderRecordEstimateDecision)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderCreateEstimate)
+  })
+
+  it('withholds estimate and resume actions from ACCOUNTING while keeping importMeasurement', () => {
+    const { items } = buildOrderSection('ACCOUNTING', sentEstimate)
+    const ids = items.map((item) => item.id)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderImportMeasurement)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderReviseEstimate)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderRecordEstimateDecision)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)
+  })
+
+  it('withholds measurement import and estimate actions from TECH', () => {
+    const { items } = buildOrderSection('TECH', sentEstimate)
+    const ids = items.map((item) => item.id)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderImportMeasurement)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderReviseEstimate)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)
   })
 })

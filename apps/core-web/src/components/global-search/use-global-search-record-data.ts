@@ -4,7 +4,10 @@ import { useTyreSet } from '@/api/tyre-storage'
 import { useCreditNote } from '@/api/useCreditNotes'
 import { useVehicle } from '@/api/vehicles'
 import { useWorkshopOrder } from '@/api/workshop'
-import { useWorkshopEstimateVersion } from '@/api/workshop-estimates'
+import {
+  useWorkshopEstimateVersion,
+  useWorkshopOrderEstimate,
+} from '@/api/workshop-estimates'
 import { useWarrantyClaims } from '@/api/warranty-claims'
 import { useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
@@ -32,7 +35,9 @@ function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled:
 }
 
 export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean) {
-  const workshopOrderQuery = useWorkshopOrder(idOfEntity(recordRef, 'workshop_order', enabled))
+  const workshopOrderId = idOfEntity(recordRef, 'workshop_order', enabled)
+  const workshopOrderQuery = useWorkshopOrder(workshopOrderId)
+  const workshopOrderEstimateQuery = useWorkshopOrderEstimate(workshopOrderId)
   const { isLoadingLoaners, ...actionLists } = usePaletteActionLists(recordRef, enabled)
   const customerQuery = useCustomer(idOfEntity(recordRef, 'customer', enabled))
   const vehicleQuery = useVehicle(idOfEntity(recordRef, 'vehicle', enabled))
@@ -42,7 +47,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
   const salesOrderQuery = useSalesOrder(idOfEntity(recordRef, 'sales_order', enabled))
 
   const loadingByEntity: Record<GlobalSearchRecordRef['entity'], boolean> = {
-    workshop_order: workshopOrderQuery.isLoading,
+    workshop_order: workshopOrderQuery.isLoading || workshopOrderEstimateQuery.isLoading,
     customer: customerQuery.isLoading,
     vehicle: vehicleQuery.isLoading,
     estimate: estimateQuery.isLoading,
@@ -54,6 +59,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
 
   return {
     order: workshopOrderQuery.data,
+    workOrderEstimate: workshopOrderEstimateQuery.data,
     ...actionLists,
     customer: customerQuery.data,
     vehicle: vehicleQuery.data,

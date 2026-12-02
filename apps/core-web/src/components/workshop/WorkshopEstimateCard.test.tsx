@@ -26,6 +26,9 @@ vi.mock('@/api/workshop-estimates', async () => {
     fetchWorkshopEstimatePdfError: vi.fn(),
   }
 })
+vi.mock('@/api/auth-session', () => ({
+  useAuthSession: () => ({ data: { activeRole: 'SALES' } }),
+}))
 vi.mock('@/api/customers', () => ({ useCustomer: vi.fn(), useUpdateCustomer: vi.fn() }))
 vi.mock('@/hooks/usePdfDownload', () => ({ usePdfDownload: vi.fn() }))
 vi.mock('sonner', () => ({

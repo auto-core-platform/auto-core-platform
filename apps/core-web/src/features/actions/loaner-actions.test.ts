@@ -1,7 +1,6 @@
 import type { TFunction } from 'i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { i18n } from '@/lib/i18n'
 import { requestEntityActionConfirm } from './action-confirm-host'
 import { ENTITY_ACTION_IDS, executeEntityAction, findEntityActionById } from './entity-action'
 import {
@@ -15,7 +14,8 @@ import {
 
 vi.mock('./action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
 
-const t = i18n.getFixedT('de', 'workshop') as TFunction<'workshop'>
+const t = ((key: string, opts?: Record<string, unknown>) =>
+  opts ? `${key}:${JSON.stringify(opts)}` : key) as unknown as TFunction<'workshop'>
 const bookingActions = createLoanerBookingActions(t)
 const fleetActions = createLoanerFleetActions(t)
 
