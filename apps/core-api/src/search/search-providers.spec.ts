@@ -1199,10 +1199,10 @@ describe('tyre set provider', () => {
     expect(types[stockIndex + 1]).toBe('tyre_set');
   });
 
-  it('excludes TECH (no tyre.set.read) and allows OWNER, ADMIN, SALES, DEMO', () => {
+  it('excludes TECH and DEMO (no tyre.set.read) and allows OWNER, ADMIN, SALES', () => {
     const { prisma } = createPrismaMock();
     const tyreProvider = provider(createSearchProviders(prisma), 'tyre_set');
-    expect(tyreProvider.allowedRoles).toEqual(['OWNER', 'ADMIN', 'SALES', 'DEMO']);
+    expect(tyreProvider.allowedRoles).toEqual(['OWNER', 'ADMIN', 'SALES']);
   });
 
   it('WHEN searching "Winterräder T-1130QA" THEN that set is a hit with status, location/bin, and customer', async () => {

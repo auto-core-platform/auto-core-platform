@@ -103,11 +103,12 @@ Case-insensitivity and umlauts: Postgres `ILIKE` matches German umlauts (`ä`, `
 
 ## Role matrix
 
-| Role | customer, vehicle, workshop_order, appointment | stock_vehicle, tyre_set, estimate, sales_order, vehicle_sale, invoice, credit_note, part, labor_operation, vendor, purchase_order, purchase_invoice | employee, user, legal_entity, site |
-|---|---|---|---|
-| OWNER, ADMIN | yes | yes | yes |
-| SALES, DEMO | yes | yes | – |
-| TECH | yes (customer name only, no email/phone) | – | – |
+| Role | customer, vehicle, workshop_order, appointment | tyre_set | stock_vehicle, estimate, sales_order, vehicle_sale, invoice, credit_note, part, labor_operation, vendor, purchase_order, purchase_invoice | employee, user, legal_entity, site |
+|---|---|---|---|---|
+| OWNER, ADMIN | yes | yes | yes | yes |
+| SALES | yes | yes | yes | – |
+| DEMO | yes | – | yes | – |
+| TECH | yes (customer name only, no email/phone) | – | – | – |
 
 TECH customer, workshop_order, and appointment results carry no email or phone; email and phone input finds no customer. Any other role (service or API key principals) receives no groups.
 

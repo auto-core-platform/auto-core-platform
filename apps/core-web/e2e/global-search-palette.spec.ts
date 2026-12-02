@@ -314,7 +314,42 @@ test.describe('AUT-663: global search palette', () => {
   });
 
   test('AUT-1120: selects a tyre-set hit in Cmd+K and opens the detail route at 1280px and 375px', async ({ page }, testInfo) => {
+    const tyreSetId = 'd0000000-0000-4000-8000-000000000005';
     await mockSearch(page, [], async () => [SEARCH_RESPONSE.groups[3]]);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/${tyreSetId}`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: tyreSetId,
+          customerId: 'c0000000-0000-4000-8000-000000000001',
+          vehicleId: 'e0000000-0000-4000-8000-000000000002',
+          siteId: 'a0000000-0000-4000-8000-000000000009',
+          locationId: 'loc-1',
+          locationCode: 'R1',
+          label: 'Winterräder T-1130QA',
+          season: 'WINTER',
+          tyreCount: 4,
+          rimType: 'ALLOY',
+          brand: 'Continental',
+          model: 'WinterContact TS 870',
+          dimension: '205/55 R16',
+          dotCodes: ['4224'],
+          treadDepthMm: null,
+          conditionNotes: null,
+          status: 'IN_STORAGE',
+          storedSince: '2026-10-15T09:00:00.000Z',
+          plannedSwapOn: '2026-04-15',
+          binLabel: 'A3',
+          events: [],
+          latestMeasurement: null,
+          customerName: 'Erika Musterfrau',
+          vehiclePlate: 'W-1130QA',
+          customerPhone: null,
+          customerEmail: null,
+        }),
+      }),
+    );
     await page.setViewportSize({ width: 1280, height: 812 });
     await page.goto('/dashboard');
 
@@ -339,8 +374,27 @@ test.describe('AUT-663: global search palette', () => {
       contentType: 'image/png',
     });
 
+    await page.setViewportSize({ width: 1280, height: 812 });
     await option.click();
-    await expect(page).toHaveURL(/\/workshop\/tyre-storage\/d0000000-0000-4000-8000-000000000005$/);
+    await expect(page).toHaveURL(new RegExp(`/workshop/tyre-storage/${tyreSetId}$`));
+
+    const detailHeading = page.getByRole('heading', { name: 'Winterräder T-1130QA' });
+    await expect(detailHeading).toBeVisible();
+    await expect(page.getByText('Erika Musterfrau · W-1130QA')).toBeVisible();
+    await expect(page.getByText('Eingelagert', { exact: true })).toBeVisible();
+    await expect(detailHeading).toBeInViewport();
+    await testInfo.attach('tyre-set-detail-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(detailHeading).toBeVisible();
+    await expect(detailHeading).toBeInViewport();
+    await testInfo.attach('tyre-set-detail-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test('lists a recently opened item after a reload', async ({ page }) => {

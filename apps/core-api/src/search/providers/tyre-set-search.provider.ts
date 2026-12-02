@@ -93,7 +93,7 @@ function toResult({ row, score }: ScoredRow<TyreSetRow>): SearchResult {
 /** Site-scoped like workshop orders; gated to roles with `tyre.set.read`. */
 export class TyreSetSearchProvider implements SearchProvider {
   readonly type = 'tyre_set';
-  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES', 'DEMO'] as const;
+  readonly allowedRoles = ['OWNER', 'ADMIN', 'SALES'] as const;
 
   constructor(private readonly prisma: PrismaService) {}
 

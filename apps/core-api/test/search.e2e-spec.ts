@@ -1209,9 +1209,15 @@ describe('Global search (e2e)', () => {
       },
     );
 
-    it('WHEN a role without tyre.set.read (TECH) searches W-1130QA THEN no tyre_set group is returned', async () => {
-      const groups = await groupsFor(techToken, 'W-1130QA');
-      expect(groups.find((g) => g.type === 'tyre_set')).toBeUndefined();
-    });
+    it.each([
+      ['TECH', techToken],
+      ['DEMO', demoToken],
+    ])(
+      'WHEN a role without tyre.set.read (%s) searches W-1130QA THEN no tyre_set group is returned',
+      async (_role: string, token: string) => {
+        const groups = await groupsFor(token, 'W-1130QA');
+        expect(groups.find((g) => g.type === 'tyre_set')).toBeUndefined();
+      },
+    );
   });
 });
