@@ -77,7 +77,7 @@ describe('purchase orders api hooks', () => {
       )
     })
 
-    it('surfaces backend validation / business logic error message', async () => {
+    it('surfaces translated fallback error message on failure', async () => {
       vi.mocked(fetchWithAuth).mockResolvedValue(
         createJsonResponse(
           { message: 'Vendor Bosch does not support brand BMW' },
@@ -94,12 +94,12 @@ describe('purchase orders api hooks', () => {
           orderId: 'po-1',
           items: [{ catalogItemId: 'cat-1', quantity: 1, unitCost: 10 }],
         }),
-      ).rejects.toThrow('Vendor Bosch does not support brand BMW')
+      ).rejects.toThrow('Positionen konnten nicht hinzugefügt werden')
     })
   })
 
   describe('useCreatePO', () => {
-    it('surfaces backend error message on failure', async () => {
+    it('surfaces translated fallback error message on failure', async () => {
       vi.mocked(fetchWithAuth).mockResolvedValue(
         createJsonResponse({ message: 'Vendor not found' }, false),
       )
@@ -113,12 +113,12 @@ describe('purchase orders api hooks', () => {
           vendorId: 'v-1',
           items: [],
         }),
-      ).rejects.toThrow('Vendor not found')
+      ).rejects.toThrow('Bestellung konnte nicht erstellt werden')
     })
   })
 
   describe('useReceiveGoods', () => {
-    it('surfaces backend error message on failure', async () => {
+    it('surfaces translated fallback error message on failure', async () => {
       vi.mocked(fetchWithAuth).mockResolvedValue(
         createJsonResponse(
           { message: 'Cannot receive more than ordered for item cat-1' },
@@ -135,12 +135,12 @@ describe('purchase orders api hooks', () => {
           orderId: 'po-1',
           items: [{ itemId: 'cat-1', quantity: 10 }],
         }),
-      ).rejects.toThrow('Cannot receive more than ordered for item cat-1')
+      ).rejects.toThrow('Wareneingang konnte nicht gebucht werden')
     })
   })
 
   describe('useUpdatePOItem', () => {
-    it('surfaces backend error message on failure', async () => {
+    it('surfaces translated fallback error message on failure', async () => {
       vi.mocked(fetchWithAuth).mockResolvedValue(
         createJsonResponse(
           { message: 'Cannot reduce quantity below 5 already received' },
@@ -158,12 +158,12 @@ describe('purchase orders api hooks', () => {
           itemId: 'item-1',
           updates: { quantity: 2 },
         }),
-      ).rejects.toThrow('Cannot reduce quantity below 5 already received')
+      ).rejects.toThrow('Bestellposition konnte nicht aktualisiert werden')
     })
   })
 
   describe('useDeletePOItem', () => {
-    it('surfaces backend error message on failure', async () => {
+    it('surfaces translated fallback error message on failure', async () => {
       vi.mocked(fetchWithAuth).mockResolvedValue(
         createJsonResponse(
           { message: 'Cannot delete an item that has already been received' },
@@ -181,7 +181,7 @@ describe('purchase orders api hooks', () => {
           itemId: 'item-1',
         }),
       ).rejects.toThrow(
-        'Cannot delete an item that has already been received',
+        'Bestellposition konnte nicht gelöscht werden',
       )
     })
   })

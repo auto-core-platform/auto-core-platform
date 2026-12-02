@@ -30,7 +30,7 @@ describe("fetchJsonWithAuth", () => {
     expect(options.headers.get("Content-Type")).toBe("application/json");
   });
 
-  it("preserves the backend error message", async () => {
+  it("uses the fallback instead of raw backend error message", async () => {
     vi.stubGlobal(
       "fetch",
       vi
@@ -44,7 +44,7 @@ describe("fetchJsonWithAuth", () => {
     );
 
     await expect(fetchJsonWithAuth("/api/bays", "Fallback")).rejects.toThrow(
-      "Original backend message",
+      "Fallback",
     );
   });
 

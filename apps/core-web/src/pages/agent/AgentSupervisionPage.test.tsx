@@ -1380,7 +1380,7 @@ describe('AgentSupervisionPage', () => {
       fireEvent.click(screen.getByTestId('approve-btn-mcp-prop-1'))
 
       await waitFor(() =>
-        expect(toast.error).toHaveBeenCalledWith('Proposal has expired'),
+        expect(toast.error).toHaveBeenCalledWith(deAgent.approvals.approveError),
       )
       expect(toast.success).not.toHaveBeenCalledWith(deAgent.approvals.approveSuccess)
     })

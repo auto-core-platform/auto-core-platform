@@ -104,6 +104,6 @@ describe('audit api hooks', () => {
       expect(result.current.isError).toBe(true)
     })
 
-    expect(result.current.error?.message).toBe('Unauthorized audit access')
+    expect(result.current.error?.message).toBe('Failed to fetch audit logs')
   })
 })
