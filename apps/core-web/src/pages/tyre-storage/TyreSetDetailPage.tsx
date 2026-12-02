@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTyreSet, type TyreSet } from '@/api/tyre-storage'
 import { useAuthSession } from '@/api/auth-session'
-import { useMySites } from '@/api/sites'
+import { useMySites, type MeSite } from '@/api/sites'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { TyreReport } from '@/features/tyre-report/TyreReport'
@@ -295,6 +295,10 @@ function canWriteTyreSet(role: string | undefined): boolean {
   return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
 }
 
+function siteNameForSet(sites: MeSite[] | undefined, siteId: string): string | undefined {
+  return sites?.find((site) => site.id === siteId)?.name
+}
+
 function canInspectTyreSet(
   action: ReturnType<typeof createTyreSetTyreMeasurementAction>,
   role: string | undefined,
@@ -437,7 +441,7 @@ export default function TyreSetDetailPage() {
   return (
     <TyreSetDetailView
       tyreSet={tyreSet}
-      siteName={sites?.find((site) => site.id === tyreSet.siteId)?.name}
+      siteName={siteNameForSet(sites, tyreSet.siteId)}
       role={role}
       canWrite={canWrite}
       canInspect={canInspect}
