@@ -4,8 +4,8 @@ import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format'
 
 const PRINT_STYLES = `
+  @page { size: A6; margin: 0; }
   @media print {
-    @page { size: A6; margin: 0; }
     body * { visibility: hidden; }
     .tyre-set-detail, .tyre-set-detail * { visibility: visible; }
     .tyre-set-detail .no-print { display: none !important; }

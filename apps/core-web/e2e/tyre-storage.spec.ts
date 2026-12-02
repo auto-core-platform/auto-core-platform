@@ -159,6 +159,13 @@ function detailField(key: 'bin' | 'location' | 'plannedSwap', value: string) {
   return DE_INVENTORY.tyreStorage.detail[key].replace('{{value}}', value)
 }
 
+/** The hidden print tag repeats storage rows for paper; on-screen assertions stay inside the visible storage card. */
+function storageCard(page: Page): Locator {
+  return page
+    .locator('.tyre-set-detail .no-print')
+    .filter({ hasText: DE_INVENTORY.tyreStorage.detail.storageTitle })
+}
+
 /** Waits out the 200 ms framer-motion route fade so screenshots capture the final state, not a transition. */
 async function waitForRouteFade(page: import('@playwright/test').Page) {
   await expect(async () => {
@@ -306,7 +313,7 @@ test.describe('Reifenlager', () => {
       name: DE_INVENTORY.tyreStorage.detail.storageTitle,
     })
     const firstWheel = page.getByRole('article', { name: 'Vorne links' })
-    const binRow = page.getByText(`Lagerplatz: ${mockTyreSet.binLabel}`)
+    const binRow = storageCard(page).getByText(`Lagerplatz: ${mockTyreSet.binLabel}`)
     await expect(storageTitle).toBeVisible({ timeout: 20_000 })
     await expect(firstWheel).toBeVisible({ timeout: 20_000 })
 
@@ -481,7 +488,7 @@ test.describe('Reifenlager', () => {
     await expect(page).toHaveURL(/\/workshop\/tyre-storage\/tyre-set-1$/)
     await expect(page.getByRole('heading', { level: 1, name: "Winter 18\"" })).toBeVisible()
     await expect(page.getByText(DE_STATUS.IN_STORAGE, { exact: true })).toBeVisible()
-    await expect(page.getByText(detailField('bin', 'QA1130R-R01-A3'))).toBeVisible()
+    await expect(storageCard(page).getByText(detailField('bin', 'QA1130R-R01-A3'))).toBeVisible()
     await expect(page.getByText(detailField('location', 'QA1130R-R01'))).toBeVisible()
     await expect(page.getByText(detailField('plannedSwap', '01.12.2026'))).toBeVisible()
     await waitForRouteFade(page)
@@ -708,6 +715,99 @@ test.describe('Reifenlager', () => {
     expect(box!.height, 'order picker option touch target at 375px').toBeGreaterThanOrEqual(43.5)
     await expectNoPageScroll(page)
     await testInfo.attach('aut-1127-order-picker-open-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  // AUT-1121 scenario 4: print media shows only the A6 label; @page removes the browser margins.
+  test('WHEN print media is emulated THEN only the tyre label is visible and an @page rule sets A6 without margins', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }]),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
+      if (route.request().method() !== 'GET') {
+        await route.continue()
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...mockTyreSet, latestMeasurement: measurement }),
+      })
+    })
+
+    await corePage.navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await waitForDeNamespace(page, 'workshop')
+    await expect(page.getByRole('heading', { name: mockTyreSet.label })).toBeVisible({
+      timeout: 20_000,
+    })
+
+    const tag = page.locator('.tyre-set-print-tag')
+    await expect(tag).toBeHidden()
+
+    await page.emulateMedia({ media: 'print' })
+    await expect(tag).toBeVisible()
+    await expect(tag).toContainText('Winter')
+    await expect(tag).toContainText('Regal: RACK-A')
+    await expect(tag).toContainText('Lagerplatz: R3-F2-07')
+    await expect(tag).toContainText('DOT: 1220')
+    await expect(tag).toContainText('Profil: 3,5 mm · Grenzwertig')
+    await expect(tag).toContainText('Eingelagert am: 01.01.2026')
+    await expect(tag).toContainText('Filiale Wien')
+    for (const section of await page.locator('.tyre-set-detail .no-print').all()) {
+      await expect(section).toBeHidden()
+    }
+    await expect(page.locator('h1')).toBeHidden()
+
+    const printRules = await page.evaluate(() => {
+      let pageRuleCss: string | null = null
+      for (const sheet of document.styleSheets) {
+        try {
+          for (const rule of sheet.cssRules) {
+            const candidates = rule instanceof CSSMediaRule ? [...rule.cssRules] : [rule]
+            for (const inner of candidates) {
+              if (inner instanceof CSSPageRule) {
+                pageRuleCss = inner.cssText
+              }
+            }
+          }
+        } catch {
+          // Cross-origin sheets expose no cssRules; the label style is same-origin.
+        }
+      }
+      // Chromium omits the size descriptor from CSSPageRule.cssText, so read it from the declared style.
+      const declared = [...document.querySelectorAll('style')]
+        .map((element) => element.textContent ?? '')
+        .find((text) => text.includes('@page'))
+      return { pageRuleCss, declared: declared ?? null }
+    })
+    expect(printRules.pageRuleCss).toContain('margin: 0px')
+    expect(printRules.declared).toContain('size: A6')
+    await testInfo.attach('aut-1121-print-tag-print-media-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.emulateMedia({ media: 'screen' })
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(tag).toBeHidden()
+    const printButton = page.getByRole('button', { name: DE_INVENTORY.actions.printTag })
+    await expect(printButton).toBeVisible()
+    const box = await printButton.boundingBox()
+    expect(box!.height, 'print button touch target at 375px').toBeGreaterThanOrEqual(43.5)
+    await printButton.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-1121-print-tag-screen-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
