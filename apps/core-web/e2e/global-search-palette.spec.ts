@@ -440,4 +440,54 @@ test.describe('AUT-663: global search palette', () => {
     await expect(page.getByText('Zuletzt geöffnet')).toBeVisible();
     await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
   });
+
+  // AUT-1163: the palette opened with focus on the close X, so the first keystrokes never reached the input.
+  test('keeps typed text in the input and filters the results', async ({ page }) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/search'), (route) => {
+      const query = (new URL(route.request().url()).searchParams.get('q') ?? '').toLowerCase();
+      const rows = [
+        { id: 'c0000000-0000-4000-8000-00000000000a', title: 'Anna Huber', subtitle: 'huber@example.at' },
+        { id: 'c0000000-0000-4000-8000-00000000000b', title: 'Josef Bauer', subtitle: 'bauer@example.at' },
+      ].filter((row) => row.title.toLowerCase().includes(query));
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          groups: [{ type: 'customer', results: rows.map((row) => ({ type: 'customer', ...row, href: `/customers/${row.id}`, score: 1 })) }],
+        }),
+      });
+    });
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await expect(input, 'the palette must open with its input focused').toBeFocused();
+    await input.pressSequentially('Huber');
+
+    await expect(input).toHaveValue('Huber');
+    await expect(page.getByRole('option', { name: /Anna Huber/ })).toBeVisible();
+    await expect(page.getByRole('option', { name: /Josef Bauer/ })).toHaveCount(0);
+  });
+
+  // AUT-1163: Escape then Ctrl+K reopened only on the third press; one press must always be enough.
+  for (const route of ['/dashboard', '/customers', '/workshop/board', '/inventory', '/settings']) {
+    test(`reopens on the first Ctrl+K after Escape from ${route}`, async ({ page }) => {
+      await mockSearch(page);
+      await page.goto(route);
+
+      await openPalette(page);
+      await page.keyboard.press('Escape');
+      await expect(page.getByPlaceholder(PLACEHOLDER)).toBeHidden();
+
+      await page.keyboard.press('ControlOrMeta+k');
+      const input = page.getByPlaceholder(PLACEHOLDER);
+      await expect(input, `${route}: one Ctrl+K must open the palette`).toBeVisible();
+      await expect(input, `${route}: focus must land in the input`).toBeFocused();
+
+      await input.pressSequentially('Huber');
+      await expect(input).toHaveValue('Huber');
+    });
+  }
 });
