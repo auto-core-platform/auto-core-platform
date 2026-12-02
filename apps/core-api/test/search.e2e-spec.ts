@@ -566,6 +566,19 @@ describe('Global search (e2e)', () => {
     });
     umlautIds.stock_vehicle = umlautStock.id;
 
+    const umlautTyreSet = await prismaA.tyreSet.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: mainSiteId,
+        customer_id: umlautCustomer.id,
+        vehicle_id: umlautVehicle.id,
+        label: `Müller${SUFFIX}`,
+        season: 'WINTER',
+        status: 'IN_STORAGE',
+      },
+    });
+    umlautIds.tyre_set = umlautTyreSet.id;
+
     umlautIds.workshop_order = await createOrder(
       mainSiteId,
       `WO-UML-${SUFFIX}`,
