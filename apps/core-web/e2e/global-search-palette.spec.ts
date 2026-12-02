@@ -6,7 +6,7 @@ import {
 } from './utils/mock-factories';
 
 /**
- * AUT-663: the Cmd+K palette answers from one GET /api/search. The API is mocked; the session is the
+ * The Cmd+K palette answers from one POST /api/search/stream. The API is mocked; the session is the
  * e2e ADMIN (user e2e-test-user, tenant e2e-tenant-id).
  */
 
@@ -49,19 +49,31 @@ const CASES = [
   { name: 'invoice', result: 'RE-2026-0012', url: /\/sales\/invoices\/b0000000-0000-4000-8000-000000000004/ },
 ];
 
-async function mockSearch(page: Page, requests: URL[] = []) {
+type SearchRequest = { q: string; types?: string };
+
+async function mockSearch(
+  page: Page,
+  requests: SearchRequest[] = [],
+  groupsFor = async (_query: SearchRequest) => SEARCH_RESPONSE.groups,
+) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
     route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
   );
-  await page.route(AutoCorePage.apiRouteMatcher('/api/search'), (route) => {
-    requests.push(new URL(route.request().url()));
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(SEARCH_RESPONSE) });
+  await page.route(AutoCorePage.apiRouteMatcher('/api/search/stream'), async (route) => {
+    const query = route.request().postDataJSON() as SearchRequest;
+    requests.push(query);
+    const groups = await groupsFor(query);
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/x-ndjson',
+      body: groups.map((group) => `${JSON.stringify(group)}\n`).join(''),
+    });
   });
 }
 
 async function openPalette(page: Page) {
-  // The shortcut listener is attached with the app shell, so wait for the sidebar first.
-  await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toBeVisible();
+  // The sidebar trigger is part of the shell on both desktop and mobile.
+  await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible();
   await page.keyboard.press('ControlOrMeta+k');
   const input = page.getByPlaceholder(PLACEHOLDER);
   await expect(input).toBeVisible();
@@ -71,7 +83,7 @@ async function openPalette(page: Page) {
 test.describe('AUT-663: global search palette', () => {
   for (const { name, result, url } of CASES) {
     test(`finds and opens a ${name}`, async ({ page }) => {
-      const requests: URL[] = [];
+      const requests: SearchRequest[] = [];
       await mockSearch(page, requests);
       await page.goto('/dashboard');
 
@@ -81,7 +93,7 @@ test.describe('AUT-663: global search palette', () => {
 
       await expect(page).toHaveURL(url);
       expect(requests).toHaveLength(1);
-      expect(requests[0].searchParams.get('q')).toBe('muster');
+      expect(requests[0].q).toBe('muster');
     });
   }
 
@@ -98,7 +110,7 @@ test.describe('AUT-663: global search palette', () => {
   });
 
   test('sends a prefix as the types filter', async ({ page }) => {
-    const requests: URL[] = [];
+    const requests: SearchRequest[] = [];
     await mockSearch(page, requests);
     await page.goto('/dashboard');
 
@@ -107,9 +119,62 @@ test.describe('AUT-663: global search palette', () => {
 
     await expect(page.getByRole('option', { name: /RE-2026-0012/ })).toBeVisible();
     expect(requests).toHaveLength(1);
-    expect(requests[0].searchParams.get('q')).toBe('RE-2026');
-    expect(requests[0].searchParams.get('types')).toBe('invoice');
+    expect(requests[0]).toEqual({ q: 'RE-2026', types: 'invoice' });
   });
+
+  for (const width of [1440, 375]) {
+    test(`hides loading while typing at ${width}px`, async ({ page }, testInfo) => {
+      const requests: SearchRequest[] = [];
+      await mockSearch(page, requests);
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto('/dashboard');
+      const input = await openPalette(page);
+      await page.clock.install();
+      await page.clock.pauseAt(new Date(Date.now() + 1000));
+
+      await input.pressSequentially('W-1130QA');
+      await page.clock.runFor(250);
+
+      await expect(input).toHaveValue('W-1130QA');
+      await expect(page.getByRole('status', { name: 'Laden…' })).toHaveCount(0);
+      expect(requests).toEqual([]);
+      await expect(input).toBeInViewport();
+      await testInfo.attach(`search-debouncing-${width}`, {
+        body: await page.screenshot(), contentType: 'image/png',
+      });
+    });
+
+    test(`keeps the previous result while a new query loads at ${width}px`, async ({ page }, testInfo) => {
+      const release = Promise.withResolvers<void>();
+      await mockSearch(page, [], async ({ q }) => {
+        if (q === 'muster') return SEARCH_RESPONSE.groups.slice(0, 1);
+        await release.promise;
+        return SEARCH_RESPONSE.groups.slice(1, 2);
+      });
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto('/dashboard');
+      const input = await openPalette(page);
+      const previous = page.getByRole('option', { name: /Erika Musterfrau/ });
+      await input.fill('muster');
+      await expect(previous).toBeVisible();
+
+      const started = page.waitForRequest((req) => new URL(req.url()).pathname === '/api/search/stream');
+      try {
+        await input.fill('W-MUS1');
+        await started;
+        await expect(page.getByRole('status', { name: 'Laden…' })).toBeVisible();
+        await expect(previous).toBeInViewport();
+        await testInfo.attach(`search-previous-results-${width}`, {
+          body: await page.screenshot(), contentType: 'image/png',
+        });
+      } finally {
+        release.resolve();
+      }
+
+      await expect(page.getByRole('option', { name: /W-MUS1/ })).toBeVisible();
+      await expect(previous).toHaveCount(0);
+    });
+  }
 
   test.describe('AUT-692: context actions from the action registry', () => {
     const orderId = 'f0000000-0000-4000-8000-000000000003';

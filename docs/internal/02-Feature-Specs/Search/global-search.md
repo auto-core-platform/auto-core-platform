@@ -15,7 +15,7 @@ tags:
 
 ## Summary
 
-> `GET /api/search` replaces the command palette's separate requests with one call. It returns grouped, ranked results for all 19 entity types, isolated by tenant, filtered by session role on the server, ordered by site and tolerant of a single failing type.
+> The command palette uses one `POST /api/search/stream` after a 300 ms debounce. Each provider sends ranked results independently under the same tenant, site and role rules as `GET /api/search`.
 
 ---
 
@@ -23,13 +23,15 @@ tags:
 
 `GET /api/search?q=&types=&limit=`
 
+`POST /api/search/stream` accepts the same fields as a JSON body. Keeping `q` in the body keeps it out of hosted request URLs. The response is UTF-8 NDJSON with one group per line, in completion order. `VITE_SEARCH_API_BASE_URL` points to Cloud Run in production because Firebase Hosting buffers responses from rewrites.
+
 | Param | Rule |
 |---|---|
 | `q` | Trimmed. At least 2 characters; a purely numeric input may be 1 character. At most 100. |
 | `types` | Optional, comma-separated subset of the 19 types. Types the session role may not see are dropped silently. |
 | `limit` | Results per type. Default 5, maximum 10. |
 
-The route is `@MechanicAccessible()`, so TECH sessions get `200` with their restricted types instead of `403`.
+Both routes are `@MechanicAccessible()`. TECH sessions get `200` with their restricted types.
 
 ## Result format
 
@@ -47,9 +49,10 @@ The route is `@MechanicAccessible()`, so TECH sessions get `200` with their rest
 }
 ```
 
-- Groups follow the provider registry order: `customer`, `vehicle`, `stock_vehicle`, `workshop_order`, `appointment`, `estimate`, `sales_order`, `vehicle_sale`, `invoice`, `credit_note`, `part`, `labor_operation`, `vendor`, `purchase_order`, `purchase_invoice`, `employee`, `user`, `legal_entity`, `site`.
-- `siteId` is set only for site-scoped types. `error: "unavailable"` appears only on a group whose provider failed (its `results` is empty); the other groups are unaffected.
+- The grouped GET response and the palette display groups in registry order: `customer`, `vehicle`, `stock_vehicle`, `workshop_order`, `appointment`, `estimate`, `sales_order`, `vehicle_sale`, `invoice`, `credit_note`, `part`, `labor_operation`, `vendor`, `purchase_order`, `purchase_invoice`, `employee`, `user`, `legal_entity`, `site`.
+- `siteId` is set only for site-scoped types. A provider failure or 2.5 s timeout yields `error: "unavailable"` and an empty `results` array for that provider.
 - Order inside a group: active-site hits first, then `score` descending, then the provider's database order (which always ends in `id`).
+- Each provider contributes one `search provider timing` log entry with `type`, `outcome` and `durationMs`. Group timings by `type` and investigate durations above 300 ms. Search text, result content and provider error messages are excluded.
 
 ## Matching
 

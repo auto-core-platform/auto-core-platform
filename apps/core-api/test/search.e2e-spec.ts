@@ -1044,12 +1044,72 @@ describe('Global search (e2e)', () => {
   });
 
   describe('partial failure', () => {
+    async function openSearchStream(token: string, q: string, types: string[]) {
+      return fetch(`${await app.getUrl()}/api/search/stream`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ q, types: types.join(',') }),
+      });
+    }
+
+    beforeAll(async () => {
+      await app.listen(0, '127.0.0.1');
+    });
+
+    it('streams scoped workshop hits within 500 ms while another provider takes 2 s', async () => {
+      const customer = providers.find((provider) => provider.type === 'customer')!;
+      const searchCustomer = customer.search.bind(customer);
+      const slow = jest.spyOn(customer, 'search').mockImplementation(async (ctx) => {
+        // The delay simulates the slow provider whose latency this test isolates.
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        return searchCustomer(ctx);
+      });
+      const q = `WO-SRCH-${SUFFIX}`;
+      try {
+        const startedAt = performance.now();
+        const response = await openSearchStream(techToken, q, ['customer', 'workshop_order', 'invoice']);
+        expect(response.status).toBe(200);
+        expect(response.headers.get('content-type')).toContain('application/x-ndjson');
+        const reader = response.body!.pipeThrough(new TextDecoderStream()).getReader();
+        try {
+          let received = '';
+          while (!received.includes('\n')) {
+            const chunk = await reader.read();
+            if (chunk.done) throw new Error('Search ended before returning a group');
+            received += chunk.value;
+          }
+          expect(performance.now() - startedAt).toBeLessThan(500);
+          const first = JSON.parse(received.split('\n')[0]) as Group;
+          expect(first.type).toBe('workshop_order');
+          expect(first.results.map((r) => [r.id, r.siteId])).toEqual([[ids.orderMain, mainSiteId]]);
+
+          for (;;) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            received += chunk.value;
+          }
+          expect(received.trim().split('\n').map((line) => (JSON.parse(line) as Group).type)).toEqual([
+            'workshop_order', 'customer',
+          ]);
+        } finally {
+          await reader.cancel();
+        }
+
+        const otherTenant = await openSearchStream(tenantBToken, q, ['workshop_order']);
+        expect(JSON.parse((await otherTenant.text()).trim())).toEqual({ type: 'workshop_order', results: [] });
+      } finally {
+        slow.mockRestore();
+      }
+    });
+
     it('returns 200 with error: unavailable on the failing group without affecting other groups', async () => {
       const spy = jest
         .spyOn(providers[0], 'search')
         .mockRejectedValueOnce(new Error('provider boom'));
       try {
-        const groups = await groupsFor(adminToken, `Searchable${SUFFIX}`);
+        const response = await openSearchStream(adminToken, `Searchable${SUFFIX}`, ['customer', 'part']);
+        expect(response.status).toBe(200);
+        const groups = (await response.text()).trim().split('\n').map((line) => JSON.parse(line) as Group);
         const failing = groups.find((g) => g.type === providers[0].type);
         expect(failing).toEqual({
           type: providers[0].type,

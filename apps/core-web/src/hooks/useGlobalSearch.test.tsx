@@ -1,25 +1,23 @@
-import { act, renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGlobalSearch } from './useGlobalSearch'
 import * as clientApi from '@/api/client'
-import type { SearchResponse } from '@/api/search'
+import type { SearchGroup } from '@/api/search'
 
 vi.mock('@/api/client', () => ({
   fetchWithAuth: vi.fn(),
 }))
 
-const customerGroup: SearchResponse = {
-  groups: [
-    {
-      type: 'customer',
-      results: [
-        { type: 'customer', id: 'c-1', title: 'Erika Musterfrau', subtitle: null, href: '/customers/c-1', score: 1 },
-      ],
-    },
+const customerGroup: SearchGroup = {
+  type: 'customer',
+  results: [
+    { type: 'customer', id: 'c-1', title: 'Erika Musterfrau', subtitle: null, href: '/customers/c-1', score: 1 },
   ],
 }
+const SEARCH_PATH = '/api/search/stream'
+const SCOPE = 'tenant-a/site-a/ADMIN'
 
 function createWrapper() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -29,10 +27,26 @@ function createWrapper() {
 }
 
 const mockFetch = () => vi.mocked(clientApi.fetchWithAuth)
-const respond = (body: SearchResponse = customerGroup) =>
-  mockFetch().mockImplementation(async () => new Response(JSON.stringify(body), { status: 200 }))
-const calledUrls = () => mockFetch().mock.calls.map(([url]) => String(url))
+const toLine = (group: SearchGroup) => `${JSON.stringify(group)}\n`
+const respond = (groups: SearchGroup[] = [customerGroup]) =>
+  mockFetch().mockImplementation(async () => new Response(groups.map(toLine).join('')))
+const sentQueries = () => mockFetch().mock.calls.map(([, init]) => JSON.parse(String(init?.body)) as object)
 const advance = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms))
+
+async function settleDebounce() {
+  await advance(300)
+  await advance(20)
+}
+
+function prepareStream() {
+  let writer: ReadableStreamDefaultController<Uint8Array>
+  const stream = new ReadableStream<Uint8Array>({ start: (controller) => { writer = controller } })
+  mockFetch().mockResolvedValueOnce(new Response(stream))
+  return {
+    send: (group: SearchGroup) => writer.enqueue(new TextEncoder().encode(toLine(group))),
+    close: () => writer.close(),
+  }
+}
 
 describe('useGlobalSearch', () => {
   beforeEach(() => {
@@ -45,39 +59,98 @@ describe('useGlobalSearch', () => {
   })
 
   it('sends no request for an empty input', async () => {
-    const { result } = renderHook(() => useGlobalSearch(''), { wrapper: createWrapper() })
+    const { result } = renderHook(() => useGlobalSearch('', SCOPE), { wrapper: createWrapper() })
     await advance(1000)
 
     expect(mockFetch()).not.toHaveBeenCalled()
     expect(result.current).toMatchObject({ groups: [], isLoading: false, error: null })
   })
 
-  it('debounces typing into exactly one GET /api/search', async () => {
-    respond()
-    const { result, rerender } = renderHook(({ input }) => useGlobalSearch(input), {
+  it('shows loading only after typing W-1130QA has debounced and the request is in flight', async () => {
+    const stream = prepareStream()
+    const { result, rerender } = renderHook(({ input }) => useGlobalSearch(input, SCOPE), {
       wrapper: createWrapper(),
       initialProps: { input: '' },
     })
 
-    rerender({ input: 'mu' })
-    await advance(100)
-    rerender({ input: 'mus' })
-    await advance(100)
-    rerender({ input: 'must' })
+    for (const [index] of [...'W-1130QA'].entries()) {
+      rerender({ input: 'W-1130QA'.slice(0, index + 1) })
+      await advance(index === 7 ? 299 : 50)
+      expect(result.current.isLoading).toBe(false)
+    }
     expect(mockFetch()).not.toHaveBeenCalled()
+
+    await advance(1)
     expect(result.current.isLoading).toBe(true)
+    expect(mockFetch()).toHaveBeenCalledWith(SEARCH_PATH, expect.objectContaining({ method: 'POST' }))
+    expect(sentQueries()).toEqual([{ q: 'W-1130QA' }])
 
-    await advance(300)
+    stream.send(customerGroup)
     await advance(50)
-
-    expect(calledUrls()).toEqual(['/api/search?q=must'])
-    expect(result.current.groups).toEqual(customerGroup.groups)
+    expect(result.current.groups).toEqual([customerGroup])
     expect(result.current.isLoading).toBe(false)
+    stream.close()
+  })
+
+  it('debounces again after returning to an earlier search string', async () => {
+    respond()
+    const { rerender } = renderHook(({ input }) => useGlobalSearch(input, SCOPE), {
+      wrapper: createWrapper(),
+      initialProps: { input: 'mu' },
+    })
+    await settleDebounce()
+    mockFetch().mockClear()
+
+    rerender({ input: 'mus' })
+    await advance(50)
+    rerender({ input: 'mu' })
+    await advance(299)
+
+    expect(sentQueries()).toEqual([])
+  })
+
+  it('keeps the previous result through typing and the next pending request', async () => {
+    respond()
+    const { result, rerender } = renderHook(({ input }) => useGlobalSearch(input, SCOPE), {
+      wrapper: createWrapper(),
+      initialProps: { input: 'muster' },
+    })
+    await settleDebounce()
+    expect(result.current.groups).toEqual([customerGroup])
+
+    const stream = prepareStream()
+    rerender({ input: 'werkstatt' })
+    expect(result.current.groups).toEqual([customerGroup])
+    await settleDebounce()
+    stream.send({ type: 'customer', results: [] })
+    const failed: SearchGroup = { type: 'vehicle', results: [], error: 'unavailable' }
+    stream.send(failed)
+    await advance(20)
+    expect(result.current.groups).toEqual([customerGroup])
+
+    stream.close()
+    await advance(20)
+    expect(result.current.groups).toEqual([failed])
+  })
+
+  it('drops previous results immediately when the search scope changes', async () => {
+    respond()
+    const { result, rerender } = renderHook(({ scope }) => useGlobalSearch('muster', scope), {
+      wrapper: createWrapper(),
+      initialProps: { scope: SCOPE },
+    })
+    await settleDebounce()
+    expect(result.current.groups).toEqual([customerGroup])
+
+    const stream = prepareStream()
+    rerender({ scope: 'tenant-b/site-b/ADMIN' })
+    expect(result.current.groups).toEqual([])
+    stream.close()
   })
 
   it('does not search below the backend minimum length, but searches a single digit', async () => {
     respond()
-    const { rerender } = renderHook(({ input }) => useGlobalSearch(input), {
+    const { rerender } = renderHook(({ input }) => useGlobalSearch(input, SCOPE), {
       wrapper: createWrapper(),
       initialProps: { input: 'a' },
     })
@@ -86,20 +159,20 @@ describe('useGlobalSearch', () => {
 
     rerender({ input: '7' })
     await advance(400)
-    expect(calledUrls()).toEqual(['/api/search?q=7'])
+    expect(sentQueries()).toEqual([{ q: '7' }])
   })
 
   it('turns a prefix into the types parameter and strips it from q', async () => {
     respond()
-    renderHook(() => useGlobalSearch('fz: W-123'), { wrapper: createWrapper() })
+    renderHook(() => useGlobalSearch('fz: W-123', SCOPE), { wrapper: createWrapper() })
     await advance(400)
 
-    expect(calledUrls()).toEqual(['/api/search?q=W-123&types=vehicle%2Cstock_vehicle'])
+    expect(sentQueries()).toEqual([{ q: 'W-123', types: 'vehicle,stock_vehicle' }])
   })
 
   it('does not search when only a prefix is typed', async () => {
     respond()
-    renderHook(() => useGlobalSearch('k:'), { wrapper: createWrapper() })
+    renderHook(() => useGlobalSearch('k:', SCOPE), { wrapper: createWrapper() })
     await advance(400)
 
     expect(mockFetch()).not.toHaveBeenCalled()
@@ -115,7 +188,7 @@ describe('useGlobalSearch', () => {
           signal.addEventListener('abort', () => reject(new DOMException('aborted', 'AbortError')))
         }),
     )
-    const { rerender } = renderHook(({ input }) => useGlobalSearch(input), {
+    const { rerender } = renderHook(({ input }) => useGlobalSearch(input, SCOPE), {
       wrapper: createWrapper(),
       initialProps: { input: 'mu' },
     })
@@ -123,6 +196,7 @@ describe('useGlobalSearch', () => {
     expect(signals).toHaveLength(1)
 
     rerender({ input: 'mus' })
+    expect(signals[0].aborted).toBe(true)
     await advance(300)
 
     expect(signals).toHaveLength(2)
@@ -132,22 +206,19 @@ describe('useGlobalSearch', () => {
 
   it('reports a failed request as an error with no groups', async () => {
     mockFetch().mockResolvedValue(new Response('{}', { status: 500 }))
-    const { result } = renderHook(() => useGlobalSearch('mu'), { wrapper: createWrapper() })
-    await advance(300)
-    vi.useRealTimers()
+    const { result } = renderHook(() => useGlobalSearch('mu', SCOPE), { wrapper: createWrapper() })
+    await settleDebounce()
 
-    await waitFor(() => expect(result.current.error).toBeInstanceOf(Error))
+    expect(result.current.error).toBeInstanceOf(Error)
     expect(result.current.groups).toEqual([])
   })
 
   it('keeps the groups of a group that failed next to the others', async () => {
-    respond({
-      groups: [{ type: 'customer', results: [], error: 'unavailable' }, ...customerGroup.groups.map((g) => ({ ...g, type: 'vehicle' as const }))],
-    })
-    const { result } = renderHook(() => useGlobalSearch('mu'), { wrapper: createWrapper() })
-    await advance(300)
+    respond([{ type: 'vehicle', results: [], error: 'unavailable' }, customerGroup])
+    const { result } = renderHook(() => useGlobalSearch('mu', SCOPE), { wrapper: createWrapper() })
+    await settleDebounce()
 
-    expect(result.current.groups.map((group) => group.type)).toEqual(['customer', 'vehicle'])
+    expect(result.current.groups.map((group) => group.type)).toEqual(['vehicle', 'customer'])
     expect(result.current.error).toBeNull()
   })
 })

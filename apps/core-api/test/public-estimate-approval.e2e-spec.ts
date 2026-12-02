@@ -21,6 +21,7 @@ import { teardownTestApp } from './test-lifecycle.js';
 import { DOMAIN_EVENT_TYPES } from '../src/domain-event-store/domain-event.constants.js';
 import { WORKSHOP_ESTIMATE_DECIDED_INTERNAL_NOTICE_CONSUMER } from '../src/domain-event-consumer/domain-event-consumer.constants.js';
 import { WorkshopEstimateDecidedConsumerService } from '../src/workshop/workshop-estimate-decided-consumer.service.js';
+import { orderTyreMediaStorageKeyPrefix } from '../src/tyre-measurement/tyre-measurement-media-scope.js';
 import { assertDomainEventHasNoToken } from './domain-event-assertions.js';
 
 const SEND_FLAG = 'CUSTOMER_ESTIMATE_SEND_ENABLED';
@@ -509,25 +510,12 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
         },
         select: { id: true },
       }));
-    const checkIn = await prisma.workshopCheckIn.create({
-      data: {
-        tenant_id: tenantId,
-        workshop_order_id: orderId,
-        status: 'DRAFT',
-        condition_json: {},
-        damage_markers_json: [],
-        odometer: 120000,
-        fuel_level: 40,
-      },
-      select: { id: true },
-    });
-    const storageKey = `tenants/${tenantId}/orders/${orderId}/check-in/${checkIn.id}/fl.jpg`;
+    const storageKey = `${orderTyreMediaStorageKeyPrefix(tenantId, orderId)}fl.jpg`;
     const media = await prisma.workshopMedia.create({
       data: {
         tenant_id: tenantId,
         workshop_order_id: orderId,
-        check_in_id: checkIn.id,
-        purpose: 'CHECK_IN',
+        purpose: 'GENERAL',
         uploaded_by_employee_id: employee.id,
         storage_bucket: 'workshop-media-e2e',
         storage_key: storageKey,
@@ -585,7 +573,6 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     const serialised = JSON.stringify(read.body);
     expect(serialised).not.toContain(tenantId);
     expect(serialised).not.toContain(orderId);
-    expect(serialised).not.toContain(checkIn.id);
     expect(serialised).not.toContain(media.id);
     expect(serialised).not.toContain(storageKey);
 

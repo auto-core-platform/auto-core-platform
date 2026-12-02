@@ -383,7 +383,9 @@
       "closedWithHoliday": "Closed — {{name}}",
       "bay": "Bay",
       "bookSlot": "Book {{label}}",
-      "bookSlotAria": "Book slot"
+      "bookSlotAria": "Book slot",
+      "moreOrders_one": "Show {{count}} more order on {{date}}",
+      "moreOrders_other": "Show {{count}} more orders on {{date}}"
     },
     "page": {
       "title": "Workshop Planner",

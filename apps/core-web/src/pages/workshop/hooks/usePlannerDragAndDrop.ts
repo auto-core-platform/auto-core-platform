@@ -26,7 +26,7 @@ export function usePlannerDragAndDrop(params: {
     : null
 
   const handleDragStart = React.useCallback((event: DragStartEvent) => {
-    setActiveBookingId(String(event.active.id))
+    setActiveBookingId(String(event.active.data?.current?.orderId ?? event.active.id))
   }, [])
 
   const handleDragEnd = React.useCallback(
@@ -35,7 +35,8 @@ export function usePlannerDragAndDrop(params: {
       const { active, over } = event
       if (!over) return
 
-      const booking = params.bookings.find((row) => row.orderId === String(active.id))
+      const orderId = String(active.data?.current?.orderId ?? active.id)
+      const booking = params.bookings.find((row) => row.orderId === orderId)
       const request = booking
         ? resolvePlannerDragReschedule(
             booking,

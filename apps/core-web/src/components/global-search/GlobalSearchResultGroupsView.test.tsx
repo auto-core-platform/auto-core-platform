@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { Command, CommandList } from '@/components/ui/command'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SearchGroup } from '@/api/search'
@@ -23,6 +23,7 @@ function renderResults(props: Partial<React.ComponentProps<typeof SearchResults>
         <SearchResults
           groups={[]}
           isLoading={false}
+          isSearching={false}
           error={null}
           hasSections={false}
           activeSiteId={ACTIVE_SITE}
@@ -41,14 +42,17 @@ function renderResults(props: Partial<React.ComponentProps<typeof SearchResults>
 }
 
 describe('SearchResults', () => {
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.useRealTimers()
+  })
 
-  it('renders the groups in the order received, each with its label', () => {
+  it('renders streamed groups in palette order, each with its label', () => {
     renderResults({
       groups: [
-        { type: 'customer', results: [result('customer', 'c1', 'Erika Muster')] },
         { type: 'workshop_order', results: [result('workshop_order', 'w1', 'WO-2026-0001')] },
         { type: 'part', results: [result('part', 'p1', 'Bremsscheibe')] },
+        { type: 'customer', results: [result('customer', 'c1', 'Erika Muster')] },
       ],
     })
 
@@ -102,11 +106,18 @@ describe('SearchResults', () => {
     expect(within(row('WO-GONE')).getByText('Anderer Standort')).toBeInTheDocument()
   })
 
-  it('shows skeleton rows while loading, without a searching text or empty message', () => {
-    renderResults({ isLoading: true })
+  it('shows the accessible spinner after the refresh indicator delay', async () => {
+    vi.useFakeTimers()
+    renderResults({ isLoading: true, isSearching: true })
 
-    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
-    expect(screen.queryByText(/Suche…/)).not.toBeInTheDocument()
+    expect(screen.queryByRole('status', { name: 'Laden…' })).not.toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(200))
+    expect(screen.getByRole('status', { name: 'Laden…' })).toBeVisible()
+  })
+
+  it('keeps the empty message hidden while the query debounces', () => {
+    renderResults({ isSearching: true })
+
     expect(screen.queryByText(/Keine Teile/)).not.toBeInTheDocument()
   })
 

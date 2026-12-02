@@ -90,6 +90,7 @@ function mockSearch(overrides: Partial<ReturnType<typeof searchHook.useGlobalSea
   vi.mocked(searchHook.useGlobalSearch).mockReturnValue({
     groups: [],
     isLoading: false,
+    isSearching: false,
     error: null,
     ...overrides,
   })
@@ -255,7 +256,7 @@ describe('GlobalSearch', () => {
   })
 
   it('shows no hint while loading or after a failed request', () => {
-    mockSearch({ isLoading: true })
+    mockSearch({ isLoading: true, isSearching: true })
     const { input } = renderPalette()
     fireEvent.change(input, { target: { value: 'zzz unknown' } })
     expect(screen.queryByText(/No parts, customers/)).not.toBeInTheDocument()

@@ -16,6 +16,105 @@ type PlannerDayGridProps = {
   onSlotClick: (bayId: string, startIso: string) => void
 }
 
+const BAY_LABEL_WIDTH = 140
+const SLOT_MIN_WIDTH = 48
+const CARD_MIN_WIDTH = 120
+const TIMELINE_MIN_WIDTH = 480
+const LANE_HEIGHT_REM = 6
+
+function buildDayTimeline(
+  slots: PlannerSlot[],
+  bookings: PlannerBooking[],
+  { start, end }: ReturnType<typeof buildDayWindow>,
+) {
+  const first = start.getTime()
+  const last = end.getTime()
+  const slotSpans = slots.map((slot) => ({ start: slot.start.getTime(), end: slot.end.getTime() }))
+  const bookingSpans = bookings.map((booking) => {
+    // Keep orders outside opening hours visible at the nearest edge.
+    const start = Math.min(last - 1, Math.max(first, Date.parse(booking.scheduledStartAt)))
+    const end = Math.min(last, Math.max(start + 1, Date.parse(booking.scheduledEndAt)))
+    return { booking, start, end }
+  })
+
+  const minimumWidthsByEnd = new Map<number, Array<{ start: number; width: number }>>([
+    [first, []],
+    [last, []],
+  ])
+  for (const span of [
+    ...slotSpans.map((slot) => ({ ...slot, width: SLOT_MIN_WIDTH })),
+    ...bookingSpans.map(({ start, end }) => ({ start, end, width: CARD_MIN_WIDTH })),
+  ]) {
+    if (!minimumWidthsByEnd.has(span.start)) minimumWidthsByEnd.set(span.start, [])
+    const endingHere = minimumWidthsByEnd.get(span.end) ?? []
+    endingHere.push(span)
+    minimumWidthsByEnd.set(span.end, endingHere)
+  }
+
+  // Widen the time axis where short cards need room so adjacent bookings can share a lane.
+  const offsets = new Map<number, number>()
+  const pixelsPerMs = TIMELINE_MIN_WIDTH / (last - first)
+  let previous = first
+  let width = 0
+  for (const time of [...minimumWidthsByEnd.keys()].sort((a, b) => a - b)) {
+    width += (time - previous) * pixelsPerMs
+    for (const span of minimumWidthsByEnd.get(time)!) {
+      width = Math.max(width, offsets.get(span.start)! + span.width)
+    }
+    offsets.set(time, width)
+    previous = time
+  }
+
+  const slotColumns = slotSpans.map((slot) => {
+    const width = offsets.get(slot.end)! - offsets.get(slot.start)!
+    return `minmax(${width}px, ${width}fr)`
+  }).join(' ')
+  const positionedBookings = bookingSpans.map((span) => ({
+    ...span,
+    left: offsets.get(span.start)! / width * 100,
+    width: (offsets.get(span.end)! - offsets.get(span.start)!) / width * 100,
+  }))
+
+  return { slotColumns, width, positionedBookings }
+}
+
+type PositionedBooking = ReturnType<typeof buildDayTimeline>['positionedBookings'][number]
+
+function DayBookingLanes({
+  bookings,
+}: {
+  bookings: PositionedBooking[]
+}) {
+  const laneEnds: number[] = []
+  const bookingsWithLanes = [...bookings]
+    .sort((a, b) => a.start - b.start)
+    .map((span) => {
+      const availableLane = laneEnds.findIndex((laneEnd) => laneEnd <= span.start)
+      const lane = availableLane === -1 ? laneEnds.length : availableLane
+      laneEnds[lane] = span.end
+      return { ...span, lane }
+    })
+
+  return (
+    <div
+      className="pointer-events-none relative"
+      style={{ height: `${Math.max(1, laneEnds.length) * LANE_HEIGHT_REM}rem` }}
+    >
+      {bookingsWithLanes.map(({ booking, left, width, lane }) => (
+        <PlannerBookingBlock
+          key={booking.orderId}
+          booking={booking}
+          style={{
+            left: `${left}%`,
+            width: `${width}%`,
+            top: `${lane * LANE_HEIGHT_REM + 0.25}rem`,
+          }}
+        />
+      ))}
+    </div>
+  )
+}
+
 function slotDroppableId(bayId: string, startIso: string) {
   return `planner-slot-${bayId}__${startIso}`
 }
@@ -39,7 +138,7 @@ function DroppableSlot({
       type="button"
       ref={setNodeRef}
       data-testid={droppableId}
-      className={`h-full min-h-24 border-r border-border transition-colors ${
+      className={`h-full border-r border-border transition-colors ${
         isOver ? 'bg-border' : 'bg-card hover:bg-muted/50'
       }`}
       onClick={() => onSlotClick(bayId, startIso)}
@@ -59,48 +158,25 @@ export function PlannerDayGrid({
 }: PlannerDayGridProps) {
   const { t } = useTranslation('workshop')
   const dayWindow = buildDayWindow(hours, timezone, date)
-  const totalMs = dayWindow.end.getTime() - dayWindow.start.getTime()
-
-  const bookingsByBay = React.useMemo(() => {
-    const map = new Map<string, PlannerBooking[]>()
-    for (const bay of bays) {
-      map.set(
-        bay.id,
-        bookings.filter((booking) => booking.bayId === bay.id),
-      )
-    }
-    return map
-  }, [bays, bookings])
+  const { width, slotColumns, positionedBookings } = buildDayTimeline(slots, bookings, dayWindow)
+  const rows = bays.map((bay) => ({
+    ...bay,
+    bookings: positionedBookings.filter(({ booking }) => booking.bayId === bay.id),
+  }))
 
   if (slots.length === 0) {
     return (
       <div className="space-y-3">
-        {bays.map((bay) => {
-          const bayBookings = bookingsByBay.get(bay.id) ?? []
-          return (
-            <div key={bay.id} className="rounded-lg border border-border bg-muted/50 p-3">
-              <p className="text-sm font-semibold text-foreground mb-2">{bay.name}</p>
-              <div className="relative min-h-24 rounded-md bg-card border border-dashed border-border">
-                {bayBookings.map((booking) => {
-                  const start = new Date(booking.scheduledStartAt)
-                  const end = new Date(booking.scheduledEndAt)
-                  const left = ((start.getTime() - dayWindow.start.getTime()) / totalMs) * 100
-                  const width = ((end.getTime() - start.getTime()) / totalMs) * 100
-                  return (
-                    <PlannerBookingBlock
-                      key={booking.orderId}
-                      booking={booking}
-                      style={{
-                        left: `${left}%`,
-                        width: `${Math.max(width, 4)}%`,
-                      }}
-                    />
-                  )
-                })}
+        {rows.map((bay) => (
+          <div key={bay.id} className="rounded-lg border border-border bg-muted/50 p-3">
+            <p className="text-sm font-semibold text-foreground mb-2">{bay.name}</p>
+            <div className="overflow-x-auto rounded-md border border-dashed border-border bg-card">
+              <div style={{ minWidth: width }}>
+                <DayBookingLanes bookings={bay.bookings} />
               </div>
             </div>
-          )
-        })}
+          </div>
+        ))}
       </div>
     )
   }
@@ -108,8 +184,11 @@ export function PlannerDayGrid({
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-card">
       <div
-        className="grid min-w-max"
-        style={{ gridTemplateColumns: `140px repeat(${slots.length}, minmax(48px, 1fr))` }}
+        className="grid"
+        style={{
+          minWidth: BAY_LABEL_WIDTH + width,
+          gridTemplateColumns: `${BAY_LABEL_WIDTH}px ${slotColumns}`,
+        }}
       >
         <div className="border-b border-border bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground">
           {t('planner.grid.bay')}
@@ -123,51 +202,26 @@ export function PlannerDayGrid({
           </div>
         ))}
 
-        {bays.map((bay) => {
-          const bayBookings = bookingsByBay.get(bay.id) ?? []
-          return (
-            <React.Fragment key={bay.id}>
-              <div className="border-b border-border px-3 py-2 text-sm font-semibold text-foreground">
-                {bay.name}
-              </div>
-              <div
-                className="relative border-b border-border"
-                style={{
-                  gridColumn: `2 / span ${slots.length}`,
-                  display: 'grid',
-                  gridTemplateColumns: `repeat(${slots.length}, minmax(48px, 1fr))`,
-                }}
-              >
+        {rows.map((bay) => (
+          <React.Fragment key={bay.id}>
+            <div className="border-b border-border px-3 py-2 text-sm font-semibold text-foreground">
+              {bay.name}
+            </div>
+            <div className="relative col-start-2 col-end-[-1] border-b border-border">
+              <div className="absolute inset-0 grid" style={{ gridTemplateColumns: slotColumns }}>
                 {slots.map((slot) => (
                   <DroppableSlot
-                    key={`${bay.id}-${slot.start.toISOString()}`}
+                    key={slot.start.toISOString()}
                     bayId={bay.id}
                     slot={slot}
                     onSlotClick={onSlotClick}
                   />
                 ))}
-                <div className="pointer-events-none absolute inset-0">
-                  {bayBookings.map((booking) => {
-                    const start = new Date(booking.scheduledStartAt)
-                    const end = new Date(booking.scheduledEndAt)
-                    const left = ((start.getTime() - dayWindow.start.getTime()) / totalMs) * 100
-                    const width = ((end.getTime() - start.getTime()) / totalMs) * 100
-                    return (
-                      <PlannerBookingBlock
-                        key={booking.orderId}
-                        booking={booking}
-                        style={{
-                          left: `${left}%`,
-                          width: `${Math.max(width, 4)}%`,
-                        }}
-                      />
-                    )
-                  })}
-                </div>
               </div>
-            </React.Fragment>
-          )
-        })}
+              <DayBookingLanes bookings={bay.bookings} />
+            </div>
+          </React.Fragment>
+        ))}
       </div>
     </div>
   )

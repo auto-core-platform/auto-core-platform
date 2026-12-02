@@ -26,6 +26,7 @@ import {
   TyreWeightClassSource,
   TyreWheelPosition,
   TyreWinterMarking,
+  WorkshopMediaPurpose,
 } from '@prisma/client';
 import { PaginationMetaDto } from '../common/dto/paginated-response.dto.js';
 import type {
@@ -314,4 +315,38 @@ export class TyreMeasurementListResponseDto {
   data!: TyreMeasurementResponseDto[];
   @ApiProperty({ type: PaginationMetaDto })
   meta!: PaginationMetaDto;
+}
+
+export class OrderTyreMediaItemDto {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ enum: ['GENERAL', 'CHECK_IN'] })
+  purpose!: WorkshopMediaPurpose;
+
+  @ApiProperty()
+  mime_type!: string;
+
+  @ApiProperty()
+  size_bytes!: number;
+
+  @ApiProperty({ type: String, nullable: true, required: false })
+  preview_url?: string | null;
+
+  @ApiProperty({ enum: ['PENDING', 'READY', 'FAILED'], required: false })
+  processing_status?: 'PENDING' | 'READY' | 'FAILED';
+}
+
+export class OrderTyreMediaListDto {
+  @ApiProperty({ type: [OrderTyreMediaItemDto] })
+  data!: OrderTyreMediaItemDto[];
+}
+
+/** OpenAPI-only schema for multipart work-order tyre media upload. */
+export class UploadOrderTyreMediaBodyDto {
+  @ApiProperty({ type: 'string', format: 'binary' })
+  file!: unknown;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  client_upload_id?: string;
 }
