@@ -1,4 +1,5 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, screen } from '@testing-library/react'
+import { renderWithQueryClient as render } from '@/test/render-with-query-client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
@@ -33,6 +34,7 @@ vi.mock('@/api/vehicles', async () => {
   return { ...actual, useVehicle: () => ({ data: undefined, isLoading: false }) }
 })
 vi.mock('@/api/workshop-estimates', () => ({
+  useWorkshopOrderEstimate: () => ({ data: undefined, isLoading: false }),
   useWorkshopEstimateVersion: () => ({ data: undefined, isLoading: false }),
 }))
 vi.mock('@/api/tyre-storage', () => ({

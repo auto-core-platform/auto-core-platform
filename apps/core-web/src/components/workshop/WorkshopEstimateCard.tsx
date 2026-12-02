@@ -482,6 +482,30 @@ function useVersionAnchor(version: number) {
   return { id, ref, className }
 }
 
+function VersionDetails({ version }: { version: WorkshopEstimateVersionSummary }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='min-w-0 space-y-1'>
+      <div className='flex items-center gap-2'>
+        <span className='text-sm font-medium'>{t('estimateCard.versionLabel', { version: version.version })}</span>
+        <StatusBadge status={estimateStatusTone(version.status)} label={statusLabel(version.status, t)} />
+      </div>
+      <p className='text-xs text-muted-foreground'>{versionSubline(version, t)}</p>
+      {version.approval && (
+        <p className='text-xs text-muted-foreground' data-testid={`estimate-approval-${version.version}`}>
+          {describeApproval(version.approval)}
+          {version.approval.note ? t('estimateCard.approvalNote', { note: version.approval.note }) : ''}
+        </p>
+      )}
+      {version.pdf_generation_error && (
+        <p className='text-xs text-destructive' role='alert'>
+          {version.pdf_generation_error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function VersionRow({
   version,
   isLatest,
@@ -498,7 +522,6 @@ function VersionRow({
   onRecordDecision,
   onDownload,
 }: VersionRowProps) {
-  const { t } = useTranslation('workshop')
   const isDraft = version.status === 'DRAFT'
   const { id: anchorId, ref: anchorRef, className: anchorClassName } = useVersionAnchor(version.version)
   const decisionContext = useMemo<WorkOrderEstimateActionContext>(
@@ -511,24 +534,7 @@ function VersionRow({
 
   return (
     <li ref={anchorRef} id={anchorId} className={anchorClassName} data-testid={anchorId}>
-      <div className='min-w-0 space-y-1'>
-        <div className='flex items-center gap-2'>
-          <span className='text-sm font-medium'>{t('estimateCard.versionLabel', { version: version.version })}</span>
-          <StatusBadge status={estimateStatusTone(version.status)} label={statusLabel(version.status, t)} />
-        </div>
-        <p className='text-xs text-muted-foreground'>{versionSubline(version, t)}</p>
-        {version.approval && (
-          <p className='text-xs text-muted-foreground' data-testid={`estimate-approval-${version.version}`}>
-            {describeApproval(version.approval)}
-            {version.approval.note ? t('estimateCard.approvalNote', { note: version.approval.note }) : ''}
-          </p>
-        )}
-        {version.pdf_generation_error && (
-          <p className='text-xs text-destructive' role='alert'>
-            {version.pdf_generation_error}
-          </p>
-        )}
-      </div>
+      <VersionDetails version={version} />
 
       <div className='flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-4'>
         <VersionTotal version={version} liveDraftTotal={liveDraftTotal} />
@@ -593,6 +599,39 @@ interface EstimateVersionsProps {
   onDownload: (version: WorkshopEstimateVersionSummary) => void
 }
 
+function EstimateSendAvailability({ enabled, blockerCount }: { enabled: boolean; blockerCount: number }) {
+  const { t } = useTranslation('workshop')
+  if (enabled) {
+    if (blockerCount === 0) return null
+    return (
+      <p className='text-sm text-warning' data-testid='estimate-customer-send-blockers'>
+        {t('estimateCard.sendBlocked', { count: blockerCount })}
+      </p>
+    )
+  }
+  return (
+    <div className='flex items-center gap-1.5'>
+      <p className='text-sm text-muted-foreground'>{t('estimateCard.sendDisabledLegal')}</p>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon'
+            className='h-11 w-11 sm:h-5 sm:w-5 text-muted-foreground hover:text-foreground'
+            aria-label={t('estimateCard.sendDisabledLegalInfoAria')}
+          >
+            <Info className='h-3.5 w-3.5' />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className='w-80 text-xs text-muted-foreground' aria-label={t('estimateCard.sendDisabledLegalInfoAria')}>
+          {t('estimateCard.sendDisabledLegalReason')}
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+}
+
 function EstimateVersions({
   versions,
   latest,
@@ -611,37 +650,13 @@ function EstimateVersions({
   onSend,
   onDownload,
 }: EstimateVersionsProps) {
-  const { t } = useTranslation('workshop')
   const newestFirst = [...versions].reverse()
   const latestIsDraft = latest?.status === 'DRAFT'
 
   return (
     <>
-      {latestIsDraft && !sendFeatureEnabled && (
-        <div className='flex items-center gap-1.5'>
-          <p className='text-sm text-muted-foreground'>{t('estimateCard.sendDisabledLegal')}</p>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon'
-                className='h-11 w-11 sm:h-5 sm:w-5 text-muted-foreground hover:text-foreground'
-                aria-label={t('estimateCard.sendDisabledLegalInfoAria')}
-              >
-                <Info className='h-3.5 w-3.5' />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className='w-80 text-xs text-muted-foreground' aria-label={t('estimateCard.sendDisabledLegalInfoAria')}>
-              {t('estimateCard.sendDisabledLegalReason')}
-            </PopoverContent>
-          </Popover>
-        </div>
-      )}
-      {latestIsDraft && sendFeatureEnabled && customerSendBlockerCount > 0 && (
-        <p className='text-sm text-warning' data-testid='estimate-customer-send-blockers'>
-          {t('estimateCard.sendBlocked', { count: customerSendBlockerCount })}
-        </p>
+      {latestIsDraft && (
+        <EstimateSendAvailability enabled={sendFeatureEnabled} blockerCount={customerSendBlockerCount} />
       )}
 
       {newestFirst.length > 0 && (
@@ -735,18 +750,7 @@ function useEstimateCardActionBinding({
   return { role, actions, actionRecord, runContext }
 }
 
-function useEstimateCardHandlers({
-  orderId,
-  estimate,
-  t,
-}: {
-  orderId: string
-  estimate: WorkshopEstimate | null
-  t: TFunction<'workshop'>
-}) {
-  const createEstimate = useCreateWorkshopEstimate()
-  const reviseEstimate = useReviseWorkshopEstimate()
-  const sendVersion = useSendWorkshopEstimateVersion()
+function useEstimatePdfDownload(estimate: WorkshopEstimate | null, t: TFunction<'workshop'>) {
   const pdfDownload = usePdfDownload({
     messages: {
       success: t('estimateCard.toast.pdfDownloaded'),
@@ -755,13 +759,33 @@ function useEstimateCardHandlers({
   })
 
   const [downloadingVersionId, setDownloadingVersionId] = useState<string | null>(null)
-  const [sendTarget, setSendTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
-  const [decisionTarget, setDecisionTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
-  const [noticeOpen, setNoticeOpen] = useState(false)
-  const recordDecision = useRecordWorkshopEstimateDecision()
-  const recordNotice = useRecordWorkshopOverrunNotice()
 
-  const busy = createEstimate.isPending || reviseEstimate.isPending || sendVersion.isPending
+  const handleDownload = useCallback(async (version: WorkshopEstimateVersionSummary) => {
+    if (!estimate || version.status === 'DRAFT') return
+    setDownloadingVersionId(version.id)
+    try {
+      await pdfDownload.download({
+        postUrl: workshopEstimatePdfPath(version.id),
+        getUrl: workshopEstimatePdfPath(version.id),
+        filename: workshopEstimatePdfFilename(estimate.estimate_number, version.version),
+        checkGenerationFailed: () => fetchWorkshopEstimatePdfError(version.id),
+      })
+    } finally {
+      setDownloadingVersionId(null)
+    }
+  }, [estimate, pdfDownload])
+
+  const onDownloadSync = useCallback((version: WorkshopEstimateVersionSummary) => void handleDownload(version), [handleDownload])
+  return { downloadingVersionId, onDownloadSync }
+}
+
+function useEstimateDraftActions(
+  orderId: string,
+  t: TFunction<'workshop'>,
+  setSendTarget: (version: WorkshopEstimateVersionSummary) => void,
+) {
+  const createEstimate = useCreateWorkshopEstimate()
+  const reviseEstimate = useReviseWorkshopEstimate()
 
   const handleCreate = useCallback(async () => {
     try {
@@ -787,7 +811,39 @@ function useEstimateCardHandlers({
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('estimateCard.toast.reviseFailed')))
     }
-  }, [orderId, reviseEstimate, t])
+  }, [orderId, reviseEstimate, setSendTarget, t])
+
+  const onCreateSync = useCallback(() => void handleCreate(), [handleCreate])
+  const onReviseSync = useCallback(() => void handleRevise(), [handleRevise])
+  const onReviseAndSendSync = useCallback(() => void handleReviseAndSend(), [handleReviseAndSend])
+
+  return {
+    isDraftPending: createEstimate.isPending || reviseEstimate.isPending,
+    onCreateSync,
+    onReviseSync,
+    onReviseAndSendSync,
+  }
+}
+
+function useEstimateCardHandlers({
+  orderId,
+  estimate,
+  t,
+}: {
+  orderId: string
+  estimate: WorkshopEstimate | null
+  t: TFunction<'workshop'>
+}) {
+  const sendVersion = useSendWorkshopEstimateVersion()
+  const { downloadingVersionId, onDownloadSync } = useEstimatePdfDownload(estimate, t)
+  const [sendTarget, setSendTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
+  const [decisionTarget, setDecisionTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
+  const [noticeOpen, setNoticeOpen] = useState(false)
+  const recordDecision = useRecordWorkshopEstimateDecision()
+  const recordNotice = useRecordWorkshopOverrunNotice()
+
+  const draftActions = useEstimateDraftActions(orderId, t, setSendTarget)
+  const busy = draftActions.isDraftPending || sendVersion.isPending
 
   const handleRecordDecision = async (body: RecordWorkshopEstimateDecisionBody) => {
     if (!decisionTarget) return
@@ -812,26 +868,7 @@ function useEstimateCardHandlers({
     )
   }
 
-  const handleDownload = useCallback(async (version: WorkshopEstimateVersionSummary) => {
-    if (!estimate || version.status === 'DRAFT') return
-    setDownloadingVersionId(version.id)
-    try {
-      await pdfDownload.download({
-        postUrl: workshopEstimatePdfPath(version.id),
-        getUrl: workshopEstimatePdfPath(version.id),
-        filename: workshopEstimatePdfFilename(estimate.estimate_number, version.version),
-        checkGenerationFailed: () => fetchWorkshopEstimatePdfError(version.id),
-      })
-    } finally {
-      setDownloadingVersionId(null)
-    }
-  }, [estimate, pdfDownload])
-
-  const onCreateSync = useCallback(() => void handleCreate(), [handleCreate])
-  const onReviseSync = useCallback(() => void handleRevise(), [handleRevise])
   const onNotifySync = useCallback(() => setNoticeOpen(true), [])
-  const onReviseAndSendSync = useCallback(() => void handleReviseAndSend(), [handleReviseAndSend])
-  const onDownloadSync = useCallback((version: WorkshopEstimateVersionSummary) => void handleDownload(version), [handleDownload])
 
   return {
     busy,
@@ -846,10 +883,10 @@ function useEstimateCardHandlers({
     handleRecordDecision,
     handleRecordNotice,
     handleSend,
-    onCreateSync,
-    onReviseSync,
+    onCreateSync: draftActions.onCreateSync,
+    onReviseSync: draftActions.onReviseSync,
     onNotifySync,
-    onReviseAndSendSync,
+    onReviseAndSendSync: draftActions.onReviseAndSendSync,
     onDownloadSync,
   }
 }
