@@ -39,6 +39,22 @@ function worstTreadMm(measurement: TyreSet['latestMeasurement']): number | null 
   return values.length > 0 ? Math.min(...values) : null
 }
 
+function printTagConditionKey(
+  status: 'GOOD' | 'RECOMMENDED' | 'URGENT',
+):
+  | 'tyreStorage.printTag.condition.GOOD'
+  | 'tyreStorage.printTag.condition.RECOMMENDED'
+  | 'tyreStorage.printTag.condition.URGENT' {
+  switch (status) {
+    case 'GOOD':
+      return 'tyreStorage.printTag.condition.GOOD'
+    case 'RECOMMENDED':
+      return 'tyreStorage.printTag.condition.RECOMMENDED'
+    case 'URGENT':
+      return 'tyreStorage.printTag.condition.URGENT'
+  }
+}
+
 type TyreSetPrintTagProps = {
   tyreSet: TyreSet
   siteName?: string | null
@@ -73,7 +89,7 @@ export function TyreSetPrintTag({ tyreSet, siteName }: TyreSetPrintTagProps) {
       {tread != null ? (
         <p>
           {t('tyreStorage.printTag.tread', { value: formatNumber(tread) })}
-          {condition ? ` · ${t(`tyreStorage.printTag.condition.${condition}`)}` : ''}
+          {condition ? ` · ${t(printTagConditionKey(condition))}` : ''}
         </p>
       ) : null}
       {showsStorage && tyreSet.storedSince ? (

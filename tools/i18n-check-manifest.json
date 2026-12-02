@@ -20,7 +20,6 @@
     "workshop:tyreReport.markings.",
     "workshop:tyreReport.weights.",
     "workshop:tyreReport.reasons.",
-    "inventory:tyreStorage.printTag.condition.",
     "common:landingDemo.errors.",
     "finance:accountingExportReadiness.blockers.",
     "finance:accountingExportReadiness.documentKind.",
