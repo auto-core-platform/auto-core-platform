@@ -353,7 +353,7 @@ describe('InvoiceDetailPage characterization: settlement', () => {
     expect(JSON.parse(screen.getByTestId('settlement-actions').textContent ?? '')).toEqual({
       invoiceId: 'inv-1',
       invoiceStatus: status,
-      canManage: false,
+      activeRole: mockRole,
     })
     expect(JSON.parse(screen.getByTestId('settlement-panel').textContent ?? '')).toEqual({
       outstanding: 120,

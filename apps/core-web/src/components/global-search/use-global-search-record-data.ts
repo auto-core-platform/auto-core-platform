@@ -1,4 +1,5 @@
 import { useCustomer } from '@/api/customers'
+import { useInvoice } from '@/api/sales'
 import { useSalesOrder } from '@/api/sales-orders'
 import { useTyreSet } from '@/api/tyre-storage'
 import { useCreditNote } from '@/api/useCreditNotes'
@@ -19,6 +20,9 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
   const estimateQuery = useWorkshopEstimateVersion(idOfEntity(recordRef, 'estimate', enabled) || null)
   const tyreSetQuery = useTyreSet(idOfEntity(recordRef, 'tyre_set', enabled))
   const creditNoteQuery = useCreditNote(idOfEntity(recordRef, 'credit_note', enabled))
+  const invoiceQuery = useInvoice(
+    enabled && recordRef?.entity === 'invoice' && recordRef.fromList ? recordRef.id : '',
+  )
   const salesOrderQuery = useSalesOrder(idOfEntity(recordRef, 'sales_order', enabled))
 
   const loadingByEntity: Record<GlobalSearchRecordRef['entity'], boolean> = {
@@ -29,6 +33,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     tyre_set: tyreSetQuery.isLoading,
     credit_note: creditNoteQuery.isLoading,
     sales_order: salesOrderQuery.isLoading,
+    invoice: invoiceQuery.isLoading,
   }
 
   return {
@@ -39,6 +44,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     tyreSet: tyreSetQuery.data,
     creditNote: creditNoteQuery.data,
     salesOrder: salesOrderQuery.data,
+    invoice: invoiceQuery.data,
     isLoadingContext: enabled && Boolean(recordRef && loadingByEntity[recordRef.entity]),
   }
 }

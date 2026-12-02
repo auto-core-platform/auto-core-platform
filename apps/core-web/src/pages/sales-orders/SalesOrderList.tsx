@@ -45,8 +45,8 @@ function SalesOrderListContent() {
   const { t } = useTranslation('sales')
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const list = useSalesOrderListState(queryParams)
-  const rowBehaviour = useSalesOrderListRowBehaviour()
   const data = list.orders
+  const rowBehaviour = useSalesOrderListRowBehaviour(data)
 
   const columns: ColumnDef<SalesOrder>[] = [
     {

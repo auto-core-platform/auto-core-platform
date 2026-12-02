@@ -6,8 +6,7 @@ import { useUpdateSalesOrder } from '@/api/sales-orders'
 import type { SalesOrder } from '@/api/types'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { queueInvoiceDraftCreate } from '@/pages/sales/useInvoicePendingCreate'
+import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
 
 /** True once the sales translations are loaded (they load lazily with the route). */
 export function useSalesLocaleReady() {
@@ -20,7 +19,7 @@ export function useSalesLocaleReady() {
 }
 
 /** Create-invoice and save-notes handlers of the sales order detail page. */
-export function useSalesOrderActions(id: string) {
+export function useSalesOrderActions() {
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
   const updateSalesOrder = useUpdateSalesOrder()
@@ -31,13 +30,7 @@ export function useSalesOrderActions(id: string) {
     if (handingOff.current) return
     handingOff.current = true
     setHandingOffInvoice(true)
-    const customer = order.customer
-    const customerName =
-      customer.type === 'COMPANY' && customer.company_name
-        ? customer.company_name
-        : `${customer.first_name} ${customer.last_name}`.trim()
-    queueInvoiceDraftCreate({ orderId: id, customerName })
-    navigate(APP_ROUTE_PATHS.salesInvoices, { replace: true })
+    handOffInvoiceDraft(order, navigate)
   }
 
   const saveNotes = async (order: SalesOrder, nextNotes: string) => {

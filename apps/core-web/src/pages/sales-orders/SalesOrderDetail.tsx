@@ -4,19 +4,8 @@ import { useTranslation } from 'react-i18next'
 import { useAuthSession } from '@/api/auth-session'
 import { useSalesOrder } from '@/api/sales-orders'
 import { Button } from '@/components/ui/button'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from '@/components/ui/alert-dialog'
 import { formatDate } from '@/lib/format'
-import { ArrowLeft, CheckCircle2, FileText } from 'lucide-react'
+import { ArrowLeft, CheckCircle2 } from 'lucide-react'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { SalesOrder } from '@/api/types'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
@@ -33,24 +22,27 @@ import {
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
+import { createSalesOrderInvoiceAction, createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 
 /** Top-right header actions: create the invoice draft, or the disabled "invoiced" marker. */
 export function SalesOrderHeaderActions({
-  status,
+  order,
   onCreateInvoice,
   pending = false,
 }: {
-  status: SalesOrder['status']
-  onCreateInvoice: () => void
+  order: SalesOrder
+  onCreateInvoice: (order: SalesOrder) => void
   pending?: boolean
 }) {
   const { t } = useTranslation('sales')
 
-  if (status === 'INVOICED') {
+  const navigate = useNavigate()
+  const role = useAuthSession().data?.activeRole
+
+  if (order.status === 'INVOICED') {
     return (
       <Button variant="outline" size="lg" className="gap-2 max-sm:min-h-11" disabled>
         <CheckCircle2 className="h-4 w-4 text-success" /> {t('orders.detail.invoiced')}
@@ -59,29 +51,17 @@ export function SalesOrderHeaderActions({
   }
 
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button size="lg" className="gap-2 max-sm:min-h-11" disabled={pending} aria-busy={pending}>
-          <FileText className="h-4 w-4" /> {t('orders.detail.createInvoice')}
-        </Button>
-      </AlertDialogTrigger>
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>{t('orders.detail.createInvoiceTitle')}</AlertDialogTitle>
-          <AlertDialogDescription>
-            {status === 'DRAFT'
-              ? t('orders.detail.createInvoiceDraftConfirm')
-              : t('orders.detail.createInvoiceLinkedConfirm')}
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel>{t('shared.cancel')}</AlertDialogCancel>
-          <AlertDialogAction onClick={onCreateInvoice} disabled={pending}>
-            {t('orders.detail.createInvoice')}
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+    <RegistryActionButton
+      action={createSalesOrderInvoiceAction(t)}
+      record={order}
+      runContext={{ navigate, onCreateInvoice }}
+      role={role}
+      variant="default"
+      size="lg"
+      className="gap-2 max-sm:min-h-11"
+      disabled={pending}
+      aria-busy={pending}
+    />
   )
 }
 
@@ -122,7 +102,7 @@ export default function SalesOrderDetail() {
     listPath: APP_ROUTE_PATHS.salesOrders,
     currentLabel: order?.order_number ?? t('orders.detail.breadcrumbFallback'),
   })
-  const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions(id!)
+  const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
 
   if (!salesLocaleReady) {
     return <PageLoader />
@@ -160,9 +140,9 @@ export default function SalesOrderDetail() {
           <div className="flex flex-wrap items-center justify-end gap-2">
             <SalesOrderDeleteHeaderButton order={order} />
             <SalesOrderHeaderActions
-              status={order.status}
+              order={order}
               pending={handingOffInvoice}
-              onCreateInvoice={() => createInvoice(order)}
+              onCreateInvoice={createInvoice}
             />
           </div>
         }

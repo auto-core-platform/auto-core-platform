@@ -27,7 +27,9 @@ import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
 import { createTyreSetTyreMeasurementAction } from './tyre-set-row-actions'
 import { createWorkshopCommandActions } from './workshop-command-actions'
-import { createCreditNotePrintAction } from './credit-note-row-actions'
+import { invoiceDetailActions, invoiceFinalizeAction } from './invoice-actions'
+import { createInvoiceSettlementActions } from './invoice-settlement-actions'
+import { createCreditNoteDraftActions, createCreditNotePrintAction } from './credit-note-row-actions'
 import { createSavedViewActions } from './saved-view-actions'
 import { createBankReconciliationActions } from './bank-reconciliation-actions'
 
@@ -101,6 +103,10 @@ describe('entity action registry helpers', () => {
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopCommandActions(passthroughT as TFunction<'workshop'>),
       createCreditNotePrintAction(passthroughT as TFunction<'finance'>),
+      ...Object.values(createCreditNoteDraftActions(passthroughT as TFunction<'finance'>)),
+      ...Object.values(invoiceDetailActions(passthroughT as TFunction<'sales'>)),
+      invoiceFinalizeAction(passthroughT as TFunction<'sales'>),
+      ...Object.values(createInvoiceSettlementActions(passthroughT as TFunction<'finance'>)),
       ...createSavedViewActions(passthroughT as TFunction<'common'>),
       ...createInventoryBulkActions(passthroughT as TFunction<'inventory'>),
       ...createInventoryLedgerActions(passthroughT as TFunction<'inventory'>),
@@ -108,7 +114,7 @@ describe('entity action registry helpers', () => {
       ...createBankReconciliationActions(passthroughT as TFunction<'finance'>),
     ]
 
-    expect(allRegistered.map((action) => action.id)).toEqual([...REGISTERED_ENTITY_ACTION_IDS])
+    expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())
     for (const action of allRegistered) {
       expect(isRegisteredEntityActionId(action.id)).toBe(true)
       if (action.destructive) {
