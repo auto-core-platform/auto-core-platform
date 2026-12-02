@@ -98,4 +98,34 @@ describe('AppRouteTree session/flag gates (AUT-1089)', () => {
     expect(screen.getByText(deCommon.pageLoader.loading)).toBeInTheDocument()
     expect(screen.queryByText('Seite nicht gefunden')).not.toBeInTheDocument()
   })
+
+  it('renders detail fallback immediately when navigating between detail routes without opacity-0 wrapper (AUT-1114)', async () => {
+    const { fireEvent } = await import('@testing-library/react')
+    const { Link, Route } = await import('react-router-dom')
+    const { AnimatedRouteTreeShell } = await import('./AnimatedRouteTreeShell')
+    const { DetailSkeleton } = await import('@/components/ui/skeleton-presets')
+
+    const { container } = render(
+      <MemoryRouter initialEntries={['/customers/cust-1']}>
+        <AnimatedRouteTreeShell layoutGroupId="test-routes">
+          <Route
+            path="/customers/:id"
+            element={
+              <div>
+                <span>Customer Detail</span>
+                <Link to="/sales/invoices/inv-1">Eintrag öffnen</Link>
+              </div>
+            }
+          />
+          <Route path="/sales/invoices/:id" element={<DetailSkeleton label="Rechnung wird geladen…" />} />
+        </AnimatedRouteTreeShell>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByRole('link', { name: 'Eintrag öffnen' }))
+
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+    expect(screen.getByText('Rechnung wird geladen…')).toBeInTheDocument()
+    expect(container.querySelector('[style*="opacity: 0"]')).toBeNull()
+  })
 })
