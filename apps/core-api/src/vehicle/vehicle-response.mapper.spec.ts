@@ -105,6 +105,35 @@ describe('vehicle response mapper', () => {
       });
     });
 
+    it('keeps the workshop order appointment date in the detail payload', () => {
+      const response = toVehicleDetailResponse(
+        {
+          id: 'vehicle-1',
+          first_registration_date: null,
+          customer: null,
+          inspection_records: [],
+          sales: [],
+          workshop_orders: [
+            {
+              id: 'wo-74',
+              order_number: 'WO-2026-0074',
+              status: 'SCHEDULED',
+              createdAt: new Date('2026-11-30T09:00:00.000Z'),
+              scheduled_start_at: new Date('2026-12-01T07:00:00.000Z'),
+              tasks: [],
+            },
+          ],
+        } as never,
+        [siteId],
+        new Date('2026-11-30T12:00:00.000Z'),
+      );
+
+      expect(response.workshop_orders[0]).toMatchObject({
+        order_number: 'WO-2026-0074',
+        scheduled_start_at: new Date('2026-12-01T07:00:00.000Z'),
+      });
+    });
+
     it('attaches the Gewährleistung status and expired flags to nested sales on the Vienna day', () => {
       const response = toVehicleDetailResponse(
         {

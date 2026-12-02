@@ -158,6 +158,7 @@ type MockWorkshopOrderSummary = {
   order_number?: string;
   status: string;
   createdAt: string;
+  scheduled_start_at?: string | null;
   vehicle_id?: string;
   tasks?: MockWorkshopTaskSummary[];
 };

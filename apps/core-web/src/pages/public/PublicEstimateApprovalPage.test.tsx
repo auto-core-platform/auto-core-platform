@@ -61,6 +61,7 @@ const VIEW: PublicEstimateView = {
   ],
   totals: { total_net: '100.00', total_tax: '20.00', total_gross: '120.00', tax_breakdown: [] },
   legal: { text_version: 'v1', text_sha256: 'abc', paragraphs: ['Dieser Kostenvoranschlag ist unverbindlich.'] },
+  tyre_report: null,
 }
 
 const APPROVE_LABEL = 'Kostenvoranschlag annehmen'
@@ -252,4 +253,58 @@ describe('PublicEstimateApprovalPage', () => {
     )
     expect(screen.getByRole('button', { name: APPROVE_LABEL })).toBeTruthy()
   })
+
+  it('renders the frozen read-only tyre report above the estimate lines with token-bound photo URLs', async () => {
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      tyre_report: {
+        measured_at: '2026-10-10T07:30:00.000Z',
+        country: 'AT',
+        weight_class: 'UP_TO_3500_KG',
+        weight_class_source: 'DEFAULT',
+        source: 'CAPTURE',
+        worst_status: 'RECOMMENDED',
+        wheels: [
+          {
+            position: 'FL',
+            tread_inner_mm: 4,
+            tread_middle_mm: 3.5,
+            tread_outer_mm: 4.5,
+            brand: 'Example',
+            model: 'Road',
+            size: '205/55 R16',
+            dot: '1220',
+            season: 'SUMMER',
+            construction: 'RADIAL',
+            winter_marking: 'NONE',
+            has_photo: true,
+            evaluation: {
+              version: 1,
+              rulesVersion: 'AT_DE_2026_10',
+              country: 'AT',
+              evaluatedAt: '2026-10-10T07:30:00.000Z',
+              weightClass: 'UP_TO_3500_KG',
+              state: 'EVALUATED',
+              status: 'RECOMMENDED',
+              reasonCodes: ['TREAD_REPLACEMENT_RECOMMENDED'],
+              minimumTreadMm: 3.5,
+              thresholds: { legalMinimumMm: 1.6, recommendedBelowMm: 4, ordinaryMinimumMm: 1.6 },
+              ageRecommendations: { conditionCheckFromMonths: 72, replacementFromMonths: 120 },
+              dot: { format: 'MODERN', productionWeek: 12, productionYear: 2020, productionDate: '2020-03-16', ageMonths: 79, minimumAgeMonths: 79 },
+            },
+          },
+        ],
+      },
+    })
+
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+
+    const tyreHeading = await screen.findByRole('heading', { name: 'Reifengutachten' })
+    const lineItems = screen.getByRole('list', { name: 'Positionen' })
+    expect(tyreHeading.compareDocumentPosition(lineItems) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    const photo = screen.getByRole('img', { name: 'Reifenfoto: Vorne links' }) as HTMLImageElement
+    expect(photo.getAttribute('src')).toBe('/api/public/estimate-approvals/tok-1/tyre-photos/FL')
+    expect(photo.getAttribute('referrerpolicy')).toBe('no-referrer')
+  })
 })
+

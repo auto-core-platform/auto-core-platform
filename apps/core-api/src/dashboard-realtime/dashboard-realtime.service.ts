@@ -72,7 +72,7 @@ export class DashboardRealtimeService {
   emitStockTransferUpdated(
     tenantId: string,
     input: EmitStockTransferUpdatedInput,
-  ): void {
-    this.dashboardGateway.emitStockTransferUpdated(tenantId, input);
+  ): Promise<void> {
+    return this.dashboardGateway.emitStockTransferUpdated(tenantId, input);
   }
 }

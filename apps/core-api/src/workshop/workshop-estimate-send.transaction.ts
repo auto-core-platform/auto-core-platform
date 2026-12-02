@@ -25,6 +25,7 @@ import {
   buildWorkshopEstimateValidityWindow,
   hashWorkshopEstimateSnapshot,
 } from './workshop-estimate-snapshot.js';
+import { loadLatestWorkshopEstimateTyreReport } from './workshop-estimate-tyre-report.js';
 import { retainUntilAtSend } from './workshop-estimate-retention.helpers.js';
 import {
   invalidateSupersededApprovalTokens,
@@ -150,6 +151,11 @@ export async function commitSendVersionInTx(
     order.customer,
     tenantDefaultLocale,
   );
+  const tyreReport = await loadLatestWorkshopEstimateTyreReport(
+    tx,
+    scope,
+    order.id,
+  );
   const snapshot = buildWorkshopEstimateSnapshot({
     estimateNumber: version.estimate.estimate_number,
     version: version.version,
@@ -174,6 +180,7 @@ export async function commitSendVersionInTx(
     totals,
     branding,
     documentLocale,
+    tyreReport,
   });
 
   await tx.workshopEstimateVersion.updateMany({

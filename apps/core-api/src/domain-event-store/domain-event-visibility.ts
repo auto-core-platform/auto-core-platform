@@ -1,4 +1,8 @@
+import { ForbiddenException } from '@nestjs/common';
 import type { DomainEvent, Prisma } from '@prisma/client';
+import type { ServiceJobPolicy } from '../auth/types/authenticated-user.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
+import { DOMAIN_EVENT_TYPES } from './domain-event.constants.js';
 
 export const DOMAIN_EVENT_QUERY_POOL = Symbol('DOMAIN_EVENT_QUERY_POOL');
 
@@ -11,12 +15,53 @@ export type DomainEventQueryPool = {
 
 export type VisibleDomainEventsQuery = {
   tenantId: string;
-  siteIds?: readonly string[];
-  eventType?: string;
   afterSequence?: bigint;
   afterCursor?: { sequence: bigint; id: string };
   limit: number;
+} & (
+  | { siteIds: readonly string[]; eventType?: string; serviceJobPolicy?: never }
+  | { siteIds?: never; eventType?: never; serviceJobPolicy: ServiceJobPolicy }
+);
+
+const SERVICE_JOB_EVENT: Record<ServiceJobPolicy, string> = {
+  'workshop-estimate-decided': DOMAIN_EVENT_TYPES.workshopEstimateDecidedV1,
 };
+
+function authorizeServiceQuery(
+  tenantId: string,
+  policy: ServiceJobPolicy,
+): string {
+  const user = TenantContextStorage.getUser();
+  if (
+    user?.tenantId !== tenantId ||
+    !('servicePrincipal' in user) ||
+    user.servicePrincipal?.kind !== 'worker' ||
+    user.servicePrincipal.policy !== policy
+  ) {
+    throw new ForbiddenException(
+      'This domain event query requires an authorized job.',
+    );
+  }
+  return SERVICE_JOB_EVENT[policy];
+}
+
+function authorizedEventType(
+  query: VisibleDomainEventsQuery,
+): string | undefined {
+  if (query.serviceJobPolicy) {
+    return authorizeServiceQuery(query.tenantId, query.serviceJobPolicy);
+  }
+  const user = TenantContextStorage.getUser();
+  if (
+    !query.siteIds ||
+    (user && 'servicePrincipal' in user && user.servicePrincipal)
+  ) {
+    throw new ForbiddenException(
+      'This domain event query requires member site scope.',
+    );
+  }
+  return query.eventType;
+}
 
 type RawDomainEventRow = {
   id: string;
@@ -41,6 +86,7 @@ export async function queryVisibleDomainEvents(
   query: VisibleDomainEventsQuery,
   pool: DomainEventQueryPool,
 ): Promise<DomainEvent[]> {
+  const eventType = authorizedEventType(query);
   if (query.siteIds && query.siteIds.length === 0) {
     return [];
   }
@@ -53,8 +99,8 @@ export async function queryVisibleDomainEvents(
     conditions.push(`"site_id" = ANY($${values.length}::text[])`);
   }
 
-  if (query.eventType) {
-    values.push(query.eventType);
+  if (eventType) {
+    values.push(eventType);
     conditions.push(`"event_type" = $${values.length}`);
   }
 

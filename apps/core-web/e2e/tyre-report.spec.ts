@@ -484,4 +484,147 @@ test.describe('Synthetic tyre reports', () => {
   }
 })
 
+const TINY_PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==',
+  'base64',
+)
+
+test.describe('Public estimate approval tyre report (AUT-805)', () => {
+  test('renders read-only tyre report above estimate lines with token-bound photo and attaches screenshots', async ({ page }, testInfo) => {
+    const token = 'A'.repeat(43)
+    const publicView = {
+      document: {
+        estimate_number: 'KV-2026-0805',
+        version: 1,
+        issued_at: '2026-10-10T08:00:00.000Z',
+        valid_from: '2026-10-10T08:00:00.000Z',
+        valid_until: '2026-10-24T08:00:00.000Z',
+        validity_days: 14,
+        free_of_charge: false,
+        price_display: 'GROSS',
+      },
+      seller: {
+        name: 'Werkstatt Muster GmbH',
+        address_street: 'Werkstraße 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+        country_iso: 'AT',
+        vat_id: 'ATU00000000',
+        tax_number: null,
+      },
+      customer: {
+        type: 'PRIVATE',
+        company_name: null,
+        first_name: 'Max',
+        last_name: 'Mustermann',
+        address_street: 'Beispielweg 2',
+        address_zip: '1020',
+        address_city: 'Wien',
+        address_country: 'AT',
+        vat_id: null,
+      },
+      vehicle: { make: 'Skoda', model: 'Octavia', plate: 'W-805-AT', vin: null, year: 2021 },
+      order: { order_number: 'WO-2026-0805', odometer: 88000 },
+      lines: [
+        {
+          type: 'PART',
+          item_no: 'TYRE-205-55-16',
+          description: 'Sommerreifen 205/55 R16',
+          quantity: '2',
+          unit_price: '110.00',
+          tax_rate: '20.00',
+          net: '220.00',
+          tax: '44.00',
+          gross: '264.00',
+        },
+      ],
+      totals: { total_net: '220.00', total_tax: '44.00', total_gross: '264.00', tax_breakdown: [] },
+      legal: {
+        text_version: 'kv-legal-de-v1',
+        text_sha256: 'abc',
+        paragraphs: ['Dieser Kostenvoranschlag ist unverbindlich.'],
+      },
+      tyre_report: {
+        measured_at: measurement.measuredAt,
+        country: measurement.country,
+        weight_class: measurement.weightClass,
+        weight_class_source: measurement.weightClassSource,
+        source: measurement.source,
+        worst_status: measurement.worstStatus,
+        wheels: measurement.wheels.map((wheel) => ({
+          position: wheel.position,
+          tread_inner_mm: wheel.treadInnerMm,
+          tread_middle_mm: wheel.treadMiddleMm,
+          tread_outer_mm: wheel.treadOuterMm,
+          brand: wheel.brand,
+          model: wheel.model,
+          size: wheel.size,
+          dot: wheel.dot,
+          season: wheel.season,
+          construction: wheel.construction,
+          winter_marking: wheel.winterMarking,
+          evaluation: wheel.evaluation,
+          has_photo: wheel.position === 'FL',
+        })),
+      },
+    }
+
+    await page.route('**/api/public/estimate-approvals/**', async (route) => {
+      const url = new URL(route.request().url()).pathname
+      if (url.endsWith(`/tyre-photos/FL`)) {
+        return route.fulfill({ status: 200, contentType: 'image/png', body: TINY_PNG })
+      }
+      if (url.endsWith(`/${token}`)) {
+        return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(publicView) })
+      }
+      return route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'ESTIMATE_APPROVAL_NOT_FOUND' }) })
+    })
+
+    await page.setViewportSize({ width: 1280, height: 720 })
+    await page.goto(`/approve/${token}`)
+    const tyreHeading = page.getByRole('heading', { name: report.title })
+    await expect(tyreHeading).toBeVisible()
+    const lineItems = page.getByRole('list', { name: deWorkshop.publicEstimateApproval.lineItemsAria })
+    await expect(lineItems).toBeVisible()
+    const photo = page.getByRole('img', { name: report.photo.replace('{{position}}', report.positions.FL) })
+    await expect(photo).toBeVisible()
+    await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
+
+    const layout = page.getByTestId('tyre-wheel-layout')
+    const assertIntactLabelsAndNoOverflow = async () => {
+      await assertNoOverflow(layout)
+      await assertNoOverflow(page.locator('html'))
+      for (const card of await layout.getByRole('article').all()) {
+        await assertNoOverflow(card)
+        for (const label of ['Winterkennzeichnung', 'Sommerreifen', 'Reifenalter']) {
+          const dt = card.locator('dt, dd').filter({ hasText: label }).first()
+          const lineCount = await dt.evaluate((el) => {
+            const range = document.createRange()
+            range.selectNodeContents(el)
+            return range.getClientRects().length
+          })
+          expect(lineCount).toBe(1)
+        }
+      }
+    }
+
+    await assertIntactLabelsAndNoOverflow()
+    await testInfo.attach('public-estimate-tyre-report-de-1280', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await assertIntactLabelsAndNoOverflow()
+    await expect(tyreHeading).toBeVisible()
+    await expect(photo).toBeVisible()
+    await expect(lineItems).toBeVisible()
+    await testInfo.attach('public-estimate-tyre-report-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+})
+
+
 

@@ -112,4 +112,76 @@ describe('projectPublicEstimate', () => {
     expect(serialised).not.toContain('brand/logo.png');
     expect(serialised).not.toContain('line-internal-1');
   });
+
+  it('projects tyre_report with has_photo and never exposes storage keys or internal ids', () => {
+    const snapshot = {
+      ...snapshotFixture(),
+      tyre_report: {
+        measured_at: '2026-10-14T07:30:00.000Z',
+        country: 'AT',
+        weight_class: 'UP_TO_3500_KG' as const,
+        weight_class_source: 'DEFAULT' as const,
+        source: 'CAPTURE' as const,
+        worst_status: 'RECOMMENDED' as const,
+        wheels: [
+          {
+            position: 'FL' as const,
+            tread_inner_mm: 4,
+            tread_middle_mm: 3.5,
+            tread_outer_mm: 4.5,
+            brand: 'Example',
+            model: 'Road',
+            size: '205/55 R16',
+            dot: '1220',
+            season: 'SUMMER' as const,
+            construction: 'RADIAL' as const,
+            winter_marking: 'NONE' as const,
+            evaluation: {
+              version: 1 as const,
+              rulesVersion: 'AT_DE_2026_10' as const,
+              country: 'AT',
+              evaluatedAt: '2026-10-14T07:30:00.000Z',
+              weightClass: 'UP_TO_3500_KG' as const,
+              state: 'EVALUATED' as const,
+              status: 'RECOMMENDED' as const,
+              reasonCodes: ['TREAD_REPLACEMENT_RECOMMENDED' as const],
+              minimumTreadMm: 3.5,
+              thresholds: {
+                legalMinimumMm: 1.6,
+                recommendedBelowMm: 4,
+                ordinaryMinimumMm: 1.6,
+              },
+              ageRecommendations: {
+                conditionCheckFromMonths: 72,
+                replacementFromMonths: 120,
+              },
+              dot: null,
+            },
+            photo: {
+              storage_bucket: 'private-workshop-bucket',
+              storage_key: 'tenants/tenant-secret/orders/order-secret/photo.jpg',
+              mime_type: 'image/jpeg',
+            },
+          },
+        ],
+      },
+    };
+
+    const view = projectPublicEstimate(snapshot);
+    const serialised = JSON.stringify(view);
+
+    expect(view.tyre_report?.worst_status).toBe('RECOMMENDED');
+    expect(view.tyre_report?.wheels).toEqual([
+      expect.objectContaining({
+        position: 'FL',
+        has_photo: true,
+        tread_middle_mm: 3.5,
+      }),
+    ]);
+    expect(serialised).not.toContain('private-workshop-bucket');
+    expect(serialised).not.toContain('tenant-secret');
+    expect(serialised).not.toContain('order-secret');
+    expect(serialised).not.toContain('storage_key');
+  });
 });
+

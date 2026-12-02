@@ -1,41 +1,53 @@
 import { ForbiddenException } from '@nestjs/common';
-import {
-  assertMcpTenantAccess,
-  isMcpSupervisorRole,
-} from './mcp.authorization.js';
+import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { isMcpSupervisorRole, McpAuthorization } from './mcp.authorization.js';
 
-describe('assertMcpTenantAccess', () => {
-  it('allows OWNER, ADMIN, and SALES (ADVISOR)', () => {
-    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
-      expect(() =>
-        assertMcpTenantAccess({
-          userId: 'u1',
-          email: 'a@example.com',
-          tenantId: 't1',
-          role,
-        }),
-      ).not.toThrow();
-    }
+describe('MCP delegated permissions', () => {
+  const user = {
+    userId: 'u1',
+    email: 'a@example.com',
+    tenantId: 't1',
+    role: 'ADMIN',
+  };
+  const findFirst = jest.fn();
+  const authorization = new McpAuthorization(
+    new PermissionResolver({ tenantMember: { findFirst } } as never),
+    { getAuthenticatedUser: () => ({ ...user }) } as TenantContextService,
+  );
+
+  it('refuses to open a session when a stale ADMIN identity belongs to a current TECH membership', async () => {
+    findFirst.mockResolvedValue({ role: 'TECH', demo_access_expires_at: null });
+    await expect(authorization.assertTenantAccess(user)).rejects.toThrow(
+      ForbiddenException,
+    );
   });
 
-  it('rejects TECH and missing tenant', () => {
-    expect(() =>
-      assertMcpTenantAccess({
-        userId: 'u1',
-        email: 'a@example.com',
-        tenantId: 't1',
-        role: 'TECH',
-      }),
-    ).toThrow(ForbiddenException);
+  it('checks the current permission on every call in the same MCP session', async () => {
+    findFirst.mockResolvedValueOnce({
+      role: 'ADMIN',
+      demo_access_expires_at: null,
+    });
+    await expect(
+      authorization.assertToolForSession('list_audit_events', 'u1', 't1'),
+    ).resolves.toBeUndefined();
+    findFirst.mockResolvedValueOnce({
+      role: 'SALES',
+      demo_access_expires_at: null,
+    });
+    await expect(
+      authorization.assertToolForSession('list_audit_events', 'u1', 't1'),
+    ).rejects.toThrow(ForbiddenException);
+  });
 
-    expect(() =>
-      assertMcpTenantAccess({
-        userId: 'u1',
-        email: 'a@example.com',
-        role: 'ADMIN',
-        platformRole: 'SUPER_ADMIN',
-      }),
-    ).toThrow(ForbiddenException);
+  it('refuses delegation across tenants even for a tenant administrator', async () => {
+    findFirst.mockResolvedValue({
+      role: 'ADMIN',
+      demo_access_expires_at: null,
+    });
+    await expect(
+      authorization.assertToolForSession('whoami', 'u1', 'other-tenant'),
+    ).rejects.toThrow(ForbiddenException);
   });
 });
 

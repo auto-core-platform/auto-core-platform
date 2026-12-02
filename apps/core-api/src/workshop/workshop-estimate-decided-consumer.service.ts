@@ -5,7 +5,6 @@ import {
   type Prisma,
 } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import { DOMAIN_EVENT_TYPES } from '../domain-event-store/domain-event.constants.js';
 import { queryVisibleDomainEvents } from '../domain-event-store/domain-event-visibility.js';
 import {
   DOMAIN_EVENT_CONSUMER_BATCH_SIZE,
@@ -46,7 +45,10 @@ export class WorkshopEstimateDecidedConsumerService {
     return this.requestContext.runAsWorker(
       tenantId,
       () => this.processTenantBatchInner(tenantId, now),
-      { workerId: 'workshop-estimate-decided-consumer' },
+      {
+        workerId: 'workshop-estimate-decided-consumer',
+        serviceJobPolicy: 'workshop-estimate-decided',
+      },
     );
   }
 
@@ -82,7 +84,7 @@ export class WorkshopEstimateDecidedConsumerService {
       const events = await queryVisibleDomainEvents(
         {
           tenantId,
-          eventType: DOMAIN_EVENT_TYPES.workshopEstimateDecidedV1,
+          serviceJobPolicy: 'workshop-estimate-decided',
           afterSequence: progress.cursor_sequence,
           limit: DOMAIN_EVENT_CONSUMER_BATCH_SIZE,
         },

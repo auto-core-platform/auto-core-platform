@@ -165,7 +165,7 @@ function ActiveOrderTableRow({ order }: { order: ActiveOrderRow }) {
     >
       <TableCell className='font-medium'>{order.number}</TableCell>
       <TableCell>{t(isService ? 'detail.orderTypes.service' : 'detail.orderTypes.sales')}</TableCell>
-      <TableCell>{formatDate(order.createdAt)}</TableCell>
+      <TableCell>{formatDate(order.date)}</TableCell>
       <TableCell><StatusBadge status={order.status} /></TableCell>
       <TableCell className='text-right'>{formatCurrency(order.total)}</TableCell>
     </NavigableRow>
@@ -241,7 +241,7 @@ export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }
                     : t('detail.aria.openSalesOrder', { number: order.number })
                 }
                 title={order.number}
-                subtitle={`${t(isService ? 'detail.orderTypes.service' : 'detail.orderTypes.sales')} · ${formatDate(order.createdAt)}`}
+                subtitle={`${t(isService ? 'detail.orderTypes.service' : 'detail.orderTypes.sales')} · ${formatDate(order.date)}`}
                 status={order.status}
                 total={formatCurrency(order.total)}
               />

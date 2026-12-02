@@ -623,6 +623,8 @@ model Payment {
   bank_transaction        BankTransaction? @relation(fields: [tenant_id, bank_transaction_id], references: [tenant_id, id], onDelete: Restrict)
   bank_confirm_version    Int?
   bank_invoice_revision   String?
+  /// Invoice status before this bank allocation (ISSUED or FINALIZED); undo restores it (AUT-1078). NULL = pre-AUT-1078 allocation, always ISSUED.
+  bank_reopen_status      InvoiceStatus?
   fiscal_receipts         FiscalReceipt[]
   createdAt               DateTime         @default(now())
   updatedAt               DateTime         @updatedAt

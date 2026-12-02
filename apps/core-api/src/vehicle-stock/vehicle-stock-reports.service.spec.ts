@@ -188,7 +188,8 @@ describe('VehicleStockReportsService', () => {
     expect(pageQuery.where.invoice.is).toMatchObject({
       tenant_id: 'tenant-1',
       site_id: 'site-1',
-      status: 'FINALIZED',
+      // AUT-1078: a vehicle sale paid in full by bank transfer is PAID and must stay in the report.
+      status: { in: ['FINALIZED', 'PAID'] },
       credit_notes: { none: { tenant_id: 'tenant-1', status: 'FINALIZED' } },
     });
     expect(pageQuery.where.vehicle).not.toHaveProperty('site_id');

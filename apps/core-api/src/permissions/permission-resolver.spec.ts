@@ -46,10 +46,10 @@ describe('permission resolver (legacy adapter)', () => {
       role: 'SALES',
       demo_access_expires_at: null,
     });
-    const request = {};
+    const user = { ...PRINCIPAL, email: '', role: 'SALES' };
 
     const accesses = await Promise.all(
-      Array.from({ length: 25 }, () => resolver.resolve(request, PRINCIPAL)),
+      Array.from({ length: 25 }, () => resolver.resolveUser(user)),
     );
 
     expect(findFirst).toHaveBeenCalledTimes(1);
@@ -68,7 +68,7 @@ describe('permission resolver (legacy adapter)', () => {
       ),
     ).toBe(true);
 
-    await resolver.resolve({}, PRINCIPAL);
+    await resolver.resolveUser({ ...user });
     expect(findFirst).toHaveBeenCalledTimes(2);
   });
 

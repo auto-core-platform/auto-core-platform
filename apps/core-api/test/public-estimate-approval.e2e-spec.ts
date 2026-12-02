@@ -6,6 +6,7 @@ import { AppModule } from '../src/app.module.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { AuthService } from '../src/auth/auth.service.js';
+import { MechanicMediaStorage } from '../src/mechanic/mechanic-media.storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WorkshopEstimatePdfRenderer } from '../src/workshop/workshop-estimate-pdf.renderer.js';
 import { createInMemoryPdfArchive } from './support/in-memory-pdf-archive.js';
@@ -133,6 +134,11 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     b2c_declaration_accepted: true,
   };
 
+  const generateSignedReadUrlMock = jest.fn(
+    async (_bucket: string, key: string, _mime: string, ttl: number) =>
+      `https://storage.example.test/signed/${encodeURIComponent(key)}?ttl=${ttl}`,
+  );
+
   beforeAll(async () => {
     previousSendFlag = process.env[SEND_FLAG];
     previousApprovalBaseUrl = process.env.ESTIMATE_APPROVAL_BASE_URL;
@@ -147,6 +153,10 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
       .overrideProvider(WorkshopEstimatePdfRenderer)
       .useValue({
         render: async () => Buffer.from('%PDF-1.4 public approval stub'),
+      })
+      .overrideProvider(MechanicMediaStorage)
+      .useValue({
+        generateSignedReadUrl: generateSignedReadUrlMock,
       })
       .compile();
 
@@ -201,6 +211,11 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     await prisma.workshopEstimateVersion.deleteMany();
     await prisma.workshopEstimate.deleteMany();
     await prisma.workshopEstimateSequence.deleteMany();
+    await prisma.tyreWheelReading.deleteMany();
+    await prisma.tyreMeasurement.deleteMany();
+    await prisma.workshopMedia.deleteMany();
+    await prisma.workshopCheckIn.deleteMany();
+    await prisma.employee.deleteMany();
     await prisma.workshopTaskLineItem.deleteMany();
     await prisma.workshopTask.deleteMany();
     await prisma.workshopOrder.deleteMany();
@@ -478,4 +493,124 @@ describe('Public estimate approval (e2e, ADR-0025 §7)', () => {
     });
     expect(superseded.status).toBe('SUPERSEDED');
   });
+
+  it('freezes the latest tyre report in the snapshot and serves photos only for valid tokens', async () => {
+    const orderId = await createOrderWithLabor();
+    const employee =
+      (await prisma.employee.findFirst({
+        where: { tenant_id: tenantId },
+        select: { id: true },
+      })) ??
+      (await prisma.employee.create({
+        data: {
+          tenant_id: tenantId,
+          name: 'Test Mechanic',
+          role: 'MECHANIC',
+        },
+        select: { id: true },
+      }));
+    const checkIn = await prisma.workshopCheckIn.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        status: 'DRAFT',
+        condition_json: {},
+        damage_markers_json: [],
+        odometer: 120000,
+        fuel_level: 40,
+      },
+      select: { id: true },
+    });
+    const storageKey = `tenants/${tenantId}/orders/${orderId}/check-in/${checkIn.id}/fl.jpg`;
+    const media = await prisma.workshopMedia.create({
+      data: {
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        check_in_id: checkIn.id,
+        purpose: 'CHECK_IN',
+        uploaded_by_employee_id: employee.id,
+        storage_bucket: 'workshop-media-e2e',
+        storage_key: storageKey,
+        url_strategy: 'SIGNED',
+        mime_type: 'image/jpeg',
+        size_bytes: 1024,
+      },
+      select: { id: true },
+    });
+
+    const postMeasurement = (flMiddleMm: number, mediaId?: string) =>
+      api()
+        .post(`/api/workshop-orders/${orderId}/tyre-measurements`)
+        .set(adminAuth())
+        .send({
+          weightClass: 'UP_TO_3500_KG',
+          wheels: [
+            {
+              position: 'FL',
+              treadInnerMm: 4.0,
+              treadMiddleMm: flMiddleMm,
+              treadOuterMm: 4.5,
+              season: 'SUMMER',
+              ...(mediaId ? { mediaId } : {}),
+            },
+            { position: 'FR', treadInnerMm: 6.0, treadMiddleMm: 6.0, treadOuterMm: 6.0, season: 'SUMMER' },
+            { position: 'RL', treadInnerMm: 6.0, treadMiddleMm: 6.0, treadOuterMm: 6.0, season: 'SUMMER' },
+            { position: 'RR', treadInnerMm: 6.0, treadMiddleMm: 6.0, treadOuterMm: 6.0, season: 'SUMMER' },
+          ],
+        })
+        .expect(201);
+
+    await postMeasurement(2.5, media.id);
+
+    const created = await api()
+      .post(`/api/workshop/orders/${orderId}/estimates`)
+      .set(adminAuth())
+      .expect(201);
+    const versionId = created.body.versions[0].id as string;
+    const rawToken = await sendWithEmail(versionId);
+
+    // Later tyre measurement edit must not change the already-sent snapshot.
+    await postMeasurement(1.0);
+
+    const read = await publicRead(rawToken).expect(200);
+    expect(read.body.tyre_report.worst_status).toBe('RECOMMENDED');
+    const flWheel = read.body.tyre_report.wheels.find(
+      (wheel: { position: string }) => wheel.position === 'FL',
+    );
+    expect(flWheel).toMatchObject({
+      position: 'FL',
+      tread_middle_mm: 2.5,
+      has_photo: true,
+    });
+    const serialised = JSON.stringify(read.body);
+    expect(serialised).not.toContain(tenantId);
+    expect(serialised).not.toContain(orderId);
+    expect(serialised).not.toContain(checkIn.id);
+    expect(serialised).not.toContain(media.id);
+    expect(serialised).not.toContain(storageKey);
+
+    generateSignedReadUrlMock.mockClear();
+    const photoRes = await api()
+      .get(`/api/public/estimate-approvals/${rawToken}/tyre-photos/FL`)
+      .expect(302);
+    expect(photoRes.headers.location).toContain('https://storage.example.test/signed/');
+    expect(photoRes.headers['cache-control']).toBe('no-store');
+    expect(generateSignedReadUrlMock).toHaveBeenCalledTimes(1);
+
+    // Invalid token gets 404 without touching storage.
+    generateSignedReadUrlMock.mockClear();
+    await api()
+      .get(`/api/public/estimate-approvals/${'X'.repeat(43)}/tyre-photos/FL`)
+      .expect(404);
+    expect(generateSignedReadUrlMock).not.toHaveBeenCalled();
+
+    // Consumed token gets 410 without touching storage.
+    await publicDecide(rawToken, APPROVE).expect(200);
+    generateSignedReadUrlMock.mockClear();
+    await api()
+      .get(`/api/public/estimate-approvals/${rawToken}/tyre-photos/FL`)
+      .expect(410);
+    expect(generateSignedReadUrlMock).not.toHaveBeenCalled();
+  });
 });
+

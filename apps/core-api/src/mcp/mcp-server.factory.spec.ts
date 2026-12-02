@@ -1,5 +1,11 @@
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import { MCP_TOOL_NAMES, MCP_WRITE_TOOL_NAMES } from './mcp.constants.js';
-import { MCP_REGISTERED_TOOL_INPUT_SCHEMAS } from './mcp-server.factory.js';
+import {
+  createMcpServer,
+  MCP_REGISTERED_TOOL_INPUT_SCHEMAS,
+} from './mcp-server.factory.js';
+import { createMcpServerWithWave2Reads } from './mcp-server.factory.wave2.js';
 
 describe('MCP registered tool input schemas', () => {
   it('registers an input schema for every tool', () => {
@@ -9,9 +15,10 @@ describe('MCP registered tool input schemas', () => {
   });
 
   it('registers the customer proposal tools with a closed schema', () => {
-    const schema = MCP_REGISTERED_TOOL_INPUT_SCHEMAS.propose_customer_create as {
-      safeParse: (value: unknown) => { success: boolean };
-    };
+    const schema =
+      MCP_REGISTERED_TOOL_INPUT_SCHEMAS.propose_customer_create as {
+        safeParse: (value: unknown) => { success: boolean };
+      };
 
     expect(
       schema.safeParse({
@@ -33,3 +40,40 @@ describe('MCP registered tool input schemas', () => {
     }
   });
 });
+
+it.each([createMcpServer, createMcpServerWithWave2Reads])(
+  '%p refuses a tool call before handing it to the pipeline',
+  async (createServer) => {
+    const executeTool = jest.fn().mockResolvedValue({});
+    const server = createServer(
+      { executeTool },
+      {
+        agentId: 'spec-agent',
+        onBehalfOfUserId: 'member-1',
+        authorize: () => {
+          throw new Error('Permission required for this tool');
+        },
+      },
+    );
+    const client = new Client({ name: 'policy-test', version: '1' });
+    const [clientTransport, serverTransport] =
+      InMemoryTransport.createLinkedPair();
+    await Promise.all([
+      client.connect(clientTransport),
+      server.connect(serverTransport),
+    ]);
+    try {
+      const result = await client.callTool({ name: 'whoami', arguments: {} });
+      expect({ result, calls: executeTool.mock.calls }).toMatchObject({
+        result: {
+          isError: true,
+          content: [{ text: 'Permission required for this tool' }],
+        },
+        calls: [],
+      });
+    } finally {
+      await client.close();
+      await server.close();
+    }
+  },
+);

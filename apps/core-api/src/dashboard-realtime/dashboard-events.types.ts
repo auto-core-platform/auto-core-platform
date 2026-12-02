@@ -65,9 +65,8 @@ export type EmitDashboardEntityUpdatedInput = Omit<
 >;
 
 /**
- * Ruling 36/43: same-GmbH transfer mutations fan out to both endpoint site
- * rooms and to the private user rooms of every member. Source-bin fields are
- * redacted per recipient before delivery.
+ * Ruling 36/43: same-GmbH transfer mutations reach permitted members of both
+ * endpoint sites. Source-bin fields are redacted per recipient before delivery.
  */
 export interface StockTransferRecipient {
   firebaseUid: string;

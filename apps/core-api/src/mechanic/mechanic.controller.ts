@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -24,7 +25,7 @@ import {
   ApiTooManyRequestsResponse,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
-import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { MechanicQueueResponseDto } from './dto/mechanic-queue-item.dto.js';
 import { MechanicTaskDetailDto } from './dto/mechanic-task-detail.dto.js';
 import { PauseTaskDto, SwitchTaskDto } from './dto/task-execution.dto.js';
@@ -60,7 +61,7 @@ import { UpdateWorkshopInspectionDto } from '../workshop/dto/update-workshop-ins
 import { WorkshopInspectionResponseDto } from '../workshop/dto/workshop-inspection-response.dto.js';
 
 @ApiTags('mechanic')
-@MechanicAccessible()
+@UseGuards(PermissionGuard)
 @Controller('mechanic')
 export class MechanicController {
   constructor(

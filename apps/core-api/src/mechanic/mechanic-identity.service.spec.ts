@@ -25,19 +25,6 @@ describe('MechanicIdentityService', () => {
   // ─── resolveMechanic ────────────────────────────────────────────────────
 
   describe('resolveMechanic()', () => {
-    it('throws ForbiddenException when authenticated user is not TECH', async () => {
-      (mockTenantContext.getAuthenticatedUser as jest.Mock).mockReturnValue({
-        userId: 'firebase-uid-1',
-        email: 'advisor@workshop.at',
-        tenantId: TENANT_ID,
-        role: 'SALES',
-      });
-
-      await expect(service.resolveMechanic()).rejects.toThrow(
-        ForbiddenException,
-      );
-    });
-
     it('throws ForbiddenException when there is no authenticated user', async () => {
       (mockTenantContext.getAuthenticatedUser as jest.Mock).mockReturnValue(
         undefined,
@@ -48,7 +35,7 @@ describe('MechanicIdentityService', () => {
       );
     });
 
-    it('throws ForbiddenException when no linked MECHANIC employee is found', async () => {
+    it('throws NotFoundException when no linked MECHANIC employee is found', async () => {
       (mockPrisma.employee.findFirst as jest.Mock).mockResolvedValue(null);
 
       await expect(service.resolveMechanic()).rejects.toThrow(

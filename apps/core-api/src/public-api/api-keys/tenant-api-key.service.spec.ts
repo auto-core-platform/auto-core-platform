@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common';
 import { AuditLogAction } from '@prisma/client';
 import { GlobalExceptionFilter } from '../../common/filters/global-exception.filter.js';
+import { PermissionResolver } from '../../permissions/permission-resolver.js';
 import { TenantApiKeyService } from './tenant-api-key.service.js';
 import {
   API_KEY_HASH_VERSION,
@@ -50,7 +51,10 @@ function storedKey(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function createHarness(user: ReturnType<typeof ownerUser> | undefined) {
+function createHarness(
+  user: ReturnType<typeof ownerUser> | undefined,
+  effectiveRole = user?.role,
+) {
   const tenantApiKey = {
     create: jest.fn(),
     findMany: jest.fn().mockResolvedValue([]),
@@ -61,6 +65,15 @@ function createHarness(user: ReturnType<typeof ownerUser> | undefined) {
   const transactionClient = { tenantApiKey };
   const prisma = {
     tenantApiKey,
+    tenantMember: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue(
+          effectiveRole
+            ? { role: effectiveRole, demo_access_expires_at: null }
+            : null,
+        ),
+    },
     user: { findFirst: jest.fn().mockResolvedValue({ id: DB_USER_ID }) },
     $transaction: jest.fn(async (callback: (client: typeof transactionClient) => unknown) =>
       callback(transactionClient),
@@ -75,6 +88,7 @@ function createHarness(user: ReturnType<typeof ownerUser> | undefined) {
     prisma as never,
     tenantContext as never,
     audit as never,
+    new PermissionResolver(prisma as never),
   );
   return { service, prisma, tenantApiKey, transactionClient, audit };
 }
@@ -94,8 +108,13 @@ describe('TenantApiKeyService', () => {
   });
 
   describe('role gate (OWNER and ADMIN only)', () => {
+    it('refuses key management when the current membership lost its management permission', async () => {
+      const { service } = createHarness(ownerUser(), 'SALES');
+
+      await expect(service.list(NOW)).rejects.toBeInstanceOf(ForbiddenException);
+    });
     it.each(['TECH', 'SALES'])(
-      'denies %s on list, create and revoke without touching the database',
+      'denies %s on list, create and revoke before reading or mutating keys',
       async (role) => {
         const { service, tenantApiKey, prisma } = createHarness(ownerUser(role));
 
@@ -125,7 +144,9 @@ describe('TenantApiKeyService', () => {
         apiKeyId: KEY_ID,
       } as never);
 
-      await expect(service.list(NOW)).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(service.list(NOW)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
     });
 
     it.each(['OWNER', 'ADMIN'])('allows %s to list keys', async (role) => {

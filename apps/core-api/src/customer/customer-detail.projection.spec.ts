@@ -13,7 +13,9 @@ describe('projectCustomerDetail', () => {
         id: 'customer-1',
         vehicles: [vehicle],
         sales_orders: [],
-        workshop_orders: [{ id: 'order-1', vehicle }],
+        workshop_orders: [
+          { id: 'order-1', scheduled_start_at: new Date('2026-12-01T07:00:00.000Z'), vehicle },
+        ],
         invoices: [],
       } as never,
       { page: 2, limit: 10, skip: 10 },
@@ -23,7 +25,11 @@ describe('projectCustomerDetail', () => {
 
     expect(result.vehicles).toEqual([{ id: 'vehicle-1' }]);
     expect(result.workshop_orders).toEqual([
-      { id: 'order-1', vehicle: { id: 'vehicle-1' } },
+      {
+        id: 'order-1',
+        scheduled_start_at: new Date('2026-12-01T07:00:00.000Z'),
+        vehicle: { id: 'vehicle-1' },
+      },
     ]);
     expect(result.workshop_orders_meta).toEqual({
       page: 2,

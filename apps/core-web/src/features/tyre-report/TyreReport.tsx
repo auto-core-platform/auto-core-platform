@@ -9,14 +9,21 @@ import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import sketchSvg from '@/features/workshop/check-in/assets/check-in-vehicle-sketch-v1.svg?raw'
 
-type Measurement = components['schemas']['TyreMeasurementResponseDto']
-type Wheel = components['schemas']['TyreWheelResponseDto']
+export type TyreReportWheel = Omit<components['schemas']['TyreWheelResponseDto'], 'id' | 'mediaId'> & {
+  id?: string
+  mediaId?: string | null
+}
+export type TyreReportMeasurement = {
+  worstStatus: components['schemas']['TyreMeasurementResponseDto']['worstStatus']
+  wheels: TyreReportWheel[]
+}
+type Wheel = TyreReportWheel
 const POINTS = ['treadInnerMm', 'treadMiddleMm', 'treadOuterMm'] as const
 const STATUS_ICONS = { GOOD: CircleCheck, RECOMMENDED: TriangleAlert, URGENT: OctagonAlert }
 const WHEEL_PLACEMENT = {
-  FL: 'lg:col-start-1 lg:row-start-1', FR: 'lg:col-start-3 lg:row-start-1',
-  RL: 'lg:col-start-1 lg:row-start-2', RR: 'lg:col-start-3 lg:row-start-2',
-  SPARE: 'lg:col-start-2 lg:row-start-3',
+  FL: '@5xl:col-start-1 @5xl:row-start-1', FR: '@5xl:col-start-3 @5xl:row-start-1',
+  RL: '@5xl:col-start-1 @5xl:row-start-2', RR: '@5xl:col-start-3 @5xl:row-start-2',
+  SPARE: '@5xl:col-start-2 @5xl:row-start-3',
 }
 
 const REASON_SEVERITY: Record<string, number> = {
@@ -103,7 +110,7 @@ function TyreWheelCard({ wheel, photoUrl }: { wheel: Wheel; photoUrl?: string })
     : null
 
   return (
-    <article aria-label={position} className={cn('min-w-0 space-y-3 rounded-md border-2 p-4', cardBorderClass)}>
+    <article aria-label={position} className={cn('@container min-w-0 space-y-3 rounded-md border-2 p-4', cardBorderClass)}>
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">{position}</h3>
         <span className="inline-flex items-center gap-1">
@@ -125,7 +132,7 @@ function TyreWheelCard({ wheel, photoUrl }: { wheel: Wheel; photoUrl?: string })
           )
         })}
       </dl>
-      <dl className="grid min-w-0 grid-cols-2 gap-x-3 gap-y-1 break-words text-sm text-foreground [&>div]:min-w-0">
+      <dl className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 break-words text-sm text-foreground @[350px]:grid-cols-2 [&>div]:min-w-0">
         {(['brand', 'model', 'size', 'dot'] as const).map((field) => (
           <div key={field} className="min-w-0">
             <dt className="text-muted-foreground">{t(`tyreReport.fields.${field}`)}</dt>
@@ -137,10 +144,10 @@ function TyreWheelCard({ wheel, photoUrl }: { wheel: Wheel; photoUrl?: string })
         <div><dt className="text-muted-foreground">{t('tyreReport.fields.winterMarking')}</dt><dd>{t(`tyreReport.markings.${wheel.winterMarking}`)}</dd></div>
         <div><dt className="text-muted-foreground">{t('tyreReport.ageLabel')}</dt><dd>{ageDisplay}</dd></div>
       </dl>
-      {photoUrl && <img src={photoUrl} alt={t('tyreReport.photo', { position })} className="h-24 w-24 rounded-md object-cover" />}
+      {photoUrl && <img src={photoUrl} alt={t('tyreReport.photo', { position })} referrerPolicy="no-referrer" className="h-24 w-24 rounded-md object-cover" />}
       {reasonLine && (
         <div className="flex items-center gap-1.5">
-          <p className="whitespace-nowrap text-sm font-medium text-foreground">{reasonLine}</p>
+          <p className="min-w-0 text-sm font-medium text-foreground">{reasonLine}</p>
           {reasonDetail && (
             <Popover>
               <PopoverTrigger asChild>
@@ -163,22 +170,27 @@ function TyreWheelCard({ wheel, photoUrl }: { wheel: Wheel; photoUrl?: string })
   )
 }
 
-export function TyreReport({ measurement, mediaUrls = {} }: { measurement: Measurement; mediaUrls?: Record<string, string> }) {
+export function TyreReport({ measurement, mediaUrls = {} }: { measurement: TyreReportMeasurement; mediaUrls?: Record<string, string> }) {
   const { t } = useTranslation('workshop')
   const { t: tEnums } = useTranslation('enums')
   return (
-    <div className="min-w-0 space-y-4">
+    <div className="@container min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-semibold">{t('tyreReport.title')}</h2>
         <StatusBadge status={measurement.worstStatus ?? 'NOT_EVALUATED'} label={measurement.worstStatus
           ? tEnums(`tyreMeasurementStatus.${measurement.worstStatus}`)
           : tEnums('tyreEvaluationState.UNSUPPORTED_COUNTRY')} />
       </div>
-      <div data-testid="tyre-wheel-layout" className="grid min-w-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div aria-hidden="true" className="mx-auto w-full max-w-40 self-center sm:col-span-2 lg:col-span-1 lg:col-start-2 lg:row-start-1 lg:row-span-2 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: sketchSvg }} />
-        {measurement.wheels.map((wheel) => <div key={wheel.id} className={WHEEL_PLACEMENT[wheel.position]}>
-          <TyreWheelCard wheel={wheel} photoUrl={wheel.mediaId ? mediaUrls[wheel.mediaId] : undefined} />
-        </div>)}
+      <div data-testid="tyre-wheel-layout" className="grid min-w-0 grid-cols-1 gap-4 @xl:grid-cols-2 @5xl:grid-cols-3">
+        <div aria-hidden="true" className="mx-auto w-full max-w-40 self-center @xl:col-span-2 @5xl:col-span-1 @5xl:col-start-2 @5xl:row-start-1 @5xl:row-span-2 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: sketchSvg }} />
+        {measurement.wheels.map((wheel) => {
+          const mediaKey = wheel.mediaId !== undefined ? wheel.mediaId : wheel.position
+          return (
+            <div key={wheel.id ?? wheel.position} className={WHEEL_PLACEMENT[wheel.position]}>
+              <TyreWheelCard wheel={wheel} photoUrl={mediaKey ? mediaUrls[mediaKey] : undefined} />
+            </div>
+          )
+        })}
       </div>
     </div>
   )

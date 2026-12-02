@@ -1,0 +1,43 @@
+import { cleanup, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { afterEach, describe, expect, it } from 'vitest'
+import { deVehicles } from '@/test/de-vehicles'
+import type { VehicleDetailResponse } from './vehicle-detail-model'
+import { VehicleOrderTabs } from './VehicleOrderTabs'
+
+const originalInnerWidth = window.innerWidth
+
+afterEach(() => {
+  cleanup()
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: originalInnerWidth })
+})
+
+// AUT-1118 closed fixture: WO-2026-0074, created 30.11.2026, scheduled 01.12.2026 08:00 Vienna.
+const vehicle = {
+  id: 'vehicle-1',
+  workshop_orders: [
+    {
+      id: 'wo-74',
+      order_number: 'WO-2026-0074',
+      status: 'SCHEDULED',
+      createdAt: '2026-11-30T09:00:00.000Z',
+      scheduled_start_at: '2026-12-01T07:00:00.000Z',
+      tasks: [],
+    },
+  ],
+  sales_orders: [],
+  invoices: [],
+} as unknown as VehicleDetailResponse
+
+describe('VehicleOrderTabs mobile cards', () => {
+  it('shows the appointment date in the active-orders card subtitle at 375 px', () => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
+    render(
+      <MemoryRouter>
+        <VehicleOrderTabs vehicle={vehicle} />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText(`${deVehicles.detail.orderTypes.service} · 01.12.2026`)).toBeInTheDocument()
+  })
+})

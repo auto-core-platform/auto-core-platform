@@ -229,7 +229,9 @@ describe('StockTransferService', () => {
     (ledgerService.recordTransactions as jest.Mock).mockResolvedValue(
       undefined,
     );
-    jest.mocked(realtimeService.emitStockTransferUpdated).mockReturnValue(undefined);
+    jest
+      .mocked(realtimeService.emitStockTransferUpdated)
+      .mockResolvedValue(undefined);
 
     service = new StockTransferService(
       prisma as never,
@@ -341,9 +343,9 @@ describe('StockTransferService', () => {
           if (failurePoint === 'recipient lookup') {
             prisma.siteMembership.findMany.mockRejectedValue(failure);
           } else {
-            jest.mocked(realtimeService.emitStockTransferUpdated).mockImplementation(() => {
-              throw failure;
-            });
+            jest
+              .mocked(realtimeService.emitStockTransferUpdated)
+              .mockRejectedValue(failure);
           }
           return committed;
         });
@@ -384,9 +386,11 @@ describe('StockTransferService', () => {
         events.push('commit');
         return result;
       });
-      jest.mocked(realtimeService.emitStockTransferUpdated).mockImplementation(() => {
-        events.push('emit');
-      });
+      jest
+        .mocked(realtimeService.emitStockTransferUpdated)
+        .mockImplementation(async () => {
+          events.push('emit');
+        });
 
       await invoke();
 

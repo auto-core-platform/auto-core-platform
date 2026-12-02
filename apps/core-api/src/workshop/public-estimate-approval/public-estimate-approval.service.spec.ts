@@ -131,6 +131,11 @@ function build() {
   const requestContext = asFake<RequestContextService>({
     getTraceId: jest.fn().mockReturnValue('trace-approval-1'),
   });
+  const mediaStorage = {
+    generateSignedReadUrl: jest
+      .fn()
+      .mockResolvedValue('https://storage.example.test/signed/fl.jpg'),
+  };
   const service = new PublicEstimateApprovalService(
     lookup as never,
     tenantContext as never,
@@ -141,6 +146,7 @@ function build() {
     requestContext,
     estimateDecidedConsumer as never,
     estimateDecidedConsumerWakeUps as never,
+    mediaStorage as never,
   );
   return {
     service,
@@ -152,6 +158,7 @@ function build() {
     domainEventStore,
     requestContext,
     estimateDecidedConsumer,
+    mediaStorage,
   };
 }
 
@@ -506,4 +513,114 @@ describe('PublicEstimateApprovalService.decide', () => {
 
     expect((error as HttpException).getStatus()).toBe(429);
   });
+
+  describe('readTyrePhotoUrl', () => {
+    function snapshotWithPhoto(): WorkshopEstimateSnapshot {
+      return {
+        ...snapshotFixture(),
+        tyre_report: {
+          measured_at: '2026-10-14T07:30:00.000Z',
+          country: 'AT',
+          weight_class: 'UP_TO_3500_KG',
+          weight_class_source: 'DEFAULT',
+          source: 'CAPTURE',
+          worst_status: 'GOOD',
+          wheels: [
+            {
+              position: 'FL',
+              tread_inner_mm: 6,
+              tread_middle_mm: 6,
+              tread_outer_mm: 6,
+              brand: 'Example',
+              model: 'Road',
+              size: '205/55 R16',
+              dot: '1220',
+              season: 'SUMMER',
+              construction: 'RADIAL',
+              winter_marking: 'NONE',
+              evaluation: {} as never,
+              photo: {
+                storage_bucket: 'workshop-media',
+                storage_key: 'tenants/t1/orders/o1/check-in/c1/fl.jpg',
+                mime_type: 'image/jpeg',
+              },
+            },
+            {
+              position: 'FR',
+              tread_inner_mm: 6,
+              tread_middle_mm: 6,
+              tread_outer_mm: 6,
+              brand: 'Example',
+              model: 'Road',
+              size: '205/55 R16',
+              dot: '1220',
+              season: 'SUMMER',
+              construction: 'RADIAL',
+              winter_marking: 'NONE',
+              evaluation: {} as never,
+              photo: null,
+            },
+          ],
+        },
+      };
+    }
+
+    it('returns a short-lived signed URL for a valid token and wheel photo', async () => {
+      const { service, prisma, mediaStorage } = build();
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+        versionRow({ snapshot: snapshotWithPhoto() }),
+      );
+
+      const url = await service.readTyrePhotoUrl(TOKEN, 'FL', NOW);
+
+      expect(url).toBe('https://storage.example.test/signed/fl.jpg');
+      expect(mediaStorage.generateSignedReadUrl).toHaveBeenCalledWith(
+        'workshop-media',
+        'tenants/t1/orders/o1/check-in/c1/fl.jpg',
+        'image/jpeg',
+        300,
+      );
+    });
+
+    it('rejects malformed, expired, and non-SENT tokens without generating a signed URL', async () => {
+      const { service, lookup, prisma, mediaStorage } = build();
+
+      await expect(
+        service.readTyrePhotoUrl('bad-token', 'FL', NOW),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      lookup.findByTokenHash.mockResolvedValueOnce(
+        tokenRow({ expires_at: new Date('2026-10-19T00:00:00.000Z') }),
+      );
+      await expect(
+        service.readTyrePhotoUrl(TOKEN, 'FL', NOW),
+      ).rejects.toBeInstanceOf(GoneException);
+
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValueOnce(
+        versionRow({ status: 'SUPERSEDED', snapshot: snapshotWithPhoto() }),
+      );
+      await expect(
+        service.readTyrePhotoUrl(TOKEN, 'FL', NOW),
+      ).rejects.toBeInstanceOf(GoneException);
+
+      expect(mediaStorage.generateSignedReadUrl).not.toHaveBeenCalled();
+    });
+
+    it('rejects invalid wheel positions or wheels without a photo', async () => {
+      const { service, prisma, mediaStorage } = build();
+      prisma.workshopEstimateVersion.findFirst.mockResolvedValue(
+        versionRow({ snapshot: snapshotWithPhoto() }),
+      );
+
+      await expect(
+        service.readTyrePhotoUrl(TOKEN, 'INVALID', NOW),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      await expect(
+        service.readTyrePhotoUrl(TOKEN, 'FR', NOW),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(mediaStorage.generateSignedReadUrl).not.toHaveBeenCalled();
+    });
+  });
 });
+

@@ -6417,6 +6417,51 @@
         ]
       }
     },
+    "/api/public/estimate-approvals/{token}/tyre-photos/{position}": {
+      "get": {
+        "description": "Validates the approval token and redirects to a short-lived signed read URL for the frozen wheel photo.",
+        "operationId": "PublicEstimateApprovalController_readTyrePhoto",
+        "parameters": [
+          {
+            "name": "position",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "token",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "302": {
+            "description": "Redirects to the signed photo URL."
+          },
+          "404": {
+            "description": "The link or photo is not valid."
+          },
+          "409": {
+            "description": "The estimate can no longer be decided."
+          },
+          "410": {
+            "description": "The link has expired or was used."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Redirect to a short-lived signed URL for a tyre report photo",
+        "tags": [
+          "public-estimate-approvals"
+        ]
+      }
+    },
     "/api/workshop/holidays": {
       "get": {
         "operationId": "WorkshopController_listHolidays",

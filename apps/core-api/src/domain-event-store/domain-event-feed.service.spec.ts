@@ -1,5 +1,9 @@
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
+import { RequestContextService } from '../common/services/request-context.service.js';
+import { TenantContextStorage } from '../common/services/tenant-context.storage.js';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { DomainEventFeedService } from './domain-event-feed.service.js';
+import { queryVisibleDomainEvents } from './domain-event-visibility.js';
 import { encodeDomainEventFeedCursor } from './domain-event.cursor.js';
 
 function makeRow(sequence: bigint, id: string, siteId = 'site-1') {
@@ -18,11 +22,101 @@ function makeRow(sequence: bigint, id: string, siteId = 'site-1') {
   };
 }
 
+it('lets the estimate consumer read only with its explicit tenant-bound worker policy', async () => {
+  const context = new RequestContextService();
+  const permissions = new PermissionResolver({
+    tenantMember: {
+      findFirst: async () => ({ role: 'ADMIN', demo_access_expires_at: null }),
+    },
+  } as never);
+  const query = jest.fn().mockResolvedValue({ rows: [] });
+  const worker = {
+    workerId: 'workshop-estimate-decided-consumer',
+    serviceJobPolicy: 'workshop-estimate-decided' as const,
+  };
+  const input = {
+    tenantId: 'tenant-1',
+    limit: 1,
+    serviceJobPolicy: worker.serviceJobPolicy,
+  };
+  const read = () => queryVisibleDomainEvents(input, { query });
+
+  const outcomes = await Promise.allSettled([
+    context.runAsWorker('tenant-1', read),
+    context.runAsWorker('tenant-2', read, worker),
+    context.runAsWorker(
+      'tenant-1',
+      () =>
+        queryVisibleDomainEvents(
+          {
+            tenantId: 'tenant-1',
+            siteIds: ['site-1'],
+            limit: 1,
+          },
+          { query },
+        ),
+      worker,
+    ),
+    context.runAsWorker(
+      'tenant-1',
+      async () => ({
+        events: await read(),
+        memberAccess: await permissions.resolveUser(
+          TenantContextStorage.getUser(),
+        ),
+      }),
+      worker,
+    ),
+  ]);
+
+  expect({
+    outcomes,
+    bindings: query.mock.calls.map(([, values]) => values),
+  }).toEqual({
+    outcomes: [
+      { status: 'rejected', reason: expect.any(ForbiddenException) },
+      { status: 'rejected', reason: expect.any(ForbiddenException) },
+      { status: 'rejected', reason: expect.any(ForbiddenException) },
+      { status: 'fulfilled', value: { events: [], memberAccess: null } },
+    ],
+    bindings: [['tenant-1', 'workshop_estimate.decided.v1', 1]],
+  });
+});
+
 describe('DomainEventFeedService.listFeed', () => {
-  const tenantContext = { getTenantId: jest.fn().mockResolvedValue('tenant-1') };
+  const tenantContext = {
+    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: () => ({
+      userId: 'member-1',
+      email: '',
+      tenantId: 'tenant-1',
+      role: 'ADMIN',
+    }),
+  };
+  const findMember = jest
+    .fn()
+    .mockResolvedValue({ role: 'ADMIN', demo_access_expires_at: null });
+  const permissions = new PermissionResolver({
+    tenantMember: { findFirst: findMember },
+  } as never);
   const siteContext = {
     listAuthorizedSiteIds: jest.fn().mockResolvedValue(['site-1']),
   };
+
+  it('refuses feed access when the current membership lacks the read permission', async () => {
+    findMember.mockResolvedValueOnce({
+      role: 'SALES',
+      demo_access_expires_at: null,
+    });
+    const service = new DomainEventFeedService(
+      {} as never,
+      tenantContext as never,
+      siteContext as never,
+      permissions,
+    );
+
+    await expect(service.listFeed({})).rejects.toThrow(ForbiddenException);
+  });
 
   it('returns an empty page when the caller has no authorized sites', async () => {
     siteContext.listAuthorizedSiteIds.mockResolvedValueOnce([]);
@@ -32,6 +126,7 @@ describe('DomainEventFeedService.listFeed', () => {
       prisma as never,
       tenantContext as never,
       siteContext as never,
+      permissions,
       queryPool,
     );
 
@@ -51,6 +146,7 @@ describe('DomainEventFeedService.listFeed', () => {
       prisma as never,
       tenantContext as never,
       siteContext as never,
+      permissions,
       queryPool,
     );
     const foreignCursor = encodeDomainEventFeedCursor({
@@ -75,6 +171,7 @@ describe('DomainEventFeedService.listFeed', () => {
       prisma as never,
       tenantContext as never,
       siteContext as never,
+      permissions,
       queryPool,
     );
     const otherSiteCursor = encodeDomainEventFeedCursor({
@@ -110,6 +207,7 @@ describe('DomainEventFeedService.listFeed', () => {
       prisma as never,
       tenantContext as never,
       siteContext as never,
+      permissions,
       queryPool,
     );
 
@@ -140,6 +238,7 @@ describe('DomainEventFeedService.listFeed', () => {
       prisma as never,
       tenantContext as never,
       siteContext as never,
+      permissions,
       queryPool,
     );
     const cursor = encodeDomainEventFeedCursor({
@@ -172,6 +271,7 @@ describe('DomainEventFeedService.listFeed', () => {
       prisma as never,
       tenantContext as never,
       siteContext as never,
+      permissions,
       queryPool,
     );
 

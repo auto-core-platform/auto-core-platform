@@ -198,4 +198,27 @@ describe('workshop estimate snapshot', () => {
       'Gültig bis 24.10.2026, 10:00 Uhr.',
     );
   });
+
+  it('freezes tyre_report in the snapshot when provided and includes it in the hash', () => {
+    const base = buildWorkshopEstimateSnapshot(input());
+    const withTyres = buildWorkshopEstimateSnapshot(
+      input({
+        tyreReport: {
+          measured_at: '2026-10-10T07:30:00.000Z',
+          country: 'AT',
+          weight_class: 'UP_TO_3500_KG',
+          weight_class_source: 'DEFAULT',
+          source: 'CAPTURE',
+          worst_status: 'RECOMMENDED',
+          wheels: [],
+        },
+      }),
+    );
+
+    expect(withTyres.tyre_report?.worst_status).toBe('RECOMMENDED');
+    expect(hashWorkshopEstimateSnapshot(withTyres)).not.toBe(
+      hashWorkshopEstimateSnapshot(base),
+    );
+  });
 });
+

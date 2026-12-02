@@ -4,24 +4,20 @@ import { Test } from '@nestjs/testing';
 import { ApiKeyAuthGuard } from '../public-api/api-keys/api-key.guard.js';
 import { toApiKeyTenantUser } from '../public-api/api-keys/api-key-principal.js';
 import { PUBLIC_API_SCOPES } from '../public-api/public-api-scopes.js';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
-import type { AuthenticatedUser } from '../auth/types/authenticated-user.js';
-import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { MCP_SUPERVISOR_READ_TOOL_NAMES } from '../mcp/mcp.constants.js';
 import {
-  assertMcpTenantAccess,
-  isMcpSupervisorRole,
-} from '../mcp/mcp.authorization.js';
+  isApiKeyPrincipal,
+  type AuthenticatedUser,
+} from '../auth/types/authenticated-user.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrictions.js';
+import { MCP_SUPERVISOR_READ_TOOL_NAMES } from '../mcp/mcp.constants.js';
+import { McpAuthorization } from '../mcp/mcp.authorization.js';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
 import type { LegacyRole } from './operation-types.js';
 import { PermissionGuard } from './permission.guard.js';
 import { EffectiveCapabilitiesService } from '../common/country-pack/effective-capabilities.guard.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import {
-  PermissionResolver,
-  isMcpToolAllowed,
-  type EffectiveAccess,
-} from './permission-resolver.js';
+import { PermissionResolver } from './permission-resolver.js';
 import type { RegisteredRoute } from './route-inventory.js';
 
 export type Decision = 'allow' | 'deny';
@@ -124,6 +120,41 @@ function samplePath(route: RegisteredRoute): string {
   return route.path.replace(/:[A-Za-z0-9_]+/g, 'sample');
 }
 
+/** MechanicController had a class-level marker before AUT-865 enabled PermissionGuard. */
+function legacyMechanicAccess(route: RegisteredRoute): boolean {
+  return route.mechanicAccessible || route.id.startsWith('MechanicController.');
+}
+
+const LEGACY_CONTROLLER_ACCESS: Readonly<
+  Record<string, (id: string, role: string | undefined) => boolean>
+> = {
+  MechanicController: (_id, role) => role === 'TECH',
+  CatalogProviderSettingsController: (_id, role) =>
+    role === 'OWNER' || role === 'ADMIN',
+  TenantApiKeyController: (_id, role) => role === 'OWNER' || role === 'ADMIN',
+  VoiceTranslationController: (id, role) =>
+    role === 'OWNER' ||
+    role === 'ADMIN' ||
+    (id === 'VoiceTranslationController.transcribe' && role === 'SALES'),
+};
+
+function legacySessionAllows(
+  route: RegisteredRoute,
+  user: AuthenticatedUser,
+): boolean {
+  if (route.isPublic || isApiKeyPrincipal(user)) return true;
+  if (user.role === 'TECH' && !legacyMechanicAccess(route)) return false;
+  if (
+    user.role === 'DEMO' &&
+    !isDemoMutationAllowed(route.method, samplePath(route))
+  )
+    return false;
+  return (
+    LEGACY_CONTROLLER_ACCESS[route.controller.name]?.(route.id, user.role) ??
+    true
+  );
+}
+
 async function decide(run: () => Promise<boolean> | boolean): Promise<Outcome> {
   try {
     return (await run())
@@ -148,7 +179,7 @@ function contextOf(route: RegisteredRoute, request: object): ExecutionContext {
   } as unknown as ExecutionContext;
 }
 
-/** The guards the app runs today for a route: the global API key and session guards, then the route's own. */
+/** The original guard chain with the pre-migration session decision preserved as a fixture. */
 async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
   const reflector = new Reflector();
   let current: AuthenticatedUser = memberUser('OWNER');
@@ -159,11 +190,6 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
     getAuthenticatedUser: () => current,
     getTenantId: () => Promise.resolve(TENANT_ID),
   };
-  const jwt = new JwtAuthGuard(
-    reflector,
-    { authenticateBearerToken: () => Promise.resolve(current) } as never,
-    tenantContext as never,
-  );
   const apiKey = new ApiKeyAuthGuard(
     reflector,
     {
@@ -184,7 +210,11 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
     { record: () => Promise.resolve() } as never,
   );
   const routeGuardTypes = [
-    ...new Set(routes.flatMap((route) => route.guardTypes)),
+    ...new Set(
+      routes
+        .flatMap((route) => route.guardTypes)
+        .filter((guard) => guard !== PermissionGuard),
+    ),
   ];
   const moduleRef = await Test.createTestingModule({
     providers: [
@@ -228,6 +258,7 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
       url: samplePath(route),
       query: {},
       body: {},
+      user: undefined as AuthenticatedUser | undefined,
       headers: {
         authorization:
           principal === 'API_KEY'
@@ -239,10 +270,15 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
     const context = contextOf(route, request);
     const chain: CanActivate[] = [
       apiKey,
-      jwt,
-      ...route.guardTypes.map((type) =>
-        moduleRef.get<CanActivate>(type as Type<CanActivate>),
-      ),
+      {
+        canActivate: () => {
+          if (!route.isPublic) request.user = current;
+          return legacySessionAllows(route, current);
+        },
+      },
+      ...route.guardTypes
+        .filter((guard) => guard !== PermissionGuard)
+        .map((type) => moduleRef.get<CanActivate>(type as Type<CanActivate>)),
     ];
     return decide(async () => {
       for (const guard of chain) {
@@ -279,27 +315,28 @@ function memberRole(principal: MatrixPrincipal): LegacyRole | null {
 }
 
 function legacyMcpDecision(tool: string, user: AuthenticatedUser): Outcome {
-  try {
-    assertMcpTenantAccess(user);
-    const role = 'role' in user ? user.role : undefined;
-    return (MCP_SUPERVISOR_READ_TOOL_NAMES as readonly string[]).includes(
-      tool,
-    ) && !isMcpSupervisorRole(role)
-      ? { decision: 'deny', error: 'ForbiddenException' }
-      : { decision: 'allow', error: null };
-  } catch (error) {
-    return {
-      decision: 'deny',
-      error: error instanceof Error ? error.constructor.name : 'Error',
-    };
-  }
+  const role = user.role ?? '';
+  const isSupervisor = ['OWNER', 'ADMIN'].includes(role);
+  const supervisorTool = (
+    MCP_SUPERVISOR_READ_TOOL_NAMES as readonly string[]
+  ).includes(tool);
+  return user.tenantId &&
+    (isSupervisor || (role === 'SALES' && !supervisorTool))
+    ? { decision: 'allow', error: null }
+    : { decision: 'deny', error: 'ForbiddenException' };
 }
 
-function routeBasis(kind: string, principal: MatrixPrincipal): RowBasis {
+function routeBasis(
+  route: RegisteredRoute,
+  kind: string,
+  principal: MatrixPrincipal,
+): RowBasis {
   if (principal === 'EMPTY_ROLE') {
     return 'product_rule';
   }
-  return kind === 'protected' && principal !== 'API_KEY'
+  return kind === 'protected' &&
+    principal !== 'API_KEY' &&
+    !Object.hasOwn(LEGACY_CONTROLLER_ACCESS, route.controller.name)
     ? 'guards_and_services'
     : 'guards';
 }
@@ -342,8 +379,8 @@ async function routeRows(
         operation: route.id,
         kind,
         principal,
-        mechanicAccessible: route.mechanicAccessible,
-        basis: routeBasis(kind, principal),
+        mechanicAccessible: legacyMechanicAccess(route),
+        basis: routeBasis(route, kind, principal),
         legacy: legacy.decision,
         legacyError: legacy.error,
         resolver: resolver.decision,
@@ -357,7 +394,7 @@ async function routeRows(
 function toolRow(
   tool: string,
   principal: MatrixPrincipal,
-  access: EffectiveAccess | null,
+  resolver: Outcome,
 ): MatrixRow {
   const legacy: Outcome =
     principal === 'EMPTY_ROLE'
@@ -372,8 +409,8 @@ function toolRow(
     basis: principal === 'EMPTY_ROLE' ? 'product_rule' : 'guards',
     legacy: legacy.decision,
     legacyError: legacy.error,
-    resolver: isMcpToolAllowed(tool, access) ? 'allow' : 'deny',
-    resolverError: null,
+    resolver: resolver.decision,
+    resolverError: resolver.error,
   };
 }
 
@@ -383,14 +420,16 @@ async function toolRows(tools: readonly string[]): Promise<MatrixRow[]> {
   for (const tool of tools) {
     for (const principal of MATRIX_PRINCIPALS) {
       setRole(memberRole(principal));
-      const access =
-        principal === 'API_KEY'
-          ? null
-          : await resolver.resolve(
-              {},
-              { userId: MEMBER_UID, tenantId: TENANT_ID },
-            );
-      rows.push(toolRow(tool, principal, access));
+      const user = memberUser(principal);
+      const authorization = new McpAuthorization(resolver, {
+        getAuthenticatedUser: () => user,
+      } as TenantContextService);
+      const outcome = await decide(async () => {
+        await authorization.assertTenantAccess(user);
+        await authorization.assertToolForSession(tool, user.userId, TENANT_ID);
+        return true;
+      });
+      rows.push(toolRow(tool, principal, outcome));
     }
   }
   return rows;
@@ -437,7 +476,7 @@ function summarize(
 }
 
 /**
- * Evaluates every route and MCP tool for every principal twice: with the guards the app runs today
+ * Evaluates every route and MCP tool for every principal twice: with the pre-migration decisions
  * (global API key and session guards, the route guards read from controller metadata, the MCP transport
  * and supervisor rules) and with the resolver behind PermissionGuard. Fixtures are identical for both sides:
  * one tenant, one member, one membership row per role.

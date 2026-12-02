@@ -79,6 +79,36 @@ export interface PublicEstimateView {
     text_sha256: string
     paragraphs: string[]
   }
+  tyre_report: PublicTyreReportView | null
+}
+
+type TyreWheelDto = components['schemas']['TyreWheelResponseDto']
+type TyreMeasurementDto = components['schemas']['TyreMeasurementResponseDto']
+
+export interface PublicTyreWheelView {
+  position: TyreWheelDto['position']
+  tread_inner_mm: number | null
+  tread_middle_mm: number
+  tread_outer_mm: number | null
+  brand: string | null
+  model: string | null
+  size: string | null
+  dot: string | null
+  season: TyreWheelDto['season']
+  construction: TyreWheelDto['construction']
+  winter_marking: TyreWheelDto['winterMarking']
+  evaluation: TyreWheelDto['evaluation']
+  has_photo: boolean
+}
+
+export interface PublicTyreReportView {
+  measured_at: string
+  country: string
+  weight_class: TyreMeasurementDto['weightClass']
+  weight_class_source: TyreMeasurementDto['weightClassSource']
+  source: TyreMeasurementDto['source']
+  worst_status: TyreMeasurementDto['worstStatus']
+  wheels: PublicTyreWheelView[]
 }
 
 export interface PublicEstimateDecisionResult {
@@ -107,6 +137,14 @@ const NO_SIDE_CHANNEL_INIT: RequestInit = {
 
 function approvalUrl(token: string): RequestInfo | URL {
   return resolveApiUrl(`/api/public/estimate-approvals/${encodeURIComponent(token)}`)
+}
+
+export function publicTyrePhotoUrl(token: string, position: PublicTyreWheelView['position']): string {
+  return String(
+    resolveApiUrl(
+      `/api/public/estimate-approvals/${encodeURIComponent(token)}/tyre-photos/${encodeURIComponent(position)}`,
+    ),
+  )
 }
 
 async function request<T>(token: string, init: RequestInit): Promise<T> {

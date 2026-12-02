@@ -78,7 +78,7 @@ function ActiveOrdersTable({ customer }: { customer: CustomerDetailResponse }) {
               >
                 <TableCell className='font-medium'>{order.number}</TableCell>
                 <TableCell>{t(order.type === 'Sales' ? 'detail.orderTypes.sales' : 'detail.orderTypes.service')}</TableCell>
-                <TableCell>{formatDate(order.createdAt)}</TableCell>
+                <TableCell>{formatDate(order.date)}</TableCell>
                 <TableCell><StatusBadge status={order.status} /></TableCell>
                 <TableCell className='text-right'>{formatCurrency(order.total)}</TableCell>
               </ClickableRow>
