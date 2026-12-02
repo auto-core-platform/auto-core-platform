@@ -73,12 +73,12 @@ export function DataTableGrid<TData extends object>({
   return (
     <div
       className={cn(
-        'max-w-full overflow-x-auto rounded-md border [&>div]:max-h-[70vh]',
+        'max-w-full overflow-x-auto rounded-md border [&>div>[role=region]]:max-h-[70vh]',
         density === 'compact' && [densityTokens.compactRowClass, densityTokens.compactHeaderClass],
       )}
       data-density={density}
     >
-      <Table ref={tableRef} aria-busy={ariaBusy} aria-rowcount={infiniteView?.ariaRowCount}>
+      <Table scrollCue ref={tableRef} aria-busy={ariaBusy} aria-rowcount={infiniteView?.ariaRowCount}>
         <TableHeader className={cn('sticky top-0 z-10 bg-background', hideHeader && 'hidden')}>
           {table.getHeaderGroups().map((headerGroup) => (
             <TableRow key={headerGroup.id} data-table-header="true" aria-rowindex={infiniteView ? 1 : undefined}>

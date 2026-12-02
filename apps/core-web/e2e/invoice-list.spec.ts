@@ -952,4 +952,38 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
       contentType: 'image/png',
     });
   });
+
+  // AUT-1109: WHEN the Rechnungen list is viewed at 200% desktop zoom (1600px / 2 = 800px) THEN Betrag is reachable via obvious inner scroll with no page-level overflow.
+  test('AUT-1109: WHEN the Rechnungen list is viewed at 200% desktop zoom (800px) THEN Betrag is reachable via obvious inner scroll without page overflow', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 800, height: 800 });
+    await mockCursorList(page, { path: '/api/sales/invoices', rows: invoiceRows.slice(0, 5), unpaged: 'array' });
+    await openList(page, '');
+
+    const region = scrollRegion(page);
+    await expect(region).toBeVisible();
+    await expect(page.getByText('RE-2026-0001')).toBeVisible();
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+
+    const fadeRight = page.getByTestId('table-scroll-fade-right');
+    const fadeLeft = page.getByTestId('table-scroll-fade-left');
+    await expect(fadeRight).toBeVisible();
+    await expect(fadeLeft).toHaveCount(0);
+
+    await region.evaluate((node) => node.scrollTo({ left: node.scrollWidth }));
+    await expect(fadeLeft).toBeVisible();
+    await expect(fadeRight).toHaveCount(0);
+
+    const totalHeader = region.getByRole('columnheader', { name: DE_SALES.invoices.list.columns.total });
+    await expect(totalHeader).toBeInViewport();
+    await expect(region.getByText(/€\s*120,00/).first()).toBeInViewport();
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0);
+
+    await testInfo.attach('invoice-list-zoom-200-table-de-800', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });
+
