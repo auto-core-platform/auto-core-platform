@@ -228,6 +228,10 @@ describe('HrLeaveService', () => {
   // ── cancelLeave ───────────────────────────────────────────────────────────
 
   describe('cancelLeave', () => {
+    // cancelLeave compares start_on against today in the tenant timezone,
+    // so the "future leave" fixture must be derived from the live clock.
+    const futureStart = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+
     it('allows an employee to cancel own future leave', async () => {
       mockTenantContext.getAuthenticatedUser.mockReturnValue({
         role: 'SALES',
@@ -236,14 +240,14 @@ describe('HrLeaveService', () => {
       mockPrisma.leaveRequest.findFirst.mockResolvedValue({
         id: 'leave-1',
         employee_id: 'emp-1',
-        start_on: new Date('2026-12-01T00:00:00.000Z'),
+        start_on: futureStart,
         status: LeaveRequestStatus.BOOKED,
       });
       mockPrisma.leaveRequest.update.mockResolvedValue({
         id: 'leave-1',
         employee_id: 'emp-1',
-        start_on: new Date('2026-12-01T00:00:00.000Z'),
-        end_on: new Date('2026-12-05T00:00:00.000Z'),
+        start_on: futureStart,
+        end_on: new Date(futureStart.getTime() + 4 * 24 * 60 * 60 * 1000),
         status: LeaveRequestStatus.CANCELLED,
         minutes_charged: 2850,
         note: null,
@@ -264,7 +268,7 @@ describe('HrLeaveService', () => {
       mockPrisma.leaveRequest.findFirst.mockResolvedValue({
         id: 'leave-2',
         employee_id: 'emp-2',
-        start_on: new Date('2026-12-01T00:00:00.000Z'),
+        start_on: futureStart,
         status: LeaveRequestStatus.BOOKED,
       });
 
