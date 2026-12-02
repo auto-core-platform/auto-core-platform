@@ -931,6 +931,8 @@
     "invoiceLabel": "Invoice: {{number}}",
     "createDraft": "Create draft invoice",
     "issue": "Issue invoice",
+    "creatingDraft": "Creating draft...",
+    "issuing": "Issuing...",
     "loadingInvoice": "Loading invoice...",
     "colItem": "Item",
     "colQty": "Qty",

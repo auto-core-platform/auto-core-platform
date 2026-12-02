@@ -719,7 +719,10 @@ function useEstimateCardActionBinding({
 }) {
   const role = useAuthSession()?.data?.activeRole
   const navigate = useNavigate()
-  const actions = useMemo(() => createWorkOrderEstimateActions(t), [t])
+  const actions = useMemo(
+    () => createWorkOrderEstimateActions(t).filter((action) => action.id !== ENTITY_ACTION_IDS.workOrderResumeWaitingTasks),
+    [t],
+  )
   const actionRecord = useMemo<WorkOrderEstimateActionRecord>(
     () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0 }),
     [estimate, isLocked, orderId, orderStatus],

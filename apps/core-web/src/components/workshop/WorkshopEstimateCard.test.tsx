@@ -3,7 +3,7 @@ import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import type {
   WorkshopEstimate,
   WorkshopEstimateVersionDetail,
@@ -679,4 +679,16 @@ describe('describeEstimateOverrun', () => {
     expect(line).not.toContain('%)')
     expect(line).toContain('Grenzwert: 15 %')
   })
+})
+
+function CurrentSearch() {
+  return <output>{useLocation().search}</output>
+}
+
+it('leaves the resume-waiting-tasks link for the panel to handle', () => {
+  initialPath = '/?action=workOrder.resumeWaitingTasks'
+  syncStore()
+  render(withClient(<>{card()}<CurrentSearch /></>))
+
+  expect(screen.getByRole('status')).toHaveTextContent('?action=workOrder.resumeWaitingTasks')
 })

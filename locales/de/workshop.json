@@ -931,6 +931,8 @@
     "invoiceLabel": "Rechnung: {{number}}",
     "createDraft": "Rechnungsentwurf anlegen",
     "issue": "Rechnung ausstellen",
+    "creatingDraft": "Entwurf wird erstellt…",
+    "issuing": "Wird ausgestellt…",
     "loadingInvoice": "Rechnung wird geladen…",
     "colItem": "Position",
     "colQty": "Menge",

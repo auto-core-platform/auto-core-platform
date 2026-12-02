@@ -81,6 +81,16 @@ type CheckoutInvoiceActionsProps = Pick<
   CheckoutActionBindingProps
 
 /** Draft and issue invoice: registry actions, the same entries Cmd+K offers for the order. */
+function CheckoutInvoiceProgress({ creatingDraft, issuing }: { creatingDraft: boolean; issuing: boolean }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <span role='status' className='sr-only'>
+      {creatingDraft && t('checkoutSummary.creatingDraft')}
+      {issuing && t('checkoutSummary.issuing')}
+    </span>
+  )
+}
+
 function CheckoutInvoiceActions({
   activeInvoiceId,
   fetchedInvoice,
@@ -98,6 +108,7 @@ function CheckoutInvoiceActions({
 
   return (
     <div className='flex flex-wrap items-center gap-2'>
+      <CheckoutInvoiceProgress creatingDraft={createDraftPending} issuing={issuePending} />
       {activeInvoiceId && (
         <span className='text-xs text-muted-foreground'>
           {t('checkoutSummary.invoiceLabel', {

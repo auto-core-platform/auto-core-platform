@@ -1408,16 +1408,16 @@ describe("WorkshopOrderDetails Characterization", () => {
   // =====================================================================
 
   describe("Cmd+K links (?action=<registry id>)", () => {
-    const renderAt = (search: string) =>
-      render(
-        <QueryClientProvider client={queryClient}>
-          <MemoryRouter initialEntries={[`/workshop/orders/order-1${search}`]}>
-            <Routes>
-              <Route path="/workshop/orders/:id" element={<WorkshopOrderDetails />} />
-            </Routes>
-          </MemoryRouter>
-        </QueryClientProvider>,
-      );
+    const orderRoute = (search: string) => (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[`/workshop/orders/order-1${search}`]}>
+          <Routes>
+            <Route path="/workshop/orders/:id" element={<WorkshopOrderDetails />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const renderAt = (search: string) => render(orderRoute(search));
 
     // WHEN Cmd+K runs the checkout action THEN the page opens its checkout, as the footer button does.
     it("opens the checkout for workOrder.checkout", () => {
@@ -1425,6 +1425,28 @@ describe("WorkshopOrderDetails Characterization", () => {
       renderAt("?action=workOrder.checkout");
 
       expect(screen.getByText(checkoutSummaryCopy.title)).toBeInTheDocument();
+    });
+
+    it("waits for the linked invoice before issuing it from Cmd+K", async () => {
+      const invoiceId = "inv-draft-1";
+      const search = "?action=workOrder.issueInvoice";
+      setupDefaultMocks({ ...completedOrder, invoice: { id: invoiceId } });
+      asMock(salesApi.useInvoice).mockReturnValue({ data: undefined, isLoading: true, isPending: true });
+      const issue = vi.fn().mockResolvedValue({ id: invoiceId, invoice_number: "RE-1" });
+      asMock(invoicesApi.useIssueInvoice).mockReturnValue(
+        createMutationMock({ mutateAsync: issue }),
+      );
+      const view = renderAt(search);
+      expect(issue).not.toHaveBeenCalledWith(invoiceId);
+
+      asMock(salesApi.useInvoice).mockReturnValue({
+        data: { id: invoiceId, status: "DRAFT", items: [] },
+        isLoading: false,
+        isPending: false,
+      });
+      view.rerender(orderRoute(search));
+
+      await waitFor(() => expect(issue.mock.calls).toEqual([[invoiceId]]));
     });
 
     // WHEN Cmd+K deletes a task THEN the page asks with its own delete confirmation, naming the task.

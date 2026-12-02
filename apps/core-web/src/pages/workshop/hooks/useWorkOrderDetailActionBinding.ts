@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
 import type { WorkshopOrder } from '@/api/types'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
   createWorkOrderDetailActions,
@@ -16,6 +17,7 @@ type CheckoutState = Pick<
   ReturnType<typeof useWorkshopCheckout>,
   | 'tasks'
   | 'fetchedInvoice'
+  | 'isInvoicePending'
   | 'activeInvoiceId'
   | 'isCheckoutOpen'
   | 'setIsCheckoutOpen'
@@ -53,7 +55,7 @@ export function useWorkOrderDetailActionBinding({
     status: order.status,
     invoice: order.invoice,
     tasks: checkout.tasks,
-    invoiceStatus: checkout.fetchedInvoice?.status,
+    invoiceStatus: checkout.fetchedInvoice?.status ?? null,
     checkoutInvoiceId: checkout.activeInvoiceId,
     isCheckoutOpen: checkout.isCheckoutOpen,
   }
@@ -89,7 +91,11 @@ export function useWorkOrderDetailActionBinding({
       setIsCheckoutOpen,
     ],
   )
-  useRegistryActionParam(definitions, record, linkRunContext, role)
+  // Keep the issue link in the URL until the invoice query settles. Other actions can run immediately.
+  const linkDefinitions = checkout.activeInvoiceId && checkout.isInvoicePending
+    ? definitions.filter((action) => action.id !== ENTITY_ACTION_IDS.workOrderIssueInvoice)
+    : definitions
+  useRegistryActionParam(linkDefinitions, record, linkRunContext, role)
 
   const actionBinding: WorkOrderDetailActionBinding = { definitions, record, role }
   return { actionBinding, newTaskInputRef }
