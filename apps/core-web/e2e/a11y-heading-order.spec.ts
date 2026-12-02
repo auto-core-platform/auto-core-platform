@@ -220,9 +220,6 @@ test.describe('Heading order on detail pages', () => {
     await page.waitForLoadState('networkidle')
 
     await expect(page.getByRole('heading', { level: 1, name: DE_SETTINGS.tabs.brands })).toBeVisible()
-    await expect(
-      page.getByRole('heading', { level: 2, name: DE_SETTINGS.brands.title, exact: true }),
-    ).toBeVisible()
     await expectNoHeadingOrderViolations(page)
   })
 

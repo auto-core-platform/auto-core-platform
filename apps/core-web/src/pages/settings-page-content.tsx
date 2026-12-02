@@ -8,7 +8,6 @@ import { useAuthSession } from "@/api/auth-session"
 import { useRevenueGroups } from "@/api/useFinance"
 import { useBrands } from "@/api/brands"
 import { useLocationTree, useCreateLocation, useDeleteLocation, type StorageLocation, type LocationType } from "@/api/locations"
-import { SettingsSectionHeading } from "@/components/settings/SettingsSectionHeading"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
@@ -180,11 +179,6 @@ function StorageLocationsTab() {
     return (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
             <div className="md:col-span-2 space-y-4">
-                <SettingsSectionHeading
-                    title={t('storageLocations.title')}
-                    description={t('storageLocations.description')}
-                />
-
                 <Card>
                     <CardContent className="p-4">
                         {isLoading ? (
@@ -287,16 +281,11 @@ function StorageLocationsTab() {
 
 // ─── Revenue Groups Section ────────────────────────────────────────────────
 function RevenueGroupsSection() {
-    const { t } = useTranslation(['settings', 'common'])
     const { data: groups, isLoading } = useRevenueGroups()
 
     return (
         <div className="p-4 sm:p-6 bg-card border rounded-lg shadow-sm">
-            <div className="flex items-center justify-between mb-6 max-sm:flex-wrap max-sm:gap-3">
-                <SettingsSectionHeading
-                    title={t('revenueGroups.title')}
-                    description={t('revenueGroups.description')}
-                />
+            <div className="flex justify-end mb-6 max-sm:flex-wrap max-sm:gap-3">
                 <AddRevenueGroupDialog />
             </div>
             {isLoading ? (
@@ -310,19 +299,12 @@ function RevenueGroupsSection() {
 
 // ─── Brands Section ────────────────────────────────────────────────────────
 function BrandsSection() {
-    const { t } = useTranslation(['settings', 'common'])
     const { data: brands, isLoading } = useBrands()
     const [editingBrand, setEditingBrand] = React.useState<Brand | null>(null)
 
     return (
         <div className="p-4 sm:p-6 bg-card border rounded-lg shadow-sm">
-            <div className="flex items-center justify-between mb-6 max-sm:flex-wrap max-sm:gap-3">
-                <div>
-                    <SettingsSectionHeading
-                        title={t('brands.title')}
-                        description={t('brands.description')}
-                    />
-                </div>
+            <div className="flex justify-end mb-6 max-sm:flex-wrap max-sm:gap-3">
                 <AddBrandDialog brand={editingBrand} onClose={() => setEditingBrand(null)} />
             </div>
             {isLoading ? (

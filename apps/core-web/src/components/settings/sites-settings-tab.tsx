@@ -110,10 +110,6 @@ export function SitesSettingsTab() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-medium">{t('sites.title')}</h2>
-      </div>
-
       <SitesTable sites={sites ?? []} selectedSiteId={selectedSiteId} onSelect={setSelectedSiteId} />
 
       {selectedSite ? (

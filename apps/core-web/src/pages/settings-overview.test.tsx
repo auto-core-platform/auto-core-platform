@@ -106,8 +106,8 @@ describe('SettingsOverview (AUT-1051)', () => {
   it('WHEN SettingsOverview renders THEN settings cards show only their title without description', () => {
     renderOverview(true)
 
-    expect(screen.queryByText(deSettings.bays.description)).not.toBeInTheDocument()
-    expect(screen.queryByText(deSettings.brands.description)).not.toBeInTheDocument()
+    expect(screen.queryByText('Werkstatt-Arbeitsplätze und ihre Reihenfolge verwalten.')).not.toBeInTheDocument()
+    expect(screen.queryByText('Zentral verwaltete Fahrzeugmarken und Teilehersteller.')).not.toBeInTheDocument()
   })
 })
 

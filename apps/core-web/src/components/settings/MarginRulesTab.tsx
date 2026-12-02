@@ -285,10 +285,7 @@ export function MarginRulesTab() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h2 className="text-xl font-semibold tracking-tight">{t('marginRules.title')}</h2>
-        </div>
+      <div className="flex justify-end">
         <Button onClick={openCreateDialog} className="self-start sm:self-auto">
           <Plus className="mr-2 h-4 w-4" />
           {t('marginRules.createButton')}

@@ -60,8 +60,6 @@
     "customFields": "Eigene Felder"
   },
   "employees": {
-    "title": "Mitarbeiter",
-    "description": "Werkstattpersonal für Zuweisungen verwalten.",
     "createButton": "+ Mitarbeiter"
   },
   "finance": {
@@ -92,8 +90,6 @@
     }
   },
   "revenueGroups": {
-    "title": "Erlösgruppen",
-    "description": "Erlöse für Buchhaltung und Steuerbericht kategorisieren.",
     "addDialog": {
       "trigger": "Gruppe",
       "title": "Erlösgruppe anlegen",
@@ -119,8 +115,6 @@
     }
   },
   "brands": {
-    "title": "Marken",
-    "description": "Zentral verwaltete Fahrzeugmarken und Teilehersteller.",
     "addDialog": {
       "trigger": "Marke",
       "editTitle": "Marke bearbeiten",
@@ -170,8 +164,6 @@
     }
   },
   "storageLocations": {
-    "title": "Lagerorte",
-    "description": "Hierarchische Lagerplätze für Ihr Lager verwalten.",
     "loading": "Hierarchie wird geladen…",
     "empty": "Keine Lagerorte gefunden. Legen Sie Ihr erstes Lager an.",
     "add": {
@@ -209,7 +201,6 @@
     }
   },
   "marginRules": {
-    "title": "Margenregeln",
     "createButton": "Margenregel",
     "priceJump": {
       "title": "Schwellenwert für Preissprünge",
@@ -304,7 +295,6 @@
     }
   },
   "apiKeys": {
-    "title": "API-Schlüssel",
     "createButton": "+ API-Schlüssel",
     "loadFailed": "API-Schlüssel konnten nicht geladen werden",
     "searchPlaceholder": "API-Schlüssel suchen…",
@@ -376,7 +366,6 @@
     "retry": "Erneut versuchen"
   },
   "auditLogs": {
-    "title": "Audit-Logs",
     "filters": {
       "action": "Aktion",
       "allActions": "Alle Aktionen",
@@ -669,7 +658,6 @@
     }
   },
   "voiceTranslation": {
-    "title": "Sprachübersetzung",
     "loading": "Einstellungen zur Sprachübersetzung werden geladen…",
     "targetLanguage": "Zielsprache",
     "projectId": "Google-Projekt-ID",
@@ -691,7 +679,6 @@
     }
   },
   "sites": {
-    "title": "Standorte",
     "columns": {
       "code": "Code",
       "name": "Name",
@@ -720,8 +707,6 @@
     }
   },
   "bays": {
-    "title": "Arbeitsplätze",
-    "description": "Werkstatt-Arbeitsplätze und ihre Reihenfolge verwalten.",
     "createButton": "+ Arbeitsplatz",
     "searchPlaceholder": "Arbeitsplätze suchen…",
     "columns": {
@@ -762,8 +747,6 @@
     }
   },
   "team": {
-    "title": "Team",
-    "description": "Mandantenbenutzer einladen und ihre Mitgliedsrollen verwalten.",
     "inviteButton": "+ Mitglied",
     "loadFailed": "Teammitglieder konnten nicht geladen werden",
     "retry": "Erneut versuchen",
@@ -805,7 +788,6 @@
     }
   },
   "legalEntities": {
-    "title": "Rechtsträger",
     "create": {
       "nameLabel": "Name",
       "namePlaceholder": "Beispiel GmbH",
@@ -1057,7 +1039,6 @@
     }
   },
   "dataImport": {
-    "title": "Datenimport",
     "stepsNavAria": "Schritte des Import-Assistenten",
     "steps": {
       "source": "Quelle",
@@ -1514,8 +1495,6 @@
     }
   },
   "notifications": {
-    "title": "Benachrichtigungen",
-    "description": "Push-Nachrichten auf diesem Gerät und die Ereignisse, die sie auslösen.",
     "device": {
       "title": "Dieses Gerät",
       "active": "Push ist auf diesem Gerät aktiv.",
@@ -1577,7 +1556,6 @@
     }
   },
   "customFields": {
-    "title": "Eigene Felder",
     "legalNotice": "Hinweis zur DSGVO: Ihre Werkstatt ist Verantwortlicher für diese Felder, benötigt eine gültige Rechtsgrundlage, muss das Verzeichnis von Verarbeitungstätigkeiten aktuell halten und darf keine Daten auf Vorrat erheben.",
     "loadFailed": "Eigene Felder konnten nicht geladen werden.",
     "saveFailed": "Das eigene Feld konnte nicht gespeichert werden.",

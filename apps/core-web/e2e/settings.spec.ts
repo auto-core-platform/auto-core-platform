@@ -1,7 +1,9 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_HR } from './helpers/de-hr';
 import { DE_SETTINGS } from './helpers/de-settings';
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants';
+import enSettings from '../../../locales/en/settings.json' with { type: 'json' };
 import {
   createMockFinanceSettings,
   createMockRevenueGroup,
@@ -244,5 +246,204 @@ test.describe('Blueprint: Settings Page', () => {
         lock_date: '2026-10-31',
       }),
     ]);
+  });
+});
+
+type SingleTitleCase = {
+  /** Settings section route, e.g. `bays` for `/settings/bays`. */
+  path: string;
+  /** The section name the shell renders as the page h1. */
+  title: string;
+  /** Explanatory paragraph that used to sit under the section's own heading. */
+  paragraph?: string;
+  /** Primary action that must stay reachable after the header block goes. */
+  action?: string;
+};
+
+/**
+ * Sentences AUT-1165 deleted together with the duplicate section headings. Their locale keys are gone,
+ * so the assertions carry the copy literally and still catch the sentence returning under another key.
+ */
+type NoDescriptionSection = 'bays' | 'employees' | 'team' | 'locations' | 'revenue-groups' | 'brands' | 'notifications';
+
+const removedSectionDescriptions: Record<'de' | 'en', Record<NoDescriptionSection, string>> = {
+  de: {
+    bays: 'Werkstatt-Arbeitsplätze und ihre Reihenfolge verwalten.',
+    employees: 'Werkstattpersonal für Zuweisungen verwalten.',
+    team: 'Mandantenbenutzer einladen und ihre Mitgliedsrollen verwalten.',
+    locations: 'Hierarchische Lagerplätze für Ihr Lager verwalten.',
+    'revenue-groups': 'Erlöse für Buchhaltung und Steuerbericht kategorisieren.',
+    brands: 'Zentral verwaltete Fahrzeugmarken und Teilehersteller.',
+    notifications: 'Push-Nachrichten auf diesem Gerät und die Ereignisse, die sie auslösen.',
+  },
+  en: {
+    bays: 'Manage workshop service bays and their ordering.',
+    employees: 'Manage workshop personnel available for assignments.',
+    team: 'Invite tenant users and manage their membership roles.',
+    locations: 'Manage hierarchical bin locations for your warehouse.',
+    'revenue-groups': 'Categorize your revenue for accounting and tax reporting.',
+    brands: 'Centralized vehicle makes and part manufacturers.',
+    notifications: 'Push messages on this device and the events that trigger them.',
+  },
+};
+
+const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+const listBody = { data: [], meta: { total: 0, page: 1, limit: 20, pageCount: 1 } };
+
+const openingHours = [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+  weekday,
+  isClosed: weekday >= 6,
+  openTime: '07:30',
+  closeTime: '17:00',
+}));
+
+/** Every section is served empty; only the endpoints whose shape is not a list page need an explicit body. */
+async function mockSettingsSectionApis(page: Page) {
+  const mock = (path: string, body: unknown) =>
+    page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json(body)));
+
+  await mock('/api/finance/settings', { lock_date: null, invoice_prefix: 'RE-', next_invoice_number: 1000 });
+  await mock('/api/finance/revenue-groups', []);
+  await mock('/api/brands', listBody);
+  await mock('/api/employees', listBody);
+  await mock('/api/bays', listBody);
+  await mock('/api/tenant-members', listBody);
+  await mock('/api/sites', []);
+  await mock('/api/me/sites', []);
+  await mock('/api/legal-entities', []);
+  await mock('/api/inventory/locations/tree', []);
+  await mock('/api/margin-rules', []);
+  await mock('/api/labor/categories', listBody);
+  await mock('/api/labor/operations', listBody);
+  await mock('/api/tenant-api-keys', listBody);
+  await mock('/api/audit-logs', listBody);
+  await mock('/api/custom-fields/definitions', []);
+  await mock('/api/imports', listBody);
+  await mock('/api/imports/entity-types', { data: [] });
+  await mock('/api/imports/sources', { data: [] });
+  await mock('/api/workshop/settings', {
+    timezone: 'Europe/Vienna',
+    slotMinutes: 60,
+    holidayCountryIso: 'AT',
+    holidaySubdivisionCode: null,
+    openingHours,
+  });
+  await mock('/api/workshop/holidays', { data: [] });
+  await mock('/api/workshop/resources', []);
+  await mock('/api/voice-translation/settings', {
+    targetLanguageCode: 'de',
+    googleProjectId: '',
+    googleLocation: 'global',
+    hasGoogleCredential: false,
+  });
+}
+
+function singleTitleCases(language: 'de' | 'en'): SingleTitleCase[] {
+  const copy = language === 'de' ? DE_SETTINGS : enSettings;
+  const removed = removedSectionDescriptions[language];
+  return [
+    { path: 'bays', title: copy.tabs.bays, paragraph: removed.bays, action: copy.bays.createButton },
+    { path: 'employees', title: copy.tabs.employees, paragraph: removed.employees, action: copy.employees.createButton },
+    { path: 'team', title: copy.tabs.team, paragraph: removed.team, action: copy.team.inviteButton },
+    { path: 'api-keys', title: copy.tabs.apiKeys, action: copy.apiKeys.createButton },
+    { path: 'audit-logs', title: copy.tabs.auditLogs },
+    { path: 'locations', title: copy.tabs.locations, paragraph: removed.locations },
+    { path: 'revenue-groups', title: copy.tabs.revenueGroups, paragraph: removed['revenue-groups'], action: copy.revenueGroups.addDialog.trigger },
+    { path: 'brands', title: copy.tabs.brands, paragraph: removed.brands, action: copy.brands.addDialog.trigger },
+    { path: 'sites', title: copy.tabs.sites },
+    { path: 'legal-entities', title: copy.tabs.legalEntities, action: copy.legalEntities.create.submit },
+    { path: 'notifications', title: copy.tabs.notifications, paragraph: removed.notifications },
+    { path: 'voice-translation', title: copy.tabs.voiceTranslation, action: copy.voiceTranslation.save },
+    { path: 'margin-rules', title: copy.tabs.marginRules, action: copy.marginRules.createButton },
+    { path: 'data-import', title: copy.tabs.dataImport },
+    { path: 'custom-fields', title: copy.tabs.customFields, action: copy.customFields.newField },
+    { path: 'finance', title: copy.tabs.finance },
+    { path: 'hours', title: copy.tabs.hours },
+    { path: 'labor', title: copy.tabs.labor },
+    { path: 'vehicle-data', title: copy.tabs.vehicleData },
+  ];
+}
+
+/**
+ * AUT-1165: the settings shell owns the page title, so a section renders no second heading with the
+ * page name and no explanatory paragraph, while its primary action stays reachable.
+ */
+async function expectSingleSectionTitle(page: Page, testCase: SingleTitleCase) {
+  await new AutoCorePage(page, '').navigate(`/settings/${testCase.path}`);
+
+  const headings = page.getByRole('heading', { name: testCase.title, exact: true });
+  await expect(headings, `"${testCase.title}" renders more than once`).toHaveCount(1);
+  await expect(page.getByRole('heading', { level: 1, name: testCase.title, exact: true })).toHaveCount(1);
+  if (testCase.paragraph) {
+    await expect(page.getByText(testCase.paragraph, { exact: true })).toHaveCount(0);
+  }
+  if (testCase.action) {
+    await expect(page.getByRole('button', { name: testCase.action, exact: true })).toBeVisible();
+  }
+}
+
+test.describe('AUT-1165: settings sections show their title once', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-custom-fields-enabled', 'true'));
+    await mockSettingsSectionApis(page);
+  });
+
+  for (const width of [1280, 375] as const) {
+    for (const language of ['de', 'en'] as const) {
+      test(`every settings section at ${width}px in ${language.toUpperCase()} keeps exactly one heading with the page name`, async ({ page }, testInfo) => {
+        test.setTimeout(180_000);
+        await page.setViewportSize({ width, height: 900 });
+        await page.addInitScript((value) => window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, value), language);
+
+        for (const testCase of singleTitleCases(language)) {
+          await expectSingleSectionTitle(page, testCase);
+          if (testCase.path === 'bays') {
+            await testInfo.attach(`aut1165-bays-${language}-${width}px`, {
+              body: await page.screenshot(),
+              contentType: 'image/png',
+            });
+          }
+        }
+      });
+    }
+  }
+});
+
+/**
+ * AUT-1165 anti-criteria: headings that separate genuinely different sections on one settings page
+ * survive the de-duplication, and the custom-field GDPR notice stays readable.
+ */
+test.describe('AUT-1165: settings section headings that carry content stay', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => window.localStorage.setItem('e2e-custom-fields-enabled', 'true'));
+    await mockSettingsSectionApis(page);
+  });
+
+  test('multi-section settings pages keep their own headings in DE and EN', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const corePage = new AutoCorePage(page, '');
+
+    for (const language of ['de', 'en'] as const) {
+      const copy = language === 'de' ? DE_SETTINGS : enSettings;
+
+      await corePage.navigate('/settings/hours');
+      await expect(page.getByRole('heading', { level: 2, name: copy.workshopHours.title, exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 2, name: copy.workshopHours.holidays.title, exact: true })).toBeVisible();
+
+      await corePage.navigate('/settings/locations');
+      await expect(page.getByRole('heading', { level: 3, name: copy.storageLocations.add.title, exact: true })).toBeVisible();
+
+      await corePage.navigate('/settings/labor');
+      await expect(page.getByRole('heading', { level: 3, name: copy.labor.categories.title, exact: true })).toBeVisible();
+
+      await corePage.navigate('/settings/vehicle-data');
+      await expect(page.getByRole('heading', { level: 2, name: copy.vehicleData.catalog.title, exact: true })).toBeVisible();
+
+      await corePage.navigate('/settings/notifications');
+      await expect(page.getByText(copy.notifications.device.title, { exact: true })).toBeVisible();
+
+      await corePage.navigate('/settings/custom-fields');
+      await expect(page.getByText(copy.customFields.legalNotice)).toBeVisible();
+    }
   });
 });

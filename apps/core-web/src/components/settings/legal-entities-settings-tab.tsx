@@ -1160,10 +1160,6 @@ export function LegalEntitiesSettingsTab() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-medium">{t('legalEntities.title')}</h2>
-      </div>
-
       <div className="rounded-lg border bg-card p-6 shadow-sm">
         <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-[1fr_160px_auto] md:items-end">
           <div className="grid gap-2">

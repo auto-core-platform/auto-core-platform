@@ -11,11 +11,7 @@ export function EmployeeSettingsTab() {
   const [createOpen, setCreateOpen] = React.useState(false)
   return (
     <div className='space-y-4'>
-      <div className='flex items-center justify-between'>
-        <div>
-          <h3 className='text-lg font-medium'>{t('employees.title')}</h3>
-          <p className='text-sm text-muted-foreground'>{t('employees.description')}</p>
-        </div>
+      <div className='flex justify-end'>
         <Button type='button' onClick={() => setCreateOpen(true)}>{t('employees.createButton')}</Button>
       </div>
 

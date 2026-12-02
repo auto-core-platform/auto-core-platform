@@ -34,14 +34,15 @@ vi.mock('@/api/auth-session', () => ({
 }))
 
 describe('EmployeeSettingsTab', () => {
-  it('renders title and top-right create action', () => {
+  it('keeps the create action and renders no heading of its own (AUT-1165)', () => {
     render(
       <MemoryRouter>
         <EmployeeSettingsTab />
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(deSettings.employees.title)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: deSettings.tabs.employees })).not.toBeInTheDocument()
+    expect(screen.queryByText('Werkstattpersonal für Zuweisungen verwalten.')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: deSettings.employees.createButton })).toBeInTheDocument()
     expect(screen.getByTestId('employee-table')).toBeInTheDocument()
     expect(screen.getByText(deHr.employees.columns.hireDate)).toBeInTheDocument()
