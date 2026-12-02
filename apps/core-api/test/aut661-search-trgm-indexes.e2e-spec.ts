@@ -235,10 +235,9 @@ describe('AUT-661 pg_trgm and GIN trigram indexes (e2e)', () => {
       FROM generate_series(1, ${rowCount}) AS g
     `;
 
-    const mainSite = await prisma.site.findFirstOrThrow({
-      where: { tenant_id: tenantId },
-      select: { id: true },
-    });
+    const [mainSite] = await prisma.$queryRaw<{ id: string }[]>(
+      Prisma.sql`SELECT "id" FROM "sites" WHERE "tenant_id" = ${tenantId} LIMIT 1`,
+    );
 
     await prisma.$executeRaw`
       INSERT INTO "tyre_sets" ("id", "tenant_id", "customer_id", "site_id", "label", "season", "updatedAt")

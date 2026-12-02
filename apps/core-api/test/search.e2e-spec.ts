@@ -305,6 +305,7 @@ describe('Global search (e2e)', () => {
         site_id: mainSiteId,
         code: `TR-${SUFFIX}`,
         name: `Tyre Rack ${SUFFIX}`,
+        type: 'shelf',
       },
     });
     const tyreSetIdsMain: string[] = [];
@@ -1185,7 +1186,7 @@ describe('Global search (e2e)', () => {
   describe('tyre sets (AUT-1120)', () => {
     it.each(['W-1130QA', 'W 1130 QA'])(
       'WHEN searching %s THEN a tyre_set group lists the 3 W-1130QA sets and excludes foreign site sets',
-      async (q) => {
+      async (q: string) => {
         const groups = await groupsFor(adminToken, q);
         const tyreGroup = groups.find((g) => g.type === 'tyre_set');
         expect(tyreGroup).toBeDefined();
