@@ -1,10 +1,43 @@
-import { useParams } from 'react-router-dom'
+import { useMemo } from 'react'
+import { Link, useParams } from 'react-router-dom'
 import { formatDateTime } from '@/lib/format'
 import { useTranslation } from 'react-i18next'
-import { useLoanerBooking, getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
+import { useLoanerBooking, getLoanerBookingCustomerLabel, type LoanerBooking } from '@/api/loaner-vehicles'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
+import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import {
+  createLoanerBookingPrintAction,
+  LOANER_VEHICLE_SEARCH_PARAM,
+} from '@/features/actions/loaner-actions'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+
+/** Back to the loaner page of the vehicle, and print (a registry action like the protocol entry in Cmd+K). */
+function LoanerPrintActions({ booking }: { booking: LoanerBooking }) {
+  const { t } = useTranslation('workshop')
+  const role = useActiveSessionRole()
+  const printAction = useMemo(() => createLoanerBookingPrintAction(t), [t])
+  const backHref = `${APP_ROUTE_PATHS.workshopLoanerVehicles}?${LOANER_VEHICLE_SEARCH_PARAM}=${encodeURIComponent(booking.loanerVehicleId)}`
+
+  return (
+    <>
+      <Button variant='outline' asChild>
+        <Link to={backHref}>{t('loanerPrint.back')}</Link>
+      </Button>
+      <RegistryActionButton
+        action={printAction}
+        record={booking}
+        runContext={{}}
+        role={role}
+        variant='default'
+        showIcon={false}
+        label={t('loanerPrint.print')}
+      />
+    </>
+  )
+}
 
 export default function LoanerBookingPrintPage() {
   const { t } = useTranslation('workshop')
@@ -34,10 +67,7 @@ export default function LoanerBookingPrintPage() {
       `}</style>
       <div className='mx-auto max-w-3xl space-y-8 p-8 print:p-0'>
         <div className='loaner-print-actions flex justify-end gap-2'>
-          <Button variant='outline' onClick={() => window.history.back()}>
-            {t('loanerPrint.back')}
-          </Button>
-          <Button onClick={() => window.print()}>{t('loanerPrint.print')}</Button>
+          <LoanerPrintActions booking={booking} />
         </div>
 
         <header className='space-y-2 border-b border-border pb-4'>

@@ -45,6 +45,7 @@ vi.mock('@/api/vehicles', async () => {
   return { ...actual, useVehicle: () => ({ data: undefined, isLoading: false }) }
 })
 vi.mock('@/api/workshop-estimates', () => ({
+  useWorkshopOrderEstimate: () => ({ data: undefined, isLoading: false }),
   useWorkshopEstimateVersion: () => ({ data: undefined, isLoading: false }),
 }))
 vi.mock('@/api/tyre-storage', () => ({

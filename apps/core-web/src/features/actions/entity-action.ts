@@ -47,6 +47,37 @@ export const ENTITY_ACTION_IDS = {
   workOrderTaskState: 'workOrder.taskState',
   workOrderReschedule: 'workOrder.reschedule',
   workOrderUndoNotes: 'workOrder.undoNotes',
+  workOrderCheckout: 'workOrder.checkout',
+  workOrderOpenInvoice: 'workOrder.openInvoice',
+  workOrderCreateDraftInvoice: 'workOrder.createDraftInvoice',
+  workOrderIssueInvoice: 'workOrder.issueInvoice',
+  workOrderReopenTask: 'workOrder.reopenTask',
+  workOrderAddTask: 'workOrder.addTask',
+  workOrderFitmentSearch: 'workOrder.fitmentSearch',
+  workOrderDeleteTask: 'workOrder.deleteTask',
+  workOrderCreateWarrantyClaim: 'workOrder.createWarrantyClaim',
+  workOrderImportMeasurement: 'workOrder.importMeasurement',
+  workOrderResumeWaitingTasks: 'workOrder.resumeWaitingTasks',
+  workOrderCreateEstimate: 'workOrder.createEstimate',
+  workOrderReviseEstimate: 'workOrder.reviseEstimate',
+  workOrderNotifyEstimateOverrun: 'workOrder.notifyEstimateOverrun',
+  workOrderReviseAndSendEstimate: 'workOrder.reviseAndSendEstimate',
+  workOrderSendEstimate: 'workOrder.sendEstimate',
+  workOrderRecordEstimateDecision: 'workOrder.recordEstimateDecision',
+  workOrderDownloadEstimatePdf: 'workOrder.downloadEstimatePdf',
+  warrantyClaimPrint: 'warrantyClaim.print',
+  warrantyClaimSubmit: 'warrantyClaim.submit',
+  warrantyClaimApprove: 'warrantyClaim.approve',
+  warrantyClaimReject: 'warrantyClaim.reject',
+  warrantyClaimClose: 'warrantyClaim.close',
+  warrantyClaimUseLinesTotal: 'warrantyClaim.useLinesTotal',
+  loanerVehicleAdd: 'loanerVehicle.add',
+  loanerVehicleBook: 'loanerVehicle.book',
+  loanerBookingHandOver: 'loanerBooking.handOver',
+  loanerBookingReturn: 'loanerBooking.return',
+  loanerBookingProtocol: 'loanerBooking.protocol',
+  loanerBookingCancel: 'loanerBooking.cancel',
+  loanerBookingPrint: 'loanerBooking.print',
   vehicleOpen: 'vehicle.open',
   vehiclePickerlContact: 'vehicle.pickerl.contact',
   estimateOpen: 'estimate.open',
@@ -161,6 +192,54 @@ export function resolveEntityActionChildren<TRecord, TRunContext>(
 ): EntityActionChild<TRecord, TRunContext>[] | undefined {
   if (!children) return undefined
   return typeof children === 'function' ? children(record, runContext) : children
+}
+
+/**
+ * A child action as a standalone definition, for a page button that runs one child (one task, one claim).
+ * It keeps the parent's role and status gate, so the page and the palette gate it the same way.
+ */
+export function childActionDefinition<TRecord, TRunContext>(
+  parent: Pick<
+    EntityActionDefinition<TRecord, TRunContext>,
+    'kind' | 'icon' | 'isAllowedForRole' | 'isEnabled'
+  >,
+  child: EntityActionChild<TRecord, TRunContext>,
+): EntityActionDefinition<TRecord, TRunContext> {
+  return {
+    id: child.id,
+    label: child.label,
+    kind: parent.kind,
+    icon: child.icon ?? parent.icon,
+    destructive: child.destructive,
+    confirm: child.confirm,
+    isAllowedForRole: (role) =>
+      parent.isAllowedForRole(role) && (child.isAllowedForRole?.(role) ?? true),
+    isEnabled: (record) => parent.isEnabled(record) && (child.isEnabled?.(record) ?? true),
+    run: child.run ?? (() => undefined),
+  } as EntityActionDefinition<TRecord, TRunContext>
+}
+
+/**
+ * The definition or (nested) child with this id, as a runnable definition. A `?action=<id>` link uses it
+ * to run the same action, with the same gate, as the page button.
+ */
+export function findEntityActionById<TRecord, TRunContext>(
+  definitions: EntityActionDefinition<TRecord, TRunContext>[],
+  actionId: string,
+  record: TRecord,
+  runContext: TRunContext,
+): EntityActionDefinition<TRecord, TRunContext> | null {
+  for (const definition of definitions) {
+    if (definition.id === actionId) return definition
+    if (!actionId.startsWith(`${definition.id}.`)) continue
+    const children = resolveEntityActionChildren(definition.children, record, runContext) ?? []
+    for (const child of children) {
+      const asDefinition = { ...childActionDefinition(definition, child), children: child.children }
+      const found = findEntityActionById([asDefinition], actionId, record, runContext)
+      if (found) return found
+    }
+  }
+  return null
 }
 
 export function executeEntityAction<TRecord, TRunContext>(

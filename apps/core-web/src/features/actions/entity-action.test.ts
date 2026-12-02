@@ -20,6 +20,7 @@ import {
   ENTITY_ACTION_IDS,
   executeEntityAction,
   filterEntityActions,
+  findEntityActionById,
   isRegisteredEntityActionId,
   isValidEntityActionId,
   REGISTERED_ENTITY_ACTION_IDS,
@@ -40,6 +41,15 @@ import { createInvoiceSettlementActions } from './invoice-settlement-actions'
 import { createCreditNoteDraftActions, createCreditNotePrintAction } from './credit-note-row-actions'
 import { createSavedViewActions } from './saved-view-actions'
 import { createBankReconciliationActions } from './bank-reconciliation-actions'
+import { createWorkOrderDetailActions } from './work-order-detail-actions'
+import { createWorkOrderEstimateActions } from './work-order-estimate-actions'
+import { createWorkOrderMeasurementActions } from './work-order-measurement-actions'
+import { createWarrantyClaimActions } from './warranty-claim-actions'
+import {
+  createLoanerBookingActions,
+  createLoanerBookingPrintAction,
+  createLoanerFleetActions,
+} from './loaner-actions'
 
 type RecordItem = { id: string; status: string }
 type Context = { navigate: (path: string) => void }
@@ -112,6 +122,13 @@ describe('entity action registry helpers', () => {
       ...createCustomerRowActions(passthroughT as TFunction<'customers'>),
       ...createWorkshopOrderRowActions(passthroughT as TFunction<'workshop'>),
       createWorkshopOrderUndoNotesAction(passthroughT as TFunction<'workshop'>),
+      ...createWorkOrderDetailActions(passthroughT as TFunction<'workshop'>),
+      ...createWorkOrderMeasurementActions(passthroughT as TFunction<'workshop'>),
+      ...createWorkOrderEstimateActions(passthroughT as TFunction<'workshop'>),
+      ...createWarrantyClaimActions(passthroughT as TFunction<'workshop'>),
+      ...createLoanerFleetActions(passthroughT as TFunction<'workshop'>),
+      ...createLoanerBookingActions(passthroughT as TFunction<'workshop'>),
+      createLoanerBookingPrintAction(passthroughT as TFunction<'workshop'>),
       ...createVehicleRowActions(passthroughT as TFunction<'vehicles'>),
       createVehiclePickerlContactAction(passthroughT as TFunction<'vehicles'>),
       ...createEstimateRowActions(passthroughT as TFunction<'workshop'>),
@@ -137,6 +154,40 @@ describe('entity action registry helpers', () => {
         expect(action.confirm).toBeDefined()
       }
     }
+  })
+
+  // Catches a `?action=<child id>` link that runs a child without the parent's role or status gate.
+  it('finds a nested child by id and keeps the parent gate on it', () => {
+    const run = vi.fn()
+    const parent: EntityActionDefinition<RecordItem, Context> = {
+      id: 'item.state',
+      kind: 'run',
+      label: 'State',
+      isAllowedForRole: (role) => role === 'ADMIN',
+      isEnabled: (record) => record.status === 'OPEN',
+      children: (record) => [
+        {
+          id: `item.state.${record.id}`,
+          label: 'Row',
+          children: [{ id: `item.state.${record.id}.done`, label: 'Done', run }],
+        },
+      ],
+      run: vi.fn(),
+    }
+    const context = { navigate: vi.fn() }
+    const open = { id: 'r1', status: 'OPEN' }
+
+    const leaf = findEntityActionById([parent], 'item.state.r1.done', open, context)
+    expect(leaf?.id).toBe('item.state.r1.done')
+    expect(leaf?.isAllowedForRole('ADMIN')).toBe(true)
+    expect(leaf?.isAllowedForRole('SALES')).toBe(false)
+    expect(leaf?.isEnabled({ id: 'r1', status: 'DONE' })).toBe(false)
+    leaf?.run(open, context)
+    expect(run).toHaveBeenCalledWith(open, context)
+
+    expect(findEntityActionById([parent], 'item.state', open, context)).toBe(parent)
+    expect(findEntityActionById([parent], 'item.state.r2.done', open, context)).toBeNull()
+    expect(findEntityActionById([parent], 'other.action', open, context)).toBeNull()
   })
 
   it('resolves static and function children definitions', () => {

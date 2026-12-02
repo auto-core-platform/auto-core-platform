@@ -1,4 +1,12 @@
 import type { TyreSet } from '@/api/tyre-storage'
+import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
+import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
+import {
+  createLoanerBookingActions,
+  createLoanerBookingPrintAction,
+  createLoanerFleetActions,
+  toLoanerBookingActionBooking,
+} from '@/features/actions/loaner-actions'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Customer } from '@/api/types'
 import type { Vehicle } from '@/api/types'
@@ -7,13 +15,13 @@ import { createCustomerNoteActions, type useCustomerNoteActionMutations } from '
 import type { EntityActionChild, EntityActionDefinition } from '@/features/actions/entity-action'
 import type { VehiclePartyResponse } from '@/api/vehicles'
 import { customerServiceVehicleChoices, createCustomerPageActions, createVehiclePageActions, createVehiclePartyEndAction, createVehicleInspectionActions } from '@/features/actions/customer-vehicle-page-actions'
-import { canManageCustomerNotes, canManageVehicleParties } from '@/features/actions/action-role-predicates'
+import { canManageCustomerNotes, canManageVehicleParties, isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
 import { formatPartyCustomerName, formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import type { WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
+import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
 import type { EstimateRowActionContext } from '@/features/actions/estimate-row-actions'
 import { createEstimateRowActions } from '@/features/actions/estimate-row-actions'
-import type { Invoice, SalesOrder, WorkshopOrder } from '@/api/types'
+import type { Invoice, SalesOrder, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
@@ -25,6 +33,10 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import type { WorkshopOrderRowActionContext } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from '@/features/actions/work-order-undo-notes-action'
+import { createWorkOrderDetailActions } from '@/features/actions/work-order-detail-actions'
+import { createWorkOrderEstimateActions } from '@/features/actions/work-order-estimate-actions'
+import { createWorkOrderMeasurementActions } from '@/features/actions/work-order-measurement-actions'
+import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
@@ -56,6 +68,11 @@ type PaletteContextRunContexts = {
 
 type PaletteRecords = {
   order?: WorkshopOrder
+  workOrderEstimate?: WorkshopEstimate | null
+  warrantyClaims?: WarrantyClaim[]
+  loanerFleet?: LoanerVehicle[]
+  loanerBookings?: LoanerBooking[]
+  loanerBooking?: LoanerBooking
   customer?: Customer & { vehicles?: Vehicle[] }
   customerNotes?: CustomerNote[]
   vehicle?: Vehicle
@@ -115,6 +132,10 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     input.translations.nav,
   )
+  const describeOrder = () =>
+    input.translations.nav('globalSearch.contextActions.workOrder', {
+      orderNo: order.order_number ?? order.id,
+    })
   const undoItems = mapRegistryActionsToPalette(
     [createWorkshopOrderUndoNotesAction(workshop)],
     input.role,
@@ -122,7 +143,104 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     () => order.order_number ?? order.id,
   )
-  return [...rowActions, ...undoItems]
+  // Checkout, invoice, task and warranty actions of the order page: from Cmd+K they open the page with `?action=<id>`.
+  const detailItems = mapRegistryActionsToPalette(
+    createWorkOrderDetailActions(workshop),
+    input.role,
+    order,
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const measurementItems = mapRegistryActionsToPalette(
+    createWorkOrderMeasurementActions(workshop),
+    input.role,
+    { id: order.id },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const estimateItemsForOrder = mapRegistryActionsToPalette(
+    createWorkOrderEstimateActions(workshop),
+    input.role,
+    {
+      orderId: order.id,
+      orderStatus: order.status,
+      isLocked: isWorkshopOrderLockedStatus(order.status),
+      estimate: input.records.workOrderEstimate ?? null,
+      waitingCustomerTaskCount: (order.tasks ?? []).filter(
+        (task) => task.status === 'WAITING_CUSTOMER',
+      ).length,
+    },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const warrantyItems = mapRegistryActionsToPalette(
+    createWarrantyClaimActions(workshop),
+    input.role,
+    { id: order.id, claims: input.records.warrantyClaims ?? [] },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const loaner = order.loanerBooking
+  const loanerItems = loaner
+    ? mapRegistryActionsToPalette(
+        createLoanerBookingActions(workshop),
+        input.role,
+        {
+          id: loaner.loanerVehicleId,
+          bookings: [toLoanerBookingActionBooking(loaner, workshopOrderToListRow(order).customer)],
+        },
+        input.runContexts.workshop,
+        describeOrder,
+      )
+    : []
+  return [
+    ...rowActions,
+    ...undoItems,
+    ...detailItems,
+    ...measurementItems,
+    ...estimateItemsForOrder,
+    ...warrantyItems,
+    ...loanerItems,
+  ]
+}
+
+/** The loaner fleet page: new vehicle, and for the focused fleet row a new booking and its booking actions. */
+function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const workshop = input.translations.workshop
+  const vehicle = input.records.loanerFleet?.find((candidate) => candidate.id === input.ref.id)
+  const describe = () => vehicle?.displayName ?? workshop('loaner.title')
+  const fleetItems = mapRegistryActionsToPalette(
+    createLoanerFleetActions(workshop),
+    input.role,
+    { vehicle: vehicle ? { id: vehicle.id } : null },
+    input.runContexts.workshop,
+    describe,
+  )
+  if (!vehicle) return fleetItems
+  const bookings = (input.records.loanerBookings ?? [])
+    .filter((booking) => booking.loanerVehicleId === vehicle.id)
+    .map((booking) => toLoanerBookingActionBooking(booking, getLoanerBookingCustomerLabel(booking)))
+  const bookingItems = mapRegistryActionsToPalette(
+    createLoanerBookingActions(workshop),
+    input.role,
+    { id: vehicle.id, bookings },
+    input.runContexts.workshop,
+    describe,
+  )
+  return [...fleetItems, ...bookingItems]
+}
+
+/** The loaner booking protocol page: prints the protocol with the same role gate as the page button. */
+function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const booking = input.records.loanerBooking
+  if (!booking) return []
+  return mapRegistryActionsToPalette(
+    [createLoanerBookingPrintAction(input.translations.workshop)],
+    input.role,
+    booking,
+    {},
+    () => booking.loanerVehicle?.displayName ?? getLoanerBookingCustomerLabel(booking),
+  )
 }
 
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
@@ -280,6 +398,8 @@ const PALETTE_ITEMS: Record<
   vehicle: vehicleItems,
   estimate: estimateItems,
   tyre_set: tyreSetItems,
+  loaner_vehicle: loanerVehicleItems,
+  loaner_booking: loanerBookingItems,
   credit_note: creditNoteItems,
   sales_order: salesOrderItems,
   invoice: ({ records, role, translations, runContexts }) => {

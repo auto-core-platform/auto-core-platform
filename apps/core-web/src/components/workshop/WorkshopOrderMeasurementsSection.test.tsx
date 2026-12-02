@@ -1,7 +1,13 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { describeMeasurementError } from '@/api/measurement-errors'
 import { WorkshopOrderMeasurementsSection } from './WorkshopOrderMeasurementsSection'
+
+vi.mock('@/api/auth-session', () => ({
+  useAuthSession: () => ({ data: { activeRole: 'ADMIN' } }),
+}))
 
 vi.mock('@/api/workshop-measurements', () => ({
   useWorkshopMeasurements: (_orderId: string, page = 1) => ({
@@ -53,7 +59,14 @@ vi.mock('@/api/workshop-measurements', () => ({
 
 describe('WorkshopOrderMeasurementsSection', () => {
   it('renders applied measurement history with German labels and paging', () => {
-    render(<WorkshopOrderMeasurementsSection orderId='order-1' />)
+    const client = new QueryClient()
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <WorkshopOrderMeasurementsSection orderId='order-1' />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
     expect(screen.getByText('Geräteergebnis Bremsen')).toBeInTheDocument()
     expect(
       screen.queryByText('Externe Bremsmessung prüfen und als Nachweis übernehmen.'),
@@ -63,6 +76,22 @@ describe('WorkshopOrderMeasurementsSection', () => {
     expect(screen.getByText(/Achse 1 links/)).toBeInTheDocument()
     expect(screen.getByText('Gerät: SYNTH-BRAKE-SERIAL-1')).toBeInTheDocument()
     expect(screen.getByText('Seite 1 / 2')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Messung importieren' })).toHaveAttribute(
+      'data-action-id',
+      'workOrder.importMeasurement',
+    )
+  })
+
+  it('opens the import dialog when ?action=workOrder.importMeasurement is in the URL', () => {
+    const client = new QueryClient()
+    render(
+      <MemoryRouter initialEntries={['/workshop/orders/order-1?action=workOrder.importMeasurement']}>
+        <QueryClientProvider client={client}>
+          <WorkshopOrderMeasurementsSection orderId='order-1' />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Bremsmessung importieren')).toBeInTheDocument()
   })
 
   it('maps measurement error codes to German copy', () => {

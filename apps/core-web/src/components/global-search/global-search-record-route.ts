@@ -12,6 +12,9 @@ export type GlobalSearchRecordRef =
   | { entity: 'sales_order'; id: string }
   /** An estimate version of the estimates list, known only while its row has focus. */
   | { entity: 'estimate'; id: string }
+  /** The loaner fleet page: the focused fleet row, or an empty id for the page-level actions. */
+  | { entity: 'loaner_vehicle'; id: string }
+  | { entity: 'loaner_booking'; id: string }
 
 const RESERVED_VEHICLE_DETAIL_SEGMENTS = new Set([
   APP_ROUTE_PATHS.vehiclePickerlDue.replace('/vehicles/', ''),
@@ -22,6 +25,21 @@ const RESERVED_VEHICLE_DETAIL_SEGMENTS = new Set([
 const RESERVED_SALES_ORDER_DETAIL_SEGMENTS = new Set([
   APP_ROUTE_PATHS.salesOrderNew.replace(`${APP_ROUTE_PATHS.salesOrders}/`, ''),
 ])
+
+const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
+  path: string
+  entity: GlobalSearchRecordRef['entity']
+  reservedSegments?: ReadonlySet<string>
+}> = [
+  { path: APP_ROUTE_PATHS.workshopLoanerBookingPrint, entity: 'loaner_booking' },
+  { path: APP_ROUTE_PATHS.workshopOrderDetail, entity: 'workshop_order' },
+  { path: APP_ROUTE_PATHS.workshopOrderWarrantyClaims, entity: 'workshop_order' },
+  { path: APP_ROUTE_PATHS.tyreStorageDetail, entity: 'tyre_set' },
+  { path: APP_ROUTE_PATHS.customerDetail, entity: 'customer' },
+  { path: APP_ROUTE_PATHS.vehicleDetail, entity: 'vehicle', reservedSegments: RESERVED_VEHICLE_DETAIL_SEGMENTS },
+  { path: APP_ROUTE_PATHS.creditNoteDetail, entity: 'credit_note' },
+  { path: APP_ROUTE_PATHS.salesOrderDetail, entity: 'sales_order', reservedSegments: RESERVED_SALES_ORDER_DETAIL_SEGMENTS },
+]
 
 const FOCUSED_LIST_ROUTES = [
   { path: APP_ROUTE_PATHS.workshopEstimates, entity: 'estimate' },
@@ -36,58 +54,29 @@ function focusedListRecord(pathname: string, id: string | null | undefined): Glo
   return route ? { entity: route.entity, id } : null
 }
 
+function focusedSalesListRecord(pathname: string, id: string | null | undefined): GlobalSearchRecordRef | null {
+  if (!id) return null
+  if (matchPath(APP_ROUTE_PATHS.creditNotes, pathname)) return { entity: 'credit_note', id }
+  if (matchPath(APP_ROUTE_PATHS.salesInvoices, pathname)) return { entity: 'invoice', id, fromList: true }
+  return null
+}
+
 export function parseGlobalSearchRecordRef(
   pathname: string,
   focusedListRowId?: string | null,
 ): GlobalSearchRecordRef | null {
-  const focused = focusedListRecord(pathname, focusedListRowId)
+  const focused = focusedListRecord(pathname, focusedListRowId) ?? focusedSalesListRecord(pathname, focusedListRowId)
   if (focused) return focused
 
-  const workshopOrder = matchPath({ path: APP_ROUTE_PATHS.workshopOrderDetail, end: true }, pathname)
-  if (workshopOrder?.params.id) {
-    return { entity: 'workshop_order', id: workshopOrder.params.id }
+  if (matchPath({ path: APP_ROUTE_PATHS.workshopLoanerVehicles, end: true }, pathname)) {
+    return { entity: 'loaner_vehicle', id: focusedListRowId ?? '' }
   }
 
-  const tyreSet = matchPath({ path: APP_ROUTE_PATHS.tyreStorageDetail, end: true }, pathname)
-  if (tyreSet?.params.id) {
-    return { entity: 'tyre_set', id: tyreSet.params.id }
-  }
-
-  const customer = matchPath({ path: APP_ROUTE_PATHS.customerDetail, end: true }, pathname)
-  if (customer?.params.id) {
-    return { entity: 'customer', id: customer.params.id }
-  }
-
-  const vehicle = matchPath({ path: APP_ROUTE_PATHS.vehicleDetail, end: true }, pathname)
-  const vehicleId = vehicle?.params.id
-  if (vehicleId && !RESERVED_VEHICLE_DETAIL_SEGMENTS.has(vehicleId)) {
-    return { entity: 'vehicle', id: vehicleId }
-  }
-
-  return parseSalesRecordRef(pathname, focusedListRowId)
-}
-
-function parseSalesRecordRef(
-  pathname: string,
-  focusedListRowId?: string | null,
-): GlobalSearchRecordRef | null {
-  if (focusedListRowId && matchPath(APP_ROUTE_PATHS.creditNotes, pathname)) {
-    return { entity: 'credit_note', id: focusedListRowId }
-  }
-
-  if (focusedListRowId && matchPath(APP_ROUTE_PATHS.salesInvoices, pathname)) {
-    return { entity: 'invoice', id: focusedListRowId, fromList: true }
-  }
-
-  const creditNote = matchPath({ path: APP_ROUTE_PATHS.creditNoteDetail, end: true }, pathname)
-  if (creditNote?.params.id) {
-    return { entity: 'credit_note', id: creditNote.params.id }
-  }
-
-  const salesOrder = matchPath({ path: APP_ROUTE_PATHS.salesOrderDetail, end: true }, pathname)
-  const salesOrderId = salesOrder?.params.id
-  if (salesOrderId && !RESERVED_SALES_ORDER_DETAIL_SEGMENTS.has(salesOrderId)) {
-    return { entity: 'sales_order', id: salesOrderId }
+  for (const route of DETAIL_ROUTE_ENTITIES) {
+    const id = matchPath({ path: route.path, end: true }, pathname)?.params.id
+    if (id && !route.reservedSegments?.has(id)) {
+      return { entity: route.entity, id }
+    }
   }
 
   return parseInvoiceRecordRef(pathname)

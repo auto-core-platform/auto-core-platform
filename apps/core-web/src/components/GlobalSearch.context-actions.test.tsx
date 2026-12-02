@@ -19,6 +19,7 @@ import * as salesOrdersApi from '@/api/sales-orders'
 const mockNavigate = vi.fn()
 const mockCustomerDelete = vi.fn()
 const mockSalesOrderDelete = vi.fn()
+const mockCancelLoanerBooking = vi.fn()
 const authState = vi.hoisted(() => ({ role: 'ADMIN' }))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
@@ -78,6 +79,10 @@ vi.mock('@/pages/sales-orders/use-sales-order-delete-handler', () => ({
 vi.mock('@/api/sales-orders', async () => {
   const actual = await vi.importActual<typeof import('@/api/sales-orders')>('@/api/sales-orders')
   return { ...actual, useSalesOrder: vi.fn() }
+})
+vi.mock('@/api/loaner-vehicles', async () => {
+  const actual = await vi.importActual<typeof import('@/api/loaner-vehicles')>('@/api/loaner-vehicles')
+  return { ...actual, useCancelLoanerBooking: () => ({ mutateAsync: mockCancelLoanerBooking }) }
 })
 
 const PLACEHOLDER = 'Search parts, customers, vehicles, jobs…'
@@ -224,6 +229,36 @@ describe('GlobalSearch context actions', () => {
 
     expect(mockNavigate).toHaveBeenCalledWith('/workshop/orders/order-1/check-in')
     expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  // Catches the palette offering a loaner cancel that confirmed and never reached a cancel mutation.
+  it('cancels the loaner booking of the order through the palette run context', () => {
+    vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: {
+        ...workshopOrder,
+        loanerBooking: {
+          id: 'booking-1',
+          status: 'RESERVED',
+          plannedFrom: '2026-12-01T07:00:00.000Z',
+          plannedTo: '2026-12-02T16:00:00.000Z',
+          loanerVehicleId: 'loaner-1',
+          displayName: 'Golf',
+          vehicleMake: 'VW',
+          vehicleModel: 'Golf',
+          vehiclePlate: null,
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof workshopApi.useWorkshopOrder>)
+
+    renderOnRoute('/workshop/orders/order-1')
+    fireEvent.click(screen.getByText('Cancel loaner booking'))
+    fireEvent.click(screen.getByText(/Erika Example/))
+
+    const alert = screen.getByRole('alertdialog')
+    expect(mockCancelLoanerBooking).not.toHaveBeenCalled()
+    fireEvent.click(within(alert).getByRole('button', { name: 'Cancel booking' }))
+    expect(mockCancelLoanerBooking).toHaveBeenCalledWith('booking-1')
   })
 
   it('sales order delete via Cmd+K', async () => {

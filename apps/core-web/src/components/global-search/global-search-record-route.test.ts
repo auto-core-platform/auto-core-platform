@@ -59,6 +59,13 @@ describe('parseGlobalSearchRecordRef', () => {
     expect(parseGlobalSearchRecordRef('/finance/credit-notes')).toBeNull()
   })
 
+  it('reads the loaner booking protocol print route', () => {
+    expect(parseGlobalSearchRecordRef('/workshop/loaner-bookings/booking-1/print')).toEqual({
+      entity: 'loaner_booking',
+      id: 'booking-1',
+    })
+  })
+
   it('reads sales order detail and focused list rows but not create or list-only paths', () => {
     expect(parseGlobalSearchRecordRef('/sales-orders/so-1')).toEqual({
       entity: 'sales_order',
