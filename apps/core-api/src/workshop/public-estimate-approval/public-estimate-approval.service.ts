@@ -13,6 +13,7 @@ import {
   EstimateApprovalChannel,
   EstimateApprovalDecision,
   type Prisma,
+  TyreWheelPosition,
   WorkshopEstimateStatus,
 } from '@prisma/client';
 import { AuditService } from '../../audit/audit.service.js';
@@ -20,6 +21,7 @@ import { TenantContextService } from '../../common/services/tenant-context.servi
 import { DomainEventStoreService } from '../../domain-event-store/domain-event-store.service.js';
 import { DomainEventConsumerCloudTasksService } from '../../domain-event-consumer/domain-event-consumer-cloud-tasks.service.js';
 import { RequestContextService } from '../../common/services/request-context.service.js';
+import { MechanicMediaStorage } from '../../mechanic/mechanic-media.storage.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { appendEstimateDecisionDomainEvent } from '../workshop-estimate-decision.helpers.js';
 import { runEstimateDecidedConsumerAfterCommit } from '../wake-estimate-decided-consumer.js';
@@ -65,6 +67,8 @@ type ResolvedApproval = {
 const MAX_IP_LENGTH = 64;
 const MAX_USER_AGENT_LENGTH = 512;
 const MAX_ACCEPT_LANGUAGE_LENGTH = 200;
+const PUBLIC_TYRE_PHOTO_SIGNED_URL_TTL_SECONDS = 300;
+const TYRE_WHEEL_POSITIONS = new Set<string>(Object.values(TyreWheelPosition));
 
 /**
  * The public approval route (ADR-0025 §7, AUT-373). A read is repeatable and changes nothing except the
@@ -83,6 +87,7 @@ export class PublicEstimateApprovalService {
     private readonly requestContext: RequestContextService,
     private readonly estimateDecidedConsumer: WorkshopEstimateDecidedConsumerService,
     private readonly estimateDecidedConsumerWakeUps: DomainEventConsumerCloudTasksService,
+    private readonly mediaStorage: MechanicMediaStorage,
   ) {}
 
   async read(rawToken: string, now = new Date()): Promise<PublicEstimateView> {
@@ -105,6 +110,48 @@ export class PublicEstimateApprovalService {
       throw this.notDecidable();
     }
     return projectPublicEstimate(version.snapshot as WorkshopEstimateSnapshot);
+  }
+
+  async readTyrePhotoUrl(
+    rawToken: string,
+    position: string,
+    now = new Date(),
+  ): Promise<string> {
+    this.assertWellFormed(rawToken);
+    if (!TYRE_WHEEL_POSITIONS.has(position)) {
+      throw new NotFoundException(ESTIMATE_APPROVAL_ERRORS.notFound);
+    }
+    this.consumeTokenRate(
+      rawToken,
+      'read',
+      ESTIMATE_APPROVAL_TOKEN_READ_LIMIT,
+      now,
+    );
+    const approval = await this.resolve(rawToken, now);
+    const version = await this.prisma.workshopEstimateVersion.findFirst({
+      where: { tenant_id: approval.tenantId, id: approval.versionId },
+      select: { status: true, snapshot: true },
+    });
+    if (
+      !version ||
+      version.status !== WorkshopEstimateStatus.SENT ||
+      !version.snapshot
+    ) {
+      throw this.notDecidable();
+    }
+    const snapshot = version.snapshot as WorkshopEstimateSnapshot;
+    const wheel = snapshot.tyre_report?.wheels.find(
+      (entry) => entry.position === position,
+    );
+    if (!wheel?.photo) {
+      throw new NotFoundException(ESTIMATE_APPROVAL_ERRORS.notFound);
+    }
+    return this.mediaStorage.generateSignedReadUrl(
+      wheel.photo.storage_bucket,
+      wheel.photo.storage_key,
+      wheel.photo.mime_type,
+      PUBLIC_TYRE_PHOTO_SIGNED_URL_TTL_SECONDS,
+    );
   }
 
   async decide(

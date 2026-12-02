@@ -1,4 +1,43 @@
-import type { WorkshopEstimateSnapshot } from '../workshop-estimate-snapshot.js';
+import type {
+  TyreConstruction,
+  TyreMeasurementSource,
+  TyreSeason,
+  TyreVehicleWeightClass,
+  TyreWeightClassSource,
+  TyreWheelPosition,
+  TyreWinterMarking,
+} from '@prisma/client';
+import type { TyreEvaluation } from '../../tyre-measurement/tyre-evaluation.js';
+import type {
+  WorkshopEstimateSnapshot,
+  WorkshopEstimateTyreReportSnapshot,
+} from '../workshop-estimate-snapshot.js';
+
+export type PublicTyreWheelView = {
+  position: TyreWheelPosition;
+  tread_inner_mm: number | null;
+  tread_middle_mm: number;
+  tread_outer_mm: number | null;
+  brand: string | null;
+  model: string | null;
+  size: string | null;
+  dot: string | null;
+  season: TyreSeason;
+  construction: TyreConstruction;
+  winter_marking: TyreWinterMarking;
+  evaluation: TyreEvaluation;
+  has_photo: boolean;
+};
+
+export type PublicTyreReportView = {
+  measured_at: string;
+  country: string;
+  weight_class: TyreVehicleWeightClass;
+  weight_class_source: TyreWeightClassSource;
+  source: TyreMeasurementSource;
+  worst_status: TyreEvaluation['status'];
+  wheels: PublicTyreWheelView[];
+};
 
 /**
  * What the public approval page shows. It is an allowlist over the frozen snapshot: the seller's bank details,
@@ -60,13 +99,54 @@ export type PublicEstimateView = {
   }>;
   totals: WorkshopEstimateSnapshot['totals'];
   legal: WorkshopEstimateSnapshot['legal'];
+  tyre_report: PublicTyreReportView | null;
 };
+
+function projectTyreReport(
+  report: WorkshopEstimateTyreReportSnapshot | null | undefined,
+): PublicTyreReportView | null {
+  if (!report) {
+    return null;
+  }
+  return {
+    measured_at: report.measured_at,
+    country: report.country,
+    weight_class: report.weight_class,
+    weight_class_source: report.weight_class_source,
+    source: report.source,
+    worst_status: report.worst_status,
+    wheels: report.wheels.map((wheel) => ({
+      position: wheel.position,
+      tread_inner_mm: wheel.tread_inner_mm,
+      tread_middle_mm: wheel.tread_middle_mm,
+      tread_outer_mm: wheel.tread_outer_mm,
+      brand: wheel.brand,
+      model: wheel.model,
+      size: wheel.size,
+      dot: wheel.dot,
+      season: wheel.season,
+      construction: wheel.construction,
+      winter_marking: wheel.winter_marking,
+      evaluation: wheel.evaluation,
+      has_photo: Boolean(wheel.photo),
+    })),
+  };
+}
 
 export function projectPublicEstimate(
   snapshot: WorkshopEstimateSnapshot,
 ): PublicEstimateView {
-  const { document, seller, customer, vehicle, order, lines, totals, legal } =
-    snapshot;
+  const {
+    document,
+    seller,
+    customer,
+    vehicle,
+    order,
+    lines,
+    totals,
+    legal,
+    tyre_report,
+  } = snapshot;
   return {
     document: {
       estimate_number: document.estimate_number,
@@ -122,5 +202,6 @@ export function projectPublicEstimate(
     })),
     totals,
     legal,
+    tyre_report: projectTyreReport(tyre_report),
   };
 }

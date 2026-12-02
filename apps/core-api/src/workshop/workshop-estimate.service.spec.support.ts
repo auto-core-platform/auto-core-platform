@@ -101,6 +101,7 @@ export function draftVersionRow() {
 
 export type HarnessTx = {
   workshopOrder: { findFirst: jest.Mock };
+  tyreMeasurement: { findFirst: jest.Mock };
   workshopEstimate: {
     findFirst: jest.Mock;
     create: jest.Mock;
@@ -130,6 +131,7 @@ export type HarnessTx = {
 export function createHarnessTx(): HarnessTx {
   return {
     workshopOrder: { findFirst: jest.fn() },
+    tyreMeasurement: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopEstimate: {
       findFirst: jest.fn(),
       create: jest.fn(),
@@ -164,6 +166,7 @@ export function buildWorkshopEstimateServiceHarness(role = 'ADMIN') {
       callback(tx),
     ),
     workshopOrder: tx.workshopOrder,
+    tyreMeasurement: tx.tyreMeasurement,
     workshopEstimate: tx.workshopEstimate,
     workshopEstimateVersion: tx.workshopEstimateVersion,
     workshopEstimateSequence: tx.workshopEstimateSequence,

@@ -12,9 +12,11 @@ import { Label } from '@/components/ui/label'
 import {
   PublicEstimateApprovalError,
   fetchPublicEstimate,
+  publicTyrePhotoUrl,
   submitPublicEstimateDecision,
 } from '@/api/public-estimate-approvals'
-import type { PublicEstimateDecisionResult, PublicEstimateView } from '@/api/public-estimate-approvals'
+import type { PublicEstimateDecisionResult, PublicEstimateView, PublicTyreReportView } from '@/api/public-estimate-approvals'
+import { TyreReport, type TyreReportMeasurement } from '@/features/tyre-report/TyreReport'
 import { formatCurrency, formatDateTime, formatNumber } from '@/lib/format'
 
 const MAX_NAME_LENGTH = 120
@@ -77,9 +79,39 @@ function AddressBlock({ title, lines }: { title: string; lines: Array<string | n
   )
 }
 
-function EstimateSummary({ view }: { view: PublicEstimateView }) {
+function toPublicTyreReportProps(
+  token: string,
+  report: PublicTyreReportView,
+): { measurement: TyreReportMeasurement; mediaUrls: Record<string, string> } {
+  const mediaUrls: Record<string, string> = {}
+  const wheels = report.wheels.map((wheel) => {
+    if (wheel.has_photo) {
+      mediaUrls[wheel.position] = publicTyrePhotoUrl(token, wheel.position)
+    }
+    return {
+      position: wheel.position,
+      treadInnerMm: wheel.tread_inner_mm,
+      treadMiddleMm: wheel.tread_middle_mm,
+      treadOuterMm: wheel.tread_outer_mm,
+      brand: wheel.brand,
+      model: wheel.model,
+      size: wheel.size,
+      dot: wheel.dot,
+      season: wheel.season,
+      construction: wheel.construction,
+      winterMarking: wheel.winter_marking,
+      evaluation: wheel.evaluation,
+    }
+  })
+  return {
+    measurement: { worstStatus: report.worst_status, wheels },
+    mediaUrls,
+  }
+}
+
+function EstimateSummary({ token, view }: { token: string; view: PublicEstimateView }) {
   const { t } = useTranslation('workshop')
-  const { document: doc, seller, customer, vehicle, order, lines, totals } = view
+  const { document: doc, seller, customer, vehicle, order, lines, totals, tyre_report } = view
   const showGross = doc.price_display === 'GROSS'
   const customerName = customer.company_name || `${customer.first_name} ${customer.last_name}`.trim()
   const vehicleLine = [
@@ -90,6 +122,7 @@ function EstimateSummary({ view }: { view: PublicEstimateView }) {
   ]
     .filter(Boolean)
     .join(' · ')
+  const tyreReportProps = tyre_report ? toPublicTyreReportProps(token, tyre_report) : null
 
   return (
     <>
@@ -120,6 +153,12 @@ function EstimateSummary({ view }: { view: PublicEstimateView }) {
       </p>
 
       {doc.free_of_charge && <p className='text-sm text-slate-600'>{t('publicEstimateApproval.freeOfCharge')}</p>}
+
+      {tyreReportProps && (
+        <section className='rounded-md border bg-white p-4'>
+          <TyreReport measurement={tyreReportProps.measurement} mediaUrls={tyreReportProps.mediaUrls} />
+        </section>
+      )}
 
       <ul className='divide-y rounded-md border bg-white' aria-label={t('publicEstimateApproval.lineItemsAria')}>
         {lines.map((line, index) => (
@@ -371,7 +410,7 @@ export function PublicEstimateApprovalPage({ token }: PublicEstimateApprovalPage
               <p className='text-sm text-slate-500'>{t('publicEstimateApproval.version', { version: state.view.document.version })}</p>
             </CardHeader>
             <CardContent className='space-y-5'>
-              <EstimateSummary view={state.view} />
+              <EstimateSummary token={token} view={state.view} />
               <p className='text-sm font-medium'>
                 {t('publicEstimateApproval.validUntil', {
                   date: formatDateTime(state.view.document.valid_until),

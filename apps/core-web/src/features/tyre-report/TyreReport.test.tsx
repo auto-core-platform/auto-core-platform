@@ -137,12 +137,16 @@ describe('TyreReport', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 375 })
     const { container } = render(<TyreReport measurement={measurement} />)
     expect(screen.getAllByRole('article')).toHaveLength(4)
-    expect(container.firstChild).toHaveClass('min-w-0')
-    expect(container.querySelector('[data-testid="tyre-wheel-layout"]')).toHaveClass('grid-cols-1')
+    expect(container.firstChild).toHaveClass('@container', 'min-w-0')
+    expect(container.querySelector('[data-testid="tyre-wheel-layout"]')).toHaveClass('grid-cols-1', '@xl:grid-cols-2', '@5xl:grid-cols-3')
     for (const card of screen.getAllByRole('article')) {
+      expect(card).toHaveClass('@container', 'min-w-0')
       const metadata = within(card).getByText('Winterkennzeichnung').closest('dl')
-      expect(metadata).toHaveClass('min-w-0', 'break-words', '[&>div]:min-w-0')
+      expect(metadata).toHaveClass('min-w-0', 'grid-cols-1', '@[350px]:grid-cols-2', 'break-words', '[&>div]:min-w-0')
     }
+    const reason = within(screen.getByRole('article', { name: 'Vorne links' })).getByText('Empfehlung: Austausch (Profil)')
+    expect(reason).toHaveClass('min-w-0')
+    expect(reason).not.toHaveClass('whitespace-nowrap')
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: original })
   })
 
