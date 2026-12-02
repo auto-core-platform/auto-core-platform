@@ -1,6 +1,5 @@
-import { useMemo, useRef, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { useNavigate, useParams } from "react-router-dom";
+import { useState } from "react";
+import { useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FitmentSearchModal } from "@/components/workshop/FitmentSearchModal";
 import { VehicleIdentityBanner } from "@/components/workshop/VehicleIdentityBanner";
@@ -36,13 +35,7 @@ import { useWorkshopOrderSchedule } from "./hooks/useWorkshopOrderSchedule";
 import { APP_ROUTE_PATHS } from "@/lib/app-route-paths";
 import { RecordPickerlDialog } from "@/components/vehicles/RecordPickerlDialog";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
-import { useRegistryActionParam } from "@/features/actions/use-action-dialog-param";
-import {
-  createWorkOrderDetailActions,
-  type WorkOrderDetailActionContext,
-  type WorkOrderDetailRecord,
-} from "@/features/actions/work-order-detail-actions";
-import type { WorkOrderDetailActionBinding } from "./components/WorkOrderDetailActionButton";
+import { useWorkOrderDetailActionBinding } from "./hooks/useWorkOrderDetailActionBinding";
 
 export function WorkshopOrderTyreSetsEmbed({ vehicleId }: { vehicleId: string }) {
   return (
@@ -101,57 +94,13 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     pickerl,
   });
 
-  const { t } = useTranslation("workshop");
-  const navigate = useNavigate();
-  const newTaskInputRef = useRef<HTMLInputElement>(null);
-  const detailActions = useMemo(() => createWorkOrderDetailActions(t), [t]);
-  const actionRecord: WorkOrderDetailRecord = {
-    id: order.id,
-    status: order.status,
-    invoice: order.invoice,
-    tasks: checkout.tasks,
-    invoiceStatus: checkout.fetchedInvoice ? checkout.fetchedInvoice.status : undefined,
-    checkoutInvoiceId: checkout.activeInvoiceId,
-    isCheckoutOpen: checkout.isCheckoutOpen,
-  };
-  const actionBinding: WorkOrderDetailActionBinding = {
-    definitions: detailActions,
-    record: actionRecord,
+  const { actionBinding, newTaskInputRef } = useWorkOrderDetailActionBinding({
+    order,
     role: activeRole,
-  };
-  // `?action=<id>` from Cmd+K runs the same registry action as the page button: the checkout opens
-  // (it does not toggle), and add-task focuses the new-task field so the title can be typed.
-  const { setIsCheckoutOpen, handleCreateDraftInCheckout, handleIssueInvoiceInCheckout, handleReopenTask } = checkout;
-  const linkRunContext = useMemo<WorkOrderDetailActionContext>(
-    () => ({
-      navigate,
-      page: {
-        toggleCheckout: () => setIsCheckoutOpen(true),
-        createDraftInvoice: () => {
-          setIsCheckoutOpen(true);
-          void handleCreateDraftInCheckout();
-        },
-        issueInvoice: () => {
-          setIsCheckoutOpen(true);
-          void handleIssueInvoiceInCheckout();
-        },
-        reopenTask: handleReopenTask,
-        addTask: () => newTaskInputRef.current?.focus(),
-        openFitmentSearch: fitment.openFitmentSearch,
-        requestDeleteTask: taskActions.requestDeleteTask,
-      },
-    }),
-    [
-      fitment.openFitmentSearch,
-      handleCreateDraftInCheckout,
-      handleIssueInvoiceInCheckout,
-      handleReopenTask,
-      navigate,
-      setIsCheckoutOpen,
-      taskActions.requestDeleteTask,
-    ],
-  );
-  useRegistryActionParam(detailActions, actionRecord, linkRunContext, activeRole);
+    checkout,
+    openFitmentSearch: fitment.openFitmentSearch,
+    requestDeleteTask: taskActions.requestDeleteTask,
+  });
 
   return (
     <div className="space-y-6">

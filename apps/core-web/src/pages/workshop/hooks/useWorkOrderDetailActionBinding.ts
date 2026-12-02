@@ -1,0 +1,96 @@
+import { useMemo, useRef } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+
+import type { WorkshopOrder } from '@/api/types'
+import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
+import {
+  createWorkOrderDetailActions,
+  type WorkOrderDetailActionContext,
+  type WorkOrderDetailRecord,
+} from '@/features/actions/work-order-detail-actions'
+import type { WorkOrderDetailActionBinding } from '../components/WorkOrderDetailActionButton'
+import type { useWorkshopCheckout } from './useWorkshopCheckout'
+
+type CheckoutState = Pick<
+  ReturnType<typeof useWorkshopCheckout>,
+  | 'tasks'
+  | 'fetchedInvoice'
+  | 'activeInvoiceId'
+  | 'isCheckoutOpen'
+  | 'setIsCheckoutOpen'
+  | 'handleCreateDraftInCheckout'
+  | 'handleIssueInvoiceInCheckout'
+  | 'handleReopenTask'
+>
+
+type UseWorkOrderDetailActionBindingOptions = {
+  order: WorkshopOrder
+  role: string | undefined
+  checkout: CheckoutState
+  openFitmentSearch: (taskId: string) => void
+  requestDeleteTask: (taskId: string) => void
+}
+
+/**
+ * The registry actions of the work order page (checkout, invoice, tasks) with the record and role the page
+ * buttons are gated on. It also runs `?action=<id>` from Cmd+K with the same gate: the checkout opens (it
+ * does not toggle) and add-task focuses the new-task field so the title can be typed.
+ */
+export function useWorkOrderDetailActionBinding({
+  order,
+  role,
+  checkout,
+  openFitmentSearch,
+  requestDeleteTask,
+}: UseWorkOrderDetailActionBindingOptions) {
+  const { t } = useTranslation('workshop')
+  const navigate = useNavigate()
+  const newTaskInputRef = useRef<HTMLInputElement>(null)
+  const definitions = useMemo(() => createWorkOrderDetailActions(t), [t])
+  const record: WorkOrderDetailRecord = {
+    id: order.id,
+    status: order.status,
+    invoice: order.invoice,
+    tasks: checkout.tasks,
+    invoiceStatus: checkout.fetchedInvoice?.status,
+    checkoutInvoiceId: checkout.activeInvoiceId,
+    isCheckoutOpen: checkout.isCheckoutOpen,
+  }
+
+  const { setIsCheckoutOpen, handleCreateDraftInCheckout, handleIssueInvoiceInCheckout, handleReopenTask } =
+    checkout
+  const linkRunContext = useMemo<WorkOrderDetailActionContext>(
+    () => ({
+      navigate,
+      page: {
+        toggleCheckout: () => setIsCheckoutOpen(true),
+        createDraftInvoice: () => {
+          setIsCheckoutOpen(true)
+          void handleCreateDraftInCheckout()
+        },
+        issueInvoice: () => {
+          setIsCheckoutOpen(true)
+          void handleIssueInvoiceInCheckout()
+        },
+        reopenTask: handleReopenTask,
+        addTask: () => newTaskInputRef.current?.focus(),
+        openFitmentSearch,
+        requestDeleteTask,
+      },
+    }),
+    [
+      handleCreateDraftInCheckout,
+      handleIssueInvoiceInCheckout,
+      handleReopenTask,
+      navigate,
+      openFitmentSearch,
+      requestDeleteTask,
+      setIsCheckoutOpen,
+    ],
+  )
+  useRegistryActionParam(definitions, record, linkRunContext, role)
+
+  const actionBinding: WorkOrderDetailActionBinding = { definitions, record, role }
+  return { actionBinding, newTaskInputRef }
+}

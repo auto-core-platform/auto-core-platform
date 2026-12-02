@@ -342,6 +342,7 @@ function TaskQuickAddForm({
         className='h-11 sm:h-8 shrink-0'
         disabled={isLocked || isAddingTask}
         icon={Plus}
+        iconClassName='mr-1 h-3.5 w-3.5'
         label={t('taskList.addTask')}
       />
     </div>
@@ -406,6 +407,58 @@ function TaskRowFace({
   )
 }
 
+type TaskRowActionsProps = Pick<
+  TaskAccordionRowProps,
+  'task' | 'isLocked' | 'onOpenFitmentSearch' | 'onTaskDelete' | 'canDeleteTask' | 'isDeletingTask' | 'actionBinding'
+>
+
+/** Fitment search and delete of an expanded task: registry actions, the same entries Cmd+K offers per task. */
+function TaskRowActions({
+  task,
+  isLocked,
+  onOpenFitmentSearch,
+  onTaskDelete,
+  canDeleteTask,
+  isDeletingTask,
+  actionBinding,
+}: TaskRowActionsProps) {
+  const { t } = useTranslation('workshop')
+  const taskSegment = sanitizeActionIdSegment(task.id)
+  const page = { openFitmentSearch: onOpenFitmentSearch, requestDeleteTask: onTaskDelete }
+
+  return (
+    <div className='flex items-center gap-2'>
+      {!isLocked && onOpenFitmentSearch && (
+        <WorkOrderDetailActionButton
+          binding={actionBinding}
+          actionId={`${ENTITY_ACTION_IDS.workOrderFitmentSearch}.${taskSegment}`}
+          page={page}
+          variant='outline'
+          size='sm'
+          className='h-8'
+          data-testid='open-fitment-search-button'
+          icon={Search}
+          iconClassName='mr-1.5 h-3.5 w-3.5'
+          label={t('taskList.fitmentSearch')}
+        />
+      )}
+      <WorkOrderDetailActionButton
+        binding={actionBinding}
+        actionId={`${ENTITY_ACTION_IDS.workOrderDeleteTask}.${taskSegment}`}
+        page={page}
+        whenUnavailable='disable'
+        variant='ghost'
+        size='sm'
+        className='h-8 text-destructive hover:text-destructive'
+        disabled={!canDeleteTask || isDeletingTask}
+        icon={Trash2}
+        iconClassName='mr-1.5 h-3.5 w-3.5'
+        label={t('taskList.deleteTask')}
+      />
+    </div>
+  )
+}
+
 function TaskAccordionRow({
   task,
   workshopOrderId,
@@ -424,11 +477,6 @@ function TaskAccordionRow({
   actionBinding,
 }: TaskAccordionRowProps) {
   const { t } = useTranslation('workshop')
-  const taskSegment = sanitizeActionIdSegment(task.id)
-  const page = {
-    openFitmentSearch: onOpenFitmentSearch,
-    requestDeleteTask: onTaskDelete,
-  }
   const lineItems: TaskLineItem[] = (task.lineItems ?? []).map((item, index) => ({
     id: item.id ?? `tmp-${task.id}-${index}`,
     type: item.type,
@@ -517,33 +565,15 @@ function TaskAccordionRow({
               <div className='text-sm font-semibold'>{task.title}</div>
               <div className='mt-1 text-xs text-muted-foreground'>{t('taskList.taskDetails')}</div>
             </div>
-            <div className='flex items-center gap-2'>
-              {!isLocked && onOpenFitmentSearch && (
-                <WorkOrderDetailActionButton
-                  binding={actionBinding}
-                  actionId={`${ENTITY_ACTION_IDS.workOrderFitmentSearch}.${taskSegment}`}
-                  page={page}
-                  variant='outline'
-                  size='sm'
-                  className='h-8'
-                  data-testid='open-fitment-search-button'
-                  icon={Search}
-                  label={t('taskList.fitmentSearch')}
-                />
-              )}
-              <WorkOrderDetailActionButton
-                binding={actionBinding}
-                actionId={`${ENTITY_ACTION_IDS.workOrderDeleteTask}.${taskSegment}`}
-                page={page}
-                whenUnavailable='disable'
-                variant='ghost'
-                size='sm'
-                className='h-8 text-destructive hover:text-destructive'
-                disabled={!canDeleteTask || isDeletingTask}
-                icon={Trash2}
-                label={t('taskList.deleteTask')}
-              />
-            </div>
+            <TaskRowActions
+              task={task}
+              isLocked={isLocked}
+              onOpenFitmentSearch={onOpenFitmentSearch}
+              onTaskDelete={onTaskDelete}
+              canDeleteTask={canDeleteTask}
+              isDeletingTask={isDeletingTask}
+              actionBinding={actionBinding}
+            />
           </div>
 
           {task.title === PICKERL_TASK_TITLE ? (

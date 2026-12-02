@@ -14,14 +14,26 @@ function idOfEntity(recordRef: GlobalSearchRecordRef | null, entity: GlobalSearc
   return enabled && recordRef?.entity === entity ? recordRef.id : ''
 }
 
-export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean) {
-  const workshopOrderQuery = useWorkshopOrder(idOfEntity(recordRef, 'workshop_order', enabled))
-  // The claims of the order feed the warranty claim actions (one sub-menu entry per claim).
+/**
+ * Lists behind the sub-menu actions: the order's warranty claims, and the loaner fleet and bookings. The
+ * loaner page has page-level actions without a focused row, so its lists load whenever it is the record page.
+ */
+function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled: boolean) {
   const warrantyClaimsQuery = useWarrantyClaims(idOfEntity(recordRef, 'workshop_order', enabled))
-  // The loaner page has page-level actions without a focused row, so its lists load on the page itself.
   const loanerEnabled = enabled && recordRef?.entity === 'loaner_vehicle'
   const loanerFleetQuery = useLoanerFleet(undefined, { enabled: loanerEnabled })
   const loanerBookingsQuery = useLoanerBookings(undefined, { enabled: loanerEnabled })
+  return {
+    warrantyClaims: warrantyClaimsQuery.data?.data,
+    loanerFleet: loanerFleetQuery.data?.data,
+    loanerBookings: loanerBookingsQuery.data?.data,
+    isLoadingLoaners: loanerFleetQuery.isLoading || loanerBookingsQuery.isLoading,
+  }
+}
+
+export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean) {
+  const workshopOrderQuery = useWorkshopOrder(idOfEntity(recordRef, 'workshop_order', enabled))
+  const { isLoadingLoaners, ...actionLists } = usePaletteActionLists(recordRef, enabled)
   const customerQuery = useCustomer(idOfEntity(recordRef, 'customer', enabled))
   const vehicleQuery = useVehicle(idOfEntity(recordRef, 'vehicle', enabled))
   const estimateQuery = useWorkshopEstimateVersion(idOfEntity(recordRef, 'estimate', enabled) || null)
@@ -35,16 +47,14 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     vehicle: vehicleQuery.isLoading,
     estimate: estimateQuery.isLoading,
     tyre_set: tyreSetQuery.isLoading,
-    loaner_vehicle: loanerFleetQuery.isLoading || loanerBookingsQuery.isLoading,
+    loaner_vehicle: isLoadingLoaners,
     credit_note: creditNoteQuery.isLoading,
     sales_order: salesOrderQuery.isLoading,
   }
 
   return {
     order: workshopOrderQuery.data,
-    warrantyClaims: warrantyClaimsQuery.data?.data,
-    loanerFleet: loanerEnabled ? loanerFleetQuery.data?.data : undefined,
-    loanerBookings: loanerEnabled ? loanerBookingsQuery.data?.data : undefined,
+    ...actionLists,
     customer: customerQuery.data,
     vehicle: vehicleQuery.data,
     estimate: estimateQuery.data,

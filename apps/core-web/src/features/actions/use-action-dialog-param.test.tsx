@@ -112,9 +112,9 @@ const paramDefinitions: EntityActionDefinition<ParamRecord, object>[] = [
   },
 ]
 
-function RegistryParamHarness({ role, record }: { role: string | undefined; record: ParamRecord | null }) {
+function RegistryParamHarness({ activeRole, record }: { activeRole: string | undefined; record: ParamRecord | null }) {
   const [, forceRender] = useState(0)
-  useRegistryActionParam(paramDefinitions, record, {}, role)
+  useRegistryActionParam(paramDefinitions, record, {}, activeRole)
   return (
     <div>
       <span data-testid="search">{useLocation().search}</span>
@@ -136,7 +136,7 @@ describe('useRegistryActionParam', () => {
     const record = { id: 'r1', status: 'OPEN' }
     render(
       <MemoryRouter initialEntries={['/items/r1?tab=2&action=item.archive']}>
-        <RegistryParamHarness role="ADMIN" record={record} />
+        <RegistryParamHarness activeRole="ADMIN" record={record} />
       </MemoryRouter>,
     )
 
@@ -152,7 +152,7 @@ describe('useRegistryActionParam', () => {
   ])('drops the link without running it for %s', (_case, role, record) => {
     render(
       <MemoryRouter initialEntries={['/items/r1?action=item.archive']}>
-        <RegistryParamHarness role={role} record={record} />
+        <RegistryParamHarness activeRole={role} record={record} />
       </MemoryRouter>,
     )
 
@@ -163,14 +163,14 @@ describe('useRegistryActionParam', () => {
   it('leaves unknown ids and waits while the record is loading', () => {
     const { rerender } = render(
       <MemoryRouter initialEntries={['/items/r1?action=item.archive']}>
-        <RegistryParamHarness role="ADMIN" record={null} />
+        <RegistryParamHarness activeRole="ADMIN" record={null} />
       </MemoryRouter>,
     )
     expect(screen.getByTestId('search')).toHaveTextContent('?action=item.archive')
 
     rerender(
       <MemoryRouter initialEntries={['/items/r1?action=item.archive']}>
-        <RegistryParamHarness role="ADMIN" record={{ id: 'r1', status: 'OPEN' }} />
+        <RegistryParamHarness activeRole="ADMIN" record={{ id: 'r1', status: 'OPEN' }} />
       </MemoryRouter>,
     )
     expect(paramRun).toHaveBeenCalledTimes(1)
@@ -178,7 +178,7 @@ describe('useRegistryActionParam', () => {
     cleanup()
     render(
       <MemoryRouter initialEntries={['/items/r1?action=recordTyreMeasurement']}>
-        <RegistryParamHarness role="ADMIN" record={{ id: 'r1', status: 'OPEN' }} />
+        <RegistryParamHarness activeRole="ADMIN" record={{ id: 'r1', status: 'OPEN' }} />
       </MemoryRouter>,
     )
     expect(screen.getByTestId('search')).toHaveTextContent('?action=recordTyreMeasurement')

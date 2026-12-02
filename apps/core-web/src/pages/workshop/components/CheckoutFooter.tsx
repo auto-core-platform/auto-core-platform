@@ -94,6 +94,7 @@ export function CheckoutFooter({
               variant="outline"
               size="sm"
               icon={X}
+              iconClassName="mr-1.5"
               label={t("checkout.close")}
               className="max-md:min-h-11"
             />

@@ -257,13 +257,3 @@ export function createWorkOrderDetailActions(
 ): WorkOrderDetailActionDefinition[] {
   return [...checkoutActions(t), ...taskActions(t), createWorkOrderCreateWarrantyClaimAction(t)]
 }
-
-/** One action of `createWorkOrderDetailActions` by id, for a page button. */
-export function pickWorkOrderDetailAction(
-  definitions: WorkOrderDetailActionDefinition[],
-  id: string,
-): WorkOrderDetailActionDefinition {
-  const definition = definitions.find((candidate) => candidate.id === id)
-  if (!definition) throw new Error(`Unknown work order detail action ${id}`)
-  return definition
-}

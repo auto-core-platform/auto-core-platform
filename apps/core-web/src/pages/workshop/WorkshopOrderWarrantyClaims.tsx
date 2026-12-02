@@ -1,18 +1,13 @@
-import { ArrowLeft, Plus } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { ArrowLeft } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import type { WarrantyClaimStatus } from "@/api/types";
 import { useCreateWarrantyClaim, useWarrantyClaim, useWarrantyClaims } from "@/api/warranty-claims";
 import { useWorkshopOrder } from "@/api/workshop";
-import { useAuthSession } from "@/api/auth-session";
-import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
-import { useRegistryActionParam } from "@/features/actions/use-action-dialog-param";
-import {
-  createWorkOrderCreateWarrantyClaimAction,
-  type WorkOrderDetailActionContext,
-} from "@/features/actions/work-order-detail-actions";
+import { useActiveSessionRole } from "@/features/actions/use-active-session-role";
+import { CreateWarrantyClaimButton } from "@/features/workshop/warranty-claims/CreateWarrantyClaimButton";
 import { WARRANTY_CLAIM_SEARCH_PARAM } from "@/features/actions/warranty-claim-actions";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
@@ -92,15 +87,7 @@ export function WorkshopOrderWarrantyClaims() {
     }
   };
 
-  // The create button and Cmd+K (`?action=workOrder.createWarrantyClaim`) run the same registry action.
-  const navigate = useNavigate();
-  const role = useAuthSession()?.data?.activeRole;
-  const createAction = useMemo(() => createWorkOrderCreateWarrantyClaimAction(t), [t]);
-  const createRunContext: WorkOrderDetailActionContext = {
-    navigate,
-    page: { createWarrantyClaim: () => void handleCreate() },
-  };
-  useRegistryActionParam([createAction], order ?? null, createRunContext, role);
+  const role = useActiveSessionRole();
 
   if (orderQuery.isLoading) {
     return <DetailSkeleton label={t("orderDetail.loading")} />;
@@ -143,16 +130,11 @@ export function WorkshopOrderWarrantyClaims() {
           vehicle: vehicleName ? ` · ${vehicleName}` : "",
         })}
         actions={
-          <RegistryActionButton
-            action={createAction}
-            record={order}
-            runContext={createRunContext}
-            role={role}
-            variant="default"
-            icon={Plus}
-            label={t("warrantyClaimsPage.create")}
-            disabled={createClaim.isPending}
-            className="max-md:min-h-11"
+          <CreateWarrantyClaimButton
+            order={order}
+            activeRole={role}
+            pending={createClaim.isPending}
+            onCreate={() => void handleCreate()}
           />
         }
       />
@@ -207,7 +189,7 @@ export function WorkshopOrderWarrantyClaims() {
               claim={activeClaimQuery.data}
               tasks={order.tasks ?? []}
               lineClaimedElsewhere={lineClaimedElsewhere}
-              role={role}
+              activeRole={role}
             />
           ) : activeClaimQuery.isError ? (
             <p role="alert" className="text-sm text-destructive">

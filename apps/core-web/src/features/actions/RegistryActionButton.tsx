@@ -12,11 +12,13 @@ import {
 function ActionButtonIcon<TRecord, TRunContext>({
   action,
   icon,
+  iconClassName,
   showIcon,
   loading,
 }: {
   action: EntityActionDefinition<TRecord, TRunContext>
   icon?: LucideIcon
+  iconClassName?: string
   showIcon: boolean
   loading: boolean
 }) {
@@ -26,7 +28,7 @@ function ActionButtonIcon<TRecord, TRunContext>({
   }
   return (
     <Icon
-      className={cn('mr-2 h-4 w-4 shrink-0', loading && 'animate-spin')}
+      className={cn('mr-2 h-4 w-4 shrink-0', iconClassName, loading && 'animate-spin')}
       aria-hidden="true"
     />
   )
@@ -43,6 +45,8 @@ export type RegistryActionButtonProps<TRecord, TRunContext> = Omit<
   label?: string
   /** Page icon when it differs from the registry icon (e.g. a close button of the same toggle action). */
   icon?: LucideIcon
+  /** Page icon size/spacing when it differs from the default `mr-2 h-4 w-4`, so the button keeps its width. */
+  iconClassName?: string
   showIcon?: boolean
   /** Shows a spinner and disables the button while an async action is in flight. */
   loading?: boolean
@@ -60,6 +64,7 @@ export function RegistryActionButton<TRecord, TRunContext>({
   role,
   label,
   icon,
+  iconClassName,
   showIcon = true,
   loading = false,
   whenUnavailable = 'hide',
@@ -86,7 +91,13 @@ export function RegistryActionButton<TRecord, TRunContext>({
       }}
       {...buttonProps}
     >
-      <ActionButtonIcon action={action} icon={icon} showIcon={showIcon} loading={loading} />
+      <ActionButtonIcon
+        action={action}
+        icon={icon}
+        iconClassName={iconClassName}
+        showIcon={showIcon}
+        loading={loading}
+      />
       {label ?? action.label}
     </Button>
   )

@@ -107,7 +107,7 @@ export function renderEditor(
       claim={claim}
       tasks={options.orderTasks ?? tasks}
       lineClaimedElsewhere={options.lineClaimedElsewhere ?? new Map()}
-      role="SALES"
+      activeRole="SALES"
     />,
     { wrapper: queryClientWrapper(queryClient) },
   );

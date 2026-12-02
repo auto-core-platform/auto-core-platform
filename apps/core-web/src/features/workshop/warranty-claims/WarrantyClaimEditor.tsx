@@ -1,17 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import { downloadWarrantyClaimPdf, useUpdateWarrantyClaim } from "@/api/warranty-claims";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { RegistryActionByIdButton } from "@/features/actions/RegistryActionButton";
-import { useRegistryActionParam } from "@/features/actions/use-action-dialog-param";
-import {
-  createWarrantyClaimActions,
-  warrantyClaimActionId,
-  type WarrantyClaimActionContext,
-  type WarrantyClaimsActionRecord,
-} from "@/features/actions/warranty-claim-actions";
+import { warrantyClaimActionId } from "@/features/actions/warranty-claim-actions";
+import { useWarrantyClaimActions, WarrantyClaimStatusActions } from "./use-warranty-claim-actions";
 import type {
   UpdateWarrantyClaimPayload,
   WarrantyClaim,
@@ -43,10 +37,8 @@ import { formatDate } from "@/lib/format";
 import {
   TEXTAREA_CLASS_NAME,
   warrantyClaimTypeOptions,
-  availableStatusChanges,
   buildClaimLineRows,
   buildClaimPatch,
-  canSubmitClaim,
   draftFromClaim,
   formatEur,
   isWarrantyClaimContentEditable,
@@ -71,7 +63,7 @@ type WarrantyClaimEditorProps = {
   /** Line id to the label of the other open claim that already covers it. Those lines cannot be picked. */
   lineClaimedElsewhere: ReadonlyMap<string, string>;
   /** Active role: the claim actions are gated like their Cmd+K entries. */
-  role: string | undefined;
+  activeRole: string | undefined;
 };
 
 export function WarrantyClaimEditor({
@@ -80,7 +72,7 @@ export function WarrantyClaimEditor({
   claim,
   tasks,
   lineClaimedElsewhere,
-  role,
+  activeRole,
 }: WarrantyClaimEditorProps) {
   const { t } = useTranslation("workshop");
   const updateClaim = useUpdateWarrantyClaim();
@@ -117,7 +109,6 @@ export function WarrantyClaimEditor({
   const hasCancelledLine = rows.some(
     (row) => row.cancelledOnOrder && draft.lineItemIds.includes(row.id),
   );
-  const statusChanges = availableStatusChanges(claim.status);
   const isBusy = busyAction !== null;
   const isSavingDecision = decisionOutcome !== null && busyAction === decisionOutcome;
   // Locked while a status change or a decision is in flight, so an edit cannot be sent to a claim that is about to lock.
@@ -243,47 +234,22 @@ export function WarrantyClaimEditor({
     }
   };
 
-  const submitBlockedReason = hasCancelledLine
-    ? t("warranty.editor.removeCancelledLine")
-    : canSubmitClaim(draft)
-      ? undefined
-      : t("warranty.editor.submitRequirements");
-
-  // Page and Cmd+K run the same registry actions on this claim; approve, reject and close open the editor's dialogs.
-  const navigate = useNavigate();
-  const claimActions = useMemo(() => createWarrantyClaimActions(t), [t]);
-  const actionRecord: WarrantyClaimsActionRecord = { id: orderId, claims: [claim] };
-  const actionContext: WarrantyClaimActionContext = {
-    navigate,
-    page: {
+  const { buttonProps: claimActionButtonProps, submitBlockedReason } = useWarrantyClaimActions({
+    orderId,
+    claim,
+    activeRole,
+    isBusy,
+    draft,
+    hasCancelledLine,
+    handlers: {
       print: () => void handlePrint(),
-      submit: () => {
-        if (submitBlockedReason) {
-          toast.error(submitBlockedReason);
-          return;
-        }
-        void changeStatus("SUBMITTED_EXTERNALLY");
-      },
+      submit: () => void changeStatus("SUBMITTED_EXTERNALLY"),
       approve: () => setDecisionOutcome("APPROVED"),
       reject: () => setDecisionOutcome("REJECTED"),
       close: () => setCloseConfirmOpen(true),
-      useLinesTotal: () => {
-        if (latestDraftRef.current.lineItemIds.length === 0) {
-          toast.error(t("registryActions.warrantyNoLinesSelected"));
-          return;
-        }
-        updateDraft({ claimedAmount: (selectedCents / 100).toFixed(2) });
-      },
+      useLinesTotal: () => updateDraft({ claimedAmount: (selectedCents / 100).toFixed(2) }),
     },
-  };
-  useRegistryActionParam(claimActions, isBusy ? null : actionRecord, actionContext, role);
-  const claimActionButtonProps = {
-    definitions: claimActions,
-    record: actionRecord,
-    runContext: actionContext,
-    role,
-    showIcon: false,
-  };
+  });
 
   const statusNotice = !contentEditable
     ? claim.status === "CLOSED"
@@ -311,50 +277,12 @@ export function WarrantyClaimEditor({
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <DocumentSaveIndicator status={contentEditable || metadataEditable ? saveStatus : "idle"} />
-          <RegistryActionByIdButton
-            {...claimActionButtonProps}
-            actionId={warrantyClaimActionId(ENTITY_ACTION_IDS.warrantyClaimPrint, claim.id)}
-            variant="outline"
-            disabled={isBusy}
-            label={t("warranty.editor.print")}
+          <WarrantyClaimStatusActions
+            claim={claim}
+            isBusy={isBusy}
+            submitBlockedReason={submitBlockedReason}
+            buttonProps={claimActionButtonProps}
           />
-          {statusChanges.includes("SUBMITTED_EXTERNALLY") && (
-            <RegistryActionByIdButton
-              {...claimActionButtonProps}
-              actionId={warrantyClaimActionId(ENTITY_ACTION_IDS.warrantyClaimSubmit, claim.id)}
-              variant="default"
-              disabled={isBusy || submitBlockedReason !== undefined}
-              title={submitBlockedReason}
-              label={t("warranty.editor.markSubmitted")}
-            />
-          )}
-          {statusChanges.includes("APPROVED") && (
-            <RegistryActionByIdButton
-              {...claimActionButtonProps}
-              actionId={warrantyClaimActionId(ENTITY_ACTION_IDS.warrantyClaimApprove, claim.id)}
-              variant="outline"
-              disabled={isBusy}
-              label={t("warranty.editor.recordApproval")}
-            />
-          )}
-          {statusChanges.includes("REJECTED") && (
-            <RegistryActionByIdButton
-              {...claimActionButtonProps}
-              actionId={warrantyClaimActionId(ENTITY_ACTION_IDS.warrantyClaimReject, claim.id)}
-              variant="outline"
-              disabled={isBusy}
-              label={t("warranty.editor.recordRejection")}
-            />
-          )}
-          {statusChanges.includes("CLOSED") && (
-            <RegistryActionByIdButton
-              {...claimActionButtonProps}
-              actionId={warrantyClaimActionId(ENTITY_ACTION_IDS.warrantyClaimClose, claim.id)}
-              variant="outline"
-              disabled={isBusy}
-              label={t("warranty.editor.closeClaim")}
-            />
-          )}
         </div>
       </div>
 
