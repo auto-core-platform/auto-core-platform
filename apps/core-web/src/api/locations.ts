@@ -1,4 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 
 export type LocationType = 'warehouse' | 'aisle' | 'shelf' | 'bin' | 'customer_storage' | 'staging_tote'
@@ -56,8 +58,7 @@ export function useCreateLocation() {
                 body: JSON.stringify(data),
             })
             if (!response.ok) {
-                const error = await response.json()
-                throw new Error(error.message || 'Failed to create location')
+                await throwHttpError(response, i18n.t('common:apiErrors.locations.createFailed'))
             }
             return response.json()
         },
@@ -75,8 +76,7 @@ export function useDeleteLocation() {
                 method: 'DELETE',
             })
             if (!response.ok) {
-                const error = await response.json()
-                throw new Error(error.message || 'Failed to delete location')
+                await throwHttpError(response, i18n.t('common:apiErrors.locations.deleteFailed'))
             }
             return response.json()
         },

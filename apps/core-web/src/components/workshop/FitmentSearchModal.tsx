@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Loader2, Search } from 'lucide-react'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/error-utils'
 import {
   fetchExternalCatalogSearch,
   useCatalogAssemblyGroups,
@@ -209,7 +210,7 @@ export function FitmentSearchModal({
           toast.error(t('catalog.fitmentModal.toastIdentityStale'))
           return
         }
-        toast.error(apiError.message || t('catalog.fitmentModal.toastSearchFailed'))
+        toast.error(getErrorMessage(error, t('catalog.fitmentModal.toastSearchFailed')))
       } finally {
         if (generation === searchGenerationRef.current) {
           setIsSearching(false)

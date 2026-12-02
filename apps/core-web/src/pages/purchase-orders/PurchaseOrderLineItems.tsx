@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next";
 import { motion } from "framer-motion";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/error-utils";
 import { Trash2 } from "lucide-react";
 import { useDeletePOItem } from "@/api/purchase-orders";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
@@ -160,9 +161,7 @@ export function LineItemsTable({
             toast.success(t("purchaseOrders.detail.toast.itemDeleted"));
           },
           onError: (error) => {
-            toast.error(t("purchaseOrders.detail.toast.deleteItemFailed"), {
-              description: error.message,
-            });
+            toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.deleteItemFailed")));
           },
         },
       );

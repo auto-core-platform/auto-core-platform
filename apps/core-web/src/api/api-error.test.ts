@@ -66,4 +66,60 @@ describe('api-error decoder', () => {
     expect(translateApiError(error)).toContain('check-in already exists')
     await changeUiLanguage('de')
   })
+
+  it('fetchJsonWithAuth preserves status/data and never leaks raw backend message', async () => {
+    const { fetchJsonWithAuth } = await import('./api-error')
+    const { vi } = await import('vitest')
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({ code: 'UNKNOWN_CODE', message: 'Raw SQL constraint detail' }),
+        { status: 409 },
+      ),
+    )
+
+    try {
+      await fetchJsonWithAuth('/api/test', 'Aktion fehlgeschlagen')
+      expect.unreachable('expected fetchJsonWithAuth to throw')
+    } catch (err) {
+      expect((err as Error).message).not.toContain('Raw SQL constraint detail')
+      expect((err as { status?: number }).status).toBe(409)
+      expect((err as { data?: { code?: string } }).data?.code).toBe('UNKNOWN_CODE')
+    } finally {
+      fetchSpy.mockRestore()
+    }
+  })
+
+  it('migrated delete wrappers (locations, brands) never leak raw backend or English fallback text', async () => {
+    const { QueryClient, QueryClientProvider } = await import('@tanstack/react-query')
+    const { renderHook } = await import('@testing-library/react')
+    const { createElement } = await import('react')
+    const { vi } = await import('vitest')
+    const { useDeleteLocation } = await import('./locations')
+    const { useDeleteBrand } = await import('./brands')
+
+    const client = new QueryClient({ defaultOptions: { mutations: { retry: false } } })
+    const wrapper = ({ children }: { children: React.ReactNode }) =>
+      createElement(QueryClientProvider, { client }, children)
+
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      new Response(
+        JSON.stringify({ code: 'STILL_IN_USE', message: 'Cannot delete: still referenced' }),
+        { status: 409 },
+      ),
+    )
+
+    try {
+      const { result: locResult } = renderHook(() => useDeleteLocation(), { wrapper })
+      await expect(locResult.current.mutateAsync('loc-1')).rejects.toThrow(
+        'Lagerort konnte nicht gelöscht werden',
+      )
+
+      const { result: brandResult } = renderHook(() => useDeleteBrand(), { wrapper })
+      await expect(brandResult.current.mutateAsync(1)).rejects.toThrow(
+        'Marke konnte nicht gelöscht werden',
+      )
+    } finally {
+      fetchSpy.mockRestore()
+    }
+  })
 })

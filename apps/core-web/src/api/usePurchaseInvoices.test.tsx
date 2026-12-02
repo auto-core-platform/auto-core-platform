@@ -36,7 +36,7 @@ describe('useDeletePurchaseInvoice', () => {
     vi.clearAllMocks()
   })
 
-  it('surfaces the backend error message when delete is rejected', async () => {
+  it('uses translated fallback instead of raw backend message when delete is rejected', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(
       createJsonResponse({ message: 'Invoice not found or no longer in DRAFT status' }, false),
     )
@@ -46,7 +46,7 @@ describe('useDeletePurchaseInvoice', () => {
     const { result } = renderHook(() => useDeletePurchaseInvoice(), { wrapper })
 
     await expect(result.current.mutateAsync('bill-1')).rejects.toThrow(
-      'Invoice not found or no longer in DRAFT status',
+      'Eingangsrechnung konnte nicht gelöscht werden',
     )
   })
 })

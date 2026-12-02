@@ -8,6 +8,7 @@ import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport, type WorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { getErrorMessage } from '@/lib/error-utils'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { dateDaysAgo, localIsoDate } from './workshop-kpi-format'
@@ -156,7 +157,11 @@ export default function WorkshopKpiReportsPage() {
         onToChange={setTo}
         onGroupByChange={setGroupBy}
       />
-      {report.isError && <p role="alert" className="text-sm text-destructive">{report.error.message}</p>}
+      {report.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {getErrorMessage(report.error, t('common:apiErrors.workshop.kpiLoadFailed'))}
+        </p>
+      )}
       <LaborPerformanceCard report={report.data} isLoading={report.isLoading} missing={missingValue} />
       <PartsTurnoverCard report={report.data} missing={missingValue} />
     </div>

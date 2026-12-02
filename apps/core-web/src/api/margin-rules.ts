@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getErrorMessageFromResponse } from '@/lib/error-utils'
 
 import type {
   CreateMarginRulePayload,
@@ -18,13 +19,7 @@ export const marginRuleKeys = {
 }
 
 async function readErrorMessage(response: Response, fallback: string) {
-  const payload = (await response.json().catch(() => undefined)) as
-    | { message?: string | string[] }
-    | undefined
-  if (Array.isArray(payload?.message)) {
-    return payload.message.join(', ')
-  }
-  return payload?.message ?? fallback
+  return getErrorMessageFromResponse(response, fallback)
 }
 
 export function useMarginRules() {

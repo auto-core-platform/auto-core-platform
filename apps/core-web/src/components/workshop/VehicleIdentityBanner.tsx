@@ -1,6 +1,7 @@
 import { Loader2, RefreshCw } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/error-utils'
 import { useCatalogProviderSettings } from '@/api/useCatalogProviderSettings'
 import { useResolveVehicleIdentity, useVehicle } from '@/api/vehicles'
 import type { Vehicle } from '@/api/types'
@@ -43,9 +44,7 @@ export function VehicleIdentityBanner({
       toast.success(t('vehicleIdentity.resolvedToast'))
       onIdentityResolved?.(resolvedVehicle)
     } catch (error: unknown) {
-      const message =
-        error instanceof Error ? error.message : t('vehicleIdentity.resolveFailed')
-      toast.error(message)
+      toast.error(getErrorMessage(error, t('vehicleIdentity.resolveFailed')))
     }
   }
 

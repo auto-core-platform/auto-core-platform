@@ -5,6 +5,7 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { formatDateTime } from '@/lib/format'
 import { Plus, Printer } from 'lucide-react'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/error-utils'
 import {
   useCancelLoanerBooking,
   useCreateLoanerBooking,
@@ -210,7 +211,7 @@ export default function LoanerVehiclesPage() {
       setVehicleSearch('')
       setNewDisplayName('')
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('loaner.toast.saveFailed'))
+      toast.error(getErrorMessage(error, t('loaner.toast.saveFailed')))
     }
   }
 
@@ -236,7 +237,7 @@ export default function LoanerVehiclesPage() {
       setBookingCustomer(null)
       setBookingWorkshopOrderId('')
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('loaner.toast.bookingFailed'))
+      toast.error(getErrorMessage(error, t('loaner.toast.bookingFailed')))
     }
   }
 
@@ -273,7 +274,7 @@ export default function LoanerVehiclesPage() {
       toast.success(t('loaner.toast.handOverSuccess'))
       setHandOverBooking(null)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('loaner.toast.handOverFailed'))
+      toast.error(getErrorMessage(error, t('loaner.toast.handOverFailed')))
     }
   }
 
@@ -305,7 +306,7 @@ export default function LoanerVehiclesPage() {
       toast.success(t('loaner.toast.returnSuccess'))
       setReturnBooking(null)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('loaner.toast.returnFailed'))
+      toast.error(getErrorMessage(error, t('loaner.toast.returnFailed')))
     }
   }
 
@@ -435,7 +436,7 @@ export default function LoanerVehiclesPage() {
                                 onSuccess: () => toast.success(t('loaner.toast.bookingCancelled')),
                                 onError: (error) =>
                                   toast.error(
-                                    error instanceof Error ? error.message : t('loaner.toast.cancelFailed'),
+                                    getErrorMessage(error, t('loaner.toast.cancelFailed')),
                                   ),
                               })
                             }

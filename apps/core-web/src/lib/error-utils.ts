@@ -91,11 +91,12 @@ function hasWireCodeCopy(code: string): boolean {
 
 export function getErrorMessage(
   error: unknown,
-  fallbackMessage: string,
+  fallbackMessage?: string,
   interpolate?: Record<string, string | undefined>,
 ): string {
+  const effectiveFallback = fallbackMessage || i18n.t('errors:generic.unexpected')
   if (!isObjectLike(error)) {
-    return fallbackMessage
+    return effectiveFallback
   }
 
   const wireCode = resolveWireErrorCode(error)
@@ -107,7 +108,7 @@ export function getErrorMessage(
           'errors:generic.unexpected',
           interpolate,
         )
-      : fallbackMessage
+      : effectiveFallback
 
   return appendServerReference(message, normalized, (error as ApiErrorLike).eventId)
 }
@@ -148,6 +149,7 @@ export function isAbortError(error: unknown): boolean {
  */
 export type HttpError = Error & {
   status: number
+  data?: ReturnType<typeof getApiErrorBody>
   response?: {
     status: number
     data?: ReturnType<typeof getApiErrorBody>
@@ -177,6 +179,7 @@ export function createHttpError(
   const err = new Error(message) as HttpError
   err.status = status
   if (body !== undefined) {
+    err.data = body
     err.response = { status, data: body }
   }
   return err
@@ -199,11 +202,11 @@ export async function getErrorMessageFromResponse(
   return getErrorMessage(synthetic, fallbackMessage)
 }
 
-/** Reads structured API errors and throws with `.status` attached (no backend message text). */
-export async function throwHttpError(
+/** Reads structured API errors and returns an HttpError with `.status` and `.data`/`.response` attached (no backend message text). */
+export async function parseHttpError(
   response: Response,
-  fallback: string,
-): Promise<never> {
+  fallback?: string,
+): Promise<HttpError> {
   const data = (await response.json().catch(() => undefined)) as
     | ReturnType<typeof getApiErrorBody>
     | undefined
@@ -214,5 +217,13 @@ export async function throwHttpError(
     },
   }
   const message = getErrorMessage(synthetic, fallback)
-  throw createHttpError(message, response.status, data)
+  return createHttpError(message, response.status, data)
+}
+
+/** Reads structured API errors and throws with `.status` attached (no backend message text). */
+export async function throwHttpError(
+  response: Response,
+  fallback?: string,
+): Promise<never> {
+  throw await parseHttpError(response, fallback)
 }

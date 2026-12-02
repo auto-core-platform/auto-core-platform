@@ -8,7 +8,7 @@ export type CommandError = {
 
 type ApiFailure = Error & {
   status?: number
-  data?: { code?: string; message?: string | string[] }
+  data?: { code?: string }
 }
 
 const ERROR_CODES = new Set([
@@ -27,18 +27,12 @@ function knownCode(value: unknown): string | undefined {
   return typeof value === 'string' && ERROR_CODES.has(value) ? value : undefined
 }
 
-function detailOf(value: string | string[] | undefined): string | undefined {
-  if (Array.isArray(value)) return value.join(' ')
-  return value
-}
-
 export function toCommandError(error: unknown): CommandError {
   const failure = error as ApiFailure | undefined
   const data = failure?.data ?? {}
   return {
     code: knownCode(data.code),
     status: failure?.status,
-    detail: detailOf(data.message),
   }
 }
 

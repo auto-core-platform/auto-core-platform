@@ -395,7 +395,7 @@ describe('generateAndDownloadPdfBlob', () => {
     expect(blob).toBe(pdfBlob)
   })
 
-  it('fails if POST returns non-ok response', async () => {
+  it('fails with translated status message if POST returns non-ok response', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValueOnce({
       ok: false,
       status: 400,
@@ -407,12 +407,12 @@ describe('generateAndDownloadPdfBlob', () => {
         postUrl: '/api/sales/invoices/inv-1/pdf',
         getUrl: '/api/sales/invoices/inv-1/pdf',
       }),
-    ).rejects.toThrow('Invoice locking failed')
+    ).rejects.toThrow('Die Anfrage konnte nicht verarbeitet werden.')
 
     expect(fetchWithAuth).toHaveBeenCalledTimes(1)
   })
 
-  it('uses errorFallbackMessage if POST returns non-ok response without message', async () => {
+  it('uses HTTP_500 copy when POST returns 500 without a domain code', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValueOnce({
       ok: false,
       status: 500,
@@ -425,7 +425,7 @@ describe('generateAndDownloadPdfBlob', () => {
         getUrl: '/api/sales/invoices/inv-1/pdf',
         errorFallbackMessage: 'Custom generation fallback',
       }),
-    ).rejects.toThrow('Custom generation fallback')
+    ).rejects.toThrow('Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.')
   })
 
   it('fails if checkGenerationFailed reports an error during polling', async () => {

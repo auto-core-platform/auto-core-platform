@@ -32,6 +32,55 @@ const intlRestrictionRules = {
   'no-restricted-syntax': ['error', ...intlRestrictedSyntax],
 }
 
+// AUT-853: forbid reading raw error/payload .message or English fallback literals in app source.
+const apiErrorGuardRestrictedSyntax = [
+  {
+    selector:
+      "MemberExpression[property.name='message'][object.name=/^(error|err|e|apiError|calculationError|payload|body|data)$/i]",
+    message:
+      'Use getErrorMessage(error, fallback) from @/lib/error-utils instead of reading raw error .message (AUT-853).',
+  },
+  {
+    selector:
+      "MemberExpression[property.name='message'][object.type='MemberExpression'][object.property.name=/^(error|data|payload|body)$/]",
+    message:
+      'Use getErrorMessage(error, fallback) from @/lib/error-utils instead of reading raw error .message (AUT-853).',
+  },
+  {
+    selector:
+      "MemberExpression[property.name='message'][object.type='TSAsExpression'][object.expression.name=/^(error|err|e|apiError|payload|body|data)$/i]",
+    message:
+      'Use getErrorMessage(error, fallback) from @/lib/error-utils instead of reading raw error .message (AUT-853).',
+  },
+  {
+    selector:
+      "LogicalExpression[operator=/^(\\|\\||\\?\\?)$/][right.type='Literal'][right.value=/^(Failed|Request failed|Unable to|Could not|Unknown error|An error|Something went wrong)/i]",
+    message:
+      'Use a translated fallback key instead of an English error literal (AUT-853).',
+  },
+]
+
+const apiErrorGuardAllowlist = [
+  // Inspects Vite chunk-load error strings to trigger reload recovery; never rendered.
+  'src/lib/chunk-load-recovery.ts',
+  // Crash boundary diagnostic display/logging only, not API error text.
+  'src/components/GlobalErrorBoundary.tsx',
+  // Inspects legacy grant error message string; never rendered.
+  'src/auth/landing-demo-auth-session-error.ts',
+  // React-hook-form FieldError messages (already localized via Zod/i18n).
+  'src/components/ui/form.tsx',
+  'src/features/tyre-report/TyreMeasurementForm.tsx',
+  'src/features/tyre-report/TyreWheelFields.tsx',
+  // getBadRequestFields extracts validation field names from body.message[] only, never rendered.
+  'src/api/api-error.ts',
+  // Checks internal 'stale_scope_context_response' sentinel on error.message; never rendered.
+  'src/api/cursor-list.ts',
+  // Maps known UPPER_SNAKE_CASE error-code constants on Error.message to German copy; never renders raw message.
+  'src/api/inspection-catalogue-errors.ts',
+  'src/api/inspection-import-errors.ts',
+  'src/api/measurement-errors.ts',
+]
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -79,12 +128,36 @@ export default defineConfig([
       'no-restricted-syntax': 'off',
     },
   },
-  // AUT-659: token ratchet. A later no-restricted-syntax replaces the earlier one, so the Intl selectors are repeated.
+  // AUT-659: token ratchet. A later no-restricted-syntax replaces the earlier one, so the Intl and API error selectors are repeated.
   {
     files: tokenRatchetFiles,
     ignores: ['**/*.{test,spec}.{ts,tsx}', 'src/components/ui/**', 'src/lib/format/**', 'src/pages/public/**'],
     rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...intlRestrictedSyntax,
+        ...tokenRatchetRestrictedSyntax,
+        ...apiErrorGuardRestrictedSyntax,
+      ],
+    },
+  },
+  {
+    files: ['src/components/ui/**/*.{ts,tsx}', 'src/pages/public/**/*.{ts,tsx}'],
+    ignores: ['**/*.{test,spec}.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', ...intlRestrictedSyntax, ...apiErrorGuardRestrictedSyntax],
+    },
+  },
+  {
+    files: apiErrorGuardAllowlist.filter((f) => f !== 'src/components/ui/form.tsx'),
+    rules: {
       'no-restricted-syntax': ['error', ...intlRestrictedSyntax, ...tokenRatchetRestrictedSyntax],
+    },
+  },
+  {
+    files: ['src/components/ui/form.tsx'],
+    rules: {
+      'no-restricted-syntax': ['error', ...intlRestrictedSyntax],
     },
   },
   // AUT-578 / AUT-584: error on hard-coded UI strings everywhere (strict domain overrides below).

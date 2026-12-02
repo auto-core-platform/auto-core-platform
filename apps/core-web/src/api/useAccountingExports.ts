@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
-import { createHttpError } from '@/lib/error-utils'
+import { createHttpError, throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 
@@ -43,17 +43,8 @@ export interface AccountingExportsListResponse {
   }
 }
 
-type ApiErrorPayload = {
-  message?: string | string[]
-  code?: string
-}
-
 async function parseApiError(response: Response, fallback: string): Promise<never> {
-  const payload = (await response.json().catch(() => ({}))) as ApiErrorPayload
-  const message = Array.isArray(payload.message)
-    ? payload.message.join(', ')
-    : payload.message || fallback
-  throw createHttpError(message, response.status, payload)
+  return throwHttpError(response, fallback)
 }
 
 export function usePreviewAccountingExport() {

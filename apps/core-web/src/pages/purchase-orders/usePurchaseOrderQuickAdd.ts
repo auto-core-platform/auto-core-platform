@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/error-utils";
 import { useAddPOItems, useUpdatePOItem } from "@/api/purchase-orders";
 import { useInventory } from "@/api/inventory";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
@@ -129,9 +130,7 @@ export function usePurchaseOrderQuickAdd({
           clearQuickEntry();
         },
         onError: (error) => {
-          toast.error(t("purchaseOrders.detail.toast.updateItemFailed"), {
-            description: error.message,
-          });
+          toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.updateItemFailed")));
         },
       },
     );
@@ -155,7 +154,7 @@ export function usePurchaseOrderQuickAdd({
           clearQuickEntry();
         },
         onError: (error) => {
-          toast.error(t("purchaseOrders.detail.toast.addItemFailed"), { description: error.message });
+          toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.addItemFailed")));
         },
       },
     );

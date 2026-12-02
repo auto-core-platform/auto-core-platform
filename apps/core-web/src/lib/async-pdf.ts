@@ -1,4 +1,7 @@
+import { getApiErrorBody } from '@/api/api-error'
 import { fetchWithAuth } from '@/api/client'
+import { getErrorMessage, getErrorMessageFromResponse } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 
 export const DEFAULT_PDF_POLL_INTERVAL_MS = 500
 export const DEFAULT_PDF_POLL_MAX_INTERVAL_MS = 5_000
@@ -16,12 +19,7 @@ export async function readPdfDownloadError(
   response: Response,
   fallback: string,
 ): Promise<string> {
-  const payload = await response.json().catch(() => ({}))
-  const message =
-    typeof payload.message === 'string' && payload.message.trim()
-      ? payload.message
-      : fallback
-  return message
+  return getErrorMessageFromResponse(response, fallback)
 }
 
 export interface PollPdfOptions {
@@ -99,12 +97,22 @@ async function tryFetchPdfAttempt(
     return response.blob()
   }
 
-  const message = await readPdfDownloadError(response, 'Failed to download PDF')
-  if (!isPdfNotReadyHttpStatus(response.status, message)) {
-    throw new Error(message)
+  const data = (await response.json().catch(() => undefined)) as
+    | ReturnType<typeof getApiErrorBody>
+    | undefined
+  if (
+    response.status === 404 &&
+    isPdfNotReadyHttpStatus(response.status, JSON.stringify(data ?? ''))
+  ) {
+    return null
   }
 
-  return null
+  throw new Error(
+    getErrorMessage(
+      { response: { status: response.status, data } },
+      i18n.t('common:pdf.downloadFailed'),
+    ),
+  )
 }
 
 export async function pollUntilPdfBlob(
@@ -156,7 +164,7 @@ export async function generateAndDownloadPdfBlob(
   if (!response.ok) {
     const message = await readPdfDownloadError(
       response,
-      options.errorFallbackMessage ?? 'Failed to generate PDF',
+      options.errorFallbackMessage ?? i18n.t('common:pdf.generationFailed'),
     )
     throw new Error(message)
   }
@@ -177,7 +185,7 @@ export async function generateAndDownloadPdfBlob(
     if (!getResponse.ok) {
       const message = await readPdfDownloadError(
         getResponse,
-        options.errorFallbackMessage ?? 'Failed to download PDF',
+        options.errorFallbackMessage ?? i18n.t('common:pdf.downloadFailed'),
       )
       throw new Error(message)
     }
@@ -214,7 +222,7 @@ export async function downloadPdfFromGetUrl(
 
   const response = await fetchPdf()
   if (!response.ok) {
-    throw new Error(await readPdfDownloadError(response, 'Failed to download PDF'))
+    throw new Error(await readPdfDownloadError(response, i18n.t('common:pdf.downloadFailed')))
   }
   return response.blob()
 }

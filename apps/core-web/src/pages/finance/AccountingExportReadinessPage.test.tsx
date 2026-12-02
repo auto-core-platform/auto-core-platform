@@ -228,8 +228,11 @@ describe('AccountingExportReadinessPage', () => {
     renderPage()
 
     expect(
-      screen.getByText('Export scope is incomplete for the current user.'),
+      screen.getByText('Export-Bereitschaft konnte nicht geladen werden'),
     ).toBeInTheDocument()
+    expect(
+      screen.queryByText('Export scope is incomplete for the current user.'),
+    ).not.toBeInTheDocument()
     // A refused request has no data, so no cards, reasons, or document rows show.
     expect(
       screen.queryByRole('region', { name: deFinance.accountingExportReadiness.summaryRegion }),

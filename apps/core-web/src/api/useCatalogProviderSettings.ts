@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getErrorMessageFromResponse } from '@/lib/error-utils'
 import type {
   CatalogProviderSettings,
   UpdateCatalogProviderSettingsPayload,
@@ -11,14 +12,7 @@ export const catalogProviderSettingsKeys = {
 }
 
 async function readErrorMessage(response: Response, fallback: string) {
-  const payload = (await response.json().catch(() => undefined)) as
-    | { message?: string | string[] }
-    | undefined
-  const message = payload?.message
-  if (Array.isArray(message)) {
-    return message.join(', ')
-  }
-  return message || fallback
+  return getErrorMessageFromResponse(response, fallback)
 }
 
 export function useCatalogProviderSettings(options?: { enabled?: boolean }) {

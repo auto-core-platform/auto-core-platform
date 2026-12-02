@@ -2,6 +2,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { fetchWithAuth } from '@/api/client'
 import type { components } from '@/api/generated/openapi'
 import { workshopCommunicationKeys } from '@/api/workshop-communications'
+import { throwHttpError } from '@/lib/error-utils'
 
 export type WorkshopEstimate = components['schemas']['WorkshopEstimateResponseDto']
 export type WorkshopEstimateVersionSummary = components['schemas']['WorkshopEstimateVersionSummaryDto']
@@ -35,11 +36,7 @@ export const workshopEstimateKeys = {
 
 async function readJson<T>(response: Response, fallbackMessage: string): Promise<T> {
   if (!response.ok) {
-    const payload = (await response.json().catch(() => ({}))) as { message?: unknown }
-    const message =
-      typeof payload.message === 'string' && payload.message.trim() ? payload.message : fallbackMessage
-    // `status` and `data` let callers read the structured error code (see getErrorCode).
-    throw Object.assign(new Error(message), { status: response.status, data: payload })
+    await throwHttpError(response, fallbackMessage)
   }
   return (await response.json()) as T
 }

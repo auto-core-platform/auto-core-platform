@@ -6,6 +6,7 @@ import { useVendor, useVendorArticles } from '@/api/vendors'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { getErrorMessage } from '@/lib/error-utils'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -42,7 +43,7 @@ export default function VendorDetail() {
     return <DetailSkeleton label={t('vendors.detail.loading', { ns: 'finance' })} />
   }
   if (error) {
-    return <VendorMessage>{t('vendors.detail.loadFailed', { ns: 'finance', message: (error as Error).message })}</VendorMessage>
+    return <VendorMessage>{t('vendors.detail.loadFailed', { ns: 'finance', message: getErrorMessage(error) })}</VendorMessage>
   }
   if (!vendor) {
     return <VendorMessage>{t('vendors.detail.notFound', { ns: 'finance' })}</VendorMessage>

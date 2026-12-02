@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import { vehicleListingKeys } from './vehicle-listing'
@@ -16,11 +17,7 @@ export const vehicleEquipmentKeys = {
 }
 
 async function parseError(response: Response, fallback: string) {
-  const payload = (await response.json().catch(() => ({}))) as { message?: string }
-  throw Object.assign(new Error(payload.message || fallback), {
-    status: response.status,
-    data: payload,
-  })
+  await throwHttpError(response, fallback)
 }
 
 export function useVehicleEquipmentOptions() {

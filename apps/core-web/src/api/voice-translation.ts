@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { getErrorMessageFromResponse } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 
 export type VoiceTranslationSettings = {
@@ -23,10 +24,7 @@ export const voiceTranslationKeys = {
 }
 
 async function readErrorMessage(response: Response, fallback: string) {
-  const payload = await response.json().catch(() => undefined) as
-    | { message?: string }
-    | undefined
-  return payload?.message || fallback
+  return getErrorMessageFromResponse(response, fallback)
 }
 
 export function useVoiceTranslationSettings() {

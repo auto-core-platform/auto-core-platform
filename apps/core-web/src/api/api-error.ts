@@ -199,13 +199,11 @@ export async function fetchJsonWithAuth<T>(
     : fetchWithAuth(input, init));
   if (!response.ok) {
     const data = (await response.json().catch(() => undefined)) as ApiErrorBody | undefined
-    const rawMessage = data?.message
+    const translated = translateApiError({ status: response.status, data })
     const message =
-      typeof rawMessage === 'string' && rawMessage
-        ? rawMessage
-        : Array.isArray(rawMessage) && rawMessage.length > 0
-          ? rawMessage.join(', ')
-          : fallbackMessage
+      translated && translated !== i18n.t('errors:generic.unexpected')
+        ? translated
+        : fallbackMessage
     throw Object.assign(new Error(message), { status: response.status, data })
   }
   if (response.status === 204 || response.status === 205) {

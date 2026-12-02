@@ -1,4 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
+import { parseHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 import type { components, operations } from './generated/openapi'
 
@@ -22,14 +24,9 @@ async function calculateNova(
     body: JSON.stringify(input),
   })
   if (!response.ok) {
-    const payload = (await response.json().catch(() => ({}))) as {
-      code?: NovaCalculationErrorCode
-      message?: string | string[]
-    }
-    const message = Array.isArray(payload.message)
-      ? payload.message.join(', ')
-      : payload.message || 'NoVA-Berechnung fehlgeschlagen'
-    throw Object.assign(new Error(message), { code: payload.code }) as NovaCalculationError
+    const err = await parseHttpError(response, i18n.t('common:apiErrors.nova.calculateFailed'))
+    const code = (err.data as { code?: NovaCalculationErrorCode } | undefined)?.code
+    throw Object.assign(err, { code }) as NovaCalculationError
   }
   return (await response.json()) as NovaCalculateResponse
 }

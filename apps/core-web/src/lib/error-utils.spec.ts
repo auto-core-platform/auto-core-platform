@@ -155,6 +155,25 @@ describe('getErrorMessage', () => {
     expect(message).toBe('Import fehlgeschlagen')
   })
 
+  it('falls back to errors:generic.unexpected when wire code is unknown and no fallback is given', () => {
+    const message = getErrorMessage({
+      response: {
+        status: 409,
+        data: { code: 'NOT_IN_THE_CATALOG', message: 'Raw backend secret' },
+      },
+    })
+
+    expect(message).toBe('Ein unerwarteter Fehler ist aufgetreten.')
+    expect(message).not.toContain('Raw backend secret')
+  })
+
+  it('falls back to errors:generic.unexpected for plain Error without code, status, or fallback', () => {
+    const message = getErrorMessage(new Error('Raw internal message'))
+
+    expect(message).toBe('Ein unerwarteter Fehler ist aufgetreten.')
+    expect(message).not.toContain('Raw internal message')
+  })
+
   it('re-resolves wire codes from errors thrown by throwHttpError', async () => {
     const { throwHttpError } = await import('./error-utils')
     const response = new Response(

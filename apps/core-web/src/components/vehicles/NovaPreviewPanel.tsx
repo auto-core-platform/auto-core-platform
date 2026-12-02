@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNovaCalculate } from '@/api/nova'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
 import { formatNovaPreviewWarning } from './nova-preview-warnings'
 
@@ -241,7 +242,7 @@ export function NovaPreviewPanel({
       ) : null}
       {calculationError && calculationError.code !== 'MISSING_CO2' ? (
         <p className="text-sm text-destructive" role="alert">
-          {calculationError.message}
+          {getErrorMessage(calculationError, t('apiErrors.nova.calculateFailed', { ns: 'common' }))}
         </p>
       ) : null}
 

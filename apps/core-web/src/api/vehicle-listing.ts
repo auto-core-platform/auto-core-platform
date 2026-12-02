@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import { vehicleStockKeys } from './vehicle-stock'
@@ -19,20 +20,8 @@ export const vehicleListingKeys = {
     [...vehicleListingKeys.all, vehicleId, 'validation'] as const,
 }
 
-type ApiErrorBody = {
-  message?: string
-  code?: string
-  field_issues?: VehicleListingExportFieldIssue[]
-}
-
 async function parseError(response: Response, fallback: string) {
-  const payload = (await response.json().catch(() => ({}))) as ApiErrorBody
-  const message =
-    typeof payload.message === 'string' ? payload.message : fallback
-  throw Object.assign(new Error(message), {
-    status: response.status,
-    data: payload,
-  })
+  await throwHttpError(response, fallback)
 }
 
 export async function fetchVehicleListing(
