@@ -229,11 +229,11 @@ describe('VehicleDetail', () => {
       expect(container.querySelector('.animate-pulse')).not.toBeNull()
     })
 
-    it('shows the error message of the failed request', () => {
+    it('uses the translated fallback instead of raw Error.message on failed request', () => {
       mockVehicleQuery({ isError: true, error: new Error('Netzwerk down') })
       renderPage()
       expect(
-        screen.getByText(d.loadFailed.replace('{{message}}', 'Netzwerk down')),
+        screen.getByText(d.loadFailed.replace('{{message}}', deVehicles.shared.unknownError)),
       ).toBeInTheDocument()
     })
 

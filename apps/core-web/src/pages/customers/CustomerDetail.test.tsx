@@ -250,7 +250,9 @@ describe('CustomerDetail', () => {
     )
 
     expect(
-      screen.getByText(deCustomers.detail.loadFailed.replace('{{message}}', 'Network timeout')),
+      screen.getByText(
+        deCustomers.detail.loadFailed.replace('{{message}}', 'Ein unerwarteter Fehler ist aufgetreten.'),
+      ),
     ).toBeInTheDocument()
   })
 
