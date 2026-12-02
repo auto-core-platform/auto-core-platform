@@ -312,6 +312,20 @@ async function mockSettingsSectionApis(page: Page) {
   await mock('/api/me/sites', []);
   await mock('/api/legal-entities', []);
   await mock('/api/inventory/locations/tree', []);
+  await mock('/api/settings/catalog-providers', {
+    id: 'catalog-settings-1',
+    defaultIdentityAdapterId: null,
+    defaultPartsAftermarketAdapterId: null,
+    defaultLaborAftermarketAdapterId: null,
+    defaultLaborCategoryId: null,
+    defaultLaborCategory: null,
+    awMinutes: 6,
+    hasIdentityCredential: false,
+    hasPartsAftermarketCredential: false,
+    hasLaborAftermarketCredential: false,
+    oemConcerns: [],
+    updatedAt: '2026-12-01T00:00:00.000Z',
+  });
   await mock('/api/margin-rules', []);
   await mock('/api/labor/categories', listBody);
   await mock('/api/labor/operations', listBody);
@@ -393,7 +407,10 @@ test.describe('AUT-1165: settings sections show their title once', () => {
       test(`every settings section at ${width}px in ${language.toUpperCase()} keeps exactly one heading with the page name`, async ({ page }, testInfo) => {
         test.setTimeout(180_000);
         await page.setViewportSize({ width, height: 900 });
-        await page.addInitScript((value) => window.localStorage.setItem(UI_LANGUAGE_STORAGE_KEY, value), language);
+        await page.addInitScript(({ key, value }) => window.localStorage.setItem(key, value), {
+          key: UI_LANGUAGE_STORAGE_KEY,
+          value: language,
+        });
 
         for (const testCase of singleTitleCases(language)) {
           await expectSingleSectionTitle(page, testCase);
@@ -414,17 +431,18 @@ test.describe('AUT-1165: settings sections show their title once', () => {
  * survive the de-duplication, and the custom-field GDPR notice stays readable.
  */
 test.describe('AUT-1165: settings section headings that carry content stay', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.addInitScript(() => window.localStorage.setItem('e2e-custom-fields-enabled', 'true'));
-    await mockSettingsSectionApis(page);
-  });
+  for (const language of ['de', 'en'] as const) {
+    test(`multi-section settings pages keep their own headings in ${language.toUpperCase()}`, async ({ page }) => {
+      await page.addInitScript(() => window.localStorage.setItem('e2e-custom-fields-enabled', 'true'));
+      await page.addInitScript(({ key, value }) => window.localStorage.setItem(key, value), {
+        key: UI_LANGUAGE_STORAGE_KEY,
+        value: language,
+      });
+      await mockSettingsSectionApis(page);
+      await page.setViewportSize({ width: 1280, height: 900 });
 
-  test('multi-section settings pages keep their own headings in DE and EN', async ({ page }) => {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    const corePage = new AutoCorePage(page, '');
-
-    for (const language of ['de', 'en'] as const) {
       const copy = language === 'de' ? DE_SETTINGS : enSettings;
+      const corePage = new AutoCorePage(page, '');
 
       await corePage.navigate('/settings/hours');
       await expect(page.getByRole('heading', { level: 2, name: copy.workshopHours.title, exact: true })).toBeVisible();
@@ -444,6 +462,6 @@ test.describe('AUT-1165: settings section headings that carry content stay', () 
 
       await corePage.navigate('/settings/custom-fields');
       await expect(page.getByText(copy.customFields.legalNotice)).toBeVisible();
-    }
-  });
+    });
+  }
 });
