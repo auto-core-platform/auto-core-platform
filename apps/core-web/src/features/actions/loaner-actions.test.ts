@@ -72,6 +72,19 @@ describe('loaner registry actions', () => {
     expect(cancelLoanerBooking).toHaveBeenCalledWith('booking-RESERVED')
   })
 
+  it('falls back to the loaner page with ?vehicle and ?action without double-confirming when cancelLoanerBooking is absent', () => {
+    const navigate = vi.fn()
+    const paletteContext: LoanerActionContext = { navigate }
+    const cancel = find(ENTITY_ACTION_IDS.loanerBookingCancel, 'RESERVED', paletteContext)
+    expect(cancel?.confirm).toBeUndefined()
+
+    executeEntityAction(cancel!, recordOf('RESERVED'), paletteContext)
+    expect(requestEntityActionConfirm).not.toHaveBeenCalled()
+    expect(navigate).toHaveBeenCalledWith(
+      '/workshop/loaner-vehicles?vehicle=loaner-1&action=loanerBooking.cancel.bookingRESERVED',
+    )
+  })
+
   it('opens the hand-over dialog on the page and the loaner page with ?vehicle and ?action from Cmd+K', () => {
     const navigate = vi.fn()
     const handOver = vi.fn()

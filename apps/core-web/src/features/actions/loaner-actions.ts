@@ -104,16 +104,21 @@ type BookingSpec = {
   kind: 'run' | 'navigate' | 'dialog'
   isAvailable: (booking: LoanerBookingActionBooking) => boolean
   runChild: (booking: LoanerBookingActionBooking, context: LoanerActionContext, childId: string) => void
-  confirm?: (booking: LoanerBookingActionBooking) => {
-    title: string
-    description: string
-    confirmLabel: string
-    cancelLabel: string
-  }
+  confirm?: (
+    booking: LoanerBookingActionBooking,
+    context: LoanerActionContext,
+  ) =>
+    | {
+        title: string
+        description: string
+        confirmLabel: string
+        cancelLabel: string
+      }
+    | undefined
 }
 
 function bookingAction(t: TFunction<'workshop'>, spec: BookingSpec): LoanerBookingActionDefinition {
-  const children = (record: LoanerBookingsActionRecord): BookingChild[] =>
+  const children = (record: LoanerBookingsActionRecord, context: LoanerActionContext): BookingChild[] =>
     record.bookings.filter(spec.isAvailable).map((booking) => {
       const id = loanerBookingActionId(spec.id, booking.id)
       const child = {
@@ -123,11 +128,11 @@ function bookingAction(t: TFunction<'workshop'>, spec: BookingSpec): LoanerBooki
           from: formatDateTime(booking.plannedFrom),
           to: formatDateTime(booking.plannedTo),
         }),
-        run: (_row: LoanerBookingsActionRecord, context: LoanerActionContext) =>
-          spec.runChild(booking, context, id),
+        run: (_row: LoanerBookingsActionRecord, runContext: LoanerActionContext) =>
+          spec.runChild(booking, runContext, id),
       }
-      const confirm = spec.confirm
-      return confirm ? { ...child, destructive: true as const, confirm: () => confirm(booking) } : child
+      const confirm = spec.confirm?.(booking, context)
+      return confirm ? { ...child, destructive: true as const, confirm: () => confirm } : child
     })
 
   return {
@@ -185,14 +190,18 @@ export function createLoanerBookingActions(t: TFunction<'workshop'>): LoanerBook
       label: t('registryActions.loanerCancel'),
       icon: Ban,
       isAvailable: (booking) => booking.status === 'RESERVED',
-      confirm: (booking) => ({
-        title: t('registryActions.loanerCancelConfirmTitle'),
-        description: t('registryActions.loanerCancelConfirmDescription', { customer: booking.customerLabel }),
-        confirmLabel: t('registryActions.loanerCancelConfirm'),
-        cancelLabel: t('registryActions.loanerCancelKeep'),
-      }),
-      runChild: (booking, context) => {
-        void context.cancelLoanerBooking?.(booking.id)
+      confirm: (booking, context) =>
+        context.cancelLoanerBooking
+          ? {
+              title: t('registryActions.loanerCancelConfirmTitle'),
+              description: t('registryActions.loanerCancelConfirmDescription', { customer: booking.customerLabel }),
+              confirmLabel: t('registryActions.loanerCancelConfirm'),
+              cancelLabel: t('registryActions.loanerCancelKeep'),
+            }
+          : undefined,
+      runChild: (booking, context, childId) => {
+        if (context.cancelLoanerBooking) void context.cancelLoanerBooking(booking.id)
+        else openOnLoanerPage(booking, context, childId)
       },
     }),
   ]

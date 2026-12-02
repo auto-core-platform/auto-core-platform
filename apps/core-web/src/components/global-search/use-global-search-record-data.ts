@@ -9,7 +9,7 @@ import {
   useWorkshopOrderEstimate,
 } from '@/api/workshop-estimates'
 import { useWarrantyClaims } from '@/api/warranty-claims'
-import { useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
+import { useLoanerBooking, useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
 
 /** The id of the record when the palette is open on a record of that entity, else an empty id (no fetch). */
@@ -39,6 +39,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
   const workshopOrderQuery = useWorkshopOrder(workshopOrderId)
   const workshopOrderEstimateQuery = useWorkshopOrderEstimate(workshopOrderId)
   const { isLoadingLoaners, ...actionLists } = usePaletteActionLists(recordRef, enabled)
+  const loanerBookingQuery = useLoanerBooking(idOfEntity(recordRef, 'loaner_booking', enabled))
   const customerQuery = useCustomer(idOfEntity(recordRef, 'customer', enabled))
   const vehicleQuery = useVehicle(idOfEntity(recordRef, 'vehicle', enabled))
   const estimateQuery = useWorkshopEstimateVersion(idOfEntity(recordRef, 'estimate', enabled) || null)
@@ -53,6 +54,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     estimate: estimateQuery.isLoading,
     tyre_set: tyreSetQuery.isLoading,
     loaner_vehicle: isLoadingLoaners,
+    loaner_booking: loanerBookingQuery.isLoading,
     credit_note: creditNoteQuery.isLoading,
     sales_order: salesOrderQuery.isLoading,
   }
@@ -61,6 +63,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     order: workshopOrderQuery.data,
     workOrderEstimate: workshopOrderEstimateQuery.data,
     ...actionLists,
+    loanerBooking: loanerBookingQuery.data,
     customer: customerQuery.data,
     vehicle: vehicleQuery.data,
     estimate: estimateQuery.data,

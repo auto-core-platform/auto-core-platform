@@ -3,6 +3,7 @@ import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
 import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
 import {
   createLoanerBookingActions,
+  createLoanerBookingPrintAction,
   createLoanerFleetActions,
   toLoanerBookingActionBooking,
 } from '@/features/actions/loaner-actions'
@@ -62,6 +63,7 @@ type PaletteRecords = {
   warrantyClaims?: WarrantyClaim[]
   loanerFleet?: LoanerVehicle[]
   loanerBookings?: LoanerBooking[]
+  loanerBooking?: LoanerBooking
   customer?: Customer
   vehicle?: Vehicle
   estimate?: WorkshopEstimateVersionDetail
@@ -215,6 +217,19 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
   return [...fleetItems, ...bookingItems]
 }
 
+/** The loaner booking protocol page: prints the protocol with the same role gate as the page button. */
+function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const booking = input.records.loanerBooking
+  if (!booking) return []
+  return mapRegistryActionsToPalette(
+    [createLoanerBookingPrintAction(input.translations.workshop)],
+    input.role,
+    booking,
+    {},
+    () => booking.loanerVehicle?.displayName ?? getLoanerBookingCustomerLabel(booking),
+  )
+}
+
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
@@ -297,6 +312,7 @@ const PALETTE_ITEMS: Record<
   estimate: estimateItems,
   tyre_set: tyreSetItems,
   loaner_vehicle: loanerVehicleItems,
+  loaner_booking: loanerBookingItems,
   credit_note: creditNoteItems,
   sales_order: salesOrderItems,
 }
