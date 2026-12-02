@@ -1211,3 +1211,67 @@ test.describe('AUT-1035: Workshop board touch drag-and-drop', () => {
     })
   })
 })
+
+test.describe('AUT-1114: WorkshopBoard chunk fallback', () => {
+  test('Scenario 7: first navigation to /workshop/board with delayed chunk keeps shell visible and shows board skeleton instead of PageLoader', async ({ page }, testInfo) => {
+    let releaseBoardChunk!: () => void
+    const boardChunkGate = new Promise<void>((resolve) => {
+      releaseBoardChunk = resolve
+    })
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ mechanics: [], bays: [] }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: [] }),
+      }),
+    )
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/dashboard')
+
+    await page.route(/\/assets\/WorkshopBoard-.*\.js$/, async (route) => {
+      await boardChunkGate
+      await route.continue()
+    })
+
+    const navLink = page.getByRole('link', { name: 'Werkstattboard', exact: true })
+    await navLink.scrollIntoViewIfNeeded()
+    await expect(navLink).toBeVisible()
+    await navLink.click()
+
+    await expect(page).toHaveURL(/\/workshop\/board/)
+    const skeleton = page.locator('#main-content [role="status"][aria-busy="true"]').first()
+    await expect(skeleton).toBeVisible()
+    await expect(skeleton.locator('.animate-pulse').first()).toBeVisible()
+    await expect(page.getByText('Auto Core wird geladen…')).not.toBeVisible()
+
+    await testInfo.attach('aut-1114-board-chunk-skeleton-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(skeleton).toBeVisible()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1114-board-chunk-skeleton-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    releaseBoardChunk()
+    await expect(page.getByRole('heading', { level: 1, name: DE_WORKSHOP.board.title })).toBeVisible({
+      timeout: 15_000,
+    })
+  })
+})

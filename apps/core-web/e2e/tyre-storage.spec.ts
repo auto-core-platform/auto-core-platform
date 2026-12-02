@@ -813,3 +813,48 @@ test.describe('Reifenlager', () => {
     })
   })
 })
+
+test.describe('AUT-1114: TyreSetDetailPage shows DetailSkeleton while API is pending', () => {
+  test('Scenario 6: delayed tyre-set API shows DetailSkeleton immediately instead of plain loading text (1280px + 375px)', async ({ page }, testInfo) => {
+    let releaseTyreSet!: () => void
+    const tyreSetGate = new Promise<void>((resolve) => {
+      releaseTyreSet = resolve
+    })
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
+      await tyreSetGate
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(mockTyreSet),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/workshop/tyre-storage/tyre-set-1')
+
+    const skeleton = page.locator('#main-content [role="status"][aria-busy="true"]')
+    await expect(skeleton).toBeVisible()
+    await expect(skeleton.locator('.animate-pulse').first()).toBeVisible()
+    await expect(page.locator('#main-content p:has-text("Reifensatz wird geladen…")')).toHaveCount(0)
+
+    await testInfo.attach('aut-1114-tyre-detail-skeleton-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(skeleton).toBeVisible()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1114-tyre-detail-skeleton-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    releaseTyreSet()
+    await expect(page.getByRole('heading', { name: 'Winter 18"' })).toBeVisible({ timeout: 15_000 })
+  })
+})

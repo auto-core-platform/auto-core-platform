@@ -20,7 +20,7 @@ import { canRecordTyreMeasurement } from '@/features/actions/action-role-predica
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetPrintTag } from '@/features/tyre-storage/TyreSetPrintTag'
-import { PageLoader } from '@/components/ui/PageLoader'
+import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 
 type ActionKind = 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
 
@@ -309,7 +309,7 @@ function canInspectTyreSet(
 
 function TyreSetDetailLoading() {
   const { t } = useTranslation('inventory')
-  return <p className="text-muted-foreground">{t('tyreStorage.detail.loading')}</p>
+  return <DetailSkeleton label={t('tyreStorage.detail.loading')} />
 }
 
 function TyreSetDetailLoadError({ onRetry }: { onRetry: () => void }) {
@@ -431,7 +431,7 @@ export default function TyreSetDetailPage() {
     }
   }
 
-  if (inventoryLocaleStatus === 'loading') return <PageLoader />
+  if (inventoryLocaleStatus === 'loading') return <DetailSkeleton />
   if (inventoryLocaleStatus === 'failed') {
     return <LocaleBundleLoadFailed onRetry={retryInventoryLocale} />
   }

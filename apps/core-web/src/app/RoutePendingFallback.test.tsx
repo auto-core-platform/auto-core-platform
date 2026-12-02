@@ -35,6 +35,35 @@ describe('RoutePendingFallback', () => {
     expect(screen.queryByText('ACP')).not.toBeInTheDocument()
   })
 
+  it('renders an immediate board skeleton for /workshop/board without PageLoader', () => {
+    const { container } = render(<RoutePendingFallback pathname={APP_ROUTE_PATHS.workshopBoard} />)
+
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0)
+    expect(screen.queryByText('ACP')).not.toBeInTheDocument()
+  })
+
+  it.each([
+    '/sales/invoices/inv-1',
+    '/workshop/tyre-storage/set-1',
+    '/sales-orders/so-1',
+    '/workshop/orders/wo-1',
+    '/customers/cust-1',
+    '/vehicles/veh-1',
+    '/purchase-orders/po-1',
+    '/purchase-bills/pb-1',
+    '/finance/credit-notes/cn-1',
+    '/vendors/ven-1',
+    '/stock-transfers/st-1',
+    '/vehicle-stock/vs-1',
+  ])('renders an immediate detail skeleton for %s without PageLoader', (pathname) => {
+    const { container } = render(<RoutePendingFallback pathname={pathname} />)
+
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0)
+    expect(screen.queryByText('ACP')).not.toBeInTheDocument()
+  })
+
   it('falls back to PageLoader for non-main-list routes', () => {
     render(<RoutePendingFallback pathname={APP_ROUTE_PATHS.dashboard} />)
 

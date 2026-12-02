@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CustomerSearch } from './CustomerSearch'
 import * as customersApi from '@/api/customers'
 import { deCustomers } from '@/test/de-customers'
+import { deVehicleStock } from '@/test/de-vehicleStock'
 
 vi.mock('@/api/customers')
 
@@ -34,5 +35,33 @@ describe('CustomerSearch', () => {
 
     expect(screen.queryByText('search.selectPlaceholder')).not.toBeInTheDocument()
     expect(screen.getByRole('combobox')).toHaveTextContent(deCustomers.search.selectPlaceholder)
+  })
+
+  it('names the combobox "<label> <button text>" when labelledBy points at a visible label', () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <span id="buyer-label">{deVehicleStock.sale.buyer}</span>
+        <CustomerSearch value={null} onChange={vi.fn()} labelledBy="buyer-label" />
+      </QueryClientProvider>,
+    )
+
+    const combobox = screen.getByRole('combobox', { name: deVehicleStock.sale.buyer })
+    // jsdom's accname library drops name-from-content for role=combobox, so the full
+    // name "Käufer Kunde wählen…" is only assertable in a browser (Chromium + axe verify it).
+    // The self-reference in aria-labelledby is what makes browsers include the button text.
+    expect(combobox).toHaveAttribute('aria-labelledby', `buyer-label ${combobox.id}`)
+    expect(combobox).toHaveTextContent(deCustomers.search.selectPlaceholder)
+  })
+
+  it('leaves the combobox DOM unchanged when no labelledBy is given', () => {
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CustomerSearch value={null} onChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    const combobox = screen.getByRole('combobox')
+    expect(combobox).not.toHaveAttribute('aria-labelledby')
+    expect(combobox).not.toHaveAttribute('id')
   })
 })

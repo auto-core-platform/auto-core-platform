@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useParams, useSearchParams } from 'react-router-dom'
@@ -51,6 +51,7 @@ export default function VehicleSalePage() {
   })
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
+  const buyerLabelId = useId()
 
   const handleCustomerChange = (nextCustomer: Customer | null) => {
     if (invoicing.finalizingRef.current) return
@@ -76,8 +77,8 @@ export default function VehicleSalePage() {
       <div className="grid gap-4 md:grid-cols-2">
         <div className="space-y-4">
           <div className="space-y-1 text-sm">
-            <span className="text-muted-foreground">{t('sale.buyer')}</span>
-            <CustomerSearch value={form.customer} onChange={handleCustomerChange} />
+            <span id={buyerLabelId} className="text-muted-foreground">{t('sale.buyer')}</span>
+            <CustomerSearch value={form.customer} onChange={handleCustomerChange} labelledBy={buyerLabelId} />
           </div>
           <VehicleSaleTradeInSection
             ref={tradeInRef}
