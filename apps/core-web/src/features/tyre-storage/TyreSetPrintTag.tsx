@@ -1,0 +1,84 @@
+import { useTranslation } from 'react-i18next'
+import type { TyreSet } from '@/api/tyre-storage'
+import { formatStatusLabel } from '@/lib/i18n/enum-labels'
+import { formatIsoDateOnly, formatNumber } from '@/lib/format'
+
+const PRINT_STYLES = `
+  @media print {
+    @page { size: A6; margin: 0; }
+    body * { visibility: hidden; }
+    .tyre-set-detail, .tyre-set-detail * { visibility: visible; }
+    .tyre-set-detail .no-print { display: none !important; }
+    .tyre-set-print-tag {
+      display: block !important;
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 105mm;
+      min-height: 148mm;
+      padding: 8mm;
+      box-sizing: border-box;
+      background: white;
+      color: black;
+    }
+  }
+  .tyre-set-print-tag { display: none; }
+`
+
+function distinctDotCodes(measurement: TyreSet['latestMeasurement']): string[] {
+  const dots = new Set<string>()
+  for (const wheel of measurement?.wheels ?? []) {
+    const dot = wheel.dot?.trim()
+    if (dot) dots.add(dot)
+  }
+  return [...dots]
+}
+
+function worstTreadMm(measurement: TyreSet['latestMeasurement']): number | null {
+  const values = (measurement?.wheels ?? []).map((wheel) => wheel.evaluation.minimumTreadMm)
+  return values.length > 0 ? Math.min(...values) : null
+}
+
+type TyreSetPrintTagProps = {
+  tyreSet: TyreSet
+  siteName?: string | null
+}
+
+/** A6 storage label rendered only for print; rows without data are omitted. */
+export function TyreSetPrintTag({ tyreSet, siteName }: TyreSetPrintTagProps) {
+  const { t } = useTranslation('inventory')
+  const measurement = tyreSet.latestMeasurement
+  const dots = distinctDotCodes(measurement)
+  const tread = worstTreadMm(measurement)
+  const condition = measurement?.worstStatus ?? null
+  const showsStorage = tyreSet.status === 'IN_STORAGE'
+
+  return (
+    <div className="tyre-set-print-tag">
+      <style>{PRINT_STYLES}</style>
+      {siteName ? <p className="text-sm">{siteName}</p> : null}
+      {tyreSet.customerName ? <p className="text-lg font-semibold">{tyreSet.customerName}</p> : null}
+      {tyreSet.vehiclePlate ? <p>{tyreSet.vehiclePlate}</p> : null}
+      <p className="font-medium">{tyreSet.label}</p>
+      <p className="text-xl font-semibold">{formatStatusLabel(tyreSet.season)}</p>
+      {showsStorage && tyreSet.locationCode ? (
+        <p className="text-2xl font-bold">{t('tyreStorage.printTag.rack', { value: tyreSet.locationCode })}</p>
+      ) : null}
+      {showsStorage && tyreSet.binLabel ? (
+        <p className="text-2xl font-bold">{t('tyreStorage.detail.bin', { value: tyreSet.binLabel })}</p>
+      ) : null}
+      {dots.length > 0 ? (
+        <p>{t('tyreStorage.printTag.dot', { value: dots.join(' · ') })}</p>
+      ) : null}
+      {tread != null ? (
+        <p>
+          {t('tyreStorage.printTag.tread', { value: formatNumber(tread) })}
+          {condition ? ` · ${t(`tyreStorage.printTag.condition.${condition}`)}` : ''}
+        </p>
+      ) : null}
+      {showsStorage && tyreSet.storedSince ? (
+        <p>{t('tyreStorage.printTag.storedSince', { value: formatIsoDateOnly(tyreSet.storedSince) })}</p>
+      ) : null}
+    </div>
+  )
+}

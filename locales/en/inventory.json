@@ -372,6 +372,17 @@
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Event timeline"
     },
+    "printTag": {
+      "rack": "Rack: {{value}}",
+      "dot": "DOT: {{value}}",
+      "tread": "Tread: {{value}} mm",
+      "storedSince": "Stored since: {{value}}",
+      "condition": {
+        "GOOD": "Good",
+        "RECOMMENDED": "Borderline",
+        "URGENT": "Urgent"
+      }
+    },
     "form": {
       "editTitle": "Edit tyre set",
       "createTitle": "+ Tyre set",

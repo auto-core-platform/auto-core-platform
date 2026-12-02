@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft, LogIn, LogOut, MoveRight, Pencil, Printer, Trash2 } from 'lucide-react'
@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTyreSet, type TyreSet } from '@/api/tyre-storage'
 import { useAuthSession } from '@/api/auth-session'
+import { useMySites } from '@/api/sites'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { TyreReport } from '@/features/tyre-report/TyreReport'
@@ -18,6 +19,7 @@ import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGa
 import { canRecordTyreMeasurement } from '@/features/actions/action-role-predicates'
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
+import { TyreSetPrintTag } from '@/features/tyre-storage/TyreSetPrintTag'
 import { PageLoader } from '@/components/ui/PageLoader'
 
 type ActionKind = 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
@@ -328,6 +330,7 @@ function TyreSetDetailLoadError({ onRetry }: { onRetry: () => void }) {
 
 type TyreSetDetailViewProps = {
   tyreSet: TyreSet
+  siteName: string | undefined
   role: string | undefined
   canWrite: boolean
   canInspect: boolean
@@ -342,6 +345,7 @@ type TyreSetDetailViewProps = {
 
 function TyreSetDetailView({
   tyreSet,
+  siteName,
   role,
   canWrite,
   canInspect,
@@ -353,27 +357,8 @@ function TyreSetDetailView({
   navigate,
   currentSearch,
 }: TyreSetDetailViewProps) {
-  const printRef = useRef<HTMLDivElement>(null)
-
   return (
     <div className="space-y-6 tyre-set-detail">
-      <style>{`
-        @media print {
-          body * { visibility: hidden; }
-          .tyre-set-detail, .tyre-set-detail * { visibility: visible; }
-          .tyre-set-detail .no-print { display: none !important; }
-          .tyre-set-print-tag {
-            display: block !important;
-            position: absolute;
-            left: 0;
-            top: 0;
-            width: 100%;
-            padding: 24px;
-          }
-        }
-        .tyre-set-print-tag { display: none; }
-      `}</style>
-
       <TyreSetHeader
         tyreSet={tyreSet}
         canWrite={canWrite}
@@ -390,13 +375,7 @@ function TyreSetDetailView({
         <TyreSetStorageDetails tyreSet={tyreSet} />
       </div>
 
-      <div ref={printRef} className="tyre-set-print-tag">
-        <h1 className="text-xl font-semibold">{String(tyreSet.customerName ?? '')}</h1>
-        <p>{tyreSet.vehiclePlate ?? ''}</p>
-        <p className="font-medium">{tyreSet.label}</p>
-        <p>{tyreSet.season}</p>
-        <p>{tyreSet.binLabel ?? ''}</p>
-      </div>
+      <TyreSetPrintTag tyreSet={tyreSet} siteName={siteName} />
 
       <TyreSetActionDialogHost
         action={activeAction}
@@ -429,6 +408,7 @@ export default function TyreSetDetailPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
   const role = useAuthSession().data?.activeRole
+  const { data: sites } = useMySites()
   const canWrite = canWriteTyreSet(role)
   const canInspect = canRecordTyreMeasurement(role) && Boolean(tyreSet?.vehicleId)
   const isInspectionUrl = searchParams.get('action') === 'recordTyreMeasurement'
@@ -457,6 +437,7 @@ export default function TyreSetDetailPage() {
   return (
     <TyreSetDetailView
       tyreSet={tyreSet}
+      siteName={sites?.find((site) => site.id === tyreSet.siteId)?.name}
       role={role}
       canWrite={canWrite}
       canInspect={canInspect}
