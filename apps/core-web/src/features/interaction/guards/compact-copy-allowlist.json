@@ -103,7 +103,6 @@
     "pages/customers/CustomerConsentPanel.tsx::key:consent.description",
     "pages/finance/credit-note-detail-sections.tsx::key:columns.description",
     "pages/finance/credit-note-detail-sections.tsx::key:creditNotes.detail.finalizeDialog.description",
-    "pages/finance/credit-note-detail-sections.tsx::key:creditNotes.detail.voidDialog.description",
     "pages/hr/HrClockPage.tsx::key:clock.missingEmployee.description",
     "pages/hr/HrLayout.tsx::key:layout.description",
     "pages/hr/HrLeavePage.tsx::key:leave.missingEmployee.description",

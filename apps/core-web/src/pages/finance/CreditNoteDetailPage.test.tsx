@@ -3,6 +3,7 @@ import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import CreditNoteDetailPage from './CreditNoteDetailPage'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Invoice } from '@/api/types'
@@ -139,6 +140,7 @@ function renderPage(
         <Routes>
           <Route path="/finance/credit-notes/:id" element={<CreditNoteDetailPage />} />
         </Routes>
+          <EntityActionConfirmHost />
       </MemoryRouter>
     </QueryClientProvider>,
   )

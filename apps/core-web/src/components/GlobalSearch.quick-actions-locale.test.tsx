@@ -1,8 +1,8 @@
 import { cleanup, screen } from '@testing-library/react'
-import { renderWithQueryClient as render } from '@/test/render-with-query-client'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
+import { renderWithQueryClient } from '@/test/render-with-query-client'
 import { GlobalSearch } from './GlobalSearch'
 import * as searchHook from '@/hooks/useGlobalSearch'
 import * as authSession from '@/api/auth-session'
@@ -68,7 +68,7 @@ describe('GlobalSearch locale', () => {
   afterEach(cleanup)
 
   it('rebuilds the palette entries when the UI language changes without a new query', async () => {
-    const { rerender } = render(
+    const { rerender } = renderWithQueryClient(
       <MemoryRouter>
         <GlobalSearch open={true} onOpenChange={vi.fn()} />
       </MemoryRouter>,

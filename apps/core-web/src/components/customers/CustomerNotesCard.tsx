@@ -1,25 +1,18 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Info, Loader2, Pencil, Pin, PinOff, Trash2 } from 'lucide-react'
+import { Info, Loader2, Pin } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   useCreateCustomerNote,
   useCustomerNotes,
-  useDeleteCustomerNote,
-  usePinCustomerNote,
   useUpdateCustomerNote,
   type CustomerNote,
 } from '@/api/customers'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@/components/ui/alert-dialog'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createCustomerNoteActions, customerNoteEditId, useCustomerNoteActionMutations } from '@/features/actions/customer-note-actions'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
+import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -81,6 +74,8 @@ function NoteCreateForm({
   const { t } = useTranslation('customers')
   const createNote = useCreateCustomerNote(customerId)
   const [draftBody, setDraftBody] = useState('')
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  useActionParamOpen(ENTITY_ACTION_IDS.customerAddNote, () => inputRef.current?.focus())
 
   async function handleCreate(event: React.FormEvent) {
     event.preventDefault()
@@ -98,6 +93,7 @@ function NoteCreateForm({
   return (
     <form onSubmit={handleCreate} className='space-y-2'>
       <textarea
+        ref={inputRef}
         value={draftBody}
         onChange={(event) => setDraftBody(event.target.value)}
         placeholder={t('notes.placeholder')}
@@ -109,6 +105,7 @@ function NoteCreateForm({
       <div className='flex justify-end'>
         <Button
           type='submit'
+          data-action-id={ENTITY_ACTION_IDS.customerAddNote}
           size='sm'
           className='max-sm:min-h-11'
           disabled={createNote.isPending || !draftBody.trim()}
@@ -171,71 +168,32 @@ function CustomerNoteEditForm({
   )
 }
 
-function CustomerNoteActions({
-  note,
-  onTogglePin,
-  onEdit,
-  onDelete,
-}: {
-  note: CustomerNote
-  onTogglePin: (note: CustomerNote) => void
-  onEdit: () => void
-  onDelete: (note: CustomerNote) => void
-}) {
-  const { t } = useTranslation('customers')
-  return (
-    <div className='flex items-center gap-1'>
-      <Button
-        type='button'
-        variant='ghost'
-        size='icon'
-        className='h-8 w-8 max-sm:min-h-11 max-sm:min-w-11'
-        aria-label={note.pinned ? t('notes.unpinAction') : t('notes.pinAction')}
-        onClick={() => onTogglePin(note)}
-      >
-        {note.pinned ? <PinOff className='h-4 w-4' /> : <Pin className='h-4 w-4' />}
-      </Button>
-      <Button
-        type='button'
-        variant='ghost'
-        size='icon'
-        className='h-8 w-8 max-sm:min-h-11 max-sm:min-w-11'
-        aria-label={t('notes.editAction')}
-        onClick={onEdit}
-      >
-        <Pencil className='h-4 w-4' />
-      </Button>
-      <Button
-        type='button'
-        variant='ghost'
-        size='icon'
-        className='h-8 w-8 max-sm:min-h-11 max-sm:min-w-11 text-destructive hover:text-destructive'
-        aria-label={t('notes.deleteAction')}
-        onClick={() => onDelete(note)}
-      >
-        <Trash2 className='h-4 w-4' />
-      </Button>
-    </div>
-  )
-}
-
 function CustomerNoteRow({
   note,
-  canManage,
+  customerId,
+  role,
   onSaveEdit,
   isSavingEdit,
-  onTogglePin,
-  onRequestDelete,
+  mutations,
 }: {
   note: CustomerNote
-  canManage: boolean
+  customerId: string
+  role: string | undefined
   onSaveEdit: (noteId: string, body: string) => Promise<boolean>
   isSavingEdit: boolean
-  onTogglePin: (note: CustomerNote) => void
-  onRequestDelete: (note: CustomerNote) => void
+  mutations: ReturnType<typeof useCustomerNoteActionMutations>
 }) {
   const { t } = useTranslation('customers')
   const [isEditing, setIsEditing] = useState(false)
+  const navigation = useRecordActionNavigation()
+  const actions = createCustomerNoteActions(t, customerId)
+  const edit = actions.edit(note)
+  const pin = actions.pin(note)
+  const buttonClass = 'h-8 w-8 max-sm:min-h-11 max-sm:min-w-11 [&_svg]:mr-0'
+
+  useActionParamOpen(customerNoteEditId(note.id), () => {
+    if (edit.isAllowedForRole(role)) setIsEditing(true)
+  })
 
   async function handleSave(trimmed: string) {
     if (!trimmed) return
@@ -274,14 +232,11 @@ function CustomerNoteRow({
               {formatDateTime(note.created_at)}
               {note.author_role ? ` · ${formatTenantMemberRole(note.author_role)}` : ''}
             </span>
-            {canManage ? (
-              <CustomerNoteActions
-                note={note}
-                onTogglePin={onTogglePin}
-                onEdit={() => setIsEditing(true)}
-                onDelete={onRequestDelete}
-              />
-            ) : null}
+            <div className='flex items-center gap-1'>
+              <RegistryActionButton variant='ghost' size='icon' className={buttonClass} aria-label={pin.label} label='' action={pin} record={note} runContext={mutations} role={role} />
+              <RegistryActionButton variant='ghost' size='icon' className={buttonClass} aria-label={edit.label} label='' action={edit} record={note} runContext={navigation} role={role} />
+              <RegistryActionButton variant='ghost' size='icon' className={buttonClass + ' text-destructive hover:text-destructive'} aria-label={actions.remove.label} label='' action={actions.remove} record={note} runContext={mutations} role={role} />
+            </div>
           </div>
         </>
       )}
@@ -292,12 +247,11 @@ function CustomerNoteRow({
 export function CustomerNotesCard({ customerId }: { customerId: string }) {
   const { t } = useTranslation('customers')
   const { data: session } = useAuthSession()
-  const canManage = canManageCustomerNotes(session?.activeRole)
+  const role = session?.activeRole
+  const canManage = canManageCustomerNotes(role)
   const { data, isLoading, error, refetch } = useCustomerNotes(customerId)
   const updateNote = useUpdateCustomerNote(customerId)
-  const pinNote = usePinCustomerNote(customerId)
-  const deleteNote = useDeleteCustomerNote(customerId)
-  const [deletingNote, setDeletingNote] = useState<CustomerNote | null>(null)
+  const mutations = useCustomerNoteActionMutations(customerId)
 
   const notes = [...(data?.data ?? [])].sort((a, b) => {
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1
@@ -312,25 +266,6 @@ export function CustomerNotesCard({ customerId }: { customerId: string }) {
     } catch {
       toast.error(t('notes.updateFailed'))
       return false
-    }
-  }
-
-  async function handleTogglePin(note: CustomerNote) {
-    try {
-      await pinNote.mutateAsync({ noteId: note.id, pinned: !note.pinned })
-    } catch {
-      toast.error(t('notes.pinFailed'))
-    }
-  }
-
-  async function handleConfirmDelete() {
-    if (!deletingNote) return
-    try {
-      await deleteNote.mutateAsync({ noteId: deletingNote.id })
-      setDeletingNote(null)
-      toast.success(t('notes.deleteSuccess'))
-    } catch {
-      toast.error(t('notes.deleteFailed'))
     }
   }
 
@@ -367,31 +302,17 @@ export function CustomerNotesCard({ customerId }: { customerId: string }) {
               <CustomerNoteRow
                 key={note.id}
                 note={note}
-                canManage={canManage}
+                role={role}
+                customerId={customerId}
                 onSaveEdit={handleSaveEdit}
                 isSavingEdit={updateNote.isPending}
-                onTogglePin={(item) => void handleTogglePin(item)}
-                onRequestDelete={setDeletingNote}
+                mutations={mutations}
               />
             ))}
           </ul>
         )}
       </CardContent>
 
-      <AlertDialog open={!!deletingNote} onOpenChange={(open) => !open && setDeletingNote(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t('notes.deleteConfirmTitle')}</AlertDialogTitle>
-            <AlertDialogDescription>{t('notes.deleteConfirmDescription')}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t('notes.cancelAction')}</AlertDialogCancel>
-            <AlertDialogAction onClick={() => void handleConfirmDelete()}>
-              {t('notes.deleteAction')}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </Card>
   )
 }

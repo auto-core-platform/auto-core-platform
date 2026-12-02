@@ -5,7 +5,7 @@ import type { Customer } from '@/api/types'
 import { useAddVehicleParty } from '@/api/vehicles'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -98,14 +98,14 @@ export function AddVehiclePartyDialog({ vehicleId, open, onOpenChange }: AddVehi
               {error}
             </p>
           ) : null}
-          <div className='flex justify-end gap-2'>
+          <DialogFooter className='flex-row justify-end gap-2'>
             <Button variant='outline' onClick={close}>
               {t('parties.dialog.cancel')}
             </Button>
             <Button onClick={() => void save()} disabled={addParty.isPending}>
               {t('parties.dialog.save')}
             </Button>
-          </div>
+          </DialogFooter>
         </div>
       </DialogContent>
     </Dialog>

@@ -131,6 +131,7 @@
       "customer": "Kunden",
       "vehicle": "Fahrzeuge",
       "stockVehicle": "Fahrzeugbestand",
+      "tyreSet": "Reifensätze",
       "workshopOrder": "Werkstattaufträge",
       "appointment": "Termine",
       "estimate": "Kostenvoranschläge",

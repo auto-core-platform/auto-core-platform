@@ -6,6 +6,22 @@ import { pageOverflow } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 
+test('AUT-705 opens the shared create-invoice confirmation from the current sales order', async ({ page }, testInfo) => {
+  const order = { ...createMockSalesOrder({ id: 'so-parity', status: 'DRAFT' }), items: [] }
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) =>
+    route.fulfill({ json: order }),
+  )
+  await page.goto(`/sales-orders/${order.id}`)
+  await expect(page.locator('[data-action-id="salesOrder.createInvoice"]')).toBeVisible()
+
+  await page.keyboard.press('ControlOrMeta+k')
+  await expect(page.getByText('Aktueller Datensatz')).toBeVisible()
+  await page.getByRole('option').and(page.locator('[data-action-id="salesOrder.createInvoice"]')).click()
+
+  await expect(page.getByRole('alertdialog')).toContainText(deSales.orders.detail.createInvoiceDraftConfirm)
+  await testInfo.attach('sales-order-invoice-from-palette', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
 const PHONE = { width: 375, height: 812 }
 
 test.describe('Sales orders delete (AUT-933)', () => {

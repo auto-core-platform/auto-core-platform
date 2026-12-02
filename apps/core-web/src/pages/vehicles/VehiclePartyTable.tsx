@@ -1,6 +1,7 @@
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createVehiclePartyEndAction } from '@/features/actions/customer-vehicle-page-actions'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import type { VehiclePartyResponse } from '@/api/vehicles'
 import { formatIsoDateOnly } from '@/lib/format'
@@ -12,9 +13,10 @@ type VehiclePartyTableProps = {
   /** Passed only when the caller may end parties; ended rows never get the action. */
   onEnd?: (partyId: string) => void
   endingPartyId?: string
+  role?: string
 }
 
-export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId }: VehiclePartyTableProps) {
+export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, role }: VehiclePartyTableProps) {
   const { t } = useTranslation('vehicles')
   const showActions = Boolean(onEnd)
 
@@ -55,15 +57,16 @@ export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId }: 
               </TableCell>
               {showActions ? (
                 <TableCell className='text-right'>
-                  {party.is_active ? (
-                    <Button
+                  {onEnd ? (
+                    <RegistryActionButton
                       size='sm'
                       variant='outline'
                       disabled={endingPartyId === party.id}
-                      onClick={() => onEnd?.(party.id)}
-                    >
-                      {t('parties.end')}
-                    </Button>
+                      action={createVehiclePartyEndAction(t)}
+                      record={party}
+                      runContext={{ onEnd }}
+                      role={role}
+                    />
                   ) : null}
                 </TableCell>
               ) : null}

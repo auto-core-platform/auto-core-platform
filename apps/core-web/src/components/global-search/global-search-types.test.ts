@@ -47,6 +47,7 @@ describe('search type registry', () => {
     expect(getSearchPrefixes().map((entry) => entry.prefix)).toEqual([
       'k',
       'fz',
+      'rf',
       'a',
       'tm',
       'kv',

@@ -8,6 +8,7 @@ export type GlobalSearchRecordRef =
   | { entity: 'vehicle'; id: string }
   | { entity: 'tyre_set'; id: string }
   | { entity: 'credit_note'; id: string }
+  | { entity: 'invoice'; id: string; fromList?: boolean }
   | { entity: 'sales_order'; id: string }
   /** An estimate version of the estimates list, known only while its row has focus. */
   | { entity: 'estimate'; id: string }
@@ -40,17 +41,32 @@ const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
   { path: APP_ROUTE_PATHS.salesOrderDetail, entity: 'sales_order', reservedSegments: RESERVED_SALES_ORDER_DETAIL_SEGMENTS },
 ]
 
+const FOCUSED_LIST_ROUTES = [
+  { path: APP_ROUTE_PATHS.workshopEstimates, entity: 'estimate' },
+  { path: APP_ROUTE_PATHS.salesOrders, entity: 'sales_order' },
+  { path: APP_ROUTE_PATHS.customers, entity: 'customer' },
+  { path: APP_ROUTE_PATHS.vehicles, entity: 'vehicle' },
+] as const
+
+function focusedListRecord(pathname: string, id: string | null | undefined): GlobalSearchRecordRef | null {
+  if (!id) return null
+  const route = FOCUSED_LIST_ROUTES.find(({ path }) => matchPath({ path, end: true }, pathname))
+  return route ? { entity: route.entity, id } : null
+}
+
+function focusedSalesListRecord(pathname: string, id: string | null | undefined): GlobalSearchRecordRef | null {
+  if (!id) return null
+  if (matchPath(APP_ROUTE_PATHS.creditNotes, pathname)) return { entity: 'credit_note', id }
+  if (matchPath(APP_ROUTE_PATHS.salesInvoices, pathname)) return { entity: 'invoice', id, fromList: true }
+  return null
+}
+
 export function parseGlobalSearchRecordRef(
   pathname: string,
   focusedListRowId?: string | null,
 ): GlobalSearchRecordRef | null {
-  if (focusedListRowId && matchPath({ path: APP_ROUTE_PATHS.workshopEstimates, end: true }, pathname)) {
-    return { entity: 'estimate', id: focusedListRowId }
-  }
-
-  if (focusedListRowId && matchPath({ path: APP_ROUTE_PATHS.salesOrders, end: true }, pathname)) {
-    return { entity: 'sales_order', id: focusedListRowId }
-  }
+  const focused = focusedListRecord(pathname, focusedListRowId) ?? focusedSalesListRecord(pathname, focusedListRowId)
+  if (focused) return focused
 
   if (matchPath({ path: APP_ROUTE_PATHS.workshopLoanerVehicles, end: true }, pathname)) {
     return { entity: 'loaner_vehicle', id: focusedListRowId ?? '' }
@@ -61,6 +77,16 @@ export function parseGlobalSearchRecordRef(
     if (id && !route.reservedSegments?.has(id)) {
       return { entity: route.entity, id }
     }
+  }
+
+  return parseInvoiceRecordRef(pathname)
+}
+
+function parseInvoiceRecordRef(pathname: string): GlobalSearchRecordRef | null {
+  const invoice = matchPath(APP_ROUTE_PATHS.salesInvoiceEdit, pathname)
+    ?? matchPath(APP_ROUTE_PATHS.salesInvoiceDetail, pathname)
+  if (invoice?.params.id && !matchPath(APP_ROUTE_PATHS.salesInvoiceNew, pathname)) {
+    return { entity: 'invoice', id: invoice.params.id }
   }
 
   return null

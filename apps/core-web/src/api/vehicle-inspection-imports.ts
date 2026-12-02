@@ -15,9 +15,10 @@ export const inspectionImportKeys = {
 export type InspectionImportPreview =
   components['schemas']['InspectionImportPreviewResponseDto']
 
-export function useInspectionSourceConnections() {
+export function useInspectionSourceConnections(enabled = true) {
   return useQuery({
     queryKey: inspectionImportKeys.sourceConnections(),
+    enabled,
     queryFn: async () => {
       const response = await fetchWithAuth('/api/inspection-source-connections')
       if (!response.ok) {

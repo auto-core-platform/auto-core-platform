@@ -1,6 +1,13 @@
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { ACTION_DIALOG_SEARCH_PARAM, useActionParamOpen } from '@/features/actions/use-action-dialog-param'
+import { useAuthSession } from '@/api/auth-session'
+import { canManageCustomerConsent } from '@/features/actions/action-role-predicates'
+import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
+import { useLocation } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useCustomerCommunicationHistory, useCustomerCommunicationPreferences } from '@/api/customer-consent'
@@ -21,26 +28,92 @@ type CustomerConsentPanelProps = {
   existingControllerLegalEntityIds?: string[]
 }
 
+function useConsentDialogAction(
+  ready: boolean,
+  disabled: boolean,
+  setGrantOpen: (open: boolean) => void,
+  setRevokeOpen: (open: boolean) => void,
+) {
+  const role = useAuthSession().data?.activeRole
+  const location = useLocation()
+  useActionParamOpen(ready ? [ENTITY_ACTION_IDS.customerGrantConsent, ENTITY_ACTION_IDS.customerRevokeConsent] : [], () => {
+    if (disabled || !canManageCustomerConsent(role)) return
+    const action = new URLSearchParams(location.search).get(ACTION_DIALOG_SEARCH_PARAM)
+    if (action === ENTITY_ACTION_IDS.customerGrantConsent) setGrantOpen(true)
+    if (action === ENTITY_ACTION_IDS.customerRevokeConsent) setRevokeOpen(true)
+  })
+}
+
+function ConsentRecordButtons({ customerId, disabled }: { customerId: string; disabled: boolean }) {
+  const { t } = useTranslation('customers')
+  const actions = createCustomerPageActions(t)
+  const role = useAuthSession().data?.activeRole
+  const actionNavigation = useRecordActionNavigation()
+  return (
+    <div className='flex flex-wrap gap-2 justify-end'>
+      <RegistryActionButton
+        action={actions.grant}
+        record={{ id: customerId }}
+        runContext={actionNavigation}
+        role={role}
+        disabled={disabled}
+      />
+      <RegistryActionButton
+        variant='secondary'
+        action={actions.revoke}
+        record={{ id: customerId }}
+        runContext={actionNavigation}
+        role={role}
+        disabled={disabled}
+      />
+    </div>
+  )
+}
+
+function ConsentPanelHeader({
+  controller,
+  controllerName,
+}: {
+  controller: ReturnType<typeof useConsentControllerSelection>
+  controllerName: string | null | undefined
+}) {
+  const { t } = useTranslation('customers')
+  const { controllerLegalEntityId, options, setSelectedLegalEntityId, showSelector } = controller
+  return (
+    <CardHeader>
+      <CardTitle>{t('consent.title')}</CardTitle>
+      <p className='text-sm text-muted-foreground'>{t('consent.description')}</p>
+      {showSelector ? (
+        <div className='pt-2'>
+          <ConsentControllerSelect
+            value={controllerLegalEntityId}
+            options={options}
+            onValueChange={setSelectedLegalEntityId}
+          />
+        </div>
+      ) : null}
+      {!showSelector && controllerName ? (
+        <p className='text-sm font-medium'>
+          {t('consent.controller')}: {controllerName}
+        </p>
+      ) : null}
+    </CardHeader>
+  )
+}
+
 export function CustomerConsentPanel({
   customerId,
   contactEmail,
   existingControllerLegalEntityIds,
 }: CustomerConsentPanelProps) {
-  const { t } = useTranslation('customers')
   const { t: tCommon } = useTranslation('common')
   const [namespaceReady, setNamespaceReady] = useState(false)
   useEffect(() => {
     void ensureNamespaceLoaded('customers').then(() => setNamespaceReady(true))
   }, [])
 
-  const {
-    controllerLegalEntityId,
-    showSelector,
-    options,
-    sitesResolved,
-    setSelectedLegalEntityId,
-  } = useConsentControllerSelection(existingControllerLegalEntityIds)
-  const queriesEnabled = sitesResolved
+  const controller = useConsentControllerSelection(existingControllerLegalEntityIds)
+  const { controllerLegalEntityId, sitesResolved } = controller
 
   const {
     data: preferences,
@@ -48,14 +121,14 @@ export function CustomerConsentPanel({
     isError: prefsIsError,
     error: prefsError,
     refetch: refetchPrefs,
-  } = useCustomerCommunicationPreferences(customerId, controllerLegalEntityId, queriesEnabled)
+  } = useCustomerCommunicationPreferences(customerId, controllerLegalEntityId, sitesResolved)
   const {
     data: history,
     isLoading: historyLoading,
     isError: historyIsError,
     error: historyError,
     refetch: refetchHistory,
-  } = useCustomerCommunicationHistory(customerId, controllerLegalEntityId, queriesEnabled)
+  } = useCustomerCommunicationHistory(customerId, controllerLegalEntityId, sitesResolved)
   const {
     grantOpen,
     setGrantOpen,
@@ -72,7 +145,10 @@ export function CustomerConsentPanel({
     submitRevoke,
   } = useCustomerConsentActions(customerId, contactEmail, preferences)
 
-  if (!namespaceReady || !sitesResolved || prefsLoading) {
+  const ready = namespaceReady && sitesResolved && !prefsLoading
+  useConsentDialogAction(ready, isPending || !preferences, setGrantOpen, setRevokeOpen)
+
+  if (!ready) {
     return (
       <div role='status' aria-busy='true'>
         <span className='sr-only'>{tCommon('shell.loading')}</span>
@@ -84,24 +160,10 @@ export function CustomerConsentPanel({
   return (
     <div className='space-y-6'>
       <Card>
-        <CardHeader>
-          <CardTitle>{t('consent.title')}</CardTitle>
-          <p className='text-sm text-muted-foreground'>{t('consent.description')}</p>
-          {showSelector ? (
-            <div className='pt-2'>
-              <ConsentControllerSelect
-                value={controllerLegalEntityId}
-                options={options}
-                onValueChange={setSelectedLegalEntityId}
-              />
-            </div>
-          ) : null}
-          {!showSelector && preferences?.controller_legal_entity_name ? (
-            <p className='text-sm font-medium'>
-              {t('consent.controller')}: {preferences.controller_legal_entity_name}
-            </p>
-          ) : null}
-        </CardHeader>
+        <ConsentPanelHeader
+          controller={controller}
+          controllerName={preferences?.controller_legal_entity_name}
+        />
         <CardContent className='space-y-4'>
           <ConsentPreferencesContent
             preferences={preferences}
@@ -109,24 +171,7 @@ export function CustomerConsentPanel({
             error={prefsError}
             onRetry={() => void refetchPrefs()}
             actions={
-              <div className='flex flex-wrap gap-2 justify-end'>
-                <Button
-                  type='button'
-                  variant='outline'
-                  disabled={isPending || !preferences}
-                  onClick={() => setGrantOpen(true)}
-                >
-                  {t('consent.recordGrant')}
-                </Button>
-                <Button
-                  type='button'
-                  variant='secondary'
-                  disabled={isPending || !preferences}
-                  onClick={() => setRevokeOpen(true)}
-                >
-                  {t('consent.recordRevoke')}
-                </Button>
-              </div>
+              <ConsentRecordButtons customerId={customerId} disabled={isPending || !preferences} />
             }
           />
         </CardContent>
