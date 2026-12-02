@@ -1219,10 +1219,9 @@ test.describe('AUT-1114: WorkshopBoard chunk fallback', () => {
       releaseBoardChunk = resolve
     })
 
-    await page.route(/\/assets\/WorkshopBoard-.*\.js$/, async (route) => {
-      await boardChunkGate
-      await route.continue()
-    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
       route.fulfill({
         status: 200,
@@ -1239,9 +1238,20 @@ test.describe('AUT-1114: WorkshopBoard chunk fallback', () => {
     )
 
     await page.setViewportSize({ width: 1280, height: 800 })
-    await page.goto('/workshop/board')
+    await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/dashboard')
 
-    const skeleton = page.locator('#main-content [role="status"][aria-busy="true"]')
+    await page.route(/\/assets\/WorkshopBoard-.*\.js$/, async (route) => {
+      await boardChunkGate
+      await route.continue()
+    })
+
+    const navLink = page.getByRole('link', { name: 'Werkstattboard', exact: true })
+    await navLink.scrollIntoViewIfNeeded()
+    await expect(navLink).toBeVisible()
+    await navLink.click()
+
+    await expect(page).toHaveURL(/\/workshop\/board/)
+    const skeleton = page.locator('#main-content [role="status"][aria-busy="true"]').first()
     await expect(skeleton).toBeVisible()
     await expect(skeleton.locator('.animate-pulse').first()).toBeVisible()
     await expect(page.getByText('Auto Core wird geladen…')).not.toBeVisible()
