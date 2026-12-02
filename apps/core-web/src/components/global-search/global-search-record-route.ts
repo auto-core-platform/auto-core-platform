@@ -23,17 +23,25 @@ const RESERVED_SALES_ORDER_DETAIL_SEGMENTS = new Set([
   APP_ROUTE_PATHS.salesOrderNew.replace(`${APP_ROUTE_PATHS.salesOrders}/`, ''),
 ])
 
+const FOCUSED_LIST_ROUTES = [
+  { path: APP_ROUTE_PATHS.workshopEstimates, entity: 'estimate' },
+  { path: APP_ROUTE_PATHS.salesOrders, entity: 'sales_order' },
+  { path: APP_ROUTE_PATHS.customers, entity: 'customer' },
+  { path: APP_ROUTE_PATHS.vehicles, entity: 'vehicle' },
+] as const
+
+function focusedListRecord(pathname: string, id: string | null | undefined): GlobalSearchRecordRef | null {
+  if (!id) return null
+  const route = FOCUSED_LIST_ROUTES.find(({ path }) => matchPath({ path, end: true }, pathname))
+  return route ? { entity: route.entity, id } : null
+}
+
 export function parseGlobalSearchRecordRef(
   pathname: string,
   focusedListRowId?: string | null,
 ): GlobalSearchRecordRef | null {
-  if (focusedListRowId && matchPath({ path: APP_ROUTE_PATHS.workshopEstimates, end: true }, pathname)) {
-    return { entity: 'estimate', id: focusedListRowId }
-  }
-
-  if (focusedListRowId && matchPath({ path: APP_ROUTE_PATHS.salesOrders, end: true }, pathname)) {
-    return { entity: 'sales_order', id: focusedListRowId }
-  }
+  const focused = focusedListRecord(pathname, focusedListRowId)
+  if (focused) return focused
 
   const workshopOrder = matchPath({ path: APP_ROUTE_PATHS.workshopOrderDetail, end: true }, pathname)
   if (workshopOrder?.params.id) {

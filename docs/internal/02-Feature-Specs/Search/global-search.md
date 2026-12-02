@@ -28,7 +28,7 @@ tags:
 | Param | Rule |
 |---|---|
 | `q` | Trimmed. At least 2 characters; a purely numeric input may be 1 character. At most 100. |
-| `types` | Optional, comma-separated subset of the 19 types. Types the session role may not see are dropped silently. |
+| `types` | Optional, comma-separated subset of the 20 types. Types the session role may not see are dropped silently. |
 | `limit` | Results per type. Default 5, maximum 10. |
 
 Both routes are `@MechanicAccessible()`. TECH sessions get `200` with their restricted types.
@@ -49,7 +49,7 @@ Both routes are `@MechanicAccessible()`. TECH sessions get `200` with their rest
 }
 ```
 
-- The grouped GET response and the palette display groups in registry order: `customer`, `vehicle`, `stock_vehicle`, `workshop_order`, `appointment`, `estimate`, `sales_order`, `vehicle_sale`, `invoice`, `credit_note`, `part`, `labor_operation`, `vendor`, `purchase_order`, `purchase_invoice`, `employee`, `user`, `legal_entity`, `site`.
+- The grouped GET response and the palette display groups in registry order: `customer`, `vehicle`, `stock_vehicle`, `tyre_set`, `workshop_order`, `appointment`, `estimate`, `sales_order`, `vehicle_sale`, `invoice`, `credit_note`, `part`, `labor_operation`, `vendor`, `purchase_order`, `purchase_invoice`, `employee`, `user`, `legal_entity`, `site`.
 - `siteId` is set only for site-scoped types. A provider failure or 2.5 s timeout yields `error: "unavailable"` and an empty `results` array for that provider.
 - Order inside a group: active-site hits first, then `score` descending, then the provider's database order (which always ends in `id`).
 - Each provider contributes one `search provider timing` log entry with `type`, `outcome` and `durationMs`. Group timings by `type` and investigate durations above 300 ms. Search text, result content and provider error messages are excluded.
@@ -75,6 +75,7 @@ Two fields are narrower than the tiers: an email is looked up exact and as prefi
 | customer | uuid → id; email; phone; name words (first/last/company); `ExternalIdMapping.external_id` (exact/prefix) |
 | vehicle | `inventory_role = CUSTOMER`. `plate_normalized`, VIN fragment, make/model words; `ExternalIdMapping.external_id` (exact/prefix) |
 | stock_vehicle | Dealer roles with a `stock_status`, same matching as vehicle |
+| tyre_set | `label`, uuid, vehicle (plate/VIN/make/model), customer (name/email/phone) |
 | workshop_order | order number, uuid, vehicle (plate/VIN/make/model), customer (name/email/phone) |
 | appointment | scheduled workshop orders (`scheduled_start_at != null`), same matching as workshop_order |
 | estimate | `estimate_number`, uuid, workshop order vehicle/customer |
@@ -102,18 +103,19 @@ Case-insensitivity and umlauts: Postgres `ILIKE` matches German umlauts (`ä`, `
 
 ## Role matrix
 
-| Role | customer, vehicle, workshop_order, appointment | stock_vehicle, estimate, sales_order, vehicle_sale, invoice, credit_note, part, labor_operation, vendor, purchase_order, purchase_invoice | employee, user, legal_entity, site |
-|---|---|---|---|
-| OWNER, ADMIN | yes | yes | yes |
-| SALES, DEMO | yes | yes | – |
-| TECH | yes (customer name only, no email/phone) | – | – |
+| Role | customer, vehicle, workshop_order, appointment | tyre_set | stock_vehicle, estimate, sales_order, vehicle_sale, invoice, credit_note, part, labor_operation, vendor, purchase_order, purchase_invoice | employee, user, legal_entity, site |
+|---|---|---|---|---|
+| OWNER, ADMIN | yes | yes | yes | yes |
+| SALES | yes | yes | yes | – |
+| DEMO | yes | – | yes | – |
+| TECH | yes (customer name only, no email/phone) | – | – | – |
 
 TECH customer, workshop_order, and appointment results carry no email or phone; email and phone input finds no customer. Any other role (service or API key principals) receives no groups.
 
 ## Site rule (ADR-0022)
 
 - `tenant_id` comes only from the tenant context.
-- Site-scoped types (`workshop_order`, `appointment`, `estimate`, `sales_order`, `vehicle_sale`, `invoice`, `credit_note`, `purchase_order`) return the active site's hits first and hits of the caller's other authorized sites after, with `siteId`. Authorized sites are active `SiteMembership` joined to an active `TenantMember`; no request parameter is read. Rows without a `site_id` are not returned.
+- Site-scoped types (`tyre_set`, `workshop_order`, `appointment`, `estimate`, `sales_order`, `vehicle_sale`, `invoice`, `credit_note`, `purchase_order`) return the active site's hits first and hits of the caller's other authorized sites after, with `siteId`. Authorized sites are active `SiteMembership` joined to an active `TenantMember`; no request parameter is read. Rows without a `site_id` are not returned.
 - `stock_vehicle` is visible for the active site only, like `GET /api/vehicle-stock/:id`.
 - `customer`, `vehicle`, `part`, `labor_operation`, `vendor`, `purchase_invoice`, `employee`, `user`, `legal_entity`, and `site` are tenant-wide.
 - If the site scope cannot be resolved, site-scoped types return nothing (fail closed).

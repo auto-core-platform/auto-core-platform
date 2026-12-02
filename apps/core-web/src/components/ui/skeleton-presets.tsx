@@ -47,9 +47,10 @@ export function CardSkeleton({ lines = 3, className }: { lines?: number; classNa
 }
 
 /** Page header block plus a card grid, shaped like a detail page. */
-export function DetailSkeleton({ label, delayMs = SKELETON_DELAY_MS }: { label?: string; delayMs?: number }) {
+export function DetailSkeleton({ label, delayMs = 0 }: { label?: string; delayMs?: number }) {
   const { t } = useTranslation('common')
-  const visible = useDelayedFlag(true, delayMs)
+  const delayedVisible = useDelayedFlag(delayMs > 0, delayMs)
+  const visible = delayMs <= 0 || delayedVisible
   if (!visible) return null
 
   return (
@@ -57,7 +58,7 @@ export function DetailSkeleton({ label, delayMs = SKELETON_DELAY_MS }: { label?:
       <span className="sr-only">{label ?? t('shell.loading')}</span>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="space-y-2">
-          <Skeleton className="h-8 w-64" />
+          <Skeleton className="h-8 w-64 max-w-full" />
           <Skeleton className="h-4 w-40" />
         </div>
         <Skeleton className="h-9 w-32" />

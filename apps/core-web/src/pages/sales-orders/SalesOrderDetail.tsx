@@ -11,7 +11,6 @@ import type { SalesOrder } from '@/api/types'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { usePageBreadcrumbs } from '@/hooks/usePageBreadcrumbs'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { PageLoader } from '@/components/ui/PageLoader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -105,7 +104,7 @@ export default function SalesOrderDetail() {
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
 
   if (!salesLocaleReady) {
-    return <PageLoader />
+    return <DetailSkeleton />
   }
   if (isLoading) {
     return <DetailSkeleton label={t('orders.detail.loading')} />

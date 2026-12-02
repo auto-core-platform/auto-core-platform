@@ -45,10 +45,7 @@ export function createVehiclePickerlContactAction<TRecord extends { id: string }
     kind: 'dialog',
     label: t('pickerlDue.recordContact'),
     icon: Phone,
-    isAllowedForRole: (role) =>
-      canRecordVehicleInspection(
-        role as Parameters<typeof canRecordVehicleInspection>[0],
-      ),
+    isAllowedForRole: canRecordVehicleInspection,
     isEnabled: () => true,
     run: (row) => {
       onRecordContact?.(row)
