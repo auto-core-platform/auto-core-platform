@@ -6,6 +6,7 @@ import type { PlannerBooking } from '@/api/workshop'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Spinner } from '@/components/ui/spinner'
 import { formatTimeInZone } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { PlannerPendingMovesContext } from './planner-pending-moves'
 
 interface PlannerBookingBlockProps {
@@ -15,50 +16,20 @@ interface PlannerBookingBlockProps {
   week?: { date: string; timezone: string }
 }
 
-export function PlannerBookingBlock({
+function BookingDetails({
   booking,
-  style,
-  isDragging = false,
+  isMoving,
   week,
-}: PlannerBookingBlockProps) {
-  const navigate = useNavigate()
-  const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
-  const isDraggable =
-    booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging
-
-  const { attributes, listeners, setNodeRef, transform } = useDraggable({
-    id: isDragging ? `overlay-${booking.orderId}` : week ? `${booking.orderId}__${week.date}` : booking.orderId,
-    data: { orderId: booking.orderId },
-    disabled: !isDraggable,
-  })
-
-  const dragStyle = transform
-    ? { transform: CSS.Translate.toString(transform) }
-    : undefined
-
+}: {
+  booking: PlannerBooking
+  isMoving: boolean
+  week: PlannerBookingBlockProps['week']
+}) {
   const plate = booking.vehicle.plate ?? `${booking.vehicle.make} ${booking.vehicle.model}`
   const status = <StatusBadge status={booking.status} compact={!!week} className={week ? undefined : 'px-1.5'} />
-  const position = isDragging ? 'absolute inset-0' : week ? 'relative min-h-11 w-full' : 'absolute h-22'
-
-  const openOrder = () => navigate(`/workshop/orders/${booking.orderId}`)
 
   return (
-    <button
-      type="button"
-      ref={setNodeRef}
-      style={{ ...style, ...dragStyle }}
-      data-testid={`planner-booking-${booking.orderId}`}
-      aria-busy={isMoving || undefined}
-      className={`pointer-events-auto flex flex-col justify-center rounded-md border px-2 py-1 text-left text-xs shadow-sm ${position} ${
-        isDragging ? 'opacity-60 z-20 touch-none' : transform ? 'z-10 touch-none' : 'z-10'
-      } ${
-        booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR'
-          ? 'border-warning/40 bg-warning/10 text-warning'
-          : 'border-border bg-card text-foreground'
-      } ${isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
-      onClick={openOrder}
-      {...(isDraggable ? { ...listeners, ...attributes } : {})}
-    >
+    <>
       <div className="flex max-w-full items-center gap-1">
         {isMoving && <Spinner className="size-2.5 shrink-0" />}
         <span className="block truncate font-medium">{booking.orderNumber}</span>
@@ -77,6 +48,56 @@ export function PlannerBookingBlock({
           )}
         </>
       )}
+    </>
+  )
+}
+
+export function PlannerBookingBlock({
+  booking,
+  style,
+  isDragging = false,
+  week,
+}: PlannerBookingBlockProps) {
+  const navigate = useNavigate()
+  const isMoving = React.useContext(PlannerPendingMovesContext).has(booking.orderId)
+  const isDraggable =
+    booking.status === 'SCHEDULED' && booking.occupancyKind === 'BOOKING' && !isMoving && !isDragging
+  const bookingDragId = week ? `${booking.orderId}__${week.date}` : booking.orderId
+
+  const { attributes, listeners, setNodeRef, transform } = useDraggable({
+    id: isDragging ? `overlay-${booking.orderId}` : bookingDragId,
+    data: { orderId: booking.orderId },
+    disabled: !isDraggable,
+  })
+
+  const dragStyle = transform
+    ? { transform: CSS.Translate.toString(transform) }
+    : undefined
+
+  const gridPosition = week ? 'relative min-h-11 w-full' : 'absolute h-22'
+  const openOrder = () => navigate(`/workshop/orders/${booking.orderId}`)
+
+  return (
+    <button
+      type="button"
+      ref={setNodeRef}
+      style={{ ...style, ...dragStyle }}
+      data-testid={`planner-booking-${booking.orderId}`}
+      aria-busy={isMoving || undefined}
+      className={cn(
+        'pointer-events-auto flex flex-col justify-center rounded-md border px-2 py-1 text-left text-xs shadow-sm',
+        isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : gridPosition,
+        !isDragging && 'z-10',
+        transform && 'touch-none',
+        booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR'
+          ? 'border-warning/40 bg-warning/10 text-warning'
+          : 'border-border bg-card text-foreground',
+        isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
+      )}
+      onClick={openOrder}
+      {...(isDraggable ? { ...listeners, ...attributes } : {})}
+    >
+      <BookingDetails booking={booking} isMoving={isMoving} week={week} />
     </button>
   )
 }

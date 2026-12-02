@@ -1,6 +1,7 @@
 import { DndContext, DragOverlay, pointerWithin } from '@dnd-kit/core'
 import { Calendar, ChevronLeft, ChevronRight, Wrench } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import type { PlannerBooking } from '@/api/workshop'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
@@ -17,7 +18,6 @@ import type { usePlannerCreateSheet } from './hooks/usePlannerCreateSheet'
 import type { usePlannerDragAndDrop } from './hooks/usePlannerDragAndDrop'
 import { useWorkshopPlannerPage } from './hooks/useWorkshopPlannerPage'
 import type { TFunction } from 'i18next'
-import type { NavigateFunction } from 'react-router-dom'
 import type { components } from '@/api/generated/openapi'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
@@ -29,6 +29,26 @@ function PlannerGoToSettingsButton({ onGoToSettings }: { onGoToSettings: () => v
     <Button variant="outline" size="sm" className="max-md:min-h-11" onClick={onGoToSettings}>
       {t('planner.page.goToSettings')}
     </Button>
+  )
+}
+
+function PlannerClosedDayNotice({ show, hours }: { show: boolean; hours: EffectiveHours | null }) {
+  const { t } = useTranslation('workshop')
+  const navigate = useNavigate()
+  if (!show) return null
+
+  const holidayName = hours?.holidayName
+  const title = holidayName
+    ? t('planner.grid.closedWithHoliday', { name: holidayName })
+    : t('planner.page.closedTitle')
+
+  return (
+    <PlannerEmptyState
+      icon={<Calendar aria-hidden />}
+      title={title}
+      description={t('planner.page.closedDescription')}
+      settingsAction={<PlannerGoToSettingsButton onGoToSettings={() => navigate('/settings/hours')} />}
+    />
   )
 }
 
@@ -145,25 +165,25 @@ function WorkshopPlannerPageContent(props: WorkshopPlannerPageViewProps) {
           }
         />
       ) : (
-        <WorkshopPlannerBoard
-          showDay={showDay}
-          viewMode={viewMode}
-          anchorDate={anchorDate}
-          pendingMoves={pendingMoves}
-          bays={bays}
-          openings={openings}
-          holidays={holidays}
-          bookings={bookings}
-          plannerTimezone={plannerTimezone}
-          weekDates={weekDates}
-          daySlots={daySlots}
-          dayHours={dayHours}
-          showClosedDay={showClosedDay}
-          createSheet={createSheet}
-          drag={drag}
-          t={t}
-          navigate={navigate}
-        />
+        <>
+          <PlannerClosedDayNotice show={showClosedDay} hours={dayHours} />
+          <WorkshopPlannerBoard
+            showDay={showDay}
+            viewMode={viewMode}
+            anchorDate={anchorDate}
+            pendingMoves={pendingMoves}
+            bays={bays}
+            openings={openings}
+            holidays={holidays}
+            bookings={bookings}
+            plannerTimezone={plannerTimezone}
+            weekDates={weekDates}
+            daySlots={daySlots}
+            dayHours={dayHours}
+            createSheet={createSheet}
+            drag={drag}
+          />
+        </>
       )}
 
       <PlannerCreateUrlOpener
@@ -199,11 +219,8 @@ type WorkshopPlannerBoardProps = Pick<
   | 'weekDates'
   | 'daySlots'
   | 'dayHours'
-  | 'showClosedDay'
   | 'createSheet'
   | 'drag'
-  | 't'
-  | 'navigate'
 >
 
 function WorkshopPlannerBoard({
@@ -219,12 +236,11 @@ function WorkshopPlannerBoard({
   weekDates,
   daySlots,
   dayHours,
-  showClosedDay,
   createSheet,
   drag,
-  t,
-  navigate,
 }: WorkshopPlannerBoardProps) {
+  const overlayWeek = viewMode === 'week' ? { date: anchorDate, timezone: plannerTimezone } : undefined
+
   return (
     <PlannerPendingMovesContext.Provider value={pendingMoves}>
       <DndContext
@@ -233,21 +249,6 @@ function WorkshopPlannerBoard({
         onDragStart={drag.handleDragStart}
         onDragEnd={drag.handleDragEnd}
       >
-        {showClosedDay && (
-          <PlannerEmptyState
-            icon={<Calendar aria-hidden />}
-            title={
-              dayHours?.holidayName
-                ? t('planner.grid.closedWithHoliday', { name: dayHours.holidayName })
-                : t('planner.page.closedTitle')
-            }
-            description={t('planner.page.closedDescription')}
-            settingsAction={
-              <PlannerGoToSettingsButton onGoToSettings={() => navigate('/settings/hours')} />
-            }
-          />
-        )}
-
         <PlannerModeGrid
           viewMode={viewMode}
           bays={bays}
@@ -269,7 +270,7 @@ function WorkshopPlannerBoard({
             <PlannerBookingBlock
               booking={drag.activeBooking}
               isDragging
-              week={viewMode === 'week' ? { date: anchorDate, timezone: plannerTimezone } : undefined}
+              week={overlayWeek}
             />
           )}
         </DragOverlay>
