@@ -1,10 +1,11 @@
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createPickerlExportAction } from '@/features/actions/customer-vehicle-page-actions'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/data-table/DataTable'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { usePickerlDueList } from '@/api/vehicles'
@@ -95,6 +96,12 @@ export default function PickerlDueList() {
     triggerBlobDownload(new Blob([text], { type: 'text/csv' }), 'pickerl-due.csv')
   }
 
+  const exportAction = createPickerlExportAction(t)
+  const role = sessionQuery.data?.activeRole
+  useActionParamOpen(ENTITY_ACTION_IDS.vehiclePickerlExport, () => {
+    if (exportAction.isAllowedForRole(role)) void exportDueCsv()
+  })
+
   const columns = useMemo(
     () =>
       buildPickerlDueColumns({
@@ -116,15 +123,14 @@ export default function PickerlDueList() {
         title={t('pickerlDue.title')}
         description={t('pickerlDue.description')}
         actions={
-          <Button
-            variant="outline"
+          <RegistryActionButton
             size="lg"
             className="min-h-11"
-            onClick={() => void exportDueCsv()}
-          >
-            <Download className="mr-2 h-4 w-4" />
-            {t('pickerlDue.exportCsv')}
-          </Button>
+            action={exportAction}
+            record={{}}
+            runContext={{ exportCsv: exportDueCsv }}
+            role={role}
+          />
         }
       />
 

@@ -59,6 +59,13 @@ describe('useCustomerListRowBehaviour', () => {
     expect(openPeek).toHaveBeenCalledWith('cust-1')
 
     const actions = rowBehaviour.getRowContextActions?.(customer) ?? []
-    expect(actions.map((action) => action.label)).toEqual([list.actions.open, list.delete])
+    expect(actions.map((action) => action.id)).toEqual([
+      'customer.open',
+      'customer.delete',
+      'customer.newSalesOrder',
+      'customer.startService',
+      'customer.grantConsent',
+      'customer.revokeConsent',
+    ])
   })
 })

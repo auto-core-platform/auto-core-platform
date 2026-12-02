@@ -1,3 +1,4 @@
+import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useCustomer } from '@/api/customers'
@@ -20,6 +21,7 @@ import { getCustomerDisplayName, type CustomerDetailResponse } from './customer-
 
 export default function CustomerDetail() {
   const { t } = useTranslation('customers')
+  const actions = createCustomerPageActions(t)
   const { data: session } = useAuthSession()
   const showNotes = canReadCustomerNotes(session?.activeRole)
   useEffect(() => {
@@ -69,11 +71,14 @@ export default function CustomerDetail() {
         actions={
           <div className='flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:items-end'>
             <div className='flex flex-wrap justify-start gap-2 sm:justify-end'>
-              <Button asChild>
-                <Link to={`/sales-orders/new?customerId=${customer.id}`}>
-                  <Package className='mr-2 h-4 w-4' /> {t('detail.newSalesOrder')}
-                </Link>
-              </Button>
+              {actions.salesOrder.isAllowedForRole(session?.activeRole) ? (
+                <Button asChild>
+                  <Link data-action-id={actions.salesOrder.id} to={actions.salesOrder.href(customer)}>
+                    <Package className='mr-2 h-4 w-4' />
+                    {actions.salesOrder.label}
+                  </Link>
+                </Button>
+              ) : null}
               <CustomerStartService customerId={customer.id} vehicles={customer.vehicles ?? []} />
             </div>
           </div>

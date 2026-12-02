@@ -1,14 +1,17 @@
-import { useState, useEffect } from 'react'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
+import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
+import { useEffect } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
 import { useCustomerListState } from '@/api/customer-list'
 import type { Customer } from '@/api/types'
-import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { CustomerDialog } from '@/components/customers/CustomerDialog'
 import { CustomFieldListFilters } from '@/components/custom-fields/CustomFieldListFilters'
 import { useCustomFieldList } from '@/components/custom-fields/use-custom-field-list'
-import { Plus } from 'lucide-react'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useAuthRole } from '@/features/actions/use-auth-role'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -23,10 +26,12 @@ import { CustomerIconCell, CustomerNameCell } from './customer-list-cells'
 import { useCustomerListRowBehaviour } from './useCustomerListRowBehaviour'
 import { useCustomerPendingCreate } from './useCustomerPendingCreate'
 
-export const CUSTOMER_CREATE_DIALOG_ACTION_IDS = ['create', 'customer.create'] as const
+export const CUSTOMER_CREATE_DIALOG_ACTION_IDS = [ENTITY_ACTION_IDS.customerCreate, 'create'] as const
 
 export default function CustomerList() {
   const { t } = useTranslation('customers')
+  const actions = createCustomerPageActions(t)
+  const actionNavigation = useRecordActionNavigation()
   const isMobile = useIsMobile()
   useEffect(() => {
     void ensureNamespaceLoaded('customers')
@@ -38,15 +43,10 @@ export default function CustomerList() {
   const customers = list.customers
   const pending = useCustomerPendingCreate(customers, list.dataUpdatedAt)
 
-  const [selectedCustomer, setSelectedCustomer] = useState<Customer | undefined>(undefined)
+  const role = useAuthRole()
   const { open: isDialogOpen, onOpenChange: setIsDialogOpen } = useActionDialogParam(
     CUSTOMER_CREATE_DIALOG_ACTION_IDS,
   )
-
-  const handleCreate = () => {
-    setSelectedCustomer(undefined)
-    setIsDialogOpen(true)
-  }
 
   const peek = usePeekSearchParam()
   const rowBehaviour = useCustomerListRowBehaviour(peek.openPeek, customers)
@@ -136,9 +136,7 @@ export default function CustomerList() {
       <PageHeader
         title={t('list.title')}
         actions={
-          <Button className="max-sm:min-h-11" onClick={handleCreate}>
-            <Plus className="mr-2 h-4 w-4" /> {t('list.addCustomer')}
-          </Button>
+          <RegistryActionButton className="max-sm:min-h-11" variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} role={role} label={t('list.addCustomer')} />
         }
       />
 
@@ -157,9 +155,7 @@ export default function CustomerList() {
             : {
                 message: t('list.empty'),
                 action: (
-                  <Button className="max-sm:min-h-11" onClick={handleCreate}>
-                    <Plus className="mr-2 h-4 w-4" /> {t('list.emptyAction')}
-                  </Button>
+                  <RegistryActionButton className="max-sm:min-h-11" variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} role={role} label={t('list.emptyAction')} />
                 ),
               }
         }
@@ -170,7 +166,6 @@ export default function CustomerList() {
       <CustomerDialog
         open={isDialogOpen}
         onOpenChange={setIsDialogOpen}
-        customer={selectedCustomer}
         onCreate={pending.submit}
       />
       <CustomerPeekSheet

@@ -1,9 +1,12 @@
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
+import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
+import { useAuthSession } from '@/api/auth-session'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { TyreSetsSummary } from '@/features/tyre-storage/TyreSetsSummary'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { LegacyNumbers } from '@/components/LegacyNumbers'
 import { NovaPreviewPanel } from '@/components/vehicles/NovaPreviewPanel'
@@ -24,7 +27,6 @@ import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSect
 
 type VehicleInfoCardProps = {
   vehicle: VehicleDetailResponse
-  onChangeCustomer: () => void
 }
 
 type EditableFieldConfig = {
@@ -37,7 +39,9 @@ type EditableFieldConfig = {
   wide?: boolean
 }
 
-export function VehicleInfoCard({ vehicle, onChangeCustomer }: VehicleInfoCardProps) {
+export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
+  const role = useAuthSession().data?.activeRole
+  const actionNavigation = useRecordActionNavigation()
   const { t } = useTranslation('vehicles')
   const updateVehicle = useUpdateVehicle()
   const { saveRegulatoryField, saveVehicleField, failures, retry, dismiss } = useVehicleFieldSaves(vehicle.id)
@@ -173,9 +177,14 @@ export function VehicleInfoCard({ vehicle, onChangeCustomer }: VehicleInfoCardPr
         <div className='pt-3 border-t'>
           <div className='flex items-center justify-between gap-2 mb-1'>
             <div className='text-muted-foreground'>{t('detail.customer')}</div>
-            <Button variant='outline' size='sm' className='h-7 px-2' onClick={onChangeCustomer}>
-              {t('detail.changeCustomer')}
-            </Button>
+            <RegistryActionButton
+              size='sm'
+              className='h-7 px-2'
+              action={createVehiclePageActions(t).changeCustomer}
+              record={vehicle}
+              runContext={actionNavigation}
+              role={role}
+            />
           </div>
           {vehicle.customer ? (
             <Link

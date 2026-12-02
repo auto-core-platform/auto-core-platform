@@ -496,7 +496,7 @@ describe('lazy namespace first paint (AUT-945)', () => {
     vi.mocked(useAuthSession).mockReturnValue({ data: { effectiveCapabilities: null } } as never)
     renderWithProviders(
       <MemoryRouter>
-        <VehicleInfoCard vehicle={EMBED_VEHICLE as never} onChangeCustomer={vi.fn()} />
+        <VehicleInfoCard vehicle={EMBED_VEHICLE as never} />
       </MemoryRouter>,
     )
     expect(document.body.textContent).not.toMatch(/tyreStorage\.summary/)

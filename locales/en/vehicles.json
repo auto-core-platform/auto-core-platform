@@ -352,6 +352,8 @@
     "validOpen": "open",
     "loadFailed": "Parties could not be loaded.",
     "addFailed": "The party could not be added.",
+    "endConfirmTitle": "End vehicle party?",
+    "endConfirmDescription": "This ends the assignment today and keeps it in the vehicle history.",
     "endFailed": "The party could not be ended.",
     "added": "Party added.",
     "ended": "Party ended.",

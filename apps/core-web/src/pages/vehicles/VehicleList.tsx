@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
+import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { toast } from 'sonner'
 import type { components } from '@/api/generated/openapi'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { CarFront, Plus } from 'lucide-react'
+import { CarFront } from 'lucide-react'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import {
@@ -17,7 +23,6 @@ import { useCreateVehicle } from '@/api/vehicles'
 import { useVehicleListState } from '@/api/vehicle-list'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DASHBOARD_WIDGET_SOURCE_VEHICLES } from '@/features/dashboard-widgets/sources'
-import { Button } from '@/components/ui/button'
 import { VehicleDialog } from '@/components/vehicles/VehicleDialog'
 import { CustomFieldListFilters } from '@/components/custom-fields/CustomFieldListFilters'
 import { useCustomFieldList } from '@/components/custom-fields/use-custom-field-list'
@@ -58,6 +63,8 @@ function getCustomerLabel(
 
 export default function VehicleList() {
   const { t } = useTranslation('vehicles')
+  const actions = createVehiclePageActions(t)
+  const actionNavigation = useRecordActionNavigation()
   const { t: tCommon } = useTranslation('common')
   useEffect(() => {
     void ensureNamespaceLoaded('vehicles')
@@ -67,7 +74,8 @@ export default function VehicleList() {
   const customFields = useCustomFieldList<VehicleRow>('VEHICLE')
   const list = useVehicleListState(queryParams, customFields.params)
   const canSortCustomer = customFields.filters.size === 0
-  const [createDialogOpen, setCreateDialogOpen] = useState(false)
+  const { open: createDialogOpen, onOpenChange: setCreateDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.vehicleCreate)
+  const role = useAuthRole()
 
   const rows = useMemo<VehicleRow[]>(() => {
     return list.vehicles.map((vehicle) => ({
@@ -182,9 +190,7 @@ export default function VehicleList() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('list.title')}</h1>
         </div>
-        <Button onClick={() => setCreateDialogOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" /> {t('list.addVehicle')}
-        </Button>
+        <RegistryActionButton variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} role={role} />
       </div>
 
       <VehicleDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} onCreate={pending.submit} />

@@ -12,6 +12,13 @@ describe('parseGlobalSearchRecordRef', () => {
     expect(parseGlobalSearchRecordRef('/workshop/tyre-storage/set-1/events')).toBeNull()
   })
 
+  it.each([
+    ['/customers', 'customer'],
+    ['/vehicles', 'vehicle'],
+  ])('uses the focused row on %s', (pathname, entity) => {
+    expect(parseGlobalSearchRecordRef(pathname, 'record-1')).toEqual({ entity, id: 'record-1' })
+  })
+
   it('reads workshop order, customer and vehicle detail routes', () => {
     expect(parseGlobalSearchRecordRef('/workshop/orders/order-1')).toEqual({
       entity: 'workshop_order',

@@ -44,6 +44,14 @@ export function parseGlobalSearchRecordRef(
     return { entity: 'tyre_set', id: tyreSet.params.id }
   }
 
+  if (focusedListRowId && matchPath({ path: APP_ROUTE_PATHS.customers, end: true }, pathname)) {
+    return { entity: 'customer', id: focusedListRowId }
+  }
+
+  if (focusedListRowId && matchPath({ path: APP_ROUTE_PATHS.vehicles, end: true }, pathname)) {
+    return { entity: 'vehicle', id: focusedListRowId }
+  }
+
   const customer = matchPath({ path: APP_ROUTE_PATHS.customerDetail, end: true }, pathname)
   if (customer?.params.id) {
     return { entity: 'customer', id: customer.params.id }

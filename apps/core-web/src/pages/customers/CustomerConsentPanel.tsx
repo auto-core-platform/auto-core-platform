@@ -1,6 +1,11 @@
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { ACTION_DIALOG_SEARCH_PARAM, useActionParamOpen } from '@/features/actions/use-action-dialog-param'
+import { useAuthSession } from '@/api/auth-session'
+import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useCustomerCommunicationHistory, useCustomerCommunicationPreferences } from '@/api/customer-consent'
@@ -27,6 +32,9 @@ export function CustomerConsentPanel({
   existingControllerLegalEntityIds,
 }: CustomerConsentPanelProps) {
   const { t } = useTranslation('customers')
+  const actions = createCustomerPageActions(t)
+  const role = useAuthSession().data?.activeRole
+  const actionNavigation = useRecordActionNavigation()
   const { t: tCommon } = useTranslation('common')
   const [namespaceReady, setNamespaceReady] = useState(false)
   useEffect(() => {
@@ -72,7 +80,15 @@ export function CustomerConsentPanel({
     submitRevoke,
   } = useCustomerConsentActions(customerId, contactEmail, preferences)
 
-  if (!namespaceReady || !sitesResolved || prefsLoading) {
+  const ready = namespaceReady && sitesResolved && !prefsLoading
+  useActionParamOpen(ready ? [ENTITY_ACTION_IDS.customerGrantConsent, ENTITY_ACTION_IDS.customerRevokeConsent] : [], () => {
+    if (!preferences || isPending || !actions.grant.isAllowedForRole(role)) return
+    const action = new URLSearchParams(actionNavigation.location.search).get(ACTION_DIALOG_SEARCH_PARAM)
+    if (action === ENTITY_ACTION_IDS.customerGrantConsent) setGrantOpen(true)
+    if (action === ENTITY_ACTION_IDS.customerRevokeConsent) setRevokeOpen(true)
+  })
+
+  if (!ready) {
     return (
       <div role='status' aria-busy='true'>
         <span className='sr-only'>{tCommon('shell.loading')}</span>
@@ -110,22 +126,21 @@ export function CustomerConsentPanel({
             onRetry={() => void refetchPrefs()}
             actions={
               <div className='flex flex-wrap gap-2 justify-end'>
-                <Button
-                  type='button'
-                  variant='outline'
+                <RegistryActionButton
+                  action={actions.grant}
+                  record={{ id: customerId }}
+                  runContext={actionNavigation}
+                  role={role}
                   disabled={isPending || !preferences}
-                  onClick={() => setGrantOpen(true)}
-                >
-                  {t('consent.recordGrant')}
-                </Button>
-                <Button
-                  type='button'
+                />
+                <RegistryActionButton
                   variant='secondary'
+                  action={actions.revoke}
+                  record={{ id: customerId }}
+                  runContext={actionNavigation}
+                  role={role}
                   disabled={isPending || !preferences}
-                  onClick={() => setRevokeOpen(true)}
-                >
-                  {t('consent.recordRevoke')}
-                </Button>
+                />
               </div>
             }
           />

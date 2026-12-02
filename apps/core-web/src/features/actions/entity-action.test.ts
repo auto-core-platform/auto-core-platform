@@ -5,6 +5,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import deCommon from '../../../../../locales/de/common.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
+import {
+  createCustomerPageActions,
+  createPickerlExportAction,
+  createVehiclePageActions,
+  createVehicleInspectionActions,
+  createVehiclePartyEndAction,
+} from './customer-vehicle-page-actions'
+import { createCustomerNoteActions } from './customer-note-actions'
 import { createCustomerRowActions } from './customer-row-actions'
 import { createSalesOrderRowActions } from './sales-order-row-actions'
 import { createEstimateRowActions } from './estimate-row-actions'
@@ -90,7 +98,15 @@ describe('entity action registry helpers', () => {
     expect(isRegisteredEntityActionId(ENTITY_ACTION_IDS.workOrderJobCardPdf)).toBe(true)
     expect(isRegisteredEntityActionId('unknown.action')).toBe(false)
 
+    const note = { id: 'note1', pinned: false } as Parameters<ReturnType<typeof createCustomerNoteActions>['pin']>[0]
+    const notes = createCustomerNoteActions(passthroughT as TFunction<'customers'>, 'customer1')
     const allRegistered = [
+      notes.create, notes.edit(note), notes.pin(note), notes.remove,
+      ...Object.values(createCustomerPageActions(passthroughT as TFunction<'customers'>)),
+      ...Object.values(createVehiclePageActions(passthroughT as TFunction<'vehicles'>)),
+      ...Object.values(createVehicleInspectionActions(passthroughT as TFunction<'vehicles'>)),
+      createVehiclePartyEndAction(passthroughT as TFunction<'vehicles'>),
+      createPickerlExportAction(passthroughT as TFunction<'vehicles'>),
       ...createCustomerRowActions(passthroughT as TFunction<'customers'>),
       ...createWorkshopOrderRowActions(passthroughT as TFunction<'workshop'>),
       createWorkshopOrderUndoNotesAction(passthroughT as TFunction<'workshop'>),
@@ -108,10 +124,10 @@ describe('entity action registry helpers', () => {
       ...createBankReconciliationActions(passthroughT as TFunction<'finance'>),
     ]
 
-    expect(allRegistered.map((action) => action.id)).toEqual([...REGISTERED_ENTITY_ACTION_IDS])
+    expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())
     for (const action of allRegistered) {
       expect(isRegisteredEntityActionId(action.id)).toBe(true)
-      if (action.destructive) {
+      if ('destructive' in action && action.destructive) {
         expect(action.confirm).toBeDefined()
       }
     }
