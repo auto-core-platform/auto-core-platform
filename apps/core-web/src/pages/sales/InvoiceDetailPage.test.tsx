@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -597,6 +597,45 @@ describe('InvoiceDetailPage per-rate VAT breakdown and payment terms (AUT-1094)'
 
     expect(screen.queryByText('Umsatzsteuer-Aufschlüsselung')).not.toBeInTheDocument()
   })
+
+  // AUT-1109: Positionen table shows scroll cue fades when columns overflow on narrow screens.
+  it('shows horizontal scroll cue fades on Positionen table when overflowing', () => {
+    const invoice = makeInvoice({
+      items: [
+        {
+          id: 'item-1',
+          description: 'Bremsscheiben vorne',
+          quantity: '2',
+          unit_price: '80.00',
+          line_discount_type: 'PERCENTAGE',
+          line_discount_value: '10',
+          tax_rate: 20,
+        },
+      ],
+    })
+
+    renderPage(invoice)
+    const region = screen.getByRole('region', { name: 'Scrollbare Tabelle' })
+
+    act(() => {
+      Object.defineProperty(region, 'scrollWidth', { configurable: true, value: 537 })
+      Object.defineProperty(region, 'clientWidth', { configurable: true, value: 341 })
+      region.scrollLeft = 0
+      region.dispatchEvent(new Event('scroll'))
+    })
+
+    expect(screen.getByTestId('table-scroll-fade-right')).toBeInTheDocument()
+    expect(screen.queryByTestId('table-scroll-fade-left')).not.toBeInTheDocument()
+
+    act(() => {
+      region.scrollLeft = 196
+      region.dispatchEvent(new Event('scroll'))
+    })
+
+    expect(screen.getByTestId('table-scroll-fade-left')).toBeInTheDocument()
+    expect(screen.queryByTestId('table-scroll-fade-right')).not.toBeInTheDocument()
+  })
 })
+
 
 

@@ -1474,5 +1474,26 @@ describe('DataTable Export CSV (infinite / virtualized)', () => {
     expect(button).toBeEnabled()
     expect(triggerBlobDownload).not.toHaveBeenCalled()
   })
+
+  // AUT-1109: desktop DataTable shows scroll cue fades when columns overflow (e.g. 200% zoom).
+  it('shows horizontal scroll cue fades when the table overflows its container', () => {
+    render(<PagedPartHarness rowCount={1} />)
+    const region = screen.getByRole('region', { name: dt.scrollRegion })
+
+    Object.defineProperty(region, 'scrollWidth', { configurable: true, value: 900 })
+    Object.defineProperty(region, 'clientWidth', { configurable: true, value: 520 })
+    region.scrollLeft = 0
+    fireEvent.scroll(region)
+
+    expect(screen.getByTestId('table-scroll-fade-right')).toBeInTheDocument()
+    expect(screen.queryByTestId('table-scroll-fade-left')).not.toBeInTheDocument()
+
+    region.scrollLeft = 380
+    fireEvent.scroll(region)
+
+    expect(screen.getByTestId('table-scroll-fade-left')).toBeInTheDocument()
+    expect(screen.queryByTestId('table-scroll-fade-right')).not.toBeInTheDocument()
+  })
 })
+
 

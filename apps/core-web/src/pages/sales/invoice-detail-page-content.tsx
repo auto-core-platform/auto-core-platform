@@ -172,7 +172,7 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
           <InvoiceInfoCard invoice={invoice} />
         </div>
 
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           <InvoiceLineItemsCard invoice={invoice} remainingLines={creditNotes.context?.remainingLines} />
         </div>
       </div>
