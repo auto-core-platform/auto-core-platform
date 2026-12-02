@@ -51,6 +51,44 @@ const finalizedInvoice = {
 };
 
 test.describe('Credit notes UI', () => {
+  test('AUT-705 opens the existing credit-note form from the current invoice', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({ json: createMockInvoiceCreditContext() }),
+    );
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+    await expect(page.getByRole('button', { name: DE_SALES.invoices.detail.creditNote })).toBeVisible();
+
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(page.getByText('Aktueller Datensatz')).toBeVisible();
+    await page.getByRole('option').and(page.locator('[data-action-id="invoice.createCreditNote"]')).click();
+
+    await expect(page).toHaveURL(/[?&]action=invoice\.createCreditNote/);
+    await expect(page.getByRole('dialog').getByLabel(DE_FINANCE.columns.reason)).toBeVisible();
+    await testInfo.attach('invoice-credit-note-from-palette', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-705 opens the shared void confirmation from the current credit note', async ({ page }, testInfo) => {
+    const draft = createMockCreditNote({ id: CREDIT_NOTE_ID, originalInvoiceId: INVOICE_ID, status: 'DRAFT' });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${CREDIT_NOTE_ID}`), (route) =>
+      route.fulfill({ json: draft }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ json: finalizedInvoice }),
+    );
+    await page.goto(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+    await expect(page.locator('[data-action-id="creditNote.void"]')).toBeVisible();
+
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(page.getByText('Aktueller Datensatz')).toBeVisible();
+    await page.getByRole('option').and(page.locator('[data-action-id="creditNote.void"]')).click();
+
+    await expect(page.getByRole('alertdialog')).toHaveAccessibleName(DE_FINANCE.creditNotes.detail.voidDialog.title);
+    await testInfo.attach('credit-note-void-from-palette', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
   test('happy path: create draft from invoice detail and autosave on credit note detail', async ({
     page,
   }) => {
@@ -125,9 +163,11 @@ test.describe('Credit notes UI', () => {
     await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
 
     await expect(page).toHaveURL(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+    const reason = page.getByRole('main').getByLabel(DE_FINANCE.columns.reason);
+    await expect(reason).toHaveValue(draftCredit.reason);
     const corePage = new AutoCorePage(page, 'Credit Note');
     const autoSavePromise = corePage.waitForAutoSave('/api/credit-notes');
-    await page.getByLabel(DE_FINANCE.columns.reason).fill('Updated correction reason');
+    await reason.fill('Updated correction reason');
     await autoSavePromise;
   });
 

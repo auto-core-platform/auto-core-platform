@@ -5,6 +5,7 @@ import { createCustomerPageActions, createPickerlExportAction, createVehiclePage
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextActionSection } from './global-search-context-actions'
 
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { getFocusedDataTableRowId } from '@/features/shortcuts/shortcut-guard'
 import { buildPaletteContextSection } from './build-palette-context-section'
@@ -63,6 +64,7 @@ function usePaletteRecordActions(
   inspectionEnabled: boolean,
 ) {
   const runContexts = usePaletteContextRunContexts(
+    translations,
     ref?.entity === 'vehicle' ? ref.id : '',
     ref?.entity === 'customer' ? ref.id : '',
   )
@@ -72,8 +74,9 @@ function usePaletteRecordActions(
     role,
     inspectionEnabled,
   )
+  const mountedActions = useCurrentRecordActions(ref)
   const recordSection = enabled && ref
-    ? buildPaletteContextSection(ref, role, query, recordData, translations, runContexts)
+    ? buildPaletteContextSection(ref, role, query, recordData, translations, runContexts, mountedActions)
     : null
   return { recordData, recordSection }
 }

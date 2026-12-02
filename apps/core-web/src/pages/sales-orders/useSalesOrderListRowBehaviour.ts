@@ -3,6 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
+import type { SalesOrder } from '@/api/types'
+import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-shortcuts'
 import { salesOrderDetailQueryOptions } from '@/api/sales-orders'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { useAuthRole } from '@/features/actions/use-auth-role'
@@ -14,7 +16,7 @@ import { useRegistryRowBehaviour } from '@/features/actions/use-registry-row-beh
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
 
-export function useSalesOrderListRowBehaviour() {
+export function useSalesOrderListRowBehaviour(records: SalesOrder[]) {
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -38,6 +40,8 @@ export function useSalesOrderListRowBehaviour() {
     () => ({ navigate, onDelete: handleDelete, t }),
     [handleDelete, navigate, t],
   )
+
+  useRegistryRowShortcuts({ role, definitions, runContext, records })
 
   return useRegistryRowBehaviour({
     role,

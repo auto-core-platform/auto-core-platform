@@ -8,6 +8,7 @@ export type GlobalSearchRecordRef =
   | { entity: 'vehicle'; id: string }
   | { entity: 'tyre_set'; id: string }
   | { entity: 'credit_note'; id: string }
+  | { entity: 'invoice'; id: string; fromList?: boolean }
   | { entity: 'sales_order'; id: string }
   /** An estimate version of the estimates list, known only while its row has focus. */
   | { entity: 'estimate'; id: string }
@@ -63,6 +64,21 @@ export function parseGlobalSearchRecordRef(
     return { entity: 'vehicle', id: vehicleId }
   }
 
+  return parseSalesRecordRef(pathname, focusedListRowId)
+}
+
+function parseSalesRecordRef(
+  pathname: string,
+  focusedListRowId?: string | null,
+): GlobalSearchRecordRef | null {
+  if (focusedListRowId && matchPath(APP_ROUTE_PATHS.creditNotes, pathname)) {
+    return { entity: 'credit_note', id: focusedListRowId }
+  }
+
+  if (focusedListRowId && matchPath(APP_ROUTE_PATHS.salesInvoices, pathname)) {
+    return { entity: 'invoice', id: focusedListRowId, fromList: true }
+  }
+
   const creditNote = matchPath({ path: APP_ROUTE_PATHS.creditNoteDetail, end: true }, pathname)
   if (creditNote?.params.id) {
     return { entity: 'credit_note', id: creditNote.params.id }
@@ -72,6 +88,16 @@ export function parseGlobalSearchRecordRef(
   const salesOrderId = salesOrder?.params.id
   if (salesOrderId && !RESERVED_SALES_ORDER_DETAIL_SEGMENTS.has(salesOrderId)) {
     return { entity: 'sales_order', id: salesOrderId }
+  }
+
+  return parseInvoiceRecordRef(pathname)
+}
+
+function parseInvoiceRecordRef(pathname: string): GlobalSearchRecordRef | null {
+  const invoice = matchPath(APP_ROUTE_PATHS.salesInvoiceEdit, pathname)
+    ?? matchPath(APP_ROUTE_PATHS.salesInvoiceDetail, pathname)
+  if (invoice?.params.id && !matchPath(APP_ROUTE_PATHS.salesInvoiceNew, pathname)) {
+    return { entity: 'invoice', id: invoice.params.id }
   }
 
   return null

@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { Printer } from 'lucide-react'
+import { Printer, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 
 import {
@@ -99,10 +99,44 @@ export function createCreditNotePrintAction(
     kind: 'run',
     label: t('actions.print'),
     icon: Printer,
+    shortcutKey: 'p',
     isAllowedForRole: canPrintCreditNote,
     isEnabled: (record) =>
       record.status === 'FINALIZED' &&
       (record.canGenerate || Boolean(record.pdfGeneratedAt)),
     run: runPrintCreditNote,
   }
+}
+
+type CreditNoteDraftActionContext = {
+  openFinalize: () => void
+  onVoid: () => Promise<void>
+}
+
+export function createCreditNoteDraftActions(t: TFunction<'finance'>) {
+  const finalize: EntityActionDefinition<CreditNoteResponseDto, CreditNoteDraftActionContext> = {
+    id: ENTITY_ACTION_IDS.creditNoteFinalize,
+    kind: 'dialog',
+    label: t('actions.finalize'),
+    isAllowedForRole: canManageCreditNotes,
+    isEnabled: (note) => note.status === 'DRAFT',
+    run: (_note, { openFinalize }) => openFinalize(),
+  }
+  const voidDraft: EntityActionDefinition<CreditNoteResponseDto, CreditNoteDraftActionContext> = {
+    id: ENTITY_ACTION_IDS.creditNoteVoid,
+    kind: 'run',
+    label: t('actions.void'),
+    icon: Trash2,
+    destructive: true,
+    confirm: {
+      title: t('creditNotes.detail.voidDialog.title'),
+      description: t('creditNotes.detail.voidDialog.description'),
+      confirmLabel: t('creditNotes.detail.voidDialog.confirm'),
+      cancelLabel: t('actions.cancel'),
+    },
+    isAllowedForRole: canManageCreditNotes,
+    isEnabled: (note) => note.status === 'DRAFT',
+    run: (_note, { onVoid }) => onVoid(),
+  }
+  return { finalize, voidDraft }
 }

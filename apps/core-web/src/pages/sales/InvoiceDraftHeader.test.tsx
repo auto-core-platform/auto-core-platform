@@ -8,7 +8,8 @@ import { InvoiceDraftHeader } from './InvoiceDraftHeader'
 type HeaderProps = ComponentProps<typeof InvoiceDraftHeader>
 
 const headerProps = (overrides: Partial<HeaderProps> = {}): HeaderProps => ({
-  salesOrderId: 'so-1',
+  invoice: { id: 'inv-1', status: 'DRAFT', invoice_number: null, sales_order_id: 'so-1' },
+  role: 'SALES',
   saveStatus: 'idle',
   salesOrderStatus: 'CONFIRMED',
   salesOrderBlocksFinalize: false,

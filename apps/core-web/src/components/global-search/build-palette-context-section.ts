@@ -13,13 +13,14 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
 import type { EstimateRowActionContext } from '@/features/actions/estimate-row-actions'
 import { createEstimateRowActions } from '@/features/actions/estimate-row-actions'
-import type { SalesOrder, WorkshopOrder } from '@/api/types'
+import type { Invoice, SalesOrder, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
 import { createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
 import type { VehicleRowActionContext } from '@/features/actions/vehicle-row-actions'
 import { createVehicleRowActions } from '@/features/actions/vehicle-row-actions'
+import { createInvoiceDownloadAction } from '@/features/actions/invoice-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import type { WorkshopOrderRowActionContext } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction } from '@/features/actions/work-order-row-actions'
@@ -50,6 +51,7 @@ type PaletteContextRunContexts = {
   tyreSet: TyreSetRowActionContext
   creditNote: CreditNoteRowActionContext
   salesOrder: SalesOrderRowActionContext
+  invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown> }
 }
 
 type PaletteRecords = {
@@ -63,6 +65,7 @@ type PaletteRecords = {
   tyreSet?: TyreSet
   creditNote?: CreditNoteResponseDto
   salesOrder?: SalesOrder
+  invoice?: Invoice
 }
 
 type PaletteSectionInput = {
@@ -279,6 +282,16 @@ const PALETTE_ITEMS: Record<
   tyre_set: tyreSetItems,
   credit_note: creditNoteItems,
   sales_order: salesOrderItems,
+  invoice: ({ records, role, translations, runContexts }) => {
+    if (!records.invoice || !runContexts.invoice) return []
+    return mapRegistryActionsToPalette(
+      [createInvoiceDownloadAction(translations.sales)],
+      role,
+      records.invoice,
+      runContexts.invoice,
+      ({ label }) => records.invoice?.invoice_number ?? label,
+    )
+  },
 }
 
 function paletteItems(input: PaletteSectionInput): PaletteContextAction[] {
@@ -295,9 +308,10 @@ export function buildPaletteContextSection(
   records: PaletteRecords,
   translations: PaletteContextTranslations,
   runContexts: PaletteContextRunContexts,
+  mountedActions: PaletteContextAction[] = [],
 ): PaletteContextActionSection | null {
   const filtered = filterPaletteContextActions(
-    paletteItems({ ref, role, records, translations, runContexts }),
+    [...paletteItems({ ref, role, records, translations, runContexts }), ...mountedActions],
     query,
   )
   if (filtered.length === 0) return null
