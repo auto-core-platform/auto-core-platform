@@ -228,6 +228,14 @@ describe('HrLeaveService', () => {
   // ── cancelLeave ───────────────────────────────────────────────────────────
 
   describe('cancelLeave', () => {
+    beforeEach(() => {
+      jest.useFakeTimers({ now: new Date('2026-11-30T12:00:00.000Z') });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
     it('allows an employee to cancel own future leave', async () => {
       mockTenantContext.getAuthenticatedUser.mockReturnValue({
         role: 'SALES',

@@ -242,12 +242,14 @@ steps:
         export VITE_SENTRY_TRACES_SAMPLE_RATE="${_VITE_SENTRY_TRACES_SAMPLE_RATE}"
         export VITE_FEATURE_AGENT_SUPERVISION="${_VITE_FEATURE_AGENT_SUPERVISION}"
         export VITE_SOCKET_BASE_URL="${_VITE_SOCKET_BASE_URL}"
+        # Firebase Hosting buffers rewritten responses. Search streams use the same direct API origin as sockets.
+        export VITE_SEARCH_API_BASE_URL="${_VITE_SOCKET_BASE_URL}"
         npm ci
         npm run build --workspace=core-web
         node tools/verify-build-chunks.mjs --dist apps/core-web/dist
 
   - id: deploy-firebase-hosting
-    waitFor: [migrate-db, build-frontend]
+    waitFor: [deploy-cloud-run, build-frontend]
     name: us-docker.pkg.dev/firebase-cli/us/firebase
     args:
       - deploy

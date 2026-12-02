@@ -2,26 +2,46 @@ import {
   Body,
   Controller,
   Get,
+  HttpStatus,
   Param,
   ParseUUIDPipe,
   Post,
   Query,
+  Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiCreatedResponse,
+  ApiOkResponse,
+  ApiTags,
+} from '@nestjs/swagger';
+import type { Response } from 'express';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
+import { MAX_IMAGE_BYTES } from '../mechanic/dto/media.dto.js';
 import {
   CreateTyreMeasurementDto,
+  OrderTyreMediaItemDto,
+  OrderTyreMediaListDto,
   TyreMeasurementListResponseDto,
   TyreMeasurementQueryDto,
   TyreMeasurementResponseDto,
+  UploadOrderTyreMediaBodyDto,
 } from './tyre-measurement.dto.js';
+import { TyreMeasurementMediaService } from './tyre-measurement-media.service.js';
 import { TyreMeasurementService } from './tyre-measurement.service.js';
 
 @ApiTags('tyre-measurements')
 @MechanicAccessible()
 @Controller()
 export class TyreMeasurementController {
-  constructor(private readonly measurements: TyreMeasurementService) {}
+  constructor(
+    private readonly measurements: TyreMeasurementService,
+    private readonly media: TyreMeasurementMediaService,
+  ) {}
 
   @Post('workshop-orders/:id/tyre-measurements')
   @ApiCreatedResponse({ type: TyreMeasurementResponseDto })
@@ -30,6 +50,34 @@ export class TyreMeasurementController {
     @Body() dto: CreateTyreMeasurementDto,
   ) {
     return this.measurements.create({ kind: 'order', id }, dto);
+  }
+
+  @Get('workshop-orders/:id/tyre-measurements/media')
+  @ApiOkResponse({ type: OrderTyreMediaListDto })
+  listOrderMedia(@Param('id', ParseUUIDPipe) id: string) {
+    return this.media.listForOrder(id);
+  }
+
+  @Post('workshop-orders/:id/tyre-measurements/media')
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: MAX_IMAGE_BYTES } }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({ type: UploadOrderTyreMediaBodyDto })
+  @ApiCreatedResponse({ type: OrderTyreMediaItemDto })
+  @ApiOkResponse({ type: OrderTyreMediaItemDto })
+  async uploadOrderMedia(
+    @Param('id', ParseUUIDPipe) id: string,
+    @UploadedFile() file: Express.Multer.File | undefined,
+    @Body('client_upload_id') clientUploadId: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<OrderTyreMediaItemDto> {
+    const result = await this.media.uploadForOrder(id, {
+      file,
+      clientUploadId,
+    });
+    res.status(result.created ? HttpStatus.CREATED : HttpStatus.OK);
+    return result.item;
   }
 
   @Post('workshop-check-ins/:id/tyre-measurements')

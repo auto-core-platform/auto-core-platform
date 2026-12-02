@@ -1,4 +1,5 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Locator, type Page } from '@playwright/test'
+import type { PlannerBooking } from '../src/api/workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { createMockBay } from './utils/mock-factories'
@@ -42,7 +43,7 @@ test.describe('Blueprint: Workshop Planner', () => {
       },
     ],
     employeesAway: [],
-    bookings: [],
+    bookings: [] as PlannerBooking[],
   }
 
   async function setupPlannerRoutes(page: import('@playwright/test').Page, planner = mockPlanner) {
@@ -101,6 +102,169 @@ test.describe('Blueprint: Workshop Planner', () => {
           meta: { total: 1, page: 1, limit: 20, totalPages: 1 },
         }),
       })
+    })
+  }
+
+  const secondBay = createMockBay({ id: 'bay-planner-002', name: 'Planner Bay 02', sortOrder: 2 })
+  const monday = '2026-08-17'
+  const tuesday = '2026-08-18'
+
+  function layoutBooking(id: string, date: string, start: string, end: string): PlannerBooking {
+    return {
+      orderId: id,
+      orderNumber: `WO-2026-${id}`,
+      bayId: secondBay.id,
+      status: 'SCHEDULED',
+      occupancyKind: 'BOOKING',
+      scheduledStartAt: `${date}T${start}:00.000Z`,
+      scheduledEndAt: `${date}T${end}:00.000Z`,
+      vehicle: { id: `veh-${id}`, make: 'VW', model: 'Golf', year: 2020, plate: `W-${id}A` },
+    }
+  }
+
+  const overlapping = [
+    layoutBooking('0003', monday, '05:30', '08:30'),
+    layoutBooking('0011', monday, '06:00', '07:30'),
+  ]
+
+  async function openLayout(page: Page, mode: 'day' | 'week', bookings: PlannerBooking[]) {
+    await setupPlannerRoutes(page, { ...mockPlanner, bays: [mockBay, secondBay], bookings })
+    await page.addInitScript((view) => {
+      window.localStorage.setItem('workshop-planner-view', view)
+      window.localStorage.setItem('acp:sidebar-collapsed', 'true')
+    }, mode)
+    await new AutoCorePage(page, P.page.title).navigate(`/workshop/planner?date=${monday}`)
+  }
+
+  async function visibleBox(locator: Locator) {
+    await expect(locator).toBeVisible()
+    const box = await locator.boundingBox()
+    if (!box) throw new Error('Expected a visible planner element')
+    return box
+  }
+
+  async function expectNoPageOverflow(page: Page) {
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(
+      page.viewportSize()?.width,
+    )
+  }
+
+  for (const width of [1280, 375, 390]) {
+    test(`AUT-1117: overlapping day bookings stay readable at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      await openLayout(page, 'day', overlapping)
+
+      const [first, second] = await Promise.all([
+        visibleBox(page.getByTestId('planner-booking-0003')),
+        visibleBox(page.getByTestId('planner-booking-0011')),
+      ])
+      expect(first.y + first.height).toBeLessThanOrEqual(second.y)
+
+      const plainSlot = page.getByTestId(`planner-slot-${BAY_ID}__${monday}T05:30:00.000Z`)
+      const overlappingSlot = page.getByTestId(`planner-slot-${secondBay.id}__${monday}T05:30:00.000Z`)
+      expect((await visibleBox(overlappingSlot)).height).toBe(2 * (await visibleBox(plainSlot)).height)
+
+      for (const booking of overlapping) {
+        const card = page.getByTestId(`planner-booking-${booking.orderId}`)
+        const number = card.getByText(booking.orderNumber, { exact: true })
+        const plate = card.getByText(booking.vehicle.plate!, { exact: true })
+        const [numberBox, plateBox] = await Promise.all([visibleBox(number), visibleBox(plate)])
+        expect(numberBox.y + numberBox.height).toBeLessThanOrEqual(plateBox.y)
+        expect(await number.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+        expect(await plate.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      }
+      await expectNoPageOverflow(page)
+      await testInfo.attach(`aut-1117-day-overlap-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const width of [1280, 375]) {
+    test(`AUT-1117: a 90-minute week card fills its cell at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const short = layoutBooking('0074', monday, '05:30', '07:00')
+      await openLayout(page, 'week', [overlapping[1]!, short])
+
+      const cell = page.getByTestId(`planner-week-slot-${secondBay.id}__${monday}`)
+      const card = cell.getByTestId('planner-booking-0074')
+      await card.scrollIntoViewIfNeeded()
+      const box = await visibleBox(card)
+      const next = await visibleBox(cell.getByTestId('planner-booking-0011'))
+      const contentWidth = await cell.evaluate((el) => {
+        const { paddingLeft, paddingRight } = getComputedStyle(el)
+        return el.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight)
+      })
+      expect(Math.abs(box.width - contentWidth)).toBeLessThan(1)
+      expect(box.y + box.height).toBeLessThanOrEqual(next.y)
+      for (const value of ['WO-2026-0074', 'W-0074A', '07:30–09:00']) {
+        const label = card.getByText(value, { exact: true })
+        await expect(label).toBeInViewport()
+        expect(await label.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+      }
+      await expectNoPageOverflow(page)
+      await testInfo.attach(`aut-1117-week-short-order-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test(`AUT-1117: the week overflow chip opens the chosen day at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      const bookings = [
+        layoutBooking('0071', tuesday, '05:30', '07:00'),
+        layoutBooking('0072', tuesday, '06:00', '07:30'),
+        layoutBooking('0073', tuesday, '06:30', '08:00'),
+      ]
+      await openLayout(page, 'week', bookings)
+
+      const chip = page.getByRole('button', { name: /^1 weiteren Auftrag am .* anzeigen$/ })
+      await expect(chip).toHaveText('+1')
+      await expect(page.getByTestId('planner-booking-0073')).toHaveCount(0)
+      await chip.scrollIntoViewIfNeeded()
+      await testInfo.attach(`aut-1117-week-overflow-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await chip.focus()
+      await chip.press('Enter')
+
+      await expect(page.getByRole('radio', { name: P.viewMode.day })).toBeChecked()
+      await expect(page.getByTestId(`planner-slot-${secondBay.id}__${tuesday}T05:30:00.000Z`)).toBeVisible()
+      const lastCard = page.getByTestId('planner-booking-0073')
+      await lastCard.scrollIntoViewIfNeeded()
+      await expect(lastCard).toBeInViewport()
+      await testInfo.attach(`aut-1117-day-from-overflow-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  for (const mode of ['day', 'week'] as const) {
+    test(`AUT-1117: dragging the second ${mode} card reschedules to the target slot`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 812 })
+      const orderPath = '/api/workshop/orders/0011'
+      const bookings = overlapping.map((booking) => ({ ...booking }))
+      await page.route(AutoCorePage.apiRouteMatcher(orderPath), async (route) => {
+        if (route.request().method() === 'PATCH') {
+          Object.assign(bookings[1]!, route.request().postDataJSON())
+        }
+        await route.fulfill({ json: { id: '0011', status: 'SCHEDULED' } })
+      })
+      await openLayout(page, mode, bookings)
+      const card = page.getByTestId('planner-booking-0011')
+      const target = page.getByTestId(mode === 'day'
+        ? `planner-slot-${BAY_ID}__${monday}T05:30:00.000Z`
+        : `planner-week-slot-${BAY_ID}__${tuesday}`)
+      const [sourceBox, targetBox] = await Promise.all([visibleBox(card), visibleBox(target)])
+
+      const patch = page.waitForRequest((request) =>
+        new URL(request.url()).pathname === orderPath && request.method() === 'PATCH',
+      )
+      await page.mouse.move(sourceBox.x + sourceBox.width / 2, sourceBox.y + sourceBox.height / 2)
+      await page.mouse.down()
+      await page.mouse.move(targetBox.x + targetBox.width / 2, targetBox.y + targetBox.height / 2, { steps: 12 })
+      await page.mouse.up()
+
+      expect((await patch).postDataJSON()).toMatchObject({
+        bayId: BAY_ID,
+        scheduledStartAt: mode === 'day' ? `${monday}T05:30:00.000Z` : `${tuesday}T06:00:00.000Z`,
+        scheduledEndAt: mode === 'day' ? `${monday}T07:00:00.000Z` : `${tuesday}T07:30:00.000Z`,
+      })
+      const destination = mode === 'day' ? page.locator('div.relative').filter({ has: target }) : target
+      await expect(destination.getByTestId('planner-booking-0011')).toBeVisible()
+      await expect(card).toHaveCount(1)
+      await testInfo.attach(`aut-1117-${mode}-rescheduled-1280`, { body: await page.screenshot(), contentType: 'image/png' })
     })
   }
 

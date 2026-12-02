@@ -1,42 +1,58 @@
-import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { fetchSearch, searchKeys, type SearchGroup } from '@/api/search'
+import { useEffect, useMemo, useState } from 'react'
+import { experimental_streamedQuery, useQuery } from '@tanstack/react-query'
+import { fetchSearchGroups, searchKeys, type SearchGroup } from '@/api/search'
 import { isSearchableQuery, parseSearchInput } from '@/components/global-search/global-search-types'
 
 const SEARCH_DEBOUNCE_MS = 300
 
-/**
- * One debounced GET /api/search for the palette input. Stale requests are aborted through the
- * query function's signal. `groups` stays empty while the input is still being debounced.
- */
-export function useGlobalSearch(input: string) {
+function useRetainedSearchGroups(scope: string | null, groups: SearchGroup[] | undefined) {
+  const [previous, setPrevious] = useState({ scope, groups })
+  // Cancelling a superseded stream can roll back its query cache, so remember what was visible.
+  const retained = scope === previous.scope ? groups ?? previous.groups : groups
+  if (scope !== previous.scope || retained !== previous.groups) {
+    setPrevious({ scope, groups: retained })
+  }
+  return retained
+}
+
+export function useGlobalSearch(input: string, scope: string | null) {
   const trimmed = input.trim()
-  const [debounced, setDebounced] = useState(trimmed)
+  const parsed = useMemo(() => parseSearchInput(trimmed), [trimmed])
+  const [debounced, setDebounced] = useState<typeof parsed>()
 
   useEffect(() => {
-    const timer = setTimeout(() => setDebounced(trimmed), SEARCH_DEBOUNCE_MS)
+    const timer = setTimeout(() => setDebounced(parsed), SEARCH_DEBOUNCE_MS)
     return () => clearTimeout(timer)
-  }, [trimmed])
+  }, [parsed])
 
-  const { q, types } = parseSearchInput(debounced)
-  const enabled = isSearchableQuery(q)
-  const isSettled = trimmed === debounced
+  const { q, types } = parsed
+  const searchScope = isSearchableQuery(q) ? scope : null
+  const wantsSearch = searchScope !== null
+  const isDebouncing = parsed !== debounced
+  const enabled = wantsSearch && !isDebouncing
   const query = useQuery({
-    queryKey: searchKeys.results(q, types),
-    queryFn: ({ signal }) => fetchSearch(q, types, signal),
+    queryKey: searchKeys.results(searchScope, q, types),
+    queryFn: experimental_streamedQuery({
+      streamFn: ({ signal }) => fetchSearchGroups(q, types, signal),
+      refetchMode: 'replace',
+    }),
     enabled,
     retry: false,
-    // The app default keeps data fresh for 5 minutes; search hits change with every create and site switch.
     staleTime: 0,
     gcTime: 0,
+    refetchOnWindowFocus: false,
   })
 
-  const groups: SearchGroup[] = enabled && isSettled ? (query.data?.groups ?? []) : []
-  const wantsSearch = isSearchableQuery(parseSearchInput(trimmed).q)
+  const currentGroups = query.data
+  const replacement = query.isFetching && !currentGroups?.some((group) => group.results.length)
+    ? undefined
+    : currentGroups
+  const retained = useRetainedSearchGroups(searchScope, replacement)
 
   return {
-    groups,
-    isLoading: wantsSearch && (!isSettled || query.isLoading),
-    error: enabled && isSettled ? query.error : null,
+    groups: retained ?? currentGroups ?? [],
+    isSearching: wantsSearch && (isDebouncing || query.isFetching),
+    isLoading: enabled && query.isFetching && !replacement,
+    error: enabled ? query.error : null,
   }
 }

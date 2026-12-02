@@ -184,6 +184,7 @@ describe('GlobalSearch context actions', () => {
     vi.mocked(searchHook.useGlobalSearch).mockReturnValue({
       groups: [],
       isLoading: false,
+      isSearching: false,
       error: null,
     })
     vi.mocked(workshopApi.useWorkshopOrder).mockReturnValue({

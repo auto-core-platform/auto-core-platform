@@ -583,6 +583,18 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'TyreMeasurementController.listOrderMedia': op(
+    'tyre.measurement.read',
+    EVERY_ROLE,
+    'site',
+    ['document_site'],
+  ),
+  'TyreMeasurementController.uploadOrderMedia': op(
+    'tyre.measurement.create',
+    BACK_OFFICE_TECH,
+    'site',
+    ['document_site'],
+  ),
   'TyreMeasurementController.createForCheckIn': op(
     'tyre.measurement.create',
     BACK_OFFICE_TECH,

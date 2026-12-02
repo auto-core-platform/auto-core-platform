@@ -14,7 +14,6 @@ import { AppModule } from '../src/app.module.js';
 import { createGlobalValidationPipe, GlobalExceptionFilter } from '../src/common/index.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { CloudTasksService } from '../src/common/services/cloud-tasks.service.js';
-import { PlaywrightBrowserService } from '../src/common/services/playwright-browser.service.js';
 import { signPdfTaskPayload } from '../src/common/pdf/pdf-task-payload.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -1369,7 +1368,7 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       }
     });
 
-    it('does not launch a browser for user PDF enqueue when Cloud Tasks handles rendering', async () => {
+    it('queues the warranty claim PDF and renders it only on the worker request', async () => {
       const workerSecret = 'warranty-claim-e2e-worker-secret';
       process.env.CLOUD_TASKS_WORKER_SECRET = workerSecret;
       process.env.CLOUD_TASKS_TARGET_BASE_URL =
@@ -1378,8 +1377,8 @@ describe('Warranty claims (AUT-464, e2e)', () => {
       const fixture = await seedOrder();
       const claimId = await createClaim(fixture.orderId, completeClaimBody(fixture));
 
-      const browserService = app.get(PlaywrightBrowserService);
-      const getBrowserSpy = jest.spyOn(browserService, 'getBrowser');
+      const renderer = app.get(WarrantyClaimPdfRenderer);
+      const renderSpy = jest.spyOn(renderer, 'render');
 
       const cloudTasks = app.get(CloudTasksService);
       const previousWorkerSecret = process.env.CLOUD_TASKS_WORKER_SECRET;
@@ -1391,10 +1390,15 @@ describe('Warranty claims (AUT-464, e2e)', () => {
         .mockImplementation(async () => ({ taskId: 'task-warranty-claim-1' }));
 
       try {
-        await request(app.getHttpServer())
+        const queued = await request(app.getHttpServer())
           .post(`${claimsPath(fixture.orderId, claimId)}/pdf`)
           .set('Authorization', `Bearer ${adminToken}`)
           .expect(201);
+
+        expect(queued.body).toMatchObject({
+          enqueued: true,
+          taskId: 'task-warranty-claim-1',
+        });
 
         expect(enqueueSpy).toHaveBeenCalledWith(
           expect.objectContaining({
@@ -1403,7 +1407,7 @@ describe('Warranty claims (AUT-464, e2e)', () => {
             workerRelativePath: `workshop/orders/${fixture.orderId}/warranty-claims/${claimId}/pdf/worker`,
           }),
         );
-        expect(getBrowserSpy).not.toHaveBeenCalled();
+        expect(renderSpy).not.toHaveBeenCalled();
 
         await request(app.getHttpServer())
           .get(`${claimsPath(fixture.orderId, claimId)}/pdf`)
@@ -1429,9 +1433,8 @@ describe('Warranty claims (AUT-464, e2e)', () => {
           adminToken,
         );
         expect(body.subarray(0, 5).toString('latin1')).toBe('%PDF-');
-        expect(getBrowserSpy.mock.calls.length).toBeGreaterThan(0);
       } finally {
-        getBrowserSpy.mockRestore();
+        renderSpy.mockRestore();
         isEnabledSpy.mockRestore();
         enqueueSpy.mockRestore();
         if (previousWorkerSecret === undefined) {

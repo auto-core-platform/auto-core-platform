@@ -5,15 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TyreMeasurementSection } from './TyreMeasurementSection'
 import { measurement } from './tyre-report.test-fixtures'
 
-const mocks = vi.hoisted(() => ({ role: 'TECH', loading: false, create: vi.fn(), list: vi.fn() }))
+const mocks = vi.hoisted(() => ({ role: 'TECH', loading: false, create: vi.fn(), list: vi.fn(), uploadOrderMedia: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: mocks.role } }) }))
 vi.mock('@/api/tyre-measurements', () => ({
   useTyreMeasurements: (...args: unknown[]) => { mocks.list(...args); return { data: mocks.loading ? undefined : { data: [measurement] }, isLoading: mocks.loading, isError: false } },
+  useOrderTyreMediaList: () => ({ data: [], refetch: vi.fn() }),
+  uploadOrderTyreMedia: (...args: unknown[]) => mocks.uploadOrderMedia(...args),
   useCreateTyreMeasurement: () => ({ mutateAsync: mocks.create }),
-}))
-vi.mock('@/api/workshop-check-in', () => ({
-  useWorkshopCheckIn: () => ({ data: null }), useWorkshopCheckInMedia: () => ({ data: [] }),
-  uploadWorkshopCheckInMedia: vi.fn(),
 }))
 
 function show(kind: 'order' | 'check-in', role = 'TECH', readOnly = false) {
@@ -75,4 +73,10 @@ describe('TyreMeasurementSection placements', () => {
     show('check-in', 'TECH', true)
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
   })
+
+  it.each(['TECH', 'ADMIN'] as const)('offers one-tap photo upload in the work-order dialog for %s without a draft check-in', (role) => {
+    show('order', role)
+    expect(screen.getByLabelText('Vorne links Reifenfoto aufnehmen')).toBeInTheDocument()
+  })
 })
+

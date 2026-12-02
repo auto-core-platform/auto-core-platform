@@ -58,6 +58,48 @@ export function useTyreMeasurements(parent: TyreMeasurementParent, enabled = tru
   return { ...query, data: accessRejected ? undefined : query.data }
 }
 
+export type OrderTyreMediaItem = components['schemas']['OrderTyreMediaItemDto']
+type OrderTyreMediaList = components['schemas']['OrderTyreMediaListDto']
+
+export async function fetchOrderTyreMedia(orderId: string): Promise<OrderTyreMediaItem[]> {
+  const response = await fetchWithAuth(`/api/workshop-orders/${orderId}/tyre-measurements/media`)
+  if (!response.ok) {
+    await throwApiResponseError(response, 'Failed to load tyre media')
+  }
+  const body = (await response.json()) as OrderTyreMediaList
+  return body.data
+}
+
+export async function uploadOrderTyreMedia(
+  orderId: string,
+  payload: { file: File; clientUploadId: string },
+): Promise<OrderTyreMediaItem> {
+  if (!navigator.onLine) throw new TypeError('Failed to fetch')
+  const formData = new FormData()
+  formData.append('file', payload.file)
+  formData.append('client_upload_id', payload.clientUploadId)
+  const response = await fetchWithAuth(`/api/workshop-orders/${orderId}/tyre-measurements/media`, {
+    method: 'POST',
+    body: formData,
+  })
+  if (!response.ok) {
+    await throwApiResponseError(response, 'Failed to upload tyre photo')
+  }
+  return response.json() as Promise<OrderTyreMediaItem>
+}
+
+export function useOrderTyreMediaList(orderId: string, enabled = true) {
+  const siteId = useAuthSession().data?.activeSiteId ?? null
+  const query = useQuery({
+    queryKey: tyreMeasurementKeys.orderMedia(orderId, siteId),
+    queryFn: () => fetchOrderTyreMedia(orderId),
+    enabled,
+  })
+  const status = normalizeApiError(query.error)?.status
+  const accessRejected = status === 401 || status === 403 || status === 404
+  return { ...query, data: accessRejected ? undefined : query.data }
+}
+
 export function useCreateTyreMeasurement(parent: TyreMeasurementParent) {
   const queryClient = useQueryClient()
   return useMutation({

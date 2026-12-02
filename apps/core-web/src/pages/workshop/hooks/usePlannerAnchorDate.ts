@@ -31,5 +31,5 @@ export function usePlannerAnchorDate(settingsTimezone: string | undefined) {
     setAnchorDate((current) => addLocalDays(current, days))
   }, [])
 
-  return { anchorDate, shiftAnchor }
+  return { anchorDate, setAnchorDate, shiftAnchor }
 }
