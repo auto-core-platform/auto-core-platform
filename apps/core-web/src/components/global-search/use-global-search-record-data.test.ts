@@ -7,8 +7,8 @@ import { fetchWithAuth } from '@/api/client'
 import { useGlobalSearchRecordData } from './use-global-search-record-data'
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
-vi.mock('@/api/customers', () => ({ useCustomer: () => ({ isLoading: false }) }))
-vi.mock('@/api/vehicles', () => ({ useVehicle: () => ({ isLoading: false }) }))
+vi.mock('@/api/customers', () => ({ useCustomer: () => ({ isLoading: false }), useCustomerNotes: () => ({}) }))
+vi.mock('@/api/vehicles', () => ({ useVehicle: () => ({ isLoading: false }), useVehicleParties: () => ({}), useOpenPickerlWorkshopOrder: () => ({}) }))
 vi.mock('@/api/workshop', () => ({ useWorkshopOrder: () => ({ isLoading: false }) }))
 vi.mock('@/api/workshop-estimates', () => ({ useWorkshopEstimateVersion: () => ({ isLoading: false }) }))
 
@@ -31,7 +31,7 @@ describe('tyre set palette record data', () => {
     }
     vi.mocked(fetchWithAuth).mockResolvedValue(new Response(JSON.stringify(record)))
     const { result } = renderHook(
-      () => useGlobalSearchRecordData({ entity: 'tyre_set', id: 'set-1' }, true),
+      () => useGlobalSearchRecordData({ entity: 'tyre_set', id: 'set-1' }, true, undefined, false),
       { wrapper },
     )
     expect(result.current.isLoadingContext).toBe(true)
@@ -42,7 +42,7 @@ describe('tyre set palette record data', () => {
 
   it.each([false, true])('does not fetch tyre sets without an enabled tyre set context (%s)', (enabled) => {
     renderHook(
-      () => useGlobalSearchRecordData(enabled ? { entity: 'customer', id: 'customer-1' } : { entity: 'tyre_set', id: 'set-1' }, enabled),
+      () => useGlobalSearchRecordData(enabled ? { entity: 'customer', id: 'customer-1' } : { entity: 'tyre_set', id: 'set-1' }, enabled, undefined, false),
       { wrapper },
     )
     expect(fetchWithAuth).not.toHaveBeenCalled()

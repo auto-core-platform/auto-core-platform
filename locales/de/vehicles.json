@@ -352,6 +352,8 @@
     "validOpen": "offen",
     "loadFailed": "Beteiligte konnten nicht geladen werden.",
     "addFailed": "Beteiligter konnte nicht hinzugefügt werden.",
+    "endConfirmTitle": "Fahrzeugzuordnung beenden?",
+    "endConfirmDescription": "Die Zuordnung endet heute und bleibt in der Fahrzeughistorie erhalten.",
     "endFailed": "Beteiligter konnte nicht beendet werden.",
     "added": "Beteiligter hinzugefügt.",
     "ended": "Beteiligter beendet.",

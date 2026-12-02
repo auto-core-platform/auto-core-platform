@@ -1,0 +1,61 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { TFunction } from 'i18next'
+import type { Vehicle } from '@/api/types'
+import { createCustomerPageActions, createVehicleInspectionActions, createVehiclePageActions, customerServiceVehicleChoices } from './customer-vehicle-page-actions'
+import { executeEntityAction, filterEntityActions, resolveEntityActionChildren } from './entity-action'
+import baseline from './registry-parity.baseline.json'
+
+const customerT = ((key: string) => key) as TFunction<'customers'>
+const vehicleT = ((key: string) => key) as TFunction<'vehicles'>
+const record = { id: 'record-1' }
+
+describe('customer and vehicle action parity', () => {
+  it('has no grandfathered buttons on customer or vehicle pages', () => {
+    expect(baseline.filter((entry) => /^pages\/(customers|vehicles)\//.test(entry))).toEqual([])
+  })
+
+  it('keeps list paging when opening the create vehicle dialog from the list', () => {
+    const navigate = vi.fn()
+    executeEntityAction(createVehiclePageActions(vehicleT).create, record, {
+      navigate,
+      location: { pathname: '/vehicles', search: '?page=2' },
+    })
+    expect(navigate).toHaveBeenCalledWith('/vehicles?page=2&action=vehicle.create', { replace: true })
+  })
+
+  it('opens the existing consent tab and targets the requested dialog', () => {
+    const navigate = vi.fn()
+    executeEntityAction(createCustomerPageActions(customerT).revoke, record, { navigate })
+    expect(navigate).toHaveBeenCalledWith('/customers/record-1?tab=consent&action=customer.revokeConsent', { replace: false })
+  })
+
+  it.each(['OWNER', 'ADMIN', 'SALES', 'TECH', 'ACCOUNTING', 'DEMO'] as const)(
+    'matches consent and vehicle party write availability for %s',
+    (role) => {
+      const expected = ['OWNER', 'ADMIN', 'SALES'].includes(role) ? 2 : 0
+      const actions = [createCustomerPageActions(customerT).grant, createVehiclePageActions(vehicleT).addParty]
+      expect(filterEntityActions(actions, role, record)).toHaveLength(expected)
+    },
+  )
+
+  it('opens the service form for the vehicle chosen from the palette', () => {
+    const navigate = vi.fn()
+    const vehicles: Vehicle[] = [
+      { id: 'vehicle-1', year: 2020, make: 'Audi', model: 'A4' },
+      { id: 'vehicle-2', year: 2021, make: 'VW', model: 'Golf' },
+    ]
+    const context = { navigate }
+    const choices = resolveEntityActionChildren(customerServiceVehicleChoices(vehicles), record, context)
+    const golf = choices?.find((choice) => choice.label === '2021 VW Golf')
+    golf?.run?.(record, context)
+    expect(navigate).toHaveBeenCalledWith('/customers/record-1?action=customer.startService.vehicle2', { replace: false })
+  })
+
+  it.each([
+    [{ id: 'order-1' }, 'vehicle.openInspectionOrder'],
+    [null, 'vehicle.createInspectionOrder'],
+  ] as const)('offers the inspection order action that matches the loaded order (%j)', (openOrder, id) => {
+    const { openOrder: open, createOrder } = createVehicleInspectionActions(vehicleT)
+    expect(filterEntityActions([open, createOrder], 'ADMIN', { ...record, openOrder }).map((action) => action.id)).toEqual([id])
+  })
+})

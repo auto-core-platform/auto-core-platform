@@ -197,10 +197,11 @@ export function buildCreditNotePaletteContextActions(
 }
 
 export function intakePrefillForRecord(
-  ref: GlobalSearchRecordRef,
+  ref: GlobalSearchRecordRef | null,
   order: WorkshopOrder | undefined,
   vehicle: Vehicle | undefined,
 ): WorkshopIntakePrefill | null {
+  if (!ref) return null
   if (ref.entity === 'workshop_order' && order) {
     return { customerId: order.customer?.id, vehicleId: order.vehicle?.id }
   }
