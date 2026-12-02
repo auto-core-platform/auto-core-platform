@@ -210,4 +210,88 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       contentType: 'image/png',
     })
   })
+
+  // AUT-1110: WHEN Fahrzeug detail → Beteiligte is opened at 375 and 390 THEN Beenden is visible without page overflow.
+  test('WHEN Fahrzeug detail → Beteiligte is opened at 375 and 390 THEN Beenden is visible inside the viewport without page overflow', async ({ page }, testInfo) => {
+    const activeParty = {
+      id: 'party-1110-1',
+      vehicle_id: vehicle.id,
+      customer_id: 'cust-1110',
+      role: 'BILL_TO_ONLY',
+      valid_from: '2026-01-01',
+      valid_to: '2026-06-30',
+      source: 'MANUAL',
+      notes: null,
+      is_active: true,
+      customer: {
+        id: 'cust-1110',
+        type: 'COMPANY',
+        company_name: 'Werkstattservice-Musterbetrieb GmbH',
+        first_name: 'Maria',
+        last_name: 'Musterfrau',
+      },
+      createdAt: '2026-01-01T08:00:00.000Z',
+      updatedAt: '2026-01-01T08:00:00.000Z',
+    }
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          userId: 'user-1',
+          email: 'owner@example.invalid',
+          activeTenant: { id: 'tenant-1', name: 'Test Workshop', slug: 'test-workshop' },
+          activeRole: 'OWNER',
+          activeSiteId: null,
+          memberships: [],
+          locale: 'de',
+          effectiveLocale: 'de',
+          defaultLocale: 'de',
+          formatLocale: 'de-AT',
+          effectiveCapabilities: null,
+        }),
+      }),
+    )
+    await mockJson(page, `/api/vehicles/${vehicle.id}`, vehicle)
+    await mockJson(page, `/api/vehicles/${vehicle.id}/parties`, { data: [activeParty], suggested_bill_to: null })
+    await mockJson(page, `/api/vehicles/${vehicle.id}/inspection-records`, [])
+    await mockJson(page, `/api/vehicles/${vehicle.id}/pickerl-open-order`, null)
+    await mockJson(page, '/api/inspection-source-connections', { data: [{ id: 'conn-1' }] })
+
+    for (const width of PHONE_WIDTHS) {
+      await page.setViewportSize({ width, height: 844 })
+      await page.goto(`/vehicles/${vehicle.id}`)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+
+      const endButton = page.getByRole('button', { name: deVehicles.parties.endAction }).first()
+      await expect(endButton).toBeVisible()
+      const card = page.getByText(deVehicles.parties.title, { exact: true }).locator('xpath=ancestor::div[contains(@class,"rounded")][1]')
+      const cardBox = (await card.boundingBox())!
+      const box = (await endButton.boundingBox())!
+      expect(box.x, `Beenden starts off-screen at ${width}px`).toBeGreaterThanOrEqual(0)
+      expect(box.x + box.width, `Beenden extends past card at ${width}px`).toBeLessThanOrEqual(cardBox.x + cardBox.width)
+      expect(box.x + box.width, `Beenden extends past ${width}px`).toBeLessThanOrEqual(width)
+      expect(box.height, `Beenden touch target at ${width}px`).toBeGreaterThanOrEqual(44)
+      await endButton.scrollIntoViewIfNeeded()
+      await expectNoPageScroll(page)
+
+      await testInfo.attach(`vehicle-parties-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const endButtonDesktop = page.getByRole('button', { name: deVehicles.parties.endAction }).first()
+    await expect(endButtonDesktop).toBeVisible()
+    await endButtonDesktop.scrollIntoViewIfNeeded()
+    await expect(endButtonDesktop).toBeInViewport()
+    await expectNoPageScroll(page)
+
+    await testInfo.attach('vehicle-parties-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })

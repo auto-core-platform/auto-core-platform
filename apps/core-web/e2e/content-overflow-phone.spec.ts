@@ -1,5 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
+import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockAccountingProfile, createMockBrand, createMockLegalEntity } from './utils/mock-factories'
 import { controlsOutsideTheirCard, controlsShorterThan44, expectNoPageScroll, pageOverflow, PHONE_WIDTHS } from './utils/phone-layout'
 
 /** AUT-752: page content never widens the page at 375/390px; wide tables scroll inside their own container. */
@@ -333,6 +335,231 @@ test.describe('Page content on a phone (AUT-752)', () => {
 
       await expect(page.getByRole('heading', { level: 1, name: 'Datenimport' })).toBeVisible()
       await expect(page.getByTestId('settings-section-select')).toHaveCount(0)
+    })
+
+    test('WHEN Settings → Rechtsträger is opened at 375 and 390 THEN Deaktivieren and Automatisch are visible without page overflow', async ({ page }, testInfo) => {
+      const entity = createMockLegalEntity({ id: 'le-1110', name: 'Autohaus Beispiel GmbH', is_active: true })
+      const profile = createMockAccountingProfile({
+        legal_entity_id: entity.id,
+        required_source_categories: [
+          { key: 'LABOR', label: 'Arbeitsleistung', taxMode: 'STANDARD', taxRate: '20', suggestedRevenueAccount: '4000' },
+        ],
+      })
+      await mockApi(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) => route.fulfill(json([entity])))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${entity.id}/accounting-profile`), (route) => route.fulfill(json(profile)))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/legal-entities/${entity.id}/document-branding`), (route) =>
+        route.fulfill(
+          json({
+            revision: 1,
+            activeRevision: 1,
+            activeTheme: {
+              schemaVersion: 1,
+              presetId: 'standard-v1',
+              logoAssetId: null,
+              primaryColor: '#111827',
+              secondaryColor: '#E5E7EB',
+              fontId: 'acp-sans-v1',
+              headerBand: 'none',
+              footerBand: 'none',
+              headerText: '',
+              footerText: '',
+            },
+            draftTheme: null,
+            confirmedAt: null,
+            confirmedByUserId: null,
+            capabilities: {
+              extractionAvailable: false,
+              theme: { decorativeTextMaxCodePoints: 120 },
+              uploads: {
+                logo: { maxBytes: 2097152, mimeTypes: ['image/png'], accept: 'image/png', requirementLabel: 'PNG' },
+                source: { maxBytes: 10485760, mimeTypes: ['application/pdf'], accept: 'application/pdf', requirementLabel: 'PDF' },
+              },
+            },
+            draftSourceAssetId: null,
+            draftSourceAsset: null,
+          }),
+        ),
+      )
+
+      for (const width of PHONE_WIDTHS) {
+        await page.setViewportSize({ width, height: 812 })
+        await openSettingsAsAdmin(page, '/legal-entities')
+
+        const deactivateBtn = page.getByRole('button', { name: deSettings.legalEntities.table.deactivate }).first()
+        await expect(deactivateBtn).toBeVisible()
+        await deactivateBtn.scrollIntoViewIfNeeded()
+        const btnBox = (await deactivateBtn.boundingBox())!
+        expect(btnBox.x + btnBox.width, `Deaktivieren extends past ${width}px`).toBeLessThanOrEqual(width)
+
+        const autoTrigger = page.getByRole('combobox').filter({ hasText: deSettings.legalEntities.profile.mappings.automatic }).first()
+        await expect(autoTrigger).toBeVisible()
+        await autoTrigger.scrollIntoViewIfNeeded()
+        const autoBox = (await autoTrigger.boundingBox())!
+        expect(autoBox.x + autoBox.width, `Automatisch extends past ${width}px`).toBeLessThanOrEqual(width)
+
+        await expectNoPageScroll(page)
+        await testInfo.attach(`settings-legal-entities-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      }
+
+      await page.setViewportSize({ width: 1280, height: 800 })
+      const deactivateDesktop = page.getByRole('button', { name: deSettings.legalEntities.table.deactivate }).first()
+      await deactivateDesktop.scrollIntoViewIfNeeded()
+      await expect(deactivateDesktop).toBeInViewport()
+      await expectNoPageScroll(page)
+      await testInfo.attach('settings-legal-entities-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('WHEN Settings → Standorte is opened at 375 and 390 THEN Entfernen is reachable via an obvious inner scroll without page overflow', async ({ page }, testInfo) => {
+      const siteRecord = {
+        id: 'site-1110',
+        code: 'WIE',
+        name: 'Wien',
+        is_active: true,
+        legal_entity: { name: 'Demo GmbH' },
+        _count: { memberships: 1 },
+      }
+      const member = {
+        id: 'mem-1110',
+        tenant_id: 'tenant-1',
+        user_id: 'user-1',
+        site_id: siteRecord.id,
+        is_active: true,
+        user: { id: 'user-1', email: 'admin@example.invalid', firstName: 'Max', lastName: 'Mustermann' },
+        tenantMember: { role: 'ADMIN', is_active: true },
+      }
+      await mockApi(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill(json([siteRecord])))
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/sites/${siteRecord.id}/memberships`), (route) => route.fulfill(json([member])))
+      await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) =>
+        route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 100, pageCount: 1 } })),
+      )
+
+      for (const width of PHONE_WIDTHS) {
+        await page.setViewportSize({ width, height: 812 })
+        await openSettingsAsAdmin(page, '/sites')
+
+        const removeBtn = page.getByRole('button', { name: deSettings.sites.memberships.remove }).first()
+        await expect(removeBtn).toBeAttached()
+        const region = removeBtn.locator('xpath=ancestor::*[@role="region"][1]')
+        const fadeRight = region.locator('xpath=..').getByTestId('table-scroll-fade-right')
+        const overflows = await region.evaluate((el) => el.scrollWidth > el.clientWidth + 1)
+        if (overflows) {
+          await expect(fadeRight, `members table overflows without scroll cue at ${width}px`).toBeVisible()
+        }
+        await removeBtn.scrollIntoViewIfNeeded()
+        await expect(removeBtn).toBeVisible()
+        const box = (await removeBtn.boundingBox())!
+        expect(box.x + box.width, `Entfernen clipped past ${width}px after scroll`).toBeLessThanOrEqual(width)
+        await expectNoPageScroll(page)
+
+        await testInfo.attach(`settings-sites-members-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      }
+
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await expect(page.getByRole('button', { name: deSettings.sites.memberships.remove }).first()).toBeInViewport()
+      await expectNoPageScroll(page)
+      await testInfo.attach('settings-sites-members-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('WHEN Settings → Marken is opened at 375 and 390 THEN row icon actions are visible without page overflow', async ({ page }, testInfo) => {
+      const brand = createMockBrand({ id: 1, name: 'Testmarke', isVehicleMake: true, isPartManufacturer: true })
+      await mockApi(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) =>
+        route.fulfill(json({ data: [brand], meta: { total: 1, page: 1, limit: 20, totalPages: 1 } })),
+      )
+
+      for (const width of PHONE_WIDTHS) {
+        await page.setViewportSize({ width, height: 812 })
+        await openSettingsAsAdmin(page, '/brands')
+
+        for (const label of [
+          deSettings.brands.table.editAria.replace('{{name}}', brand.name),
+          deSettings.brands.table.deleteAria.replace('{{name}}', brand.name),
+        ]) {
+          const btn = page.getByRole('button', { name: label })
+          await expect(btn).toBeVisible()
+          const box = (await btn.boundingBox())!
+          expect(box.x + box.width, `${label} extends past ${width}px`).toBeLessThanOrEqual(width)
+        }
+        await expectNoPageScroll(page)
+        await testInfo.attach(`settings-brands-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      }
+
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await expect(page.getByRole('button', { name: deSettings.brands.table.editAria.replace('{{name}}', brand.name) })).toBeInViewport()
+      await expectNoPageScroll(page)
+      await testInfo.attach('settings-brands-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test('WHEN Settings → Datenimport is opened at 375 and 390 THEN source actions are visible without page overflow', async ({ page }, testInfo) => {
+      const source = {
+        id: 'src-1110',
+        key: 'dms_export_extended_source_key',
+        label: 'DMS Export Quelle',
+        is_default: false,
+        created_at: '2026-01-01T00:00:00Z',
+        updated_at: '2026-01-01T00:00:00Z',
+      }
+      await mockApi(page)
+      await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), (route) =>
+        route.fulfill(json({ data: [{ entity_type: 'CUSTOMER', wizard: true, required_fields: ['external_id'] }] })),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/imports/sources'), (route) =>
+        route.fulfill(json({ data: [source] })),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/CUSTOMER'), (route) =>
+        route.fulfill(json({ entity_type: 'CUSTOMER', fields: [{ key: 'external_id', label_de: 'Kunden-Nr', required: true }] })),
+      )
+      await page.route(AutoCorePage.apiRouteMatcher('/api/imports'), (route) =>
+        route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 20, pageCount: 1 } })),
+      )
+
+      for (const width of PHONE_WIDTHS) {
+        await page.setViewportSize({ width, height: 812 })
+        await openSettingsAsAdmin(page, '/data-import')
+
+        for (const label of [
+          deSettings.dataImport.sources.setDefaultAria.replace('{{label}}', source.label),
+          deSettings.dataImport.sources.deleteAria.replace('{{label}}', source.label),
+        ]) {
+          const btn = page.getByRole('button', { name: label })
+          await expect(btn).toBeVisible()
+          const box = (await btn.boundingBox())!
+          expect(box.x + box.width, `${label} extends past ${width}px`).toBeLessThanOrEqual(width)
+        }
+        await expectNoPageScroll(page)
+        await testInfo.attach(`settings-data-import-sources-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      }
+
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await expect(page.getByRole('button', { name: deSettings.dataImport.sources.deleteAria.replace('{{label}}', source.label) })).toBeInViewport()
+      await expectNoPageScroll(page)
+      await testInfo.attach('settings-data-import-sources-de-1280', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
     })
   })
 })
