@@ -288,6 +288,62 @@ describe('Global search (e2e)', () => {
     });
     ids.stock = stock.id;
 
+    const tyreVehicle = await prismaA.vehicle.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        make: 'Tyremake',
+        model: 'Tourer',
+        year: 2023,
+        plate: 'W-1130QA',
+        plate_normalized: 'W1130QA',
+        customer_id: customer.id,
+      },
+    });
+    const tyreLocation = await prismaA.storageLocation.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: mainSiteId,
+        code: `TR-${SUFFIX}`,
+        name: `Tyre Rack ${SUFFIX}`,
+        type: 'shelf',
+      },
+    });
+    const tyreSetIdsMain: string[] = [];
+    for (const [idx, label] of [
+      `Winterräder T-1130QA ${SUFFIX}`,
+      `Sommerräder T-1130QA ${SUFFIX}`,
+      `Ganzjahresräder T-1130QA ${SUFFIX}`,
+    ].entries()) {
+      const ts = await prismaA.tyreSet.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          site_id: mainSiteId,
+          customer_id: customer.id,
+          vehicle_id: tyreVehicle.id,
+          location_id: idx === 0 ? tyreLocation.id : null,
+          bin_label: idx === 0 ? 'A3' : null,
+          label,
+          season: idx === 0 ? 'WINTER' : idx === 1 ? 'SUMMER' : 'ALL_SEASON',
+          status: idx === 0 ? 'IN_STORAGE' : 'ON_VEHICLE',
+        },
+      });
+      tyreSetIdsMain.push(ts.id);
+    }
+    ids.tyreSet = tyreSetIdsMain[0];
+    ids.tyreSetMainAll = tyreSetIdsMain.join(',');
+    const foreignTyreSet = await prismaA.tyreSet.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: foreignSiteId,
+        customer_id: customer.id,
+        vehicle_id: tyreVehicle.id,
+        label: `Fremdstandort T-1130QA ${SUFFIX}`,
+        season: 'WINTER',
+        status: 'IN_STORAGE',
+      },
+    });
+    ids.tyreSetForeign = foreignTyreSet.id;
+
     ids.orderMain = await createOrder(
       mainSiteId,
       `WO-SRCH-${SUFFIX}-1`,
@@ -510,6 +566,19 @@ describe('Global search (e2e)', () => {
     });
     umlautIds.stock_vehicle = umlautStock.id;
 
+    const umlautTyreSet = await prismaA.tyreSet.create({
+      data: {
+        tenant_id: tenantA.tenantId,
+        site_id: mainSiteId,
+        customer_id: umlautCustomer.id,
+        vehicle_id: umlautVehicle.id,
+        label: `Müller${SUFFIX}`,
+        season: 'WINTER',
+        status: 'IN_STORAGE',
+      },
+    });
+    umlautIds.tyre_set = umlautTyreSet.id;
+
     umlautIds.workshop_order = await createOrder(
       mainSiteId,
       `WO-UML-${SUFFIX}`,
@@ -695,6 +764,7 @@ describe('Global search (e2e)', () => {
       ['customer', `Searchable${SUFFIX}`, 'customer', `/customers/`],
       ['vehicle', PLATE_NORMALIZED, 'vehicle', `/vehicles/`],
       ['stock_vehicle', `Lot${SUFFIX}`, 'stock', `/vehicle-stock/`],
+      ['tyre_set', 'W-1130QA', 'tyreSet', `/workshop/tyre-storage/`],
       [
         'workshop_order',
         `WO-SRCH-${SUFFIX}-1`,
@@ -835,6 +905,7 @@ describe('Global search (e2e)', () => {
         customer: `Searchable${SUFFIX}`,
         vehicle: PLATE_NORMALIZED,
         stock_vehicle: `Lot${SUFFIX}`,
+        tyre_set: 'W-1130QA',
         workshop_order: `WO-SRCH-${SUFFIX}-1`,
         appointment: `WO-APP-${SUFFIX}`,
         estimate: `KV-SRCH-${SUFFIX}`,
@@ -1123,5 +1194,28 @@ describe('Global search (e2e)', () => {
         spy.mockRestore();
       }
     });
+  });
+
+  describe('tyre sets (AUT-1120)', () => {
+    it.each(['W-1130QA', 'W 1130 QA'])(
+      'WHEN searching %s THEN a tyre_set group lists the 3 W-1130QA sets and excludes foreign site sets',
+      async (q: string) => {
+        const groups = await groupsFor(adminToken, q);
+        const tyreGroup = groups.find((g) => g.type === 'tyre_set');
+        expect(tyreGroup).toBeDefined();
+        const returnedIds = tyreGroup!.results.map((r) => r.id).sort();
+        expect(returnedIds).toEqual(ids.tyreSetMainAll.split(',').sort());
+        expect(returnedIds).not.toContain(ids.tyreSetForeign);
+      },
+    );
+
+    it.each(['TECH', 'DEMO'] as const)(
+      'WHEN a role without tyre.set.read (%s) searches W-1130QA THEN no tyre_set group is returned',
+      async (role) => {
+        const token = role === 'TECH' ? techToken : demoToken;
+        const groups = await groupsFor(token, 'W-1130QA');
+        expect(groups.find((g) => g.type === 'tyre_set')).toBeUndefined();
+      },
+    );
   });
 });

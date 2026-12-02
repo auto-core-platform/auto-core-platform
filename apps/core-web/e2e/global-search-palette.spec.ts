@@ -28,6 +28,20 @@ const SEARCH_RESPONSE = {
     },
     { type: 'stock_vehicle', results: [], error: 'unavailable' },
     {
+      type: 'tyre_set',
+      results: [
+        {
+          type: 'tyre_set',
+          id: 'd0000000-0000-4000-8000-000000000005',
+          title: 'Winterräder T-1130QA',
+          subtitle: 'IN_STORAGE · R1 · A3 · Musterfrau',
+          href: '/workshop/tyre-storage/d0000000-0000-4000-8000-000000000005',
+          score: 1,
+          siteId: 'a0000000-0000-4000-8000-000000000009',
+        },
+      ],
+    },
+    {
       type: 'workshop_order',
       results: [
         { type: 'workshop_order', id: 'f0000000-0000-4000-8000-000000000003', title: 'WO-2026-0042', subtitle: 'Musterfrau', href: '/workshop/orders/f0000000-0000-4000-8000-000000000003', score: 0.5, siteId: 'a0000000-0000-4000-8000-000000000009' },
@@ -45,6 +59,7 @@ const SEARCH_RESPONSE = {
 const CASES = [
   { name: 'customer', result: 'Erika Musterfrau', url: /\/customers\/c0000000-0000-4000-8000-000000000001$/ },
   { name: 'vehicle', result: 'W-MUS1', url: /\/vehicles\/e0000000-0000-4000-8000-000000000002$/ },
+  { name: 'tyre set', result: 'Winterräder T-1130QA', url: /\/workshop\/tyre-storage\/d0000000-0000-4000-8000-000000000005$/ },
   { name: 'workshop order', result: 'WO-2026-0042', url: /\/workshop\/orders\/f0000000-0000-4000-8000-000000000003/ },
   { name: 'invoice', result: 'RE-2026-0012', url: /\/sales\/invoices\/b0000000-0000-4000-8000-000000000004/ },
 ];
@@ -295,6 +310,90 @@ test.describe('AUT-663: global search palette', () => {
       await expect(page).toHaveURL(
         new RegExp(`/workshop/intake\\?vehicleId=${vehicleId}&customerId=${customerId}`),
       );
+    });
+  });
+
+  test('AUT-1120: selects a tyre-set hit in Cmd+K and opens the detail route at 1280px and 375px', async ({ page }, testInfo) => {
+    const tyreSetId = 'd0000000-0000-4000-8000-000000000005';
+    await mockSearch(page, [], async () => [SEARCH_RESPONSE.groups[3]]);
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/${tyreSetId}`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: tyreSetId,
+          customerId: 'c0000000-0000-4000-8000-000000000001',
+          vehicleId: 'e0000000-0000-4000-8000-000000000002',
+          siteId: 'a0000000-0000-4000-8000-000000000009',
+          locationId: 'loc-1',
+          locationCode: 'R1',
+          label: 'Winterräder T-1130QA',
+          season: 'WINTER',
+          tyreCount: 4,
+          rimType: 'ALLOY',
+          brand: 'Continental',
+          model: 'WinterContact TS 870',
+          dimension: '205/55 R16',
+          dotCodes: ['4224'],
+          treadDepthMm: null,
+          conditionNotes: null,
+          status: 'IN_STORAGE',
+          storedSince: '2026-10-15T09:00:00.000Z',
+          plannedSwapOn: '2026-04-15',
+          binLabel: 'A3',
+          events: [],
+          latestMeasurement: null,
+          customerName: 'Erika Musterfrau',
+          vehiclePlate: 'W-1130QA',
+          customerPhone: null,
+          customerEmail: null,
+        }),
+      }),
+    );
+    await page.setViewportSize({ width: 1280, height: 812 });
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await input.fill('W-1130QA');
+
+    const option = page.getByRole('option', { name: /Winterräder T-1130QA/ });
+    await expect(page.getByText('Reifensätze')).toBeVisible();
+    await expect(option).toBeVisible();
+    await expect(option.getByText('Eingelagert · R1 · A3 · Musterfrau')).toBeVisible();
+    await expect(option).toBeInViewport();
+    await testInfo.attach('tyre-set-palette-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(option).toBeVisible();
+    await expect(option).toBeInViewport();
+    await testInfo.attach('tyre-set-palette-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 1280, height: 812 });
+    await option.click();
+    await expect(page).toHaveURL(new RegExp(`/workshop/tyre-storage/${tyreSetId}$`));
+
+    const detailHeading = page.getByRole('heading', { name: 'Winterräder T-1130QA' });
+    await expect(detailHeading).toBeVisible();
+    await expect(page.getByText('Erika Musterfrau · W-1130QA')).toBeVisible();
+    await expect(page.getByText('Eingelagert', { exact: true })).toBeVisible();
+    await expect(detailHeading).toBeInViewport();
+    await testInfo.attach('tyre-set-detail-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(detailHeading).toBeVisible();
+    await expect(detailHeading).toBeInViewport();
+    await testInfo.attach('tyre-set-detail-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
     });
   });
 
