@@ -155,7 +155,7 @@ describe('getErrorMessage', () => {
     expect(message).toBe('Import fehlgeschlagen')
   })
 
-  it('falls back to errors:generic.unexpected when wire code is unknown and no fallback is given', () => {
+  it('uses the HTTP status when the wire code is unknown and no fallback is given', () => {
     const message = getErrorMessage({
       response: {
         status: 409,
@@ -163,8 +163,7 @@ describe('getErrorMessage', () => {
       },
     })
 
-    expect(message).toBe('Ein unerwarteter Fehler ist aufgetreten.')
-    expect(message).not.toContain('Raw backend secret')
+    expect(message).toBe('Die Anfrage steht im Konflikt mit dem aktuellen Stand.')
   })
 
   it('falls back to errors:generic.unexpected for plain Error without code, status, or fallback', () => {

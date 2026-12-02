@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getErrorMessageFromResponse } from '@/lib/error-utils'
+import { throwHttpError } from '@/lib/error-utils'
 
 import type {
   CreateMarginRulePayload,
@@ -18,17 +18,13 @@ export const marginRuleKeys = {
     [...marginRuleKeys.all, 'vendor-articles', vendorId] as const,
 }
 
-async function readErrorMessage(response: Response, fallback: string) {
-  return getErrorMessageFromResponse(response, fallback)
-}
-
 export function useMarginRules() {
   return useQuery({
     queryKey: marginRuleKeys.list(),
     queryFn: async () => {
       const response = await fetchWithAuth('/api/margin-rules')
       if (!response.ok) {
-        throw new Error(await readErrorMessage(response, 'Failed to fetch margin rules'))
+        await throwHttpError(response)
       }
       return response.json() as Promise<MarginRule[]>
     },
@@ -41,9 +37,7 @@ export function usePriceJumpThreshold() {
     queryFn: async () => {
       const response = await fetchWithAuth('/api/margin-rules/threshold')
       if (!response.ok) {
-        throw new Error(
-          await readErrorMessage(response, 'Failed to fetch price jump threshold'),
-        )
+        await throwHttpError(response)
       }
       return response.json() as Promise<PriceJumpThreshold>
     },
@@ -60,7 +54,7 @@ export function useCreateMarginRule() {
         body: JSON.stringify(payload),
       })
       if (!response.ok) {
-        throw new Error(await readErrorMessage(response, 'Failed to create margin rule'))
+        await throwHttpError(response)
       }
       return response.json() as Promise<MarginRule>
     },
@@ -86,7 +80,7 @@ export function useUpdateMarginRule() {
         body: JSON.stringify(data),
       })
       if (!response.ok) {
-        throw new Error(await readErrorMessage(response, 'Failed to update margin rule'))
+        await throwHttpError(response)
       }
       return response.json() as Promise<MarginRule>
     },
@@ -104,7 +98,7 @@ export function useDeleteMarginRule() {
         method: 'DELETE',
       })
       if (!response.ok) {
-        throw new Error(await readErrorMessage(response, 'Failed to delete margin rule'))
+        await throwHttpError(response)
       }
       return response.json() as Promise<{ success: boolean }>
     },
@@ -124,9 +118,7 @@ export function useUpdatePriceJumpThreshold() {
         body: JSON.stringify(payload),
       })
       if (!response.ok) {
-        throw new Error(
-          await readErrorMessage(response, 'Failed to update price jump threshold'),
-        )
+        await throwHttpError(response)
       }
       return response.json() as Promise<PriceJumpThreshold>
     },

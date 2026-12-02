@@ -944,7 +944,7 @@ export const usePickWorkshopParts = () => {
         body: JSON.stringify(payload),
       })
       if (!response.ok) {
-        throw await parseErrorResponse(response, 'Failed to pick parts')
+        throw await parseErrorResponse(response, i18n.t('workshop:pick.drawer.failed'))
       }
       return response.json()
     },

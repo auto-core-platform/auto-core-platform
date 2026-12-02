@@ -1,14 +1,10 @@
 import type { TFunction } from 'i18next'
+import { getErrorCode, getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 
 export type CommandError = {
   code?: string
   status?: number
-  detail?: string
-}
-
-type ApiFailure = Error & {
-  status?: number
-  data?: { code?: string }
+  cause: unknown
 }
 
 const ERROR_CODES = new Set([
@@ -28,11 +24,10 @@ function knownCode(value: unknown): string | undefined {
 }
 
 export function toCommandError(error: unknown): CommandError {
-  const failure = error as ApiFailure | undefined
-  const data = failure?.data ?? {}
   return {
-    code: knownCode(data.code),
-    status: failure?.status,
+    code: knownCode(getErrorCode(error)),
+    status: getErrorStatus(error) ?? undefined,
+    cause: error,
   }
 }
 
@@ -53,7 +48,7 @@ export function errorText(error: CommandError, t: Translate): string {
       : undefined
   if (key) return t(key)
   if (error.status === 403) return t('command.errorForbidden')
-  return t('command.errorGeneric')
+  return getErrorMessage(error.cause, t('command.errorGeneric'))
 }
 
 export function voiceErrorMessage(error: CommandError, t: Translate): string {

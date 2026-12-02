@@ -1,4 +1,5 @@
 import { i18n } from '@/lib/i18n'
+import { wireCodeForHttpStatus } from './http-status-fallback-codes'
 import { fetchWithAuth } from "./client";
 import {
   PUBLIC_API_ERROR_CODE_PARAMS,
@@ -149,44 +150,66 @@ export function normalizeApiError(error: unknown): NormalizedApiError | null {
 
 function appendSupportReference(
   message: string,
-  normalized: NormalizedApiError,
+  normalized: NormalizedApiError | null,
+  eventId?: string,
 ): string {
-  if (normalized.status !== null && normalized.status >= 500) {
-    const reference = normalized.requestId || normalized.eventId
-    if (reference && !message.includes('(ref: ')) {
-      return `${message} (ref: ${reference})`
-    }
+  const supportEventId = normalized?.eventId || eventId
+  if (normalized?.status != null && normalized.status >= 500) {
+    const reference = normalized.requestId || supportEventId
+    return reference && !message.includes('(ref: ') ? `${message} (ref: ${reference})` : message
   }
-  return message
+  return supportEventId && !message.includes('(Error ID: ')
+    ? `${message} (Error ID: ${supportEventId})`
+    : message
 }
 
-/**
- * Maps a structured API error code to translated copy. Never uses backend `message` text.
- */
+function translateErrorCode(
+  code: string,
+  params?: Record<string, string>,
+  interpolate?: Record<string, string | undefined>,
+): string {
+  return i18n.t(`errors:codes.${code}`, {
+    defaultValue: '',
+    ...params,
+    ...dropUndefined(interpolate),
+  })
+}
+
+/** Translates structured API errors without displaying the server's diagnostic text. */
+export function getErrorMessage(
+  error: unknown,
+  fallbackMessage?: string,
+  interpolate?: Record<string, string | undefined>,
+): string {
+  const normalized = normalizeApiError(error)
+  const code = normalized?.code
+  const domainCopy = normalized?.code
+    ? translateErrorCode(normalized.code, normalized.params, interpolate)
+    : ''
+  const status = normalized?.status
+  const statusCopy = !domainCopy && (!code || !fallbackMessage) && status != null
+    ? translateErrorCode(wireCodeForHttpStatus(status), undefined, interpolate)
+    : ''
+  const eventId = isRecord(error) && typeof error.eventId === 'string' ? error.eventId : undefined
+
+  return appendSupportReference(
+    domainCopy || statusCopy || fallbackMessage || i18n.t('errors:generic.unexpected'),
+    normalized,
+    eventId,
+  )
+}
+
+/** Translates domain codes and uses generic copy when the domain code is missing or unknown. */
 export function translateApiError(
   error: unknown,
   fallbackKey: 'errors:generic.unexpected' = 'errors:generic.unexpected',
   interpolate?: Record<string, string | undefined>,
 ): string {
   const normalized = normalizeApiError(error)
-  if (!normalized) {
-    return i18n.t(fallbackKey)
-  }
-
-  if (normalized.code) {
-    const key = `errors:codes.${normalized.code}`
-    const translated = i18n.t(key, {
-      defaultValue: '',
-      ...normalized.params,
-      ...dropUndefined(interpolate),
-    })
-    if (translated) {
-      return appendSupportReference(translated, normalized)
-    }
-  }
-
-  const generic = i18n.t(fallbackKey)
-  return appendSupportReference(generic, normalized)
+  const translated = normalized?.code
+    ? translateErrorCode(normalized.code, normalized.params, interpolate)
+    : ''
+  return appendSupportReference(translated || i18n.t(fallbackKey), normalized)
 }
 
 export async function fetchJsonWithAuth<T>(
@@ -199,12 +222,8 @@ export async function fetchJsonWithAuth<T>(
     : fetchWithAuth(input, init));
   if (!response.ok) {
     const data = (await response.json().catch(() => undefined)) as ApiErrorBody | undefined
-    const translated = translateApiError({ status: response.status, data })
-    const message =
-      translated && translated !== i18n.t('errors:generic.unexpected')
-        ? translated
-        : fallbackMessage
-    throw Object.assign(new Error(message), { status: response.status, data })
+    const error = { status: response.status, data }
+    throw Object.assign(new Error(getErrorMessage(error, fallbackMessage)), error)
   }
   if (response.status === 204 || response.status === 205) {
     return undefined as T

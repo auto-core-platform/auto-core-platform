@@ -1,6 +1,6 @@
-import { describe, expect, it, beforeAll } from 'vitest'
+import { describe, expect, it, beforeAll, vi } from 'vitest'
 import { initI18n, changeUiLanguage } from '@/lib/i18n'
-import { normalizeApiError, translateApiError } from './api-error'
+import { fetchJsonWithAuth, normalizeApiError, translateApiError } from './api-error'
 
 describe('api-error decoder', () => {
   beforeAll(async () => {
@@ -65,6 +65,20 @@ describe('api-error decoder', () => {
     await changeUiLanguage('en')
     expect(translateApiError(error)).toContain('check-in already exists')
     await changeUiLanguage('de')
+  })
+
+  it('translates a code-less 503 response using its HTTP status', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response('Unavailable', { status: 503 }),
+    )
+
+    try {
+      await expect(fetchJsonWithAuth('/api/test', 'Laden fehlgeschlagen')).rejects.toThrow(
+        'Der Dienst ist vorübergehend nicht verfügbar.',
+      )
+    } finally {
+      fetchSpy.mockRestore()
+    }
   })
 
   it('fetchJsonWithAuth preserves status/data and never leaks raw backend message', async () => {

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getErrorMessageFromResponse } from '@/lib/error-utils'
+import { throwHttpError } from '@/lib/error-utils'
 import type {
   CatalogProviderSettings,
   UpdateCatalogProviderSettingsPayload,
@@ -11,10 +11,6 @@ export const catalogProviderSettingsKeys = {
   settings: () => [...catalogProviderSettingsKeys.all, 'settings'] as const,
 }
 
-async function readErrorMessage(response: Response, fallback: string) {
-  return getErrorMessageFromResponse(response, fallback)
-}
-
 export function useCatalogProviderSettings(options?: { enabled?: boolean }) {
   return useQuery<CatalogProviderSettings>({
     queryKey: catalogProviderSettingsKeys.settings(),
@@ -22,9 +18,7 @@ export function useCatalogProviderSettings(options?: { enabled?: boolean }) {
     queryFn: async () => {
       const response = await fetchWithAuth('/api/settings/catalog-providers')
       if (!response.ok) {
-        throw new Error(
-          await readErrorMessage(response, 'Failed to fetch vehicle data settings'),
-        )
+        await throwHttpError(response)
       }
       return response.json()
     },
@@ -43,9 +37,7 @@ export function useUpdateCatalogProviderSettings() {
       })
 
       if (!response.ok) {
-        throw new Error(
-          await readErrorMessage(response, 'Failed to update vehicle data settings'),
-        )
+        await throwHttpError(response)
       }
 
       return response.json() as Promise<CatalogProviderSettings>

@@ -61,6 +61,15 @@ describe('pollUntilPdfBlob', () => {
     expect(fetchPdf).toHaveBeenCalledTimes(2)
   })
 
+  it('keeps the HTTP status and request reference when a PDF poll fails', async () => {
+    const response = Response.json({ requestId: 'req-pdf' }, { status: 503 })
+
+    await expect(pollUntilPdfBlob(async () => response)).rejects.toMatchObject({
+      status: 503,
+      data: { requestId: 'req-pdf' },
+    })
+  })
+
   it('throws when generation failed callback reports an error', async () => {
     const fetchPdf = vi.fn()
     await expect(

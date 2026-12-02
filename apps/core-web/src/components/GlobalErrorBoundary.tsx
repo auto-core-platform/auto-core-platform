@@ -4,13 +4,12 @@ import { ErrorBoundary } from 'react-error-boundary'
 import type { FallbackProps } from 'react-error-boundary'
 import { AlertCircle, RefreshCcw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card'
 import { isChunkLoadError } from '@/lib/chunk-load-recovery'
 
 function ErrorFallback({ error }: FallbackProps) {
   const { t } = useTranslation('common')
-  const err = error as { name?: string; message?: string }
-  const chunkLoadError = isChunkLoadError(err)
+  const chunkLoadError = isChunkLoadError(error)
 
   return (
     <div className="flex min-h-[50vh] w-full items-center justify-center p-4">
@@ -26,11 +25,6 @@ function ErrorFallback({ error }: FallbackProps) {
             {chunkLoadError ? t('errorBoundary.chunkDescription') : t('errorBoundary.unexpectedDescription')}
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="rounded-lg bg-muted/50 p-3 text-xs font-mono text-muted-foreground overflow-auto max-h-32 border border-border">
-            {err?.message || t('errorBoundary.unknownError')}
-          </div>
-        </CardContent>
         <CardFooter className="flex justify-center">
           <Button
             onClick={() => {

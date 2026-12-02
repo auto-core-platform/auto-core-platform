@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { registerGermanUiForTests } from "@/test/german-ui";
 import { fetchJsonWithAuth } from "./api-error";
 
 vi.mock("@/lib/firebase", () => ({ firebaseAuth: null }));
@@ -7,6 +8,8 @@ vi.mock("@/lib/runtime-flags", () => ({
   isE2ETestTokenAuthEnabled: () => false,
   getE2ETestToken: () => null,
 }));
+
+registerGermanUiForTests();
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -30,7 +33,7 @@ describe("fetchJsonWithAuth", () => {
     expect(options.headers.get("Content-Type")).toBe("application/json");
   });
 
-  it("uses the fallback instead of raw backend error message", async () => {
+  it("uses the HTTP status translation instead of raw backend error message", async () => {
     vi.stubGlobal(
       "fetch",
       vi
@@ -44,12 +47,12 @@ describe("fetchJsonWithAuth", () => {
     );
 
     await expect(fetchJsonWithAuth("/api/bays", "Fallback")).rejects.toThrow(
-      "Fallback",
+      "Die Anfrage steht im Konflikt mit dem aktuellen Stand.",
     );
   });
 
   it.each([{}, { message: "" }, null])(
-    "uses the fallback for %j",
+    "uses the HTTP status translation for %j",
     async (body) => {
       vi.stubGlobal(
         "fetch",
@@ -58,11 +61,11 @@ describe("fetchJsonWithAuth", () => {
 
       await expect(
         fetchJsonWithAuth("/api/bays", "Original fallback"),
-      ).rejects.toThrow("Original fallback");
+      ).rejects.toThrow("Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.");
     },
   );
 
-  it("uses the fallback when the error response is not JSON", async () => {
+  it("uses the HTTP status translation when the error response is not JSON", async () => {
     vi.stubGlobal(
       "fetch",
       vi
@@ -74,7 +77,7 @@ describe("fetchJsonWithAuth", () => {
 
     await expect(
       fetchJsonWithAuth("/api/bays", "Original fallback"),
-    ).rejects.toThrow("Original fallback");
+    ).rejects.toThrow("Ein verbundener Dienst hat nicht korrekt geantwortet. Bitte versuchen Sie es erneut.");
   });
 
   it("preserves success-body parsing failures", async () => {

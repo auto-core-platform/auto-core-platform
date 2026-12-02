@@ -264,6 +264,21 @@ describe('WorkshopCommandPanel', () => {
     expect(applyMock).not.toHaveBeenCalled()
   })
 
+  it('shows a support reference when interpreting a command fails on the server', async () => {
+    interpretMock.mockRejectedValueOnce(
+      Object.assign(new Error('Internal command failure'), {
+        status: 500,
+        data: { requestId: 'req-command' },
+      }),
+    )
+    renderPanel()
+
+    typeSentence()
+    fireEvent.click(screen.getByRole('button', { name: 'Prüfen' }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('(ref: req-command)')
+  })
+
   it('keeps text commands usable when the microphone is denied', async () => {
     stubVoiceCapture({ getUserMedia: () => Promise.reject(new Error('NotAllowedError')) })
     renderPanel()

@@ -9,7 +9,7 @@ const sampleApi = path.join(webRoot, 'src/api/example-error-guard.ts')
 
 async function restrictedMessages(code: string, filePath = sampleComponent) {
   const [result] = await eslint.lintText(code, { filePath })
-  return result.messages.filter((message) => message.ruleId === 'no-restricted-syntax')
+  return result.messages.filter((message) => message.ruleId === 'no-restricted-syntax' || message.ruleId === 'api-errors/no-catch-message')
 }
 
 describe('no raw error .message or English fallback guard (AUT-853)', () => {
@@ -17,6 +17,9 @@ describe('no raw error .message or English fallback guard (AUT-853)', () => {
 
   it.each([
     `export const f = (error: Error) => error.message`,
+    `export const f = (mutationError: Error) => mutationError.message`,
+    `export function f() { try { run() } catch (thrown) { return thrown.message } }`,
+    `export const f = (error: Error) => error['message']`,
     `export const f = (err: unknown) => (err as Error).message`,
     `export const f = (payload: { message?: string }) => payload.message || 'Failed to save'`,
     `export const f = (error: unknown) => (error instanceof Error ? error.message : 'fallback')`,

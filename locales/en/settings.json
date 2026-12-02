@@ -1215,6 +1215,7 @@
         "issues": "Issues"
       },
       "issueError": "Error: {{message}}",
+      "vatIdIgnored": "The row will be imported without a VAT ID because the VAT ID is invalid.",
       "issueWarning": "Warning: {{message}}",
       "previousPage": "Previous page",
       "nextPage": "Next page",

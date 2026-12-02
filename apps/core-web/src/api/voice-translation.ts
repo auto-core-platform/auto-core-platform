@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { getErrorMessageFromResponse } from '@/lib/error-utils'
+import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 
 export type VoiceTranslationSettings = {
@@ -23,22 +23,13 @@ export const voiceTranslationKeys = {
   settings: () => [...voiceTranslationKeys.all, 'settings'] as const,
 }
 
-async function readErrorMessage(response: Response, fallback: string) {
-  return getErrorMessageFromResponse(response, fallback)
-}
-
 export function useVoiceTranslationSettings() {
   return useQuery<VoiceTranslationSettings>({
     queryKey: voiceTranslationKeys.settings(),
     queryFn: async () => {
       const response = await fetchWithAuth('/api/voice-translation/settings')
       if (!response.ok) {
-        throw new Error(
-          await readErrorMessage(
-            response,
-            'Failed to fetch voice translation settings',
-          ),
-        )
+        await throwHttpError(response)
       }
       return response.json()
     },
@@ -57,12 +48,7 @@ export function useUpdateVoiceTranslationSettings() {
       })
 
       if (!response.ok) {
-        throw new Error(
-          await readErrorMessage(
-            response,
-            'Failed to update voice translation settings',
-          ),
-        )
+        await throwHttpError(response)
       }
       return response.json() as Promise<VoiceTranslationSettings>
     },

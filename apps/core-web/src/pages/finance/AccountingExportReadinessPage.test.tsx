@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import * as readinessApi from '@/api/useAccountingExportReadiness'
 import * as siteAdminApi from '@/api/site-admin'
+import deErrors from '../../../../../locales/de/errors.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import AccountingExportReadinessPage from './AccountingExportReadinessPage'
@@ -148,7 +149,7 @@ describe('AccountingExportReadinessPage', () => {
       expect(screen.getByRole('button', { name: new RegExp(escaped) })).toBeInTheDocument()
     }
     expect(
-      screen.getByText('Document ownership or numbering evidence is incomplete.'),
+      screen.getByText(deErrors.codes.MISSING_OWNERSHIP_EVIDENCE),
     ).toBeInTheDocument()
   })
 

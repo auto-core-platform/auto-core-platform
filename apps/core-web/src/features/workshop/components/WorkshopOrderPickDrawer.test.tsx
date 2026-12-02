@@ -1,7 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { WorkshopOrderPickDrawer } from './WorkshopOrderPickDrawer'
+import { toast } from 'sonner'
 import { deWorkshop } from '@/test/de-workshop'
 import { changeUiLanguage } from '@/lib/i18n'
 import * as locationsApi from '@/api/locations'
@@ -107,6 +108,28 @@ describe('WorkshopOrderPickDrawer', () => {
 
     expect(screen.getByLabelText(qtyLabel)).toHaveValue(1)
     expect(screen.getByRole('combobox')).toHaveTextContent('TOTE-01 - Primary Tote')
+  })
+
+  it('uses the localized pick failure when a mutation throws raw diagnostic text', async () => {
+    mocked(workshopApi.useWorkshopOrder).mockReturnValue({
+      data: createOrder('tote-1'),
+      isLoading: false,
+    })
+    mocked(workshopApi.usePickWorkshopParts).mockReturnValue({
+      mutateAsync: vi.fn().mockRejectedValue(new Error('Internal stock write failure')),
+      isPending: false,
+    })
+    render(
+      <QueryClientProvider client={createQueryClient()}>
+        <WorkshopOrderPickDrawer orderId="order-1" open onOpenChange={vi.fn()} />
+      </QueryClientProvider>,
+    )
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.pick.drawer.confirm }))
+    })
+
+    expect(toast.error).toHaveBeenCalledWith(deWorkshop.pick.drawer.failed)
   })
 
   // AUT-989: the drawer header printed the raw status code (INTAKE) instead of the shared WO status label.

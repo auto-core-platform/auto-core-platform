@@ -21,8 +21,11 @@ import {
   useUpdateLeave,
   useUpdateWorkSchedule,
 } from './hr'
+import { registerGermanUiForTests } from '@/test/german-ui'
 import { employeeKeys } from './employees'
 import { workshopKeys } from './workshop'
+
+registerGermanUiForTests()
 
 const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
@@ -144,7 +147,7 @@ describe('HR response parsing', () => {
     vi.clearAllMocks()
   })
 
-  it('parses an object NestJS error payload and preserves its HTTP status', async () => {
+  it('uses localized conflict copy instead of the backend message', async () => {
     mocks.fetchWithAuth.mockResolvedValue(jsonResponse(
       { message: 'Clock is already active' },
       { ok: false, status: 409 },
@@ -158,12 +161,12 @@ describe('HR response parsing', () => {
 
     expect(result.current.error).toBeInstanceOf(HrApiError)
     expect(result.current.error).toMatchObject({
-      message: 'Clock is already active',
+      message: 'Die Anfrage steht im Konflikt mit dem aktuellen Stand.',
       status: 409,
     })
   })
 
-  it('joins an array NestJS error payload into one API error message', async () => {
+  it('uses localized validation copy instead of array payload messages', async () => {
     mocks.fetchWithAuth.mockResolvedValue(jsonResponse(
       [{ message: 'Start date is required' }, { error: 'End date is invalid' }],
       { ok: false, status: 422 },
@@ -176,7 +179,7 @@ describe('HR response parsing', () => {
     await waitFor(() => expect(result.current.isError).toBe(true))
 
     expect(result.current.error).toMatchObject({
-      message: 'Start date is required, End date is invalid',
+      message: 'Die Anfrage konnte nicht verarbeitet werden.',
       status: 422,
     })
   })
@@ -195,7 +198,7 @@ describe('HR response parsing', () => {
     await waitFor(() => expect(result.current.isError).toBe(true))
 
     expect(result.current.error).toMatchObject({
-      message: 'Failed to fetch attendance clock',
+      message: 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.',
       status: 500,
     })
   })
