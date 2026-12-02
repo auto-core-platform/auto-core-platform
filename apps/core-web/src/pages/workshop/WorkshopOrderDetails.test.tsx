@@ -399,7 +399,7 @@ describe("WorkshopOrderDetails Characterization", () => {
   // =====================================================================
 
   describe("loading and error states", () => {
-    it("renders loading indicator while fetching", async () => {
+    it("renders loading indicator while fetching", () => {
       asMock(workshopApi.useWorkshopOrder).mockReturnValue({
         data: undefined,
         isLoading: true,
@@ -407,8 +407,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
-      expect(await screen.findByRole("status")).toHaveTextContent("Werkstattauftrag wird geladen…");
+      expect(screen.getByRole("status")).toHaveTextContent("Werkstattauftrag wird geladen…");
     });
 
     describe("with the real order query", () => {
@@ -433,16 +432,15 @@ describe("WorkshopOrderDetails Characterization", () => {
         asMock(fetchWithAuth).mockReset();
       });
 
-      // Regression: the loading text used to render the instant the query started, even for a fast response.
-      it("shows no loading placeholder when the order arrives within the 200 ms skeleton delay", async () => {
+      // Regression: DetailSkeleton renders immediately while the order is loading, without a 200 ms empty gap.
+      it("shows DetailSkeleton immediately while loading and replaces it when the order arrives", async () => {
         renderComponent();
-        expect(screen.queryByText(loadingText)).not.toBeInTheDocument();
+        expect(screen.getByText(loadingText)).toBeInTheDocument();
 
         await act(async () => {
           release({ ok: true, json: async () => baseOrder } as Response);
         });
         expect(await screen.findByText("WO-001")).toBeInTheDocument();
-        await act(() => new Promise((done) => setTimeout(done, 250)));
 
         expect(screen.queryByText(loadingText)).not.toBeInTheDocument();
       });

@@ -34,7 +34,7 @@ describe('skeleton presets', () => {
     expect(container.querySelectorAll('.animate-pulse')).toHaveLength(3)
   })
 
-  it('TableSkeleton and DetailSkeleton render nothing until the delay has elapsed', () => {
+  it('TableSkeleton waits 200ms by default while DetailSkeleton renders immediately', () => {
     const { container } = render(
       <Table>
         <TableBody>
@@ -44,17 +44,27 @@ describe('skeleton presets', () => {
     )
     render(<DetailSkeleton />)
 
+    expect(screen.getAllByRole('status')).toHaveLength(1)
+    expect(container.querySelectorAll('tbody tr')).toHaveLength(0)
+
     elapse(199)
     expect(container.querySelectorAll('tbody tr')).toHaveLength(0)
-    expect(screen.queryAllByRole('status')).toHaveLength(0)
     elapse(1)
     expect(container.querySelectorAll('tbody tr')).toHaveLength(5)
     expect(screen.getAllByRole('status')).toHaveLength(2)
   })
 
+  it('DetailSkeleton still respects an explicit delayMs when provided', () => {
+    render(<DetailSkeleton delayMs={200} />)
+
+    elapse(199)
+    expect(screen.queryByRole('status')).not.toBeInTheDocument()
+    elapse(1)
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
+  })
+
   it('DetailSkeleton announces loading to assistive tech', () => {
     render(<DetailSkeleton />)
-    elapse(200)
 
     expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true')
     expect(screen.getByText(deCommon.shell.loading)).toHaveClass('sr-only')
@@ -62,7 +72,6 @@ describe('skeleton presets', () => {
 
   it('DetailSkeleton accepts a custom label', () => {
     render(<DetailSkeleton label="Kundendetails werden geladen…" />)
-    elapse(200)
 
     expect(screen.getByText('Kundendetails werden geladen…')).toBeInTheDocument()
   })

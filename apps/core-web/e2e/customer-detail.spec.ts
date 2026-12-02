@@ -1165,3 +1165,205 @@ test.describe('Customer notes DSGVO hint behind an info icon (AUT-1113)', () => 
     });
   });
 });
+
+test.describe('AUT-1114: Invoice detail loading skeleton & transition without empty gap', () => {
+  const INVOICE_ID = 'inv-aut-1114';
+
+  const sampleInvoice = {
+    id: INVOICE_ID,
+    status: 'ISSUED',
+    invoice_number: 'RE-2026-0042',
+    date: '2026-11-20T00:00:00.000Z',
+    due_date: '2026-12-04T00:00:00.000Z',
+    total_net: '200.00',
+    total_tax: '40.00',
+    total_gross: '240.00',
+    tax_mode: 'STANDARD',
+    workshop_order_id: null,
+    customer: {
+      id: CUSTOMER_ID,
+      type: 'PRIVATE',
+      first_name: 'Jane',
+      last_name: 'Smith',
+      company_name: null,
+      email: 'jane@example.com',
+      phone: null,
+    },
+    items: [],
+  };
+
+  async function mockCustomerWithInvoiceActivity(page: import('@playwright/test').Page) {
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Jane', last_name: 'Smith' })),
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/activity`)), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              id: INVOICE_ID,
+              type: 'invoice',
+              occurred_at: '2026-11-20T10:00:00.000Z',
+              title: 'RE-2026-0042',
+              ref_id: INVOICE_ID,
+              ref_link: `/sales/invoices/${INVOICE_ID}`,
+              summary: { status: 'ISSUED', total_gross: 240 },
+            },
+          ],
+          meta: { nextCursor: null, hasNextPage: false, limit: 25 },
+        }),
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}/notes`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    );
+  }
+
+  test('Scenarios 1, 3, 4 & 5: clicking Eintrag öffnen shows DetailSkeleton immediately without empty/opacity-0 gap, fits 375px, then renders invoice', async ({ page }, testInfo) => {
+    await mockCustomerWithInvoiceActivity(page);
+
+    let releaseInvoice!: () => void;
+    const invoiceGate = new Promise<void>((resolve) => {
+      releaseInvoice = resolve;
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), async (route) => {
+      await invoiceGate;
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(sampleInvoice),
+      });
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          originalInvoiceId: INVOICE_ID,
+          coverageStatus: 'NONE',
+          creditedGross: '0.00',
+          remainingGross: '240.00',
+          creditNotes: [],
+        }),
+      }),
+    );
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/customers/${CUSTOMER_ID}`);
+    const openLink = page.getByRole('link', { name: DE_CUSTOMERS.activity.openRecord }).first();
+    await expect(openLink).toBeVisible();
+
+    // Sample #main-content across animation frames during route transition to prove no empty/opacity-0 frame.
+    await page.evaluate(() => {
+      const win = window as unknown as { __aut1114BadFrames?: number; __aut1114Sampling?: boolean };
+      win.__aut1114BadFrames = 0;
+      win.__aut1114Sampling = true;
+      const sample = () => {
+        const main = document.querySelector('#main-content');
+        if (main) {
+          const breadcrumb = main.querySelector('nav[aria-label="Breadcrumb"]');
+          const hiddenWrapper = main.querySelector('[style*="opacity: 0"]');
+          const hasVisibleContent =
+            main.querySelector('[role="status"][aria-busy="true"]') !== null ||
+            main.querySelector('h1') !== null;
+          if (breadcrumb && (hiddenWrapper !== null || !hasVisibleContent)) {
+            win.__aut1114BadFrames = (win.__aut1114BadFrames ?? 0) + 1;
+          }
+        }
+        if (win.__aut1114Sampling) requestAnimationFrame(sample);
+      };
+      requestAnimationFrame(sample);
+    });
+
+    await openLink.click();
+    await expect(page).toHaveURL(new RegExp(`/sales/invoices/${INVOICE_ID}`));
+
+    const skeleton = page.locator('#main-content [role="status"][aria-busy="true"]');
+    await expect(skeleton).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Breadcrumb' })).toBeVisible();
+    await expect(page.getByText('Auto Core wird geladen…')).not.toBeVisible();
+
+    await testInfo.attach('aut-1114-invoice-detail-skeleton-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(skeleton).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)).toBe(false);
+    await testInfo.attach('aut-1114-invoice-detail-skeleton-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    releaseInvoice();
+
+    await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0042' })).toBeVisible();
+    await expect(skeleton).toHaveCount(0);
+
+    const badFrames = await page.evaluate(() => {
+      const win = window as unknown as { __aut1114BadFrames?: number; __aut1114Sampling?: boolean };
+      win.__aut1114Sampling = false;
+      return win.__aut1114BadFrames ?? 0;
+    });
+    expect(badFrames).toBe(0);
+
+    await testInfo.attach('aut-1114-invoice-detail-loaded-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('Scenario 2: delayed invoice chunk shows DetailSkeleton fallback, never PageLoader', async ({ page }, testInfo) => {
+    let releaseChunk!: () => void;
+    const chunkGate = new Promise<void>((resolve) => {
+      releaseChunk = resolve;
+    });
+
+    await page.route(/\/assets\/InvoiceDetailPage-.*\.js$/, async (route) => {
+      await chunkGate;
+      await route.continue();
+    });
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(sampleInvoice) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/invoices/${INVOICE_ID}/credit-notes`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          originalInvoiceId: INVOICE_ID,
+          coverageStatus: 'NONE',
+          creditedGross: '0.00',
+          remainingGross: '240.00',
+          creditNotes: [],
+        }),
+      }),
+    );
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`/sales/invoices/${INVOICE_ID}`);
+
+    const skeleton = page.locator('#main-content [role="status"][aria-busy="true"]');
+    await expect(skeleton).toBeVisible();
+    await expect(page.getByText('Auto Core wird geladen…')).not.toBeVisible();
+
+    await testInfo.attach('aut-1114-invoice-chunk-fallback-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    releaseChunk();
+    await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0042' })).toBeVisible();
+  });
+});
