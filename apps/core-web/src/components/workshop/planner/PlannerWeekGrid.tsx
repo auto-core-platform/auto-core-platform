@@ -1,4 +1,4 @@
-import * as React from 'react'
+import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useDroppable } from '@dnd-kit/core'
 import type { components } from '@/api/generated/openapi'
@@ -8,7 +8,7 @@ import {
   buildDayWindow,
   type EffectiveHours,
 } from '@/features/workshop/planner/planner-hours'
-import { formatDateLabel } from '@/features/workshop/planner/planner-time'
+import { addLocalDays, formatDateLabel, localDateRangeToUtc } from '@/features/workshop/planner/planner-time'
 import { PlannerBookingBlock } from './PlannerBookingBlock'
 
 type WorkshopOpeningHour = components['schemas']['WorkshopOpeningHourDto']
@@ -22,7 +22,10 @@ type PlannerWeekGridProps = {
   holidays: PlannerHoliday[]
   bookings: PlannerBooking[]
   onDayClick: (bayId: string, date: string, startIso: string) => void
+  onShowDay: (date: string) => void
 }
+
+const VISIBLE_BOOKINGS = 2
 
 function WeekDayCell({
   bayId,
@@ -32,6 +35,7 @@ function WeekDayCell({
   hours,
   bookings,
   onDayClick,
+  onShowDay,
 }: {
   bayId: string
   date: string
@@ -40,18 +44,21 @@ function WeekDayCell({
   hours: EffectiveHours
   bookings: PlannerBooking[]
   onDayClick: (bayId: string, date: string, startIso: string) => void
+  onShowDay: (date: string) => void
 }) {
   const { t } = useTranslation('workshop')
   const droppableId = `planner-week-slot-${bayId}__${date}`
   const { isOver, setNodeRef } = useDroppable({ id: droppableId })
-  const dayWindow = buildDayWindow(hours, timezone, date)
-  const totalMs = dayWindow.end.getTime() - dayWindow.start.getTime()
+  const sortedBookings = [...bookings].sort(
+    (a, b) => Date.parse(a.scheduledStartAt) - Date.parse(b.scheduledStartAt),
+  )
+  const hiddenCount = sortedBookings.length - VISIBLE_BOOKINGS
 
   return (
     <div
       ref={setNodeRef}
       data-testid={droppableId}
-      className={`relative min-h-24 border-r border-b border-border p-1 transition-colors ${
+      className={`relative flex min-h-24 flex-col items-start gap-1 border-r border-b border-border p-1 transition-colors ${
         isOver ? 'bg-muted' : hours.isClosed ? 'bg-muted/50' : 'bg-card hover:bg-muted/50'
       }`}
     >
@@ -68,22 +75,19 @@ function WeekDayCell({
         onClick={() => onDayClick(bayId, date, startIso)}
         aria-label={t('planner.grid.bookSlotAria')}
       />
-      {bookings.map((booking) => {
-        const start = new Date(booking.scheduledStartAt)
-        const end = new Date(booking.scheduledEndAt)
-        const left = ((start.getTime() - dayWindow.start.getTime()) / totalMs) * 100
-        const width = ((end.getTime() - start.getTime()) / totalMs) * 100
-        return (
-          <PlannerBookingBlock
-            key={booking.orderId}
-            booking={booking}
-            style={{
-              left: `${left}%`,
-              width: `${Math.max(width, 20)}%`,
-            }}
-          />
-        )
-      })}
+      {sortedBookings.slice(0, VISIBLE_BOOKINGS).map((booking) => (
+        <PlannerBookingBlock key={booking.orderId} booking={booking} week={{ date, timezone }} />
+      ))}
+      {hiddenCount > 0 && (
+        <button
+          type="button"
+          className="relative z-10 min-h-6 rounded-full border border-border bg-muted px-2 text-xs font-medium text-foreground hover:bg-accent focus-visible:ring-1 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11"
+          aria-label={t('planner.grid.moreOrders', { count: hiddenCount, date: formatDateLabel(date, timezone) })}
+          onClick={() => onShowDay(date)}
+        >
+          {`+${hiddenCount}`}
+        </button>
+      )}
     </div>
   )
 }
@@ -96,21 +100,26 @@ export function PlannerWeekGrid({
   holidays,
   bookings,
   onDayClick,
+  onShowDay,
 }: PlannerWeekGridProps) {
   const { t } = useTranslation('workshop')
-  const hoursByDate = React.useMemo(() => {
-    const map = new Map<string, EffectiveHours>()
-    for (const date of dates) {
-      map.set(date, getEffectiveHours(date, openings, holidays))
+  const days = dates.map((date) => {
+    const hours = getEffectiveHours(date, openings, holidays)
+    const { from, to } = localDateRangeToUtc(date, addLocalDays(date, 1), timezone)
+    return {
+      date,
+      hours,
+      from: Date.parse(from),
+      to: Date.parse(to),
+      startIso: buildDayWindow(hours, timezone, date).start.toISOString(),
     }
-    return map
-  }, [dates, openings, holidays])
+  })
 
   return (
     <div className="overflow-x-auto rounded-lg border border-border bg-card">
       <div
         className="grid min-w-max"
-        style={{ gridTemplateColumns: `140px repeat(${dates.length}, minmax(120px, 1fr))` }}
+        style={{ gridTemplateColumns: `140px repeat(${dates.length}, minmax(128px, 1fr))` }}
       >
         <div className="border-b border-border bg-muted/50 px-3 py-2 text-xs font-medium text-muted-foreground">
           {t('planner.grid.bay')}
@@ -125,22 +134,16 @@ export function PlannerWeekGrid({
         ))}
 
         {bays.map((bay) => (
-          <React.Fragment key={bay.id}>
+          <Fragment key={bay.id}>
             <div className="border-b border-border px-3 py-2 text-sm font-semibold text-foreground">
               {bay.name}
             </div>
-            {dates.map((date) => {
-              const hours = hoursByDate.get(date) ?? {
-                isClosed: true,
-                openTime: null,
-                closeTime: null,
-              }
-              const dayWindow = buildDayWindow(hours, timezone, date)
+            {days.map(({ date, hours, from, to, startIso }) => {
               const dayBookings = bookings.filter(
                 (booking) =>
                   booking.bayId === bay.id &&
-                  new Date(booking.scheduledStartAt) < dayWindow.end &&
-                  new Date(booking.scheduledEndAt) > dayWindow.start,
+                  Date.parse(booking.scheduledStartAt) < to &&
+                  Date.parse(booking.scheduledEndAt) > from,
               )
               return (
                 <WeekDayCell
@@ -148,14 +151,15 @@ export function PlannerWeekGrid({
                   bayId={bay.id}
                   date={date}
                   timezone={timezone}
-                  startIso={dayWindow.start.toISOString()}
+                  startIso={startIso}
                   hours={hours}
                   bookings={dayBookings}
                   onDayClick={onDayClick}
+                  onShowDay={onShowDay}
                 />
               )
             })}
-          </React.Fragment>
+          </Fragment>
         ))}
       </div>
     </div>

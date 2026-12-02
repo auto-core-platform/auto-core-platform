@@ -1,0 +1,47 @@
+import { render, screen, within } from '@testing-library/react'
+import { MemoryRouter } from 'react-router-dom'
+import { describe, expect, it } from 'vitest'
+import type { PlannerBooking } from '@/api/workshop'
+import { plannerBooking } from '@/test/planner-booking.fixture'
+import { PlannerWeekGrid } from './PlannerWeekGrid'
+
+function renderWeek(bookings: PlannerBooking[]) {
+  render(
+    <MemoryRouter>
+      <PlannerWeekGrid
+        bays={[{ id: 'bay-2', name: 'Bay 2' }]}
+        dates={['2026-08-21']}
+        timezone="Europe/Vienna"
+        openings={[{ weekday: 5, isClosed: false, openTime: '07:30', closeTime: '17:00' }]}
+        holidays={[]}
+        bookings={bookings}
+        onDayClick={() => undefined}
+        onShowDay={() => undefined}
+      />
+    </MemoryRouter>,
+  )
+}
+
+describe('PlannerWeekGrid', () => {
+  it('gives a 90-minute order the cell width and displays the plate and local time', () => {
+    renderWeek([plannerBooking('0074', '08:00', '09:30')])
+
+    const card = screen.getByTestId('planner-booking-0074')
+    expect({
+      durationWidth: card.style.width,
+      plate: within(card).queryByText('W-0074A')?.textContent,
+      time: within(card).queryByText('10:00–11:30')?.textContent,
+    }).toEqual({ durationWidth: '', plate: 'W-0074A', time: '10:00–11:30' })
+  })
+
+  it('lists overlapping orders in the same cell in start-time order', () => {
+    renderWeek([
+      plannerBooking('0002', '08:30', '10:30'),
+      plannerBooking('0001', '08:00', '10:00'),
+    ])
+
+    const cell = screen.getByTestId('planner-week-slot-bay-2__2026-08-21')
+    expect(within(cell).getAllByTestId(/^planner-booking-/).map((card) => card.dataset.testid))
+      .toEqual(['planner-booking-0001', 'planner-booking-0002'])
+  })
+})

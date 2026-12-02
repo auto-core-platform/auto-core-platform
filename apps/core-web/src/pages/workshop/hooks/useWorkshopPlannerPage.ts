@@ -27,11 +27,17 @@ export function useWorkshopPlannerPage() {
     performReschedule,
   })
 
+  function showDay(date: string) {
+    query.setAnchorDate(date)
+    setViewMode('day')
+  }
+
   return {
     t,
     navigate,
     viewMode,
     setViewMode,
+    showDay,
     pendingMoves,
     createSheet,
     drag,
