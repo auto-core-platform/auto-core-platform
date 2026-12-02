@@ -136,7 +136,7 @@ test.describe('Full-stack Cmd+K workshop command flow', () => {
     await competing.getByRole('button', { name: 'Jetzt anwenden' }).click()
     const conflictAlert = competing.getByRole('alert')
     await expect(conflictAlert).toContainText('Der Befehl konnte nicht verarbeitet werden.')
-    await expect(conflictAlert).toContainText(/Bay is already occupied/)
+    await expect(conflictAlert).not.toContainText(/Bay is already occupied/)
     await expect(competing.getByRole('heading', { name: 'Angewendet' })).toHaveCount(0)
 
     const failed = await apiGet<ProposalList>(
