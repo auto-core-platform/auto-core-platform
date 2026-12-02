@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { createCustomerPageActions, createPickerlExportAction, createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
-import { filterPaletteContextActions, mapRegistryActionsToPalette } from './global-search-context-actions'
+import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextActionSection } from './global-search-context-actions'
 
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { getFocusedDataTableRowId } from '@/features/shortcuts/shortcut-guard'
@@ -39,6 +39,45 @@ function listPageActions(
     : []
 }
 
+function usePaletteRecordRef(open: boolean, pathname: string) {
+  // Capture the active row before the dialog takes focus.
+  const rowId = useMemo(() => (open ? getFocusedDataTableRowId() : null), [open])
+  return useMemo(() => parseGlobalSearchRecordRef(pathname, rowId), [pathname, rowId])
+}
+
+function combinePageAndRecordActions(
+  heading: string,
+  pageItems: PaletteContextActionSection['items'],
+  recordSection: PaletteContextActionSection | null,
+) {
+  if (pageItems.length === 0) return recordSection
+  return { heading, items: [...pageItems, ...(recordSection?.items ?? [])] }
+}
+
+function usePaletteRecordActions(
+  ref: ReturnType<typeof usePaletteRecordRef>,
+  role: string | undefined,
+  enabled: boolean,
+  query: string,
+  translations: ReturnType<typeof usePaletteContextTranslations>,
+  inspectionEnabled: boolean,
+) {
+  const runContexts = usePaletteContextRunContexts(
+    ref?.entity === 'vehicle' ? ref.id : '',
+    ref?.entity === 'customer' ? ref.id : '',
+  )
+  const recordData = useGlobalSearchRecordData(
+    role === 'TECH' && ref?.entity === 'workshop_order' ? null : ref,
+    enabled,
+    role,
+    inspectionEnabled,
+  )
+  const recordSection = enabled && ref
+    ? buildPaletteContextSection(ref, role, query, recordData, translations, runContexts)
+    : null
+  return { recordData, recordSection }
+}
+
 export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const translations = usePaletteContextTranslations()
   const session = useAuthSession().data
@@ -46,42 +85,33 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const location = useLocation()
   const navigate = useNavigate()
 
-  // Read as the palette opens, before the dialog takes the focus: the list row that had it is the record.
-  const focusedListRowId = useMemo(() => (open ? getFocusedDataTableRowId() : null), [open])
-  const recordRef = useMemo(
-    () => parseGlobalSearchRecordRef(location.pathname, focusedListRowId),
-    [focusedListRowId, location.pathname],
-  )
-  const runContexts = usePaletteContextRunContexts(
-    recordRef?.entity === 'vehicle' ? recordRef.id : '',
-    recordRef?.entity === 'customer' ? recordRef.id : '',
-  )
+  const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)
-  const enabled = open && Boolean(recordRef) && !entityPrefixFilter
-  const recordData = useGlobalSearchRecordData(
-    role === 'TECH' && recordRef?.entity === 'workshop_order' ? null : recordRef,
-    enabled,
+  const { recordData, recordSection } = usePaletteRecordActions(
+    recordRef,
     role,
+    open && !entityPrefixFilter,
+    query,
+    translations,
     selectEffectiveCapabilities(session)?.pickerl57a === true,
   )
-
-  const recordSection = enabled && recordRef
-    ? buildPaletteContextSection(recordRef, role, query, recordData, translations, runContexts)
-    : null
   const pageItems = open && !entityPrefixFilter
     ? filterPaletteContextActions(
         listPageActions(location, navigate, role, translations),
         query,
       )
     : []
-  const contextSection = pageItems.length
-    ? { heading: translations.nav('globalSearch.contextActions.heading'), items: [...pageItems, ...recordSection?.items ?? []] }
-    : recordSection
+  const contextSection = combinePageAndRecordActions(
+    translations.nav('globalSearch.contextActions.heading'),
+    pageItems,
+    recordSection,
+  )
 
-  const intakePrefill = useMemo(() => {
-    if (!recordRef || entityPrefixFilter) return null
-    return intakePrefillForRecord(recordRef, recordData.order, recordData.vehicle)
-  }, [entityPrefixFilter, recordData.order, recordData.vehicle, recordRef])
+  const intakePrefill = intakePrefillForRecord(
+    entityPrefixFilter ? null : recordRef,
+    recordData.order,
+    recordData.vehicle,
+  )
 
   return {
     contextSection,

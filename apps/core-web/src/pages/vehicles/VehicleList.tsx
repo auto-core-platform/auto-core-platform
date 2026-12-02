@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useAuthRole } from '@/features/actions/use-auth-role'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
@@ -61,61 +62,14 @@ function getCustomerLabel(
   return `${customer.first_name} ${customer.last_name}`.trim()
 }
 
-export default function VehicleList() {
-  const { t } = useTranslation('vehicles')
-  const actions = createVehiclePageActions(t)
-  const actionNavigation = useRecordActionNavigation()
-  const { t: tCommon } = useTranslation('common')
-  useEffect(() => {
-    void ensureNamespaceLoaded('vehicles')
-  }, [])
-  const navigate = useNavigate()
-  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10, maxPageSize: MAX_VEHICLE_LIST_PAGE_SIZE })
-  const customFields = useCustomFieldList<VehicleRow>('VEHICLE')
-  const list = useVehicleListState(queryParams, customFields.params)
-  const canSortCustomer = customFields.filters.size === 0
-  const { open: createDialogOpen, onOpenChange: setCreateDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.vehicleCreate)
-  const role = useAuthRole()
-
-  const rows = useMemo<VehicleRow[]>(() => {
-    return list.vehicles.map((vehicle) => ({
-      id: vehicle.id,
-      vehicle: `${vehicle.make} ${vehicle.model}`,
-      year: vehicle.year,
-      vin: vehicle.vin || t('shared.notAvailable'),
-      plate: vehicle.plate || t('shared.notAvailable'),
-      customer: getCustomerLabel(t, vehicle.customer),
-      custom_fields: vehicle.custom_fields,
-    }))
-  }, [list.vehicles, t])
-
-  const createVehicle = useCreateVehicle()
-  const buildPendingRow = useCallback(
-    (localId: string, payload: components['schemas']['CreateVehicleDto']): VehicleRow => ({
-      id: localId,
-      vehicle: `${payload.make} ${payload.model}`,
-      year: payload.year,
-      vin: payload.vin || t('shared.notAvailable'),
-      plate: payload.plate || t('shared.notAvailable'),
-      customer: '',
-    }),
-    [t],
-  )
-  const pending = useListPendingCreate<components['schemas']['CreateVehicleDto'], VehicleRow>({
-    create: createVehicle.mutateAsync,
-    buildRow: buildPendingRow,
-    serverRows: rows,
-    dataUpdatedAt: list.dataUpdatedAt,
-    describeError: (error) =>
-      describePendingCreateError(error, { unconfirmed: t('dialog.createUnconfirmed'), failed: t('dialog.saveFailed') }),
-    onCreated: () => toast.success(t('dialog.created')),
-  })
-
-  const dismissPending = pending.dismiss
-  const peek = usePeekSearchParam()
-  const rowBehaviour = useVehicleListRowBehaviour(t, navigate, peek.openPeek, rows)
-
-  const columns = useMemo<ColumnDef<VehicleRow>[]>(
+function useVehicleListColumns(
+  t: TFunction<'vehicles'>,
+  tCommon: TFunction<'common'>,
+  canSortCustomer: boolean,
+  customColumns: ColumnDef<VehicleRow>[],
+  dismissPending: (id: string) => void,
+) {
+  return useMemo<ColumnDef<VehicleRow>[]>(
     () => [
       {
         id: 'icon',
@@ -179,10 +133,18 @@ export default function VehicleList() {
           <DataTableColumnHeader column={column} title={t('list.columns.customer')} />
         ),
       },
-      ...customFields.columns,
+      ...customColumns,
     ],
-    [canSortCustomer, customFields.columns, dismissPending, t, tCommon],
+    [canSortCustomer, customColumns, dismissPending, t, tCommon],
   )
+}
+
+function VehicleListCreate({ onCreate }: Pick<ComponentProps<typeof VehicleDialog>, 'onCreate'>) {
+  const { t } = useTranslation('vehicles')
+  const actions = createVehiclePageActions(t)
+  const actionNavigation = useRecordActionNavigation()
+  const { open: createDialogOpen, onOpenChange: setCreateDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.vehicleCreate)
+  const role = useAuthRole()
 
   return (
     <>
@@ -193,7 +155,66 @@ export default function VehicleList() {
         <RegistryActionButton variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} role={role} />
       </div>
 
-      <VehicleDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} onCreate={pending.submit} />
+      <VehicleDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} onCreate={onCreate} />
+    </>
+  )
+}
+
+export default function VehicleList() {
+  const { t } = useTranslation('vehicles')
+  const { t: tCommon } = useTranslation('common')
+  useEffect(() => {
+    void ensureNamespaceLoaded('vehicles')
+  }, [])
+  const navigate = useNavigate()
+  const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10, maxPageSize: MAX_VEHICLE_LIST_PAGE_SIZE })
+  const customFields = useCustomFieldList<VehicleRow>('VEHICLE')
+  const list = useVehicleListState(queryParams, customFields.params)
+  const canSortCustomer = customFields.filters.size === 0
+
+  const rows = useMemo<VehicleRow[]>(() => {
+    return list.vehicles.map((vehicle) => ({
+      id: vehicle.id,
+      vehicle: `${vehicle.make} ${vehicle.model}`,
+      year: vehicle.year,
+      vin: vehicle.vin || t('shared.notAvailable'),
+      plate: vehicle.plate || t('shared.notAvailable'),
+      customer: getCustomerLabel(t, vehicle.customer),
+      custom_fields: vehicle.custom_fields,
+    }))
+  }, [list.vehicles, t])
+
+  const createVehicle = useCreateVehicle()
+  const buildPendingRow = useCallback(
+    (localId: string, payload: components['schemas']['CreateVehicleDto']): VehicleRow => ({
+      id: localId,
+      vehicle: `${payload.make} ${payload.model}`,
+      year: payload.year,
+      vin: payload.vin || t('shared.notAvailable'),
+      plate: payload.plate || t('shared.notAvailable'),
+      customer: '',
+    }),
+    [t],
+  )
+  const pending = useListPendingCreate<components['schemas']['CreateVehicleDto'], VehicleRow>({
+    create: createVehicle.mutateAsync,
+    buildRow: buildPendingRow,
+    serverRows: rows,
+    dataUpdatedAt: list.dataUpdatedAt,
+    describeError: (error) =>
+      describePendingCreateError(error, { unconfirmed: t('dialog.createUnconfirmed'), failed: t('dialog.saveFailed') }),
+    onCreated: () => toast.success(t('dialog.created')),
+  })
+
+  const dismissPending = pending.dismiss
+  const peek = usePeekSearchParam()
+  const rowBehaviour = useVehicleListRowBehaviour(t, navigate, peek.openPeek, rows)
+
+  const columns = useVehicleListColumns(t, tCommon, canSortCustomer, customFields.columns, dismissPending)
+
+  return (
+    <>
+      <VehicleListCreate onCreate={pending.submit} />
 
       <DataTable
         columns={columns}

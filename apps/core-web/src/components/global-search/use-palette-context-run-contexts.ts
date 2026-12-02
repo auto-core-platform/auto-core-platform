@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useCustomerNoteActionMutations } from '@/features/actions/customer-note-actions'
@@ -26,19 +25,13 @@ export function usePaletteContextRunContexts(vehicleId: string, customerId: stri
   const workshop = useWorkOrderActionRunContext()
   const creditNotePdf = usePdfDownload()
 
-  const customer = { navigate, location, onDelete: handleCustomerDelete, t: tCustomers, notes }
-  const vehicle = { navigate, location, pathname: location.pathname, onEndParty, t: tVehicles }
-
-  const estimate = useMemo(() => ({ navigate }), [navigate])
-  const tyreSet = useMemo(() => ({ navigate }), [navigate])
-  const creditNote = useMemo(
-    () => ({ t: tFinance, generateAndDownload: creditNotePdf.download }),
-    [creditNotePdf.download, tFinance],
-  )
-  const salesOrder = useMemo(
-    () => ({ navigate, onDelete: handleSalesOrderDelete, t: tSales }),
-    [handleSalesOrderDelete, navigate, tSales],
-  )
-
-  return { workshop, customer, vehicle, estimate, tyreSet, creditNote, salesOrder }
+  return {
+    customer: { navigate, location, onDelete: handleCustomerDelete, t: tCustomers, notes },
+    vehicle: { navigate, location, pathname: location.pathname, onEndParty, t: tVehicles },
+    workshop,
+    estimate: { navigate },
+    tyreSet: { navigate },
+    creditNote: { t: tFinance, generateAndDownload: creditNotePdf.download },
+    salesOrder: { navigate, onDelete: handleSalesOrderDelete, t: tSales },
+  }
 }

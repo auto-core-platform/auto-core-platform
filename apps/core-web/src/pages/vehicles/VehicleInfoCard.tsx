@@ -39,9 +39,39 @@ type EditableFieldConfig = {
   wide?: boolean
 }
 
-export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
+function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
+  const { t } = useTranslation('vehicles')
   const role = useAuthSession().data?.activeRole
   const actionNavigation = useRecordActionNavigation()
+  return (
+    <div className='pt-3 border-t'>
+      <div className='flex items-center justify-between gap-2 mb-1'>
+        <div className='text-muted-foreground'>{t('detail.customer')}</div>
+        <RegistryActionButton
+          size='sm'
+          className='h-7 px-2'
+          action={createVehiclePageActions(t).changeCustomer}
+          record={vehicle}
+          runContext={actionNavigation}
+          role={role}
+        />
+      </div>
+      {vehicle.customer ? (
+        <Link
+          className='font-medium hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
+          to={`/customers/${vehicle.customer.id}`}
+          data-testid='vehicle-customer-link'
+        >
+          {getCustomerName(vehicle.customer)}
+        </Link>
+      ) : (
+        <span className='font-medium'>{t('shared.unassigned')}</span>
+      )}
+    </div>
+  )
+}
+
+export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
   const { t } = useTranslation('vehicles')
   const updateVehicle = useUpdateVehicle()
   const { saveRegulatoryField, saveVehicleField, failures, retry, dismiss } = useVehicleFieldSaves(vehicle.id)
@@ -174,30 +204,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
           />
         </CapabilityGate>
 
-        <div className='pt-3 border-t'>
-          <div className='flex items-center justify-between gap-2 mb-1'>
-            <div className='text-muted-foreground'>{t('detail.customer')}</div>
-            <RegistryActionButton
-              size='sm'
-              className='h-7 px-2'
-              action={createVehiclePageActions(t).changeCustomer}
-              record={vehicle}
-              runContext={actionNavigation}
-              role={role}
-            />
-          </div>
-          {vehicle.customer ? (
-            <Link
-              className='font-medium hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
-              to={`/customers/${vehicle.customer.id}`}
-              data-testid='vehicle-customer-link'
-            >
-              {getCustomerName(vehicle.customer)}
-            </Link>
-          ) : (
-            <span className='font-medium'>{t('shared.unassigned')}</span>
-          )}
-        </div>
+        <VehicleCustomerAssignment vehicle={vehicle} />
 
         <CustomFieldsSection
           entity='VEHICLE'

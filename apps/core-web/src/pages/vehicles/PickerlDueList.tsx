@@ -35,6 +35,51 @@ function matchesClientSearch(row: PickerlDueRow, term: string): boolean {
   return haystack.includes(term)
 }
 
+function PickerlExportButton({
+  queryParams,
+  role,
+}: {
+  queryParams: ReturnType<typeof buildPickerlDueQueryParams>
+  role: string | undefined
+}) {
+  const { t } = useTranslation('vehicles')
+  const exportDueCsv = async () => {
+    const searchParams = new URLSearchParams()
+    if (queryParams.window) searchParams.set('window', queryParams.window.toString())
+    if (queryParams.status) searchParams.set('status', queryParams.status)
+    if (queryParams.contacted) searchParams.set('contacted', queryParams.contacted)
+    if (queryParams.contactedDays) {
+      searchParams.set('contactedDays', queryParams.contactedDays.toString())
+    }
+
+    const response = await fetchWithAuth(
+      `/api/vehicles/pickerl-due/export?${searchParams.toString()}`,
+    )
+    if (!response.ok) {
+      toast.error(t('pickerlDue.exportFailed'))
+      return
+    }
+    const text = await response.text()
+    triggerBlobDownload(new Blob([text], { type: 'text/csv' }), 'pickerl-due.csv')
+  }
+
+  const exportAction = createPickerlExportAction(t)
+  useActionParamOpen(ENTITY_ACTION_IDS.vehiclePickerlExport, () => {
+    if (exportAction.isAllowedForRole(role)) void exportDueCsv()
+  })
+
+  return (
+    <RegistryActionButton
+      size="lg"
+      className="min-h-11"
+      action={exportAction}
+      record={{}}
+      runContext={{ exportCsv: exportDueCsv }}
+      role={role}
+    />
+  )
+}
+
 export default function PickerlDueList() {
   const { t } = useTranslation('vehicles')
   useEffect(() => {
@@ -76,31 +121,6 @@ export default function PickerlDueList() {
     return term ? rows.filter((row) => matchesClientSearch(row, term)) : rows
   }, [rows, globalFilter])
 
-  const exportDueCsv = async () => {
-    const searchParams = new URLSearchParams()
-    if (queryParams.window) searchParams.set('window', queryParams.window.toString())
-    if (queryParams.status) searchParams.set('status', queryParams.status)
-    if (queryParams.contacted) searchParams.set('contacted', queryParams.contacted)
-    if (queryParams.contactedDays) {
-      searchParams.set('contactedDays', queryParams.contactedDays.toString())
-    }
-
-    const response = await fetchWithAuth(
-      `/api/vehicles/pickerl-due/export?${searchParams.toString()}`,
-    )
-    if (!response.ok) {
-      toast.error(t('pickerlDue.exportFailed'))
-      return
-    }
-    const text = await response.text()
-    triggerBlobDownload(new Blob([text], { type: 'text/csv' }), 'pickerl-due.csv')
-  }
-
-  const exportAction = createPickerlExportAction(t)
-  const role = sessionQuery.data?.activeRole
-  useActionParamOpen(ENTITY_ACTION_IDS.vehiclePickerlExport, () => {
-    if (exportAction.isAllowedForRole(role)) void exportDueCsv()
-  })
 
   const columns = useMemo(
     () =>
@@ -122,16 +142,7 @@ export default function PickerlDueList() {
         className="mb-0"
         title={t('pickerlDue.title')}
         description={t('pickerlDue.description')}
-        actions={
-          <RegistryActionButton
-            size="lg"
-            className="min-h-11"
-            action={exportAction}
-            record={{}}
-            runContext={{ exportCsv: exportDueCsv }}
-            role={role}
-          />
-        }
+        actions={<PickerlExportButton queryParams={queryParams} role={sessionQuery.data?.activeRole} />}
       />
 
       <PickerlDueFilters

@@ -16,17 +16,31 @@ function idOfEntity(recordRef: GlobalSearchRecordRef | null, entity: GlobalSearc
   return enabled && recordRef?.entity === entity ? recordRef.id : ''
 }
 
+function useVehiclePaletteData(vehicleId: string, role: string | undefined, inspectionEnabled: boolean) {
+  const vehicleQuery = useVehicle(vehicleId)
+  const vehicleParties = useVehicleParties(canManageVehicleParties(role) ? vehicleId : '')
+  const canInspectVehicle = inspectionEnabled && canRecordVehicleInspection(role) && Boolean(vehicleId)
+  const inspectionConnections = useInspectionSourceConnections(canInspectVehicle)
+  const openInspectionOrder = useOpenPickerlWorkshopOrder(canInspectVehicle ? vehicleId : '')
+  return {
+    query: vehicleQuery,
+    parties: vehicleParties.data?.data,
+    ...(canInspectVehicle ? {
+      inspection: {
+        connectionId: inspectionConnections.data?.data[0]?.id,
+        openOrder: openInspectionOrder.data,
+      },
+    } : {}),
+  }
+}
+
 export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean, role: string | undefined, inspectionEnabled: boolean) {
   const workshopOrderQuery = useWorkshopOrder(idOfEntity(recordRef, 'workshop_order', enabled))
   const customerId = idOfEntity(recordRef, 'customer', enabled)
   const customerQuery = useCustomer<CustomerDetailResponse>(customerId)
   const customerNotes = useCustomerNotes(customerId, canManageCustomerNotes(role))
   const vehicleId = idOfEntity(recordRef, 'vehicle', enabled)
-  const vehicleQuery = useVehicle(vehicleId)
-  const vehicleParties = useVehicleParties(canManageVehicleParties(role) ? vehicleId : '')
-  const canInspectVehicle = inspectionEnabled && canRecordVehicleInspection(role) && Boolean(vehicleId)
-  const inspectionConnections = useInspectionSourceConnections(canInspectVehicle)
-  const openInspectionOrder = useOpenPickerlWorkshopOrder(canInspectVehicle ? vehicleId : '')
+  const { query: vehicleQuery, parties: vehicleParties, inspection } = useVehiclePaletteData(vehicleId, role, inspectionEnabled)
   const estimateQuery = useWorkshopEstimateVersion(idOfEntity(recordRef, 'estimate', enabled) || null)
   const tyreSetQuery = useTyreSet(idOfEntity(recordRef, 'tyre_set', enabled))
   const creditNoteQuery = useCreditNote(idOfEntity(recordRef, 'credit_note', enabled))
@@ -47,13 +61,8 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     customer: customerQuery.data,
     customerNotes: customerNotes.data?.data,
     vehicle: vehicleQuery.data,
-    vehicleParties: vehicleParties.data?.data,
-    ...(canInspectVehicle ? {
-      inspection: {
-        connectionId: inspectionConnections.data?.data[0]?.id,
-        openOrder: openInspectionOrder.data,
-      },
-    } : {}),
+    vehicleParties,
+    inspection,
     estimate: estimateQuery.data,
     tyreSet: tyreSetQuery.data,
     creditNote: creditNoteQuery.data,

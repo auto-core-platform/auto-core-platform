@@ -21,9 +21,6 @@ import { getCustomerDisplayName, type CustomerDetailResponse } from './customer-
 
 export default function CustomerDetail() {
   const { t } = useTranslation('customers')
-  const actions = createCustomerPageActions(t)
-  const { data: session } = useAuthSession()
-  const showNotes = canReadCustomerNotes(session?.activeRole)
   useEffect(() => {
     void ensureNamespaceLoaded('customers')
   }, [])
@@ -51,6 +48,23 @@ export default function CustomerDetail() {
     return <div className='p-8 text-center'>{t('detail.notFound')}</div>
   }
 
+  return <CustomerDetailContent customer={customer} />
+}
+
+function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse }) {
+  const { t } = useTranslation('customers')
+  const role = useAuthSession().data?.activeRole
+  const showNotes = canReadCustomerNotes(role)
+  const { salesOrder } = createCustomerPageActions(t)
+  const newSalesOrder = salesOrder.isAllowedForRole(role) && (
+    <Button asChild>
+      <Link data-action-id={salesOrder.id} to={salesOrder.href(customer)}>
+        <Package className='mr-2 h-4 w-4' />
+        {salesOrder.label}
+      </Link>
+    </Button>
+  )
+
   return (
     <div className='space-y-6'>
       <PageHeader
@@ -71,14 +85,7 @@ export default function CustomerDetail() {
         actions={
           <div className='flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:items-end'>
             <div className='flex flex-wrap justify-start gap-2 sm:justify-end'>
-              {actions.salesOrder.isAllowedForRole(session?.activeRole) ? (
-                <Button asChild>
-                  <Link data-action-id={actions.salesOrder.id} to={actions.salesOrder.href(customer)}>
-                    <Package className='mr-2 h-4 w-4' />
-                    {actions.salesOrder.label}
-                  </Link>
-                </Button>
-              ) : null}
+              {newSalesOrder}
               <CustomerStartService customerId={customer.id} vehicles={customer.vehicles ?? []} />
             </div>
           </div>
