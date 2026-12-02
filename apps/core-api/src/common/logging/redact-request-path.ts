@@ -10,6 +10,7 @@ const APPROVAL_TOKEN_SEGMENT = /(estimate-approvals[\\/])[^\\/?#\s"]+/gi;
 
 /** The global search text is customer data (names, emails, phones, plates), so nothing of its query string is logged. */
 const SEARCH_QUERY = /(\/search\/?)\?[^#\s"]*/gi;
+const SEARCH_STREAM_PATH = /\/api\/search\/stream\/?(?:[?#]|$)/i;
 
 /** Sentry also attaches the raw query string under these keys, without the path. */
 const QUERY_STRING_KEYS = new Set(['query_string', 'url.query', 'http.query']);
@@ -28,7 +29,28 @@ export function redactRequestPath(path: string): string {
  * depth, so a cyclic object cannot loop.
  */
 export function redactEventPaths<T>(value: T): T {
-  return scrubValue(value, 0) as T;
+  const scrubbed = scrubValue(value, 0) as T;
+  if (
+    scrubbed !== null &&
+    typeof scrubbed === 'object' &&
+    'request' in scrubbed &&
+    isSearchStreamRequest(scrubbed.request)
+  ) {
+    delete scrubbed.request.data;
+  }
+  return scrubbed;
+}
+
+function isSearchStreamRequest(
+  request: unknown,
+): request is Record<string, unknown> {
+  return (
+    request !== null &&
+    typeof request === 'object' &&
+    'url' in request &&
+    typeof request.url === 'string' &&
+    SEARCH_STREAM_PATH.test(request.url)
+  );
 }
 
 function scrubValue(value: unknown, depth: number): unknown {

@@ -87,4 +87,15 @@ describe('search text redaction', () => {
       'types=customer&q=:redacted',
     );
   });
+
+  it('redacts the streamed search body from an error event', () => {
+    const event = {
+      request: {
+        url: 'https://api.example.at/api/search/stream',
+        data: { q: 'private-test-search', types: 'customer' },
+      },
+    };
+
+    expect(JSON.stringify(redactEventPaths(event))).not.toContain('private-test-search');
+  });
 });

@@ -1,4 +1,5 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Readable } from 'node:stream';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
 import {
@@ -19,14 +20,9 @@ import {
 } from './search.types.js';
 
 const NO_SITES: SiteScope = { activeSiteId: null, siteIds: [] };
+const PROVIDER_TIMEOUT_MS = 2500;
 
-function hasSiteHits(settled: PromiseSettledResult<SearchResult[]>[]): boolean {
-  return settled.some(
-    (outcome) =>
-      outcome.status === 'fulfilled' &&
-      outcome.value.some((result) => result.siteId),
-  );
-}
+class SearchProviderTimeoutError extends Error {}
 
 /** Active-site hits first, then by score; the sort is stable so provider order breaks ties. */
 function compareResults(activeSiteId: string | null) {
@@ -47,12 +43,20 @@ export class SearchService {
   ) {}
 
   async search(dto: SearchQueryDto): Promise<SearchResponseDto> {
+    return { groups: await Promise.all(await this.startProviders(dto)) };
+  }
+
+  async stream(dto: SearchQueryDto): Promise<Readable> {
+    const groups = await this.startProviders(dto);
+    return Readable.from(streamGroups(groups), { objectMode: false });
+  }
+
+  private async startProviders(
+    dto: SearchQueryDto,
+  ): Promise<Promise<SearchGroupDto>[]> {
     const tenantId = await this.tenantContext.getTenantId();
     const role = this.tenantContext.getAuthenticatedUser()?.role ?? '';
     const selected = this.selectProviders(role, dto.types);
-    if (selected.length === 0) {
-      return { groups: [] };
-    }
     let siteScope: Promise<SiteScope> | undefined;
     const ctx: SearchContext = {
       tenantId,
@@ -61,17 +65,7 @@ export class SearchService {
       limit: dto.limit ?? SEARCH_DEFAULT_LIMIT,
       getSiteScope: () => (siteScope ??= this.resolveSiteScope()),
     };
-    const settled = await Promise.allSettled(
-      selected.map((provider) => provider.search(ctx)),
-    );
-    const activeSiteId = hasSiteHits(settled)
-      ? (await ctx.getSiteScope()).activeSiteId
-      : null;
-    return {
-      groups: settled.map((outcome, index) =>
-        this.toGroup(selected[index], outcome, activeSiteId, ctx.limit),
-      ),
-    };
+    return selected.map((provider) => this.runProvider(provider, ctx));
   }
 
   /** The role check lives here, not in the providers, so a provider cannot forget it. */
@@ -100,23 +94,65 @@ export class SearchService {
     }
   }
 
-  private toGroup(
+  private async runProvider(
     provider: SearchProvider,
-    outcome: PromiseSettledResult<SearchResult[]>,
-    activeSiteId: string | null,
-    limit: number,
-  ): SearchGroupDto {
-    if (outcome.status === 'rejected') {
+    ctx: SearchContext,
+  ): Promise<SearchGroupDto> {
+    const startedAt = performance.now();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<never>((_, reject) => {
+      timer = setTimeout(
+        () => reject(new SearchProviderTimeoutError()),
+        PROVIDER_TIMEOUT_MS,
+      );
+    });
+    let outcome = 'ok';
+    try {
+      const results = await Promise.race([
+        rankedResults(provider, ctx),
+        deadline,
+      ]);
+      return { type: provider.type, results };
+    } catch (error) {
+      outcome =
+        error instanceof SearchProviderTimeoutError ? 'timeout' : 'failed';
       // Never log the query, names or titles: type and error class only.
       this.logger.warn(
-        `search provider failed type=${provider.type} error=${errorName(outcome.reason)}`,
+        `search provider failed type=${provider.type} error=${errorName(error)}`,
       );
       return { type: provider.type, results: [], error: 'unavailable' };
+    } finally {
+      clearTimeout(timer);
+      const durationMs = Math.round(performance.now() - startedAt);
+      this.logger.log(
+        `search provider timing type=${provider.type} outcome=${outcome} durationMs=${durationMs}`,
+      );
     }
-    const results = [...outcome.value]
-      .sort(compareResults(activeSiteId))
-      .slice(0, limit);
-    return { type: provider.type, results };
+  }
+}
+
+async function rankedResults(
+  provider: SearchProvider,
+  ctx: SearchContext,
+): Promise<SearchResult[]> {
+  const results = await provider.search(ctx);
+  const activeSiteId = results.some((result) => result.siteId)
+    ? (await ctx.getSiteScope()).activeSiteId
+    : null;
+  return [...results].sort(compareResults(activeSiteId)).slice(0, ctx.limit);
+}
+
+async function* streamGroups(groups: Promise<SearchGroupDto>[]) {
+  const pending = new Map(
+    groups.map((task, index) => [
+      index,
+      task.then((group) => ({ index, group })),
+    ]),
+  );
+  while (pending.size) {
+    const { index, group } = await Promise.race(pending.values());
+    pending.delete(index);
+    yield `${JSON.stringify(group)}\n`;
   }
 }
 

@@ -377,4 +377,5 @@ export const ADMIN_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'SearchController.search': op('search.global', EVERY_ROLE, 'site'),
+  'SearchController.stream': op('search.global', EVERY_ROLE, 'site'),
 };

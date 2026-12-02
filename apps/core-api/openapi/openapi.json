@@ -19076,6 +19076,38 @@
         ]
       }
     },
+    "/api/search/stream": {
+      "post": {
+        "operationId": "SearchController_stream",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SearchQueryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "string",
+                  "description": "UTF-8 newline-delimited JSON. Each line is a SearchGroupDto, sent when its provider completes."
+                }
+              }
+            },
+            "description": ""
+          }
+        },
+        "tags": [
+          "search"
+        ]
+      }
+    },
     "/api/saved-views": {
       "get": {
         "operationId": "SavedViewsController_list",
@@ -44976,6 +45008,31 @@
         },
         "required": [
           "groups"
+        ]
+      },
+      "SearchQueryDto": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Search text. At least 2 characters; a purely numeric input may be 1 character.",
+            "example": "RE-2026-0012"
+          },
+          "types": {
+            "type": "string",
+            "description": "Comma-separated result types. Defaults to every type the session role may see.",
+            "example": "customer,vehicle"
+          },
+          "limit": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10,
+            "default": 5,
+            "description": "Maximum results per type."
+          }
+        },
+        "required": [
+          "q"
         ]
       },
       "SavedViewVisibility": {

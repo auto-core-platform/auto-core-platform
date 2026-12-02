@@ -128,7 +128,7 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
     }
     if (endpoint.endsWith('/check-in/inspection')) return json({}, 404)
     if (endpoint.endsWith('/check-in/media')) return json({ data: [] })
-    if (endpoint === '/api/search') return json({ groups: [] })
+    if (endpoint === '/api/search/stream') return route.fulfill({ contentType: 'application/x-ndjson', body: '' })
     if (endpoint === '/api/workshop/resources') return json({ mechanics: [], bays: [] })
     if (endpoint === '/api/inventory/locations') return json([])
     if (endpoint === '/api/me/sites') return json([])

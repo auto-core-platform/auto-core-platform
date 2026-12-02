@@ -172,6 +172,10 @@ export function isDemoMutationAllowed(method: string, path: string): boolean {
   }
 
   const normalizedPath = normalizeDemoRequestPath(path);
+  // The read-only search sends the query in the body.
+  if (upperMethod === 'POST' && normalizedPath === '/api/search/stream') {
+    return true;
+  }
   return isDemoMutationPathAllowed(normalizedPath, upperMethod);
 }
 

@@ -154,8 +154,8 @@ async function setupMocks(page: Page) {
     AutoCorePage.apiRouteMatcher(`/api/bays/${BAY_ID}`),
     (route) => route.fulfill(json(BAY)),
   );
-  await page.route(AutoCorePage.apiRouteMatcher("/api/search"), (route) =>
-    route.fulfill(json({ groups: [] })),
+  await page.route(AutoCorePage.apiRouteMatcher("/api/search/stream"), (route) =>
+    route.fulfill({ contentType: "application/x-ndjson", body: "" }),
   );
 
   let interpretCount = 0;

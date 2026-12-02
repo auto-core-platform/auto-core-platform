@@ -5925,6 +5925,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/search/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["SearchController_stream"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/saved-views": {
         parameters: {
             query?: never;
@@ -13516,6 +13532,23 @@ export interface components {
         };
         SearchResponseDto: {
             groups: components["schemas"]["SearchGroupDto"][];
+        };
+        SearchQueryDto: {
+            /**
+             * @description Search text. At least 2 characters; a purely numeric input may be 1 character.
+             * @example RE-2026-0012
+             */
+            q: string;
+            /**
+             * @description Comma-separated result types. Defaults to every type the session role may see.
+             * @example customer,vehicle
+             */
+            types?: string;
+            /**
+             * @description Maximum results per type.
+             * @default 5
+             */
+            limit: number;
         };
         /** @enum {string} */
         SavedViewVisibility: "PERSONAL" | "TENANT";
@@ -25805,6 +25838,29 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SearchResponseDto"];
+                };
+            };
+        };
+    };
+    SearchController_stream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchQueryDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/x-ndjson": string;
                 };
             };
         };

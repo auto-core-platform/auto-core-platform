@@ -6,12 +6,12 @@ import type { SearchGroup, SearchResult } from '@/api/search'
 import type { MeSite } from '@/api/sites'
 import { Badge } from '@/components/ui/badge'
 import { CommandEmpty, CommandGroup, CommandItem, CommandSeparator } from '@/components/ui/command'
-import { Skeleton } from '@/components/ui/skeleton'
+import { Spinner } from '@/components/ui/spinner'
+import { INTERACTION_LOADING_TIMINGS } from '@/features/interaction/loading-timings'
+import { useDelayedFlag } from '@/hooks/useDelayedFlag'
 import { i18n } from '@/lib/i18n'
 import type { RecentSearchItem } from './global-search-recent'
 import { getSearchPrefixes, SEARCH_TYPE_REGISTRY } from './global-search-types'
-
-const SKELETON_ROWS = 3
 
 function ResultRow({
   item,
@@ -121,25 +121,6 @@ export function RecentItemsGroup({
   )
 }
 
-function SearchSkeletonRows() {
-  const { t } = useTranslation('common')
-
-  return (
-    <div role="status" aria-busy="true" className="space-y-3 px-3 py-3">
-      <span className="sr-only">{t('shell.loading')}</span>
-      {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-        <div key={index} className="flex items-center gap-3">
-          <Skeleton className="h-4 w-4 shrink-0" />
-          <div className="flex-1 space-y-1.5">
-            <Skeleton className="h-3.5 w-1/2" />
-            <Skeleton className="h-3 w-3/4" />
-          </div>
-        </div>
-      ))}
-    </div>
-  )
-}
-
 export function PrefixHelp() {
   const { t } = useTranslation('nav')
 
@@ -161,6 +142,7 @@ export function PrefixHelp() {
 export function SearchResults({
   groups,
   isLoading,
+  isSearching,
   error,
   hasSections,
   activeSiteId,
@@ -170,6 +152,7 @@ export function SearchResults({
 }: {
   groups: SearchGroup[]
   isLoading: boolean
+  isSearching: boolean
   error: Error | null
   hasSections: boolean
   activeSiteId: string | null
@@ -178,9 +161,14 @@ export function SearchResults({
   onSelect: (result: SearchResult) => void
 }) {
   const { t } = useTranslation('nav')
+  const showSpinner = useDelayedFlag(isLoading, INTERACTION_LOADING_TIMINGS.refreshIndicatorDelayMs)
   const siteNames = new Map(sites.map((site) => [site.id, site.name]))
-  const hasGroups = groups.some((group) => group.results.length > 0 || group.error)
-  const isEmpty = !hasGroups && !hasSections && !isLoading && !error
+  const groupsByType = new Map<string, SearchGroup>(groups.map((group) => [group.type, group]))
+  const orderedGroups = Object.keys(SEARCH_TYPE_REGISTRY)
+    .map((type) => groupsByType.get(type))
+    .filter((group) => group !== undefined)
+  const hasGroups = orderedGroups.some((group) => group.results.length > 0 || group.error)
+  const isEmpty = !hasGroups && !hasSections && !isSearching && !error
 
   return (
     <>
@@ -191,8 +179,8 @@ export function SearchResults({
         </CommandEmpty>
       ) : null}
       {error ? <div className="px-2 py-6 text-sm text-destructive">{t('globalSearch.unavailable')}</div> : null}
-      {isLoading ? <SearchSkeletonRows /> : null}
-      {groups.map((group) => (
+      {showSpinner ? <Spinner className="mx-3 my-2 text-muted-foreground" /> : null}
+      {orderedGroups.map((group) => (
         <SearchResultGroup
           key={group.type}
           group={group}
@@ -201,7 +189,7 @@ export function SearchResults({
           onSelect={onSelect}
         />
       ))}
-      {hasGroups || isLoading || error ? <CommandSeparator /> : null}
+      {hasGroups || showSpinner || error ? <CommandSeparator /> : null}
     </>
   )
 }
