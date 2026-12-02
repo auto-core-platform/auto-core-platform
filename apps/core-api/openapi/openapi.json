@@ -17809,7 +17809,17 @@
     "/api/tyre-sets/due-for-swap/export": {
       "get": {
         "operationId": "TyreStorageController_exportDueForSwap",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "Accept-Language",
+            "in": "header",
+            "description": "Export language (de or en); defaults to the user preference",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": ""

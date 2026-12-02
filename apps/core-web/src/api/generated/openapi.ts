@@ -25067,7 +25067,10 @@ export interface operations {
     TyreStorageController_exportDueForSwap: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Export language (de or en); defaults to the user preference */
+                "Accept-Language"?: string;
+            };
             path?: never;
             cookie?: never;
         };
