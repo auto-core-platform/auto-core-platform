@@ -1,3 +1,4 @@
+import { renderWithQueryClient } from '@/test/render-with-query-client'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -83,7 +84,7 @@ describe('GlobalSearch navigation targets', () => {
 
   it('opens the sidebar target for the module the user typed', () => {
     const onOpenChange = vi.fn()
-    render(
+    renderWithQueryClient(
       <MemoryRouter>
         <GlobalSearch open={true} onOpenChange={onOpenChange} />
       </MemoryRouter>,
@@ -99,7 +100,7 @@ describe('GlobalSearch navigation targets', () => {
   })
 
   it('deep links a settings tab', () => {
-    render(
+    renderWithQueryClient(
       <MemoryRouter>
         <GlobalSearch open={true} onOpenChange={vi.fn()} />
       </MemoryRouter>,
