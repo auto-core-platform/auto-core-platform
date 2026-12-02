@@ -20,6 +20,7 @@ import { CHECK_IN_PHOTO_MAIN_LIMITS } from '../workshop/workshop-check-in-photo-
 import { CHECK_IN_ERROR_CODES } from '../workshop/workshop-check-in.rules.js';
 import {
   ORDER_TYRE_MEDIA_LIMIT,
+  isOrderTyreGeneralMedia,
   orderTyreMediaScope,
 } from './tyre-measurement-media-scope.js';
 import type {
@@ -38,6 +39,7 @@ const mediaRowSelect = {
   storage_bucket: true,
   storage_key: true,
   check_in_id: true,
+  workshop_task_id: true,
   workshop_order_id: true,
 } as const;
 
@@ -49,6 +51,7 @@ type MediaRow = {
   storage_bucket: string;
   storage_key: string;
   check_in_id: string | null;
+  workshop_task_id: string | null;
   workshop_order_id: string;
 };
 
@@ -100,7 +103,11 @@ export class TyreMeasurementMediaService {
     if (existing) {
       return {
         created: false,
-        item: await this.assertIdempotentMatch(existing, orderId),
+        item: await this.assertIdempotentMatch(
+          existing,
+          scope.tenantId,
+          orderId,
+        ),
       };
     }
 
@@ -188,12 +195,12 @@ export class TyreMeasurementMediaService {
 
   private async assertIdempotentMatch(
     existing: MediaRow,
+    tenantId: string,
     orderId: string,
   ): Promise<OrderTyreMediaItemDto> {
     if (
       existing.workshop_order_id !== orderId ||
-      existing.check_in_id !== null ||
-      existing.purpose !== WorkshopMediaPurpose.GENERAL
+      !isOrderTyreGeneralMedia(existing, tenantId, orderId)
     ) {
       throw new ConflictException({
         code: CHECK_IN_ERROR_CODES.UPLOAD_ID_REUSED,
