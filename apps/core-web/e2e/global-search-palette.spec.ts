@@ -442,7 +442,7 @@ test.describe('AUT-663: global search palette', () => {
   });
 
   // AUT-1163: the palette opened with focus on the close X, so the first keystrokes never reached the input.
-  test('keeps typed text in the input and filters the results', async ({ page }) => {
+  test('keeps typed text in the input and filters the results', async ({ page, testInfo }) => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
     );
@@ -469,6 +469,10 @@ test.describe('AUT-663: global search palette', () => {
     await expect(input).toHaveValue('Huber');
     await expect(page.getByRole('option', { name: /Anna Huber/ })).toBeVisible();
     await expect(page.getByRole('option', { name: /Josef Bauer/ })).toHaveCount(0);
+    await testInfo.attach('aut-1163-global-search-focus-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   // AUT-1163: Escape then Ctrl+K reopened only on the third press; one press must always be enough.

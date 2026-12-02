@@ -26,6 +26,7 @@ async function mockList(page: Page, path: string) {
 
 type DialogCase = {
   name: string
+  slug: string
   /** The field that must hold the initial focus, so typing works without clicking first. */
   field: (page: Page) => Locator
   open: (page: Page) => Promise<void>
@@ -35,6 +36,7 @@ type DialogCase = {
 const CASES: DialogCase[] = [
   {
     name: 'customer',
+    slug: 'customer',
     field: (page) => page.getByRole('dialog').getByLabel(customersDe.detail.fieldLabels.first_name),
     open: async (page) => {
       await mockList(page, '/api/customers')
@@ -46,6 +48,7 @@ const CASES: DialogCase[] = [
   },
   {
     name: 'vehicle',
+    slug: 'vehicle',
     field: (page) => page.getByRole('dialog').getByLabel(vehiclesDe.dialog.make),
     open: async (page) => {
       await mockList(page, '/api/vehicles')
@@ -57,6 +60,7 @@ const CASES: DialogCase[] = [
   },
   {
     name: 'work order',
+    slug: 'work-order',
     field: (page) =>
       page.getByRole('dialog').getByPlaceholder(workshopDe.orderIntake.searchPlaceholder),
     open: async (page) => {
@@ -68,6 +72,7 @@ const CASES: DialogCase[] = [
   },
   {
     name: 'team member invite',
+    slug: 'team-invite',
     field: (page) =>
       page.getByRole('dialog').getByPlaceholder(settingsDe.team.inviteDialog.emailPlaceholder),
     open: async (page) => {
@@ -85,8 +90,8 @@ for (const width of [375, 1280]) {
   test.describe(`Initial focus in create dialogs at ${width}px (AUT-1163)`, () => {
     test.use({ viewport: { width, height: 812 } })
 
-    for (const { name, field, open, text } of CASES) {
-      test(`typing right after opening the ${name} dialog reaches the first input`, async ({ page }) => {
+    for (const { name, slug, field, open, text } of CASES) {
+      test(`typing right after opening the ${name} dialog reaches the first input`, async ({ page, testInfo }) => {
         await open(page)
         const input = field(page)
         await expect(input, `${name}: focus must start in the first input, not the close X`).toBeFocused()
@@ -94,6 +99,10 @@ for (const width of [375, 1280]) {
         await page.keyboard.type(text)
 
         await expect(input, `${name}: the typed text was lost`).toHaveValue(text)
+        await testInfo.attach(`aut-1163-${slug}-dialog-focus-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
       })
     }
   })
