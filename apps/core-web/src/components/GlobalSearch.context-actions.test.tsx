@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useEffect, useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,6 +6,7 @@ import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import * as workOrderRowActions from '@/features/actions/work-order-row-actions'
 import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
+import { renderWithQueryClient } from '@/test/render-with-query-client'
 import { GlobalSearch } from './GlobalSearch'
 import * as searchHook from '@/hooks/useGlobalSearch'
 import * as authSession from '@/api/auth-session'
@@ -103,7 +104,7 @@ function mockSession(role = 'ADMIN') {
 }
 
 function renderOnRoute(path: string, onOpenChange = vi.fn()) {
-  return render(
+  return renderWithQueryClient(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route
@@ -319,7 +320,7 @@ describe('GlobalSearch context actions', () => {
     }
 
     const onOpenChange = vi.fn()
-    render(
+    renderWithQueryClient(
       <MemoryRouter initialEntries={['/sales-orders']}>
         <Routes>
           <Route path="/sales-orders" element={<ListWithPalette onOpenChange={onOpenChange} />} />
@@ -494,7 +495,7 @@ describe('GlobalSearch context actions', () => {
           <GlobalSearch open={open} onOpenChange={vi.fn()} />
         </MemoryRouter>
       )
-      const view = render(tree(false))
+      const view = renderWithQueryClient(tree(false))
       screen.getByTestId('row-link').focus()
       view.rerender(tree(true))
     }
@@ -521,7 +522,7 @@ describe('GlobalSearch context actions', () => {
         data: estimateVersion,
         isLoading: false,
       } as unknown as ReturnType<typeof estimatesApi.useWorkshopEstimateVersion>)
-      render(
+      renderWithQueryClient(
         <MemoryRouter initialEntries={['/workshop/estimates']}>
           <GlobalSearch open={true} onOpenChange={vi.fn()} />
         </MemoryRouter>,

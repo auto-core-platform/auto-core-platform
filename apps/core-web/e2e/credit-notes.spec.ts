@@ -163,9 +163,11 @@ test.describe('Credit notes UI', () => {
     await page.getByRole('button', { name: DE_FINANCE.actions.createDraft }).click();
 
     await expect(page).toHaveURL(`/finance/credit-notes/${CREDIT_NOTE_ID}`);
+    const reason = page.getByRole('main').getByLabel(DE_FINANCE.columns.reason);
+    await expect(reason).toHaveValue(draftCredit.reason);
     const corePage = new AutoCorePage(page, 'Credit Note');
     const autoSavePromise = corePage.waitForAutoSave('/api/credit-notes');
-    await page.getByLabel(DE_FINANCE.columns.reason).fill('Updated correction reason');
+    await reason.fill('Updated correction reason');
     await autoSavePromise;
   });
 

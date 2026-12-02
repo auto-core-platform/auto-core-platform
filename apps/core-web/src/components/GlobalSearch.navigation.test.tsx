@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { fetchWithAuth } from '@/api/client'
 import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
+import { renderWithQueryClient } from '@/test/render-with-query-client'
 import { GlobalSearch } from './GlobalSearch'
 import * as searchHook from '@/hooks/useGlobalSearch'
 import * as authSession from '@/api/auth-session'
@@ -83,7 +84,7 @@ describe('GlobalSearch navigation targets', () => {
 
   it('opens the sidebar target for the module the user typed', () => {
     const onOpenChange = vi.fn()
-    render(
+    renderWithQueryClient(
       <MemoryRouter>
         <GlobalSearch open={true} onOpenChange={onOpenChange} />
       </MemoryRouter>,
@@ -99,7 +100,7 @@ describe('GlobalSearch navigation targets', () => {
   })
 
   it('deep links a settings tab', () => {
-    render(
+    renderWithQueryClient(
       <MemoryRouter>
         <GlobalSearch open={true} onOpenChange={vi.fn()} />
       </MemoryRouter>,
