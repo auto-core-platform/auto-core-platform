@@ -32,7 +32,7 @@ export type LaborLineSummary = {
 export type CompletedOrderSummary = {
   id: string;
   status: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS' | 'COMPLETED' | 'INVOICED';
-  completedAt: Date;
+  createdAt: Date;
   vehicleMake: string;
   laborLines: LaborLineSummary[];
 };
@@ -77,6 +77,21 @@ function normalizeText(value: string | null | undefined): string {
   return (value ?? '').trim().toLowerCase();
 }
 
+function getOperationBucketKey(input: {
+  laborOperationId?: string | null;
+  itemNo?: string | null;
+}): string | null {
+  const operationId = (input.laborOperationId ?? '').trim();
+  if (operationId) {
+    return `op:${operationId}`;
+  }
+  const normalizedItemNo = normalizeText(input.itemNo);
+  if (normalizedItemNo) {
+    return `item:${normalizedItemNo}`;
+  }
+  return null;
+}
+
 function median(values: number[]): number {
   const sorted = [...values].sort((a, b) => a - b);
   const mid = Math.floor(sorted.length / 2);
@@ -90,14 +105,11 @@ function lineMatchesQuery(
   line: LaborLineSummary,
   query: SimilarOrderQuery,
 ): boolean {
-  if (query.laborOperationId) {
-    return line.laborOperationId === query.laborOperationId;
-  }
-  const targetItemNo = normalizeText(query.itemNo);
-  if (!targetItemNo) {
+  const queryKey = getOperationBucketKey(query);
+  if (!queryKey) {
     return false;
   }
-  return normalizeText(line.itemNo) === targetItemNo;
+  return getOperationBucketKey(line) === queryKey;
 }
 
 export function evaluateSimilarOrderMatches(
@@ -122,8 +134,8 @@ export function evaluateSimilarOrderMatches(
 
     completedOrdersWithLaborCount += 1;
 
-    const completedMs = order.completedAt.getTime();
-    if (completedMs < windowStartMs || completedMs > query.asOf.getTime()) {
+    const createdMs = order.createdAt.getTime();
+    if (createdMs < windowStartMs || createdMs > query.asOf.getTime()) {
       continue;
     }
 
@@ -179,7 +191,7 @@ export function buildFixtureDataset(
     orders.push({
       id: `fixture-match-${i + 1}`,
       status: i % 2 === 0 ? 'COMPLETED' : 'INVOICED',
-      completedAt: new Date(asOf.getTime() - (i + 1) * 24 * 60 * 60 * 1000),
+      createdAt: new Date(asOf.getTime() - (i + 1) * 24 * 60 * 60 * 1000),
       vehicleMake: 'Volkswagen',
       laborLines: [
         {
@@ -196,7 +208,7 @@ export function buildFixtureDataset(
   orders.push({
     id: 'fixture-other-make-1',
     status: 'COMPLETED',
-    completedAt: new Date(asOf.getTime() - 10 * 24 * 60 * 60 * 1000),
+    createdAt: new Date(asOf.getTime() - 10 * 24 * 60 * 60 * 1000),
     vehicleMake: 'Audi',
     laborLines: [
       {

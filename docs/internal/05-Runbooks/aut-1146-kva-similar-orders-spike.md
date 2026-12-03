@@ -14,11 +14,11 @@ A historical order counts as a comparable match for a target job `{ vehicleMake,
 
 1. **Completed order:** `WorkshopOrder.status IN ('COMPLETED', 'INVOICED')`.
 2. **Has labour line(s):** At least one `WorkshopTaskLineItem` with `type = 'LABOR'`.
-3. **Recent window:** `completedAt` is within `[asOf - windowDays, asOf]`.
-4. **Same vehicle make:** `normalize(vehicleMake)` matches case-insensitively.
-5. **Same labour operation:**
-   - When `laborOperationId` is present on the query, match `line.laborOperationId === query.laborOperationId`.
-   - Otherwise, match normalized `line.itemNo` case-insensitively.
+3. **Recent window:** `WorkshopOrder.createdAt` is within `[asOf - windowDays, asOf]` (`WorkshopOrder` has no `completedAt` column, so `createdAt` is the immutable schema-backed timestamp).
+4. **Same vehicle make:** `normalize(vehicleMake)` (`trim` + `lowercase`, SQL `LOWER(BTRIM(v.make))`) matches.
+5. **Same labour operation bucket key:**
+   - When `laborOperationId` (`labor_operation_id`) is present, key is `op:<laborOperationId>` (does not fall back to `itemNo`).
+   - Otherwise, when `normalize(itemNo)` (`LOWER(BTRIM(li.item_no))`) is non-empty, key is `item:<normalize(itemNo)>`.
 6. **Minimum match gate (`>= 5`):**
    - `matchCount >= 5` → `gateStatus = 'MEETS_GATE'`, read-only arithmetic summary (`sampleSize`, `medianQuantity`, `medianUnitPrice`, `minUnitPrice`, `maxUnitPrice`).
    - `matchCount < 5` → `gateStatus = 'BELOW_GATE'`, `proposal = null` (no suggestion emitted).
@@ -49,7 +49,7 @@ Dejan approved (2026-12-01) a **one-off read-only aggregate count on production*
 
 - **Aggregate integers only:** Never `SELECT` customer names, plates, VINs, descriptions, or operational row payloads.
 - **Read-only:** `BEGIN READ ONLY` transaction; no `INSERT`/`UPDATE`/`DELETE`.
-- **Single tenant:** Scope every query to `:pilot_tenant_id` (the pilot customer's `tenant_id`).
+- **Single tenant:** Scope every query to `:pilot_tenant_id` (a `psql` client variable; substitute a quoted tenant UUID before running).
 
 ### SQL (Read-Only Aggregate Count)
 
@@ -75,7 +75,7 @@ WHERE wo.tenant_id = :pilot_tenant_id
   AND wo.status IN ('COMPLETED', 'INVOICED')
   AND li.type = 'LABOR';
 
--- 3. Completed/invoiced orders with LABOR lines in the last 365 days
+-- 3. Completed/invoiced orders with LABOR lines in the last 365 days (by createdAt)
 SELECT COUNT(DISTINCT wo.id)::int AS completed_orders_with_labor_365d
 FROM workshop_orders wo
 JOIN workshop_tasks wt
@@ -87,12 +87,18 @@ JOIN workshop_task_line_items li
 WHERE wo.tenant_id = :pilot_tenant_id
   AND wo.status IN ('COMPLETED', 'INVOICED')
   AND li.type = 'LABOR'
-  AND wo."updatedAt" >= NOW() - INTERVAL '365 days';
+  AND wo."createdAt" >= NOW() - INTERVAL '365 days'
+  AND wo."createdAt" <= NOW();
 
--- 4. Count of (vehicle_make, labor_operation_id) buckets with >= 5 completed orders in 365d
+-- 4. Count of (normalized_make, operation_key) buckets with >= 5 completed orders in 365d
 SELECT COUNT(*)::int AS buckets_meeting_gate_5
 FROM (
-  SELECT v.make, li.labor_operation_id
+  SELECT
+    LOWER(BTRIM(v.make)) AS normalized_make,
+    COALESCE(
+      'op:' || li.labor_operation_id::text,
+      'item:' || NULLIF(LOWER(BTRIM(li.item_no)), '')
+    ) AS operation_key
   FROM workshop_orders wo
   JOIN vehicles v
     ON v.id = wo.vehicle_id
@@ -106,9 +112,15 @@ FROM (
   WHERE wo.tenant_id = :pilot_tenant_id
     AND wo.status IN ('COMPLETED', 'INVOICED')
     AND li.type = 'LABOR'
-    AND li.labor_operation_id IS NOT NULL
-    AND wo."updatedAt" >= NOW() - INTERVAL '365 days'
-  GROUP BY v.make, li.labor_operation_id
+    AND (li.labor_operation_id IS NOT NULL OR BTRIM(li.item_no) <> '')
+    AND wo."createdAt" >= NOW() - INTERVAL '365 days'
+    AND wo."createdAt" <= NOW()
+  GROUP BY
+    LOWER(BTRIM(v.make)),
+    COALESCE(
+      'op:' || li.labor_operation_id::text,
+      'item:' || NULLIF(LOWER(BTRIM(li.item_no)), '')
+    )
   HAVING COUNT(DISTINCT wo.id) >= 5
 ) buckets;
 
@@ -116,6 +128,8 @@ COMMIT;
 ```
 
 ### Operator Checklist
+
+This PR leaves AUT-1146 open until an operator with read-only access completes the checklist below and posts the findings directly on the Linear ticket (do not commit tenant data to the repo):
 
 - [ ] Run inside `BEGIN READ ONLY` against the pilot customer `tenant_id`.
 - [ ] Verify output contains **only** the 4 integer columns (`total_completed_orders`, `completed_orders_with_labor`, `completed_orders_with_labor_365d`, `buckets_meeting_gate_5`).

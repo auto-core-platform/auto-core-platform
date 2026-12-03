@@ -17,7 +17,7 @@ function makeOrder(
   return {
     id,
     status: 'COMPLETED',
-    completedAt: new Date('2026-10-15T10:00:00.000Z'),
+    createdAt: new Date('2026-10-15T10:00:00.000Z'),
     vehicleMake: 'Volkswagen',
     laborLines: [
       {
@@ -75,7 +75,7 @@ describe('spike-kva-similar-orders (AUT-1146)', () => {
       makeOrder('match-1', { status: 'COMPLETED' }),
       makeOrder('match-2', { status: 'INVOICED', vehicleMake: ' volkswagen ' }),
       makeOrder('non-completed', { status: 'IN_PROGRESS' }),
-      makeOrder('stale', { completedAt: staleDate }),
+      makeOrder('stale', { createdAt: staleDate }),
       makeOrder('other-make', { vehicleMake: 'BMW' }),
       makeOrder('other-op', {
         laborLines: [
@@ -102,6 +102,39 @@ describe('spike-kva-similar-orders (AUT-1146)', () => {
     expect(result.matchCount).toBe(2);
     expect(result.gateStatus).toBe('BELOW_GATE');
     expect(result.proposal).toBeNull();
+  });
+
+  it('falls back to normalized itemNo only when laborOperationId is absent on both query and line', () => {
+    const orders: CompletedOrderSummary[] = [
+      makeOrder('item-match-1', {
+        vehicleMake: '  AUDI ',
+        laborLines: [
+          { laborOperationId: null, itemNo: ' aw-oil-01 ', quantity: 1, unitPrice: 100 },
+        ],
+      }),
+      makeOrder('item-match-2', {
+        vehicleMake: 'audi',
+        laborLines: [
+          { laborOperationId: undefined, itemNo: 'AW-OIL-01', quantity: 2, unitPrice: 110 },
+        ],
+      }),
+      // Has laborOperationId set -> belongs to op: bucket, not item: bucket
+      makeOrder('op-bucket-order', {
+        vehicleMake: 'Audi',
+        laborLines: [
+          { laborOperationId: 'op-oil-service', itemNo: 'AW-OIL-01', quantity: 1, unitPrice: 120 },
+        ],
+      }),
+    ];
+
+    const result = evaluateSimilarOrderMatches(orders, {
+      vehicleMake: 'Audi',
+      itemNo: 'AW-OIL-01',
+      asOf: AS_OF,
+    });
+
+    expect(result.matchCount).toBe(2);
+    expect(result.gateStatus).toBe('BELOW_GATE');
   });
 
   it('counts completed orders with labour lines using tenant-scoped read-only count queries only', async () => {
