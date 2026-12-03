@@ -391,6 +391,7 @@ test.describe('Page content on a phone (AUT-752)', () => {
 
         const deactivateBtn = page.getByRole('button', { name: deSettings.legalEntities.table.deactivate }).first()
         await expect(deactivateBtn).toBeVisible()
+        await expect(page.getByText(deSettings.legalEntities.table.readiness, { exact: true }).first()).toBeVisible()
         await deactivateBtn.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
         await expect(deactivateBtn).toBeInViewport()
         const btnBox = (await deactivateBtn.boundingBox())!

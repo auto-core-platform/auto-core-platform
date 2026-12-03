@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import deVehicles from '../../../locales/de/vehicles.json' with { type: 'json' }
 import deVehicleStock from '../../../locales/de/vehicleStock.json' with { type: 'json' }
 import { createMockCustomer, createMockVehicleListItem, createMockVehicleStockRow } from './utils/mock-factories'
@@ -217,7 +218,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       id: 'party-1110-1',
       vehicle_id: vehicle.id,
       customer_id: 'cust-1110',
-      role: 'BILL_TO_ONLY',
+      role: 'BILL_TO',
       valid_from: '2026-01-01',
       valid_to: '2026-06-30',
       source: 'MANUAL',
@@ -269,6 +270,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       await endButton.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
       await expect(endButton).toBeInViewport()
       const card = page.getByText(deVehicles.parties.title, { exact: true }).locator('xpath=ancestor::div[contains(@class,"rounded")][1]')
+      await expect(card.getByText(deEnums.vehiclePartyRole.BILL_TO, { exact: true })).toBeVisible()
       const cardBox = (await card.boundingBox())!
       const box = (await endButton.boundingBox())!
       expect(box.x, `Beenden starts off-screen at ${width}px`).toBeGreaterThanOrEqual(0)
@@ -293,6 +295,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     await expect(endButtonDesktop).toBeVisible()
     await endButtonDesktop.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
     await expect(endButtonDesktop).toBeInViewport()
+    await expect(page.getByText(deEnums.vehiclePartyRole.BILL_TO, { exact: true })).toBeInViewport()
     await expectNoPageScroll(page)
 
     await testInfo.attach('vehicle-parties-de-1280', {

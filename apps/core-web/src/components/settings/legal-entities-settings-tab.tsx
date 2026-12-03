@@ -1384,8 +1384,18 @@ function LegalEntitiesList({
               <span className="block break-words font-medium">{entity.name}</span>
               <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
                 <span>{entity.country_iso}</span>
-                {!entity.seller_readiness.is_ready ? <StatusBadge status="INACTIVE" /> : null}
-                {!entity.is_active ? <StatusBadge status="INACTIVE" /> : null}
+                {!entity.seller_readiness.is_ready ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span>{t('legalEntities.table.readiness')}</span>
+                    <StatusBadge status="INACTIVE" />
+                  </span>
+                ) : null}
+                {!entity.is_active ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span>{t('legalEntities.table.status')}</span>
+                    <StatusBadge status="INACTIVE" />
+                  </span>
+                ) : null}
               </span>
             </button>
             <Button
