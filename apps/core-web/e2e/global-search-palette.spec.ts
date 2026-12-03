@@ -463,7 +463,16 @@ test.describe('AUT-663: global search palette', () => {
     await expect(page.getByRole('option', { name: /Anna Huber/ })).toBeVisible();
     expect(requests.at(-1)?.q).toBe('Huber');
     await expect(page.getByRole('option', { name: /Josef Bauer/ })).toHaveCount(0);
+    await expect(input).toBeInViewport();
     await testInfo.attach('aut-1163-global-search-focus-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Huber');
+    await expect(input).toBeInViewport();
+    await testInfo.attach('aut-1163-global-search-focus-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
@@ -471,7 +480,7 @@ test.describe('AUT-663: global search palette', () => {
 
   // AUT-1163: Escape then Ctrl+K reopened only on the third press; one press must always be enough.
   for (const route of ['/dashboard', '/customers', '/workshop/board', '/inventory', '/settings']) {
-    test(`reopens on the first Ctrl+K after Escape from ${route}`, async ({ page }) => {
+    test(`reopens on the first Ctrl+K after Escape from ${route}`, async ({ page }, testInfo) => {
       await mockSearch(page);
       await page.goto(route);
 
@@ -484,8 +493,26 @@ test.describe('AUT-663: global search palette', () => {
       await expect(input, `${route}: one Ctrl+K must open the palette`).toBeVisible();
       await expect(input, `${route}: focus must land in the input`).toBeFocused();
 
+      await page.setViewportSize({ width: 1280, height: 812 });
       await input.pressSequentially('Huber');
       await expect(input).toHaveValue('Huber');
+      await expect(input).toBeFocused();
+      await expect(input).toBeInViewport();
+      const slug = route.slice(1).replaceAll('/', '-');
+      await testInfo.attach(`aut-1163-global-search-reopen-${slug}-de-1280`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(input, `${route}: one Ctrl+K stays open at 375`).toBeVisible();
+      await expect(input).toBeFocused();
+      await expect(input).toHaveValue('Huber');
+      await expect(input).toBeInViewport();
+      await testInfo.attach(`aut-1163-global-search-reopen-${slug}-de-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
     });
   }
 });

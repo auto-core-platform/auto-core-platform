@@ -93,6 +93,7 @@ describe('DialogContent initial focus (AUT-1163)', () => {
           <DialogTitle>New work order</DialogTitle>
           <input aria-label="Internal id" type="hidden" />
           <input aria-label="Plate" readOnly />
+          <input aria-label="Locked" disabled />
           <textarea aria-label="Notes" />
         </DialogContent>
       </Dialog>,
