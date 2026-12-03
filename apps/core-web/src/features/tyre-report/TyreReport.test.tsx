@@ -19,25 +19,76 @@ describe('TyreReport', () => {
     ] }} />)
     const wheel = screen.getByRole('article', { name: 'Vorne links' })
     expect(wheel).toHaveClass(colour)
-    expect(within(wheel).getByText(label)).toBeVisible()
+    if (status === 'GOOD') {
+      expect(screen.queryByText(label)).not.toBeInTheDocument()
+      expect(within(wheel).getByLabelText(label)).toBeInTheDocument()
+    } else {
+      expect(within(wheel).getByText(label)).toBeVisible()
+    }
   })
 
   it('highlights the minimum supplied by the server and translates reasons and DOT age', () => {
     render(<TyreReport measurement={measurement} />)
     const wheel = screen.getByRole('article', { name: 'Vorne links' })
     expect(within(wheel).getByText('3,5 mm')).toHaveAttribute('data-worst-point', 'true')
-    expect(within(wheel).getByText('79 Monate')).toBeVisible()
+    expect(within(screen.getByTestId('tyre-report-set-summary')).getByText('79 Monate')).toBeVisible()
     expect(within(wheel).getByText('Empfehlung: Austausch (Profil)')).toBeVisible()
     expect(within(wheel).queryByText(/keine gesetzliche Grenze/)).not.toBeInTheDocument()
     expect(screen.queryByText('TREAD_REPLACEMENT_RECOMMENDED')).not.toBeInTheDocument()
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
+  it('shows set-level fields once in the summary and not inside every wheel block', () => {
+    render(<TyreReport measurement={measurement} />)
+    const summary = screen.getByTestId('tyre-report-set-summary')
+    for (const label of ['Marke', 'Modell', 'Größe', 'DOT', 'Saison', 'Bauart', 'Winterkennzeichnung', 'Reifenalter']) {
+      expect(within(summary).getByText(label)).toBeVisible()
+    }
+    for (const position of ['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts']) {
+      const wheel = screen.getByRole('article', { name: position })
+      expect(wheel).toBeVisible()
+      for (const label of ['Marke', 'Modell', 'Größe', 'DOT', 'Saison', 'Bauart', 'Winterkennzeichnung', 'Reifenalter']) {
+        expect(within(wheel).queryByText(label)).not.toBeInTheDocument()
+      }
+    }
+  })
+
+  it('still shows a per-wheel override when one wheel differs from the set values', () => {
+    const wheels = measurement.wheels.map((w) =>
+      w.position === 'FR'
+        ? { ...w, dot: '0524', evaluation: { ...w.evaluation, dot: { ...w.evaluation.dot!, ageMonths: 24, minimumAgeMonths: 24 } } }
+        : w,
+    )
+    render(<TyreReport measurement={{ ...measurement, wheels }} />)
+    const summary = screen.getByTestId('tyre-report-set-summary')
+    expect(within(summary).getByText('1220')).toBeVisible()
+
+    const fr = screen.getByRole('article', { name: 'Vorne rechts' })
+    expect(within(fr).getByText('0524')).toBeVisible()
+    expect(within(fr).getByText('24 Monate')).toBeVisible()
+
+    const fl = screen.getByRole('article', { name: 'Vorne links' })
+    expect(within(fl).queryByText('1220')).not.toBeInTheDocument()
+    expect(within(fl).queryByText('DOT')).not.toBeInTheDocument()
+  })
+
+  it('shows per-wheel sizes when front and rear axles differ (no majority)', () => {
+    const wheels = measurement.wheels.map((w) => ({
+      ...w,
+      size: w.position === 'FL' || w.position === 'FR' ? '225/45 R18' : '255/40 R18',
+    }))
+    render(<TyreReport measurement={{ ...measurement, wheels }} />)
+    const summary = screen.getByTestId('tyre-report-set-summary')
+    expect(within(summary).queryByText('Größe')).not.toBeInTheDocument()
+    expect(within(screen.getByRole('article', { name: 'Vorne links' })).getByText('225/45 R18')).toBeVisible()
+    expect(within(screen.getByRole('article', { name: 'Hinten links' })).getByText('255/40 R18')).toBeVisible()
+  })
+
   it('shows missing legacy values as dashes rather than zero and includes SPARE only when present', () => {
     const wheel = { ...measurement.wheels[0], treadInnerMm: null, treadOuterMm: null, brand: null, dot: null }
     const { rerender } = render(<TyreReport measurement={{ ...measurement, wheels: [wheel] }} />)
     expect(screen.getAllByText('—').length).toBeGreaterThanOrEqual(3)
-    expect(within(screen.getByRole('article', { name: 'Vorne links' })).getByText('Reifenalter').nextElementSibling).toHaveTextContent('—')
+    expect(within(screen.getByTestId('tyre-report-set-summary')).getByText('Reifenalter').nextElementSibling).toHaveTextContent('—')
     expect(screen.queryByRole('article', { name: 'Reserverad' })).not.toBeInTheDocument()
     rerender(<TyreReport measurement={{ ...measurement, wheels: [wheel, { ...wheel, id: 'spare', position: 'SPARE' }] }} />)
     expect(screen.getByRole('article', { name: 'Reserverad' })).toBeVisible()
@@ -51,7 +102,7 @@ describe('TyreReport', () => {
     expect(screen.queryByText(/Gesetzlicher Grenzwert/)).not.toBeInTheDocument()
   })
 
-  it('renders no reason line for green wheels even if reason codes are present', () => {
+  it('renders no reason line or OK sentence for green wheels even if reason codes are present', () => {
     const greenWheel = {
       ...measurement.wheels[0],
       evaluation: {
@@ -64,6 +115,7 @@ describe('TyreReport', () => {
     const wheel = screen.getByRole('article', { name: 'Vorne links' })
     expect(within(wheel).queryByText(/Empfehlung/)).not.toBeInTheDocument()
     expect(within(wheel).queryByText(/Hinweis/)).not.toBeInTheDocument()
+    expect(screen.queryByText('Messwerte unauffällig')).not.toBeInTheDocument()
   })
 
   it('renders exactly one reason line containing "Empfehlung" for amber wheels', () => {
@@ -139,10 +191,10 @@ describe('TyreReport', () => {
     expect(screen.getAllByRole('article')).toHaveLength(4)
     expect(container.firstChild).toHaveClass('@container', 'min-w-0')
     expect(container.querySelector('[data-testid="tyre-wheel-layout"]')).toHaveClass('grid-cols-1', '@xl:grid-cols-2', '@5xl:grid-cols-3')
+    const summary = screen.getByTestId('tyre-report-set-summary')
+    expect(summary).toHaveClass('min-w-0', 'grid-cols-2', '@xl:grid-cols-4')
     for (const card of screen.getAllByRole('article')) {
       expect(card).toHaveClass('@container', 'min-w-0')
-      const metadata = within(card).getByText('Winterkennzeichnung').closest('dl')
-      expect(metadata).toHaveClass('min-w-0', 'grid-cols-1', '@[350px]:grid-cols-2', 'break-words', '[&>div]:min-w-0')
     }
     const reason = within(screen.getByRole('article', { name: 'Vorne links' })).getByText('Empfehlung: Austausch (Profil)')
     expect(reason).toHaveClass('min-w-0')

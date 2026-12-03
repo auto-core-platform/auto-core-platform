@@ -96,7 +96,7 @@ async function mount(parent: TyreMeasurementParent) {
       </MemoryRouter>
     </RemountOnClientSessionReset>
   </QueryClientProvider>)
-  await waitFor(() => expect(screen.getAllByText('Old evidence')).toHaveLength(4))
+  await waitFor(() => expect(screen.getAllByText('Old evidence')).toHaveLength(1))
   expect(screen.getByLabelText('Vorne links Marke')).toHaveValue('Old evidence')
   await waitFor(() => expect(mocks.socket.on).toHaveBeenCalledWith(SITE_CONTEXT_UPDATED_EVENT, expect.any(Function)))
 }
@@ -130,7 +130,7 @@ describe.each(['order', 'check-in'] as const)('%s mounted tyre evidence', (kind)
     reportRequest = async () => reportResponse('Cached evidence')
     currentSession = { ...session, activeSiteId: 'site-2' }
     await switchContext(transport)
-    await waitFor(() => expect(screen.getAllByText('Cached evidence')).toHaveLength(4))
+    await waitFor(() => expect(screen.getAllByText('Cached evidence')).toHaveLength(1))
     expect(screen.getByLabelText('Vorne links Marke')).toHaveValue('Cached evidence')
     expect(screen.getByLabelText('Vorne links Innen')).toHaveValue(null)
   })
@@ -142,7 +142,7 @@ describe.each(['order', 'check-in'] as const)('%s mounted tyre evidence', (kind)
 
     await switchContext(transport)
 
-    await waitFor(() => expect(screen.getAllByText('Fresh evidence')).toHaveLength(4))
+    await waitFor(() => expect(screen.getAllByText('Fresh evidence')).toHaveLength(1))
     expect(screen.queryAllByText('Old evidence')).toHaveLength(0)
   })
 
