@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import type { Locator, Page } from '@playwright/test'
+import type { Locator, Page, TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import {
   createMockListResponse,
@@ -12,6 +12,7 @@ import { DE_STATUS } from './helpers/de-enums'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { measurement } from '../src/features/tyre-report/tyre-report.test-fixtures'
+import type { TyreSet } from '../src/api/tyre-storage'
 
 const mockTyreSet = {
   id: 'tyre-set-1',
@@ -39,6 +40,45 @@ const mockTyreSet = {
   customerPhone: '+43123456789',
   customerEmail: 'pilot@example.com',
   events: [],
+}
+
+const qaPrintTyreSet = {
+  ...mockTyreSet,
+  label: '18" · W-1130QA',
+  customerName: 'Max Muster',
+  vehiclePlate: 'W-1130QA',
+  locationCode: 'QA1130R-R01',
+  binLabel: 'QA1130R-R01-A3',
+  storedSince: '2026-04-15',
+}
+
+async function openTyreSetForPrint(
+  page: Page,
+  tyreSet: typeof mockTyreSet & Pick<TyreSet, 'latestMeasurement'>,
+) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+    route.fulfill({ json: [] }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+    route.fulfill({ json: [{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }] }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/${tyreSet.id}`), (route) =>
+    route.fulfill({ json: tyreSet }),
+  )
+  await new AutoCorePage(page, 'Reifenlager').navigate(`/workshop/tyre-storage/${tyreSet.id}`)
+  await expect(page.getByRole('heading', { name: tyreSet.label, exact: true })).toBeVisible()
+  return page.locator('.tyre-set-print-tag')
+}
+
+async function attachPrintLabel(page: Page, testInfo: TestInfo, tag: Locator, name: string) {
+  for (const viewport of [{ width: 1280, height: 720 }, { width: 375, height: 812 }]) {
+    await page.setViewportSize(viewport)
+    await expect(tag).toBeInViewport()
+    await testInfo.attach(`${name}-${viewport.width}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  }
 }
 
 /** Same set after an Auslagerung: status ON_VEHICLE with the latest CHECK_OUT on 2026-04-15. */
@@ -720,40 +760,63 @@ test.describe('Reifenlager', () => {
     })
   })
 
+  test('WHEN the QA winter set is printed THEN the German label shows storage and the worst measured tread', async ({ page }, testInfo) => {
+    const tag = await openTyreSetForPrint(page, {
+      ...qaPrintTyreSet,
+      latestMeasurement: {
+        ...measurement,
+        worstStatus: 'GOOD',
+        wheels: measurement.wheels.map((wheel, index) => ({
+          ...wheel,
+          dot: index < 2 ? '1220' : '3521',
+          evaluation: {
+            ...wheel.evaluation,
+            status: 'GOOD',
+            reasonCodes: [],
+            minimumTreadMm: index === 3 ? 5.5 : 6,
+          },
+        })),
+      },
+    })
+    await page.emulateMedia({ media: 'print' })
+    for (const row of [
+      'Filiale Wien', 'Max Muster', 'W-1130QA', '18" · W-1130QA', 'Winter',
+      'Regal: QA1130R-R01', 'Lagerplatz: QA1130R-R01-A3', 'DOT: 1220 · 3521',
+      'Profil: 5,5 mm · Gut', 'Eingelagert am: 15.04.2026',
+    ]) {
+      await expect(tag.getByText(row, { exact: true })).toBeVisible()
+    }
+    await attachPrintLabel(page, testInfo, tag, 'aut-1121-print-tag-qa-winter-de')
+  })
+
+  for (const [season, label] of [['WINTER', 'Winter'], ['SUMMER', 'Summer'], ['ALL_SEASON', 'All-season']] as const) {
+    test(`WHEN a ${season} set is printed in English THEN the label shows ${label}`, async ({ page }, testInfo) => {
+      await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+      const tag = await openTyreSetForPrint(page, { ...qaPrintTyreSet, season })
+      await page.emulateMedia({ media: 'print' })
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+      await expect(tag.getByText(label, { exact: true })).toBeVisible()
+      await expect(tag.getByText(season, { exact: true })).toHaveCount(0)
+      await attachPrintLabel(page, testInfo, tag, `aut-1121-print-tag-${label.toLowerCase()}-en`)
+    })
+  }
+
+  test('WHEN a set without a measurement is printed THEN the German label omits DOT and tread', async ({ page }, testInfo) => {
+    const tag = await openTyreSetForPrint(page, qaPrintTyreSet)
+    await page.emulateMedia({ media: 'print' })
+    for (const row of [
+      'Filiale Wien', 'Max Muster', 'W-1130QA', '18" · W-1130QA', 'Winter',
+      'Regal: QA1130R-R01', 'Lagerplatz: QA1130R-R01-A3', 'Eingelagert am: 15.04.2026',
+    ]) {
+      await expect(tag.getByText(row, { exact: true })).toBeVisible()
+    }
+    await expect(tag.getByText(/^(DOT|Profil):/)).toHaveCount(0)
+    await attachPrintLabel(page, testInfo, tag, 'aut-1121-print-tag-no-measurement-de')
+  })
+
   // AUT-1121 scenario 4: print media shows only the A6 label; @page removes the browser margins.
   test('WHEN print media is emulated THEN only the tyre label is visible and an @page rule sets A6 without margins', async ({ page }, testInfo) => {
-    test.setTimeout(90_000)
-    const corePage = new AutoCorePage(page, 'Reifenlager')
-    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify([{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }]),
-      }),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
-      if (route.request().method() !== 'GET') {
-        await route.continue()
-        return
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ...mockTyreSet, latestMeasurement: measurement }),
-      })
-    })
-
-    await corePage.navigate('/workshop/tyre-storage/tyre-set-1')
-    await waitForDeNamespace(page, 'inventory')
-    await waitForDeNamespace(page, 'workshop')
-    await expect(page.getByRole('heading', { name: mockTyreSet.label })).toBeVisible({
-      timeout: 20_000,
-    })
-
-    const tag = page.locator('.tyre-set-print-tag')
+    const tag = await openTyreSetForPrint(page, { ...mockTyreSet, latestMeasurement: measurement })
     await expect(tag).toBeHidden()
 
     await page.emulateMedia({ media: 'print' })
