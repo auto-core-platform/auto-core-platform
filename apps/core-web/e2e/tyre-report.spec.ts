@@ -193,11 +193,14 @@ test.describe('Synthetic tyre reports', () => {
         await mockTyreReport(page)
         await navigateToPlacement(page, placement)
         await expect(page.getByText('Bewertung und Grenzwerte')).toHaveCount(0)
+        const summary = page.getByTestId('tyre-report-set-summary')
+        await expect(summary).toContainText('205/55 R16')
+        await assertNoOverflow(summary)
         const layout = page.getByTestId('tyre-wheel-layout')
         for (const position of POSITIONS) {
           const card = layout.getByRole('article', { name: report.positions[position], exact: true })
           await expect(card).toBeVisible()
-          await expect(card).toContainText('205/55 R16')
+          await expect(card).not.toContainText('205/55 R16')
           await expect(card.locator('[data-worst-point="true"]')).toHaveText('3,5 mm')
           await expect(card).toContainText(report.reasons.TREAD_REPLACEMENT_RECOMMENDED)
           await assertNoOverflow(card)
@@ -230,7 +233,7 @@ test.describe('Synthetic tyre reports', () => {
     await dialog.getByRole('button', { name: report.save, exact: true }).click()
     await expect(dialog).not.toBeVisible()
     await expect(page).not.toHaveURL(/action=recordTyreMeasurement/)
-    await expect(page.getByTestId('tyre-wheel-layout').getByRole('article').first()).toContainText('Saved synthetic brand')
+    await expect(page.getByTestId('tyre-report-set-summary')).toContainText('Saved synthetic brand')
     expect(state.submissions).toHaveLength(2)
     assertSubmission(state.submissions[1], ORDER_ENDPOINT)
   })
@@ -246,7 +249,7 @@ test.describe('Synthetic tyre reports', () => {
     await page.getByRole('button', { name: deWorkshop.checkIn.actions.back, exact: true }).click()
     await expect(form.getByRole('spinbutton', { name: `${report.positions.FL} ${report.fields.treadInnerMm}`, exact: true })).toHaveValue('4.25')
     await form.getByRole('button', { name: report.save, exact: true }).click()
-    await expect(page.getByTestId('tyre-wheel-layout').getByRole('article').first()).toContainText('Saved synthetic brand')
+    await expect(page.getByTestId('tyre-report-set-summary')).toContainText('Saved synthetic brand')
     expect(state.submissions).toHaveLength(1)
     assertSubmission(state.submissions[0], CHECK_IN_ENDPOINT)
   })
@@ -302,7 +305,7 @@ test.describe('Synthetic tyre reports', () => {
     await fillMeasurement(dialog)
     await dialog.getByRole('button', { name: report.save, exact: true }).click()
     await expect(dialog).not.toBeVisible()
-    await expect(page.getByTestId('tyre-wheel-layout').getByRole('article').first()).toContainText('Saved synthetic brand')
+    await expect(page.getByTestId('tyre-report-set-summary')).toContainText('Saved synthetic brand')
     expect(state.submissions).toHaveLength(1)
     assertSubmission(state.submissions[0], HOTEL_ENDPOINT)
   })
@@ -590,21 +593,23 @@ test.describe('Public estimate approval tyre report (AUT-805)', () => {
     await expect(photo).toBeVisible()
     await expect.poll(() => photo.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true)
 
+    const summary = page.getByTestId('tyre-report-set-summary')
     const layout = page.getByTestId('tyre-wheel-layout')
     const assertIntactLabelsAndNoOverflow = async () => {
+      await assertNoOverflow(summary)
       await assertNoOverflow(layout)
       await assertNoOverflow(page.locator('html'))
+      for (const label of ['Winterkennzeichnung', 'Sommerreifen', 'Reifenalter']) {
+        const dt = summary.locator('dt, dd').filter({ hasText: label }).first()
+        const lineCount = await dt.evaluate((el) => {
+          const range = document.createRange()
+          range.selectNodeContents(el)
+          return range.getClientRects().length
+        })
+        expect(lineCount).toBe(1)
+      }
       for (const card of await layout.getByRole('article').all()) {
         await assertNoOverflow(card)
-        for (const label of ['Winterkennzeichnung', 'Sommerreifen', 'Reifenalter']) {
-          const dt = card.locator('dt, dd').filter({ hasText: label }).first()
-          const lineCount = await dt.evaluate((el) => {
-            const range = document.createRange()
-            range.selectNodeContents(el)
-            return range.getClientRects().length
-          })
-          expect(lineCount).toBe(1)
-        }
       }
     }
 
