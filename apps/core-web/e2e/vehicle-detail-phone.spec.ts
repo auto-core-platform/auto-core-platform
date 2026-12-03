@@ -264,8 +264,10 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       await page.goto(`/vehicles/${vehicle.id}`)
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
 
-      const endButton = page.getByRole('button', { name: deVehicles.parties.endAction }).first()
+      const endButton = page.getByRole('button', { name: deVehicles.parties.end, exact: true }).first()
       await expect(endButton).toBeVisible()
+      await endButton.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
+      await expect(endButton).toBeInViewport()
       const card = page.getByText(deVehicles.parties.title, { exact: true }).locator('xpath=ancestor::div[contains(@class,"rounded")][1]')
       const cardBox = (await card.boundingBox())!
       const box = (await endButton.boundingBox())!
@@ -273,7 +275,11 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
       expect(box.x + box.width, `Beenden extends past card at ${width}px`).toBeLessThanOrEqual(cardBox.x + cardBox.width)
       expect(box.x + box.width, `Beenden extends past ${width}px`).toBeLessThanOrEqual(width)
       expect(box.height, `Beenden touch target at ${width}px`).toBeGreaterThanOrEqual(44)
-      await endButton.scrollIntoViewIfNeeded()
+      const bottomNav = page.locator('nav[aria-label]').last()
+      if (await bottomNav.isVisible()) {
+        const navBox = (await bottomNav.boundingBox())!
+        expect(box.y + box.height, `Beenden is covered by bottom nav at ${width}px`).toBeLessThanOrEqual(navBox.y)
+      }
       await expectNoPageScroll(page)
 
       await testInfo.attach(`vehicle-parties-de-${width}`, {
@@ -283,9 +289,9 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     }
 
     await page.setViewportSize({ width: 1280, height: 800 })
-    const endButtonDesktop = page.getByRole('button', { name: deVehicles.parties.endAction }).first()
+    const endButtonDesktop = page.getByRole('button', { name: deVehicles.parties.end, exact: true }).first()
     await expect(endButtonDesktop).toBeVisible()
-    await endButtonDesktop.scrollIntoViewIfNeeded()
+    await endButtonDesktop.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
     await expect(endButtonDesktop).toBeInViewport()
     await expectNoPageScroll(page)
 

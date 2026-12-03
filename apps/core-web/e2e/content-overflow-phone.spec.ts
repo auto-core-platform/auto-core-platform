@@ -386,20 +386,35 @@ test.describe('Page content on a phone (AUT-752)', () => {
         await page.setViewportSize({ width, height: 812 })
         await openSettingsAsAdmin(page, '/legal-entities')
 
+        const bottomNav = page.locator('nav[aria-label]').last()
+        const navBox = (await bottomNav.isVisible()) ? (await bottomNav.boundingBox()) : null
+
         const deactivateBtn = page.getByRole('button', { name: deSettings.legalEntities.table.deactivate }).first()
         await expect(deactivateBtn).toBeVisible()
-        await deactivateBtn.scrollIntoViewIfNeeded()
+        await deactivateBtn.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
+        await expect(deactivateBtn).toBeInViewport()
         const btnBox = (await deactivateBtn.boundingBox())!
         expect(btnBox.x + btnBox.width, `Deaktivieren extends past ${width}px`).toBeLessThanOrEqual(width)
+        if (navBox) {
+          expect(btnBox.y + btnBox.height, `Deaktivieren is covered by bottom nav at ${width}px`).toBeLessThanOrEqual(navBox.y)
+        }
+        await expectNoPageScroll(page)
+        await testInfo.attach(`settings-legal-entities-de-${width}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
 
         const autoTrigger = page.getByRole('combobox').filter({ hasText: deSettings.legalEntities.profile.mappings.automatic }).first()
         await expect(autoTrigger).toBeVisible()
-        await autoTrigger.scrollIntoViewIfNeeded()
+        await autoTrigger.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
+        await expect(autoTrigger).toBeInViewport()
         const autoBox = (await autoTrigger.boundingBox())!
         expect(autoBox.x + autoBox.width, `Automatisch extends past ${width}px`).toBeLessThanOrEqual(width)
-
+        if (navBox) {
+          expect(autoBox.y + autoBox.height, `Automatisch is covered by bottom nav at ${width}px`).toBeLessThanOrEqual(navBox.y)
+        }
         await expectNoPageScroll(page)
-        await testInfo.attach(`settings-legal-entities-de-${width}`, {
+        await testInfo.attach(`settings-legal-entities-mappings-de-${width}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
         })
@@ -537,14 +552,22 @@ test.describe('Page content on a phone (AUT-752)', () => {
         await page.setViewportSize({ width, height: 812 })
         await openSettingsAsAdmin(page, '/data-import')
 
+        const bottomNav = page.locator('nav[aria-label]').last()
+        const navBox = (await bottomNav.isVisible()) ? (await bottomNav.boundingBox()) : null
+
         for (const label of [
           deSettings.dataImport.sources.setDefaultAria.replace('{{label}}', source.label),
           deSettings.dataImport.sources.deleteAria.replace('{{label}}', source.label),
         ]) {
           const btn = page.getByRole('button', { name: label })
           await expect(btn).toBeVisible()
+          await btn.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }))
+          await expect(btn).toBeInViewport()
           const box = (await btn.boundingBox())!
           expect(box.x + box.width, `${label} extends past ${width}px`).toBeLessThanOrEqual(width)
+          if (navBox) {
+            expect(box.y + box.height, `${label} is covered by bottom nav at ${width}px`).toBeLessThanOrEqual(navBox.y)
+          }
         }
         await expectNoPageScroll(page)
         await testInfo.attach(`settings-data-import-sources-de-${width}`, {

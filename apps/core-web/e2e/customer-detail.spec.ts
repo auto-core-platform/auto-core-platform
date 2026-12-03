@@ -1428,7 +1428,9 @@ test.describe('Customer detail tab strip on phone (AUT-1110)', () => {
     });
 
     await page.setViewportSize({ width: 1280, height: 800 });
+    await tabList.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
     await expect(tabList).toBeVisible();
+    await expect(tabList).toBeInViewport();
     await expectNoPageScroll(page);
     await testInfo.attach('customer-detail-tabs-de-1280', {
       body: await page.screenshot(),
