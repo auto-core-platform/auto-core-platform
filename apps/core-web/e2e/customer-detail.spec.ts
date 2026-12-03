@@ -1538,6 +1538,18 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);
   }
 
+  async function expectWithinViewport(
+    locator: import('@playwright/test').Locator,
+    width: number,
+    height: number,
+  ) {
+    await expectWithinWidth(locator, width);
+    const box = await locator.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(height);
+  }
+
   test('WHEN Kontaktpräferenzen is opened at 375, 390, and 1280 THEN Aktueller Stand is visible without inner scroll or page overflow', async ({ page }, testInfo) => {
     await mockCustomerDetailForPhone(page);
 
@@ -1603,12 +1615,18 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
 
     await page.setViewportSize({ width: 1280, height: 800 });
     const panel = page.getByRole('tabpanel');
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.makeModel })).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.plate })).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.vin })).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.role })).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.validity })).toBeVisible();
-    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.partyStatus })).toBeVisible();
+    const vehicleHeaders = [
+      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.makeModel }),
+      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.plate }),
+      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.vin }),
+      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.role }),
+      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.validity }),
+      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.partyStatus }),
+    ];
+    await vehicleHeaders[0].scrollIntoViewIfNeeded();
+    for (const header of vehicleHeaders) {
+      await expectWithinViewport(header, 1280, 800);
+    }
     await expectNoPageScroll(page);
 
     await testInfo.attach('customer-vehicles-desktop-de-1280', {
