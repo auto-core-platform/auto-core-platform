@@ -1,0 +1,177 @@
+import type { Prisma, WorkshopEstimateStatus } from '@prisma/client';
+import {
+  GLOBAL_LIST_LIMIT_MAX,
+  LIST_CURSOR_ENDPOINT,
+  listCursorParamForbiddenException,
+  listCursorSortUnsupportedException,
+  type KeysetSortDirection,
+} from '../common/list-cursor/index.js';
+import type { EstimateScope } from './workshop-estimate-scope.js';
+import { buildSiteEstimateVersionsPageWhere } from './workshop-estimate-version-site-list.read.support.js';
+
+export const WORKSHOP_ESTIMATE_CURSOR_ENDPOINT =
+  LIST_CURSOR_ENDPOINT.workshopEstimates;
+
+/** Block size of the infinite list; the ceiling is the global list ceiling. */
+const WORKSHOP_ESTIMATE_CURSOR_DEFAULT_LIMIT = 50;
+
+/**
+ * Cursor-capable estimate sorts (ADR-0035 §3). Only `sent_at` (the default scalar sort on
+ * `WorkshopEstimateVersion`) is cursor-backed; relation (`estimate_number`, `order_number`,
+ * `customer_name`, `vehicle_plate`) and computed (`status`) sorts stay on the legacy Load more flow.
+ */
+const WORKSHOP_ESTIMATE_CURSOR_SORTS = {
+  sent_at: { prismaField: 'sent_at', valueKind: 'date', nullable: true },
+} as const;
+
+export type WorkshopEstimateCursorQuery = {
+  search?: string;
+  customerId?: string;
+  orderId?: string;
+  status?: WorkshopEstimateStatus;
+  sentFrom?: string;
+  sentTo?: string;
+  sortField?: string;
+  sortDirection?: KeysetSortDirection;
+  limit?: string;
+  cursor?: string;
+  page?: string;
+  pageSize?: number;
+};
+
+/** Offset / legacy Load more page parameters never mix into a cursor chain (400 `LIST_CURSOR_PARAM_FORBIDDEN`). */
+export function assertNoOffsetParams(query: WorkshopEstimateCursorQuery): void {
+  for (const param of ['page', 'pageSize'] as const) {
+    if (query[param] !== undefined) {
+      throw listCursorParamForbiddenException(param);
+    }
+  }
+}
+
+/** Newest sent first: `sent_at DESC NULLS LAST, id DESC` unless the client picks a direction. */
+export function resolveWorkshopEstimateCursorSort(
+  sortField?: string,
+  sortDirection?: KeysetSortDirection,
+) {
+  const field = sortField ?? 'sent_at';
+  if (!Object.hasOwn(WORKSHOP_ESTIMATE_CURSOR_SORTS, field)) {
+    throw listCursorSortUnsupportedException();
+  }
+  return {
+    field,
+    direction: sortDirection ?? 'desc',
+    config:
+      WORKSHOP_ESTIMATE_CURSOR_SORTS[
+        field as keyof typeof WORKSHOP_ESTIMATE_CURSOR_SORTS
+      ],
+  };
+}
+
+export function resolveWorkshopEstimateCursorLimit(limit?: string): number {
+  const parsed = Number.parseInt(limit ?? '', 10);
+  const requested = Number.isFinite(parsed)
+    ? parsed
+    : WORKSHOP_ESTIMATE_CURSOR_DEFAULT_LIMIT;
+  return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
+}
+
+/** Exactly the filters the resolver applies; any change resets the cursor chain. */
+export function workshopEstimateListFilterContext(
+  query: WorkshopEstimateCursorQuery,
+) {
+  return {
+    search: query.search?.trim() ?? '',
+    customerId: query.customerId ?? '',
+    orderId: query.orderId ?? '',
+    status: query.status ?? '',
+    sentFrom: query.sentFrom ?? '',
+    sentTo: query.sentTo ?? '',
+  };
+}
+
+function buildEstimateSearchWhere(
+  tenantId: string,
+  search: string,
+): Prisma.WorkshopEstimateVersionWhereInput {
+  const words = search.split(/\s+/).filter(Boolean);
+  return {
+    OR: [
+      {
+        estimate: {
+          estimate_number: { contains: search, mode: 'insensitive' },
+        },
+      },
+      {
+        estimate: {
+          workshop_order: {
+            order_number: { contains: search, mode: 'insensitive' },
+          },
+        },
+      },
+      {
+        estimate: {
+          workshop_order: {
+            vehicle: { plate: { contains: search, mode: 'insensitive' } },
+          },
+        },
+      },
+      {
+        estimate: {
+          workshop_order: {
+            customer: {
+              is: {
+                tenant_id: tenantId,
+                AND: words.map((word) => ({
+                  OR: [
+                    {
+                      company_name: { contains: word, mode: 'insensitive' },
+                    },
+                    {
+                      first_name: { contains: word, mode: 'insensitive' },
+                    },
+                    {
+                      last_name: { contains: word, mode: 'insensitive' },
+                    },
+                  ],
+                })),
+              },
+            },
+          },
+        },
+      },
+    ],
+  };
+}
+
+export function buildWorkshopEstimateCursorWhere(
+  scope: EstimateScope,
+  query: Pick<
+    WorkshopEstimateCursorQuery,
+    'search' | 'customerId' | 'orderId' | 'status' | 'sentFrom' | 'sentTo'
+  >,
+  timeZone: string,
+  now: Date = new Date(),
+): Prisma.WorkshopEstimateVersionWhereInput {
+  const baseWhere = buildSiteEstimateVersionsPageWhere(
+    scope,
+    {
+      customerId: query.customerId,
+      orderId: query.orderId,
+      status: query.status,
+      sentFrom: query.sentFrom,
+      sentTo: query.sentTo,
+      excludeSuperseded: true,
+      pageSize: WORKSHOP_ESTIMATE_CURSOR_DEFAULT_LIMIT,
+      timeZone,
+    },
+    undefined,
+    now,
+  );
+  const search = query.search?.trim();
+  if (!search) {
+    return baseWhere;
+  }
+  return {
+    AND: [baseWhere, buildEstimateSearchWhere(scope.tenantId, search)],
+  };
+}
