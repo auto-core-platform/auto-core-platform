@@ -846,9 +846,10 @@ test.describe('AUT-1162: Kompakte Texte on tyre-set detail', () => {
 
     await page.setViewportSize({ width: 375, height: 812 })
     await expect(summary).toBeVisible()
+    await summary.scrollIntoViewIfNeeded()
     await expectNoPageScroll(page)
     await testInfo.attach('aut-1162-tyre-set-detail-ok-de-375', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
   })
@@ -959,9 +960,10 @@ test.describe('AUT-1162: Kompakte Texte on tyre-set detail', () => {
 
     await page.setViewportSize({ width: 375, height: 812 })
     await expect(summary).toBeVisible()
+    await summary.scrollIntoViewIfNeeded()
     await expectNoPageScroll(page)
     await testInfo.attach('aut-1162-tyre-set-detail-ok-en-375', {
-      body: await page.screenshot(),
+      body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
     })
   })
