@@ -22,14 +22,14 @@ export function PlannerViewToggle({ value, onChange }: PlannerViewToggleProps) {
     >
       <ToggleGroupItem
         value="day"
-        className="rounded-sm px-3 py-1.5 text-sm gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background"
+        className="max-sm:min-h-11 rounded-sm px-3 py-1.5 text-sm gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background"
       >
         <Calendar className="h-3.5 w-3.5" />
         {t('planner.viewMode.day')}
       </ToggleGroupItem>
       <ToggleGroupItem
         value="week"
-        className="rounded-sm px-3 py-1.5 text-sm gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background"
+        className="max-sm:min-h-11 rounded-sm px-3 py-1.5 text-sm gap-1.5 data-[state=on]:bg-foreground data-[state=on]:text-background"
       >
         <CalendarDays className="h-3.5 w-3.5" />
         {t('planner.viewMode.week')}
