@@ -425,22 +425,6 @@ test.describe('AUT-663: global search palette', () => {
     });
   });
 
-  test('lists a recently opened item after a reload', async ({ page }) => {
-    await mockSearch(page);
-    await page.goto('/dashboard');
-
-    const input = await openPalette(page);
-    await input.fill('muster');
-    await page.getByRole('option', { name: /Erika Musterfrau/ }).click();
-    await expect(page).toHaveURL(/\/customers\//);
-
-    await page.reload();
-    await openPalette(page);
-
-    await expect(page.getByText('Zuletzt geöffnet')).toBeVisible();
-    await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
-  });
-
   // AUT-1163: the palette opened with focus on the close X, so the first keystrokes never reached the input.
   test('keeps typed text in the input and filters the results', async ({ page }, testInfo) => {
     const requests: SearchRequest[] = [];
@@ -515,4 +499,20 @@ test.describe('AUT-663: global search palette', () => {
       });
     });
   }
+
+  test('lists a recently opened item after a reload', async ({ page }) => {
+    await mockSearch(page);
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await input.fill('muster');
+    await page.getByRole('option', { name: /Erika Musterfrau/ }).click();
+    await expect(page).toHaveURL(new RegExp('/customers/'));
+
+    await page.reload();
+    await openPalette(page);
+
+    await expect(page.getByText('Zuletzt geöffnet')).toBeVisible();
+    await expect(page.getByRole('option', { name: /Erika Musterfrau/ })).toBeVisible();
+  });
 });
