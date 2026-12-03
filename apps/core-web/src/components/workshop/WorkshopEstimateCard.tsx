@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { AlertTriangle, Download, Info, Loader2, Plus, Send } from 'lucide-react'
+import { AlertTriangle, Info } from 'lucide-react'
+import { useAuthSession } from '@/api/auth-session'
 import { EstimateSendDialog } from '@/components/workshop/EstimateSendDialog'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
@@ -13,6 +14,16 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
+import {
+  createWorkOrderEstimateActions,
+  latestDownloadableEstimateVersion,
+  type WorkOrderEstimateActionContext,
+  type WorkOrderEstimateActionDefinition,
+  type WorkOrderEstimateActionRecord,
+} from '@/features/actions/work-order-estimate-actions'
 import {
   fetchWorkshopEstimatePdfError,
   workshopEstimateKeys,
@@ -157,14 +168,22 @@ function useLiveDraftTotal(latest: WorkshopEstimateVersionSummary | null): strin
 interface EstimateHeaderProps {
   estimate: WorkshopEstimate | null
   latest: WorkshopEstimateVersionSummary | null
-  canCreate: boolean
-  canRevise: boolean
   busy: boolean
-  onCreate: () => void
-  onRevise: () => void
+  actions: WorkOrderEstimateActionDefinition[]
+  actionRecord: WorkOrderEstimateActionRecord
+  runContext: WorkOrderEstimateActionContext
+  role: string | undefined
 }
 
-function EstimateHeader({ estimate, latest, canCreate, canRevise, busy, onCreate, onRevise }: EstimateHeaderProps) {
+function EstimateHeader({
+  estimate,
+  latest,
+  busy,
+  actions,
+  actionRecord,
+  runContext,
+  role,
+}: EstimateHeaderProps) {
   const { t } = useTranslation('workshop')
   return (
     <CardHeader className='flex flex-row flex-wrap items-start justify-between gap-3 space-y-0 pb-3'>
@@ -177,18 +196,28 @@ function EstimateHeader({ estimate, latest, canCreate, canRevise, busy, onCreate
           </span>
         )}
       </div>
-      {canCreate && (
-        <Button size='sm' className={estimatePhoneButton} onClick={onCreate} disabled={busy}>
-          <Plus className='h-4 w-4 mr-2' />
-          {t('estimateCard.create')}
-        </Button>
-      )}
-      {canRevise && (
-        <Button size='sm' variant='outline' className={estimatePhoneButton} onClick={onRevise} disabled={busy}>
-          <Plus className='h-4 w-4 mr-2' />
-          {t('estimateCard.newVersion')}
-        </Button>
-      )}
+      <RegistryActionByIdButton
+        definitions={actions}
+        actionId={ENTITY_ACTION_IDS.workOrderCreateEstimate}
+        record={actionRecord}
+        runContext={runContext}
+        role={role}
+        size='sm'
+        variant='default'
+        className={estimatePhoneButton}
+        disabled={busy}
+      />
+      <RegistryActionByIdButton
+        definitions={actions}
+        actionId={ENTITY_ACTION_IDS.workOrderReviseEstimate}
+        record={actionRecord}
+        runContext={runContext}
+        role={role}
+        size='sm'
+        variant='outline'
+        className={estimatePhoneButton}
+        disabled={busy}
+      />
     </CardHeader>
   )
 }
@@ -245,21 +274,21 @@ function OverrunNoticeLine({ overrun }: { overrun: WorkshopEstimateOverrunWarnin
 
 interface EstimateOverrunBannerProps {
   overrun: WorkshopEstimateOverrunWarning | null
-  canNotify: boolean
-  canReviseAndSend: boolean
   busy: boolean
-  onNotify: () => void
-  onReviseAndSend: () => void
+  actions: WorkOrderEstimateActionDefinition[]
+  actionRecord: WorkOrderEstimateActionRecord
+  runContext: WorkOrderEstimateActionContext
+  role: string | undefined
 }
 
 /** The overrun against the approved estimate, with the two answers to it: tell the customer, or send a revised estimate. */
 function EstimateOverrunBanner({
   overrun,
-  canNotify,
-  canReviseAndSend,
   busy,
-  onNotify,
-  onReviseAndSend,
+  actions,
+  actionRecord,
+  runContext,
+  role,
 }: EstimateOverrunBannerProps) {
   const { t } = useTranslation('workshop')
   const lines = overrun ? describeEstimateOverrun(overrun) : []
@@ -278,17 +307,28 @@ function EstimateOverrunBanner({
         </ul>
         {overrun.notified_at && <OverrunNoticeLine overrun={overrun} />}
         <div className='mt-3 flex min-w-0 max-w-full flex-wrap gap-2'>
-          {canNotify && (
-            <Button size='sm' variant='outline' className={estimatePhoneButton} onClick={onNotify}>
-              {t('estimateCard.notifyCustomer')}
-            </Button>
-          )}
-          {canReviseAndSend && (
-            <Button size='sm' variant='outline' className={estimatePhoneButton} onClick={onReviseAndSend} disabled={busy}>
-              <Send className='h-4 w-4 mr-2' />
-              {t('estimateCard.reviseAndSend')}
-            </Button>
-          )}
+          <RegistryActionByIdButton
+            definitions={actions}
+            actionId={ENTITY_ACTION_IDS.workOrderNotifyEstimateOverrun}
+            record={actionRecord}
+            runContext={runContext}
+            role={role}
+            size='sm'
+            variant='outline'
+            showIcon={false}
+            className={estimatePhoneButton}
+          />
+          <RegistryActionByIdButton
+            definitions={actions}
+            actionId={ENTITY_ACTION_IDS.workOrderReviseAndSendEstimate}
+            record={actionRecord}
+            runContext={runContext}
+            role={role}
+            size='sm'
+            variant='outline'
+            className={estimatePhoneButton}
+            disabled={busy}
+          />
         </div>
       </AlertDescription>
     </Alert>
@@ -324,38 +364,87 @@ function VersionTotal({ version, liveDraftTotal }: { version: WorkshopEstimateVe
   )
 }
 
-function SendVersionButton({ canSend, onSend }: { canSend: boolean; onSend: () => void }) {
+function SendVersionButton({
+  canSend,
+  busy,
+  actions,
+  actionRecord,
+  runContext,
+  role,
+  onSend,
+}: {
+  canSend: boolean
+  busy: boolean
+  actions: WorkOrderEstimateActionDefinition[]
+  actionRecord: WorkOrderEstimateActionRecord
+  runContext: WorkOrderEstimateActionContext
+  role: string | undefined
+  onSend: () => void
+}) {
   const { t } = useTranslation('workshop')
+  const rowContext = useMemo<WorkOrderEstimateActionContext>(
+    () => ({
+      ...runContext,
+      page: { ...runContext.page, sendEstimate: onSend },
+    }),
+    [onSend, runContext],
+  )
   return (
-    <Button
+    <RegistryActionByIdButton
+      definitions={actions}
+      actionId={ENTITY_ACTION_IDS.workOrderSendEstimate}
+      record={actionRecord}
+      runContext={rowContext}
+      role={role}
       size='sm'
       variant='outline'
-      onClick={onSend}
-      disabled={!canSend}
+      whenUnavailable='disable'
+      disabled={busy}
       className={estimatePhoneButton}
       title={canSend ? undefined : t('estimateCard.sendDisabledTitle')}
-    >
-      <Send className='h-4 w-4 mr-2' />
-      {t('estimateCard.sendToCustomer')}
-    </Button>
+    />
   )
 }
 
 function DownloadVersionButton({
   isDownloading,
   isDownloadBusy,
+  actions,
+  actionRecord,
+  runContext,
+  role,
   onDownload,
 }: {
   isDownloading: boolean
   isDownloadBusy: boolean
+  actions: WorkOrderEstimateActionDefinition[]
+  actionRecord: WorkOrderEstimateActionRecord
+  runContext: WorkOrderEstimateActionContext
+  role: string | undefined
   onDownload: () => void
 }) {
   const { t } = useTranslation('workshop')
+  const rowContext = useMemo<WorkOrderEstimateActionContext>(
+    () => ({
+      ...runContext,
+      page: { ...runContext.page, downloadEstimatePdf: onDownload },
+    }),
+    [onDownload, runContext],
+  )
   return (
-    <Button size='sm' variant='outline' className={estimatePhoneButton} onClick={onDownload} disabled={isDownloadBusy}>
-      {isDownloading ? <Loader2 className='h-4 w-4 mr-2 animate-spin' /> : <Download className='h-4 w-4 mr-2' />}
-      {isDownloading ? t('estimateCard.pdfGenerating') : t('estimateCard.pdfDownload')}
-    </Button>
+    <RegistryActionByIdButton
+      definitions={actions}
+      actionId={ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf}
+      record={actionRecord}
+      runContext={rowContext}
+      role={role}
+      size='sm'
+      variant='outline'
+      className={estimatePhoneButton}
+      loading={isDownloading}
+      disabled={isDownloadBusy}
+      label={isDownloading ? t('estimateCard.pdfGenerating') : t('estimateCard.pdfDownload')}
+    />
   )
 }
 
@@ -364,9 +453,13 @@ interface VersionRowProps {
   isLatest: boolean
   liveDraftTotal: string | null
   canSend: boolean
-  canRecordDecision: boolean
+  busy: boolean
   isDownloading: boolean
   isDownloadBusy: boolean
+  actions: WorkOrderEstimateActionDefinition[]
+  actionRecord: WorkOrderEstimateActionRecord
+  runContext: WorkOrderEstimateActionContext
+  role: string | undefined
   onSend: () => void
   onRecordDecision: () => void
   onDownload: () => void
@@ -389,53 +482,97 @@ function useVersionAnchor(version: number) {
   return { id, ref, className }
 }
 
+function VersionDetails({ version }: { version: WorkshopEstimateVersionSummary }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='min-w-0 space-y-1'>
+      <div className='flex items-center gap-2'>
+        <span className='text-sm font-medium'>{t('estimateCard.versionLabel', { version: version.version })}</span>
+        <StatusBadge status={estimateStatusTone(version.status)} label={statusLabel(version.status, t)} />
+      </div>
+      <p className='text-xs text-muted-foreground'>{versionSubline(version, t)}</p>
+      {version.approval && (
+        <p className='text-xs text-muted-foreground' data-testid={`estimate-approval-${version.version}`}>
+          {describeApproval(version.approval)}
+          {version.approval.note ? t('estimateCard.approvalNote', { note: version.approval.note }) : ''}
+        </p>
+      )}
+      {version.pdf_generation_error && (
+        <p className='text-xs text-destructive' role='alert'>
+          {version.pdf_generation_error}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function VersionRow({
   version,
   isLatest,
   liveDraftTotal,
   canSend,
-  canRecordDecision,
+  busy,
   isDownloading,
   isDownloadBusy,
+  actions,
+  actionRecord,
+  runContext,
+  role,
   onSend,
   onRecordDecision,
   onDownload,
 }: VersionRowProps) {
-  const { t } = useTranslation('workshop')
   const isDraft = version.status === 'DRAFT'
   const { id: anchorId, ref: anchorRef, className: anchorClassName } = useVersionAnchor(version.version)
+  const decisionContext = useMemo<WorkOrderEstimateActionContext>(
+    () => ({
+      ...runContext,
+      page: { ...runContext.page, recordEstimateDecision: onRecordDecision },
+    }),
+    [onRecordDecision, runContext],
+  )
 
   return (
     <li ref={anchorRef} id={anchorId} className={anchorClassName} data-testid={anchorId}>
-      <div className='min-w-0 space-y-1'>
-        <div className='flex items-center gap-2'>
-          <span className='text-sm font-medium'>{t('estimateCard.versionLabel', { version: version.version })}</span>
-          <StatusBadge status={estimateStatusTone(version.status)} label={statusLabel(version.status, t)} />
-        </div>
-        <p className='text-xs text-muted-foreground'>{versionSubline(version, t)}</p>
-        {version.approval && (
-          <p className='text-xs text-muted-foreground' data-testid={`estimate-approval-${version.version}`}>
-            {describeApproval(version.approval)}
-            {version.approval.note ? t('estimateCard.approvalNote', { note: version.approval.note }) : ''}
-          </p>
-        )}
-        {version.pdf_generation_error && (
-          <p className='text-xs text-destructive' role='alert'>
-            {version.pdf_generation_error}
-          </p>
-        )}
-      </div>
+      <VersionDetails version={version} />
 
       <div className='flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:gap-4'>
         <VersionTotal version={version} liveDraftTotal={liveDraftTotal} />
-        {isDraft && isLatest && <SendVersionButton canSend={canSend} onSend={onSend} />}
-        {canRecordDecision && (
-          <Button size='sm' variant='outline' className={estimatePhoneButton} onClick={onRecordDecision}>
-            {t('estimateCard.recordDecision')}
-          </Button>
+        {isDraft && isLatest && (
+          <SendVersionButton
+            canSend={canSend}
+            busy={busy}
+            actions={actions}
+            actionRecord={actionRecord}
+            runContext={runContext}
+            role={role}
+            onSend={onSend}
+          />
+        )}
+        {isLatest && (
+          <RegistryActionByIdButton
+            definitions={actions}
+            actionId={ENTITY_ACTION_IDS.workOrderRecordEstimateDecision}
+            record={actionRecord}
+            runContext={decisionContext}
+            role={role}
+            size='sm'
+            variant='outline'
+            showIcon={false}
+            disabled={busy}
+            className={estimatePhoneButton}
+          />
         )}
         {!isDraft && (
-          <DownloadVersionButton isDownloading={isDownloading} isDownloadBusy={isDownloadBusy} onDownload={onDownload} />
+          <DownloadVersionButton
+            isDownloading={isDownloading}
+            isDownloadBusy={isDownloadBusy}
+            actions={actions}
+            actionRecord={actionRecord}
+            runContext={runContext}
+            role={role}
+            onDownload={onDownload}
+          />
         )}
       </div>
     </li>
@@ -451,12 +588,48 @@ interface EstimateVersionsProps {
   sendEnabled: boolean
   sendFeatureEnabled: boolean
   customerSendBlockerCount: number
-  canRecordDecision: boolean
   busy: boolean
   downloadingVersionId: string | null
+  actions: WorkOrderEstimateActionDefinition[]
+  actionRecord: WorkOrderEstimateActionRecord
+  runContext: WorkOrderEstimateActionContext
+  role: string | undefined
   onRecordDecision: (version: WorkshopEstimateVersionSummary) => void
   onSend: (version: WorkshopEstimateVersionSummary) => void
   onDownload: (version: WorkshopEstimateVersionSummary) => void
+}
+
+function EstimateSendAvailability({ enabled, blockerCount }: { enabled: boolean; blockerCount: number }) {
+  const { t } = useTranslation('workshop')
+  if (enabled) {
+    if (blockerCount === 0) return null
+    return (
+      <p className='text-sm text-warning' data-testid='estimate-customer-send-blockers'>
+        {t('estimateCard.sendBlocked', { count: blockerCount })}
+      </p>
+    )
+  }
+  return (
+    <div className='flex items-center gap-1.5'>
+      <p className='text-sm text-muted-foreground'>{t('estimateCard.sendDisabledLegal')}</p>
+      <Popover>
+        <PopoverTrigger asChild>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon'
+            className='h-11 w-11 sm:h-5 sm:w-5 text-muted-foreground hover:text-foreground'
+            aria-label={t('estimateCard.sendDisabledLegalInfoAria')}
+          >
+            <Info className='h-3.5 w-3.5' />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className='w-80 text-xs text-muted-foreground' aria-label={t('estimateCard.sendDisabledLegalInfoAria')}>
+          {t('estimateCard.sendDisabledLegalReason')}
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
 }
 
 function EstimateVersions({
@@ -467,44 +640,23 @@ function EstimateVersions({
   sendEnabled,
   sendFeatureEnabled,
   customerSendBlockerCount,
-  canRecordDecision,
   busy,
   downloadingVersionId,
+  actions,
+  actionRecord,
+  runContext,
+  role,
   onRecordDecision,
   onSend,
   onDownload,
 }: EstimateVersionsProps) {
-  const { t } = useTranslation('workshop')
   const newestFirst = [...versions].reverse()
   const latestIsDraft = latest?.status === 'DRAFT'
 
   return (
     <>
-      {latestIsDraft && !sendFeatureEnabled && (
-        <div className='flex items-center gap-1.5'>
-          <p className='text-sm text-muted-foreground'>{t('estimateCard.sendDisabledLegal')}</p>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon'
-                className='h-11 w-11 sm:h-5 sm:w-5 text-muted-foreground hover:text-foreground'
-                aria-label={t('estimateCard.sendDisabledLegalInfoAria')}
-              >
-                <Info className='h-3.5 w-3.5' />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className='w-80 text-xs text-muted-foreground' aria-label={t('estimateCard.sendDisabledLegalInfoAria')}>
-              {t('estimateCard.sendDisabledLegalReason')}
-            </PopoverContent>
-          </Popover>
-        </div>
-      )}
-      {latestIsDraft && sendFeatureEnabled && customerSendBlockerCount > 0 && (
-        <p className='text-sm text-warning' data-testid='estimate-customer-send-blockers'>
-          {t('estimateCard.sendBlocked', { count: customerSendBlockerCount })}
-        </p>
+      {latestIsDraft && (
+        <EstimateSendAvailability enabled={sendFeatureEnabled} blockerCount={customerSendBlockerCount} />
       )}
 
       {newestFirst.length > 0 && (
@@ -516,10 +668,14 @@ function EstimateVersions({
               isLatest={version.id === latest?.id}
               liveDraftTotal={liveDraftTotal}
               canSend={canEdit && sendEnabled && version.id === latest?.id && !busy}
-              canRecordDecision={canRecordDecision && version.id === latest?.id && !busy}
+              busy={busy}
               onRecordDecision={() => onRecordDecision(version)}
               isDownloading={downloadingVersionId === version.id}
               isDownloadBusy={downloadingVersionId !== null}
+              actions={actions}
+              actionRecord={actionRecord}
+              runContext={runContext}
+              role={role}
               onSend={() => onSend(version)}
               onDownload={() => onDownload(version)}
             />
@@ -528,6 +684,214 @@ function EstimateVersions({
       )}
     </>
   )
+}
+
+function useEstimateCardActionBinding({
+  orderId,
+  orderStatus,
+  isLocked,
+  estimate,
+  latest,
+  isLoading,
+  t,
+  onCreate,
+  onRevise,
+  onNotifyOverrun,
+  onReviseAndSend,
+  onOpenSend,
+  onOpenDecision,
+  onDownload,
+}: {
+  orderId: string
+  orderStatus: string
+  isLocked: boolean
+  estimate: WorkshopEstimate | null
+  latest: WorkshopEstimateVersionSummary | null
+  isLoading: boolean
+  t: TFunction<'workshop'>
+  onCreate: () => void
+  onRevise: () => void
+  onNotifyOverrun: () => void
+  onReviseAndSend: () => void
+  onOpenSend: (version: WorkshopEstimateVersionSummary) => void
+  onOpenDecision: (version: WorkshopEstimateVersionSummary) => void
+  onDownload: (version: WorkshopEstimateVersionSummary) => void
+}) {
+  const role = useAuthSession()?.data?.activeRole
+  const navigate = useNavigate()
+  const actions = useMemo(
+    () => createWorkOrderEstimateActions(t).filter((action) => action.id !== ENTITY_ACTION_IDS.workOrderResumeWaitingTasks),
+    [t],
+  )
+  const actionRecord = useMemo<WorkOrderEstimateActionRecord>(
+    () => ({ orderId, orderStatus, isLocked, estimate, waitingCustomerTaskCount: 0 }),
+    [estimate, isLocked, orderId, orderStatus],
+  )
+  const runContext = useMemo<WorkOrderEstimateActionContext>(
+    () => ({
+      navigate,
+      page: {
+        createEstimate: onCreate,
+        reviseEstimate: onRevise,
+        notifyEstimateOverrun: onNotifyOverrun,
+        reviseAndSendEstimate: onReviseAndSend,
+        sendEstimate: () => {
+          if (latest?.status === 'DRAFT') onOpenSend(latest)
+        },
+        recordEstimateDecision: () => {
+          if (latest?.status === 'SENT') onOpenDecision(latest)
+        },
+        downloadEstimatePdf: () => {
+          const downloadable = latestDownloadableEstimateVersion(estimate)
+          if (downloadable) onDownload(downloadable)
+        },
+      },
+    }),
+    [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenDecision, onOpenSend, onRevise, onReviseAndSend],
+  )
+  useRegistryActionParam(actions, isLoading ? null : actionRecord, runContext, role)
+  return { role, actions, actionRecord, runContext }
+}
+
+function useEstimatePdfDownload(estimate: WorkshopEstimate | null, t: TFunction<'workshop'>) {
+  const pdfDownload = usePdfDownload({
+    messages: {
+      success: t('estimateCard.toast.pdfDownloaded'),
+      errorFallback: t('estimateCard.toast.pdfFailed'),
+    },
+  })
+
+  const [downloadingVersionId, setDownloadingVersionId] = useState<string | null>(null)
+
+  const handleDownload = useCallback(async (version: WorkshopEstimateVersionSummary) => {
+    if (!estimate || version.status === 'DRAFT') return
+    setDownloadingVersionId(version.id)
+    try {
+      await pdfDownload.download({
+        postUrl: workshopEstimatePdfPath(version.id),
+        getUrl: workshopEstimatePdfPath(version.id),
+        filename: workshopEstimatePdfFilename(estimate.estimate_number, version.version),
+        checkGenerationFailed: () => fetchWorkshopEstimatePdfError(version.id),
+      })
+    } finally {
+      setDownloadingVersionId(null)
+    }
+  }, [estimate, pdfDownload])
+
+  const onDownloadSync = useCallback((version: WorkshopEstimateVersionSummary) => void handleDownload(version), [handleDownload])
+  return { downloadingVersionId, onDownloadSync }
+}
+
+function useEstimateDraftActions(
+  orderId: string,
+  t: TFunction<'workshop'>,
+  setSendTarget: (version: WorkshopEstimateVersionSummary) => void,
+) {
+  const createEstimate = useCreateWorkshopEstimate()
+  const reviseEstimate = useReviseWorkshopEstimate()
+
+  const handleCreate = useCallback(async () => {
+    try {
+      await createEstimate.mutateAsync(orderId)
+      toast.success(t('estimateCard.toast.created'))
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('estimateCard.toast.createFailed')))
+    }
+  }, [createEstimate, orderId, t])
+
+  const handleRevise = useCallback(async () => {
+    try {
+      await reviseEstimate.mutateAsync(orderId)
+      toast.success(t('estimateCard.toast.revised'))
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('estimateCard.toast.reviseFailed')))
+    }
+  }, [orderId, reviseEstimate, t])
+
+  const handleReviseAndSend = useCallback(async () => {
+    try {
+      setSendTarget(await reviseEstimate.mutateAsync(orderId))
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('estimateCard.toast.reviseFailed')))
+    }
+  }, [orderId, reviseEstimate, setSendTarget, t])
+
+  const onCreateSync = useCallback(() => void handleCreate(), [handleCreate])
+  const onReviseSync = useCallback(() => void handleRevise(), [handleRevise])
+  const onReviseAndSendSync = useCallback(() => void handleReviseAndSend(), [handleReviseAndSend])
+
+  return {
+    isDraftPending: createEstimate.isPending || reviseEstimate.isPending,
+    onCreateSync,
+    onReviseSync,
+    onReviseAndSendSync,
+  }
+}
+
+function useEstimateCardHandlers({
+  orderId,
+  estimate,
+  t,
+}: {
+  orderId: string
+  estimate: WorkshopEstimate | null
+  t: TFunction<'workshop'>
+}) {
+  const sendVersion = useSendWorkshopEstimateVersion()
+  const { downloadingVersionId, onDownloadSync } = useEstimatePdfDownload(estimate, t)
+  const [sendTarget, setSendTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
+  const [decisionTarget, setDecisionTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
+  const [noticeOpen, setNoticeOpen] = useState(false)
+  const recordDecision = useRecordWorkshopEstimateDecision()
+  const recordNotice = useRecordWorkshopOverrunNotice()
+
+  const draftActions = useEstimateDraftActions(orderId, t, setSendTarget)
+  const busy = draftActions.isDraftPending || sendVersion.isPending
+
+  const handleRecordDecision = async (body: RecordWorkshopEstimateDecisionBody) => {
+    if (!decisionTarget) return
+    await recordDecision.mutateAsync({ orderId, versionId: decisionTarget.id, body })
+    setDecisionTarget(null)
+    toast.success(t('estimateCard.toast.decisionRecorded', { version: decisionTarget.version }))
+  }
+
+  const handleRecordNotice = async (body: RecordWorkshopOverrunNoticeBody) => {
+    await recordNotice.mutateAsync({ orderId, body })
+    setNoticeOpen(false)
+    toast.success(t('estimateCard.toast.noticeRecorded'))
+  }
+
+  const handleSend = async (version: WorkshopEstimateVersionSummary, notifyCustomerByEmail: boolean) => {
+    await sendVersion.mutateAsync({ orderId, versionId: version.id, notifyCustomerByEmail })
+    setSendTarget(null)
+    toast.success(
+      notifyCustomerByEmail
+        ? t('estimateCard.toast.sentWithEmail', { version: version.version })
+        : t('estimateCard.toast.sent', { version: version.version }),
+    )
+  }
+
+  const onNotifySync = useCallback(() => setNoticeOpen(true), [])
+
+  return {
+    busy,
+    downloadingVersionId,
+    sendTarget,
+    setSendTarget,
+    decisionTarget,
+    setDecisionTarget,
+    noticeOpen,
+    setNoticeOpen,
+    isSending: sendVersion.isPending,
+    handleRecordDecision,
+    handleRecordNotice,
+    handleSend,
+    onCreateSync: draftActions.onCreateSync,
+    onReviseSync: draftActions.onReviseSync,
+    onNotifySync,
+    onReviseAndSendSync: draftActions.onReviseAndSendSync,
+    onDownloadSync,
+  }
 }
 
 /**
@@ -559,116 +923,60 @@ export function WorkshopEstimateCard({
     sendEnabled,
     sendFeatureEnabled,
     customerSendBlockers,
-    canCreate,
-    canRevise,
-    canRecordDecision,
-    canNotifyOverrun,
   } = estimateControls(
     estimate,
     orderStatus,
     isLocked,
   )
   const liveDraftTotal = useLiveDraftTotal(latest)
-
-  const createEstimate = useCreateWorkshopEstimate()
-  const reviseEstimate = useReviseWorkshopEstimate()
-  const sendVersion = useSendWorkshopEstimateVersion()
-  const pdfDownload = usePdfDownload({
-    messages: {
-      success: t('estimateCard.toast.pdfDownloaded'),
-      errorFallback: t('estimateCard.toast.pdfFailed'),
-    },
-  })
-
-  const [downloadingVersionId, setDownloadingVersionId] = useState<string | null>(null)
-  const [sendTarget, setSendTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
-  const [decisionTarget, setDecisionTarget] = useState<WorkshopEstimateVersionSummary | null>(null)
-  const [noticeOpen, setNoticeOpen] = useState(false)
-  const recordDecision = useRecordWorkshopEstimateDecision()
-  const recordNotice = useRecordWorkshopOverrunNotice()
-
-  const busy = createEstimate.isPending || reviseEstimate.isPending || sendVersion.isPending
   const overrun = overrunOf(estimate)
+  const {
+    busy,
+    downloadingVersionId,
+    sendTarget,
+    setSendTarget,
+    decisionTarget,
+    setDecisionTarget,
+    noticeOpen,
+    setNoticeOpen,
+    isSending,
+    handleRecordDecision,
+    handleRecordNotice,
+    handleSend,
+    onCreateSync,
+    onReviseSync,
+    onNotifySync,
+    onReviseAndSendSync,
+    onDownloadSync,
+  } = useEstimateCardHandlers({ orderId, estimate, t })
 
-  const handleCreate = async () => {
-    try {
-      await createEstimate.mutateAsync(orderId)
-      toast.success(t('estimateCard.toast.created'))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('estimateCard.toast.createFailed')))
-    }
-  }
-
-  const handleRevise = async () => {
-    try {
-      await reviseEstimate.mutateAsync(orderId)
-      toast.success(t('estimateCard.toast.revised'))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('estimateCard.toast.reviseFailed')))
-    }
-  }
-
-  /** Creates the next version and opens its send dialog, so an overrun is answered in one step. */
-  const handleReviseAndSend = async () => {
-    try {
-      setSendTarget(await reviseEstimate.mutateAsync(orderId))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('estimateCard.toast.reviseFailed')))
-    }
-  }
-
-  /** Rejects with the API error: the decision dialog stays open and shows the safe message. */
-  const handleRecordDecision = async (body: RecordWorkshopEstimateDecisionBody) => {
-    if (!decisionTarget) return
-    await recordDecision.mutateAsync({ orderId, versionId: decisionTarget.id, body })
-    setDecisionTarget(null)
-    toast.success(t('estimateCard.toast.decisionRecorded', { version: decisionTarget.version }))
-  }
-
-  /** Rejects with the API error: the notice dialog stays open and shows the safe message. */
-  const handleRecordNotice = async (body: RecordWorkshopOverrunNoticeBody) => {
-    await recordNotice.mutateAsync({ orderId, body })
-    setNoticeOpen(false)
-    toast.success(t('estimateCard.toast.noticeRecorded'))
-  }
-
-  /** Rejects with the API error: the send dialog stays open and shows it. */
-  const handleSend = async (version: WorkshopEstimateVersionSummary, notifyCustomerByEmail: boolean) => {
-    await sendVersion.mutateAsync({ orderId, versionId: version.id, notifyCustomerByEmail })
-    setSendTarget(null)
-    toast.success(
-      notifyCustomerByEmail
-        ? t('estimateCard.toast.sentWithEmail', { version: version.version })
-        : t('estimateCard.toast.sent', { version: version.version }),
-    )
-  }
-
-  const handleDownload = async (version: WorkshopEstimateVersionSummary) => {
-    // A DRAFT has no archive. The backend refuses it, and the card never asks for it.
-    if (!estimate || version.status === 'DRAFT') return
-    setDownloadingVersionId(version.id)
-    try {
-      await pdfDownload.download({
-        postUrl: workshopEstimatePdfPath(version.id),
-        getUrl: workshopEstimatePdfPath(version.id),
-        filename: workshopEstimatePdfFilename(estimate.estimate_number, version.version),
-        checkGenerationFailed: () => fetchWorkshopEstimatePdfError(version.id),
-      })
-    } finally {
-      setDownloadingVersionId(null)
-    }
-  }
+  const { role, actions: estimateActions, actionRecord, runContext } = useEstimateCardActionBinding({
+    orderId,
+    orderStatus,
+    isLocked,
+    estimate,
+    latest,
+    isLoading: estimateQuery.isLoading,
+    t,
+    onCreate: onCreateSync,
+    onRevise: onReviseSync,
+    onNotifyOverrun: onNotifySync,
+    onReviseAndSend: onReviseAndSendSync,
+    onOpenSend: setSendTarget,
+    onOpenDecision: setDecisionTarget,
+    onDownload: onDownloadSync,
+  })
 
   return (
     <Card className='min-w-0 max-w-full'>
       <EstimateHeader
         estimate={estimate}
         latest={latest}
-        canCreate={canCreate}
-        canRevise={canRevise}
         busy={busy}
-        onCreate={() => void handleCreate()}
-        onRevise={() => void handleRevise()}
+        actions={estimateActions}
+        actionRecord={actionRecord}
+        runContext={runContext}
+        role={role}
       />
 
       <CardContent className='space-y-4'>
@@ -682,11 +990,11 @@ export function WorkshopEstimateCard({
 
         <EstimateOverrunBanner
           overrun={overrun}
-          canNotify={canNotifyOverrun}
-          canReviseAndSend={canRevise && sendEnabled}
           busy={busy}
-          onNotify={() => setNoticeOpen(true)}
-          onReviseAndSend={() => void handleReviseAndSend()}
+          actions={estimateActions}
+          actionRecord={actionRecord}
+          runContext={runContext}
+          role={role}
         />
 
         <EstimateVersions
@@ -697,12 +1005,15 @@ export function WorkshopEstimateCard({
           sendEnabled={sendEnabled}
           sendFeatureEnabled={sendFeatureEnabled}
           customerSendBlockerCount={customerSendBlockers.length}
-          canRecordDecision={canRecordDecision}
           busy={busy}
           downloadingVersionId={downloadingVersionId}
+          actions={estimateActions}
+          actionRecord={actionRecord}
+          runContext={runContext}
+          role={role}
           onRecordDecision={setDecisionTarget}
           onSend={setSendTarget}
-          onDownload={(version) => void handleDownload(version)}
+          onDownload={onDownloadSync}
         />
       </CardContent>
 
@@ -721,7 +1032,7 @@ export function WorkshopEstimateCard({
       <EstimateSendDialog
         version={sendTarget}
         customer={customer}
-        isSending={sendVersion.isPending}
+        isSending={isSending}
         onSend={handleSend}
         onClose={() => setSendTarget(null)}
       />

@@ -26,6 +26,8 @@ interface CustomerSearchProps {
     onChange: (customer: Customer | null) => void
     /** A server-confirmed write is in flight: only this button shows it, and it cannot be used again meanwhile. */
     pending?: boolean
+    /** Id of a visible label element; names the combobox "<label> <visible button text>". */
+    labelledBy?: string
 }
 
 const getCustomerName = (customer: Customer) => {
@@ -41,8 +43,9 @@ export function CustomerSearch(props: CustomerSearchProps) {
   )
 }
 
-function CustomerSearchLoaded({ value, onChange, pending = false }: CustomerSearchProps) {
+function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy }: CustomerSearchProps) {
   const { t } = useTranslation('customers')
+  const buttonId = React.useId()
   const [open, setOpen] = React.useState(false)
   const [search, setSearch] = React.useState("")
   const { data: customersResponse } = useCustomers({
@@ -65,6 +68,8 @@ function CustomerSearchLoaded({ value, onChange, pending = false }: CustomerSear
         <Button
           variant="outline"
           role="combobox"
+          id={labelledBy ? buttonId : undefined}
+          aria-labelledby={labelledBy ? `${labelledBy} ${buttonId}` : undefined}
           aria-expanded={open}
           aria-busy={pending}
           disabled={pending}

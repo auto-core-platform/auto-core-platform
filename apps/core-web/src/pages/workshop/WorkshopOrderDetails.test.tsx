@@ -399,7 +399,7 @@ describe("WorkshopOrderDetails Characterization", () => {
   // =====================================================================
 
   describe("loading and error states", () => {
-    it("renders loading indicator while fetching", async () => {
+    it("renders loading indicator while fetching", () => {
       asMock(workshopApi.useWorkshopOrder).mockReturnValue({
         data: undefined,
         isLoading: true,
@@ -407,8 +407,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       renderComponent();
 
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
-      expect(await screen.findByRole("status")).toHaveTextContent("Werkstattauftrag wird geladen…");
+      expect(screen.getByRole("status")).toHaveTextContent("Werkstattauftrag wird geladen…");
     });
 
     describe("with the real order query", () => {
@@ -433,16 +432,15 @@ describe("WorkshopOrderDetails Characterization", () => {
         asMock(fetchWithAuth).mockReset();
       });
 
-      // Regression: the loading text used to render the instant the query started, even for a fast response.
-      it("shows no loading placeholder when the order arrives within the 200 ms skeleton delay", async () => {
+      // Regression: DetailSkeleton renders immediately while the order is loading, without a 200 ms empty gap.
+      it("shows DetailSkeleton immediately while loading and replaces it when the order arrives", async () => {
         renderComponent();
-        expect(screen.queryByText(loadingText)).not.toBeInTheDocument();
+        expect(screen.getByText(loadingText)).toBeInTheDocument();
 
         await act(async () => {
           release({ ok: true, json: async () => baseOrder } as Response);
         });
         expect(await screen.findByText("WO-001")).toBeInTheDocument();
-        await act(() => new Promise((done) => setTimeout(done, 250)));
 
         expect(screen.queryByText(loadingText)).not.toBeInTheDocument();
       });
@@ -1406,6 +1404,58 @@ describe("WorkshopOrderDetails Characterization", () => {
   // =====================================================================
   // P1: Checkout View
   // =====================================================================
+
+  describe("Cmd+K links (?action=<registry id>)", () => {
+    const orderRoute = (search: string) => (
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={[`/workshop/orders/order-1${search}`]}>
+          <Routes>
+            <Route path="/workshop/orders/:id" element={<WorkshopOrderDetails />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>
+    );
+    const renderAt = (search: string) => render(orderRoute(search));
+
+    // WHEN Cmd+K runs the checkout action THEN the page opens its checkout, as the footer button does.
+    it("opens the checkout for workOrder.checkout", () => {
+      setupDefaultMocks(completedOrder);
+      renderAt("?action=workOrder.checkout");
+
+      expect(screen.getByText(checkoutSummaryCopy.title)).toBeInTheDocument();
+    });
+
+    it("waits for the linked invoice before issuing it from Cmd+K", async () => {
+      const invoiceId = "inv-draft-1";
+      const search = "?action=workOrder.issueInvoice";
+      setupDefaultMocks({ ...completedOrder, invoice: { id: invoiceId } });
+      asMock(salesApi.useInvoice).mockReturnValue({ data: undefined, isLoading: true, isPending: true });
+      const issue = vi.fn().mockResolvedValue({ id: invoiceId, invoice_number: "RE-1" });
+      asMock(invoicesApi.useIssueInvoice).mockReturnValue(
+        createMutationMock({ mutateAsync: issue }),
+      );
+      const view = renderAt(search);
+      expect(issue).not.toHaveBeenCalledWith(invoiceId);
+
+      asMock(salesApi.useInvoice).mockReturnValue({
+        data: { id: invoiceId, status: "DRAFT", items: [] },
+        isLoading: false,
+        isPending: false,
+      });
+      view.rerender(orderRoute(search));
+
+      await waitFor(() => expect(issue.mock.calls).toEqual([[invoiceId]]));
+    });
+
+    // WHEN Cmd+K deletes a task THEN the page asks with its own delete confirmation, naming the task.
+    it("opens the task delete confirmation for workOrder.deleteTask.<task>", () => {
+      renderAt("?action=workOrder.deleteTask.task1");
+
+      const dialog = screen.getByRole("alertdialog");
+      expect(within(dialog).getByText(deWorkshop.orderDetail.deleteTaskTitle)).toBeInTheDocument();
+      expect(within(dialog).getByText(/Oil Change/)).toBeInTheDocument();
+    });
+  });
 
   describe("checkout view", () => {
     it("shows net total labelled Summe netto and Checkout in the footer while order is IN_PROGRESS", () => {

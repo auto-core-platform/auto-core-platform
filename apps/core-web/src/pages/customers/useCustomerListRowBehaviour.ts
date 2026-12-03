@@ -5,6 +5,7 @@ import { useNavigate } from 'react-router-dom'
 
 import { customerDetailQueryOptions } from '@/api/customers'
 import { canOpenCustomer } from '@/features/actions/action-role-predicates'
+import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useAuthRole } from '@/features/actions/use-auth-role'
 import { useCustomerDeleteHandler } from './use-customer-delete-handler'
 import {
@@ -26,7 +27,10 @@ export function useCustomerListRowBehaviour(
   const queryClient = useQueryClient()
   const handleDelete = useCustomerDeleteHandler()
 
-  const customerActionDefinitions = useMemo(() => createCustomerRowActions(t), [t])
+  const customerActionDefinitions = useMemo(() => {
+    const { salesOrder, startService, grant, revoke } = createCustomerPageActions(t)
+    return [...createCustomerRowActions(t), salesOrder, startService, grant, revoke]
+  }, [t])
 
   const prefetchCustomerDetail = useCallback(
     (row: CustomerListRow) => {

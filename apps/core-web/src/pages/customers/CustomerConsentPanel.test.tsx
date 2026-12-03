@@ -1,3 +1,4 @@
+import { MemoryRouter } from 'react-router-dom'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as consentApi from '@/api/customer-consent'
@@ -47,7 +48,7 @@ describe('CustomerConsentPanel loading states (AUT-659)', () => {
   // Regression: the loading state was a bare "…" with no skeleton and no status for screen readers.
   it('WHEN the consent preferences are loading THEN a labelled Skeleton is shown instead of the dots', async () => {
     mockQueries({ data: undefined, isLoading: true }, { data: undefined, isLoading: true })
-    const { container } = render(<CustomerConsentPanel customerId='cust-1' />)
+    const { container } = render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
 
     expect(await screen.findByRole('status')).toHaveTextContent('Laden')
     expect(container.querySelector('.animate-pulse')).not.toBeNull()
@@ -60,7 +61,7 @@ describe('CustomerConsentPanel loading states (AUT-659)', () => {
       { data: { preferences: [], controller_legal_entity_id: 'le-1', controller_legal_entity_name: null }, isLoading: false },
       { data: undefined, isLoading: true },
     )
-    const { container } = render(<CustomerConsentPanel customerId='cust-1' />)
+    const { container } = render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
 
     expect(await screen.findByRole('status')).toHaveTextContent('Laden')
     expect(container.querySelectorAll('.animate-pulse')).toHaveLength(1)
@@ -86,7 +87,7 @@ describe('CustomerConsentPanel multi-LE controller selection (AUT-1103)', () => 
       { data: [], isLoading: false },
     )
 
-    render(<CustomerConsentPanel customerId='cust-1' existingControllerLegalEntityIds={[]} />)
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' existingControllerLegalEntityIds={[]} /></MemoryRouter>)
 
     expect(await screen.findByText(/Autohaus Nord GmbH/)).toBeInTheDocument()
     expect(consentApi.useCustomerCommunicationPreferences).toHaveBeenCalledWith('cust-1', 'le-1', true)
@@ -101,7 +102,7 @@ describe('CustomerConsentPanel multi-LE controller selection (AUT-1103)', () => 
       { data: [], isLoading: false },
     )
 
-    render(<CustomerConsentPanel customerId='cust-1' existingControllerLegalEntityIds={['le-2']} />)
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' existingControllerLegalEntityIds={['le-2']} /></MemoryRouter>)
 
     expect(await screen.findByRole('combobox', { name: 'Rechtsträger' })).toBeInTheDocument()
     expect(consentApi.useCustomerCommunicationPreferences).toHaveBeenCalledWith('cust-1', 'le-2', true)
@@ -116,7 +117,7 @@ describe('CustomerConsentPanel multi-LE controller selection (AUT-1103)', () => 
       { data: [], isLoading: false },
     )
 
-    render(<CustomerConsentPanel customerId='cust-1' />)
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
 
     const retryBtn = await screen.findByRole('button', { name: 'Erneut versuchen' })
     fireEvent.click(retryBtn)
@@ -136,7 +137,7 @@ describe('CustomerConsentPanel multi-LE controller selection (AUT-1103)', () => 
     } as unknown as ReturnType<typeof sitesApi.useMySites>)
     mockQueries({ data: undefined, isLoading: false }, { data: undefined, isLoading: false })
 
-    render(<CustomerConsentPanel customerId='cust-1' existingControllerLegalEntityIds={[]} />)
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' existingControllerLegalEntityIds={[]} /></MemoryRouter>)
 
     expect(consentApi.useCustomerCommunicationPreferences).toHaveBeenCalledWith('cust-1', undefined, false)
     expect(consentApi.useCustomerCommunicationHistory).toHaveBeenCalledWith('cust-1', undefined, false)

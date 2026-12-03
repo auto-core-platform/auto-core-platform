@@ -9,6 +9,9 @@ import { deWorkshop } from "@/test/de-workshop";
 const createClaimLabel = deWorkshop.warrantyClaimsPage.create;
 
 vi.mock("@/api/workshop", () => ({ useWorkshopOrder: vi.fn() }));
+vi.mock("@/api/auth-session", () => ({
+  useAuthSession: () => ({ data: { activeRole: "SALES" } }),
+}));
 vi.mock("@/api/warranty-claims", () => ({
   useWarrantyClaims: vi.fn(),
   useWarrantyClaim: vi.fn(),

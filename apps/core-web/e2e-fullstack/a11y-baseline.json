@@ -18,15 +18,12 @@
     "region": 2
   },
   "vehicle-sale-new": {
-    "page-has-heading-one": 1,
     "region": 2
   },
   "vehicle-sale-detail": {
-    "button-name": 1,
     "region": 2
   },
   "margin-scheme-invoice-detail": {
-    "page-has-heading-one": 1,
     "region": 2
   },
   "sales-order-detail": {

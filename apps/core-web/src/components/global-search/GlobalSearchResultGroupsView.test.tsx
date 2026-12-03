@@ -61,6 +61,26 @@ describe('SearchResults', () => {
     expect(screen.getByText('Erika Muster')).toBeInTheDocument()
   })
 
+  it('renders tyre_set group with localized status in subtitle', () => {
+    renderResults({
+      groups: [
+        {
+          type: 'tyre_set',
+          results: [
+            result('tyre_set', 'ts1', 'Winterräder T-1130QA', {
+              subtitle: 'IN_STORAGE · R1 · A3 · Max Mustermann',
+              href: '/workshop/tyre-storage/ts1',
+            }),
+          ],
+        },
+      ],
+    })
+
+    expect(screen.getByText('Reifensätze')).toBeInTheDocument()
+    expect(screen.getByText('Winterräder T-1130QA')).toBeInTheDocument()
+    expect(screen.getByText('Eingelagert · R1 · A3 · Max Mustermann')).toBeInTheDocument()
+  })
+
   it('keeps the other groups when one group is unavailable', () => {
     renderResults({
       groups: [

@@ -261,38 +261,22 @@ function ConfirmDialog({
 export function CreditNoteDialogs({
   finalizeOpen,
   setFinalizeOpen,
-  voidOpen,
-  setVoidOpen,
   onFinalize,
-  onVoid,
 }: {
   finalizeOpen: boolean
   setFinalizeOpen: (open: boolean) => void
-  voidOpen: boolean
-  setVoidOpen: (open: boolean) => void
   onFinalize: () => void
-  onVoid: () => void
 }) {
   const { t } = useTranslation('finance')
 
   return (
-    <>
-      <ConfirmDialog
-        open={finalizeOpen}
-        onOpenChange={setFinalizeOpen}
-        title={t('creditNotes.detail.finalizeDialog.title')}
-        description={t('creditNotes.detail.finalizeDialog.description')}
-        confirmLabel={t('creditNotes.detail.finalizeDialog.confirm')}
-        onConfirm={onFinalize}
-      />
-      <ConfirmDialog
-        open={voidOpen}
-        onOpenChange={setVoidOpen}
-        title={t('creditNotes.detail.voidDialog.title')}
-        description={t('creditNotes.detail.voidDialog.description')}
-        confirmLabel={t('creditNotes.detail.voidDialog.confirm')}
-        onConfirm={onVoid}
-      />
-    </>
+    <ConfirmDialog
+      open={finalizeOpen}
+      onOpenChange={setFinalizeOpen}
+      title={t('creditNotes.detail.finalizeDialog.title')}
+      description={t('creditNotes.detail.finalizeDialog.description')}
+      confirmLabel={t('creditNotes.detail.finalizeDialog.confirm')}
+      onConfirm={onFinalize}
+    />
   )
 }

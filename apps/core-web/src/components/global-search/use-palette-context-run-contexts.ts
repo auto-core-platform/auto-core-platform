@@ -1,42 +1,41 @@
-import { useMemo } from 'react'
-import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
+import { useCustomerNoteActionMutations } from '@/features/actions/customer-note-actions'
+import { useVehiclePartyEnd } from '@/features/actions/customer-vehicle-page-actions'
 
+import { useInvoicePdfActionContext } from '@/features/actions/invoice-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useWorkOrderActionRunContext } from '@/features/actions/use-work-order-action-run-context'
 import { useCustomerDeleteHandler } from '@/pages/customers/use-customer-delete-handler'
 import { useSalesOrderDeleteHandler } from '@/pages/sales-orders/use-sales-order-delete-handler'
 
-export function usePaletteContextRunContexts() {
-  const { t: tCustomers } = useTranslation('customers')
-  const { t: tVehicles } = useTranslation('vehicles')
-  const { t: tFinance } = useTranslation('finance')
-  const { t: tSales } = useTranslation('sales')
+import type { PaletteContextTranslations } from './use-palette-context-translations'
+
+export function usePaletteContextRunContexts(
+  { customers: tCustomers, vehicles: tVehicles, finance: tFinance, sales: tSales }: PaletteContextTranslations,
+  vehicleId: string,
+  customerId: string,
+) {
   const navigate = useNavigate()
+  const location = useLocation()
+  const { onEnd: onEndParty } = useVehiclePartyEnd(vehicleId)
+  const notes = useCustomerNoteActionMutations(customerId)
   const handleCustomerDelete = useCustomerDeleteHandler()
   const handleSalesOrderDelete = useSalesOrderDeleteHandler({
     onDeleted: () => navigate(APP_ROUTE_PATHS.salesOrders),
   })
   const workshop = useWorkOrderActionRunContext()
   const creditNotePdf = usePdfDownload()
+  const { runContext: invoice, isLoading: isDownloadingInvoice } = useInvoicePdfActionContext()
 
-  const customer = useMemo(
-    () => ({ navigate, onDelete: handleCustomerDelete, t: tCustomers }),
-    [handleCustomerDelete, navigate, tCustomers],
-  )
-  const vehicle = useMemo(() => ({ navigate, t: tVehicles }), [navigate, tVehicles])
-
-  const estimate = useMemo(() => ({ navigate }), [navigate])
-  const tyreSet = useMemo(() => ({ navigate }), [navigate])
-  const creditNote = useMemo(
-    () => ({ t: tFinance, generateAndDownload: creditNotePdf.download }),
-    [creditNotePdf.download, tFinance],
-  )
-  const salesOrder = useMemo(
-    () => ({ navigate, onDelete: handleSalesOrderDelete, t: tSales }),
-    [handleSalesOrderDelete, navigate, tSales],
-  )
-
-  return { workshop, customer, vehicle, estimate, tyreSet, creditNote, salesOrder }
+  return {
+    customer: { navigate, location, onDelete: handleCustomerDelete, t: tCustomers, notes },
+    vehicle: { navigate, location, pathname: location.pathname, onEndParty, t: tVehicles },
+    workshop,
+    estimate: { navigate },
+    tyreSet: { navigate },
+    creditNote: { t: tFinance, generateAndDownload: creditNotePdf.download },
+    salesOrder: { navigate, onDelete: handleSalesOrderDelete, t: tSales },
+    invoice: isDownloadingInvoice ? undefined : invoice,
+  }
 }

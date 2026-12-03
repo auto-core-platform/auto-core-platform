@@ -1,21 +1,42 @@
 import type { TyreSet } from '@/api/tyre-storage'
+import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
+import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
+import {
+  createLoanerBookingActions,
+  createLoanerBookingPrintAction,
+  createLoanerFleetActions,
+  toLoanerBookingActionBooking,
+} from '@/features/actions/loaner-actions'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Customer } from '@/api/types'
 import type { Vehicle } from '@/api/types'
-import type { WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
+import type { CustomerNote } from '@/api/customers'
+import { createCustomerNoteActions, type useCustomerNoteActionMutations } from '@/features/actions/customer-note-actions'
+import type { EntityActionChild, EntityActionDefinition } from '@/features/actions/entity-action'
+import type { VehiclePartyResponse } from '@/api/vehicles'
+import { customerServiceVehicleChoices, createCustomerPageActions, createVehiclePageActions, createVehiclePartyEndAction, createVehicleInspectionActions } from '@/features/actions/customer-vehicle-page-actions'
+import { canManageCustomerNotes, canManageVehicleParties, isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
+import { formatPartyCustomerName, formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
 import type { EstimateRowActionContext } from '@/features/actions/estimate-row-actions'
 import { createEstimateRowActions } from '@/features/actions/estimate-row-actions'
-import type { SalesOrder, WorkshopOrder } from '@/api/types'
+import type { Invoice, SalesOrder, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
 import { createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
 import type { VehicleRowActionContext } from '@/features/actions/vehicle-row-actions'
 import { createVehicleRowActions } from '@/features/actions/vehicle-row-actions'
+import { createInvoiceDownloadAction } from '@/features/actions/invoice-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import type { WorkshopOrderRowActionContext } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from '@/features/actions/work-order-undo-notes-action'
+import { createWorkOrderDetailActions } from '@/features/actions/work-order-detail-actions'
+import { createWorkOrderEstimateActions } from '@/features/actions/work-order-estimate-actions'
+import { createWorkOrderMeasurementActions } from '@/features/actions/work-order-measurement-actions'
+import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
@@ -36,22 +57,32 @@ import type { PaletteContextTranslations } from './use-palette-context-translati
 
 type PaletteContextRunContexts = {
   workshop: WorkshopOrderRowActionContext
-  customer: CustomerRowActionContext
-  vehicle: VehicleRowActionContext
+  customer: CustomerRowActionContext & { notes?: ReturnType<typeof useCustomerNoteActionMutations> }
+  vehicle: VehicleRowActionContext & { pathname?: string; onEndParty?: (partyId: string) => Promise<void> }
   estimate: EstimateRowActionContext
   tyreSet: TyreSetRowActionContext
   creditNote: CreditNoteRowActionContext
   salesOrder: SalesOrderRowActionContext
+  invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown> }
 }
 
 type PaletteRecords = {
   order?: WorkshopOrder
-  customer?: Customer
+  workOrderEstimate?: WorkshopEstimate | null
+  warrantyClaims?: WarrantyClaim[]
+  loanerFleet?: LoanerVehicle[]
+  loanerBookings?: LoanerBooking[]
+  loanerBooking?: LoanerBooking
+  customer?: Customer & { vehicles?: Vehicle[] }
+  customerNotes?: CustomerNote[]
   vehicle?: Vehicle
+  vehicleParties?: VehiclePartyResponse[]
+  inspection?: { connectionId?: string; openOrder?: { id: string } | null }
   estimate?: WorkshopEstimateVersionDetail
   tyreSet?: TyreSet
   creditNote?: CreditNoteResponseDto
   salesOrder?: SalesOrder
+  invoice?: Invoice
 }
 
 type PaletteSectionInput = {
@@ -101,6 +132,10 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     input.translations.nav,
   )
+  const describeOrder = () =>
+    input.translations.nav('globalSearch.contextActions.workOrder', {
+      orderNo: order.order_number ?? order.id,
+    })
   const undoItems = mapRegistryActionsToPalette(
     [createWorkshopOrderUndoNotesAction(workshop)],
     input.role,
@@ -108,17 +143,151 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     input.runContexts.workshop,
     () => order.order_number ?? order.id,
   )
-  return [...rowActions, ...undoItems]
+  // Checkout, invoice, task and warranty actions of the order page: from Cmd+K they open the page with `?action=<id>`.
+  const detailItems = mapRegistryActionsToPalette(
+    createWorkOrderDetailActions(workshop),
+    input.role,
+    order,
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const measurementItems = mapRegistryActionsToPalette(
+    createWorkOrderMeasurementActions(workshop),
+    input.role,
+    { id: order.id },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const estimateItemsForOrder = mapRegistryActionsToPalette(
+    createWorkOrderEstimateActions(workshop),
+    input.role,
+    {
+      orderId: order.id,
+      orderStatus: order.status,
+      isLocked: isWorkshopOrderLockedStatus(order.status),
+      estimate: input.records.workOrderEstimate ?? null,
+      waitingCustomerTaskCount: (order.tasks ?? []).filter(
+        (task) => task.status === 'WAITING_CUSTOMER',
+      ).length,
+    },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const warrantyItems = mapRegistryActionsToPalette(
+    createWarrantyClaimActions(workshop),
+    input.role,
+    { id: order.id, claims: input.records.warrantyClaims ?? [] },
+    input.runContexts.workshop,
+    describeOrder,
+  )
+  const loaner = order.loanerBooking
+  const loanerItems = loaner
+    ? mapRegistryActionsToPalette(
+        createLoanerBookingActions(workshop),
+        input.role,
+        {
+          id: loaner.loanerVehicleId,
+          bookings: [toLoanerBookingActionBooking(loaner, workshopOrderToListRow(order).customer)],
+        },
+        input.runContexts.workshop,
+        describeOrder,
+      )
+    : []
+  return [
+    ...rowActions,
+    ...undoItems,
+    ...detailItems,
+    ...measurementItems,
+    ...estimateItemsForOrder,
+    ...warrantyItems,
+    ...loanerItems,
+  ]
+}
+
+/** The loaner fleet page: new vehicle, and for the focused fleet row a new booking and its booking actions. */
+function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const workshop = input.translations.workshop
+  const vehicle = input.records.loanerFleet?.find((candidate) => candidate.id === input.ref.id)
+  const describe = () => vehicle?.displayName ?? workshop('loaner.title')
+  const fleetItems = mapRegistryActionsToPalette(
+    createLoanerFleetActions(workshop),
+    input.role,
+    { vehicle: vehicle ? { id: vehicle.id } : null },
+    input.runContexts.workshop,
+    describe,
+  )
+  if (!vehicle) return fleetItems
+  const bookings = (input.records.loanerBookings ?? [])
+    .filter((booking) => booking.loanerVehicleId === vehicle.id)
+    .map((booking) => toLoanerBookingActionBooking(booking, getLoanerBookingCustomerLabel(booking)))
+  const bookingItems = mapRegistryActionsToPalette(
+    createLoanerBookingActions(workshop),
+    input.role,
+    { id: vehicle.id, bookings },
+    input.runContexts.workshop,
+    describe,
+  )
+  return [...fleetItems, ...bookingItems]
+}
+
+/** The loaner booking protocol page: prints the protocol with the same role gate as the page button. */
+function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const booking = input.records.loanerBooking
+  if (!booking) return []
+  return mapRegistryActionsToPalette(
+    [createLoanerBookingPrintAction(input.translations.workshop)],
+    input.role,
+    booking,
+    {},
+    () => booking.loanerVehicle?.displayName ?? getLoanerBookingCustomerLabel(booking),
+  )
 }
 
 function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
   const customer = input.records.customer
   if (!customer) return []
+  const { salesOrder, startService, grant, revoke } = createCustomerPageActions(input.translations.customers)
+  const context = input.runContexts.customer
+  const actions = createCustomerNoteActions(input.translations.customers, customer.id)
+  const notes = input.records.customerNotes ?? []
+  const mutations = context.notes
+  const noteGroups = mutations && notes[0] ? [
+    { ...actions.edit(notes[0]), runForNote: (note: CustomerNote) => actions.edit(note).run(note, context) },
+    { ...actions.pin(notes[0]), runForNote: (note: CustomerNote) => actions.pin(note).run(note, mutations) },
+    { ...actions.remove, runForNote: (note: CustomerNote) => actions.remove.run(note, mutations) },
+  ].map((action): EntityActionDefinition<Customer, CustomerRowActionContext> => ({
+    id: action.id,
+    label: action.label,
+    icon: action.icon,
+    isAllowedForRole: canManageCustomerNotes,
+    isEnabled: () => true,
+    run: () => {},
+    children: notes.map((note): EntityActionChild<Customer, CustomerRowActionContext> => {
+      const child = {
+        id: `${action.id}.${note.id.replaceAll('-', '')}`,
+        label: note.body.slice(0, 80),
+        description: action.id === ENTITY_ACTION_IDS.customerPinNote ? actions.pin(note).label : action.label,
+        run: () => action.runForNote(note),
+      }
+      return 'confirm' in action && action.confirm
+        ? { ...child, destructive: true, confirm: actions.remove.confirm }
+        : child
+    }),
+  })) : []
+
   return buildCustomerPaletteContextActions(
-    createCustomerRowActions(input.translations.customers),
+    [
+      ...createCustomerRowActions(input.translations.customers),
+      salesOrder,
+      { ...startService, children: customerServiceVehicleChoices(customer.vehicles ?? []) },
+      grant,
+      revoke,
+      actions.create,
+      ...noteGroups,
+    ],
     input.role,
     customer,
-    input.runContexts.customer,
+    context,
     input.translations.nav,
   )
 }
@@ -126,13 +295,50 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
 function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
   const vehicle = input.records.vehicle
   if (!vehicle) return []
-  return buildVehiclePaletteContextActions(
-    createVehicleRowActions(input.translations.vehicles),
-    input.role,
-    vehicle,
-    input.runContexts.vehicle,
-    input.translations.nav,
-  )
+  const t = input.translations.vehicles
+  const context = input.runContexts.vehicle
+  const { edit, startService, changeCustomer, addParty, back } = createVehiclePageActions(t)
+  const onEnd = context.onEndParty
+  const activeParties = input.records.vehicleParties?.filter((party) => party.is_active) ?? []
+  const endAction = createVehiclePartyEndAction(t)
+  const endPartyItems = onEnd ? mapRegistryActionsToPalette([{
+    id: endAction.id,
+    label: endAction.label,
+    kind: 'run',
+    isAllowedForRole: canManageVehicleParties,
+    isEnabled: () => activeParties.length > 0,
+    run: () => {},
+    children: activeParties.map((party) => ({
+      destructive: endAction.destructive,
+      confirm: endAction.confirm,
+      id: `${endAction.id}.${party.id.replaceAll('-', '')}`,
+      label: `${formatPartyCustomerName(party.customer)} · ${formatVehiclePartyRole(party.role)}`,
+      run: () => endAction.run(party, { onEnd }),
+    })),
+  }], input.role, vehicle, { onEnd }, () => '') : []
+  return [
+    ...buildVehiclePaletteContextActions(
+      [
+        ...createVehicleRowActions(t),
+        edit, startService, changeCustomer, addParty,
+        ...(context.pathname === APP_ROUTE_PATHS.vehicleDetail.replace(':id', vehicle.id) ? [back] : []),
+      ],
+      input.role,
+      vehicle,
+      context,
+      input.translations.nav,
+    ),
+    ...endPartyItems,
+    ...(input.records.inspection
+      ? mapRegistryActionsToPalette(
+          Object.values(createVehicleInspectionActions(t)),
+          input.role,
+          { id: vehicle.id, ...input.records.inspection },
+          context,
+          () => '',
+        )
+      : []),
+  ]
 }
 
 function estimateItems(input: PaletteSectionInput): PaletteContextAction[] {
@@ -192,8 +398,20 @@ const PALETTE_ITEMS: Record<
   vehicle: vehicleItems,
   estimate: estimateItems,
   tyre_set: tyreSetItems,
+  loaner_vehicle: loanerVehicleItems,
+  loaner_booking: loanerBookingItems,
   credit_note: creditNoteItems,
   sales_order: salesOrderItems,
+  invoice: ({ records, role, translations, runContexts }) => {
+    if (!records.invoice || !runContexts.invoice) return []
+    return mapRegistryActionsToPalette(
+      [createInvoiceDownloadAction(translations.sales)],
+      role,
+      records.invoice,
+      runContexts.invoice,
+      ({ label }) => records.invoice?.invoice_number ?? label,
+    )
+  },
 }
 
 function paletteItems(input: PaletteSectionInput): PaletteContextAction[] {
@@ -210,9 +428,10 @@ export function buildPaletteContextSection(
   records: PaletteRecords,
   translations: PaletteContextTranslations,
   runContexts: PaletteContextRunContexts,
+  mountedActions: PaletteContextAction[] = [],
 ): PaletteContextActionSection | null {
   const filtered = filterPaletteContextActions(
-    paletteItems({ ref, role, records, translations, runContexts }),
+    [...paletteItems({ ref, role, records, translations, runContexts }), ...mountedActions],
     query,
   )
   if (filtered.length === 0) return null

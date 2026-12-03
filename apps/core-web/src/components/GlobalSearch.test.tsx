@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
+import { renderWithQueryClient } from '@/test/render-with-query-client'
 import { GlobalSearch } from './GlobalSearch'
 import * as searchHook from '@/hooks/useGlobalSearch'
 import * as authSession from '@/api/auth-session'
@@ -44,6 +45,7 @@ vi.mock('@/api/vehicles', async () => {
   return { ...actual, useVehicle: () => ({ data: undefined, isLoading: false }) }
 })
 vi.mock('@/api/workshop-estimates', () => ({
+  useWorkshopOrderEstimate: () => ({ data: undefined, isLoading: false }),
   useWorkshopEstimateVersion: () => ({ data: undefined, isLoading: false }),
 }))
 vi.mock('@/api/tyre-storage', () => ({
@@ -97,7 +99,7 @@ function mockSearch(overrides: Partial<ReturnType<typeof searchHook.useGlobalSea
 }
 
 function renderPalette(onOpenChange = vi.fn()) {
-  render(
+  renderWithQueryClient(
     <MemoryRouter>
       <GlobalSearch open={true} onOpenChange={onOpenChange} />
     </MemoryRouter>,
@@ -130,7 +132,7 @@ describe('GlobalSearch', () => {
     (claimsRole) => {
       mockSession('TECH')
       authClaims.role = claimsRole
-      render(
+      renderWithQueryClient(
         <MemoryRouter initialEntries={['/workshop/orders/order-1']}>
           <GlobalSearch open={true} onOpenChange={vi.fn()} />
         </MemoryRouter>,

@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { downloadWarrantyClaimPdf, useUpdateWarrantyClaim } from "@/api/warranty-claims";
+import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
+import { RegistryActionByIdButton } from "@/features/actions/RegistryActionButton";
+import { warrantyClaimActionId } from "@/features/actions/warranty-claim-actions";
+import { useWarrantyClaimActions, WarrantyClaimStatusActions } from "./use-warranty-claim-actions";
 import type {
   UpdateWarrantyClaimPayload,
   WarrantyClaim,
@@ -21,7 +25,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
 import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -34,10 +37,8 @@ import { formatDate } from "@/lib/format";
 import {
   TEXTAREA_CLASS_NAME,
   warrantyClaimTypeOptions,
-  availableStatusChanges,
   buildClaimLineRows,
   buildClaimPatch,
-  canSubmitClaim,
   draftFromClaim,
   formatEur,
   isWarrantyClaimContentEditable,
@@ -61,6 +62,8 @@ type WarrantyClaimEditorProps = {
   tasks: WorkshopTask[];
   /** Line id to the label of the other open claim that already covers it. Those lines cannot be picked. */
   lineClaimedElsewhere: ReadonlyMap<string, string>;
+  /** Active role: the claim actions are gated like their Cmd+K entries. */
+  activeRole: string | undefined;
 };
 
 export function WarrantyClaimEditor({
@@ -69,6 +72,7 @@ export function WarrantyClaimEditor({
   claim,
   tasks,
   lineClaimedElsewhere,
+  activeRole,
 }: WarrantyClaimEditorProps) {
   const { t } = useTranslation("workshop");
   const updateClaim = useUpdateWarrantyClaim();
@@ -105,7 +109,6 @@ export function WarrantyClaimEditor({
   const hasCancelledLine = rows.some(
     (row) => row.cancelledOnOrder && draft.lineItemIds.includes(row.id),
   );
-  const statusChanges = availableStatusChanges(claim.status);
   const isBusy = busyAction !== null;
   const isSavingDecision = decisionOutcome !== null && busyAction === decisionOutcome;
   // Locked while a status change or a decision is in flight, so an edit cannot be sent to a claim that is about to lock.
@@ -231,6 +234,23 @@ export function WarrantyClaimEditor({
     }
   };
 
+  const { buttonProps: claimActionButtonProps, submitBlockedReason } = useWarrantyClaimActions({
+    orderId,
+    claim,
+    activeRole,
+    isBusy,
+    draft,
+    hasCancelledLine,
+    handlers: {
+      print: () => void handlePrint(),
+      submit: () => void changeStatus("SUBMITTED_EXTERNALLY"),
+      approve: () => setDecisionOutcome("APPROVED"),
+      reject: () => setDecisionOutcome("REJECTED"),
+      close: () => setCloseConfirmOpen(true),
+      useLinesTotal: () => updateDraft({ claimedAmount: (selectedCents / 100).toFixed(2) }),
+    },
+  });
+
   const statusNotice = !contentEditable
     ? claim.status === "CLOSED"
       ? t("warranty.editor.closedReadOnly")
@@ -257,39 +277,12 @@ export function WarrantyClaimEditor({
         </div>
         <div className="flex flex-wrap items-center justify-end gap-2">
           <DocumentSaveIndicator status={contentEditable || metadataEditable ? saveStatus : "idle"} />
-          <Button variant="outline" onClick={() => void handlePrint()} disabled={isBusy}>
-            {t("warranty.editor.print")}
-          </Button>
-          {statusChanges.includes("SUBMITTED_EXTERNALLY") && (
-            <Button
-              onClick={() => void changeStatus("SUBMITTED_EXTERNALLY")}
-              disabled={isBusy || !canSubmitClaim(draft) || hasCancelledLine}
-              title={
-                hasCancelledLine
-                  ? t("warranty.editor.removeCancelledLine")
-                  : canSubmitClaim(draft)
-                    ? undefined
-                    : t("warranty.editor.submitRequirements")
-              }
-            >
-              {t("warranty.editor.markSubmitted")}
-            </Button>
-          )}
-          {statusChanges.includes("APPROVED") && (
-            <Button variant="outline" onClick={() => setDecisionOutcome("APPROVED")} disabled={isBusy}>
-              {t("warranty.editor.recordApproval")}
-            </Button>
-          )}
-          {statusChanges.includes("REJECTED") && (
-            <Button variant="outline" onClick={() => setDecisionOutcome("REJECTED")} disabled={isBusy}>
-              {t("warranty.editor.recordRejection")}
-            </Button>
-          )}
-          {statusChanges.includes("CLOSED") && (
-            <Button variant="outline" onClick={() => setCloseConfirmOpen(true)} disabled={isBusy}>
-              {t("warranty.editor.closeClaim")}
-            </Button>
-          )}
+          <WarrantyClaimStatusActions
+            claim={claim}
+            isBusy={isBusy}
+            submitBlockedReason={submitBlockedReason}
+            buttonProps={claimActionButtonProps}
+          />
         </div>
       </div>
 
@@ -357,14 +350,15 @@ export function WarrantyClaimEditor({
                 onChange={(event) => updateDraft({ claimedAmount: event.target.value })}
                 placeholder={t("warranty.editor.amountPlaceholder")}
               />
-              <Button
+              <RegistryActionByIdButton
+                {...claimActionButtonProps}
+                actionId={warrantyClaimActionId(ENTITY_ACTION_IDS.warrantyClaimUseLinesTotal, claim.id)}
+                whenUnavailable="disable"
                 variant="ghost"
                 size="sm"
-                onClick={() => updateDraft({ claimedAmount: (selectedCents / 100).toFixed(2) })}
                 disabled={contentLocked || draft.lineItemIds.length === 0}
-              >
-                {t("warranty.editor.useLinesTotal")}
-              </Button>
+                label={t("warranty.editor.useLinesTotal")}
+              />
             </div>
             {!amount.valid && (
               <p id="warranty-claim-amount-error" role="alert" className="text-sm text-destructive">

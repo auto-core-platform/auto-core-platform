@@ -1,3 +1,4 @@
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -99,6 +100,7 @@ function renderSection(vehicleCust: Customer | null = vehicleCustomer) {
   return render(
     <MemoryRouter>
       <VehiclePartiesSection vehicleId='vehicle-1' vehicleCustomer={vehicleCust} />
+      <EntityActionConfirmHost />
     </MemoryRouter>,
   )
 }
@@ -165,6 +167,8 @@ describe('VehiclePartiesSection', () => {
     const driverRow = screen.getByRole('link', { name: 'Beispiel GmbH' }).closest('tr') as HTMLElement
     fireEvent.click(within(driverRow).getByRole('button', { name: 'Beenden' }))
 
+    const confirmation = await screen.findByRole('alertdialog')
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Beenden' }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith('party-driver'))
     expect(toast.success).toHaveBeenCalledWith('Beteiligter beendet.')
   })

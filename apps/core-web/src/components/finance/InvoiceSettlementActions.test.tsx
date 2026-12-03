@@ -27,7 +27,7 @@ describe('fiscal settlement disabled (AUT-844)', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" canManage />)
+    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" activeRole="OWNER" />)
 
     expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
   })
@@ -39,7 +39,7 @@ describe('fiscal settlement disabled (AUT-844)', () => {
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
     const { container } = render(
-      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" canManage={false} />,
+      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" activeRole="SALES" />,
     )
 
     expect(container).toBeEmptyDOMElement()
@@ -60,7 +60,7 @@ describe('role without invoice permissions (AUT-852)', () => {
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
     const { container } = render(
-      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="PAID" canManage={false} />,
+      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="PAID" activeRole="SALES" />,
     )
 
     expect(container).toBeEmptyDOMElement()
@@ -106,7 +106,7 @@ describe('outstanding amount after a finalized credit note (AUT-1069)', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" canManage />)
+    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" activeRole="OWNER" />)
 
     const record = screen.queryByRole('button', { name: deFinance.actions.recordSettlement })
     expect(record !== null).toBe(offered)

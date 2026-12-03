@@ -1,6 +1,7 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
@@ -654,3 +655,136 @@ test.describe('Invoice detail per-rate VAT breakdown and payment terms (AUT-1094
     })
   }
 })
+
+// AUT-1109: Positionen columns Rabatt, USt and Summe are reachable at 375/390 without page-level overflow, and stay visible at desktop.
+test.describe('Invoice detail Positionen table overflow (AUT-1109)', () => {
+  const lineItemInvoice = {
+    ...issuedInvoice,
+    items: [
+      {
+        id: 'item-1109-1',
+        description: 'Bremsscheiben & Beläge vorne komplett',
+        quantity: '2',
+        unit_price: '80.00',
+        line_discount_type: 'PERCENTAGE',
+        line_discount_value: '10',
+        tax_rate: 20,
+      },
+    ],
+    total_net: '144.00',
+    total_tax: '28.80',
+    total_gross: '172.80',
+  }
+
+  for (const width of PHONE_WIDTHS) {
+    test(`WHEN invoice detail is opened at ${width}px THEN Rabatt, USt and Summe are reachable via obvious inner scroll without page overflow`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 812 })
+      await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, lineItemInvoice)
+      await mockJson(page, '/api/workshop/orders/wo-phone-1', {
+        id: 'wo-phone-1',
+        order_number: 'WO-2026-0001',
+        tasks: [],
+      })
+      await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+        invoiceId: INVOICE_ID,
+        invoiceStatus: 'ISSUED',
+        rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+        payment: null,
+      })
+      await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+        originalInvoiceId: INVOICE_ID,
+        coverageStatus: 'NONE',
+        creditedGross: '0.00',
+        remainingGross: '172.80',
+        creditNotes: [],
+      })
+
+      await page.goto(`/sales/invoices/${INVOICE_ID}`)
+      const region = page.getByRole('region', { name: deCommon.dataTable.scrollRegion })
+      await expect(region).toBeVisible()
+      await expect(region.getByText('Bremsscheiben & Beläge vorne komplett')).toBeVisible()
+      await expectNoPageScroll(page)
+
+      const fadeRight = page.getByTestId('table-scroll-fade-right')
+      const fadeLeft = page.getByTestId('table-scroll-fade-left')
+      await expect(fadeRight).toBeVisible()
+      await expect(fadeLeft).toHaveCount(0)
+
+      await region.scrollIntoViewIfNeeded()
+      await region.evaluate((node) => node.scrollTo({ left: node.scrollWidth }))
+      await expect(fadeLeft).toBeVisible()
+      await expect(fadeRight).toHaveCount(0)
+
+      for (const columnHeader of [
+        deSales.invoices.detail.columns.discount,
+        deSales.invoices.detail.columns.tax,
+        deSales.invoices.detail.columns.total,
+      ]) {
+        await expect(region.getByRole('columnheader', { name: columnHeader })).toBeInViewport()
+      }
+      await expect(region.getByText(/10\s*%/)).toBeInViewport()
+      await expect(region.getByText(/20\s*%/)).toBeInViewport()
+      await expect(region.getByText(/€\s*144,00/).first()).toBeInViewport()
+      await expectNoPageScroll(page)
+
+      await testInfo.attach(`invoice-detail-positionen-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('WHEN invoice detail is viewed at desktop 1280px and 100% zoom THEN Positionen shows all amount columns without scroll cue or overflow', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, lineItemInvoice)
+    await mockJson(page, '/api/workshop/orders/wo-phone-1', {
+      id: 'wo-phone-1',
+      order_number: 'WO-2026-0001',
+      tasks: [],
+    })
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/settlement`, {
+      invoiceId: INVOICE_ID,
+      invoiceStatus: 'ISSUED',
+      rksvMode: 'REQUIRED_EXTERNAL_KASSE',
+      payment: null,
+    })
+    await mockJson(page, `/api/invoices/${INVOICE_ID}/credit-notes`, {
+      originalInvoiceId: INVOICE_ID,
+      coverageStatus: 'NONE',
+      creditedGross: '0.00',
+      remainingGross: '172.80',
+      creditNotes: [],
+    })
+
+    await page.goto(`/sales/invoices/${INVOICE_ID}`)
+    const region = page.getByRole('region', { name: deCommon.dataTable.scrollRegion })
+    await expect(region).toBeVisible()
+    await expect(region.getByText('Bremsscheiben & Beläge vorne komplett')).toBeVisible()
+
+    for (const columnHeader of [
+      deSales.invoices.detail.columns.description,
+      deSales.invoices.detail.columns.qty,
+      deSales.invoices.detail.columns.remaining,
+      deSales.invoices.detail.columns.unitPrice,
+      deSales.invoices.detail.columns.discount,
+      deSales.invoices.detail.columns.tax,
+      deSales.invoices.detail.columns.total,
+    ]) {
+      await expect(region.getByRole('columnheader', { name: columnHeader })).toBeInViewport()
+    }
+    await expect(page.getByTestId('table-scroll-fade-right')).toHaveCount(0)
+    await expect(page.getByTestId('table-scroll-fade-left')).toHaveCount(0)
+    await expectNoPageScroll(page)
+
+    await region.scrollIntoViewIfNeeded()
+    await testInfo.attach('invoice-detail-positionen-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+

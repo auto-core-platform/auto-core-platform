@@ -3,6 +3,17 @@ import { describe, expect, it } from 'vitest'
 import { parseGlobalSearchRecordRef } from './global-search-record-route'
 
 describe('parseGlobalSearchRecordRef', () => {
+  it.each(['/sales/invoices/inv-1', '/sales/invoices/inv-1/edit'])(
+    'reads the invoice record on %s',
+    (pathname) => {
+      expect(parseGlobalSearchRecordRef(pathname)).toEqual({ entity: 'invoice', id: 'inv-1' })
+    },
+  )
+
+  it('leaves the invoice create route outside the current record group', () => {
+    expect(parseGlobalSearchRecordRef('/sales/invoices/new')).toBeNull()
+  })
+
   it('reads tyre set detail routes but not the list or nested paths', () => {
     expect(parseGlobalSearchRecordRef('/workshop/tyre-storage/set-1')).toEqual({
       entity: 'tyre_set',
@@ -10,6 +21,13 @@ describe('parseGlobalSearchRecordRef', () => {
     })
     expect(parseGlobalSearchRecordRef('/workshop/tyre-storage')).toBeNull()
     expect(parseGlobalSearchRecordRef('/workshop/tyre-storage/set-1/events')).toBeNull()
+  })
+
+  it.each([
+    ['/customers', 'customer'],
+    ['/vehicles', 'vehicle'],
+  ])('uses the focused row on %s', (pathname, entity) => {
+    expect(parseGlobalSearchRecordRef(pathname, 'record-1')).toEqual({ entity, id: 'record-1' })
   })
 
   it('reads workshop order, customer and vehicle detail routes', () => {
@@ -39,6 +57,13 @@ describe('parseGlobalSearchRecordRef', () => {
       id: 'cn-1',
     })
     expect(parseGlobalSearchRecordRef('/finance/credit-notes')).toBeNull()
+  })
+
+  it('reads the loaner booking protocol print route', () => {
+    expect(parseGlobalSearchRecordRef('/workshop/loaner-bookings/booking-1/print')).toEqual({
+      entity: 'loaner_booking',
+      id: 'booking-1',
+    })
   })
 
   it('reads sales order detail and focused list rows but not create or list-only paths', () => {

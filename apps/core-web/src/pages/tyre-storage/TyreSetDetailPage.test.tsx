@@ -42,7 +42,7 @@ function UrlState() {
   return <output aria-label="Current URL">{location.search}</output>
 }
 function renderPage(search = '') {
-  render(<MemoryRouter initialEntries={[`/workshop/tyre-storage/set-1${search}`]}>
+  return render(<MemoryRouter initialEntries={[`/workshop/tyre-storage/set-1${search}`]}>
     <Routes><Route path="/workshop/tyre-storage/:id" element={<><TyreSetDetailPage /><UrlState /></>} /></Routes>
   </MemoryRouter>)
 }
@@ -57,10 +57,13 @@ describe('TyreSetDetailPage', () => {
     expect(refetch).toHaveBeenCalledOnce()
   })
 
-  it('keeps the loading state while the request is pending', async () => {
+  it('renders DetailSkeleton immediately while the request is pending (AUT-1114)', async () => {
     state.isLoading = true
-    renderPage()
-    expect(await screen.findByText(deInventory.tyreStorage.detail.loading)).toBeVisible()
+    const { container } = renderPage()
+    const loadingText = await screen.findByText(deInventory.tyreStorage.detail.loading)
+    expect(loadingText).toHaveClass('sr-only')
+    expect(loadingText.closest('[role="status"]')).toHaveAttribute('aria-busy', 'true')
+    expect(container.querySelectorAll('.animate-pulse').length).toBeGreaterThan(0)
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
   })

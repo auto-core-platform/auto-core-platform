@@ -5,6 +5,8 @@ import { i18n } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
 import enCustomers from '../../../../../locales/en/customers.json'
+import { MemoryRouter } from 'react-router-dom'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { CustomerNotesCard } from './CustomerNotesCard'
 
 const mocks = vi.hoisted(() => ({
@@ -61,7 +63,10 @@ function renderCard() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <CustomerNotesCard customerId='cust-1' />
+      <MemoryRouter initialEntries={['/customers/cust-1']}>
+        <CustomerNotesCard customerId='cust-1' />
+        <EntityActionConfirmHost />
+      </MemoryRouter>
     </QueryClientProvider>,
   )
 }

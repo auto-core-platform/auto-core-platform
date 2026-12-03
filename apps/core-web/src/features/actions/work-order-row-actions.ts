@@ -91,6 +91,8 @@ export type WorkshopOrderRowActionContext = {
   reschedule?: (request: WorkshopOrderRescheduleRequest) => void | Promise<void>
   undoNotes?: (orderId: string) => void | Promise<void>
   onPdfPendingChange?: (pending: boolean) => void
+  /** The order's loaner booking can be cancelled from Cmd+K (same mutation as the loaner page). */
+  cancelLoanerBooking?: (bookingId: string) => void | Promise<void>
 }
 
 function workshopOrderDetailPath(orderId: string) {
@@ -101,7 +103,7 @@ function workshopOrderCheckInPath(orderId: string) {
   return APP_ROUTE_PATHS.workshopOrderCheckIn.replace(':id', orderId)
 }
 
-function sanitizeActionIdSegment(raw: string): string {
+export function sanitizeActionIdSegment(raw: string): string {
   const cleaned = raw.replace(/[^a-zA-Z0-9]/g, '')
   return cleaned.length > 0 ? cleaned : 'item'
 }

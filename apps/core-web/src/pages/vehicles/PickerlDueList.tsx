@@ -1,10 +1,11 @@
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createPickerlExportAction } from '@/features/actions/customer-vehicle-page-actions'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/data-table/DataTable'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { usePickerlDueList } from '@/api/vehicles'
@@ -32,6 +33,51 @@ function matchesClientSearch(row: PickerlDueRow, term: string): boolean {
     .join(' ')
     .toLowerCase()
   return haystack.includes(term)
+}
+
+function PickerlExportButton({
+  queryParams,
+  role,
+}: {
+  queryParams: ReturnType<typeof buildPickerlDueQueryParams>
+  role: string | undefined
+}) {
+  const { t } = useTranslation('vehicles')
+  const exportDueCsv = async () => {
+    const searchParams = new URLSearchParams()
+    if (queryParams.window) searchParams.set('window', queryParams.window.toString())
+    if (queryParams.status) searchParams.set('status', queryParams.status)
+    if (queryParams.contacted) searchParams.set('contacted', queryParams.contacted)
+    if (queryParams.contactedDays) {
+      searchParams.set('contactedDays', queryParams.contactedDays.toString())
+    }
+
+    const response = await fetchWithAuth(
+      `/api/vehicles/pickerl-due/export?${searchParams.toString()}`,
+    )
+    if (!response.ok) {
+      toast.error(t('pickerlDue.exportFailed'))
+      return
+    }
+    const text = await response.text()
+    triggerBlobDownload(new Blob([text], { type: 'text/csv' }), 'pickerl-due.csv')
+  }
+
+  const exportAction = createPickerlExportAction(t)
+  useActionParamOpen(ENTITY_ACTION_IDS.vehiclePickerlExport, () => {
+    if (exportAction.isAllowedForRole(role)) void exportDueCsv()
+  })
+
+  return (
+    <RegistryActionButton
+      size="lg"
+      className="min-h-11"
+      action={exportAction}
+      record={{}}
+      runContext={{ exportCsv: exportDueCsv }}
+      role={role}
+    />
+  )
 }
 
 export default function PickerlDueList() {
@@ -75,25 +121,6 @@ export default function PickerlDueList() {
     return term ? rows.filter((row) => matchesClientSearch(row, term)) : rows
   }, [rows, globalFilter])
 
-  const exportDueCsv = async () => {
-    const searchParams = new URLSearchParams()
-    if (queryParams.window) searchParams.set('window', queryParams.window.toString())
-    if (queryParams.status) searchParams.set('status', queryParams.status)
-    if (queryParams.contacted) searchParams.set('contacted', queryParams.contacted)
-    if (queryParams.contactedDays) {
-      searchParams.set('contactedDays', queryParams.contactedDays.toString())
-    }
-
-    const response = await fetchWithAuth(
-      `/api/vehicles/pickerl-due/export?${searchParams.toString()}`,
-    )
-    if (!response.ok) {
-      toast.error(t('pickerlDue.exportFailed'))
-      return
-    }
-    const text = await response.text()
-    triggerBlobDownload(new Blob([text], { type: 'text/csv' }), 'pickerl-due.csv')
-  }
 
   const columns = useMemo(
     () =>
@@ -115,17 +142,7 @@ export default function PickerlDueList() {
         className="mb-0"
         title={t('pickerlDue.title')}
         description={t('pickerlDue.description')}
-        actions={
-          <Button
-            variant="outline"
-            size="lg"
-            className="min-h-11"
-            onClick={() => void exportDueCsv()}
-          >
-            <Download className="mr-2 h-4 w-4" />
-            {t('pickerlDue.exportCsv')}
-          </Button>
-        }
+        actions={<PickerlExportButton queryParams={queryParams} role={sessionQuery.data?.activeRole} />}
       />
 
       <PickerlDueFilters

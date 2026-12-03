@@ -1,18 +1,17 @@
 import { useTranslation } from 'react-i18next'
-import { Download, Loader2, Plus } from 'lucide-react'
 import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { InvoiceSettlementActions } from '@/components/finance/InvoiceSettlementActions'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { Button } from '@/components/ui/button'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { invoiceDetailActions, isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { PHONE_TOUCH_CONTROLS } from '@/lib/touch-targets'
 import { cn } from '@/lib/utils'
 import { isInvoicePartiallyPaid } from './invoice-balance-display'
 
 type CoverageStatus = InvoiceCreditContextResponseDto['coverageStatus']
-
-const CREDIT_ELIGIBLE_STATUSES = new Set(['FINALIZED', 'ISSUED', 'PAID'])
 
 const COVERAGE_LABEL_KEYS: Partial<
   Record<CoverageStatus, 'invoices.detail.creditFully' | 'invoices.detail.creditPartially'>
@@ -24,6 +23,7 @@ const COVERAGE_LABEL_KEYS: Partial<
 interface InvoiceDetailHeaderProps {
   invoice: Invoice
   creditContext?: InvoiceCreditContextResponseDto
+  role: string | undefined
   canManageCreditNote: boolean
   showSettlement: boolean
   onCreateCreditNote: () => void
@@ -57,24 +57,10 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
   )
 }
 
-function InvoicePdfButton({ onDownload, isDownloading }: { onDownload: () => Promise<unknown>; isDownloading: boolean }) {
-  const { t } = useTranslation('sales')
-
-  return (
-    <Button onClick={() => void onDownload()} disabled={isDownloading}>
-      {isDownloading ? (
-        <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-      ) : (
-        <Download className="w-4 h-4 mr-2" />
-      )}
-      {isDownloading ? t('invoices.detail.generatingPdf') : t('invoices.detail.downloadPdf')}
-    </Button>
-  )
-}
-
 function InvoiceDetailActions({
   invoice,
   coverageStatus,
+  role,
   canManageCreditNote,
   showSettlement,
   onCreateCreditNote,
@@ -82,10 +68,14 @@ function InvoiceDetailActions({
   isDownloadingPdf,
 }: InvoiceDetailActionsProps) {
   const { t } = useTranslation('sales')
-  const isCreditEligible = CREDIT_ELIGIBLE_STATUSES.has(invoice.status)
-  const canCreateCreditNote =
-    canManageCreditNote && isCreditEligible && coverageStatus !== 'FULLY_CREDITED'
-  const showCreditNoteGuidance = isCreditEligible && !canManageCreditNote
+  const record = { ...invoice, coverageStatus }
+  const context = { onCreateCreditNote, onDownloadPdf }
+  const { createCreditNote, downloadPdf } = invoiceDetailActions(t)
+  usePublishCurrentRecordActions(
+    'invoice', record, isDownloadingPdf ? [createCreditNote] : [createCreditNote, downloadPdf],
+    context, role, invoice.invoice_number ?? invoice.id,
+  )
+  const showCreditNoteGuidance = isInvoiceCreditEligible(invoice) && !canManageCreditNote
 
   return (
     <div className="flex flex-col items-end gap-2 max-sm:items-stretch">
@@ -99,16 +89,19 @@ function InvoiceDetailActions({
           <InvoiceSettlementActions
             invoiceId={invoice.id}
             invoiceStatus={invoice.status}
-            canManage={canManageCreditNote}
+            activeRole={role}
           />
         ) : null}
-        {canCreateCreditNote ? (
-          <Button variant="outline" onClick={onCreateCreditNote}>
-            <Plus className="w-4 h-4 mr-2" />
-            {t('invoices.detail.creditNote')}
-          </Button>
-        ) : null}
-        <InvoicePdfButton onDownload={onDownloadPdf} isDownloading={isDownloadingPdf} />
+        <RegistryActionButton action={createCreditNote} record={record} runContext={context} role={role} />
+        <RegistryActionButton
+          action={downloadPdf}
+          record={record}
+          runContext={context}
+          role={role}
+          variant="default"
+          loading={isDownloadingPdf}
+          label={isDownloadingPdf ? t('invoices.detail.generatingPdf') : undefined}
+        />
       </div>
     </div>
   )

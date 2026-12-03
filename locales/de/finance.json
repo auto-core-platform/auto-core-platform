@@ -213,6 +213,7 @@
     "externalReceiptNo": "Externe Belegnr.",
     "receiptDate": "Belegdatum",
     "cancelFiscalReceipt": "Fiskalbeleg stornieren",
+    "cancelFiscalReceiptDescription": "Der Fiskalbeleg wird storniert.",
     "errors": {
       "generic": "Die Abrechnung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
       "recordFailed": "Die Abrechnung konnte nicht erfasst werden.",

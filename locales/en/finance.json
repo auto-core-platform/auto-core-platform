@@ -213,6 +213,7 @@
     "externalReceiptNo": "External receipt no.",
     "receiptDate": "Receipt date",
     "cancelFiscalReceipt": "Cancel fiscal receipt",
+    "cancelFiscalReceiptDescription": "This will cancel the fiscal receipt.",
     "errors": {
       "generic": "Settlement failed. Please try again.",
       "recordFailed": "Could not record the settlement.",

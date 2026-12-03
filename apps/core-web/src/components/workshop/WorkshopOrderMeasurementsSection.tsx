@@ -1,5 +1,9 @@
-import { useState } from 'react'
+import type { Dispatch, SetStateAction } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
+import type { components } from '@/api/generated/openapi'
+import { useAuthSession } from '@/api/auth-session'
 import {
   useApplyWorkshopMeasurement,
   useInspectionDeviceSources,
@@ -27,9 +31,145 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
+import {
+  createWorkOrderMeasurementActions,
+  type WorkOrderMeasurementActionContext,
+  type WorkOrderMeasurementRecord,
+} from '@/features/actions/work-order-measurement-actions'
 
 type WorkshopOrderMeasurementsSectionProps = {
   orderId: string
+}
+
+function useMeasurementSectionAction(
+  orderId: string,
+  t: ReturnType<typeof useTranslation<'workshop'>>['t'],
+  onOpenImport: () => void,
+) {
+  const role = useAuthSession()?.data?.activeRole
+  const navigate = useNavigate()
+  const measurementActions = useMemo(() => createWorkOrderMeasurementActions(t), [t])
+  const measurementRecord = useMemo<WorkOrderMeasurementRecord>(
+    () => ({ id: orderId }),
+    [orderId],
+  )
+  const measurementRunContext = useMemo<WorkOrderMeasurementActionContext>(
+    () => ({ navigate, page: { openImport: onOpenImport } }),
+    [navigate, onOpenImport],
+  )
+  useRegistryActionParam(measurementActions, measurementRecord, measurementRunContext, role)
+  return { role, measurementActions, measurementRecord, measurementRunContext }
+}
+
+type MeasurementImport = components['schemas']['MeasurementImportListItemDto']
+
+function MeasurementRow({ row }: { row: MeasurementImport }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <li
+      className='space-y-1 rounded-md border p-2'
+    >
+      <div className='flex flex-wrap items-center gap-2'>
+        <StatusBadge
+          status={row.state}
+          label={
+            MEASUREMENT_IMPORT_STATE_LABELS[row.state] ?? row.state
+          }
+        />
+        <span className='min-w-0 break-all text-muted-foreground'>
+          {row.native_measurement_reference}
+        </span>
+        {row.quarantine_reason ? (
+          <span className='text-warning'>
+            {MEASUREMENT_QUARANTINE_LABELS[row.quarantine_reason] ??
+              row.quarantine_reason}
+          </span>
+        ) : null}
+      </div>
+      {row.applied_measurement ? (
+        <div className='text-muted-foreground'>
+          {row.applied_measurement.device_serial ? (
+            <p>
+              {t('measurementsSection.device', {
+                serial: row.applied_measurement.device_serial,
+              })}
+            </p>
+          ) : null}
+          <ul className='grid grid-cols-2 gap-1'>
+            {row.applied_measurement.wheels.map((wheel) => (
+              <li key={`${row.id}-${wheel.axle}-${wheel.side}`}>
+                {t('measurementsSection.axleWheel', {
+                  axle: wheel.axle,
+                  side:
+                    MEASUREMENT_WHEEL_SIDE_LABELS[wheel.side] ?? wheel.side,
+                  force: wheel.force,
+                  unit: wheel.unit,
+                })}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+    </li>
+  )
+}
+
+function MeasurementList({ rows }: { rows: MeasurementImport[] }) {
+  const { t } = useTranslation('workshop')
+  if (rows.length === 0) {
+    return (
+      <Empty className='gap-2 p-2 md:p-2'>
+        <EmptyDescription>{t('measurementsSection.empty')}</EmptyDescription>
+      </Empty>
+    )
+  }
+  return (
+    <ul className='space-y-2 text-sm'>
+      {rows.map((row) => <MeasurementRow key={row.id} row={row} />)}
+    </ul>
+  )
+}
+
+function MeasurementPagination({
+  page,
+  totalPages,
+  setPage,
+}: {
+  page: number
+  totalPages: number
+  setPage: Dispatch<SetStateAction<number>>
+}) {
+  const { t } = useTranslation('workshop')
+  if (totalPages <= 1) return null
+  return (
+    <div className='flex items-center justify-end gap-2 pt-1'>
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        disabled={page <= 1}
+        onClick={() => setPage((current) => Math.max(1, current - 1))}
+      >
+        {t('measurementsSection.back')}
+      </Button>
+      <span className='text-xs text-muted-foreground'>
+        {t('measurementsSection.page', { page, total: totalPages })}
+      </span>
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        disabled={page >= totalPages}
+        onClick={() =>
+          setPage((current) => Math.min(totalPages, current + 1))
+        }
+      >
+        {t('measurementsSection.forward')}
+      </Button>
+    </div>
+  )
 }
 
 export function WorkshopOrderMeasurementsSection({
@@ -54,11 +194,19 @@ export function WorkshopOrderMeasurementsSection({
   const meta = measurementsQuery.data?.meta
   const totalPages = meta?.pageCount ?? 1
 
-  const resetDialog = () => {
+  const resetDialog = useCallback(() => {
     setPreview(null)
     previewMutation.reset()
     applyMutation.reset()
-  }
+  }, [applyMutation, previewMutation])
+
+  const openImport = useCallback(() => {
+    resetDialog()
+    setDialogOpen(true)
+  }, [resetDialog])
+
+  const { role, measurementActions, measurementRecord, measurementRunContext } =
+    useMeasurementSectionAction(orderId, t, openImport)
 
   return (
     <Card className='min-w-0 overflow-hidden'>
@@ -66,101 +214,19 @@ export function WorkshopOrderMeasurementsSection({
         <div className='min-w-0'>
           <CardTitle>{t('measurementsSection.title')}</CardTitle>
         </div>
-        <Button
+        <RegistryActionButton
+          action={measurementActions[0]}
+          record={measurementRecord}
+          runContext={measurementRunContext}
+          role={role}
           variant='outline'
+          showIcon={false}
           className='shrink-0 self-start sm:self-center'
-          onClick={() => {
-            resetDialog()
-            setDialogOpen(true)
-          }}
-        >
-          {t('measurementsSection.import')}
-        </Button>
+        />
       </CardHeader>
       <CardContent className='space-y-2'>
-        {(measurementsQuery.data?.data ?? []).length === 0 ? (
-          <Empty className='gap-2 p-2 md:p-2'>
-            <EmptyDescription>{t('measurementsSection.empty')}</EmptyDescription>
-          </Empty>
-        ) : (
-          <ul className='space-y-2 text-sm'>
-            {(measurementsQuery.data?.data ?? []).map((row) => (
-              <li
-                key={row.id}
-                className='space-y-1 rounded-md border p-2'
-              >
-                <div className='flex flex-wrap items-center gap-2'>
-                  <StatusBadge
-                    status={row.state}
-                    label={
-                      MEASUREMENT_IMPORT_STATE_LABELS[row.state] ?? row.state
-                    }
-                  />
-                  <span className='min-w-0 break-all text-muted-foreground'>
-                    {row.native_measurement_reference}
-                  </span>
-                  {row.quarantine_reason ? (
-                    <span className='text-warning'>
-                      {MEASUREMENT_QUARANTINE_LABELS[row.quarantine_reason] ??
-                        row.quarantine_reason}
-                    </span>
-                  ) : null}
-                </div>
-                {row.applied_measurement ? (
-                  <div className='text-muted-foreground'>
-                    {row.applied_measurement.device_serial ? (
-                      <p>
-                        {t('measurementsSection.device', {
-                          serial: row.applied_measurement.device_serial,
-                        })}
-                      </p>
-                    ) : null}
-                    <ul className='grid grid-cols-2 gap-1'>
-                      {row.applied_measurement.wheels.map((wheel) => (
-                        <li key={`${row.id}-${wheel.axle}-${wheel.side}`}>
-                          {t('measurementsSection.axleWheel', {
-                            axle: wheel.axle,
-                            side:
-                              MEASUREMENT_WHEEL_SIDE_LABELS[wheel.side] ?? wheel.side,
-                            force: wheel.force,
-                            unit: wheel.unit,
-                          })}
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-        )}
-        {totalPages > 1 ? (
-          <div className='flex items-center justify-end gap-2 pt-1'>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              disabled={page <= 1}
-              onClick={() => setPage((current) => Math.max(1, current - 1))}
-            >
-              {t('measurementsSection.back')}
-            </Button>
-            <span className='text-xs text-muted-foreground'>
-              {t('measurementsSection.page', { page, total: totalPages })}
-            </span>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              disabled={page >= totalPages}
-              onClick={() =>
-                setPage((current) => Math.min(totalPages, current + 1))
-              }
-            >
-              {t('measurementsSection.forward')}
-            </Button>
-          </div>
-        ) : null}
+        <MeasurementList rows={measurementsQuery.data?.data ?? []} />
+        <MeasurementPagination page={page} totalPages={totalPages} setPage={setPage} />
       </CardContent>
 
       <Dialog

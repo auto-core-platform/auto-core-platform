@@ -3,6 +3,7 @@ import type { PlannerBooking } from '../src/api/workshop'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { createMockBay } from './utils/mock-factories'
+import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
 import { TouchGestureClient } from './utils/touch-gestures'
 
 const P = DE_WORKSHOP.planner
@@ -753,3 +754,86 @@ test.describe('AUT-1035: Workshop planner touch drag-and-drop', () => {
     })
   })
 })
+
+test.describe('AUT-1160: planner Tag/Woche toggle touch targets', () => {
+  test('WHEN the planner Tag/Woche toggle is measured at 375 and 390 THEN each option is at least 44 px high without overflow and keeps desktop density at 1280', async ({
+    page,
+  }, testInfo) => {
+    const bay = createMockBay({ id: 'bay-aut1160', name: 'Bay 1', isActive: true, sortOrder: 1 })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          timezone: 'Europe/Vienna',
+          slotMinutes: 60,
+          holidayCountryIso: 'AT',
+          holidaySubdivisionCode: null,
+          openingHours: [{ weekday: 5, isClosed: false, openTime: '07:30', closeTime: '17:00' }],
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/planner'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          timezone: 'Europe/Vienna',
+          slotMinutes: 60,
+          range: { from: '2026-08-21T05:30:00.000Z', to: '2026-08-22T05:30:00.000Z' },
+          bays: [bay],
+          openings: [{ weekday: 5, isClosed: false, openTime: '07:30', closeTime: '17:00' }],
+          holidays: [],
+          employeesAway: [],
+          bookings: [],
+        }),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ mechanics: [], bays: [bay] }),
+      }),
+    )
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await new AutoCorePage(page, P.page.title).navigate('/workshop/planner?date=2026-08-21')
+
+    const dayOption = page.getByRole('radio', { name: P.viewMode.day, exact: true })
+    const weekOption = page.getByRole('radio', { name: P.viewMode.week, exact: true })
+    await expect(dayOption).toBeVisible()
+    await expect(weekOption).toBeVisible()
+
+    for (const option of [dayOption, weekOption]) {
+      const box = await option.boundingBox()
+      expect(box, 'planner toggle option box at 1280px').toBeTruthy()
+      expect(box!.height, 'planner toggle keeps desktop density at 1280px').toBeLessThan(44)
+    }
+    await testInfo.attach('aut-1160-planner-view-toggle-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    for (const width of PHONE_WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+      await expectNoPageScroll(page)
+      for (const option of [dayOption, weekOption]) {
+        await option.scrollIntoViewIfNeeded()
+        const box = await option.boundingBox()
+        expect(box, `planner toggle option box at ${width}px`).toBeTruthy()
+        expect(box!.width, `planner toggle option width at ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(box!.height, `planner toggle option height at ${width}px`).toBeGreaterThanOrEqual(44)
+      }
+      if (width === 375) {
+        await weekOption.click()
+        await expect(weekOption).toHaveAttribute('aria-checked', 'true')
+        await testInfo.attach('aut-1160-planner-view-toggle-de-375', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      }
+    }
+  })
+})
+

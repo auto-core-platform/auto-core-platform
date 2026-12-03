@@ -131,6 +131,7 @@
       "customer": "Customers",
       "vehicle": "Vehicles",
       "stockVehicle": "Vehicle stock",
+      "tyreSet": "Tyre sets",
       "workshopOrder": "Workshop orders",
       "appointment": "Appointments",
       "estimate": "Estimates",

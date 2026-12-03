@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { Customer } from '@/api/types'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 
 type ChangeCustomerDialogProps = {
   open: boolean
@@ -29,7 +29,7 @@ export function ChangeCustomerDialog({
         </DialogHeader>
         <div className='space-y-4'>
           <CustomerSearch value={selected} onChange={(customerValue) => onSelect(customerValue)} />
-          <div className='flex justify-end gap-2'>
+          <DialogFooter className='flex-row justify-end gap-2'>
             <Button variant='outline' onClick={() => onSelect(null)} disabled={!selected}>
               {t('detail.changeCustomerDialog.unassign')}
             </Button>
@@ -37,7 +37,7 @@ export function ChangeCustomerDialog({
               {t('detail.changeCustomerDialog.cancel')}
             </Button>
             <Button onClick={() => void onSave()}>{t('detail.changeCustomerDialog.save')}</Button>
-          </div>
+          </DialogFooter>
         </div>
       </DialogContent>
     </Dialog>

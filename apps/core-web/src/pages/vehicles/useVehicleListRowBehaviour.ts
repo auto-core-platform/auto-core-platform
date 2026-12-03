@@ -5,6 +5,7 @@ import type { NavigateFunction } from 'react-router-dom'
 
 import { vehicleDetailQueryOptions } from '@/api/vehicles'
 import { canOpenVehicle } from '@/features/actions/action-role-predicates'
+import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useAuthRole } from '@/features/actions/use-auth-role'
 import {
   createVehicleRowActions,
@@ -22,7 +23,10 @@ export function useVehicleListRowBehaviour(
 ) {
   const role = useAuthRole()
   const queryClient = useQueryClient()
-  const vehicleActionDefinitions = useMemo(() => createVehicleRowActions(t), [t])
+  const vehicleActionDefinitions = useMemo(() => {
+    const { edit, startService, changeCustomer, addParty } = createVehiclePageActions(t)
+    return [...createVehicleRowActions(t), edit, startService, changeCustomer, addParty]
+  }, [t])
 
   const prefetchVehicleDetail = useCallback(
     (row: VehicleListRow) => {

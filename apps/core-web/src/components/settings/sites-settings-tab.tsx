@@ -157,7 +157,7 @@ export function SitesSettingsTab() {
               {t('sites.memberships.loading')}
             </div>
           ) : (
-            <Table>
+            <Table scrollCue>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t('sites.memberships.columns.user')}</TableHead>

@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { formatDateTime } from '@/lib/format'
-import { Plus, Printer } from 'lucide-react'
+import { Plus } from 'lucide-react'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { LOANER_VEHICLE_SEARCH_PARAM, loanerBookingActionId } from '@/features/actions/loaner-actions'
+import { LoanerBookingActionButtons, useLoanerPageActions } from './use-loaner-page-actions'
 import { toast } from 'sonner'
 import { getErrorMessage } from '@/lib/error-utils'
 import {
@@ -46,7 +50,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 
@@ -84,7 +87,6 @@ function vehicleSearchLabel(vehicle: Vehicle) {
 
 export default function LoanerVehiclesPage() {
   const { t } = useTranslation('workshop')
-  const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const { ...tableState } = useDataTableQuery({
     defaultPageSize: 25,
@@ -151,7 +153,7 @@ export default function LoanerVehiclesPage() {
   }, [vehicleSearch])
 
   useEffect(() => {
-    const vehicleFromQuery = searchParams.get('vehicle')
+    const vehicleFromQuery = searchParams.get(LOANER_VEHICLE_SEARCH_PARAM)
     if (vehicleFromQuery) {
       setSelectedVehicleId(vehicleFromQuery)
     }
@@ -327,6 +329,19 @@ export default function LoanerVehiclesPage() {
 
   const selectedVehicle = fleetData?.data?.find((v) => v.id === selectedVehicleId)
 
+  const { fleetButtonProps, bookingButtonProps } = useLoanerPageActions({
+    bookingsData,
+    overdueData,
+    selectedVehicleId,
+    vehicleBookings,
+    selectedVehicle,
+    cancelBooking: cancelBooking.mutateAsync,
+    openAddVehicle: () => setAddVehicleOpen(true),
+    openBooking: () => setBookingDialogOpen(true),
+    openHandOver: openHandOverDialog,
+    openReturn: openReturnDialog,
+  })
+
   return (
     <div className='space-y-6'>
       <div className={PAGE_HEADER_ROW}>
@@ -340,10 +355,13 @@ export default function LoanerVehiclesPage() {
             ) : null}
           </div>
         </div>
-        <Button onClick={() => setAddVehicleOpen(true)}>
-          <Plus className='mr-2 h-4 w-4' />
-          {t('loaner.addVehicle')}
-        </Button>
+        <RegistryActionByIdButton
+          {...fleetButtonProps}
+          actionId={ENTITY_ACTION_IDS.loanerVehicleAdd}
+          variant='default'
+          icon={Plus}
+          label={t('loaner.addVehicle')}
+        />
       </div>
 
       <DataTable
@@ -368,10 +386,13 @@ export default function LoanerVehiclesPage() {
               <CardTitle>{t('loaner.bookingsTitle', { name: selectedVehicle.displayName })}</CardTitle>
               <p className='text-sm text-muted-foreground'>{fleetVehicleLabel(selectedVehicle)}</p>
             </div>
-            <Button variant='outline' onClick={() => setBookingDialogOpen(true)}>
-              <Plus className='mr-2 h-4 w-4' />
-              {t('loaner.booking')}
-            </Button>
+            <RegistryActionByIdButton
+              {...fleetButtonProps}
+              actionId={ENTITY_ACTION_IDS.loanerVehicleBook}
+              variant='outline'
+              icon={Plus}
+              label={t('loaner.booking')}
+            />
           </CardHeader>
           <CardContent>
             {vehicleBookings.length === 0 ? (
@@ -399,52 +420,7 @@ export default function LoanerVehiclesPage() {
                           </p>
                         ) : null}
                       </div>
-                      <div className='flex flex-wrap gap-2'>
-                        {booking.status === 'RESERVED' ? (
-                          <Button size='sm' onClick={() => openHandOverDialog(booking)}>
-                            {t('loaner.handOver')}
-                          </Button>
-                        ) : null}
-                        {booking.status === 'HANDED_OVER' ? (
-                          <Button size='sm' onClick={() => openReturnDialog(booking)}>
-                            {t('loaner.return')}
-                          </Button>
-                        ) : null}
-                        {(booking.status === 'HANDED_OVER' || booking.status === 'RETURNED') && (
-                          <Button
-                            size='sm'
-                            variant='outline'
-                            onClick={() =>
-                              navigate(
-                                APP_ROUTE_PATHS.workshopLoanerBookingPrint.replace(
-                                  ':id',
-                                  booking.id,
-                                ),
-                              )
-                            }
-                          >
-                            <Printer className='mr-2 h-4 w-4' />
-                            {t('loaner.protocol')}
-                          </Button>
-                        )}
-                        {booking.status === 'RESERVED' ? (
-                          <Button
-                            size='sm'
-                            variant='ghost'
-                            onClick={() =>
-                              cancelBooking.mutate(booking.id, {
-                                onSuccess: () => toast.success(t('loaner.toast.bookingCancelled')),
-                                onError: (error) =>
-                                  toast.error(
-                                    getErrorMessage(error, t('loaner.toast.cancelFailed')),
-                                  ),
-                              })
-                            }
-                          >
-                            {t('loaner.cancelBooking')}
-                          </Button>
-                        ) : null}
-                      </div>
+                      <LoanerBookingActionButtons booking={booking} buttonProps={bookingButtonProps(booking)} />
                     </div>
                   </li>
                 ))}
@@ -471,9 +447,12 @@ export default function LoanerVehiclesPage() {
                     date: formatDateTime(booking.plannedTo),
                   })}
                 </span>
-                <Button size='sm' variant='outline' onClick={() => openReturnDialog(booking)}>
-                  {t('loaner.return')}
-                </Button>
+                <RegistryActionByIdButton
+                  {...bookingButtonProps(booking)}
+                  actionId={loanerBookingActionId(ENTITY_ACTION_IDS.loanerBookingReturn, booking.id)}
+                  variant='outline'
+                  label={t('loaner.return')}
+                />
               </div>
             ))}
           </CardContent>

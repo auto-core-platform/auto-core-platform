@@ -37,7 +37,7 @@ function renderCard() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <VehicleInfoCard vehicle={vehicle} onChangeCustomer={() => undefined} />
+        <VehicleInfoCard vehicle={vehicle} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
