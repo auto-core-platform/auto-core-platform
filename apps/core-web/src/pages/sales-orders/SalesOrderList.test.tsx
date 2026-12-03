@@ -209,8 +209,8 @@ describe('SalesOrderList infinite mode', () => {
     expect(screen.queryByText(deSales.orders.list.description)).not.toBeInTheDocument()
   })
 
-  // Regression guard (AUT-1112): filtered sales-order list must not repeat status badge per row; unfiltered keeps mixed badges.
-  it('omits the repeated Bestätigt badge when filtered to CONFIRMED, while unfiltered shows mixed statuses', async () => {
+  // Regression guard (AUT-1112): filtered sales-order list shows status once in toolbar and omits repeated row badge; multi-status & unfiltered keep row badges.
+  it('shows the active status in the toolbar and omits the repeated row badge when filtered to CONFIRMED, while multi-status and unfiltered keep row badges', async () => {
     orders = [
       createOrder({ id: 'so-1', order_number: 'SO-2026-0001', status: 'CONFIRMED' }),
       createOrder({ id: 'so-2', order_number: 'SO-2026-0002', status: 'CONFIRMED' }),
@@ -218,13 +218,23 @@ describe('SalesOrderList infinite mode', () => {
     renderList('/sales-orders?filter_status=CONFIRMED')
 
     await screen.findByText('SO-2026-0001')
-    expect(screen.queryByText('Bestätigt')).not.toBeInTheDocument()
+    expect(screen.getByTestId('status-filter-chip-CONFIRMED')).toHaveTextContent('Bestätigt')
+    expect(screen.getAllByText('Bestätigt')).toHaveLength(1)
+    expect(screen.queryByRole('columnheader', { name: deSales.orders.list.columns.status })).not.toBeInTheDocument()
 
     cleanup()
     orders = [
       createOrder({ id: 'so-1', order_number: 'SO-2026-0001', status: 'CONFIRMED' }),
       createOrder({ id: 'so-2', order_number: 'SO-2026-0002', status: 'DRAFT' }),
     ]
+    renderList('/sales-orders?filter_status=CONFIRMED,DRAFT')
+
+    await screen.findByText('SO-2026-0001')
+    expect(screen.getByRole('columnheader', { name: deSales.orders.list.columns.status })).toBeInTheDocument()
+    expect(screen.getAllByText('Bestätigt')).toHaveLength(2)
+    expect(screen.getAllByText('Entwurf')).toHaveLength(2)
+
+    cleanup()
     renderList('/sales-orders')
 
     await screen.findByText('SO-2026-0001')

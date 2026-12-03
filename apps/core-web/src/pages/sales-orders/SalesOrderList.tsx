@@ -9,6 +9,11 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import {
+  DataTableStatusFilterChips,
+  getSingleStatusFilter,
+  removeStatusFromColumnFilters,
+} from '@/components/data-table/data-table-status-filter-chips'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { SalesOrder } from '@/api/types'
 import { DASHBOARD_WIDGET_SOURCE_SALES_ORDERS } from '@/features/dashboard-widgets/sources'
@@ -49,6 +54,7 @@ function SalesOrderListContent() {
   const rowBehaviour = useSalesOrderListRowBehaviour(data)
 
   const statusFilter = queryParams.filters.find((filter) => filter.field === 'status')?.value
+  const singleStatusFilter = getSingleStatusFilter(queryParams.filters)
   const allColumns: ColumnDef<SalesOrder>[] = [
     {
       accessorKey: 'order_number',
@@ -106,7 +112,7 @@ function SalesOrderListContent() {
       ),
     },
   ]
-  const columns = statusFilter
+  const columns = singleStatusFilter
     ? allColumns.filter((column) => (column as { accessorKey?: string }).accessorKey !== 'status')
     : allColumns
 
@@ -131,6 +137,14 @@ function SalesOrderListContent() {
         {...list.tableProps}
         searchColumn="order_number"
         searchPlaceholder={t('orders.list.searchPlaceholder')}
+        toolbarFilters={
+          <DataTableStatusFilterChips
+            statusFilter={statusFilter}
+            onRemoveStatus={(status) =>
+              tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
+            }
+          />
+        }
         rowBehaviour={rowBehaviour}
         {...tableState}
       />

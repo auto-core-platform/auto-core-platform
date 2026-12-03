@@ -1860,7 +1860,7 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
           emission_class: null,
           pickerl_due: null,
           open_due_dates: [],
-          customer: null,
+          customer: { id: 'cust-1', type: 'COMPANY', company_name: 'Muster GmbH', first_name: 'Max', last_name: 'Muster' },
           sales: [],
           sales_orders: [],
           workshop_orders: [],
@@ -1962,11 +1962,12 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         }
         const draftInvoice = { ...issuedInvoice, id: 'inv-2', invoice_number: 'RE-D-0002', status: 'DRAFT' }
 
-        // 3. Invoices: filtered to ISSUED omits repeated badge; unfiltered keeps mixed badges
+        // 3. Invoices: filtered to ISSUED shows status once in toolbar and omits repeated row badge; unfiltered keeps mixed badges
         await mockCursorList(page, { path: '/api/sales/invoices', rows: [issuedInvoice] })
         await page.goto('/sales/invoices?filter_status=ISSUED')
         await expect(page.getByText('RE-2026-0001')).toBeVisible()
-        await expect(page.getByText(enumsLocale.status.ISSUED, { exact: true })).toHaveCount(0)
+        await expect(page.getByTestId('status-filter-chip-ISSUED')).toHaveText(enumsLocale.status.ISSUED)
+        await expect(page.getByText(enumsLocale.status.ISSUED, { exact: true })).toHaveCount(1)
         await testInfo.attach(`aut-1112-invoices-filtered-${language}-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
@@ -1996,11 +1997,12 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         }
         const draftOrder = { ...confirmedOrder, id: 'so-2', order_number: 'SO-2026-0002', status: 'DRAFT' }
 
-        // 4. Sales orders: filtered to CONFIRMED omits repeated badge; unfiltered keeps mixed badges
+        // 4. Sales orders: filtered to CONFIRMED shows status once in toolbar and omits repeated row badge; unfiltered keeps mixed badges
         await mockCursorList(page, { path: '/api/sales-orders', rows: [confirmedOrder] })
         await page.goto('/sales-orders?filter_status=CONFIRMED')
         await expect(page.getByText('SO-2026-0001')).toBeVisible()
-        await expect(page.getByText(enumsLocale.status.CONFIRMED, { exact: true })).toHaveCount(0)
+        await expect(page.getByTestId('status-filter-chip-CONFIRMED')).toHaveText(enumsLocale.status.CONFIRMED)
+        await expect(page.getByText(enumsLocale.status.CONFIRMED, { exact: true })).toHaveCount(1)
         await testInfo.attach(`aut-1112-sales-orders-filtered-${language}-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
@@ -2028,16 +2030,26 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
           contentType: 'image/png',
         })
 
-        // 6. Vehicle detail empty sections: no empty-state sentences
+        // 6. Vehicle detail empty sections: no empty-state sentences, scroll each section into view
         await page.goto('/vehicles/veh-empty')
+        const tyreSetsHeading = page.getByRole('heading', { name: inventoryLocale.tyreStorage.summary.title })
+        const partiesHeading = page.getByRole('heading', { name: vehiclesLocale.parties.title })
         const dueDatesHeading = page.getByText(vehiclesLocale.openDueDates.title, { exact: true })
+        await expect(tyreSetsHeading).toBeVisible()
+        await expect(partiesHeading).toBeVisible()
         await expect(dueDatesHeading).toBeVisible()
         await expect(page.getByText(vehiclesLocale.openDueDates.empty)).toHaveCount(0)
         await expect(page.getByText(vehiclesLocale.parties.empty)).toHaveCount(0)
         await expect(page.getByText(inventoryLocale.tyreStorage.summary.empty)).toHaveCount(0)
         await expect(page.getByText(vehiclesLocale.pickerlSection.empty)).toHaveCount(0)
         await expect(page.getByText(vehiclesLocale.gewaehrleistungSection.noSale)).toHaveCount(0)
+        await tyreSetsHeading.scrollIntoViewIfNeeded()
         await testInfo.attach(`aut-1112-vehicle-detail-empty-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        await dueDatesHeading.scrollIntoViewIfNeeded()
+        await testInfo.attach(`aut-1112-vehicle-detail-empty-lower-${language}-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
         })

@@ -577,8 +577,8 @@ describe('InvoiceListPage', () => {
     })
   })
 
-  // Regression guard (AUT-1112): filtered invoice list must not repeat status badge per row; unfiltered keeps mixed badges.
-  it('omits the repeated Ausgestellt badge when filtered to ISSUED, while unfiltered shows mixed statuses', async () => {
+  // Regression guard (AUT-1112): filtered invoice list shows status once in toolbar and omits repeated row badge; multi-status & unfiltered keep row badges.
+  it('shows the active status in the toolbar and omits the repeated row badge when filtered to ISSUED, while multi-status and unfiltered keep row badges', async () => {
     serveInvoices(() => [
       makeInvoice({ id: 'inv-1', invoice_number: 'RE-2026-0001', status: 'ISSUED' }),
       makeInvoice({ id: 'inv-2', invoice_number: 'RE-2026-0002', status: 'ISSUED' }),
@@ -586,13 +586,23 @@ describe('InvoiceListPage', () => {
     renderPage('/sales/invoices?filter_status=ISSUED')
 
     await screen.findByText('RE-2026-0001')
-    expect(screen.queryByText(deEnums.status.ISSUED)).not.toBeInTheDocument()
+    expect(screen.getByTestId('status-filter-chip-ISSUED')).toHaveTextContent(deEnums.status.ISSUED)
+    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(1)
+    expect(screen.queryByRole('columnheader', { name: deSales.invoices.list.columns.status })).not.toBeInTheDocument()
 
     cleanup()
     serveInvoices(() => [
       makeInvoice({ id: 'inv-1', invoice_number: 'RE-2026-0001', status: 'ISSUED' }),
       makeInvoice({ id: 'inv-2', invoice_number: 'RE-2026-0002', status: 'DRAFT' }),
     ])
+    renderPage('/sales/invoices?filter_status=ISSUED,DRAFT')
+
+    await screen.findByText('RE-2026-0001')
+    expect(screen.getByRole('columnheader', { name: deSales.invoices.list.columns.status })).toBeInTheDocument()
+    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(2)
+    expect(screen.getAllByText(deEnums.status.DRAFT)).toHaveLength(2)
+
+    cleanup()
     renderPage('/sales/invoices')
 
     await screen.findByText('RE-2026-0001')
