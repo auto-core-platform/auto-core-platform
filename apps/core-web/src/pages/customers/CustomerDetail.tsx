@@ -1,3 +1,4 @@
+import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useCustomer } from '@/api/customers'
@@ -10,6 +11,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ArrowLeft, Package } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { getErrorMessage } from '@/lib/error-utils'
 import { CustomerContactCard } from './CustomerContactCard'
 import { CustomerDetailTabs } from './CustomerDetailTabs'
 import { CustomerNotesCard } from '@/components/customers/CustomerNotesCard'
@@ -20,8 +22,6 @@ import { getCustomerDisplayName, type CustomerDetailResponse } from './customer-
 
 export default function CustomerDetail() {
   const { t } = useTranslation('customers')
-  const { data: session } = useAuthSession()
-  const showNotes = canReadCustomerNotes(session?.activeRole)
   useEffect(() => {
     void ensureNamespaceLoaded('customers')
   }, [])
@@ -40,7 +40,7 @@ export default function CustomerDetail() {
   if (error) {
     return (
       <div className='p-8 text-center'>
-        {t('detail.loadFailed', { message: (error as Error).message })}
+        {t('detail.loadFailed', { message: getErrorMessage(error) })}
       </div>
     )
   }
@@ -48,6 +48,23 @@ export default function CustomerDetail() {
   if (!customer) {
     return <div className='p-8 text-center'>{t('detail.notFound')}</div>
   }
+
+  return <CustomerDetailContent customer={customer} />
+}
+
+function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse }) {
+  const { t } = useTranslation('customers')
+  const role = useAuthSession().data?.activeRole
+  const showNotes = canReadCustomerNotes(role)
+  const { salesOrder } = createCustomerPageActions(t)
+  const newSalesOrder = salesOrder.isAllowedForRole(role) && (
+    <Button asChild>
+      <Link data-action-id={salesOrder.id} to={salesOrder.href(customer)}>
+        <Package className='mr-2 h-4 w-4' />
+        {salesOrder.label}
+      </Link>
+    </Button>
+  )
 
   return (
     <div className='space-y-6'>
@@ -69,11 +86,7 @@ export default function CustomerDetail() {
         actions={
           <div className='flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:items-end'>
             <div className='flex flex-wrap justify-start gap-2 sm:justify-end'>
-              <Button asChild>
-                <Link to={`/sales-orders/new?customerId=${customer.id}`}>
-                  <Package className='mr-2 h-4 w-4' /> {t('detail.newSalesOrder')}
-                </Link>
-              </Button>
+              {newSalesOrder}
               <CustomerStartService customerId={customer.id} vehicles={customer.vehicles ?? []} />
             </div>
           </div>

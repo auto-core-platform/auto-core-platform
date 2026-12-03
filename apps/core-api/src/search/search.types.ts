@@ -2,6 +2,7 @@ export const SEARCH_RESULT_TYPES = [
   'customer',
   'vehicle',
   'stock_vehicle',
+  'tyre_set',
   'workshop_order',
   'appointment',
   'estimate',

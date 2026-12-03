@@ -2,6 +2,7 @@ import * as React from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/error-utils'
 
 import { useTenantMembers } from '@/api/tenant-members'
 import {
@@ -87,7 +88,7 @@ export function SitesSettingsTab() {
       toast.success(t('sites.toast.added'))
       setUserToAdd('')
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('sites.toast.addFailed'))
+      toast.error(getErrorMessage(error, t('sites.toast.addFailed')))
     }
   }
 
@@ -98,7 +99,7 @@ export function SitesSettingsTab() {
       await removeMembership.mutateAsync({ siteId: selectedSiteId, userId })
       toast.success(t('sites.toast.removed'))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('sites.toast.removeFailed'))
+      toast.error(getErrorMessage(error, t('sites.toast.removeFailed')))
     }
   }
 
@@ -156,7 +157,7 @@ export function SitesSettingsTab() {
               {t('sites.memberships.loading')}
             </div>
           ) : (
-            <Table>
+            <Table scrollCue>
               <TableHeader>
                 <TableRow>
                   <TableHead>{t('sites.memberships.columns.user')}</TableHead>

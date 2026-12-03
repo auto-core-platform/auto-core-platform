@@ -42,15 +42,18 @@ export function InvoiceCustomerCell({
   )
 }
 
-export function InvoiceStatusCell({ invoice }: { invoice: Invoice }) {
+export function InvoiceStatusCell({ invoice, filteredStatus }: { invoice: Invoice; filteredStatus?: string }) {
   const { t } = useTranslation('sales')
   if (isDataTablePendingRow(invoice)) return null
-  if (!isInvoicePartiallyPaid(invoice)) {
+  const showPrimaryStatus = !filteredStatus || invoice.status !== filteredStatus
+  const showPartial = isInvoicePartiallyPaid(invoice)
+  if (!showPrimaryStatus && !showPartial) return null
+  if (!showPartial) {
     return <StatusBadge status={invoice.status} />
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5 sm:flex-col sm:items-start sm:gap-1">
-      <StatusBadge status={invoice.status} />
+      {showPrimaryStatus ? <StatusBadge status={invoice.status} /> : null}
       <StatusBadge status="PARTIAL" label={t('invoices.paymentState.partiallyPaid')} />
     </div>
   )

@@ -3,7 +3,9 @@ import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import type { ReactNode } from 'react'
 import type { EffectiveCapabilities } from '@/api/auth-session'
+import deCommon from '../../../../../locales/de/common.json'
 import { VehicleInfoCard } from './VehicleInfoCard'
 import type { VehicleDetailResponse } from './vehicle-detail-model'
 
@@ -17,7 +19,23 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
 }))
 vi.mock('@/components/vehicles/VehiclePickerlSection', () => ({ VehiclePickerlSection: () => <div>Pickerl section</div> }))
 vi.mock('@/components/vehicles/NovaPreviewPanel', () => ({ NovaPreviewPanel: () => <div>NoVA preview</div> }))
-vi.mock('@/components/vehicles/VehicleRegulatorySection', () => ({ VehicleRegulatorySection: () => <div>Regulatory section</div> }))
+vi.mock('@/components/vehicles/VehicleRegulatorySection', () => ({
+  VehicleRegulatorySection: ({
+    renderInlineField,
+  }: {
+    renderInlineField?: (
+      field: string,
+      label: string,
+      value: string,
+      onSave: (next: string) => Promise<void>,
+    ) => ReactNode
+  }) => (
+    <div>
+      <div>Regulatory section</div>
+      {renderInlineField?.('co2_wltp_g_km', 'CO₂ WLTP (g/km)', '', async () => undefined)}
+    </div>
+  ),
+}))
 vi.mock('@/components/vehicles/VehicleGewaehrleistungSection', () => ({ VehicleGewaehrleistungSection: () => null }))
 vi.mock('@/features/tyre-storage/TyreSetsSummary', () => ({ TyreSetsSummary: () => null }))
 vi.mock('./useVehicleDetailMutations', () => ({
@@ -37,7 +55,7 @@ function renderCard() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter>
-        <VehicleInfoCard vehicle={vehicle} onChangeCustomer={() => undefined} />
+        <VehicleInfoCard vehicle={vehicle} />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -69,5 +87,16 @@ describe('VehicleInfoCard country-specific sections (AUT-686)', () => {
     expect(screen.queryByText('Pickerl section')).not.toBeInTheDocument()
     expect(screen.queryByText('NoVA preview')).not.toBeInTheDocument()
     expect(screen.getByText('Regulatory section')).toBeInTheDocument()
+  })
+
+  // Regression guard (AUT-1111): regulatory inline fields must not repeat "Zum Bearbeiten klicken".
+  it('renders em-dash instead of repeating click-to-edit on empty regulatory fields', () => {
+    mocks.capabilities = null
+
+    renderCard()
+
+    const labelEl = screen.getByText('CO₂ WLTP (g/km)')
+    expect(labelEl.parentElement?.querySelector('button')).toHaveTextContent(deCommon.placeholders.missing)
+    expect(screen.queryByText(deCommon.inlineEdit.emptyText)).not.toBeInTheDocument()
   })
 })

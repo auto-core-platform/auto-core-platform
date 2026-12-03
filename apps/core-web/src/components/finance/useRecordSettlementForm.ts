@@ -13,14 +13,14 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
   const [externalNumber, setExternalNumber] = useState('')
   const [externalDate, setExternalDate] = useState('')
 
-  const submit = () => {
+  const submit = (paymentMethod = method) => {
     if (needsExternalReceipt && (!externalNumber.trim() || !externalDate)) {
       toast.error(t('settlement.toast.externalFieldsRequired'))
       return
     }
     record.mutate(
       {
-        method,
+        method: paymentMethod,
         externalReceiptNumber: needsExternalReceipt ? externalNumber.trim() : undefined,
         externalReceiptDate: needsExternalReceipt ? externalDate : undefined,
       },
@@ -37,5 +37,6 @@ export function useRecordSettlementForm(invoiceId: string, needsExternalReceipt:
     setExternalDate,
     submit,
     isPending: record.isPending,
+    canSubmit: !needsExternalReceipt || Boolean(externalNumber.trim() && externalDate),
   }
 }

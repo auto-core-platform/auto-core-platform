@@ -195,7 +195,7 @@ describe("useReplaceWorkshopTaskLineItems", () => {
         items: [],
       }),
     ).rejects.toMatchObject({
-      message: "expectedLineItemsVersion must be an integer",
+      message: "Die Anfrage konnte nicht verarbeitet werden.",
       status: 400,
     });
   });
@@ -360,7 +360,7 @@ describe("useWorkshopPickList", () => {
         fuelLevel: 50,
       }),
     ).rejects.toMatchObject({
-      message: "Finance settings update failed",
+      message: "Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
       status: 500,
     });
   });

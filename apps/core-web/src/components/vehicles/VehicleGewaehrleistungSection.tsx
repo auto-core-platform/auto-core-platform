@@ -58,7 +58,7 @@ export function VehicleGewaehrleistungSection({ sales }: VehicleGewaehrleistungS
         ) : hasCompleteConsumerSnapshot ? (
           <GewaehrleistungFristen sale={sale} />
         ) : <p className="text-sm">{t('gewaehrleistungSection.dataUnknown')}</p>
-      ) : <p className="text-sm text-muted-foreground">{t('gewaehrleistungSection.noSale')}</p>}
+      ) : null}
     </section>
   )
 }

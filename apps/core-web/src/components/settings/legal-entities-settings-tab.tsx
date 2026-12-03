@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/error-utils'
 
 import {
   type AccountingMappingRule,
@@ -42,7 +43,9 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useDebouncedAutoSave, type DocumentSaveStatus } from '@/hooks/useDebouncedAutoSave'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { formatPercent } from '@/lib/format'
+import { cn } from '@/lib/utils'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
 
 type SellerFormState = {
@@ -721,75 +724,190 @@ export function LegalEntityAccountingProfileForm({
             </PopoverContent>
           </Popover>
         </div>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('legalEntities.profile.mappings.category')}</TableHead>
-              <TableHead>{t('legalEntities.profile.mappings.tax')}</TableHead>
-              <TableHead>{t('legalEntities.profile.mappings.revenueAccount')}</TableHead>
-              <TableHead>{t('legalEntities.profile.mappings.treatment')}</TableHead>
-              <TableHead>{t('legalEntities.profile.mappings.buKey')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {profile.required_source_categories.map((category) => {
-              const rule = findMappingRule(form.mappingRules, category)
-              return (
-                <TableRow key={`${category.key}:${category.taxMode}:${category.taxRate}`}>
-                  <TableCell className="font-medium">{category.label}</TableCell>
-                  <TableCell>
-                    {category.taxMode === 'MARGIN_SCHEME'
-                      ? t('legalEntities.profile.mappings.margin')
-                      : formatPercent(Number(category.taxRate))}
-                  </TableCell>
-                  <TableCell>
-                    <Input
-                      value={rule?.revenueAccount ?? ''}
-                      placeholder={category.suggestedRevenueAccount ?? ''}
-                      onChange={(event) =>
-                        updateMappingField(category, {
-                          revenueAccount: event.target.value,
-                        })
-                      }
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Select
-                      value={rule?.taxTreatment ?? 'automatic'}
-                      onValueChange={(value) =>
-                        updateMappingField(category, {
-                          taxTreatment: value as AccountingMappingRule['taxTreatment'],
-                          buKey: value === 'automatic' ? null : rule?.buKey ?? '',
-                        })
-                      }
-                    >
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="automatic">{t('legalEntities.profile.mappings.automatic')}</SelectItem>
-                        <SelectItem value="manual_bu">{t('legalEntities.profile.mappings.manualBu')}</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-                  <TableCell>
-                    <Input
-                      value={rule?.buKey ?? ''}
-                      disabled={(rule?.taxTreatment ?? 'automatic') !== 'manual_bu'}
-                      onChange={(event) =>
-                        updateMappingField(category, { buKey: event.target.value })
-                      }
-                    />
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
+        <AccountingMappingRulesList
+          categories={profile.required_source_categories}
+          mappingRules={form.mappingRules}
+          onUpdateMappingField={updateMappingField}
+        />
       </div>
 
       <p className="text-xs text-muted-foreground">{t('legalEntities.profile.version', { version })}</p>
     </div>
+  )
+}
+
+function AccountingMappingRuleCard({
+  category,
+  rule,
+  onUpdateMappingField,
+}: {
+  category: SourceCategoryDefinition
+  rule: AccountingMappingRule | undefined
+  onUpdateMappingField: (
+    category: SourceCategoryDefinition,
+    updates: Partial<AccountingMappingRule>,
+  ) => void
+}) {
+  const { t } = useTranslation('settings')
+  const rowKey = `${category.key}:${category.taxMode}:${category.taxRate}`
+  const treatment = rule?.taxTreatment ?? 'automatic'
+
+  return (
+    <li className="space-y-3 rounded-md border border-border p-3">
+      <div className="flex items-baseline justify-between gap-2">
+        <span className="font-medium text-sm">{category.label}</span>
+        <span className="shrink-0 text-xs text-muted-foreground">
+          {category.taxMode === 'MARGIN_SCHEME'
+            ? t('legalEntities.profile.mappings.margin')
+            : formatPercent(Number(category.taxRate))}
+        </span>
+      </div>
+      <div className="grid gap-3">
+        <div className="grid gap-1.5">
+          <Label htmlFor={`mapping-rev-${rowKey}`}>{t('legalEntities.profile.mappings.revenueAccount')}</Label>
+          <Input
+            id={`mapping-rev-${rowKey}`}
+            value={rule?.revenueAccount ?? ''}
+            placeholder={category.suggestedRevenueAccount ?? ''}
+            onChange={(event) =>
+              onUpdateMappingField(category, {
+                revenueAccount: event.target.value,
+              })
+            }
+          />
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor={`mapping-treat-${rowKey}`}>{t('legalEntities.profile.mappings.treatment')}</Label>
+          <Select
+            value={treatment}
+            onValueChange={(value) =>
+              onUpdateMappingField(category, {
+                taxTreatment: value as AccountingMappingRule['taxTreatment'],
+                buKey: value === 'automatic' ? null : rule?.buKey ?? '',
+              })
+            }
+          >
+            <SelectTrigger id={`mapping-treat-${rowKey}`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="automatic">{t('legalEntities.profile.mappings.automatic')}</SelectItem>
+              <SelectItem value="manual_bu">{t('legalEntities.profile.mappings.manualBu')}</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="grid gap-1.5">
+          <Label htmlFor={`mapping-bu-${rowKey}`}>{t('legalEntities.profile.mappings.buKey')}</Label>
+          <Input
+            id={`mapping-bu-${rowKey}`}
+            value={rule?.buKey ?? ''}
+            disabled={treatment !== 'manual_bu'}
+            onChange={(event) =>
+              onUpdateMappingField(category, { buKey: event.target.value })
+            }
+          />
+        </div>
+      </div>
+    </li>
+  )
+}
+
+function AccountingMappingRulesList({
+  categories,
+  mappingRules,
+  onUpdateMappingField,
+}: {
+  categories: SourceCategoryDefinition[]
+  mappingRules: AccountingMappingRule[]
+  onUpdateMappingField: (
+    category: SourceCategoryDefinition,
+    updates: Partial<AccountingMappingRule>,
+  ) => void
+}) {
+  const { t } = useTranslation('settings')
+  const isMobile = useIsMobile()
+
+  if (isMobile) {
+    return (
+      <ul className="space-y-3">
+        {categories.map((category) => (
+          <AccountingMappingRuleCard
+            key={`${category.key}:${category.taxMode}:${category.taxRate}`}
+            category={category}
+            rule={findMappingRule(mappingRules, category)}
+            onUpdateMappingField={onUpdateMappingField}
+          />
+        ))}
+      </ul>
+    )
+  }
+
+  return (
+    <Table>
+      <TableHeader>
+        <TableRow>
+          <TableHead>{t('legalEntities.profile.mappings.category')}</TableHead>
+          <TableHead>{t('legalEntities.profile.mappings.tax')}</TableHead>
+          <TableHead>{t('legalEntities.profile.mappings.revenueAccount')}</TableHead>
+          <TableHead>{t('legalEntities.profile.mappings.treatment')}</TableHead>
+          <TableHead>{t('legalEntities.profile.mappings.buKey')}</TableHead>
+        </TableRow>
+      </TableHeader>
+      <TableBody>
+        {categories.map((category) => {
+          const rule = findMappingRule(mappingRules, category)
+          return (
+            <TableRow key={`${category.key}:${category.taxMode}:${category.taxRate}`}>
+              <TableCell className="font-medium">{category.label}</TableCell>
+              <TableCell>
+                {category.taxMode === 'MARGIN_SCHEME'
+                  ? t('legalEntities.profile.mappings.margin')
+                  : formatPercent(Number(category.taxRate))}
+              </TableCell>
+              <TableCell>
+                <Input
+                  value={rule?.revenueAccount ?? ''}
+                  placeholder={category.suggestedRevenueAccount ?? ''}
+                  onChange={(event) =>
+                    onUpdateMappingField(category, {
+                      revenueAccount: event.target.value,
+                    })
+                  }
+                />
+              </TableCell>
+              <TableCell>
+                <Select
+                  value={rule?.taxTreatment ?? 'automatic'}
+                  onValueChange={(value) =>
+                    onUpdateMappingField(category, {
+                      taxTreatment: value as AccountingMappingRule['taxTreatment'],
+                      buKey: value === 'automatic' ? null : rule?.buKey ?? '',
+                    })
+                  }
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="automatic">{t('legalEntities.profile.mappings.automatic')}</SelectItem>
+                    <SelectItem value="manual_bu">{t('legalEntities.profile.mappings.manualBu')}</SelectItem>
+                  </SelectContent>
+                </Select>
+              </TableCell>
+              <TableCell>
+                <Input
+                  value={rule?.buKey ?? ''}
+                  disabled={(rule?.taxTreatment ?? 'automatic') !== 'manual_bu'}
+                  onChange={(event) =>
+                    onUpdateMappingField(category, { buKey: event.target.value })
+                  }
+                />
+              </TableCell>
+            </TableRow>
+          )
+        })}
+      </TableBody>
+    </Table>
   )
 }
 
@@ -1134,7 +1252,7 @@ export function LegalEntitiesSettingsTab() {
       setSelectedEntityId(created.id)
       setSelectedEntity(created)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('legalEntities.toast.createFailed'))
+      toast.error(getErrorMessage(error, t('legalEntities.toast.createFailed')))
     }
   }
 
@@ -1148,7 +1266,7 @@ export function LegalEntitiesSettingsTab() {
         isActive ? t('legalEntities.toast.deactivated') : t('legalEntities.toast.reactivated'),
       )
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('legalEntities.toast.updateFailed'))
+      toast.error(getErrorMessage(error, t('legalEntities.toast.updateFailed')))
     }
   }
 
@@ -1209,54 +1327,13 @@ export function LegalEntitiesSettingsTab() {
         </form>
       </div>
 
-      <div className="rounded-lg border bg-card shadow-sm">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t('legalEntities.table.name')}</TableHead>
-              <TableHead>{t('legalEntities.table.country')}</TableHead>
-              <TableHead>{t('legalEntities.table.readiness')}</TableHead>
-              <TableHead>{t('legalEntities.table.status')}</TableHead>
-              <TableHead className="text-right">{t('legalEntities.table.actions')}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {(entities ?? []).map((entity) => (
-              <TableRow
-                key={entity.id}
-                data-state={entity.id === selectedEntityId ? 'selected' : undefined}
-                className={entity.id === selectedEntityId ? 'bg-muted/50' : undefined}
-                onClick={() => setSelectedEntityId(entity.id)}
-              >
-                <TableCell className="font-medium">{entity.name}</TableCell>
-                <TableCell>{entity.country_iso}</TableCell>
-                <TableCell>
-                  {!entity.seller_readiness.is_ready ? <StatusBadge status="INACTIVE" /> : null}
-                </TableCell>
-                <TableCell>
-                  {!entity.is_active ? <StatusBadge status="INACTIVE" /> : null}
-                </TableCell>
-                <TableCell className="text-right">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={updateMutation.isPending}
-                    onClick={(event) => {
-                      event.stopPropagation()
-                      void toggleActive(entity.id, entity.is_active)
-                    }}
-                  >
-                    {entity.is_active
-                      ? t('legalEntities.table.deactivate')
-                      : t('legalEntities.table.reactivate')}
-                  </Button>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <LegalEntitiesList
+        entities={entities ?? []}
+        selectedEntityId={selectedEntityId}
+        isUpdating={updateMutation.isPending}
+        onSelect={setSelectedEntityId}
+        onToggleActive={(id, isActive) => void toggleActive(id, isActive)}
+      />
 
       {selectedEntity ? (
         <>
@@ -1268,6 +1345,126 @@ export function LegalEntitiesSettingsTab() {
           <DocumentBrandingSettings entity={selectedEntity} />
         </>
       ) : null}
+    </div>
+  )
+}
+
+function LegalEntitiesList({
+  entities,
+  selectedEntityId,
+  isUpdating,
+  onSelect,
+  onToggleActive,
+}: {
+  entities: LegalEntityRecord[]
+  selectedEntityId: string | null
+  isUpdating: boolean
+  onSelect: (id: string) => void
+  onToggleActive: (id: string, isActive: boolean) => void
+}) {
+  const { t } = useTranslation('settings')
+  const isMobile = useIsMobile()
+
+  if (isMobile) {
+    return (
+      <ul className="divide-y rounded-lg border bg-card shadow-sm">
+        {entities.map((entity) => (
+          <li
+            key={entity.id}
+            className={cn(
+              'flex items-start justify-between gap-3 p-3',
+              entity.id === selectedEntityId && 'bg-muted/50',
+            )}
+          >
+            <button
+              type="button"
+              aria-pressed={entity.id === selectedEntityId}
+              onClick={() => onSelect(entity.id)}
+              className="min-h-11 min-w-0 flex-1 space-y-1 text-left"
+            >
+              <span className="block break-words font-medium">{entity.name}</span>
+              <span className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+                <span>{entity.country_iso}</span>
+                {!entity.seller_readiness.is_ready ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span>{t('legalEntities.table.readiness')}</span>
+                    <StatusBadge status="INACTIVE" />
+                  </span>
+                ) : null}
+                {!entity.is_active ? (
+                  <span className="inline-flex items-center gap-1">
+                    <span>{t('legalEntities.table.status')}</span>
+                    <StatusBadge status="INACTIVE" />
+                  </span>
+                ) : null}
+              </span>
+            </button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              disabled={isUpdating}
+              onClick={() => onToggleActive(entity.id, entity.is_active)}
+            >
+              {entity.is_active
+                ? t('legalEntities.table.deactivate')
+                : t('legalEntities.table.reactivate')}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  return (
+    <div className="rounded-lg border bg-card shadow-sm">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('legalEntities.table.name')}</TableHead>
+            <TableHead>{t('legalEntities.table.country')}</TableHead>
+            <TableHead>{t('legalEntities.table.readiness')}</TableHead>
+            <TableHead>{t('legalEntities.table.status')}</TableHead>
+            <TableHead className="text-right">{t('legalEntities.table.actions')}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {entities.map((entity) => (
+            <TableRow
+              key={entity.id}
+              data-state={entity.id === selectedEntityId ? 'selected' : undefined}
+              className={entity.id === selectedEntityId ? 'bg-muted/50' : undefined}
+              onClick={() => onSelect(entity.id)}
+            >
+              <TableCell className="font-medium">{entity.name}</TableCell>
+              <TableCell>{entity.country_iso}</TableCell>
+              <TableCell>
+                {!entity.seller_readiness.is_ready ? <StatusBadge status="INACTIVE" /> : null}
+              </TableCell>
+              <TableCell>
+                {!entity.is_active ? <StatusBadge status="INACTIVE" /> : null}
+              </TableCell>
+              <TableCell className="text-right">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={isUpdating}
+                  onClick={(event) => {
+                    event.stopPropagation()
+                    onToggleActive(entity.id, entity.is_active)
+                  }}
+                >
+                  {entity.is_active
+                    ? t('legalEntities.table.deactivate')
+                    : t('legalEntities.table.reactivate')}
+                </Button>
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   )
 }

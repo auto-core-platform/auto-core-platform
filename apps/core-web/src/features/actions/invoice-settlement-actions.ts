@@ -1,0 +1,49 @@
+import type { TFunction } from 'i18next'
+import { canManageCreditNotes } from '@/lib/credit-note-quantity'
+import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+
+type SettlementRecord = { id: string }
+type SettlementMethod = 'CASH' | 'CARD'
+type SettlementRunContext = {
+  run: (method?: SettlementMethod) => void
+}
+
+export function createInvoiceSettlementActions(t: TFunction<'finance'>) {
+  const recordId = ENTITY_ACTION_IDS.invoiceRecordSettlement
+  const record: EntityActionDefinition<SettlementRecord, SettlementRunContext> = {
+    id: recordId,
+    kind: 'run',
+    label: t('actions.recordSettlement'),
+    isAllowedForRole: canManageCreditNotes,
+    isEnabled: () => true,
+    children: [
+      { id: `${recordId}.cash`, label: t('settlement.methodCash'), run: (_record, context) => context.run('CASH') },
+      { id: `${recordId}.card`, label: t('settlement.methodCard'), run: (_record, context) => context.run('CARD') },
+    ],
+    run: (_record, context) => context.run(),
+  }
+  const reconcile: EntityActionDefinition<SettlementRecord, SettlementRunContext> = {
+    id: ENTITY_ACTION_IDS.invoiceReconcileSettlement,
+    kind: 'run',
+    label: t('actions.reconcile'),
+    isAllowedForRole: canManageCreditNotes,
+    isEnabled: () => true,
+    run: (_record, context) => context.run(),
+  }
+  const cancel: EntityActionDefinition<SettlementRecord, SettlementRunContext> = {
+    id: ENTITY_ACTION_IDS.invoiceCancelFiscalReceipt,
+    kind: 'run',
+    label: t('settlement.cancelFiscalReceipt'),
+    destructive: true,
+    confirm: {
+      title: t('settlement.cancelFiscalReceipt'),
+      description: t('settlement.cancelFiscalReceiptDescription'),
+      confirmLabel: t('settlement.cancelFiscalReceipt'),
+      cancelLabel: t('actions.cancel'),
+    },
+    isAllowedForRole: canManageCreditNotes,
+    isEnabled: () => true,
+    run: (_record, context) => context.run(),
+  }
+  return { record, reconcile, cancel }
+}

@@ -1,3 +1,4 @@
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -99,6 +100,7 @@ function renderSection(vehicleCust: Customer | null = vehicleCustomer) {
   return render(
     <MemoryRouter>
       <VehiclePartiesSection vehicleId='vehicle-1' vehicleCustomer={vehicleCust} />
+      <EntityActionConfirmHost />
     </MemoryRouter>,
   )
 }
@@ -165,6 +167,8 @@ describe('VehiclePartiesSection', () => {
     const driverRow = screen.getByRole('link', { name: 'Beispiel GmbH' }).closest('tr') as HTMLElement
     fireEvent.click(within(driverRow).getByRole('button', { name: 'Beenden' }))
 
+    const confirmation = await screen.findByRole('alertdialog')
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Beenden' }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith('party-driver'))
     expect(toast.success).toHaveBeenCalledWith('Beteiligter beendet.')
   })
@@ -208,5 +212,26 @@ describe('VehiclePartiesSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hinzufügen' }))
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/können noch nicht in der Zukunft beginnen/)
+  })
+
+  // Regression guard (AUT-1111): helper subtitle under Beteiligte violates Kompakte Texte.
+  it('omits the explanatory subtitle while keeping the section title and add action', () => {
+    mockParties([activeOwner])
+    renderSection()
+
+    expect(screen.getByText('Beteiligte')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Beteiligten hinzufügen' })).toBeInTheDocument()
+    expect(
+      screen.queryByText('Halter, Fahrer, Rechnungsempfänger und weitere Beteiligte mit Gültigkeitszeitraum.'),
+    ).not.toBeInTheDocument()
+  })
+
+  // Regression guard (AUT-1112): empty active parties section has no sentence.
+  it('leaves active parties silently empty without "Keine aktiven Beteiligten."', () => {
+    mockParties([])
+    renderSection()
+
+    expect(screen.getByText('Beteiligte')).toBeInTheDocument()
+    expect(screen.queryByText('Keine aktiven Beteiligten.')).not.toBeInTheDocument()
   })
 })

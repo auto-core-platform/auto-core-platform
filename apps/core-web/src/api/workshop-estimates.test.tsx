@@ -83,7 +83,7 @@ describe('workshop estimate mutations', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: workshopEstimateKeys.order('order-1') })
   })
 
-  it('surfaces the backend message when sending is refused', async () => {
+  it('surfaces the translated error message when sending is refused', async () => {
     const queryClient = new QueryClient()
     fetchMock.mockResolvedValueOnce(
       jsonResponse({ code: 'ESTIMATE_SEND_DISABLED', message: 'Sending estimates to customers is disabled.' }, 503),
@@ -91,7 +91,7 @@ describe('workshop estimate mutations', () => {
 
     const { result } = renderHook(() => useSendWorkshopEstimateVersion(), { wrapper: wrapperFor(queryClient) })
     await expect(result.current.mutateAsync({ orderId: 'order-1', versionId: 'v1' })).rejects.toThrow(
-      'Sending estimates to customers is disabled.',
+      'Der Versand an Kunden ist derzeit deaktiviert.',
     )
     expect(fetchMock).toHaveBeenCalledWith('/api/workshop/estimates/v1/send', { method: 'POST' })
   })

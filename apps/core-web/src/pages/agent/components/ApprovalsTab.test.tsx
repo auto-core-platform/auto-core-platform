@@ -861,13 +861,13 @@ describe('ApprovalsTab characterization', () => {
   })
 
   describe('approve and reject handlers', () => {
-    it('toasts the error message when approving fails with an Error', async () => {
+    it('toasts the translated fallback instead of raw Error.message when approving fails', async () => {
       mutateApprove.mockRejectedValueOnce(new Error('Server says no'))
       renderTab({ proposals: [proposal()] })
 
       fireEvent.click(screen.getByTestId('approve-btn-prop-1'))
 
-      await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Server says no'))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deAgent.approvals.approveError))
       expect(toast.success).not.toHaveBeenCalled()
     })
 
@@ -912,7 +912,7 @@ describe('ApprovalsTab characterization', () => {
     })
 
     it.each([
-      ['an Error', new Error('Cannot reject'), 'Cannot reject'],
+      ['an Error', new Error('Cannot reject'), deAgent.approvals.rejectError],
       ['a non-Error', 'boom', deAgent.approvals.rejectError],
     ])('toasts the error and keeps the dialog open when rejecting fails with %s', async (_label, error, message) => {
       mutateReject.mockRejectedValueOnce(error)

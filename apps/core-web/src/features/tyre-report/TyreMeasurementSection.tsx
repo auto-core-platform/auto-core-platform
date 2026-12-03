@@ -49,7 +49,7 @@ function TyreMeasurementHistory({ measurements, mediaUrls }: {
     <Button type="submit" variant="outline">{t('checkIn.actions.retry')}</Button>
   </form>
   const latest = measurements.data?.data[0]
-  return latest ? <TyreReport measurement={latest} mediaUrls={mediaUrls} /> : <p className="text-sm text-muted-foreground">{t('tyreReport.empty')}</p>
+  return latest ? <TyreReport measurement={latest} mediaUrls={mediaUrls} /> : null
 }
 
 function OrderMeasurementDialog({

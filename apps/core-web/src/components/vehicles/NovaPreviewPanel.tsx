@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNovaCalculate } from '@/api/nova'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
 import { formatNovaPreviewWarning } from './nova-preview-warnings'
 
@@ -29,10 +30,6 @@ export function NovaPreviewPanel({
 }: NovaPreviewPanelProps) {
   const { t } = useTranslation('vehicles')
   const emDash = t('shared.emDash')
-
-  function display(value: string | number | null): string | number {
-    return value ?? emDash
-  }
 
   const [previewMode, setPreviewMode] = useState<PreviewMode>('v1')
   const [netPrice, setNetPrice] = useState(
@@ -84,18 +81,9 @@ export function NovaPreviewPanel({
 
   return (
     <section className="space-y-3 rounded-lg border p-4" aria-labelledby="nova-preview-title">
-      <div>
-        <h3 id="nova-preview-title" className="text-sm font-semibold text-foreground">
-          {t('novaPreview.title')}
-        </h3>
-        <div className="mt-2 grid gap-x-4 gap-y-1 text-xs text-muted-foreground sm:grid-cols-2">
-          <div>{t('novaPreview.firstRegistration', { value: display(firstRegistrationDate) })}</div>
-          <div>{t('novaPreview.co2Wltp', { value: display(co2Wltp) })}</div>
-          <div>{t('novaPreview.co2Nedc', { value: display(co2Nedc) })}</div>
-          <div>{t('novaPreview.typenschein', { value: display(typenscheinNo) })}</div>
-          <div>{t('novaPreview.novaClass', { value: display(novaClass) })}</div>
-        </div>
-      </div>
+      <h3 id="nova-preview-title" className="text-sm font-semibold text-foreground">
+        {t('novaPreview.title')}
+      </h3>
 
       <fieldset className="space-y-2 text-sm">
         <legend className="text-muted-foreground">{t('novaPreview.previewMode')}</legend>
@@ -241,7 +229,7 @@ export function NovaPreviewPanel({
       ) : null}
       {calculationError && calculationError.code !== 'MISSING_CO2' ? (
         <p className="text-sm text-destructive" role="alert">
-          {calculationError.message}
+          {getErrorMessage(calculationError, t('apiErrors.nova.calculateFailed', { ns: 'common' }))}
         </p>
       ) : null}
 

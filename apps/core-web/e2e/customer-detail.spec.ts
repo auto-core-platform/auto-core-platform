@@ -7,7 +7,7 @@ import {
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_STATUS, DE_CONSENT_PURPOSE } from './helpers/de-enums';
 import enCustomers from '../../../locales/en/customers.json' with { type: 'json' };
-import { PHONE_WIDTHS } from './utils/phone-layout';
+import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 
 /**
  * Blueprint Validation Suite — Customer Detail Page
@@ -1367,3 +1367,272 @@ test.describe('AUT-1114: Invoice detail loading skeleton & transition without em
     await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0042' })).toBeVisible();
   });
 });
+
+test.describe('Customer detail tab strip on phone (AUT-1110)', () => {
+  test('WHEN customer detail is opened at 375 THEN the tab strip is at most two rows and every tab can be selected', async ({ page }, testInfo) => {
+    const customer = createMockCustomerDetailResponse({ id: CUSTOMER_ID });
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(customer) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/(activity|notes)`)), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'le-1', name: 'Demo GmbH', country_iso: 'AT', is_active: true }]) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ email_opt_in: false, sms_opt_in: false, phone_opt_in: false, post_opt_in: false, whatsapp_opt_in: false }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-history`)), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    );
+
+    await page.setViewportSize({ width: PHONE_WIDTHS[0], height: 812 });
+    await page.goto(`/customers/${CUSTOMER_ID}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    const tabList = page.getByRole('tablist').first();
+    await expect(tabList).toBeVisible();
+
+    const rowCount = await tabList.evaluate((el) => {
+      const tops = [...el.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) =>
+        Math.round(tab.getBoundingClientRect().top),
+      );
+      return new Set(tops).size;
+    });
+    expect(rowCount, 'tab strip wraps to 3 or more rows at 375px').toBeLessThanOrEqual(2);
+
+    const tabListBox = (await tabList.boundingBox())!;
+    expect(tabListBox.x + tabListBox.width, 'tab strip exceeds 375px viewport').toBeLessThanOrEqual(375);
+
+    for (const tabName of [
+      DE_CUSTOMERS.detail.tabs.activity,
+      DE_CUSTOMERS.detail.tabs.activeOrders,
+      DE_CUSTOMERS.detail.tabs.invoices,
+      DE_CUSTOMERS.detail.tabs.vehicles,
+      DE_CUSTOMERS.consent.tab,
+    ]) {
+      const tab = tabList.getByRole('tab', { name: tabName, exact: true });
+      await tab.scrollIntoViewIfNeeded();
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+    }
+
+    await expectNoPageScroll(page);
+    await testInfo.attach('customer-detail-tabs-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await tabList.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    await expect(tabList).toBeVisible();
+    await expect(tabList).toBeInViewport();
+    await expectNoPageScroll(page);
+    await testInfo.attach('customer-detail-tabs-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});
+
+test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1161)', () => {
+  async function mockCustomerDetailForPhone(page: import('@playwright/test').Page) {
+    const vehicle = createMockVehicle({
+      id: 'veh-aut1161-1',
+      make: 'Volkswagen',
+      model: 'Golf',
+      year: 2022,
+      plate: 'W-12345AB',
+    });
+    const detail = {
+      ...createMockCustomerDetailResponse({
+        id: CUSTOMER_ID,
+        first_name: 'Maria',
+        last_name: 'Huber',
+        email: 'maria.huber@example.com',
+        vehicles: [{ ...vehicle, vin: 'WVWZZZ1JZXW000001' }],
+        vehicle_parties: [
+          {
+            id: 'party-aut1161-1',
+            vehicle_id: vehicle.id,
+            role: 'OWNER',
+            valid_from: '2026-01-01',
+            valid_to: null,
+            source: 'MANUAL',
+            is_active: true,
+            vehicle: { id: vehicle.id, make: vehicle.make, model: vehicle.model, plate: vehicle.plate },
+          },
+        ],
+      }),
+      communication_controller_legal_entity_ids: ['le-1'],
+    };
+
+    await Promise.all([
+      page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify([{ id: 'site-1', code: 'S1', name: 'Site 1', legalEntityId: 'le-1', legalEntityName: 'Demo GmbH' }]),
+        }),
+      ),
+      page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+      ),
+      page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(detail) }),
+      ),
+      page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/(activity|notes)`)), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }) }),
+      ),
+      page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            customer_id: CUSTOMER_ID,
+            controller_legal_entity_id: 'le-1',
+            controller_legal_entity_name: 'Demo GmbH',
+            revision: 2,
+            processing_status: 'ACTIVE',
+            preferences: [
+              { channel: 'EMAIL', purpose: 'PICKERL_REMINDER', effective_status: 'GRANTED', allowed: true, reason: 'CONSENT' },
+              { channel: 'EMAIL', purpose: 'NEWSLETTER', effective_status: 'REVOKED', allowed: false, reason: 'CONSENT' },
+            ],
+          }),
+        }),
+      ),
+      page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-history`)), (route) =>
+        route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            data: [
+              { id: 'ev-1', channel: 'EMAIL', purpose: 'PICKERL_REMINDER', status: 'GRANTED', sequence: 1, recorded_at: '2026-06-01T10:00:00.000Z', occurred_at: '2026-06-01T10:00:00.000Z', source: 'PROFILE', revoked_at: null },
+            ],
+            meta: { total: 1, page: 1, pageSize: 25, pageCount: 1 },
+          }),
+        }),
+      ),
+    ]);
+  }
+
+  async function expectNoInnerHorizontalScroll(panel: import('@playwright/test').Locator) {
+    const overflowing = await panel.evaluate((root) =>
+      [...root.querySelectorAll<HTMLElement>('*')]
+        .filter((el) => el.getClientRects().length > 0 && /(auto|scroll)/.test(getComputedStyle(el).overflowX))
+        .filter((el) => el.scrollWidth > el.clientWidth + 1)
+        .map((el) => `${el.tagName.toLowerCase()}[${el.getAttribute('role') ?? ''}]: ${el.scrollWidth} > ${el.clientWidth}`),
+    );
+    expect(overflowing, 'inner horizontal scroll containers inside tabpanel').toEqual([]);
+  }
+
+  async function expectWithinWidth(locator: import('@playwright/test').Locator, width: number) {
+    await expect(locator).toBeVisible();
+    const box = await locator.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.x).toBeGreaterThanOrEqual(0);
+    expect(box!.x + box!.width).toBeLessThanOrEqual(width);
+  }
+
+  async function expectWithinViewport(
+    locator: import('@playwright/test').Locator,
+    width: number,
+    height: number,
+  ) {
+    await expectWithinWidth(locator, width);
+    const box = await locator.boundingBox();
+    expect(box).not.toBeNull();
+    expect(box!.y).toBeGreaterThanOrEqual(0);
+    expect(box!.y + box!.height).toBeLessThanOrEqual(height);
+  }
+
+  test('WHEN Kontaktpräferenzen is opened at 375, 390, and 1280 THEN Aktueller Stand is visible without inner scroll or page overflow', async ({ page }, testInfo) => {
+    await mockCustomerDetailForPhone(page);
+
+    for (const width of PHONE_WIDTHS) {
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto(`/customers/${CUSTOMER_ID}?tab=consent`);
+
+      const panel = page.getByRole('tabpanel');
+      await expect(panel.getByText(DE_CONSENT_PURPOSE.PICKERL_REMINDER).first()).toBeVisible();
+      await expectNoInnerHorizontalScroll(panel);
+      await expectNoPageScroll(page);
+
+      const statusLabel = panel.getByText(new RegExp(DE_CUSTOMERS.consent.status)).first();
+      await expectWithinWidth(statusLabel, width);
+      await expectWithinWidth(panel.getByText(DE_STATUS.GRANTED).first(), width);
+      await expectWithinWidth(panel.getByText(DE_STATUS.REVOKED).first(), width);
+
+      await statusLabel.scrollIntoViewIfNeeded();
+      await testInfo.attach(`customer-consent-phone-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const panel = page.getByRole('tabpanel');
+    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.channel }).first()).toBeVisible();
+    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.purpose }).first()).toBeVisible();
+    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.status }).first()).toBeVisible();
+    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.allowed })).toBeVisible();
+    await expect(panel.getByRole('columnheader', { name: DE_CUSTOMERS.consent.recorded })).toBeVisible();
+    await expectNoPageScroll(page);
+
+    await testInfo.attach('customer-consent-desktop-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('WHEN Fahrzeuge is opened at 375, 390, and 1280 THEN FIN is visible without inner scroll or page overflow', async ({ page }, testInfo) => {
+    await mockCustomerDetailForPhone(page);
+
+    for (const width of PHONE_WIDTHS) {
+      await page.setViewportSize({ width, height: 812 });
+      await page.goto(`/customers/${CUSTOMER_ID}?tab=vehicles`);
+
+      const panel = page.getByRole('tabpanel');
+      await expect(panel.getByText('Volkswagen Golf')).toBeVisible();
+      await expectNoInnerHorizontalScroll(panel);
+      await expectNoPageScroll(page);
+
+      const vinValue = panel.getByText('WVWZZZ1JZXW000001');
+      await expectWithinWidth(panel.getByText(new RegExp(DE_CUSTOMERS.detail.tables.vin)), width);
+      await expectWithinWidth(vinValue, width);
+      await expectWithinWidth(panel.getByText('W-12345AB'), width);
+
+      await vinValue.scrollIntoViewIfNeeded();
+      await testInfo.attach(`customer-vehicles-phone-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const panel = page.getByRole('tabpanel');
+    const vehicleHeaders = [
+      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.makeModel }),
+      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.plate }),
+      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.vin }),
+      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.role }),
+      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.validity }),
+      panel.getByRole('columnheader', { name: DE_CUSTOMERS.detail.tables.partyStatus }),
+    ];
+    await vehicleHeaders[0].scrollIntoViewIfNeeded();
+    for (const header of vehicleHeaders) {
+      await expectWithinViewport(header, 1280, 800);
+    }
+    await expectNoPageScroll(page);
+
+    await testInfo.attach('customer-vehicles-desktop-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});
+

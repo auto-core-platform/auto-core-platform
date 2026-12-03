@@ -1,8 +1,17 @@
+import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Loader2, PlayCircle } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { useAuthSession } from '@/api/auth-session'
 import { useResumeWaitingTasks } from '@/api/workshop-waiting-tasks'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
+import {
+  createWorkOrderEstimateActions,
+  type WorkOrderEstimateActionContext,
+  type WorkOrderEstimateActionRecord,
+} from '@/features/actions/work-order-estimate-actions'
 import { isWorkshopEstimateOrderOpen } from '@/features/workshop/workshop-estimate-permissions'
 import { getErrorMessage } from '@/lib/error-utils'
 
@@ -20,17 +29,56 @@ export interface ResumeWaitingTasksPanelProps {
 export function ResumeWaitingTasksPanel({ orderId, waitingCount, orderStatus }: ResumeWaitingTasksPanelProps) {
   const { t } = useTranslation('workshop')
   const resume = useResumeWaitingTasks()
-  if (waitingCount === 0 || !isWorkshopEstimateOrderOpen(orderStatus)) {
-    return null
-  }
+  const role = useAuthSession()?.data?.activeRole
+  const navigate = useNavigate()
 
-  const handleResume = async () => {
+  const resumeAction = useMemo(() => {
+    const actions = createWorkOrderEstimateActions(t)
+    const found = actions.find((action) => action.id === ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)
+    if (!found) throw new Error('Missing workOrder.resumeWaitingTasks action definition')
+    return found
+  }, [t])
+
+  const actionRecord = useMemo<WorkOrderEstimateActionRecord>(
+    () => ({
+      orderId,
+      orderStatus,
+      isLocked: false,
+      estimate: null,
+      waitingCustomerTaskCount: waitingCount,
+    }),
+    [orderId, orderStatus, waitingCount],
+  )
+
+  const handleResume = useCallback(async () => {
     try {
       const result = await resume.mutateAsync(orderId)
       toast.success(t('resumeWaitingTasks.success', { count: result.resumed_task_ids.length }))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('resumeWaitingTasks.error')))
     }
+  }, [orderId, resume, t])
+
+  const runContext = useMemo<WorkOrderEstimateActionContext>(
+    () => ({
+      navigate,
+      page: {
+        resumeWaitingTasks: () => {
+          void handleResume()
+        },
+      },
+    }),
+    [handleResume, navigate],
+  )
+
+  useRegistryActionParam([resumeAction], actionRecord, runContext, role)
+
+  if (
+    waitingCount === 0 ||
+    !isWorkshopEstimateOrderOpen(orderStatus) ||
+    !resumeAction.isAllowedForRole(role)
+  ) {
+    return null
   }
 
   return (
@@ -41,10 +89,15 @@ export function ResumeWaitingTasksPanel({ orderId, waitingCount, orderStatus }: 
       <p className="text-sm text-info">
         {t('resumeWaitingTasks.description', { count: waitingCount })}
       </p>
-      <Button size="sm" onClick={() => void handleResume()} disabled={resume.isPending}>
-        {resume.isPending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <PlayCircle className="mr-2 h-4 w-4" />}
-        {t('resumeWaitingTasks.button')}
-      </Button>
+      <RegistryActionButton
+        action={resumeAction}
+        record={actionRecord}
+        runContext={runContext}
+        role={role}
+        size="sm"
+        variant="default"
+        loading={resume.isPending}
+      />
     </div>
   )
 }

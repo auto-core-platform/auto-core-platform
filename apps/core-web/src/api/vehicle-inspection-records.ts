@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import type { components } from './generated/openapi'
 import { fetchWithAuth } from './client'
 import { vehicleKeys } from './vehicles'
@@ -43,10 +45,7 @@ export function useCreateVehicleInspectionRecord(vehicleId: string) {
         },
       )
       if (!response.ok) {
-        const payload = await response
-          .json()
-          .catch(() => ({ message: 'Failed to record Pickerl' }))
-        throw new Error(payload.message || 'Failed to record Pickerl')
+        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.recordPickerlFailed'))
       }
       return response.json() as Promise<VehicleInspectionRecord>
     },

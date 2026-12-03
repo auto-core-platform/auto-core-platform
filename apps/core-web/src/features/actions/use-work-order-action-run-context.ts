@@ -17,6 +17,8 @@ import {
   type WorkshopOrderRescheduleRequest,
   type WorkshopOrderRowActionContext,
 } from './work-order-row-actions'
+import { useCancelLoanerBooking } from '@/api/loaner-vehicles'
+import { runCancelLoanerBooking } from './loaner-actions'
 import {
   getUndoEligibleEntry,
   runLatestEligibleUndoFromShortcut,
@@ -34,6 +36,7 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
   const updateOrder = useUpdateWorkshopOrder()
   const updateTask = useUpdateWorkshopTask()
   const workshopResourcesQuery = useWorkshopResources()
+  const cancelLoaner = useCancelLoanerBooking()
 
   const mechanics = useMemo(
     () =>
@@ -76,6 +79,13 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
     [t, updateOrder],
   )
 
+  const cancelLoanerBooking = useCallback(
+    async (bookingId: string) => {
+      await runCancelLoanerBooking(bookingId, cancelLoaner.mutateAsync, t)
+    },
+    [cancelLoaner, t],
+  )
+
   return useMemo(
     () => ({
       navigate,
@@ -85,6 +95,7 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
       assignMechanic,
       updateTaskStatus,
       reschedule,
+      cancelLoanerBooking,
       undoNotes: (orderId: string) => {
         const entry = getUndoEligibleEntry()
         if (entry?.orderId === orderId) {
@@ -92,6 +103,6 @@ export function useWorkOrderActionRunContext(): WorkshopOrderRowActionContext {
         }
       },
     }),
-    [assignMechanic, generatePdf, mechanics, navigate, reschedule, t, updateTaskStatus],
+    [assignMechanic, cancelLoanerBooking, generatePdf, mechanics, navigate, reschedule, t, updateTaskStatus],
   )
 }

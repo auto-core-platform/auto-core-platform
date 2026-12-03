@@ -1,5 +1,9 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createVehicleInspectionActions } from '@/features/actions/customer-vehicle-page-actions'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
+import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
 import { useOpenPickerlWorkshopOrder } from '@/api/vehicles'
@@ -18,7 +22,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { RecordPickerlDialog } from './RecordPickerlDialog'
 import { InspectionImportDialog } from './InspectionImportDialog'
@@ -92,11 +95,25 @@ export function VehiclePickerlSection({
   const [intakeOpen, setIntakeOpen] = useState(false)
   const connectionsQuery = useInspectionSourceConnections()
   const primaryConnectionId = connectionsQuery.data?.data[0]?.id
-  const navigate = useNavigate()
+  const actionNavigation = useRecordActionNavigation()
   const sessionQuery = useAuthSession()
-  const canRecord = canRecordVehicleInspection(sessionQuery.data?.activeRole)
+  const role = sessionQuery.data?.activeRole
+  const canRecord = canRecordVehicleInspection(role)
   const { data: records = [], isLoading } = useVehicleInspectionRecords(vehicleId)
   const openOrderQuery = useOpenPickerlWorkshopOrder(vehicleId)
+  const actions = createVehicleInspectionActions(t)
+  const record = { id: vehicleId, connectionId: primaryConnectionId, openOrder: openOrderQuery.data }
+
+  useActionParamOpen(ENTITY_ACTION_IDS.vehicleRecordInspection, () => {
+    if (canRecord) setDialogOpen(true)
+  })
+  useActionParamOpen(connectionsQuery.isLoading ? [] : ENTITY_ACTION_IDS.vehicleImportInspection, () => {
+    if (canRecord && actions.import.isEnabled(record)) setImportOpen(true)
+  })
+  useActionParamOpen(openOrderQuery.isLoading ? [] : ENTITY_ACTION_IDS.vehicleCreateInspectionOrder, () => {
+    if (canRecord && actions.createOrder.isEnabled(record)) setIntakeOpen(true)
+  })
+
   const hasNoInspectionRecordsWarning = pickerlDue?.warnings?.some(
     (warning) => warning.code === 'NO_INSPECTION_RECORDS',
   )
@@ -133,34 +150,13 @@ export function VehiclePickerlSection({
           </div>
         </div>
         <div className='flex flex-wrap gap-2'>
-          {canRecord ? (
-            <Button size='sm' onClick={() => setDialogOpen(true)}>
-              {t('pickerlSection.recordPickerl')}
-            </Button>
-          ) : null}
-          {canRecord && primaryConnectionId ? (
-            <Button
-              size='sm'
-              variant='outline'
-              onClick={() => setImportOpen(true)}
-            >
-              {t('pickerlSection.importInspection')}
-            </Button>
-          ) : null}
-          {canRecord && openOrderQuery.data ? (
-            <Button size='sm' variant='outline' onClick={() => navigate(`/workshop/orders/${openOrderQuery.data?.id}`)}>
-              {t('pickerlSection.openOrder')}
-            </Button>
-          ) : canRecord ? (
-            <Button
-              size='sm'
-              variant='outline'
-              disabled={openOrderQuery.isLoading || openOrderQuery.isError || openOrderQuery.data !== null}
-              onClick={() => setIntakeOpen(true)}
-            >
-              {openOrderQuery.isLoading || openOrderQuery.isError
-                ? t('pickerlSection.checkingOrder')
-                : t('pickerlSection.createOrder')}
+          <RegistryActionButton size='sm' variant='default' action={actions.record} record={record} runContext={actionNavigation} role={role} />
+          <RegistryActionButton size='sm' action={actions.import} record={record} runContext={actionNavigation} role={role} />
+          <RegistryActionButton size='sm' action={actions.openOrder} record={record} runContext={actionNavigation} role={role} />
+          <RegistryActionButton size='sm' action={actions.createOrder} record={record} runContext={actionNavigation} role={role} />
+          {canRecord && !openOrderQuery.data && openOrderQuery.data !== null ? (
+            <Button size='sm' variant='outline' disabled>
+              {t('pickerlSection.checkingOrder')}
             </Button>
           ) : null}
         </div>
@@ -194,15 +190,7 @@ export function VehiclePickerlSection({
         <TableBody>
           {isLoading ? (
             <TableSkeleton cols={4} rows={3} />
-          ) : records.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={4}>
-                <Empty className='p-0 md:p-0'>
-                  <EmptyDescription>{t('pickerlSection.empty')}</EmptyDescription>
-                </Empty>
-              </TableCell>
-            </TableRow>
-          ) : (
+          ) : records.length === 0 ? null : (
             records.map((record) => (
               <TableRow key={record.id}>
                 <TableCell>

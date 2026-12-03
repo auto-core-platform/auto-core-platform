@@ -11,6 +11,8 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { formatImportFieldLabel } from '@/lib/i18n/enum-labels'
+import { getErrorMessage } from '@/lib/error-utils'
 import { formatNumber } from '@/lib/format'
 
 import type { ImportEntityTypeUi } from './import-field-labels'
@@ -28,16 +30,17 @@ type DataImportDryRunRowProps = {
 
 type DryRunIssue = {
   code?: string
-  message?: string
   field?: string
 }
 
-function formatCustomFieldErrorMessage(issue: DryRunIssue, catalogMessage: string): string {
-  const fieldName =
-    typeof issue.field === 'string' && issue.field.length > 0
-      ? issue.field.replace(/^custom_fields\./, '')
-      : null
-  return fieldName ? `${catalogMessage} (${fieldName})` : catalogMessage
+function formatIssueMessage(entityType: ImportEntityTypeUi, issue: DryRunIssue): string {
+  const message = getErrorMessage({ data: issue })
+  if (!issue.field) return message
+
+  const fieldLabel = issue.field.startsWith('custom_fields.')
+    ? issue.field.slice('custom_fields.'.length)
+    : formatImportFieldLabel(entityType, issue.field)
+  return `${message} (${fieldLabel})`
 }
 
 function DataImportDryRunRow(props: DataImportDryRunRowProps) {
@@ -48,13 +51,15 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
   const warnings = (row.warnings ?? []) as DryRunIssue[]
   const issues = [
     ...errors.map((issue) => {
-      const message =
-        issue.code === 'CUSTOM_FIELD_VALUE_INVALID'
-          ? formatCustomFieldErrorMessage(issue, t('errors:codes.CUSTOM_FIELD_VALUE_INVALID'))
-          : issue.message
+      const message = formatIssueMessage(props.entityType, issue)
       return t('dataImport.dryRun.issueError', { message })
     }),
-    ...warnings.map((issue) => t('dataImport.dryRun.issueWarning', { message: issue.message })),
+    ...warnings.map((issue) => {
+      const message = issue.code === 'CUSTOMER_VAT_ID_INVALID'
+        ? t('dataImport.dryRun.vatIdIgnored')
+        : formatIssueMessage(props.entityType, issue)
+      return t('dataImport.dryRun.issueWarning', { message })
+    }),
   ]
 
   return (

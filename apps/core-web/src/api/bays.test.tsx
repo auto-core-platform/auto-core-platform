@@ -62,7 +62,7 @@ describe('bays api hooks', () => {
     expect(fetchWithAuth).toHaveBeenCalledWith('/api/bays?includeInactive=true')
   })
 
-  it('surfaces backend conflict message on delete', async () => {
+  it('does not leak raw backend conflict message on delete', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(
       createJsonResponse({ message: 'Cannot delete bay with 1 linked workshop orders' }, false),
     )
@@ -73,7 +73,7 @@ describe('bays api hooks', () => {
     const { result } = renderHook(() => useDeleteBay(), { wrapper })
 
     await expect(result.current.mutateAsync('bay-1')).rejects.toThrow(
-      'Cannot delete bay with 1 linked workshop orders',
+      'Failed to delete bay',
     )
   })
 })

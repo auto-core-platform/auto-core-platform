@@ -45,9 +45,11 @@ export function useWorkshopCheckout({
   >(null)
 
   const activeInvoiceId = order?.invoice?.id ?? checkoutInvoiceIdOverride
-  const { data: fetchedInvoice, isLoading: isInvoiceLoading } = useInvoice(
-    activeInvoiceId ?? '',
-  )
+  const {
+    data: fetchedInvoice,
+    isLoading: isInvoiceLoading,
+    isPending: isInvoicePending,
+  } = useInvoice(activeInvoiceId ?? '')
 
   const calculations = useWorkshopCalculations({
     orderTasks: order?.tasks,
@@ -144,6 +146,7 @@ export function useWorkshopCheckout({
     activeInvoiceId,
     fetchedInvoice,
     isInvoiceLoading,
+    isInvoicePending,
     hasLinkedInvoice,
     isInvoicedWithLinkedInvoice,
     isCheckoutOpen,

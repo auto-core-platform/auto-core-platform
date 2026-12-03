@@ -81,7 +81,7 @@ describe('CustomFieldsSettingsTab', () => {
     mockFetchJsonWithAuth.mockReset()
   })
 
-  it('renders legal notice and existing definitions', async () => {
+  it('omits the top legal notice paragraph while keeping heading, actions, and existing definitions', async () => {
     mockFetchJsonWithAuth.mockResolvedValue([
       {
         id: 'def-1',
@@ -102,11 +102,12 @@ describe('CustomFieldsSettingsTab', () => {
 
     renderTab()
 
-    expect(
-      await screen.findByText(/Verantwortlicher für diese Felder/i),
-    ).toBeInTheDocument()
     expect(await screen.findByText('Flottennummer')).toBeInTheDocument()
     expect(screen.getByText('Flottenabrechnung')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Eigenes Feld/i })).toBeInTheDocument()
+    expect(
+      screen.queryByText(/Verantwortlicher für diese Felder/i),
+    ).not.toBeInTheDocument()
   })
 
   it('shows vehicle personal-data review hint when personal_data is unchecked for VEHICLE', async () => {
@@ -345,5 +346,67 @@ describe('CustomFieldsSettingsTab', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Ein eigenes Feld mit diesem Schlüssel existiert für diesen Bereich bereits.',
     )
+  })
+
+  it('AUT-1111: creating a field still supports Art. 9 confirmation when required', async () => {
+    let postCount = 0
+    mockFetchJsonWithAuth.mockImplementation(
+      async (_url: unknown, _fallback: unknown, init?: { method?: string }) => {
+        if (init?.method === 'POST') {
+          postCount += 1
+          if (postCount === 1) {
+            throw {
+              status: 422,
+              data: {
+                statusCode: 422,
+                code: 'CUSTOM_FIELD_ART9_CONFIRMATION_REQUIRED',
+                message: 'Art. 9 confirmation required.',
+              },
+            }
+          }
+          return {
+            id: 'def-art9',
+            entity: 'CUSTOMER',
+            key: 'gesundheits_hinweis',
+            label: 'Sitzhinweis',
+            type: 'TEXT',
+            options: null,
+            purpose: 'Sitzkomfort',
+            personal_data: true,
+            retention_class: 'PARENT_OBJECT',
+            archived: false,
+            sort_order: 0,
+            createdAt: '2026-12-01T00:00:00.000Z',
+            updatedAt: '2026-12-01T00:00:00.000Z',
+          }
+        }
+        return []
+      },
+    )
+
+    renderTab()
+    const copy = await openCreateDialog()
+    fireEvent.change(screen.getByLabelText(copy.label), {
+      target: { value: 'Sitzhinweis' },
+    })
+    fireEvent.change(screen.getByLabelText(copy.purpose), {
+      target: { value: 'Sitzkomfort' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
+
+    const art9Checkbox = await screen.findByRole('checkbox', { name: /Art\. 9/i })
+    fireEvent.click(art9Checkbox)
+    fireEvent.click(screen.getByRole('button', { name: copy.save }))
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+    const postCalls = mockFetchJsonWithAuth.mock.calls.filter(
+      (call) => (call[2] as { method?: string } | undefined)?.method === 'POST',
+    )
+    expect(postCalls).toHaveLength(2)
+    expect(JSON.parse((postCalls[1]?.[2] as { body: string }).body)).toMatchObject({
+      confirmNoArt9: true,
+    })
   })
 })

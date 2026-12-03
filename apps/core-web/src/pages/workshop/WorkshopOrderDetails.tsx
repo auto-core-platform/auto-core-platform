@@ -35,6 +35,7 @@ import { useWorkshopOrderSchedule } from "./hooks/useWorkshopOrderSchedule";
 import { APP_ROUTE_PATHS } from "@/lib/app-route-paths";
 import { RecordPickerlDialog } from "@/components/vehicles/RecordPickerlDialog";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
+import { useWorkOrderDetailActionBinding } from "./hooks/useWorkOrderDetailActionBinding";
 
 export function WorkshopOrderTyreSetsEmbed({ vehicleId }: { vehicleId: string }) {
   return (
@@ -91,6 +92,14 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     onExpandedTaskIdChange: setExpandedTaskId,
     clearTaskLineItemOverrides,
     pickerl,
+  });
+
+  const { actionBinding, newTaskInputRef } = useWorkOrderDetailActionBinding({
+    order,
+    role: activeRole,
+    checkout,
+    openFitmentSearch: fitment.openFitmentSearch,
+    requestDeleteTask: taskActions.requestDeleteTask,
   });
 
   return (
@@ -188,12 +197,15 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
               onOpenFitmentSearch={
                 taskWriteBlocked ? undefined : fitment.openFitmentSearch
               }
+              actionBinding={actionBinding}
+              newTaskInputRef={newTaskInputRef}
             />
           </motion.div>
         </div>
 
         <CheckoutFooter
           {...checkout.footerProps}
+          actionBinding={actionBinding}
           isLocked={isLocked}
           invoiceWarning={<InvoiceOverrunWarning orderId={order.id} canIssueInvoice={checkout.canIssueInvoiceInCheckout} />}
         />

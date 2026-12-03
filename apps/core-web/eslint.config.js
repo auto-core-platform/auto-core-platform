@@ -32,6 +32,75 @@ const intlRestrictionRules = {
   'no-restricted-syntax': ['error', ...intlRestrictedSyntax],
 }
 
+const rawErrorMessage = 'Use getErrorMessage(error, fallback) from @/lib/error-utils instead of reading raw error .message (AUT-853).'
+const messageMember = "MemberExpression:matches([property.name='message'][computed=false], [property.value='message'][computed=true])"
+const errorReceiver = '/^(err|e|payload|body|data)$|error$/i'
+
+// AUT-853: forbid reading raw error/payload .message or English fallback literals in app source.
+const apiErrorGuardRestrictedSyntax = [
+  {
+    selector: `${messageMember}[object.name=${errorReceiver}]`,
+    message: rawErrorMessage,
+  },
+  {
+    selector: `${messageMember}[object.type='MemberExpression'][object.property.name=${errorReceiver}]`,
+    message: rawErrorMessage,
+  },
+  {
+    selector: `${messageMember}[object.type='TSAsExpression'][object.expression.name=${errorReceiver}]`,
+    message: rawErrorMessage,
+  },
+  {
+    selector:
+      "LogicalExpression[operator=/^(\\|\\||\\?\\?)$/][right.type='Literal'][right.value=/^(Failed|Request failed|Unable to|Could not|Unknown error|An error|Something went wrong)/i]",
+    message:
+      'Use a translated fallback key instead of an English error literal (AUT-853).',
+  },
+]
+
+const apiErrorGuardAllowlist = [
+  // Inspects Vite chunk-load error strings to trigger reload recovery; never rendered.
+  'src/lib/chunk-load-recovery.ts',
+  // Inspects legacy grant error message string; never rendered.
+  'src/auth/landing-demo-auth-session-error.ts',
+  // React-hook-form FieldError messages (already localized via Zod/i18n).
+  'src/components/ui/form.tsx',
+  'src/features/tyre-report/TyreMeasurementForm.tsx',
+  'src/features/tyre-report/TyreWheelFields.tsx',
+  // getBadRequestFields extracts validation field names from body.message[] only, never rendered.
+  'src/api/api-error.ts',
+  // Checks internal 'stale_scope_context_response' sentinel on error.message; never rendered.
+  'src/api/cursor-list.ts',
+  // Maps known UPPER_SNAKE_CASE error-code constants on Error.message to German copy; never renders raw message.
+  'src/api/inspection-catalogue-errors.ts',
+  'src/api/inspection-import-errors.ts',
+  'src/api/measurement-errors.ts',
+]
+
+// A catch parameter can have any name, and a nested scope can shadow it.
+const catchErrorMessageRule = {
+  meta: { schema: [] },
+  create(context) {
+    return {
+      [messageMember](node) {
+        const receiver = node.object.type === 'TSAsExpression'
+          ? node.object.expression
+          : node.object
+        if (receiver.type !== 'Identifier' || /^(err|e|payload|body|data)$|error$/i.test(receiver.name)) return
+
+        for (let scope = context.sourceCode.getScope(node); scope; scope = scope.upper) {
+          const variable = scope.set.get(receiver.name)
+          if (!variable) continue
+          if (variable.defs.some((definition) => definition.type === 'CatchClause')) {
+            context.report({ node, message: rawErrorMessage })
+          }
+          break
+        }
+      },
+    }
+  },
+}
+
 export default defineConfig([
   globalIgnores(['dist']),
   {
@@ -79,13 +148,43 @@ export default defineConfig([
       'no-restricted-syntax': 'off',
     },
   },
-  // AUT-659: token ratchet. A later no-restricted-syntax replaces the earlier one, so the Intl selectors are repeated.
+  // AUT-659: token ratchet. A later no-restricted-syntax replaces the earlier one, so the Intl and API error selectors are repeated.
   {
     files: tokenRatchetFiles,
     ignores: ['**/*.{test,spec}.{ts,tsx}', 'src/components/ui/**', 'src/lib/format/**', 'src/pages/public/**'],
     rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...intlRestrictedSyntax,
+        ...tokenRatchetRestrictedSyntax,
+        ...apiErrorGuardRestrictedSyntax,
+      ],
+    },
+  },
+  {
+    files: ['src/components/ui/**/*.{ts,tsx}', 'src/pages/public/**/*.{ts,tsx}'],
+    ignores: ['**/*.{test,spec}.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': ['error', ...intlRestrictedSyntax, ...apiErrorGuardRestrictedSyntax],
+    },
+  },
+  {
+    files: apiErrorGuardAllowlist.filter((f) => f !== 'src/components/ui/form.tsx'),
+    rules: {
       'no-restricted-syntax': ['error', ...intlRestrictedSyntax, ...tokenRatchetRestrictedSyntax],
     },
+  },
+  {
+    files: ['src/components/ui/form.tsx'],
+    rules: {
+      'no-restricted-syntax': ['error', ...intlRestrictedSyntax],
+    },
+  },
+  {
+    files: ['src/**/*.{ts,tsx}'],
+    ignores: ['**/*.{test,spec}.{ts,tsx}', ...apiErrorGuardAllowlist],
+    plugins: { 'api-errors': { rules: { 'no-catch-message': catchErrorMessageRule } } },
+    rules: { 'api-errors/no-catch-message': 'error' },
   },
   // AUT-578 / AUT-584: error on hard-coded UI strings everywhere (strict domain overrides below).
   {

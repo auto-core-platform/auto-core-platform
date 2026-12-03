@@ -1,5 +1,7 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import type { Brand } from './types'
 import { fetchWithAuth } from './client'
 
@@ -101,8 +103,7 @@ export function useDeleteBrand() {
                 method: 'DELETE',
             })
             if (!response.ok) {
-                const error = await response.json()
-                throw new Error(error.message || 'Failed to delete brand')
+                await throwHttpError(response, i18n.t('common:apiErrors.brands.deleteFailed'))
             }
             return response.json()
         },

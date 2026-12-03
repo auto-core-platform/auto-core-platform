@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -8,9 +8,18 @@ import { formatInvoiceCustomerName, useInvoiceListState } from '@/api/invoice-li
 import { invoiceDetailQueryOptions } from '@/api/sales'
 import type { Invoice } from '@/api/types'
 import { Button } from '@/components/ui/button'
+import { isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import {
+  DataTableStatusFilterChips,
+  getSingleStatusFilter,
+  removeStatusFromColumnFilters,
+} from '@/components/data-table/data-table-status-filter-chips'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { toDataTableContextActions } from '@/features/actions/entity-action'
+import { createInvoiceDownloadAction, useInvoicePdfActionContext } from '@/features/actions/invoice-actions'
+import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-shortcuts'
 import { useAuthRole } from '@/features/actions/use-auth-role'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -42,10 +51,20 @@ export default function InvoiceListPage() {
   })
 
   const { rows: data, dataUpdatedAt, tableProps } = useInvoiceListState(queryParams)
+  const { runContext, isLoading: isDownloadingPdf } = useInvoicePdfActionContext()
+  const definitions = useMemo(() => [createInvoiceDownloadAction(t)], [t])
+  const enabledDefinitions = isDownloadingPdf ? [] : definitions
+  useRegistryRowShortcuts({ role, definitions: enabledDefinitions, runContext, records: data })
   const pending = useInvoicePendingCreate(data, dataUpdatedAt)
   const listLoading = Boolean(tableProps.isLoading) && pending.rows.length === data.length
 
-  const columns: ColumnDef<Invoice>[] = [
+  const statusFilter = queryParams.filters.find((filter) => filter.field === 'status')?.value
+  const singleStatusFilter = getSingleStatusFilter(queryParams.filters)
+  const hideStatusColumn = Boolean(singleStatusFilter) && pending.rows.every((row) => (
+    isDataTablePendingRow(row) || (row.status === singleStatusFilter && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
+  ))
+
+  const allColumns: ColumnDef<Invoice>[] = [
     {
       accessorKey: 'invoice_number',
       meta: { mobile: 'title' },
@@ -77,7 +96,7 @@ export default function InvoiceListPage() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('invoices.list.columns.status')} />
       ),
-      cell: ({ row }) => <InvoiceStatusCell invoice={row.original} />,
+      cell: ({ row }) => <InvoiceStatusCell invoice={row.original} filteredStatus={singleStatusFilter} />,
     },
     {
       accessorKey: 'paid_amount',
@@ -107,6 +126,10 @@ export default function InvoiceListPage() {
     },
   ]
 
+  const columns = hideStatusColumn
+    ? allColumns.filter((column) => (column as { accessorKey?: string }).accessorKey !== 'status')
+    : allColumns
+
   return (
     <>
       <div className={PAGE_HEADER_ROW}>
@@ -128,7 +151,18 @@ export default function InvoiceListPage() {
         bypassSkeleton={pending.rows.length !== data.length}
         saveViewTitle={t('invoices.list.saveViewTitle')}
         searchPlaceholder={t('invoices.list.searchPlaceholder')}
+        toolbarFilters={
+          <DataTableStatusFilterChips
+            statusFilter={statusFilter}
+            onRemoveStatus={(status) =>
+              tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
+            }
+          />
+        }
         rowBehaviour={{
+          getRowContextActions: (row) => isDataTablePendingRow(row)
+            ? []
+            : toDataTableContextActions(enabledDefinitions, role, row, runContext),
           onRowClick: (row) => {
             const path =
               row.status === 'DRAFT' && row.sales_order_id

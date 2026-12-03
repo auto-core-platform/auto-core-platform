@@ -254,7 +254,7 @@ export function InvoiceLineItemsCard({
         <CardTitle className="text-base font-semibold">{t('invoices.detail.lineItems')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <Table>
+        <Table scrollCue>
           <TableHeader>
             <TableRow>
               <TableHead>{t('invoices.detail.columns.description')}</TableHead>

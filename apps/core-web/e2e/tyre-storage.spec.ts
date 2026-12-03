@@ -13,6 +13,11 @@ import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { expectNoPageScroll } from './utils/phone-layout'
 import { measurement } from '../src/features/tyre-report/tyre-report.test-fixtures'
 import type { TyreSet } from '../src/api/tyre-storage'
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
+import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
+import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
 
 const mockTyreSet = {
   id: 'tyre-set-1',
@@ -791,7 +796,9 @@ test.describe('Reifenlager', () => {
 
   for (const [season, label] of [['WINTER', 'Winter'], ['SUMMER', 'Summer'], ['ALL_SEASON', 'All-season']] as const) {
     test(`WHEN a ${season} set is printed in English THEN the label shows ${label}`, async ({ page }, testInfo) => {
-      await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+      await page.addInitScript((key: string) => {
+        window.localStorage.setItem(key, 'en')
+      }, UI_LANGUAGE_STORAGE_KEY)
       const tag = await openTyreSetForPrint(page, { ...qaPrintTyreSet, season })
       await page.emulateMedia({ media: 'print' })
       await expect(page.locator('html')).toHaveAttribute('lang', 'en')
@@ -899,7 +906,7 @@ test.describe('AUT-1114: TyreSetDetailPage shows DetailSkeleton while API is pen
     await page.setViewportSize({ width: 1280, height: 800 })
     await page.goto('/workshop/tyre-storage/tyre-set-1')
 
-    const skeleton = page.locator('#main-content [role="status"][aria-busy="true"]')
+    const skeleton = page.locator('#main-content [role="status"][aria-busy="true"]:visible')
     await expect(skeleton).toBeVisible()
     await expect(skeleton.locator('.animate-pulse').first()).toBeVisible()
     await expect(page.locator('#main-content p:has-text("Reifensatz wird geladen…")')).toHaveCount(0)
@@ -919,5 +926,210 @@ test.describe('AUT-1114: TyreSetDetailPage shows DetailSkeleton while API is pen
 
     releaseTyreSet()
     await expect(page.getByRole('heading', { name: 'Winter 18"' })).toBeVisible({ timeout: 15_000 })
+  })
+})
+
+test.describe('AUT-1162: Kompakte Texte on tyre-set detail', () => {
+  const allGoodMeasurement = {
+    ...measurement,
+    worstStatus: 'GOOD' as const,
+    wheels: measurement.wheels.map((w) => ({
+      ...w,
+      treadInnerMm: 7,
+      treadMiddleMm: 7.5,
+      treadOuterMm: 7,
+      season: 'WINTER' as const,
+      winterMarking: 'ALPINE' as const,
+      brand: 'Continental',
+      model: 'WinterContact',
+      size: '225/45 R18',
+      dot: '1220',
+      evaluation: {
+        ...w.evaluation,
+        status: 'GOOD' as const,
+        reasonCodes: [],
+        minimumTreadMm: 7,
+      },
+    })),
+  }
+
+  async function mockDetailRoutes(page: Page, latestMeasurement: typeof measurement) {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ ...mockTyreSet, latestMeasurement }),
+      })
+    })
+  }
+
+  test('WHEN tyre-set detail has all-OK measurements THEN set fields appear once, wheels stay distinguishable, and OK sentence is absent (DE 1280 + 375)', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    await mockDetailRoutes(page, allGoodMeasurement)
+
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await waitForDeNamespace(page, 'workshop')
+
+    const summary = page.getByTestId('tyre-report-set-summary')
+    await expect(summary).toBeVisible({ timeout: 20_000 })
+    const setLabels = [
+      deWorkshop.tyreReport.fields.brand,
+      deWorkshop.tyreReport.fields.model,
+      deWorkshop.tyreReport.fields.size,
+      deWorkshop.tyreReport.fields.dot,
+      deWorkshop.tyreReport.fields.season,
+      deWorkshop.tyreReport.fields.construction,
+      deWorkshop.tyreReport.fields.winterMarking,
+      deWorkshop.tyreReport.ageLabel,
+    ]
+    for (const label of setLabels) {
+      await expect(summary.getByText(label, { exact: true })).toBeVisible()
+    }
+    await expect(page.getByText(deEnums.tyreMeasurementStatus.GOOD)).toHaveCount(0)
+
+    const layout = page.getByTestId('tyre-wheel-layout')
+    for (const pos of ['FL', 'FR', 'RL', 'RR'] as const) {
+      const card = layout.getByRole('article', { name: deWorkshop.tyreReport.positions[pos], exact: true })
+      await expect(card).toBeVisible()
+      for (const label of setLabels) {
+        await expect(card.getByText(label, { exact: true })).toHaveCount(0)
+      }
+    }
+
+    await expectNoPageScroll(page)
+    await summary.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-1162-tyre-set-detail-ok-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(summary).toBeVisible()
+    await summary.scrollIntoViewIfNeeded()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1162-tyre-set-detail-ok-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN a wheel has a warning and differing DOT/size THEN that wheel shows the warning and override without the OK sentence', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const mixedMeasurement = {
+      ...allGoodMeasurement,
+      worstStatus: 'RECOMMENDED' as const,
+      wheels: allGoodMeasurement.wheels.map((w) =>
+        w.position === 'FR'
+          ? {
+              ...w,
+              dot: '0524',
+              size: '235/45 R18',
+              treadMiddleMm: 3.5,
+              evaluation: {
+                ...w.evaluation,
+                status: 'RECOMMENDED' as const,
+                reasonCodes: ['TREAD_REPLACEMENT_RECOMMENDED' as const],
+                minimumTreadMm: 3.5,
+                dot: { ...w.evaluation.dot!, ageMonths: 24, minimumAgeMonths: 24 },
+              },
+            }
+          : w,
+      ),
+    }
+    await mockDetailRoutes(page, mixedMeasurement)
+
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage/tyre-set-1')
+    await waitForDeNamespace(page, 'inventory')
+    await waitForDeNamespace(page, 'workshop')
+
+    const layout = page.getByTestId('tyre-wheel-layout')
+    const fr = layout.getByRole('article', { name: deWorkshop.tyreReport.positions.FR, exact: true })
+    const fl = layout.getByRole('article', { name: deWorkshop.tyreReport.positions.FL, exact: true })
+    await expect(fr).toBeVisible({ timeout: 20_000 })
+    await expect(fr).toContainText(deEnums.tyreMeasurementStatus.RECOMMENDED)
+    await expect(fr).toContainText(deWorkshop.tyreReport.reasons.TREAD_REPLACEMENT_RECOMMENDED)
+    await expect(fr).toContainText('0524')
+    await expect(fr).toContainText('235/45 R18')
+    await expect(fl).not.toContainText('1220')
+    await expect(fl).not.toContainText('225/45 R18')
+    await expect(page.getByText(deEnums.tyreMeasurementStatus.GOOD)).toHaveCount(0)
+
+    await expectNoPageScroll(page)
+    await fr.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-1162-tyre-set-detail-warning-override-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await fr.scrollIntoViewIfNeeded()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1162-tyre-set-detail-warning-override-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN viewed in EN at 375 and 1280 THEN set fields appear once, OK sentence is absent and layout does not overflow', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    await page.addInitScript(
+      ([key, lang]) => {
+        localStorage.setItem(key, lang)
+      },
+      [UI_LANGUAGE_STORAGE_KEY, 'en'] as const,
+    )
+    await mockDetailRoutes(page, allGoodMeasurement)
+
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await new AutoCorePage(page, 'Tyre Storage').navigate('/workshop/tyre-storage/tyre-set-1')
+
+    const summary = page.getByTestId('tyre-report-set-summary')
+    await expect(summary).toBeVisible({ timeout: 20_000 })
+    const enSetLabels = [
+      enWorkshop.tyreReport.fields.brand,
+      enWorkshop.tyreReport.fields.model,
+      enWorkshop.tyreReport.fields.size,
+      enWorkshop.tyreReport.fields.dot,
+      enWorkshop.tyreReport.fields.season,
+      enWorkshop.tyreReport.fields.construction,
+      enWorkshop.tyreReport.fields.winterMarking,
+      enWorkshop.tyreReport.ageLabel,
+    ]
+    for (const label of enSetLabels) {
+      await expect(summary.getByText(label, { exact: true })).toBeVisible()
+    }
+    await expect(page.getByText(enEnums.tyreMeasurementStatus.GOOD)).toHaveCount(0)
+
+    const layout = page.getByTestId('tyre-wheel-layout')
+    for (const pos of ['FL', 'FR', 'RL', 'RR'] as const) {
+      const card = layout.getByRole('article', { name: enWorkshop.tyreReport.positions[pos], exact: true })
+      await expect(card).toBeVisible()
+      for (const label of enSetLabels) {
+        await expect(card.getByText(label, { exact: true })).toHaveCount(0)
+      }
+    }
+
+    await expectNoPageScroll(page)
+    await summary.scrollIntoViewIfNeeded()
+    await testInfo.attach('aut-1162-tyre-set-detail-ok-en-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(summary).toBeVisible()
+    await summary.scrollIntoViewIfNeeded()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1162-tyre-set-detail-ok-en-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
   })
 })

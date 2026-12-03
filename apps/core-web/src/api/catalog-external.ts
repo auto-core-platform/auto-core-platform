@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { parseHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type {
   CatalogAssemblyGroupsResponse,
@@ -29,10 +30,7 @@ export interface ExternalCatalogSearchParams {
 }
 
 async function parseCatalogError(response: Response, fallbackMessage: string): Promise<CatalogApiError> {
-  const payload = await response.json().catch(() => ({})) as { message?: string }
-  const error = new Error(payload.message || fallbackMessage) as CatalogApiError
-  error.status = response.status
-  return error
+  return parseHttpError(response, fallbackMessage)
 }
 
 function buildExternalSearchUrl(params: ExternalCatalogSearchParams): string {

@@ -10,6 +10,7 @@ import { useUnbilledReceipts } from "@/api/usePurchaseInvoices";
 import { SubmitButtonPending } from "@/components/data-table/data-table-states";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
+import { getErrorMessage } from "@/lib/error-utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Table,
@@ -169,9 +170,7 @@ function ReceiveGoodsDialog({
           setReceiveQuantities({});
         },
         onError: (error) => {
-          toast.error(t("purchaseOrders.detail.toast.receiveFailed"), {
-            description: error.message,
-          });
+          toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.receiveFailed")));
         },
       },
     );

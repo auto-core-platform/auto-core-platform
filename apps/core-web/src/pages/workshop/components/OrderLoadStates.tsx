@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 
@@ -12,7 +12,6 @@ export function OrderLoading() {
 
 export function OrderNotFound() {
   const { t } = useTranslation('workshop')
-  const navigate = useNavigate()
 
   return (
     <Card>
@@ -25,8 +24,8 @@ export function OrderNotFound() {
         <p className="text-sm text-muted-foreground mb-4">
           {t('orderDetail.notFoundDescription')}
         </p>
-        <Button onClick={() => navigate('/workshop/orders')}>
-          {t('orderDetail.backToOrders')}
+        <Button asChild>
+          <Link to='/workshop/orders'>{t('orderDetail.backToOrders')}</Link>
         </Button>
       </CardContent>
     </Card>

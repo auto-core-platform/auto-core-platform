@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useStockTransfers, type StockTransfer } from '@/api/stock-transfers'
+import { useAuthSession } from '@/api/auth-session'
 import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -16,6 +17,11 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { StockTransferCreateDialog } from './StockTransferCreateDialog'
 import { useStockTransferPendingCreate } from './useStockTransferPendingCreate'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+
+function siteLabel(siteId: string, siteName: string | null | undefined, activeSiteId: string | null) {
+  if (activeSiteId && siteId === activeSiteId) return '—'
+  return siteName ?? siteId
+}
 
 function TransferNumberCell({
   transfer,
@@ -89,6 +95,7 @@ export default function StockTransferList() {
     return rows
   }, [data, queryParams.filters, queryParams.search, queryParams.sortDirection, queryParams.sortField])
 
+  const activeSiteId = useAuthSession().data?.activeSiteId ?? null
   const pending = useStockTransferPendingCreate(filteredData, dataUpdatedAt)
 
   const columns: ColumnDef<StockTransfer>[] = useMemo(
@@ -105,14 +112,14 @@ export default function StockTransferList() {
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.from')} />
         ),
-        cell: ({ row }) => row.original.fromSiteName ?? row.original.fromSiteId,
+        cell: ({ row }) => siteLabel(row.original.fromSiteId, row.original.fromSiteName, activeSiteId),
       },
       {
         accessorKey: 'toSiteName',
         header: ({ column }) => (
           <DataTableColumnHeader column={column} title={t('stockTransfers.list.columns.to')} />
         ),
-        cell: ({ row }) => row.original.toSiteName ?? row.original.toSiteId,
+        cell: ({ row }) => siteLabel(row.original.toSiteId, row.original.toSiteName, activeSiteId),
       },
       {
         accessorKey: 'status',
@@ -135,7 +142,7 @@ export default function StockTransferList() {
         cell: ({ row }) => (isDataTablePendingRow(row.original) ? null : row.original.lines.length),
       },
     ],
-    [pending.dismiss, t],
+    [activeSiteId, pending.dismiss, t],
   )
 
   return (

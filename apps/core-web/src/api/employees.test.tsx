@@ -63,7 +63,7 @@ describe('employees api hooks', () => {
     expect(fetchWithAuth).toHaveBeenCalledWith('/api/employees?includeInactive=true&role=MECHANIC')
   })
 
-  it('surfaces backend conflict message on delete', async () => {
+  it('does not leak raw backend conflict message on delete', async () => {
     vi.mocked(fetchWithAuth).mockResolvedValue(
       createJsonResponse({ message: 'Cannot delete employee with 1 linked workshop orders' }, false),
     )
@@ -74,7 +74,7 @@ describe('employees api hooks', () => {
     const { result } = renderHook(() => useDeleteEmployee(), { wrapper })
 
     await expect(result.current.mutateAsync('emp-1')).rejects.toThrow(
-      'Cannot delete employee with 1 linked workshop orders',
+      'Failed to delete employee',
     )
   })
 })

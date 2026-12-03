@@ -1,9 +1,13 @@
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createCustomerPageActions, customerServiceVehicleActionId } from '@/features/actions/customer-vehicle-page-actions'
+import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { Wrench } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { ACTION_DIALOG_SEARCH_PARAM, useActionParamOpen } from '@/features/actions/use-action-dialog-param'
+import { useAuthSession } from '@/api/auth-session'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
 import type { Vehicle } from '@/api/types'
@@ -21,9 +25,12 @@ const getVehicleDescription = (vehicle: Vehicle) => {
 /** "Start service" button plus the vehicle picker and the service dialog it opens. */
 export function CustomerStartService({ customerId, vehicles }: CustomerStartServiceProps) {
   const { t } = useTranslation('customers')
+  const actions = createCustomerPageActions(t)
+  const actionNavigation = useRecordActionNavigation()
   const navigate = useNavigate()
   const [vehiclePickerOpen, setVehiclePickerOpen] = useState(false)
   const [selectedWorkshopVehicle, setSelectedWorkshopVehicle] = useState<Vehicle | null>(null)
+  const role = useAuthSession().data?.activeRole
   const notAvailable = t('detail.notAvailable')
 
   const handleCreateWorkshopOrder = () => {
@@ -40,11 +47,21 @@ export function CustomerStartService({ customerId, vehicles }: CustomerStartServ
     setVehiclePickerOpen(true)
   }
 
+  const vehicleActions = vehicles.map((vehicle) => customerServiceVehicleActionId(vehicle.id))
+  useActionParamOpen([ENTITY_ACTION_IDS.customerStartService, ...vehicleActions], () => {
+    if (!actions.startService.isAllowedForRole(role)) return
+    const actionId = new URLSearchParams(actionNavigation.location.search).get(ACTION_DIALOG_SEARCH_PARAM)
+    const selected = vehicles.find((vehicle) => customerServiceVehicleActionId(vehicle.id) === actionId)
+    if (selected) {
+      setSelectedWorkshopVehicle(selected)
+    } else {
+      handleCreateWorkshopOrder()
+    }
+  })
+
   return (
     <>
-      <Button variant='outline' onClick={handleCreateWorkshopOrder}>
-        <Wrench className='mr-2 h-4 w-4' /> {t('detail.startService')}
-      </Button>
+      <RegistryActionButton action={actions.startService} record={{ id: customerId }} runContext={actionNavigation} role={role} />
 
       <Dialog open={vehiclePickerOpen} onOpenChange={setVehiclePickerOpen}>
         <DialogContent className='sm:max-w-lg'>

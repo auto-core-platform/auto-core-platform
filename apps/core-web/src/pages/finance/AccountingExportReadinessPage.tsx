@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/data-table/DataTable'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { getErrorMessage } from '@/lib/error-utils'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { useReadinessColumns } from './accounting-export-readiness-columns'
@@ -74,7 +75,9 @@ export default function AccountingExportReadinessPage() {
         </Empty>
       ) : readiness.error ? (
         <Alert variant="destructive" className="mb-6">
-          <AlertDescription>{readiness.error.message}</AlertDescription>
+          <AlertDescription>
+            {getErrorMessage(readiness.error, t('apiErrors.accounting.readinessLoadFailed', { ns: 'common' }))}
+          </AlertDescription>
         </Alert>
       ) : (
         <>

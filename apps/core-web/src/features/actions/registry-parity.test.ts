@@ -1,3 +1,7 @@
+import { createInvoiceDownloadAction } from './invoice-actions'
+import { createCreditNotePrintAction } from './credit-note-row-actions'
+import { createSalesOrderRowActions } from './sales-order-row-actions'
+
 // @vitest-environment node
 import { describe, expect, it } from 'vitest'
 
@@ -325,6 +329,18 @@ const t = ((key: string) => key) as unknown as TFunction<never>
  * `shortcutKey` and is missing from this map.
  */
 const REAL_ROW_SURFACES = {
+  invoices: {
+    file: 'features/actions/invoice-actions.ts',
+    definitions: [createInvoiceDownloadAction(t as never)],
+  },
+  creditNotes: {
+    file: 'features/actions/credit-note-row-actions.ts',
+    definitions: [createCreditNotePrintAction(t as never)],
+  },
+  salesOrders: {
+    file: 'features/actions/sales-order-row-actions.ts',
+    definitions: createSalesOrderRowActions(t as never),
+  },
   customers: {
     file: 'features/actions/customer-row-actions.ts',
     definitions: createCustomerRowActions(t as never),

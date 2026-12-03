@@ -49,7 +49,7 @@ describe('CreditNotesPage', () => {
     renderPage()
 
     fireEvent.click(
-      screen.getByRole('button', { name: deFinance.creditNotes.list.openSalesInvoices }),
+      screen.getByRole('link', { name: deFinance.creditNotes.list.openSalesInvoices }),
     )
 
     expect(screen.getByText('Sales invoices list')).toBeInTheDocument()

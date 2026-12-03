@@ -643,7 +643,7 @@ export function AccountingExportSettingsPanel({
                       key={`${blocker.code}-${blocker.documentId ?? index}`}
                       className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
                     >
-                      <p>{blocker.message}</p>
+                      <p>{getErrorMessage({ data: blocker })}</p>
                       {blocker.documentNumber ? (
                         <p className="mt-1 font-mono text-xs">{blocker.documentNumber}</p>
                       ) : null}

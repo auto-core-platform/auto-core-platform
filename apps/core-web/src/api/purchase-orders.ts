@@ -1,4 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { throwHttpError } from "@/lib/error-utils";
+import { i18n } from "@/lib/i18n";
 import type { PurchaseOrder } from "./types";
 import { fetchWithAuth } from "./client";
 import type { DataTableQueryParams } from "@/hooks/useDataTableQuery";
@@ -56,11 +58,7 @@ export function useCreatePO() {
         body: JSON.stringify(data),
       });
       if (!res.ok) {
-        const error = (await res.json().catch(() => ({ message: "Failed to create PO" }))) as {
-          message?: string | string[];
-        };
-        const message = Array.isArray(error.message) ? error.message.join(", ") : error.message;
-        throw Object.assign(new Error(message || "Failed to create PO"), { status: res.status, data: error });
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.createFailed"));
       }
       return res.json();
     },
@@ -76,10 +74,7 @@ export function usePurchaseOrder(id: string) {
     queryFn: async () => {
       const res = await fetchWithAuth(`${PO_API}/${id}`);
       if (!res.ok) {
-        const error = await res
-          .json()
-          .catch(() => ({ message: "Failed to fetch PO" }));
-        throw new Error(error.message || "Failed to fetch PO");
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.fetchFailed"));
       }
       return res.json() as Promise<PurchaseOrder>;
     },
@@ -96,10 +91,7 @@ export function useMarkPOSent() {
         method: "POST",
       });
       if (!res.ok) {
-        const error = await res
-          .json()
-          .catch(() => ({ message: "Failed to mark PO as sent" }));
-        throw new Error(error.message || "Failed to mark PO as sent");
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.markSentFailed"));
       }
       return res.json();
     },
@@ -127,10 +119,7 @@ export function useReceiveGoods() {
         body: JSON.stringify({ items }),
       });
       if (!res.ok) {
-        const error = await res
-          .json()
-          .catch(() => ({ message: "Failed to receive goods" }));
-        throw new Error(error.message || "Failed to receive goods");
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.receiveFailed"));
       }
       return res.json();
     },
@@ -161,10 +150,7 @@ export function useAddPOItems() {
         body: JSON.stringify({ items }),
       });
       if (!res.ok) {
-        const error = await res
-          .json()
-          .catch(() => ({ message: "Failed to add items to PO" }));
-        throw new Error(error.message || "Failed to add items to PO");
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.addItemsFailed"));
       }
       return res.json();
     },
@@ -196,10 +182,7 @@ export function useUpdatePOItem() {
         body: JSON.stringify(updates),
       });
       if (!res.ok) {
-        const error = await res
-          .json()
-          .catch(() => ({ message: "Failed to update PO item" }));
-        throw new Error(error.message || "Failed to update PO item");
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.updateItemFailed"));
       }
       return res.json();
     },
@@ -227,10 +210,7 @@ export function useDeletePOItem() {
         method: "DELETE",
       });
       if (!res.ok) {
-        const error = await res
-          .json()
-          .catch(() => ({ message: "Failed to delete PO item" }));
-        throw new Error(error.message || "Failed to delete PO item");
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.deleteItemFailed"));
       }
       return res.json();
     },
@@ -252,10 +232,7 @@ export function useDeletePurchaseOrder() {
         method: "DELETE",
       });
       if (!res.ok) {
-        const error = await res
-          .json()
-          .catch(() => ({ message: "Failed to delete purchase order" }));
-        throw new Error(error.message || "Failed to delete purchase order");
+        await throwHttpError(res, i18n.t("common:apiErrors.purchaseOrders.deleteFailed"));
       }
       return id;
     },

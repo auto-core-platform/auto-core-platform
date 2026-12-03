@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -198,5 +198,47 @@ describe('SalesOrderList infinite mode', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(deCommon.dataTable.loading.noPermission)
     expect(screen.queryByRole('button', { name: deCommon.dataTable.loading.retry })).not.toBeInTheDocument()
     expect(salesOrderRequests()).toHaveLength(1)
+  })
+
+  // Regression guard (AUT-1111): explanatory subtitle under the page title violates Kompakte Texte.
+  it('omits the explanatory subtitle while keeping title and new order action', async () => {
+    renderList()
+
+    expect(await screen.findByRole('heading', { level: 1, name: deSales.orders.list.title })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: deSales.orders.list.newOrder })).toBeInTheDocument()
+    expect(screen.queryByText(deSales.orders.list.description)).not.toBeInTheDocument()
+  })
+
+  // Regression guard (AUT-1112): filtered sales-order list shows status once in toolbar and omits repeated row badge; multi-status & unfiltered keep row badges.
+  it('shows the active status in the toolbar and omits the repeated row badge when filtered to CONFIRMED, while multi-status and unfiltered keep row badges', async () => {
+    orders = [
+      createOrder({ id: 'so-1', order_number: 'SO-2026-0001', status: 'CONFIRMED' }),
+      createOrder({ id: 'so-2', order_number: 'SO-2026-0002', status: 'CONFIRMED' }),
+    ]
+    renderList('/sales-orders?filter_status=CONFIRMED')
+
+    await screen.findByText('SO-2026-0001')
+    expect(screen.getByTestId('status-filter-chip-CONFIRMED')).toHaveTextContent('Bestätigt')
+    expect(screen.getAllByText('Bestätigt')).toHaveLength(1)
+    expect(screen.queryByRole('columnheader', { name: deSales.orders.list.columns.status })).not.toBeInTheDocument()
+
+    cleanup()
+    orders = [
+      createOrder({ id: 'so-1', order_number: 'SO-2026-0001', status: 'CONFIRMED' }),
+      createOrder({ id: 'so-2', order_number: 'SO-2026-0002', status: 'DRAFT' }),
+    ]
+    renderList('/sales-orders?filter_status=CONFIRMED,DRAFT')
+
+    await screen.findByText('SO-2026-0001')
+    expect(screen.getByRole('columnheader', { name: deSales.orders.list.columns.status })).toBeInTheDocument()
+    expect(screen.getAllByText('Bestätigt')).toHaveLength(2)
+    expect(screen.getAllByText('Entwurf')).toHaveLength(2)
+
+    cleanup()
+    renderList('/sales-orders')
+
+    await screen.findByText('SO-2026-0001')
+    expect(screen.getByText('Bestätigt')).toBeInTheDocument()
+    expect(screen.getByText('Entwurf')).toBeInTheDocument()
   })
 })

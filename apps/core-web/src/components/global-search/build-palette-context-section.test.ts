@@ -3,9 +3,12 @@ import type { TFunction } from 'i18next'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { LoanerBooking } from '@/api/loaner-vehicles'
 import type { TyreSet } from '@/api/tyre-storage'
-import type { WorkshopOrder } from '@/api/types'
+import type { WarrantyClaim, WorkshopOrder } from '@/api/types'
+import type { WorkshopEstimate } from '@/api/workshop-estimates'
 import { downloadCreditNotePdf, type CreditNoteResponseDto } from '@/api/useCreditNotes'
+import { requestEntityActionConfirm } from '@/features/actions/action-confirm-host'
 import { canPrintCreditNote, canRecordTyreMeasurement } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS, isRegisteredEntityActionId } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -26,6 +29,7 @@ import { triggerBlobDownload } from '@/lib/download'
 import { i18n } from '@/lib/i18n'
 import { buildPaletteContextSection } from './build-palette-context-section'
 
+vi.mock('@/features/actions/action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 vi.mock('@/api/useCreditNotes', async () => {
   const actual = await vi.importActual<typeof import('@/api/useCreditNotes')>('@/api/useCreditNotes')
@@ -497,5 +501,280 @@ describe('credit note print page and palette parity', () => {
     await waitFor(() => expect(downloadCreditNotePdf).toHaveBeenCalledWith('cn-1', { poll: false }))
     expect(triggerBlobDownload).toHaveBeenCalledWith(blob, 'credit_note_cn_2026_0001.pdf')
     expect(generateAndDownload).not.toHaveBeenCalled()
+  })
+})
+
+describe('work order page actions in the palette (AUT-703)', () => {
+  const completedOrder: WorkshopOrder = {
+    id: 'order-1',
+    order_number: 'WO-703',
+    status: 'COMPLETED',
+    purpose: 'CUSTOMER_REPAIR',
+    vehicle_id: 'vehicle-1',
+    odometer: 1000,
+    fuel_level: 50,
+    customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example' },
+    vehicle: { id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2024 },
+    tasks: [],
+    createdAt: '2026-01-01T12:00:00Z',
+    loanerBooking: {
+      id: 'booking-1',
+      status: 'RESERVED',
+      plannedFrom: '2026-12-01T07:00:00.000Z',
+      plannedTo: '2026-12-02T16:00:00.000Z',
+      loanerVehicleId: 'loaner-1',
+      displayName: 'Golf',
+      vehicleMake: 'VW',
+      vehicleModel: 'Golf',
+      vehiclePlate: null,
+    },
+  }
+  const draftClaim = {
+    id: 'claim-1',
+    type: 'GARANTIE',
+    status: 'DRAFT',
+    updatedAt: '2026-11-20T10:00:00.000Z',
+  } as unknown as WarrantyClaim
+
+  function sectionFor(role: string, cancelLoanerBooking?: (bookingId: string) => void) {
+    const navigate = vi.fn()
+    const section = buildPaletteContextSection(
+      { entity: 'workshop_order', id: completedOrder.id },
+      role,
+      '',
+      { order: completedOrder, warrantyClaims: [draftClaim] },
+      translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop, cancelLoanerBooking },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+    return { items: section?.items ?? [], navigate }
+  }
+
+  // WHEN an advisor opens Cmd+K on the order THEN checkout, warranty and loaner actions open the page that runs them.
+  it('opens the checkout, warranty claim and loaner pages with the registry action id', () => {
+    const { items, navigate } = sectionFor('SALES')
+    const byId = (id: string) => items.find((item) => item.id === id)
+
+    byId(ENTITY_ACTION_IDS.workOrderCreateDraftInvoice)?.onSelect()
+    byId(ENTITY_ACTION_IDS.warrantyClaimPrint)?.children?.[0]?.onSelect()
+    byId(ENTITY_ACTION_IDS.loanerBookingHandOver)?.children?.[0]?.onSelect()
+
+    expect(navigate.mock.calls).toEqual([
+      ['/workshop/orders/order-1?action=workOrder.createDraftInvoice'],
+      ['/workshop/orders/order-1/garantie-kulanz?claim=claim-1&action=warrantyClaim.print.claim1'],
+      ['/workshop/loaner-vehicles?vehicle=loaner-1&action=loanerBooking.handOver.booking1'],
+    ])
+    expect(byId(ENTITY_ACTION_IDS.workOrderIssueInvoice)).toBeUndefined()
+    expect(byId(ENTITY_ACTION_IDS.loanerBookingReturn)).toBeUndefined()
+  })
+
+  it('cancels a reserved loaner booking from Cmd+K after a single confirmation when the workshop context provides the mutation', () => {
+    vi.mocked(requestEntityActionConfirm).mockClear()
+    const cancelLoanerBooking = vi.fn()
+    const { items } = sectionFor('SALES', cancelLoanerBooking)
+    const cancelChild = items.find((item) => item.id === ENTITY_ACTION_IDS.loanerBookingCancel)?.children?.[0]
+    expect(cancelChild).toBeDefined()
+
+    cancelChild!.onSelect()
+    expect(cancelLoanerBooking).not.toHaveBeenCalled()
+    expect(requestEntityActionConfirm).toHaveBeenCalledTimes(1)
+    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
+    expect(cancelLoanerBooking).toHaveBeenCalledWith('booking-1')
+  })
+
+  it('navigates to the loaner page without double-confirming when cancelLoanerBooking is absent', () => {
+    vi.mocked(requestEntityActionConfirm).mockClear()
+    const { items, navigate } = sectionFor('SALES')
+    const cancelChild = items.find((item) => item.id === ENTITY_ACTION_IDS.loanerBookingCancel)?.children?.[0]
+    expect(cancelChild).toBeDefined()
+
+    cancelChild!.onSelect()
+    expect(requestEntityActionConfirm).not.toHaveBeenCalled()
+    expect(navigate).toHaveBeenCalledWith(
+      '/workshop/loaner-vehicles?vehicle=loaner-1&action=loanerBooking.cancel.booking1',
+    )
+  })
+
+  it('withholds the page actions from a technician, who has none of these buttons', () => {
+    const ids = sectionFor('TECH').items.map((item) => item.id)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderCheckout)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.warrantyClaimPrint)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.loanerBookingCancel)
+  })
+})
+
+describe('loaner booking protocol print in Cmd+K', () => {
+  const booking = {
+    id: 'booking-print-1',
+    status: 'HANDED_OVER',
+    plannedFrom: '2026-12-01T07:00:00.000Z',
+    plannedTo: '2026-12-02T16:00:00.000Z',
+    loanerVehicleId: 'loaner-1',
+    customer: { id: 'customer-1', firstName: 'Alex', lastName: 'Example', companyName: null },
+    loanerVehicle: { id: 'loaner-1', displayName: 'VW Golf' },
+  } as unknown as LoanerBooking
+
+  function printSection(role: string) {
+    const navigate = vi.fn()
+    return buildPaletteContextSection(
+      { entity: 'loaner_booking', id: booking.id },
+      role,
+      '',
+      { loanerBooking: booking },
+      translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+  }
+
+  it('prints the protocol from Cmd+K for back-office roles and withholds it from a technician', () => {
+    const printSpy = vi.spyOn(window, 'print').mockImplementation(() => undefined)
+    try {
+      const salesSection = printSection('SALES')
+      expect(salesSection?.items.map((item) => item.id)).toEqual([ENTITY_ACTION_IDS.loanerBookingPrint])
+      salesSection!.items[0]!.onSelect()
+      expect(printSpy).toHaveBeenCalledTimes(1)
+
+      expect(printSection('TECH')).toBeNull()
+    } finally {
+      printSpy.mockRestore()
+    }
+  })
+})
+
+describe('work order measurement, estimate and resume-waiting-tasks actions in Cmd+K', () => {
+  const openOrder: WorkshopOrder = {
+    id: 'order-est-1',
+    order_number: 'WO-EST-1',
+    status: 'IN_PROGRESS',
+    purpose: 'CUSTOMER_REPAIR',
+    vehicle_id: 'vehicle-1',
+    odometer: 1000,
+    fuel_level: 50,
+    customer: { id: 'customer-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example' },
+    vehicle: { id: 'vehicle-1', make: 'Audi', model: 'A4', year: 2024 },
+    tasks: [
+      {
+        id: 'task-wait',
+        title: 'Brake pads',
+        lineItemsVersion: 0,
+        status: 'WAITING_CUSTOMER',
+        done: false,
+        lineItems: [],
+      },
+    ],
+    createdAt: '2026-01-01T12:00:00Z',
+  }
+
+  const sentEstimate: WorkshopEstimate = {
+    id: 'est-1',
+    workshop_order_id: 'order-est-1',
+    estimate_number: 'KV-2026-0001',
+    year: 2026,
+    created_at: '2026-10-10T08:00:00.000Z',
+    versions: [
+      {
+        id: 'v1',
+        approval: null,
+        version: 1,
+        status: 'SENT',
+        sent_at: '2026-10-10T08:05:00.000Z',
+        valid_from: null,
+        valid_until: '2026-10-24T08:05:00.000Z',
+        total_net: '180.00',
+        total_tax: '36.00',
+        total_gross: '216.00',
+        snapshot_sha256: null,
+        legal_text_version: null,
+        retain_until: null,
+        legal_hold: false,
+        pdf_generated_at: '2026-10-10T08:05:00.000Z',
+        pdf_generation_error: null,
+      },
+    ],
+    overrun_warning: null,
+    send_enabled: true,
+    customer_send_blockers: [],
+    overrun_threshold_pct: '15.00',
+  }
+
+  function buildOrderSection(role: string | undefined, workOrderEstimate: WorkshopEstimate | null = null) {
+    const navigate = vi.fn()
+    const section = buildPaletteContextSection(
+      { entity: 'workshop_order', id: openOrder.id },
+      role,
+      '',
+      { order: openOrder, workOrderEstimate },
+      translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+    return { items: section?.items ?? [], navigate }
+  }
+
+  it('offers measurement import, create estimate, and resume waiting tasks for SALES and navigates with ?action', () => {
+    const { items, navigate } = buildOrderSection('SALES', null)
+    const ids = items.map((item) => item.id)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderImportMeasurement)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderCreateEstimate)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)
+
+    items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderImportMeasurement)?.onSelect()
+    items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderCreateEstimate)?.onSelect()
+    items.find((item) => item.id === ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)?.onSelect()
+
+    expect(navigate.mock.calls).toEqual([
+      ['/workshop/orders/order-est-1?action=workOrder.importMeasurement'],
+      ['/workshop/orders/order-est-1?action=workOrder.createEstimate'],
+      ['/workshop/orders/order-est-1?action=workOrder.resumeWaitingTasks'],
+    ])
+  })
+
+  it('offers revise, recordDecision, and downloadPdf when estimate has a SENT version', () => {
+    const { items } = buildOrderSection('ADMIN', sentEstimate)
+    const ids = items.map((item) => item.id)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderReviseEstimate)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderRecordEstimateDecision)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderCreateEstimate)
+  })
+
+  it('withholds estimate and resume actions from ACCOUNTING while keeping importMeasurement', () => {
+    const { items } = buildOrderSection('ACCOUNTING', sentEstimate)
+    const ids = items.map((item) => item.id)
+    expect(ids).toContain(ENTITY_ACTION_IDS.workOrderImportMeasurement)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderReviseEstimate)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderRecordEstimateDecision)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)
+  })
+
+  it('withholds measurement import and estimate actions from TECH', () => {
+    const { items } = buildOrderSection('TECH', sentEstimate)
+    const ids = items.map((item) => item.id)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderImportMeasurement)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderReviseEstimate)
+    expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)
   })
 })

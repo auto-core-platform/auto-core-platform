@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 vi.unmock('@/components/settings/accounting-export-settings-panel')
 
+import deErrors from '../../../../../locales/de/errors.json'
 import deSettings from '../../../../../locales/de/settings.json'
 import { AccountingExportSettingsPanel } from './accounting-export-settings-panel'
 
@@ -168,6 +169,25 @@ describe('AccountingExportSettingsPanel', () => {
       name: deSettings.accountingExport.history.title,
     })
     expect(within(heading).queryByRole('button')).not.toBeInTheDocument()
+  })
+
+  it('localizes a blocked export preview using its blocker code', async () => {
+    previewMutateAsync.mockResolvedValue({
+      ...previewResult,
+      canGenerate: false,
+      blockers: [{ code: 'CANCELLED_DOCUMENT', message: 'Cancelled invoices cannot be exported.' }],
+    })
+    render(
+      <MemoryRouter>
+        <AccountingExportSettingsPanel canManageExports />
+      </MemoryRouter>,
+    )
+
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateFrom), { target: { value: '01.01.2026' } })
+    fireEvent.change(screen.getByLabelText(deSettings.accountingExport.filters.dateTo), { target: { value: '31.01.2026' } })
+    fireEvent.click(screen.getByRole('button', { name: deSettings.accountingExport.actions.preview }))
+
+    expect(await screen.findByText(deErrors.codes.CANCELLED_DOCUMENT)).toBeInTheDocument()
   })
 
   it('clears preview after profile autosave so Generate stays disabled', async () => {

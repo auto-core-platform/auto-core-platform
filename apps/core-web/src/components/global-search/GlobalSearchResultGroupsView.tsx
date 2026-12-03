@@ -10,8 +10,19 @@ import { Spinner } from '@/components/ui/spinner'
 import { INTERACTION_LOADING_TIMINGS } from '@/features/interaction/loading-timings'
 import { useDelayedFlag } from '@/hooks/useDelayedFlag'
 import { i18n } from '@/lib/i18n'
+import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
 import type { RecentSearchItem } from './global-search-recent'
 import { getSearchPrefixes, SEARCH_TYPE_REGISTRY } from './global-search-types'
+
+const TYRE_SET_STATUSES = new Set(['NEW', 'IN_STORAGE', 'ON_VEHICLE', 'RETURNED', 'DISPOSED'])
+
+function formatResultSubtitle(item: RecentSearchItem): string | null {
+  if (!item.subtitle) return null
+  if (item.type !== 'tyre_set') return item.subtitle
+  const [first, ...rest] = item.subtitle.split(' · ')
+  if (!TYRE_SET_STATUSES.has(first)) return item.subtitle
+  return [formatTyreSetStatusLabel(first), ...rest].join(' · ')
+}
 
 function ResultRow({
   item,
@@ -26,14 +37,16 @@ function ResultRow({
   onSelect: (item: RecentSearchItem) => void
   children?: ReactNode
 }) {
+  useTranslation('enums')
   const Icon = SEARCH_TYPE_REGISTRY[item.type].icon
+  const subtitle = formatResultSubtitle(item)
 
   return (
     <CommandItem value={value} onSelect={() => onSelect(item)}>
       <Icon aria-hidden="true" className="mr-2 h-4 w-4 shrink-0 text-muted-foreground" />
       <div className="flex min-w-0 flex-1 flex-col">
         <span className="truncate font-medium">{item.title}</span>
-        {item.subtitle ? <span className="truncate text-xs text-muted-foreground">{item.subtitle}</span> : null}
+        {subtitle ? <span className="truncate text-xs text-muted-foreground">{subtitle}</span> : null}
       </div>
       {badge ? (
         <Badge variant="outline" className="ml-2 shrink-0 font-normal">

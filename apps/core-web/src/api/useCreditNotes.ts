@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import {
   downloadPdfFromGetUrl,
@@ -71,11 +71,11 @@ export function useCreditNotes(params: CreditNotesListParams = {}) {
   })
 }
 
-export function useCreditNote(id: string) {
-  return useQuery<CreditNoteResponseDto>({
+export function creditNoteDetailQueryOptions(id: string) {
+  return queryOptions({
     queryKey: creditNoteKeys.detail(id),
-    queryFn: async () => {
-      const response = await fetchWithAuth(`${CREDIT_NOTES_API}/${id}`)
+    queryFn: async ({ signal }) => {
+      const response = await fetchWithAuth(`${CREDIT_NOTES_API}/${id}`, { signal })
       if (!response.ok) {
         await parseError(response, 'Failed to fetch credit note')
       }
@@ -83,6 +83,10 @@ export function useCreditNote(id: string) {
     },
     enabled: Boolean(id),
   })
+}
+
+export function useCreditNote(id: string) {
+  return useQuery(creditNoteDetailQueryOptions(id))
 }
 
 export function useInvoiceCreditContext(invoiceId: string) {

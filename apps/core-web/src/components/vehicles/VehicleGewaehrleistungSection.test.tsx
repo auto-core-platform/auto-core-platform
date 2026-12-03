@@ -113,4 +113,12 @@ describe('VehicleGewaehrleistungSection', () => {
     expect(screen.queryByText(/Vermutungsfrist bis/)).not.toBeInTheDocument()
     expect(screen.queryByText(activeBadgeLabel)).not.toBeInTheDocument()
   })
+
+  // Regression guard (AUT-1112): empty Gewährleistung section has no sentence.
+  it('leaves the section silently empty without a completed sale sentence when sales is empty', () => {
+    render(<VehicleGewaehrleistungSection sales={[]} />)
+
+    expect(screen.getByRole('heading', { name: 'Gewährleistung' })).toBeInTheDocument()
+    expect(screen.queryByText('Keine abgeschlossene Fahrzeugverkaufs-Gewährleistung vorhanden.')).not.toBeInTheDocument()
+  })
 })

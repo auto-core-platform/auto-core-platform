@@ -14,6 +14,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { CatalogSourceBanner } from '@/components/workshop/CatalogSourceBanner'
 import type { CatalogProviderOemConcern, WorkshopOrder } from '@/api/types'
 import { isWorkshopTechAssignableStatus } from '@/features/actions/action-role-predicates'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createWorkshopOrderJobCardPdfAction } from '@/features/actions/work-order-row-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
@@ -176,7 +177,12 @@ export function OrderTopBar({
 
             <div className="flex flex-wrap gap-2">
               {checkInHref ? (
-                <Button variant="default" className="min-h-11" asChild>
+                <Button
+                  variant="default"
+                  className="min-h-11"
+                  data-action-id={ENTITY_ACTION_IDS.workOrderCheckIn}
+                  asChild
+                >
                   <Link to={checkInHref} data-testid="workshop-order-check-in-link">
                     {t('orderHeader.startCheckIn')}
                   </Link>

@@ -2,11 +2,12 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useRecordCommunicationEvent, type useCustomerCommunicationPreferences } from '@/api/customer-consent'
+import { getErrorMessage } from '@/lib/error-utils'
 
 type Preferences = ReturnType<typeof useCustomerCommunicationPreferences>['data']
 
 function failureMessage(error: unknown, fallback: string) {
-  return error instanceof Error ? error.message : fallback
+  return getErrorMessage(error, fallback)
 }
 
 /** Grant and revoke dialogs of the consent panel: their form state and the recorded events. */

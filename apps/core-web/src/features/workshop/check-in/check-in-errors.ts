@@ -1,5 +1,5 @@
 import { translateApiError } from '@/api/api-error'
-import { getErrorBody } from '@/lib/error-utils'
+import { getErrorBody, getErrorMessage } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 
 export const WORKSHOP_CHECK_IN_ERROR_CODES = [
@@ -51,13 +51,9 @@ export function createCheckInHttpError(
   response: Response,
   body: { message?: string | string[]; code?: string },
 ): Error & { status: number; code?: string; data?: { code?: string } } {
-  const raw = body.message
-  const message =
-    typeof raw === 'string'
-      ? raw
-      : Array.isArray(raw)
-        ? raw.join(', ')
-        : 'Request failed'
+  const message = getErrorMessage({
+    response: { status: response.status, data: body },
+  })
   const err = new Error(message) as Error & {
     status: number
     code?: string

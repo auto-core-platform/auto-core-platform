@@ -1,4 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { parseHttpError, throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
 import type {
@@ -439,11 +441,7 @@ function comparePickListOrders(
 }
 
 async function parseErrorResponse(response: Response, fallbackMessage: string): Promise<WorkshopApiError> {
-  const payload = await response.json().catch(() => ({})) as ApiErrorBody & { message?: string }
-  const error = new Error(payload.message || fallbackMessage) as WorkshopApiError
-  error.status = response.status
-  error.data = payload
-  return error
+  return parseHttpError(response, fallbackMessage)
 }
 
 async function fetchWorkshopOrdersPage(queryParams: DataTableQueryParams): Promise<WorkshopOrderResponse> {
@@ -870,8 +868,7 @@ export const useDeleteWorkshopTask = () => {
         method: 'DELETE',
       })
       if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: 'Failed to delete task' }))
-        throw new Error(error.message || 'Failed to delete task')
+        await throwHttpError(response, i18n.t('common:apiErrors.workshop.deleteTaskFailed'))
       }
       const json = await response.json()
       return normalizeOrder(json)
@@ -947,7 +944,7 @@ export const usePickWorkshopParts = () => {
         body: JSON.stringify(payload),
       })
       if (!response.ok) {
-        throw await parseErrorResponse(response, 'Failed to pick parts')
+        throw await parseErrorResponse(response, i18n.t('workshop:pick.drawer.failed'))
       }
       return response.json()
     },
@@ -967,8 +964,7 @@ export const useCreateInvoiceFromWorkshopOrder = () => {
         method: 'POST',
       })
       if (!response.ok) {
-        const error = await response.json().catch(() => ({ message: 'Failed to create invoice from workshop order' }))
-        throw new Error(error.message || 'Failed to create invoice from workshop order')
+        await throwHttpError(response, i18n.t('common:apiErrors.workshop.createInvoiceFailed'))
       }
       return response.json()
     },
@@ -1005,10 +1001,7 @@ export function useGenerateWorkshopPdf() {
         { method: 'POST' },
       )
       if (!response.ok) {
-        const payload = await response.json().catch(() => ({
-          message: 'Failed to generate PDF',
-        }))
-        throw new Error(payload.message || 'Failed to generate PDF')
+        await throwHttpError(response, i18n.t('common:apiErrors.workshop.generatePdfFailed'))
       }
       return response.json() as Promise<{
         message?: string
@@ -1184,17 +1177,7 @@ export const registrationIntakeKeys = {
 }
 
 async function parseWorkshopApiError(response: Response, fallback: string): Promise<Error> {
-  const body = (await response.json().catch(() => ({}))) as ApiErrorBody
-  const message =
-    typeof body.message === 'string'
-      ? body.message
-      : Array.isArray(body.message)
-        ? body.message.join(', ')
-        : fallback
-  const err = new Error(message) as WorkshopApiError
-  err.status = response.status
-  err.data = body
-  return err
+  return parseHttpError(response, fallback)
 }
 
 export function useCreateRegistrationIntake() {

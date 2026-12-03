@@ -1,4 +1,4 @@
-import { ArrowLeft, Plus } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { Link, useParams, useSearchParams } from "react-router-dom";
@@ -6,6 +6,9 @@ import { toast } from "sonner";
 import type { WarrantyClaimStatus } from "@/api/types";
 import { useCreateWarrantyClaim, useWarrantyClaim, useWarrantyClaims } from "@/api/warranty-claims";
 import { useWorkshopOrder } from "@/api/workshop";
+import { useActiveSessionRole } from "@/features/actions/use-active-session-role";
+import { CreateWarrantyClaimButton } from "@/features/workshop/warranty-claims/CreateWarrantyClaimButton";
+import { WARRANTY_CLAIM_SEARCH_PARAM } from "@/features/actions/warranty-claim-actions";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
@@ -21,7 +24,7 @@ import {
 import { getErrorMessage } from "@/lib/error-utils";
 
 const STATUS_PARAM = "status";
-const CLAIM_PARAM = "claim";
+const CLAIM_PARAM = WARRANTY_CLAIM_SEARCH_PARAM;
 
 export function WorkshopOrderWarrantyClaims() {
   const { t } = useTranslation("workshop");
@@ -84,6 +87,8 @@ export function WorkshopOrderWarrantyClaims() {
     }
   };
 
+  const role = useActiveSessionRole();
+
   if (orderQuery.isLoading) {
     return <DetailSkeleton label={t("orderDetail.loading")} />;
   }
@@ -125,10 +130,12 @@ export function WorkshopOrderWarrantyClaims() {
           vehicle: vehicleName ? ` · ${vehicleName}` : "",
         })}
         actions={
-          <Button className="max-md:min-h-11" onClick={() => void handleCreate()} disabled={createClaim.isPending}>
-            <Plus className="h-4 w-4" aria-hidden />
-            {t("warrantyClaimsPage.create")}
-          </Button>
+          <CreateWarrantyClaimButton
+            order={order}
+            activeRole={role}
+            pending={createClaim.isPending}
+            onCreate={() => void handleCreate()}
+          />
         }
       />
 
@@ -182,16 +189,13 @@ export function WorkshopOrderWarrantyClaims() {
               claim={activeClaimQuery.data}
               tasks={order.tasks ?? []}
               lineClaimedElsewhere={lineClaimedElsewhere}
+              activeRole={role}
             />
           ) : activeClaimQuery.isError ? (
             <p role="alert" className="text-sm text-destructive">
               {getErrorMessage(activeClaimQuery.error, t("warrantyClaimsPage.claimLoadError"))}
             </p>
-          ) : (
-            <Empty className="border">
-              <EmptyDescription>{t("warrantyClaimsPage.selectOrCreate")}</EmptyDescription>
-            </Empty>
-          )}
+          ) : null}
         </div>
       </div>
     </div>

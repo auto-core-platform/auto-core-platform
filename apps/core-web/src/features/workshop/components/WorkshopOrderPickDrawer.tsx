@@ -1,3 +1,4 @@
+import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
@@ -271,21 +272,21 @@ function WorkshopOrderPickDrawerBody({
       toast.success(t('pick.drawer.success'))
       onOpenChange(false)
     } catch (error) {
-      const mutationError = error as { status?: number; message?: string }
-      if (mutationError.status === 409) {
+      const status = getErrorStatus(error)
+      if (status === 409) {
         toast.error(t('pick.drawer.conflict'))
         queryClient.invalidateQueries({ queryKey: workshopKeys.detail(orderId) })
         queryClient.invalidateQueries({ queryKey: workshopKeys.pickList() })
         return
       }
 
-      if (mutationError.status === 404) {
-        toast.error(mutationError.message || t('pick.drawer.notFound'))
+      if (status === 404) {
+        toast.error(getErrorMessage(error, t('pick.drawer.notFound')))
         onOpenChange(false)
         return
       }
 
-      toast.error(mutationError.message || t('pick.drawer.failed'))
+      toast.error(getErrorMessage(error, t('pick.drawer.failed')))
     }
   }
 

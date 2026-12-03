@@ -74,6 +74,19 @@ describe('agent-proposals api hooks', () => {
     vi.clearAllMocks()
   })
 
+  it('keeps the HTTP status and request reference when approving fails', async () => {
+    vi.mocked(fetchWithAuth).mockResolvedValueOnce(
+      createJsonResponse({ requestId: 'req-approval' }, false, 500),
+    )
+    const wrapper = createWrapper(createQueryClient())
+    const { result } = renderHook(() => useApproveAgentProposal(), { wrapper })
+
+    await expect(result.current.mutateAsync('prop-1')).rejects.toMatchObject({
+      status: 500,
+      data: { requestId: 'req-approval' },
+    })
+  })
+
   describe('agentProposalKeys', () => {
     it('generates consistent structured query keys', () => {
       expect(agentProposalKeys.all).toEqual(['agent-proposals'])

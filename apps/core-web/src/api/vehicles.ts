@@ -13,6 +13,8 @@ import {
 import { hasUtcDayChanged } from '@/lib/date-utils'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
 import { MAX_VEHICLE_LIST_PAGE_SIZE, clampPageSize } from '@/lib/list-page-size'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { patchRecordInCache, restoreRecordFields } from '@/lib/optimistic-record-patch'
 import { buildDataTableUrl } from './data-table-query'
@@ -76,8 +78,7 @@ async function requestVehicleParty<T>(url: string, init: RequestInit, fallback: 
     headers: init.body ? { 'Content-Type': 'application/json' } : undefined,
   })
   if (!response.ok) {
-    const payload = (await response.json().catch(() => ({}))) as { message?: string }
-    throw Object.assign(new Error(payload.message || fallback), { status: response.status, data: payload })
+    await throwHttpError(response, fallback)
   }
   return response.json() as Promise<T>
 }
@@ -196,14 +197,8 @@ export function useCreateVehicle() {
         body: JSON.stringify(data),
       })
       if (!response.ok) {
-        const payload = await response
-          .json()
-          .catch(() => ({ message: 'Failed to create vehicle' }))
         // The status tells a definite refusal from a lost response (no status), which the list reports as unconfirmed.
-        throw Object.assign(new Error(payload.message || 'Failed to create vehicle'), {
-          status: response.status,
-          data: payload,
-        })
+        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.createFailed'))
       }
       return response.json()
     },
@@ -223,10 +218,7 @@ export function useResolveVehicleIdentity() {
         method: 'POST',
       })
       if (!response.ok) {
-        const payload = await response
-          .json()
-          .catch(() => ({ message: 'Failed to resolve vehicle identity' }))
-        throw new Error(payload.message || 'Failed to resolve vehicle identity')
+        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.resolveIdentityFailed'))
       }
       return response.json() as Promise<Vehicle>
     },
@@ -268,13 +260,7 @@ export function useUpdateVehicle() {
         body: JSON.stringify(data),
       })
       if (!response.ok) {
-        const payload = await response
-          .json()
-          .catch(() => ({ message: 'Failed to update vehicle' }))
-        throw Object.assign(new Error(payload.message || 'Failed to update vehicle'), {
-          status: response.status,
-          data: payload,
-        })
+        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.updateFailed'))
       }
       return response.json()
     },
@@ -337,8 +323,7 @@ export function useRecordPickerlContact() {
         body: JSON.stringify(body),
       })
       if (!response.ok) {
-        const text = await response.text()
-        throw new Error(text || 'Failed to record pickerl contact')
+        await throwHttpError(response, i18n.t('common:apiErrors.vehicles.recordPickerlContactFailed'))
       }
       return (await response.json()) as components['schemas']['PickerlContactLogResponseDto']
     },
