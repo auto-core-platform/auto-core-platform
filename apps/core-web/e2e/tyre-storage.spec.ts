@@ -968,3 +968,81 @@ test.describe('AUT-1162: Kompakte Texte on tyre-set detail', () => {
     })
   })
 })
+
+test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and URL state', () => {
+  test('WHEN the list is shown at 390x844 THEN the first card is in viewport with plate, status, Regal / Platz and date, no 375px overflow, and no Filter button at 1280px', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const storedWithRack = {
+      ...mockTyreSet,
+      locationCode: 'QA1130R-R01',
+      binLabel: 'QA1130R-R01-A3',
+      plannedSwapOn: '2026-03-01',
+    }
+    const rackNoBin = {
+      ...mockTyreSet,
+      id: 'tyre-set-2',
+      label: 'Ganzjahres 17"',
+      locationCode: 'QA1130R-R02',
+      binLabel: null,
+      vehiclePlate: 'T-1130QA',
+      plannedSwapOn: '2026-04-15',
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { id: 'loc-1', code: 'QA1130R-R01', name: 'QA1130R Regal 01', type: 'customer_storage' },
+        ]),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([storedWithRack, rackNoBin])),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await waitForDeNamespace(page, 'inventory')
+
+    const firstCard = page.locator('[data-table-row="true"]').first()
+    await expect(firstCard).toBeVisible({ timeout: 20_000 })
+    await expect(firstCard).toBeInViewport()
+    await expect(firstCard).toContainText('Winter 18"')
+    await expect(firstCard).toContainText(DE_STATUS.IN_STORAGE)
+    await expect(firstCard).toContainText('Demo Kunde · W-TEST-1')
+    await expect(firstCard).toContainText('QA1130R-R01 · QA1130R-R01-A3 · 01.03.2026')
+    await expectNoPageScroll(page)
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-1122-list-mobile-390-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(firstCard).toBeVisible()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1122-list-mobile-375-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(page.getByRole('button', { name: /^Filter/ })).toBeHidden()
+    await expect(page.getByText('QA1130R-R01 · QA1130R-R01-A3')).toBeVisible()
+    await expect(page.getByText('QA1130R-R02')).toBeVisible()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1122-list-desktop-1280-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+

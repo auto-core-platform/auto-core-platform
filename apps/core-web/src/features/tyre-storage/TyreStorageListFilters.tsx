@@ -1,8 +1,12 @@
+import { useState } from 'react'
+import { SlidersHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import type { Customer } from '@/api/types'
 import type { StorageLocation } from '@/api/locations'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import { Button } from '@/components/ui/button'
+import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -15,7 +19,11 @@ import {
 } from '@/components/ui/select'
 
 import { TYRE_STORAGE_FILTER_ALL, type TyreStorageListViewMode } from './tyre-storage-list-constants'
-import { filtersLockedForDueView } from './tyre-storage-list-model'
+import {
+  countActiveTyreStorageFilters,
+  filtersLockedForDueView,
+  formatStorageLocationOption,
+} from './tyre-storage-list-model'
 
 export type TyreStorageListFiltersProps = {
   viewMode: TyreStorageListViewMode
@@ -36,10 +44,31 @@ export type TyreStorageListFiltersProps = {
   storageLocations: StorageLocation[]
 }
 
-export function TyreStorageListFilters({
-  viewMode,
-  search,
-  onSearchChange,
+function MobileFilterToggleButton({
+  activeCount,
+  label,
+}: {
+  activeCount: number
+  label: string
+}) {
+  return (
+    <CollapsibleTrigger asChild>
+      <Button type="button" variant="outline" className="min-h-11 shrink-0 gap-2 md:hidden">
+        <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+        <span>{label}</span>
+        {activeCount > 0 ? (
+          <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1.5 text-xs font-medium text-primary-foreground">
+            {activeCount}
+          </span>
+        ) : null}
+      </Button>
+    </CollapsibleTrigger>
+  )
+}
+
+function CollapsibleFilterFields({
+  filtersOpen,
+  filtersLocked,
   season,
   onSeasonChange,
   status,
@@ -53,95 +82,138 @@ export function TyreStorageListFilters({
   dueTo,
   onDueToChange,
   storageLocations,
-}: TyreStorageListFiltersProps) {
+}: Omit<TyreStorageListFiltersProps, 'viewMode' | 'search' | 'onSearchChange'> & {
+  filtersOpen: boolean
+  filtersLocked: boolean
+}) {
   const { t } = useTranslation('inventory')
-  const filtersLocked = filtersLockedForDueView(viewMode)
+  const containerClass = filtersOpen ? 'col-span-2 grid grid-cols-2 gap-3 md:contents' : 'hidden md:contents'
+  const customerLockClass = filtersLocked ? 'pointer-events-none opacity-50' : ''
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="grid grid-cols-2 gap-3 md:flex md:flex-row md:flex-wrap md:items-end">
-        <div className="col-span-2 space-y-1 md:col-span-1">
+    <div className={containerClass}>
+      <div className={`col-span-2 min-w-0 space-y-1 md:col-span-1 md:min-w-[16rem] ${customerLockClass}`}>
+        <Label>{t('tyreStorage.list.filters.customer')}</Label>
+        <CustomerSearch value={customerFilter} onChange={onCustomerFilterChange} />
+      </div>
+      <div className="space-y-1">
+        <Label>{t('tyreStorage.list.filters.season')}</Label>
+        <Select value={season} onValueChange={onSeasonChange} disabled={filtersLocked}>
+          <SelectTrigger className="min-h-11 w-full md:w-40">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={TYRE_STORAGE_FILTER_ALL}>{t('tyreStorage.list.filters.all')}</SelectItem>
+            <SelectItem value="WINTER">{t('tyreStorage.list.filters.winter')}</SelectItem>
+            <SelectItem value="SUMMER">{t('tyreStorage.list.filters.summer')}</SelectItem>
+            <SelectItem value="ALL_SEASON">{t('tyreStorage.list.filters.allSeason')}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-1">
+        <Label>{t('tyreStorage.list.filters.status')}</Label>
+        <Select value={status} onValueChange={onStatusChange} disabled={filtersLocked}>
+          <SelectTrigger className="min-h-11 w-full md:w-44">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={TYRE_STORAGE_FILTER_ALL}>{t('tyreStorage.list.filters.all')}</SelectItem>
+            <SelectItem value="NEW">{t('tyreStorage.list.filters.new')}</SelectItem>
+            <SelectItem value="IN_STORAGE">{t('tyreStorage.list.filters.inStorage')}</SelectItem>
+            <SelectItem value="ON_VEHICLE">{t('tyreStorage.list.filters.onVehicle')}</SelectItem>
+            <SelectItem value="DISPOSED">{t('tyreStorage.list.filters.disposed')}</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="col-span-2 space-y-1 md:col-span-1">
+        <Label>{t('tyreStorage.list.filters.location')}</Label>
+        <Select value={locationId} onValueChange={onLocationIdChange} disabled={filtersLocked}>
+          <SelectTrigger className="min-h-11 w-full md:w-56">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={TYRE_STORAGE_FILTER_ALL}>{t('tyreStorage.list.filters.all')}</SelectItem>
+            {storageLocations.map((loc) => (
+              <SelectItem key={loc.id} value={loc.id}>
+                {formatStorageLocationOption(loc)}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="col-span-2 w-full space-y-1 sm:col-span-1 sm:min-w-[10.5rem]">
+        <Label>{t('tyreStorage.list.filters.dueFrom')}</Label>
+        <DateField
+          aria-label={t('tyreStorage.list.filters.dueFrom')}
+          className="min-h-11"
+          value={dueFrom}
+          onChange={onDueFromChange}
+          disabled={filtersLocked}
+        />
+      </div>
+      <div className="col-span-2 w-full space-y-1 sm:col-span-1 sm:min-w-[10.5rem]">
+        <Label>{t('tyreStorage.list.filters.dueTo')}</Label>
+        <DateField
+          aria-label={t('tyreStorage.list.filters.dueTo')}
+          className="min-h-11"
+          value={dueTo}
+          onChange={onDueToChange}
+          disabled={filtersLocked}
+        />
+      </div>
+    </div>
+  )
+}
+
+export function TyreStorageListFilters(props: TyreStorageListFiltersProps) {
+  const { t } = useTranslation('inventory')
+  const [filtersOpen, setFiltersOpen] = useState(false)
+  const filtersLocked = filtersLockedForDueView(props.viewMode)
+  const activeFilterCount = countActiveTyreStorageFilters({
+    customerId: props.customerFilter?.id,
+    season: props.season,
+    status: props.status,
+    locationId: props.locationId,
+    dueFrom: props.dueFrom,
+    dueTo: props.dueTo,
+  })
+
+  return (
+    <Collapsible
+      open={filtersOpen}
+      onOpenChange={setFiltersOpen}
+      className="grid grid-cols-2 gap-3 md:flex md:flex-row md:flex-wrap md:items-end"
+    >
+      <div className="col-span-2 flex items-end gap-2 md:col-span-1">
+        <div className="min-w-0 flex-1 space-y-1 md:flex-none">
           <Label>{t('tyreStorage.list.filters.plateVin')}</Label>
           <Input
             className="max-w-md min-h-11 text-base"
             placeholder={t('tyreStorage.list.filters.searchPlateVin')}
-            value={search}
-            onChange={(event) => onSearchChange(event.target.value)}
+            value={props.search}
+            onChange={(event) => props.onSearchChange(event.target.value)}
             disabled={filtersLocked}
           />
         </div>
-        <div
-          className={`col-span-2 min-w-0 space-y-1 md:col-span-1 md:min-w-[16rem] ${filtersLocked ? 'pointer-events-none opacity-50' : ''}`}
-        >
-          <Label>{t('tyreStorage.list.filters.customer')}</Label>
-          <CustomerSearch value={customerFilter} onChange={onCustomerFilterChange} />
-        </div>
-        <div className="space-y-1">
-          <Label>{t('tyreStorage.list.filters.season')}</Label>
-          <Select value={season} onValueChange={onSeasonChange} disabled={filtersLocked}>
-            <SelectTrigger className="min-h-11 w-full md:w-40">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TYRE_STORAGE_FILTER_ALL}>{t('tyreStorage.list.filters.all')}</SelectItem>
-              <SelectItem value="WINTER">{t('tyreStorage.list.filters.winter')}</SelectItem>
-              <SelectItem value="SUMMER">{t('tyreStorage.list.filters.summer')}</SelectItem>
-              <SelectItem value="ALL_SEASON">{t('tyreStorage.list.filters.allSeason')}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1">
-          <Label>{t('tyreStorage.list.filters.status')}</Label>
-          <Select value={status} onValueChange={onStatusChange} disabled={filtersLocked}>
-            <SelectTrigger className="min-h-11 w-full md:w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TYRE_STORAGE_FILTER_ALL}>{t('tyreStorage.list.filters.all')}</SelectItem>
-              <SelectItem value="NEW">{t('tyreStorage.list.filters.new')}</SelectItem>
-              <SelectItem value="IN_STORAGE">{t('tyreStorage.list.filters.inStorage')}</SelectItem>
-              <SelectItem value="ON_VEHICLE">{t('tyreStorage.list.filters.onVehicle')}</SelectItem>
-              <SelectItem value="DISPOSED">{t('tyreStorage.list.filters.disposed')}</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="space-y-1">
-          <Label>{t('tyreStorage.list.filters.location')}</Label>
-          <Select value={locationId} onValueChange={onLocationIdChange} disabled={filtersLocked}>
-            <SelectTrigger className="min-h-11 w-full md:w-44">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={TYRE_STORAGE_FILTER_ALL}>{t('tyreStorage.list.filters.all')}</SelectItem>
-              {storageLocations.map((loc) => (
-                <SelectItem key={loc.id} value={loc.id}>
-                  {loc.code}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="col-span-2 w-full space-y-1 sm:col-span-1 sm:min-w-[10.5rem]">
-          <Label>{t('tyreStorage.list.filters.dueFrom')}</Label>
-          <DateField
-            aria-label={t('tyreStorage.list.filters.dueFrom')}
-            className="min-h-11"
-            value={dueFrom}
-            onChange={onDueFromChange}
-            disabled={filtersLocked}
-          />
-        </div>
-        <div className="col-span-2 w-full space-y-1 sm:col-span-1 sm:min-w-[10.5rem]">
-          <Label>{t('tyreStorage.list.filters.dueTo')}</Label>
-          <DateField
-            aria-label={t('tyreStorage.list.filters.dueTo')}
-            className="min-h-11"
-            value={dueTo}
-            onChange={onDueToChange}
-            disabled={filtersLocked}
-          />
-        </div>
+        <MobileFilterToggleButton activeCount={activeFilterCount} label={t('tyreStorage.list.filters.toggle')} />
       </div>
-    </div>
+      <CollapsibleFilterFields
+        filtersOpen={filtersOpen}
+        filtersLocked={filtersLocked}
+        season={props.season}
+        onSeasonChange={props.onSeasonChange}
+        status={props.status}
+        onStatusChange={props.onStatusChange}
+        locationId={props.locationId}
+        onLocationIdChange={props.onLocationIdChange}
+        customerFilter={props.customerFilter}
+        onCustomerFilterChange={props.onCustomerFilterChange}
+        dueFrom={props.dueFrom}
+        onDueFromChange={props.onDueFromChange}
+        dueTo={props.dueTo}
+        onDueToChange={props.onDueToChange}
+        storageLocations={props.storageLocations}
+      />
+    </Collapsible>
   )
 }

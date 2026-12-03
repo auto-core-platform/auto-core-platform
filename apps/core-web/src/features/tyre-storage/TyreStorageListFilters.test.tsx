@@ -1,0 +1,73 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+
+import { registerGermanUiForTests } from '@/test/german-ui'
+import deInventory from '../../../../../locales/de/inventory.json'
+import { TYRE_STORAGE_FILTER_ALL } from './tyre-storage-list-constants'
+import { TyreStorageListFilters } from './TyreStorageListFilters'
+
+registerGermanUiForTests()
+
+vi.mock('@/components/sales/CustomerSearch', () => ({
+  CustomerSearch: () => <div data-testid="customer-search" />,
+}))
+
+function renderFilters(overrides: Partial<React.ComponentProps<typeof TyreStorageListFilters>> = {}) {
+  return render(
+    <TyreStorageListFilters
+      viewMode="all"
+      search=""
+      onSearchChange={vi.fn()}
+      season={TYRE_STORAGE_FILTER_ALL}
+      onSeasonChange={vi.fn()}
+      status={TYRE_STORAGE_FILTER_ALL}
+      onStatusChange={vi.fn()}
+      locationId={TYRE_STORAGE_FILTER_ALL}
+      onLocationIdChange={vi.fn()}
+      customerFilter={null}
+      onCustomerFilterChange={vi.fn()}
+      dueFrom=""
+      onDueFromChange={vi.fn()}
+      dueTo=""
+      onDueToChange={vi.fn()}
+      storageLocations={[
+        { id: 'loc-1', code: 'QA1130R-R01', name: 'QA1130R Regal 01', type: 'customer_storage' },
+      ]}
+      {...overrides}
+    />,
+  )
+}
+
+describe('TyreStorageListFilters', () => {
+  // AUT-1122 scenario 5
+  it('shows code · name in the Lagerort filter options', async () => {
+    Object.assign(Element.prototype, {
+      hasPointerCapture: () => false,
+      setPointerCapture: () => undefined,
+      releasePointerCapture: () => undefined,
+      scrollIntoView: () => undefined,
+    })
+    renderFilters()
+    const trigger = screen
+      .getAllByText(deInventory.tyreStorage.list.filters.location)
+      .map((label) => label.parentElement!.querySelector('button[role="combobox"]'))
+      .find((candidate): candidate is HTMLButtonElement => candidate !== null)!
+    fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false, pointerType: 'mouse' })
+    const listbox = await screen.findByRole('listbox')
+    expect(within(listbox).getByRole('option', { name: 'QA1130R-R01 · QA1130R Regal 01' })).toBeInTheDocument()
+  })
+
+  it('shows active filter count badge on the mobile Filter toggle button and expands on click', () => {
+    renderFilters({
+      status: 'IN_STORAGE',
+      season: 'WINTER',
+      dueFrom: '2026-01-01',
+    })
+    const filterButton = screen.getByRole('button', { name: /Filter/ })
+    expect(filterButton).toHaveAttribute('aria-expanded', 'false')
+    expect(within(filterButton).getByText('3')).toBeInTheDocument()
+
+    fireEvent.click(filterButton)
+    expect(filterButton).toHaveAttribute('aria-expanded', 'true')
+  })
+})

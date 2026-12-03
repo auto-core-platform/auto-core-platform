@@ -336,6 +336,7 @@
         "location": "Location",
         "dueFrom": "Due from",
         "dueTo": "Due to",
+        "toggle": "Filters",
         "all": "All",
         "winter": "Winter",
         "summer": "Summer",
@@ -353,7 +354,7 @@
         "plate": "Plate",
         "season": "Season",
         "status": "Status",
-        "bin": "Bin",
+        "bin": "Rack / Bin",
         "swapDue": "Swap due"
       },
       "exportFailed": "CSV export failed",

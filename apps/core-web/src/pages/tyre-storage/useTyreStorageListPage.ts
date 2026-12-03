@@ -12,7 +12,7 @@ function toFilterState(
     season: state.season,
     status: state.status,
     locationId: state.locationId,
-    customerId: state.customerFilter?.id,
+    customerId: state.customerId ?? state.customerFilter?.id,
     dueFrom: state.dueFrom,
     dueTo: state.dueTo,
     viewMode: state.viewMode,

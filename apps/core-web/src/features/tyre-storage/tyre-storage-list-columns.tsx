@@ -8,6 +8,7 @@ import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
 import { formatIsoDateOnly } from '@/lib/format'
 
 import type { TyreStorageListViewMode } from './tyre-storage-list-constants'
+import { formatTyreSetRackAndBin } from './tyre-storage-list-model'
 
 type ColumnOptions = {
   t: TFunction<'inventory'>
@@ -54,6 +55,7 @@ function sharedTyreSetColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
     },
     {
       accessorKey: 'status',
+      meta: { mobile: 'status' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.status')} />
       ),
@@ -63,10 +65,20 @@ function sharedTyreSetColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
     },
     {
       accessorKey: 'binLabel',
+      meta: { mobile: 'details' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.bin')} />
       ),
-      cell: ({ row }) => row.original.binLabel ?? emDash,
+      cell: ({ row }) => {
+        const rackAndBin = formatTyreSetRackAndBin(row.original, emDash)
+        const swapDue = row.original.plannedSwapOn ? formatIsoDateOnly(row.original.plannedSwapOn) : null
+        return (
+          <span className="text-sm text-muted-foreground md:text-foreground">
+            {rackAndBin}
+            {swapDue ? <span className="md:hidden"> · {swapDue}</span> : null}
+          </span>
+        )
+      },
     },
     {
       accessorKey: 'plannedSwapOn',
@@ -81,10 +93,11 @@ function sharedTyreSetColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
 
 /** Column definitions for the tyre storage list; due view adds phone and email. */
 export function createTyreStorageListColumns(options: ColumnOptions): ColumnDef<TyreSet>[] {
-  const { t } = options
+  const { t, emDash } = options
   const columns: ColumnDef<TyreSet>[] = [
     {
       accessorKey: 'label',
+      meta: { mobile: 'title' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.label')} />
       ),
@@ -92,8 +105,17 @@ export function createTyreStorageListColumns(options: ColumnOptions): ColumnDef<
     },
     {
       accessorKey: 'customerName',
+      meta: { mobile: 'subtitle' },
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.customer')} />
+      ),
+      cell: ({ row }) => (
+        <>
+          <span>{row.original.customerName ?? emDash}</span>
+          {row.original.vehiclePlate ? (
+            <span className="md:hidden"> · {row.original.vehiclePlate}</span>
+          ) : null}
+        </>
       ),
     },
   ]
