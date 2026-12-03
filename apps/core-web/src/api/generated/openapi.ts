@@ -13037,6 +13037,9 @@ export interface components {
             status: "GOOD" | "RECOMMENDED" | "URGENT" | null;
             reasonCodes: ("TREAD_BELOW_LEGAL_MINIMUM" | "AT_WINTER_TREAD_INSUFFICIENT" | "TREAD_REPLACEMENT_RECOMMENDED" | "DE_ALPINE_MISSING" | "AT_WINTER_RULE_NOTICE" | "DOT_CONDITION_CHECK_RECOMMENDED" | "DOT_REPLACEMENT_RECOMMENDED" | "DOT_LEGACY_OVER_20_YEARS" | "UNSUPPORTED_COUNTRY")[];
             minimumTreadMm: number;
+            /** @enum {number} */
+            treadPointsMeasured?: 1 | 3;
+            unevenWear?: boolean;
             thresholds: components["schemas"]["TyreThresholdsResponseDto"] | null;
             ageRecommendations?: components["schemas"]["TyreAgeRecommendationsResponseDto"];
             dot: components["schemas"]["TyreDotResponseDto"] | null;
@@ -13174,9 +13177,10 @@ export interface components {
         CreateTyreWheelDto: {
             /** @enum {string} */
             position: "FL" | "FR" | "RL" | "RR" | "SPARE";
-            treadInnerMm: number;
+            treadInnerMm?: number;
             treadMiddleMm: number;
-            treadOuterMm: number;
+            treadOuterMm?: number;
+            unevenWear?: boolean;
             /** @enum {string} */
             season: "SUMMER" | "WINTER" | "ALL_SEASON";
             /**

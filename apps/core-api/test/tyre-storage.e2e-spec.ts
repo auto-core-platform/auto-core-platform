@@ -636,6 +636,45 @@ describe('Tyre storage (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .send(body);
 
+  it('saves and evaluates a single tread value when checking a tyre set in', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/api/tyre-sets')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        customerId,
+        vehicleId,
+        label: 'Single tread winter',
+        season: 'WINTER',
+      })
+      .expect(201);
+    const checkedIn = await setAction(created.body.id, 'check-in', {
+      locationId: storageLocationId,
+      wheels: (['FL', 'FR', 'RL', 'RR'] as const).map((position) => ({
+        position,
+        treadMiddleMm: 3.5,
+        season: 'WINTER',
+      })),
+    }).expect(200);
+    expect(checkedIn.body.status).toBe('IN_STORAGE');
+    expect(checkedIn.body.latestMeasurement.worstStatus).toBe('URGENT');
+    expect(checkedIn.body.latestMeasurement.wheels).toHaveLength(4);
+    for (const reading of checkedIn.body.latestMeasurement.wheels) {
+      expect(reading).toMatchObject({
+        treadInnerMm: null,
+        treadMiddleMm: 3.5,
+        treadOuterMm: null,
+        evaluation: expect.objectContaining({
+          minimumTreadMm: 3.5,
+          treadPointsMeasured: 1,
+          status: 'URGENT',
+          reasonCodes: expect.arrayContaining([
+            'AT_WINTER_TREAD_INSUFFICIENT',
+          ]),
+        }),
+      });
+    }
+  });
+
   it('records measurements on check-in, check-out and inspection and shows the latest', async () => {
     const created = await createMeasuredSet('Measured set', vehicleId);
     expect(created.latestMeasurement).toBeNull();

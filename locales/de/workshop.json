@@ -93,6 +93,7 @@
     "invalidField": "Bitte prüfen Sie diesen Wert.",
     "treadMin": "Profiltiefe min. 0 mm",
     "treadMax": "Profiltiefe max. 20 mm",
+    "minimumTread": "Geringste Profiltiefe",
     "weightClass": "Gewichtsklasse",
     "weights": {
       "UP_TO_3500_KG": "Bis 3,5 t",

@@ -43543,6 +43543,16 @@
           "minimumTreadMm": {
             "type": "number"
           },
+          "treadPointsMeasured": {
+            "type": "number",
+            "enum": [
+              1,
+              3
+            ]
+          },
+          "unevenWear": {
+            "type": "boolean"
+          },
           "thresholds": {
             "nullable": true,
             "type": "object",
@@ -44115,6 +44125,9 @@
             "maximum": 20,
             "multipleOf": 0.01
           },
+          "unevenWear": {
+            "type": "boolean"
+          },
           "season": {
             "type": "string",
             "enum": [
@@ -44168,9 +44181,7 @@
         },
         "required": [
           "position",
-          "treadInnerMm",
           "treadMiddleMm",
-          "treadOuterMm",
           "season"
         ]
       },

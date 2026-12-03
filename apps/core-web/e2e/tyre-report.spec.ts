@@ -631,5 +631,52 @@ test.describe('Public estimate approval tyre report (AUT-805)', () => {
   })
 })
 
+test.describe('Single tread value per wheel', () => {
+  test('WHEN only the middle tread is entered THEN save omits inner and outer and the report shows the minimum', async ({ page }, testInfo) => {
+    const state = await mockTyreReport(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await navigateToPlacement(page, 'order')
+    const card = page.getByRole('article', { name: report.positions.FL, exact: true })
+    await card.scrollIntoViewIfNeeded()
+    await expect(card.getByText(report.minimumTread, { exact: true })).toBeVisible()
+    await assertNoOverflow(page.getByTestId('tyre-wheel-layout'))
+    await assertNoOverflow(page.locator('html'))
+    await testInfo.attach('tyre-minimum-report-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    const dialog = await openMeasurement(page, 'workOrder')
+    const middle = dialog.getByRole('spinbutton', { name: `${report.positions.FL} ${report.fields.treadMiddleMm}`, exact: true })
+    await expect(middle).toHaveClass(/min-h-11/)
+    await expect(dialog.getByRole('spinbutton', { name: `${report.positions.FL} ${report.fields.treadInnerMm}`, exact: true })).not.toHaveAttribute('required', '')
+    await assertNoOverflow(dialog)
+    await testInfo.attach('tyre-minimum-form-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    for (const position of POSITIONS) {
+      await dialog.getByRole('spinbutton', { name: `${report.positions[position]} ${report.fields.treadMiddleMm}`, exact: true }).fill('3.5')
+    }
+    await dialog.getByRole('button', { name: report.save, exact: true }).click()
+    await expect(dialog).toBeHidden()
+    expect(state.submissions).toHaveLength(1)
+    for (const wheel of state.submissions[0].body.wheels) {
+      expect(wheel.treadMiddleMm).toBe(3.5)
+      expect(wheel).not.toHaveProperty('treadInnerMm')
+      expect(wheel).not.toHaveProperty('treadOuterMm')
+    }
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await card.scrollIntoViewIfNeeded()
+    await expect(card.getByText(report.minimumTread, { exact: true })).toBeVisible()
+    await assertNoOverflow(page.locator('html'))
+    await testInfo.attach('tyre-minimum-report-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+
 
 
