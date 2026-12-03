@@ -95,7 +95,7 @@ describe('NovaPreviewPanel', () => {
     expect(
       screen.getByText('Vorschau — Steuerberater-Bestätigung ausstehend'),
     ).toBeInTheDocument()
-    expect(screen.getByText('CO₂ NEDC (g/km): 130')).toBeInTheDocument()
+    expect(screen.queryByText('CO₂ NEDC (g/km): 130')).not.toBeInTheDocument()
   })
 
   it('clears a previous result when the net price changes', async () => {
@@ -288,5 +288,28 @@ describe('NovaPreviewPanel', () => {
     )
 
     expect(screen.getByText('CO₂ fehlt')).toBeInTheDocument()
+  })
+
+  // Regression guard (AUT-1111): NoVA preview must not repeat regulatory values or show long parenthetical mode labels.
+  it('omits repeated regulatory field values and uses short scannable mode labels', () => {
+    render(
+      <NovaPreviewPanel
+        vehicleId="vehicle-1"
+        firstRegistrationDate="2024-06-01"
+        co2Wltp={160}
+        co2Nedc={130}
+        typenscheinNo="TS-1"
+        novaClass="STANDARD"
+      />,
+    )
+
+    expect(screen.queryByText(/Erstzulassung:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/CO₂ WLTP \(g\/km\):/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/CO₂ NEDC \(g\/km\):/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/Typenschein-Nr\.:/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/NoVA-Klasse:/)).not.toBeInTheDocument()
+
+    expect(screen.getByRole('radio', { name: 'Standard-Vorschau' })).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'EU-M1-Gebrauchtimport 2024' })).toBeInTheDocument()
   })
 })

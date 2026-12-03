@@ -188,7 +188,7 @@ export function VehicleInfoCard({ vehicle }: VehicleInfoCardProps) {
           renderInlineField={(field, label, value, onSave) => (
             <div key={field}>
               <div className='text-muted-foreground'>{label}</div>
-              <InlineEdit value={value} onSave={onSave} ariaLabel={label} />
+              <InlineEdit value={value} onSave={onSave} ariaLabel={label} emptyText={t('shared.emDash')} />
             </div>
           )}
         />

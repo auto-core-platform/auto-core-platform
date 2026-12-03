@@ -141,7 +141,6 @@ export default function PickerlDueList() {
       <PageHeader
         className="mb-0"
         title={t('pickerlDue.title')}
-        description={t('pickerlDue.description')}
         actions={<PickerlExportButton queryParams={queryParams} role={sessionQuery.data?.activeRole} />}
       />
 

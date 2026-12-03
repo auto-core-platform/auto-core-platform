@@ -199,4 +199,13 @@ describe('SalesOrderList infinite mode', () => {
     expect(screen.queryByRole('button', { name: deCommon.dataTable.loading.retry })).not.toBeInTheDocument()
     expect(salesOrderRequests()).toHaveLength(1)
   })
+
+  // Regression guard (AUT-1111): explanatory subtitle under the page title violates Kompakte Texte.
+  it('omits the explanatory subtitle while keeping title and new order action', async () => {
+    renderList()
+
+    expect(await screen.findByRole('heading', { level: 1, name: deSales.orders.list.title })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: deSales.orders.list.newOrder })).toBeInTheDocument()
+    expect(screen.queryByText(deSales.orders.list.description)).not.toBeInTheDocument()
+  })
 })

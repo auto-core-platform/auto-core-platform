@@ -143,4 +143,20 @@ describe('CustomerConsentPanel multi-LE controller selection (AUT-1103)', () => 
     expect(consentApi.useCustomerCommunicationHistory).toHaveBeenCalledWith('cust-1', undefined, false)
     expect(await screen.findByRole('status')).toHaveTextContent('Laden')
   })
+
+  // Regression guard (AUT-1111): explanatory paragraph under Kontaktpräferenzen violates Kompakte Texte.
+  it('omits the explanatory description paragraph while keeping the panel title', async () => {
+    mockSiteContext([LE_1])
+    mockQueries(
+      { data: { preferences: [], controller_legal_entity_id: 'le-1', controller_legal_entity_name: LE_1.legalEntityName, revision: 1 }, isLoading: false },
+      { data: [], isLoading: false },
+    )
+
+    render(<MemoryRouter initialEntries={["/customers/cust-1?tab=consent"]}><CustomerConsentPanel customerId='cust-1' /></MemoryRouter>)
+
+    expect(await screen.findByText('Kontaktpräferenzen')).toBeInTheDocument()
+    expect(
+      screen.queryByText('Marketing- und Auftragskontakt für diesen Kunden (je Rechtsträger).'),
+    ).not.toBeInTheDocument()
+  })
 })

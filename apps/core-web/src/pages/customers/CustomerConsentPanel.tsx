@@ -82,7 +82,6 @@ function ConsentPanelHeader({
   return (
     <CardHeader>
       <CardTitle>{t('consent.title')}</CardTitle>
-      <p className='text-sm text-muted-foreground'>{t('consent.description')}</p>
       {showSelector ? (
         <div className='pt-2'>
           <ConsentControllerSelect

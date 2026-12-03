@@ -105,8 +105,8 @@ test.describe("Custom fields (AUT-1043)", () => {
     });
 
     await page.goto("/settings/custom-fields");
-    await expect(page.getByText(/Verantwortlicher für diese Felder/i)).toBeVisible();
     await expect(page.getByText("Flottennummer", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Verantwortlicher für diese Felder/i)).toHaveCount(0);
 
     await testInfo.attach("custom-fields-settings-de", {
       body: await page.screenshot(),
