@@ -1532,6 +1532,9 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
 
 test.describe('AUT-1111: Kompakte Texte leftovers (non-settings pages)', () => {
   test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-custom-fields-enabled', 'true')
+    })
     await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
       route.fulfill(
         json({
@@ -1567,9 +1570,7 @@ test.describe('AUT-1111: Kompakte Texte leftovers (non-settings pages)', () => {
         ]),
       ),
     )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) =>
-      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 25, pageCount: 1 } })),
-    )
+    await mockCursorList(page, { path: '/api/sales-orders', rows: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) =>
       route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 25, pageCount: 1 } })),
     )
@@ -1601,7 +1602,7 @@ test.describe('AUT-1111: Kompakte Texte leftovers (non-settings pages)', () => {
       ),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1/communication-history'), (route) =>
-      route.fulfill(json([])),
+      route.fulfill(json({ data: [] })),
     )
     await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1'), (route) =>
       route.fulfill(
@@ -1640,7 +1641,7 @@ test.describe('AUT-1111: Kompakte Texte leftovers (non-settings pages)', () => {
     { name: '375', width: 375, height: 812 },
     { name: '1280', width: 1280, height: 800 },
   ] as const) {
-    test(`WHEN non-settings pages and vehicle detail open at ${viewport.name}px in DE and EN THEN leftover subtitles, repeated edit hints, and long NoVA copy are gone`, async ({
+    test(`WHEN non-settings pages, vehicle detail, and custom fields settings open at ${viewport.name}px in DE and EN THEN leftover subtitles, repeated edit hints, and long NoVA copy are gone`, async ({
       page,
     }, testInfo) => {
       test.setTimeout(90_000)
@@ -1650,12 +1651,17 @@ test.describe('AUT-1111: Kompakte Texte leftovers (non-settings pages)', () => {
         const salesLocale = language === 'de' ? deSales : enSales
         const vehiclesLocale = language === 'de' ? deVehicles : enVehicles
         const customersLocale = language === 'de' ? deCustomers : enCustomers
+        const settingsLocale = language === 'de' ? deSettings : enSettings
         const commonLocale = language === 'de' ? deCommon : enCommon
 
+        await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+          route.fulfill(json({ data: [] })),
+        )
         await page.goto('/sales-orders')
         await ensureUiLanguage(page, language)
         await expect(page.getByRole('heading', { level: 1, name: salesLocale.orders.list.title })).toBeVisible()
         await expect(page.getByRole('link', { name: salesLocale.orders.list.newOrder })).toBeVisible()
+        await expect(page.getByText(commonLocale.dataTable.noResults)).toBeVisible()
         await expect(page.getByText(salesLocale.orders.list.description)).toHaveCount(0)
         await testInfo.attach(`aut-1111-sales-orders-${language}-${viewport.name}`, {
           body: await page.screenshot(),
@@ -1672,18 +1678,38 @@ test.describe('AUT-1111: Kompakte Texte leftovers (non-settings pages)', () => {
         })
 
         await page.goto('/customers/cust-1?tab=consent')
-        await expect(page.getByRole('heading', { name: customersLocale.consent.title })).toBeVisible()
+        const consentHeading = page.getByRole('heading', { name: customersLocale.consent.title })
+        await expect(consentHeading).toBeVisible()
+        await expect(page.getByText(customersLocale.consent.emptyHistory)).toBeVisible()
         await expect(page.getByText(customersLocale.consent.description)).toHaveCount(0)
+        await consentHeading.scrollIntoViewIfNeeded()
         await testInfo.attach(`aut-1111-customer-consent-${language}-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
         })
 
         await page.goto('/vehicles/veh-1')
-        await expect(page.getByRole('heading', { name: vehiclesLocale.parties.title })).toBeVisible()
+        const partiesHeading = page.getByRole('heading', { name: vehiclesLocale.parties.title })
+        await expect(partiesHeading).toBeVisible()
         await expect(page.getByRole('button', { name: vehiclesLocale.parties.add })).toBeVisible()
         await expect(page.getByText(vehiclesLocale.parties.subtitle)).toHaveCount(0)
         await expect(page.getByText(commonLocale.inlineEdit.emptyText)).toHaveCount(0)
+        await partiesHeading.scrollIntoViewIfNeeded()
+        await testInfo.attach(`aut-1111-vehicle-parties-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        const regulatoryHeading = page.getByText(
+          language === 'de' ? 'Zulassung & Emissionen' : 'Registration & emissions',
+          { exact: true },
+        )
+        await regulatoryHeading.scrollIntoViewIfNeeded()
+        await expect(regulatoryHeading).toBeVisible()
+        await testInfo.attach(`aut-1111-vehicle-regulatory-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
 
         const novaSection = page.getByRole('region', { name: vehiclesLocale.novaPreview.title })
         await novaSection.scrollIntoViewIfNeeded()
@@ -1692,6 +1718,18 @@ test.describe('AUT-1111: Kompakte Texte leftovers (non-settings pages)', () => {
         await expect(novaSection.getByRole('radio', { name: vehiclesLocale.novaPreview.modeStandard })).toBeVisible()
         await expect(novaSection.getByRole('radio', { name: vehiclesLocale.novaPreview.modeEuUsedM1 })).toBeVisible()
         await testInfo.attach(`aut-1111-vehicle-detail-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        await page.goto('/settings/custom-fields')
+        const customFieldsHeading = page.getByRole('heading', { level: 2, name: settingsLocale.customFields.title })
+        await expect(customFieldsHeading).toBeVisible()
+        await expect(page.getByRole('button', { name: settingsLocale.customFields.newField })).toBeVisible()
+        await expect(page.getByText(settingsLocale.customFields.empty)).toBeVisible()
+        await expect(page.getByText(settingsLocale.customFields.legalNotice)).toHaveCount(0)
+        await customFieldsHeading.scrollIntoViewIfNeeded()
+        await testInfo.attach(`aut-1111-settings-custom-fields-${language}-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
         })
