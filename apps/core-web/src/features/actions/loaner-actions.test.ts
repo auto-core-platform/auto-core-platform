@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
 
 import { requestEntityActionConfirm } from './action-confirm-host'
 import { ENTITY_ACTION_IDS, executeEntityAction, findEntityActionById } from './entity-action'
@@ -7,12 +8,14 @@ import {
   createLoanerBookingActions,
   createLoanerFleetActions,
   loanerBookingActionId,
+  runCancelLoanerBooking,
   type LoanerActionContext,
   type LoanerBookingActionBooking,
   type LoanerBookingsActionRecord,
 } from './loaner-actions'
 
 vi.mock('./action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
+vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 const t = ((key: string, opts?: Record<string, unknown>) =>
   opts ? `${key}:${JSON.stringify(opts)}` : key) as unknown as TFunction<'workshop'>
@@ -108,5 +111,17 @@ describe('loaner registry actions', () => {
     expect(book?.isEnabled({ vehicle: { id: 'loaner-1' } })).toBe(true)
     expect(add?.isEnabled({ vehicle: null })).toBe(true)
     expect(add?.isAllowedForRole('TECH')).toBe(false)
+  })
+
+  it('keeps a raw backend error message out of the cancel toast and shows the translated fallback', async () => {
+    await runCancelLoanerBooking(
+      'booking-RESERVED',
+      async () => {
+        throw new Error('BackendConstraintDetail42')
+      },
+      t,
+    )
+    expect(toast.error).toHaveBeenCalledWith('loaner.toast.cancelFailed')
+    expect(String(vi.mocked(toast.error).mock.calls[0][0])).not.toContain('BackendConstraintDetail42')
   })
 })

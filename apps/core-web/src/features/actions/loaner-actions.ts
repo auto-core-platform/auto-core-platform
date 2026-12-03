@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 
 import type { LoanerBooking } from '@/api/loaner-vehicles'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { getErrorMessage } from '@/lib/error-utils'
 import { formatDateTime } from '@/lib/format'
 import { canOpenBackOfficeDetail } from './action-role-predicates'
 import {
@@ -93,7 +94,7 @@ export async function runCancelLoanerBooking(
     await cancel(bookingId)
     toast.success(t('loaner.toast.bookingCancelled'))
   } catch (error: unknown) {
-    toast.error(error instanceof Error ? error.message : t('loaner.toast.cancelFailed'))
+    toast.error(getErrorMessage(error, t('loaner.toast.cancelFailed')))
   }
 }
 

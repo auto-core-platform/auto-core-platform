@@ -401,11 +401,11 @@ describe('PurchaseOrderDetail behavior', () => {
       expect(toast.success).toHaveBeenCalledWith(detail.toast.itemDeleted)
     })
 
-    it('reports a failed delete with the error message', () => {
+    it('reports a failed delete with the translated fallback', () => {
       failWith(deleteMutate)
       renderPage()
       fireEvent.click(screen.getByRole('button', { name: /Position löschen/ }))
-      expect(toast.error).toHaveBeenCalledWith(detail.toast.deleteItemFailed, { description: 'boom' })
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.deleteItemFailed)
     })
   })
 
@@ -706,7 +706,7 @@ describe('PurchaseOrderDetail behavior', () => {
       fireEvent.keyDown(searchInput(), { key: 'Enter' })
       fireEvent.click(addButton())
 
-      expect(toast.error).toHaveBeenCalledWith(detail.toast.addItemFailed, { description: 'boom' })
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.addItemFailed)
       expect(searchInput()).toHaveValue('BRK-002 · Brake disc')
     })
 
@@ -754,7 +754,7 @@ describe('PurchaseOrderDetail behavior', () => {
       fireEvent.keyDown(searchInput(), { key: 'Enter' })
       fireEvent.click(addButton())
 
-      expect(toast.error).toHaveBeenCalledWith(detail.toast.updateItemFailed, { description: 'boom' })
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.updateItemFailed)
       expect(rowFor('BRK-001')).not.toHaveClass('bg-info/10')
     })
 
@@ -826,7 +826,7 @@ describe('PurchaseOrderDetail behavior', () => {
       fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
       fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
 
-      expect(toast.error).toHaveBeenCalledWith(detail.toast.receiveFailed, { description: 'boom' })
+      expect(toast.error).toHaveBeenCalledWith(detail.toast.receiveFailed)
       expect(screen.getByRole('dialog')).toBeInTheDocument()
     })
 

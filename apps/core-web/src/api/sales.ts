@@ -9,6 +9,8 @@ import { isInvoiceUpdateOptimisticEligible } from '@/features/interaction/invoic
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { patchRecordInCache, restoreRecordFields } from '@/lib/optimistic-record-patch'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 
 /** Invoice list search and sort that the cursor endpoint takes (ADR-0035). */
 export type InvoiceCursorFilters = { search?: string }
@@ -178,14 +180,7 @@ export function invoiceDetailQueryOptions(id: string) {
         queryFn: async () => {
              const response = await fetchWithAuth(`/api/sales/invoices/${id}`)
              if (!response.ok) {
-                const payload = await response.json().catch(() => ({}))
-                const error = new Error(payload?.message || 'Failed to fetch invoice') as Error & {
-                    status?: number
-                    response?: { status: number; data: unknown }
-                }
-                error.status = response.status
-                error.response = { status: response.status, data: payload }
-                throw error
+                await throwHttpError(response, i18n.t('common:apiErrors.sales.fetchInvoiceFailed'))
              }
              return response.json() as Promise<Invoice>
         },

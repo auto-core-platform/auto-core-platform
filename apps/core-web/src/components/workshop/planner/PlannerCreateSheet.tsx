@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/error-utils'
 import type { Customer, Vehicle, WorkshopSearchResponse } from '@/api/types'
 import {
   type PlannerBooking,
@@ -211,9 +212,7 @@ export function PlannerCreateSheet({
       handleOpenChange(false)
       navigate(`/workshop/orders/${order.id}`)
     } catch (error) {
-      const message =
-        error instanceof Error ? error.message : t('planner.createSheet.toastCreateFailed')
-      toast.error(message)
+      toast.error(getErrorMessage(error, t('planner.createSheet.toastCreateFailed')))
     }
   }
 

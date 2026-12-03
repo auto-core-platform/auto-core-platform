@@ -54,6 +54,23 @@ describe('resolveAuthenticatedSessionGate', () => {
     expect(signOutUser).not.toHaveBeenCalled()
   })
 
+  it('shows demo rejection when the translated HTTP error carries the grant code', () => {
+    const gate = resolveAuthenticatedSessionGate(
+      {
+        isError: true,
+        error: createHttpError('Demo-Zugang nicht verfügbar.', 401, {
+          code: 'LANDING_DEMO_SIGN_IN_GRANT_INVALID',
+        }),
+        data: undefined,
+      },
+      vi.fn(),
+    )
+
+    render(<>{gate}</>)
+
+    expect(screen.getByRole('heading', { name: 'Demo-Zugang nicht verfügbar' })).toBeInTheDocument()
+  })
+
   it('routes a plain 401 to session revocation instead of the demo rejection screen', () => {
     const gate = resolveAuthenticatedSessionGate(
       {

@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_COMMON, DE_SETTINGS } from './helpers/de-settings'
+import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 import { captureDocScreenshot } from './utils/doc-screenshot'
 
@@ -214,7 +215,7 @@ async function installImportMocks(
             external_id: '101',
             action: 'ERROR',
             entity_id: null,
-            errors: [{ code: 'IMPORT_INVALID', message: 'Invalid row' }],
+            errors: [{ code: 'IMPORT_EXTERNAL_ID_REQUIRED', field: 'external_id', message: 'Invalid row' }],
             warnings: [],
           },
         ],
@@ -332,7 +333,8 @@ test.describe('Data import settings wizard', () => {
 
     await page.getByLabel(DE_SETTINGS.dataImport.dryRun.rowFilter).click()
     await page.getByRole('option', { name: DE_SETTINGS.dataImport.dryRun.filter.error }).click()
-    await expect(page.getByText('Invalid row')).toBeVisible()
+    await expect(page.getByText(`${deErrors.codes.IMPORT_EXTERNAL_ID_REQUIRED} (Kunden-Nr)`, { exact: false })).toBeVisible()
+    await expect(page.getByText('Invalid row')).toHaveCount(0)
 
     const downloadPromise = page.waitForEvent('download')
     await page.getByRole('button', { name: DE_SETTINGS.dataImport.dryRun.errorRowsCsv }).click()

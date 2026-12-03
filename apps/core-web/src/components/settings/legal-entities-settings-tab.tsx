@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { Info } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/error-utils'
 
 import {
   type AccountingMappingRule,
@@ -1251,7 +1252,7 @@ export function LegalEntitiesSettingsTab() {
       setSelectedEntityId(created.id)
       setSelectedEntity(created)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('legalEntities.toast.createFailed'))
+      toast.error(getErrorMessage(error, t('legalEntities.toast.createFailed')))
     }
   }
 
@@ -1265,7 +1266,7 @@ export function LegalEntitiesSettingsTab() {
         isActive ? t('legalEntities.toast.deactivated') : t('legalEntities.toast.reactivated'),
       )
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('legalEntities.toast.updateFailed'))
+      toast.error(getErrorMessage(error, t('legalEntities.toast.updateFailed')))
     }
   }
 

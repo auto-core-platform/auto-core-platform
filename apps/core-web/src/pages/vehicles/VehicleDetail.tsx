@@ -7,6 +7,7 @@ import { createVehiclePageActions } from '@/features/actions/customer-vehicle-pa
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { getErrorMessage } from '@/lib/error-utils'
 import { useNavigate, useParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { useVehicle } from '@/api/vehicles'
@@ -135,7 +136,7 @@ export default function VehicleDetail() {
     return (
       <div className='p-8 text-center'>
         {t('detail.loadFailed', {
-          message: (error as Error)?.message || t('shared.unknownError'),
+          message: getErrorMessage(error, t('shared.unknownError')),
         })}
       </div>
     )

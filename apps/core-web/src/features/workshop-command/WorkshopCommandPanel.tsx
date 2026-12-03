@@ -100,7 +100,7 @@ function CommandReview({
   return (
     <>
       {error ? (
-        <CommandErrorAlert error={error} message={errorText(error, t)} onReset={onReset} />
+        <CommandErrorAlert message={errorText(error, t)} onReset={onReset} />
       ) : null}
       <CommandResult
         result={result}

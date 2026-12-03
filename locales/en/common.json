@@ -427,7 +427,8 @@
     "invalid": "Please enter a valid date as DD.MM.YYYY."
   },
   "pdf": {
-    "generationFailed": "PDF generation failed"
+    "generationFailed": "PDF generation failed",
+    "downloadFailed": "Failed to download PDF"
   },
   "apiErrors": {
     "agent": {
@@ -445,7 +446,61 @@
         "loadFailed": "Failed to load trace details"
       }
     },
+    "auth": {
+      "sessionFetchFailed": "Failed to fetch auth session"
+    },
+    "brands": {
+      "deleteFailed": "Failed to delete brand"
+    },
+    "customers": {
+      "deleteFailed": "Failed to delete customer"
+    },
+    "invoices": {
+      "createDraftFailed": "Failed to create draft invoice",
+      "updateDiscountsFailed": "Failed to update invoice discounts",
+      "issueFailed": "Failed to issue invoice"
+    },
+    "labor": {
+      "deleteCategoryFailed": "Failed to delete labor category"
+    },
+    "locations": {
+      "createFailed": "Failed to create location",
+      "deleteFailed": "Failed to delete location"
+    },
+    "nova": {
+      "calculateFailed": "NoVA calculation failed"
+    },
+    "purchaseInvoices": {
+      "deleteFailed": "Failed to delete bill"
+    },
+    "purchaseOrders": {
+      "createFailed": "Failed to create PO",
+      "fetchFailed": "Failed to fetch PO",
+      "markSentFailed": "Failed to mark PO as sent",
+      "receiveFailed": "Failed to receive goods",
+      "addItemsFailed": "Failed to add items to PO",
+      "updateItemFailed": "Failed to update PO item",
+      "deleteItemFailed": "Failed to delete PO item",
+      "deleteFailed": "Failed to delete purchase order"
+    },
+    "sales": {
+      "fetchInvoiceFailed": "Failed to fetch invoice"
+    },
+    "vehicles": {
+      "createFailed": "Failed to create vehicle",
+      "resolveIdentityFailed": "Failed to resolve vehicle identity",
+      "updateFailed": "Failed to update vehicle",
+      "recordPickerlFailed": "Failed to record Pickerl",
+      "recordPickerlContactFailed": "Failed to record Pickerl contact"
+    },
+    "vendors": {
+      "articlesLoadFailed": "Failed to load vendor articles"
+    },
     "workshop": {
+      "deleteTaskFailed": "Failed to delete task",
+      "createInvoiceFailed": "Failed to create invoice from workshop order",
+      "generatePdfFailed": "Failed to generate PDF",
+      "kpiLoadFailed": "Failed to load workshop KPIs",
       "mechanic": {
         "taskDetailLoadFailed": "Failed to load task details",
         "loadChecklistFailed": "Failed to load checklist",
@@ -492,7 +547,8 @@
     },
     "accounting": {
       "exportDownloadFailed": "Failed to download accounting export",
-      "checksumMismatch": "The file is corrupt or was modified."
+      "checksumMismatch": "The file is corrupt or was modified.",
+      "readinessLoadFailed": "Failed to load export readiness"
     }
   },
   "customFields": {

@@ -10,7 +10,7 @@ import type { components } from './generated/openapi'
 import { agentActionKeys } from './agent-actions'
 import { agentSupervisionTriageKeys } from './agent-supervision-triage'
 import { fetchWithAuth } from './client'
-import { getErrorMessageFromResponse as getErrorMessage } from '@/lib/error-utils'
+import { throwHttpError } from '@/lib/error-utils'
 
 export type AgentProposal = components['schemas']['AgentProposalResponseDto']
 export type AgentProposalListResponse = components['schemas']['AgentProposalListResponseDto']
@@ -69,7 +69,7 @@ export async function fetchAgentProposalsList(
   const response = await fetchWithAuth(url)
 
   if (!response.ok) {
-    throw new Error(await getErrorMessage(response, i18n.t('common:apiErrors.agent.approvals.loadFailed')))
+    await throwHttpError(response, i18n.t('common:apiErrors.agent.approvals.loadFailed'))
   }
 
   return response.json()
@@ -137,7 +137,7 @@ export function useApproveAgentProposal() {
       })
 
       if (!response.ok) {
-        throw new Error(await getErrorMessage(response, i18n.t('agent:approvals.approveError')))
+        await throwHttpError(response, i18n.t('agent:approvals.approveError'))
       }
 
       return response.json()
@@ -162,7 +162,7 @@ export function useRejectAgentProposal() {
       })
 
       if (!response.ok) {
-        throw new Error(await getErrorMessage(response, i18n.t('agent:approvals.rejectError')))
+        await throwHttpError(response, i18n.t('agent:approvals.rejectError'))
       }
 
       return response.json()

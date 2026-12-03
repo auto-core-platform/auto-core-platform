@@ -1,3 +1,5 @@
+import { getApiErrorBody } from '@/api/api-error'
+
 export const LANDING_DEMO_SIGN_IN_GRANT_INVALID_CODE = 'LANDING_DEMO_SIGN_IN_GRANT_INVALID'
 
 const LEGACY_DEMO_GRANT_SESSION_ERROR_EN =
@@ -14,6 +16,11 @@ export class LandingDemoAuthSessionError extends Error {
 }
 
 export function isLandingDemoSignInGrantInvalidError(error: unknown): boolean {
+  const wireCode = getApiErrorBody(error)?.code
+  if (wireCode) {
+    return wireCode === LANDING_DEMO_SIGN_IN_GRANT_INVALID_CODE
+  }
+
   if (error instanceof LandingDemoAuthSessionError) {
     return error.code === LANDING_DEMO_SIGN_IN_GRANT_INVALID_CODE
   }

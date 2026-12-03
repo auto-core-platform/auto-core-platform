@@ -1,5 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { generateAndDownloadPdfBlob } from '@/lib/async-pdf'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 import { invoiceKeys } from './sales'
 import type { DiscountType, Invoice } from './types'
@@ -31,10 +33,7 @@ export function useCreateDraftInvoice() {
         body: JSON.stringify({ workshopOrderId: orderId }),
       })
       if (!response.ok) {
-        const payload = await response.json().catch(() => ({
-          message: 'Failed to create draft invoice',
-        }))
-        throw new Error(payload.message || 'Failed to create draft invoice')
+        await throwHttpError(response, i18n.t('common:apiErrors.invoices.createDraftFailed'))
       }
       return response.json() as Promise<Invoice>
     },
@@ -66,10 +65,7 @@ export function useUpdateInvoiceDiscount() {
         },
       )
       if (!response.ok) {
-        const payload = await response.json().catch(() => ({
-          message: 'Failed to update invoice discounts',
-        }))
-        throw new Error(payload.message || 'Failed to update invoice discounts')
+        await throwHttpError(response, i18n.t('common:apiErrors.invoices.updateDiscountsFailed'))
       }
       return response.json() as Promise<Invoice>
     },
@@ -91,10 +87,7 @@ export function useIssueInvoice() {
         },
       )
       if (!response.ok) {
-        const payload = await response.json().catch(() => ({
-          message: 'Failed to issue invoice',
-        }))
-        throw new Error(payload.message || 'Failed to issue invoice')
+        await throwHttpError(response, i18n.t('common:apiErrors.invoices.issueFailed'))
       }
       return response.json() as Promise<Invoice>
     },

@@ -361,7 +361,10 @@ test.describe('Blueprint: Workshop Planner', () => {
     await page.locator('#planner-end').fill('2026-08-21T10:00')
     await page.getByRole('button', { name: P.page.createOrder }).click()
 
-    await expect(page.getByText('Bay is already occupied by WO-2026-0099')).toBeVisible()
+    await expect(
+      page.getByText('Die Anfrage steht im Konflikt mit dem aktuellen Stand.'),
+    ).toBeVisible()
+    await expect(page.getByText('Bay is already occupied by WO-2026-0099')).not.toBeVisible()
   })
 
   test('Closed weekday empty state copy', async ({ page }) => {

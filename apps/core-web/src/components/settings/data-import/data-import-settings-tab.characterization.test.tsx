@@ -521,7 +521,17 @@ describe('DataImportSettingsTab characterization', () => {
     it('shows the imported rows with their errors and warnings', async () => {
       installImportApiMocks({
         dryRunJob: customerDryRunJob,
-        rows: [customerRow],
+        rows: [{
+          ...customerRow,
+          errors: [
+            { code: 'IMPORT_VALUE_REQUIRED', field: 'first_name', message: 'First name is required' },
+            { code: 'IMPORT_VALUE_REQUIRED', field: 'last_name', message: 'Last name is required' },
+          ],
+          warnings: [{
+            code: 'CUSTOMER_VAT_ID_INVALID',
+            message: 'vat_id is not a valid AT/DE VAT identifier format; imported without UID',
+          }],
+        }],
         rowsMeta: { total: 1, page: 1, limit: 200 },
       })
       renderImportSettingsTab()
@@ -530,8 +540,10 @@ describe('DataImportSettingsTab characterization', () => {
       await runDryRun()
 
       expect(screen.getByText('EXT-1')).toBeInTheDocument()
-      expect(screen.getByText(messageMatcher(di.dryRun.issueError, 'Pflichtfeld fehlt'))).toBeInTheDocument()
-      expect(screen.getByText(messageMatcher(di.dryRun.issueWarning, 'Hinweis zur Zeile'))).toBeInTheDocument()
+      const required = deErrors.codes.IMPORT_VALUE_REQUIRED
+      expect(screen.getByText(messageMatcher(di.dryRun.issueError, `${required} (Vorname)`))).toBeInTheDocument()
+      expect(screen.getByText(messageMatcher(di.dryRun.issueError, `${required} (Nachname)`))).toBeInTheDocument()
+      expect(screen.getByText(messageMatcher(di.dryRun.issueWarning, 'Die Zeile wird ohne UID importiert, weil die UID ungültig ist.'))).toBeInTheDocument()
     })
 
     it('renders the German catalog message with field name for CUSTOM_FIELD_VALUE_INVALID instead of English issue.message', async () => {

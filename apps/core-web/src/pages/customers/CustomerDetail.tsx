@@ -11,6 +11,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ArrowLeft, Package } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { getErrorMessage } from '@/lib/error-utils'
 import { CustomerContactCard } from './CustomerContactCard'
 import { CustomerDetailTabs } from './CustomerDetailTabs'
 import { CustomerNotesCard } from '@/components/customers/CustomerNotesCard'
@@ -39,7 +40,7 @@ export default function CustomerDetail() {
   if (error) {
     return (
       <div className='p-8 text-center'>
-        {t('detail.loadFailed', { message: (error as Error).message })}
+        {t('detail.loadFailed', { message: getErrorMessage(error) })}
       </div>
     )
   }

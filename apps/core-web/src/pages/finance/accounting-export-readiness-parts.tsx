@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/lib/error-utils'
 import { useTranslation } from 'react-i18next'
 import type {
   AccountingExportBlockerCode,
@@ -249,7 +250,7 @@ export function ReadinessNotices({ response }: { response: AccountingExportReadi
             <p className="font-medium">{t('accountingExportReadiness.tenantWideIssue', { count: blockers.length })}</p>
             <ul className="mt-2 list-disc pl-5">
               {blockers.map((blocker, index) => (
-                <li key={`${blocker.code}-${blocker.documentId ?? index}`}>{blocker.message}</li>
+                <li key={`${blocker.code}-${blocker.documentId ?? index}`}>{getErrorMessage({ data: blocker })}</li>
               ))}
             </ul>
           </AlertDescription>

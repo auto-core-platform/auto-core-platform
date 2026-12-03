@@ -5,6 +5,8 @@ import type {
     PurchaseInvoice, 
     PurchaseInvoiceStatus 
 } from './types'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 
 export const purchaseInvoiceKeys = {
@@ -182,8 +184,7 @@ export function useDeletePurchaseInvoice() {
                 method: 'DELETE',
             })
             if (!response.ok) {
-                const error = await response.json().catch(() => ({ message: 'Failed to delete bill' }))
-                throw new Error(error.message || 'Failed to delete bill')
+                await throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.deleteFailed'))
             }
             return id
         },

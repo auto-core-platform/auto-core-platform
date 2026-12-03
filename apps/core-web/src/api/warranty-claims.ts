@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { generateAndDownloadPdfBlob } from '@/lib/async-pdf'
+import { parseHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import type {
   CreateWarrantyClaimPayload,
@@ -23,13 +24,7 @@ export const warrantyClaimKeys = {
 const claimsUrl = (orderId: string) => `${WORKSHOP_API}/orders/${orderId}/warranty-claims`
 
 async function readErrorMessage(response: Response, fallback: string): Promise<Error> {
-  const payload = (await response.json().catch(() => null)) as { message?: unknown } | null
-  const message = Array.isArray(payload?.message)
-    ? payload.message.join(' ')
-    : typeof payload?.message === 'string'
-      ? payload.message
-      : fallback
-  return new Error(message)
+  return parseHttpError(response, fallback)
 }
 
 export async function fetchWarrantyClaims(

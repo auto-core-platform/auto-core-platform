@@ -127,7 +127,7 @@ export type ImportRowFixture = {
   external_id: string | null
   action: 'CREATE' | 'UPDATE' | 'SKIP' | 'ERROR'
   entity_id: string | null
-  errors: { message?: string }[]
+  errors: { code?: string; field?: string; message?: string }[]
   warnings: { code?: string; message?: string }[]
   normalized: Record<string, unknown> | null
 }

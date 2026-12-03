@@ -1,4 +1,7 @@
+import type { ApiErrorBody } from '@/api/api-error'
 import { fetchWithAuth } from '@/api/client'
+import { createHttpError, getErrorMessage, throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 
 export const DEFAULT_PDF_POLL_INTERVAL_MS = 500
 export const DEFAULT_PDF_POLL_MAX_INTERVAL_MS = 5_000
@@ -10,18 +13,6 @@ export const DEFAULT_PDF_POLL_TIMEOUT_ERROR_MESSAGE =
 
 export function isPdfNotReadyHttpStatus(status: number, message: string): boolean {
   return status === 404 && /not generated yet/i.test(message)
-}
-
-export async function readPdfDownloadError(
-  response: Response,
-  fallback: string,
-): Promise<string> {
-  const payload = await response.json().catch(() => ({}))
-  const message =
-    typeof payload.message === 'string' && payload.message.trim()
-      ? payload.message
-      : fallback
-  return message
 }
 
 export interface PollPdfOptions {
@@ -99,12 +90,24 @@ async function tryFetchPdfAttempt(
     return response.blob()
   }
 
-  const message = await readPdfDownloadError(response, 'Failed to download PDF')
-  if (!isPdfNotReadyHttpStatus(response.status, message)) {
-    throw new Error(message)
+  const data = (await response.json().catch(() => undefined)) as ApiErrorBody | undefined
+  // The legacy 404 diagnostic signals that the PDF worker is still running.
+  const { message: diagnostic } = data ?? {}
+  if (
+    typeof diagnostic === 'string' &&
+    isPdfNotReadyHttpStatus(response.status, diagnostic)
+  ) {
+    return null
   }
 
-  return null
+  throw createHttpError(
+    getErrorMessage(
+      { response: { status: response.status, data } },
+      i18n.t('common:pdf.downloadFailed'),
+    ),
+    response.status,
+    data,
+  )
 }
 
 export async function pollUntilPdfBlob(
@@ -154,11 +157,10 @@ export async function generateAndDownloadPdfBlob(
   })
 
   if (!response.ok) {
-    const message = await readPdfDownloadError(
+    await throwHttpError(
       response,
-      options.errorFallbackMessage ?? 'Failed to generate PDF',
+      options.errorFallbackMessage ?? i18n.t('common:pdf.generationFailed'),
     )
-    throw new Error(message)
   }
 
   const body = (await response.json().catch(() => ({}))) as {
@@ -175,11 +177,10 @@ export async function generateAndDownloadPdfBlob(
   if (body.mode === 'cached') {
     const getResponse = await fetchPdf()
     if (!getResponse.ok) {
-      const message = await readPdfDownloadError(
+      await throwHttpError(
         getResponse,
-        options.errorFallbackMessage ?? 'Failed to download PDF',
+        options.errorFallbackMessage ?? i18n.t('common:pdf.downloadFailed'),
       )
-      throw new Error(message)
     }
     return getResponse.blob()
   }
@@ -214,7 +215,7 @@ export async function downloadPdfFromGetUrl(
 
   const response = await fetchPdf()
   if (!response.ok) {
-    throw new Error(await readPdfDownloadError(response, 'Failed to download PDF'))
+    await throwHttpError(response, i18n.t('common:pdf.downloadFailed'))
   }
   return response.blob()
 }

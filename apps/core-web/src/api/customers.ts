@@ -5,6 +5,8 @@ import type {
     NormalizedWorkshopOrder,
     NormalizedWorkshopTaskLineItem,
 } from './types'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import type { CursorListQueryParams } from './cursor-list'
@@ -213,8 +215,7 @@ export function useDeleteCustomer() {
                 method: 'DELETE',
             })
             if (!response.ok) {
-                const payload = (await response.json().catch(() => ({}))) as { message?: string }
-                throw Object.assign(new Error(payload.message || 'Failed to delete customer'), { data: payload })
+                await throwHttpError(response, i18n.t('common:apiErrors.customers.deleteFailed'))
             }
             return response.json()
         },

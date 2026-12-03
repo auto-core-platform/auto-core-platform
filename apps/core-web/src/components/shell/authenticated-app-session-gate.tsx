@@ -2,7 +2,7 @@ import type * as React from 'react'
 import { AuthSessionRevokedRedirect } from '@/components/shell/AuthSessionRevokedRedirect'
 import { ShellSessionLoadFailed } from '@/components/shell/ShellSessionLoadFailed'
 import type { AuthSession } from '@/api/auth-session'
-import { isDemoGrantSessionErrorMessage } from '@/auth/landing-demo-email-link'
+import { isLandingDemoSignInGrantInvalidError } from '@/auth/landing-demo-auth-session-error'
 import LandingDemoSessionRejectedPage from '@/pages/LandingDemoSessionRejectedPage'
 import { getHttpErrorStatus } from '@/lib/error-utils'
 
@@ -20,9 +20,7 @@ export function resolveAuthenticatedSessionGate(
     return sessionQuery.data ? null : <ShellSessionLoadFailed />
   }
 
-  const message =
-    sessionQuery.error instanceof Error ? sessionQuery.error.message : ''
-  if (isDemoGrantSessionErrorMessage(message)) {
+  if (isLandingDemoSignInGrantInvalidError(sessionQuery.error)) {
     return (
       <LandingDemoSessionRejectedPage onSignOut={() => void signOutUser()} />
     )
