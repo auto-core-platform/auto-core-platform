@@ -48,7 +48,8 @@ function SalesOrderListContent() {
   const data = list.orders
   const rowBehaviour = useSalesOrderListRowBehaviour(data)
 
-  const columns: ColumnDef<SalesOrder>[] = [
+  const statusFilter = queryParams.filters.find((filter) => filter.field === 'status')?.value
+  const allColumns: ColumnDef<SalesOrder>[] = [
     {
       accessorKey: 'order_number',
       meta: { mobile: 'title' },
@@ -105,6 +106,9 @@ function SalesOrderListContent() {
       ),
     },
   ]
+  const columns = statusFilter
+    ? allColumns.filter((column) => (column as { accessorKey?: string }).accessorKey !== 'status')
+    : allColumns
 
   return (
     <>

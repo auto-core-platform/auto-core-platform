@@ -116,4 +116,13 @@ describe("WorkshopOrderWarrantyClaims: create", () => {
     expect(() => rerender(pageTree())).not.toThrow();
     expect(screen.getByRole("heading", { level: 1, name: "Garantie/Kulanz" })).toBeInTheDocument();
   });
+
+  // Regression guard (AUT-1112): Garantie/Kulanz must not show two stacked empty-state sentences.
+  it("omits both empty-state sentences when the work order has no claims", () => {
+    render(pageTree());
+
+    expect(screen.getByRole("heading", { level: 1, name: "Garantie/Kulanz" })).toBeInTheDocument();
+    expect(screen.queryByText(deWorkshop.warranty.list.empty)).not.toBeInTheDocument();
+    expect(screen.queryByText(deWorkshop.warrantyClaimsPage.selectOrCreate)).not.toBeInTheDocument();
+  });
 });

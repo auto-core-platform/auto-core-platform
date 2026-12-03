@@ -10,6 +10,7 @@ import { createEchoSafeInvalidator } from '@/features/realtime/echo-safe-invalid
 import { getQueryKeysToInvalidateForEntityType } from '@/features/realtime/dashboard-entity-map'
 import { resetCursorRecoveryForTests } from '@/api/cursor-recovery'
 import deCommon from '../../../../../locales/de/common.json'
+import deEnums from '../../../../../locales/de/enums.json'
 import deErrors from '../../../../../locales/de/errors.json'
 import { resetIntentPrefetchScheduler } from '@/lib/intent-prefetch'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
@@ -574,5 +575,28 @@ describe('InvoiceListPage', () => {
       sortField: 'date',
       sortDirection: 'asc',
     })
+  })
+
+  // Regression guard (AUT-1112): filtered invoice list must not repeat status badge per row; unfiltered keeps mixed badges.
+  it('omits the repeated Ausgestellt badge when filtered to ISSUED, while unfiltered shows mixed statuses', async () => {
+    serveInvoices(() => [
+      makeInvoice({ id: 'inv-1', invoice_number: 'RE-2026-0001', status: 'ISSUED' }),
+      makeInvoice({ id: 'inv-2', invoice_number: 'RE-2026-0002', status: 'ISSUED' }),
+    ])
+    renderPage('/sales/invoices?filter_status=ISSUED')
+
+    await screen.findByText('RE-2026-0001')
+    expect(screen.queryByText(deEnums.status.ISSUED)).not.toBeInTheDocument()
+
+    cleanup()
+    serveInvoices(() => [
+      makeInvoice({ id: 'inv-1', invoice_number: 'RE-2026-0001', status: 'ISSUED' }),
+      makeInvoice({ id: 'inv-2', invoice_number: 'RE-2026-0002', status: 'DRAFT' }),
+    ])
+    renderPage('/sales/invoices')
+
+    await screen.findByText('RE-2026-0001')
+    expect(screen.getByText(deEnums.status.ISSUED)).toBeInTheDocument()
+    expect(screen.getByText(deEnums.status.DRAFT)).toBeInTheDocument()
   })
 })

@@ -95,9 +95,7 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
           </Button>
         ) : null}
       </div>
-      {sets.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{t('tyreStorage.summary.empty')}</p>
-      ) : (
+      {sets.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           {[...sets]
             .sort((a, b) => Number(b.status === 'IN_STORAGE') - Number(a.status === 'IN_STORAGE'))
@@ -105,7 +103,7 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
               <TyreSetChip key={set.id} set={set} readOnly={readOnly} setEditSet={setEditSet} />
             ))}
         </div>
-      )}
+      ) : null}
       {resolvedCustomerId && !readOnly ? (
         <>
           <TyreSetFormDialog

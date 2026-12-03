@@ -167,4 +167,16 @@ describe('TyreSetsSummary chips', () => {
     expect(mocks.fetchWithAuth).toHaveBeenCalledTimes(1)
     expect(mocks.fetchWithAuth).toHaveBeenCalledWith('/api/tyre-sets/by-vehicle/veh-1')
   })
+
+  // Regression guard (AUT-1112): empty tyre sets section has no sentence.
+  it('leaves the section silently empty without "Keine eingelagerten Reifensätze." when there are no sets', async () => {
+    mocks.fetchWithAuth.mockResolvedValueOnce({
+      ok: true,
+      json: async () => ({ data: [] }),
+    })
+    renderSummary({ vehicleId: 'veh-1', readOnly: true })
+
+    await screen.findByText(deInventory.tyreStorage.summary.title)
+    expect(screen.queryByText(deInventory.tyreStorage.summary.empty)).not.toBeInTheDocument()
+  })
 })

@@ -1,7 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { WarrantyClaim } from "@/api/types";
 import { StatusBadge } from "@/components/status/StatusBadge";
-import { Empty, EmptyDescription } from "@/components/ui/empty";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { formatEur, warrantyClaimTypeLabel } from "./warranty-claim-form";
@@ -20,11 +19,7 @@ export function WarrantyClaimList({ claims, activeClaimId, onSelect }: WarrantyC
   const { t } = useTranslation('workshop')
 
   if (claims.length === 0) {
-    return (
-      <Empty className="border p-4 md:p-4">
-        <EmptyDescription>{t('warranty.list.empty')}</EmptyDescription>
-      </Empty>
-    );
+    return null;
   }
 
   return (

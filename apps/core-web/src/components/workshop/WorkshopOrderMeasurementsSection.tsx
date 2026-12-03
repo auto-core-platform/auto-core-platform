@@ -19,7 +19,6 @@ import {
 } from '@/api/measurement-labels'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Empty, EmptyDescription } from '@/components/ui/empty'
 import {
   Dialog,
   DialogContent,
@@ -117,13 +116,8 @@ function MeasurementRow({ row }: { row: MeasurementImport }) {
 }
 
 function MeasurementList({ rows }: { rows: MeasurementImport[] }) {
-  const { t } = useTranslation('workshop')
   if (rows.length === 0) {
-    return (
-      <Empty className='gap-2 p-2 md:p-2'>
-        <EmptyDescription>{t('measurementsSection.empty')}</EmptyDescription>
-      </Empty>
-    )
+    return null
   }
   return (
     <ul className='space-y-2 text-sm'>

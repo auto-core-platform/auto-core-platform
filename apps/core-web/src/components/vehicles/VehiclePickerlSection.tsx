@@ -22,7 +22,6 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
-import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
 import { RecordPickerlDialog } from './RecordPickerlDialog'
 import { InspectionImportDialog } from './InspectionImportDialog'
@@ -191,15 +190,7 @@ export function VehiclePickerlSection({
         <TableBody>
           {isLoading ? (
             <TableSkeleton cols={4} rows={3} />
-          ) : records.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={4}>
-                <Empty className='p-0 md:p-0'>
-                  <EmptyDescription>{t('pickerlSection.empty')}</EmptyDescription>
-                </Empty>
-              </TableCell>
-            </TableRow>
-          ) : (
+          ) : records.length === 0 ? null : (
             records.map((record) => (
               <TableRow key={record.id}>
                 <TableCell>

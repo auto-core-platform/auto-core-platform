@@ -53,7 +53,12 @@ export default function InvoiceListPage() {
   const pending = useInvoicePendingCreate(data, dataUpdatedAt)
   const listLoading = Boolean(tableProps.isLoading) && pending.rows.length === data.length
 
-  const columns: ColumnDef<Invoice>[] = [
+  const statusFilter = queryParams.filters.find((filter) => filter.field === 'status')?.value
+  const hideStatusColumn = Boolean(statusFilter) && pending.rows.every((row) => (
+    isDataTablePendingRow(row) || (row.status === statusFilter && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
+  ))
+
+  const allColumns: ColumnDef<Invoice>[] = [
     {
       accessorKey: 'invoice_number',
       meta: { mobile: 'title' },
@@ -85,7 +90,7 @@ export default function InvoiceListPage() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('invoices.list.columns.status')} />
       ),
-      cell: ({ row }) => <InvoiceStatusCell invoice={row.original} />,
+      cell: ({ row }) => <InvoiceStatusCell invoice={row.original} filteredStatus={statusFilter} />,
     },
     {
       accessorKey: 'paid_amount',
@@ -114,6 +119,10 @@ export default function InvoiceListPage() {
       cell: ({ row }) => <InvoiceTotalCell invoice={row.original} />,
     },
   ]
+
+  const columns = hideStatusColumn
+    ? allColumns.filter((column) => (column as { accessorKey?: string }).accessorKey !== 'status')
+    : allColumns
 
   return (
     <>

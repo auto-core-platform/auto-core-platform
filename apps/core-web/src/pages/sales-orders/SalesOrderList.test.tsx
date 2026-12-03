@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -207,5 +207,28 @@ describe('SalesOrderList infinite mode', () => {
     expect(await screen.findByRole('heading', { level: 1, name: deSales.orders.list.title })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: deSales.orders.list.newOrder })).toBeInTheDocument()
     expect(screen.queryByText(deSales.orders.list.description)).not.toBeInTheDocument()
+  })
+
+  // Regression guard (AUT-1112): filtered sales-order list must not repeat status badge per row; unfiltered keeps mixed badges.
+  it('omits the repeated Bestätigt badge when filtered to CONFIRMED, while unfiltered shows mixed statuses', async () => {
+    orders = [
+      createOrder({ id: 'so-1', order_number: 'SO-2026-0001', status: 'CONFIRMED' }),
+      createOrder({ id: 'so-2', order_number: 'SO-2026-0002', status: 'CONFIRMED' }),
+    ]
+    renderList('/sales-orders?filter_status=CONFIRMED')
+
+    await screen.findByText('SO-2026-0001')
+    expect(screen.queryByText('Bestätigt')).not.toBeInTheDocument()
+
+    cleanup()
+    orders = [
+      createOrder({ id: 'so-1', order_number: 'SO-2026-0001', status: 'CONFIRMED' }),
+      createOrder({ id: 'so-2', order_number: 'SO-2026-0002', status: 'DRAFT' }),
+    ]
+    renderList('/sales-orders')
+
+    await screen.findByText('SO-2026-0001')
+    expect(screen.getByText('Bestätigt')).toBeInTheDocument()
+    expect(screen.getByText('Entwurf')).toBeInTheDocument()
   })
 })

@@ -225,4 +225,13 @@ describe('VehiclePartiesSection', () => {
       screen.queryByText('Halter, Fahrer, Rechnungsempfänger und weitere Beteiligte mit Gültigkeitszeitraum.'),
     ).not.toBeInTheDocument()
   })
+
+  // Regression guard (AUT-1112): empty active parties section has no sentence.
+  it('leaves active parties silently empty without "Keine aktiven Beteiligten."', () => {
+    mockParties([])
+    renderSection()
+
+    expect(screen.getByText('Beteiligte')).toBeInTheDocument()
+    expect(screen.queryByText('Keine aktiven Beteiligten.')).not.toBeInTheDocument()
+  })
 })
