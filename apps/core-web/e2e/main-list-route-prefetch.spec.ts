@@ -131,8 +131,16 @@ test.describe('AUT-983: main-list route chunk prefetch', () => {
 
   test('Scenario 4: unpermitted role (403) does not prefetch estimates chunk and route still shows 403', async ({ page }) => {
     await mockShellApis(page)
+    await mockScopeContextHandshake(page)
     await page.addInitScript(() => {
       window.localStorage.setItem('e2e-active-role', 'DEMO')
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/capped-count'), async (route) => {
+      await route.fulfill({
+        status: 403,
+        contentType: 'application/json',
+        body: JSON.stringify({ message: 'Forbidden', statusCode: 403 }),
+      })
     })
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates'), async (route) => {
       await route.fulfill({
