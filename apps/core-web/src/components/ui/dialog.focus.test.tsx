@@ -11,6 +11,7 @@ import {
   AlertDialogTitle,
 } from './alert-dialog'
 import { Dialog, DialogContent, DialogFooter, DialogTitle } from './dialog'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from './select'
 import { InvoicePartSearchDialog } from '@/components/sales/InvoicePartSearchDialog'
 
 afterEach(cleanup)
@@ -46,6 +47,29 @@ describe('DialogContent initial focus (AUT-1163)', () => {
     )
 
     expect(screen.getByLabelText('Last name')).toHaveFocus()
+  })
+
+  it('focuses the first input after a Radix select in a form', () => {
+    render(
+      <Dialog open>
+        <DialogContent aria-describedby={undefined}>
+          <DialogTitle>New customer</DialogTitle>
+          <form>
+            <Select defaultValue="private">
+              <SelectTrigger aria-label="Customer type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="private">Private</SelectItem>
+              </SelectContent>
+            </Select>
+            <input aria-label="First name" />
+          </form>
+        </DialogContent>
+      </Dialog>,
+    )
+
+    expect(screen.getByLabelText('First name')).toHaveFocus()
   })
 
   it('focuses a field marked as the autofocus target ahead of an earlier input', () => {

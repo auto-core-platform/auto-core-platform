@@ -128,7 +128,8 @@ const dialogCloseClassName =
 const dialogEditableFieldSelector = [
   'input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly])',
   'textarea:not([disabled]):not([readonly])',
-  'select:not([disabled])',
+  // Radix Select renders an aria-hidden native select for form integration.
+  'select:not([disabled]):not([aria-hidden=true])',
   '[contenteditable=true]:not([disabled])',
 ].join(',')
 

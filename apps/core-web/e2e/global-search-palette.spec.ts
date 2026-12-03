@@ -443,31 +443,25 @@ test.describe('AUT-663: global search palette', () => {
 
   // AUT-1163: the palette opened with focus on the close X, so the first keystrokes never reached the input.
   test('keeps typed text in the input and filters the results', async ({ page }, testInfo) => {
-    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
-    );
-    await page.route(AutoCorePage.apiRouteMatcher('/api/search'), (route) => {
-      const query = (new URL(route.request().url()).searchParams.get('q') ?? '').toLowerCase();
-      const rows = [
-        { id: 'c0000000-0000-4000-8000-00000000000a', title: 'Anna Huber', subtitle: 'huber@example.at' },
-        { id: 'c0000000-0000-4000-8000-00000000000b', title: 'Josef Bauer', subtitle: 'bauer@example.at' },
-      ].filter((row) => row.title.toLowerCase().includes(query));
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          groups: [{ type: 'customer', results: rows.map((row) => ({ type: 'customer', ...row, href: `/customers/${row.id}`, score: 1 })) }],
-        }),
-      });
+    const requests: SearchRequest[] = [];
+    await mockSearch(page, requests, async ({ q }) => {
+      const results = [
+        { id: 'c0000000-0000-4000-8000-00000000000a', title: 'Anna Huber' },
+        { id: 'c0000000-0000-4000-8000-00000000000b', title: 'Josef Bauer' },
+      ]
+        .filter((row) => row.title.toLowerCase().includes(q.toLowerCase()))
+        .map((row) => ({ ...row, type: 'customer', subtitle: '', href: `/customers/${row.id}`, score: 1 }));
+      return [{ type: 'customer', results }];
     });
     await page.goto('/dashboard');
 
     const input = await openPalette(page);
     await expect(input, 'the palette must open with its input focused').toBeFocused();
-    await input.pressSequentially('Huber');
+    await page.keyboard.type('Huber');
 
     await expect(input).toHaveValue('Huber');
     await expect(page.getByRole('option', { name: /Anna Huber/ })).toBeVisible();
+    expect(requests.at(-1)?.q).toBe('Huber');
     await expect(page.getByRole('option', { name: /Josef Bauer/ })).toHaveCount(0);
     await testInfo.attach('aut-1163-global-search-focus-de-1280', {
       body: await page.screenshot(),
