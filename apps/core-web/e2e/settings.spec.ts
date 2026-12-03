@@ -412,10 +412,11 @@ test.describe('AUT-1165: settings sections show their title once', () => {
           value: language,
         });
 
+        const shotPaths = new Set(['bays', 'team', 'employees', 'api-keys', 'audit-logs']);
         for (const testCase of singleTitleCases(language)) {
           await expectSingleSectionTitle(page, testCase);
-          if (testCase.path === 'bays') {
-            await testInfo.attach(`aut1165-bays-${language}-${width}px`, {
+          if (shotPaths.has(testCase.path)) {
+            await testInfo.attach(`aut1165-${testCase.path}-${language}-${width}px`, {
               body: await page.screenshot(),
               contentType: 'image/png',
             });
