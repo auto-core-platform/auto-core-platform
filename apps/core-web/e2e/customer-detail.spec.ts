@@ -7,7 +7,7 @@ import {
 import { DE_CUSTOMERS } from './helpers/de-customers';
 import { DE_STATUS, DE_CONSENT_PURPOSE } from './helpers/de-enums';
 import enCustomers from '../../../locales/en/customers.json' with { type: 'json' };
-import { PHONE_WIDTHS } from './utils/phone-layout';
+import { expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout';
 
 /**
  * Blueprint Validation Suite — Customer Detail Page
@@ -1365,5 +1365,76 @@ test.describe('AUT-1114: Invoice detail loading skeleton & transition without em
 
     releaseChunk();
     await expect(page.getByRole('heading', { level: 1, name: 'RE-2026-0042' })).toBeVisible();
+  });
+});
+
+test.describe('Customer detail tab strip on phone (AUT-1110)', () => {
+  test('WHEN customer detail is opened at 375 THEN the tab strip is at most two rows and every tab can be selected', async ({ page }, testInfo) => {
+    const customer = createMockCustomerDetailResponse({ id: CUSTOMER_ID });
+    await page.route(AutoCorePage.apiRouteMatcher(/\/api\/tyre-sets\/by-customer\/.*/), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(customer) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/(activity|notes)`)), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [], meta: { nextCursor: null, hasNextPage: false, limit: 25 } }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([{ id: 'le-1', name: 'Demo GmbH', country_iso: 'AT', is_active: true }]) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-preferences`)), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ email_opt_in: false, sms_opt_in: false, phone_opt_in: false, post_opt_in: false, whatsapp_opt_in: false }) }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(new RegExp(`/api/customers/${CUSTOMER_ID}/communication-history`)), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    );
+
+    await page.setViewportSize({ width: PHONE_WIDTHS[0], height: 812 });
+    await page.goto(`/customers/${CUSTOMER_ID}`);
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+
+    const tabList = page.getByRole('tablist').first();
+    await expect(tabList).toBeVisible();
+
+    const rowCount = await tabList.evaluate((el) => {
+      const tops = [...el.querySelectorAll<HTMLElement>('[role="tab"]')].map((tab) =>
+        Math.round(tab.getBoundingClientRect().top),
+      );
+      return new Set(tops).size;
+    });
+    expect(rowCount, 'tab strip wraps to 3 or more rows at 375px').toBeLessThanOrEqual(2);
+
+    const tabListBox = (await tabList.boundingBox())!;
+    expect(tabListBox.x + tabListBox.width, 'tab strip exceeds 375px viewport').toBeLessThanOrEqual(375);
+
+    for (const tabName of [
+      DE_CUSTOMERS.detail.tabs.activity,
+      DE_CUSTOMERS.detail.tabs.activeOrders,
+      DE_CUSTOMERS.detail.tabs.invoices,
+      DE_CUSTOMERS.detail.tabs.vehicles,
+      DE_CUSTOMERS.consent.tab,
+    ]) {
+      const tab = tabList.getByRole('tab', { name: tabName, exact: true });
+      await tab.scrollIntoViewIfNeeded();
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+    }
+
+    await expectNoPageScroll(page);
+    await testInfo.attach('customer-detail-tabs-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await tabList.evaluate((el) => el.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    await expect(tabList).toBeVisible();
+    await expect(tabList).toBeInViewport();
+    await expectNoPageScroll(page);
+    await testInfo.attach('customer-detail-tabs-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 });
