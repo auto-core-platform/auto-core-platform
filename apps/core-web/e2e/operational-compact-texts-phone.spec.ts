@@ -1530,6 +1530,172 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
   }
 })
 
+test.describe('AUT-1111: Kompakte Texte leftovers (non-settings pages)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+      route.fulfill(
+        json({
+          userId: 'user-1',
+          email: 'admin@example.com',
+          activeTenant: { id: 'tenant-1', name: 'Test Workshop', slug: 'test-workshop' },
+          activeRole: 'ADMIN',
+          activeSiteId: 'site-1',
+          memberships: [],
+          locale: 'de',
+          effectiveLocale: 'de',
+          defaultLocale: 'de',
+          formatLocale: 'de-AT',
+          effectiveCapabilities: {
+            nova: true,
+            pickerl57a: true,
+            kaufvertragAt: true,
+            willhabenExport: true,
+          },
+        }),
+      ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill(
+        json([
+          {
+            id: 'site-1',
+            name: 'Default Workshop',
+            legalEntityId: 'le-1',
+            legalEntityName: 'Pilotkunde GmbH',
+            isActive: true,
+          },
+        ]),
+      ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 25, pageCount: 1 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/pickerl-due'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 25, pageCount: 1 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1'), (route) =>
+      route.fulfill(
+        json({
+          id: 'cust-1',
+          type: 'PRIVATE',
+          first_name: 'Anna',
+          last_name: 'Muster',
+          company_name: null,
+          email: 'anna@example.com',
+          phone: '+43660123456',
+          vehicles: [],
+          sales_orders: [],
+          workshop_orders: [],
+          invoices: [],
+        }),
+      ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1/communication-preferences'), (route) =>
+      route.fulfill(
+        json({
+          preferences: [],
+          controller_legal_entity_id: 'le-1',
+          controller_legal_entity_name: 'Pilotkunde GmbH',
+          revision: 1,
+        }),
+      ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1/communication-history'), (route) =>
+      route.fulfill(json([])),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1'), (route) =>
+      route.fulfill(
+        json({
+          id: 'veh-1',
+          make: 'Audi',
+          model: 'A4',
+          year: 2022,
+          plate: 'W-1111A',
+          vin: null,
+          engine_code: null,
+          first_registration_date: null,
+          co2_wltp_g_km: null,
+          co2_nedc_g_km: null,
+          typenschein_no: null,
+          nova_class: null,
+          emission_class: null,
+          pickerl_due: null,
+          customer: null,
+          sales: [],
+          sales_orders: [],
+          workshop_orders: [],
+          invoices: [],
+        }),
+      ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-1/parties'), (route) =>
+      route.fulfill(json({ data: [] })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/custom-fields/definitions'), (route) =>
+      route.fulfill(json([])),
+    )
+  })
 
+  for (const viewport of [
+    { name: '375', width: 375, height: 812 },
+    { name: '1280', width: 1280, height: 800 },
+  ] as const) {
+    test(`WHEN non-settings pages and vehicle detail open at ${viewport.name}px in DE and EN THEN leftover subtitles, repeated edit hints, and long NoVA copy are gone`, async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(90_000)
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
 
+      for (const language of ['de', 'en'] as const) {
+        const salesLocale = language === 'de' ? deSales : enSales
+        const vehiclesLocale = language === 'de' ? deVehicles : enVehicles
+        const customersLocale = language === 'de' ? deCustomers : enCustomers
+        const commonLocale = language === 'de' ? deCommon : enCommon
 
+        await page.goto('/sales-orders')
+        await ensureUiLanguage(page, language)
+        await expect(page.getByRole('heading', { level: 1, name: salesLocale.orders.list.title })).toBeVisible()
+        await expect(page.getByRole('link', { name: salesLocale.orders.list.newOrder })).toBeVisible()
+        await expect(page.getByText(salesLocale.orders.list.description)).toHaveCount(0)
+        await testInfo.attach(`aut-1111-sales-orders-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        await page.goto('/vehicles/pickerl-due')
+        await expect(page.getByRole('heading', { level: 1, name: vehiclesLocale.pickerlDue.title })).toBeVisible()
+        await expect(page.getByRole('button', { name: vehiclesLocale.pickerlDue.exportCsv })).toBeVisible()
+        await expect(page.getByText(vehiclesLocale.pickerlDue.description)).toHaveCount(0)
+        await testInfo.attach(`aut-1111-pickerl-due-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        await page.goto('/customers/cust-1?tab=consent')
+        await expect(page.getByRole('heading', { name: customersLocale.consent.title })).toBeVisible()
+        await expect(page.getByText(customersLocale.consent.description)).toHaveCount(0)
+        await testInfo.attach(`aut-1111-customer-consent-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        await page.goto('/vehicles/veh-1')
+        await expect(page.getByRole('heading', { name: vehiclesLocale.parties.title })).toBeVisible()
+        await expect(page.getByRole('button', { name: vehiclesLocale.parties.add })).toBeVisible()
+        await expect(page.getByText(vehiclesLocale.parties.subtitle)).toHaveCount(0)
+        await expect(page.getByText(commonLocale.inlineEdit.emptyText)).toHaveCount(0)
+
+        const novaSection = page.getByRole('region', { name: vehiclesLocale.novaPreview.title })
+        await novaSection.scrollIntoViewIfNeeded()
+        await expect(novaSection).toBeVisible()
+        await expect(novaSection.getByText(/^(Erstzulassung|First registration):/)).toHaveCount(0)
+        await expect(novaSection.getByRole('radio', { name: vehiclesLocale.novaPreview.modeStandard })).toBeVisible()
+        await expect(novaSection.getByRole('radio', { name: vehiclesLocale.novaPreview.modeEuUsedM1 })).toBeVisible()
+        await testInfo.attach(`aut-1111-vehicle-detail-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      }
+    })
+  }
+})

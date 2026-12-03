@@ -213,4 +213,16 @@ describe('VehiclePartiesSection', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/können noch nicht in der Zukunft beginnen/)
   })
+
+  // Regression guard (AUT-1111): helper subtitle under Beteiligte violates Kompakte Texte.
+  it('omits the explanatory subtitle while keeping the section title and add action', () => {
+    mockParties([activeOwner])
+    renderSection()
+
+    expect(screen.getByText('Beteiligte')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Beteiligten hinzufügen' })).toBeInTheDocument()
+    expect(
+      screen.queryByText('Halter, Fahrer, Rechnungsempfänger und weitere Beteiligte mit Gültigkeitszeitraum.'),
+    ).not.toBeInTheDocument()
+  })
 })

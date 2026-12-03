@@ -10,7 +10,7 @@ import type { Customer } from '@/api/types'
 import { useVehicleParties } from '@/api/vehicles'
 import { useAuthSession } from '@/api/auth-session'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { AddVehiclePartyDialog } from './AddVehiclePartyDialog'
 import { VehiclePartyTable } from './VehiclePartyTable'
@@ -71,7 +71,6 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
       <CardHeader className='flex-row items-start justify-between gap-2 space-y-0 max-sm:flex-col'>
         <div className='min-w-0 space-y-1.5'>
           <CardTitle>{t('parties.title')}</CardTitle>
-          <CardDescription>{t('parties.subtitle')}</CardDescription>
         </div>
         <RegistryActionButton size='sm' action={actions.addParty} record={{ id: vehicleId }} runContext={actionNavigation} role={role} />
       </CardHeader>

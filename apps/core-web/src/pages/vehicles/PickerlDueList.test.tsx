@@ -378,4 +378,12 @@ describe("PickerlDueList", () => {
       screen.getByRole("button", { name: deCommon.actions.save }),
     ).toBeDisabled();
   });
+
+  // Regression guard (AUT-1111): explanatory subtitle under the page title violates Kompakte Texte.
+  it("omits the explanatory subtitle while keeping the page title", () => {
+    renderList();
+
+    expect(screen.getByRole("heading", { level: 1, name: deVehicles.pickerlDue.title })).toBeInTheDocument();
+    expect(screen.queryByText(deVehicles.pickerlDue.description)).not.toBeInTheDocument();
+  });
 });
