@@ -11,8 +11,11 @@ import { cn } from '@/lib/utils'
 const EMPTY_CELL = '—'
 
 /** Columns of the estimates list; on a phone the shared list mode shows number, customer, status and total. */
-export function createEstimateListColumns(t: TFunction<'workshop'>): ColumnDef<EstimateListRow>[] {
-  return [
+export function createEstimateListColumns(
+  t: TFunction<'workshop'>,
+  options?: { hideStatusColumn?: boolean },
+): ColumnDef<EstimateListRow>[] {
+  const columns: ColumnDef<EstimateListRow>[] = [
     {
       accessorKey: 'estimate_number',
       meta: { rowLink: true, mobile: 'title', label: t('estimateList.columns.number') },
@@ -72,4 +75,7 @@ export function createEstimateListColumns(t: TFunction<'workshop'>): ColumnDef<E
       cell: ({ row }) => formatEstimateMoney(row.original.total_gross),
     },
   ]
+  return options?.hideStatusColumn
+    ? columns.filter((column) => (column as { accessorKey?: string }).accessorKey !== 'status')
+    : columns
 }

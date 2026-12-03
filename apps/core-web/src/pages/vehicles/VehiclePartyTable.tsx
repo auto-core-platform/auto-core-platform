@@ -10,7 +10,7 @@ import { formatPartyCustomerName, formatVehiclePartyRole } from './vehicle-party
 
 type VehiclePartyTableProps = {
   parties: VehiclePartyResponse[]
-  emptyText: string
+  emptyText?: string
   /** Passed only when the caller may end parties; ended rows never get the action. */
   onEnd?: (partyId: string) => void
   endingPartyId?: string
@@ -24,7 +24,7 @@ export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, ro
 
   if (isMobile) {
     if (parties.length === 0) {
-      return <p className='text-sm text-muted-foreground'>{emptyText}</p>
+      return emptyText ? <p className='text-sm text-muted-foreground'>{emptyText}</p> : null
     }
     return (
       <ul className='divide-y rounded-md border'>
@@ -78,48 +78,47 @@ export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, ro
         </TableRow>
       </TableHeader>
       <TableBody>
-        {parties.length === 0 ? (
+        {parties.length === 0 && emptyText ? (
           <TableRow>
             <TableCell colSpan={showActions ? 4 : 3} className='text-muted-foreground'>
               {emptyText}
             </TableCell>
           </TableRow>
-        ) : (
-          parties.map((party) => (
-            <TableRow key={party.id} className={party.is_active ? undefined : 'text-muted-foreground'}>
-              <TableCell>{formatVehiclePartyRole(party.role)}</TableCell>
-              <TableCell>
-                <Link
-                  className='font-medium hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
-                  to={`/customers/${party.customer.id}`}
-                >
-                  {formatPartyCustomerName(party.customer)}
-                </Link>
+        ) : null}
+        {parties.map((party) => (
+          <TableRow key={party.id} className={party.is_active ? undefined : 'text-muted-foreground'}>
+            <TableCell>{formatVehiclePartyRole(party.role)}</TableCell>
+            <TableCell>
+              <Link
+                className='font-medium hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center'
+                to={`/customers/${party.customer.id}`}
+              >
+                {formatPartyCustomerName(party.customer)}
+              </Link>
+            </TableCell>
+            <TableCell>
+              {t('parties.validRange', {
+                from: formatIsoDateOnly(party.valid_from),
+                to: party.valid_to ? formatIsoDateOnly(party.valid_to) : t('parties.validOpen'),
+              })}
+            </TableCell>
+            {showActions ? (
+              <TableCell className='text-right'>
+                {onEnd ? (
+                  <RegistryActionButton
+                    size='sm'
+                    variant='outline'
+                    disabled={endingPartyId === party.id}
+                    action={createVehiclePartyEndAction(t)}
+                    record={party}
+                    runContext={{ onEnd }}
+                    role={role}
+                  />
+                ) : null}
               </TableCell>
-              <TableCell>
-                {t('parties.validRange', {
-                  from: formatIsoDateOnly(party.valid_from),
-                  to: party.valid_to ? formatIsoDateOnly(party.valid_to) : t('parties.validOpen'),
-                })}
-              </TableCell>
-              {showActions ? (
-                <TableCell className='text-right'>
-                  {onEnd ? (
-                    <RegistryActionButton
-                      size='sm'
-                      variant='outline'
-                      disabled={endingPartyId === party.id}
-                      action={createVehiclePartyEndAction(t)}
-                      record={party}
-                      runContext={{ onEnd }}
-                      role={role}
-                    />
-                  ) : null}
-                </TableCell>
-              ) : null}
-            </TableRow>
-          ))
-        )}
+            ) : null}
+          </TableRow>
+        ))}
       </TableBody>
     </Table>
   )

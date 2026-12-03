@@ -150,13 +150,14 @@ describe('VehiclePickerlSection', () => {
     expect(screen.queryByText('Noch keine Begutachtung erfasst.')).toBeNull()
   })
 
-  // Regression: the empty records row was a plain muted text cell, not the shared Empty.
-  it('WHEN there are no inspection records THEN the shared Empty is shown with the German text', () => {
+  // Regression: AUT-1112 — empty vehicle-detail sections have no empty-state sentence.
+  it('WHEN there are no inspection records THEN no empty-state sentence is shown', () => {
     const { container } = render(
       <MemoryRouter><VehiclePickerlSection vehicleId='vehicle-1' pickerlDue={unknownDue} /></MemoryRouter>,
     )
 
-    expect(container.querySelector('tbody [data-slot="empty"]')).toHaveTextContent('Noch keine Begutachtung erfasst.')
+    expect(container.querySelector('tbody [data-slot="empty"]')).toBeNull()
+    expect(screen.queryByText('Noch keine Begutachtung erfasst.')).toBeNull()
   })
 
   // AUT-952: Kompakte Texte — omit Pickerl helper subtitle and OK status badge, keep due date.

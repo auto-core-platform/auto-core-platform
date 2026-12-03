@@ -78,5 +78,12 @@ describe('TyreMeasurementSection placements', () => {
     show('order', role)
     expect(screen.getByLabelText('Vorne links Reifenfoto aufnehmen')).toBeInTheDocument()
   })
+
+  // Regression guard (AUT-1112): empty tyre measurement section on WO detail has no sentence.
+  it('omits "Noch keine Reifenmessung vorhanden." when no tyre measurements exist on a work order', () => {
+    show('order', 'TECH', true)
+    expect(screen.getAllByText('Reifengutachten').length).toBeGreaterThan(0)
+    expect(screen.queryByText('Noch keine Reifenmessung vorhanden.')).not.toBeInTheDocument()
+  })
 })
 

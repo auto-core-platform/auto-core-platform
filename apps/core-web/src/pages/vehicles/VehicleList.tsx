@@ -49,7 +49,6 @@ type VehicleRow = VehicleListRow & {
 }
 
 function getCustomerLabel(
-  t: TFunction<'vehicles'>,
   customer?: {
     type: 'PRIVATE' | 'COMPANY'
     first_name: string
@@ -57,7 +56,7 @@ function getCustomerLabel(
     company_name?: string
   } | null,
 ) {
-  if (!customer) return t('shared.unassigned')
+  if (!customer) return '—'
   if (customer.type === 'COMPANY' && customer.company_name) return customer.company_name
   return `${customer.first_name} ${customer.last_name}`.trim()
 }
@@ -179,7 +178,7 @@ export default function VehicleList() {
       year: vehicle.year,
       vin: vehicle.vin || t('shared.notAvailable'),
       plate: vehicle.plate || t('shared.notAvailable'),
-      customer: getCustomerLabel(t, vehicle.customer),
+      customer: getCustomerLabel(vehicle.customer),
       custom_fields: vehicle.custom_fields,
     }))
   }, [list.vehicles, t])

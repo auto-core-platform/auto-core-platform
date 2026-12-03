@@ -10,9 +10,12 @@ vi.mock('@/api/auth-session', () => ({
 }))
 
 vi.mock('@/api/workshop-measurements', () => ({
-  useWorkshopMeasurements: (_orderId: string, page = 1) => ({
-    data: {
-      data: [
+  useWorkshopMeasurements: (orderId: string, page = 1) =>
+    orderId === 'order-empty'
+      ? { data: { data: [], meta: { total: 0, page: 1, pageSize: 50, pageCount: 1 } } }
+      : {
+          data: {
+            data: [
         {
           id: 'import-1',
           state: 'APPLIED',
@@ -29,9 +32,9 @@ vi.mock('@/api/workshop-measurements', () => ({
           },
         },
       ],
-      meta: { total: 51, page, pageSize: 50, pageCount: 2 },
-    },
-  }),
+            meta: { total: 51, page, pageSize: 50, pageCount: 2 },
+          },
+        },
   useInspectionDeviceSources: () => ({
     data: {
       data: [
@@ -98,5 +101,20 @@ describe('WorkshopOrderMeasurementsSection', () => {
     expect(describeMeasurementError(new Error('DEVICE_BINDING_MISMATCH'))).toBe(
       'Gerätebindung stimmt nicht.',
     )
+  })
+
+  // Regression guard (AUT-1112): empty brake measurements section has no sentence.
+  it('omits "Noch keine Bremsmessungen für diesen Auftrag." when no measurements exist', () => {
+    const client = new QueryClient()
+    render(
+      <MemoryRouter>
+        <QueryClientProvider client={client}>
+          <WorkshopOrderMeasurementsSection orderId='order-empty' />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByText('Geräteergebnis Bremsen')).toBeInTheDocument()
+    expect(screen.queryByText('Noch keine Bremsmessungen für diesen Auftrag.')).not.toBeInTheDocument()
   })
 })

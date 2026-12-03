@@ -28,6 +28,8 @@ import enCommon from '../../../locales/en/common.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import enNav from '../../../locales/en/nav.json' with { type: 'json' }
 import deReports from '../../../locales/de/reports.json' with { type: 'json' }
+import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
+import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
 
 const json = (body: unknown) => ({
   status: 200,
@@ -1730,6 +1732,350 @@ test.describe('AUT-1111: Kompakte Texte leftovers (non-settings pages)', () => {
         await expect(page.getByText(settingsLocale.customFields.legalNotice)).toHaveCount(0)
         await customFieldsHeading.scrollIntoViewIfNeeded()
         await testInfo.attach(`aut-1111-settings-custom-fields-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      }
+    })
+  }
+})
+
+test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-state sentences)', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.addInitScript(() => {
+      window.localStorage.setItem('e2e-active-site-id', 'site-1')
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/auth/session'), (route) =>
+      route.fulfill(
+        json({
+          userId: 'user-1',
+          email: 'admin@example.com',
+          activeTenant: { id: 'tenant-1', name: 'Test Workshop', slug: 'test-workshop' },
+          activeRole: 'ADMIN',
+          activeSiteId: 'site-1',
+          memberships: [],
+          locale: 'de',
+          effectiveLocale: 'de',
+          defaultLocale: 'de',
+          formatLocale: 'de-AT',
+          effectiveCapabilities: {
+            nova: true,
+            pickerl57a: true,
+            kaufvertragAt: true,
+            willhabenExport: true,
+          },
+        }),
+      ),
+    )
+    const sites = [
+      { id: 'site-1', code: 'VW', name: 'Vienna Workshop', legalEntityId: 'le-1', legalEntityName: 'Pilotkunde GmbH', isActive: true },
+      { id: 'site-2', code: 'GB', name: 'Graz Branch', legalEntityId: 'le-1', legalEntityName: 'Pilotkunde GmbH', isActive: true },
+    ]
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json(sites)))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), (route) => route.fulfill(json(sites)))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/custom-fields/definitions'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inspection-source-connections'), (route) => route.fulfill(json({ data: [] })))
+
+    await mockCursorList(page, {
+      path: '/api/vehicles',
+      rows: [
+        {
+          id: 'veh-unassigned',
+          make: 'Skoda',
+          model: 'Octavia',
+          year: 2022,
+          vin: 'TMBJJ7NE0M0123456',
+          plate: 'W-1111A',
+          customer: null,
+        },
+      ],
+    })
+
+    const sentEstimate = {
+      version_id: 'ver-1',
+      estimate_number: 'KV-2026-0001',
+      version: 1,
+      status: 'SENT',
+      order_id: 'wo-1',
+      order_number: 'WO-2026-0001',
+      customer_id: 'cust-1',
+      customer_name: 'Muster GmbH',
+      vehicle_plate: 'W-123AB',
+      sent_at: '2026-10-01T08:00:00.000Z',
+      valid_until: '2026-10-15T08:00:00.000Z',
+      decided_at: null,
+      total_gross: '500.00',
+    }
+    const approvedEstimate = {
+      ...sentEstimate,
+      version_id: 'ver-2',
+      estimate_number: 'KV-2026-0002',
+      status: 'APPROVED',
+      decided_at: '2026-10-02T08:00:00.000Z',
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates'), (route) => {
+      const url = new URL(route.request().url())
+      const status = url.searchParams.get('status')
+      const rows = status === 'SENT' ? [sentEstimate] : [sentEstimate, approvedEstimate]
+      return route.fulfill(json({ data: rows, meta: { page_size: 25, next_cursor: null } }))
+    })
+
+    // Invoices and sales orders are mocked per-navigation via mockCursorList in the test loop.
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/stock-transfers'), (route) =>
+      route.fulfill(
+        json([
+          {
+            id: 'tr-1',
+            transferNumber: 'TR-2026-0001',
+            fromSiteId: 'site-1',
+            fromSiteName: 'Vienna Workshop',
+            toSiteId: 'site-2',
+            toSiteName: 'Graz Branch',
+            status: 'REQUESTED',
+            version: 1,
+            createdAt: '2026-10-01T08:00:00.000Z',
+            lines: [{ id: 'line-1', requestedQty: 2 }],
+          },
+        ]),
+      ),
+    )
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-empty'), (route) =>
+      route.fulfill(
+        json({
+          id: 'veh-empty',
+          make: 'Audi',
+          model: 'A4',
+          year: 2022,
+          plate: 'W-1111A',
+          vin: null,
+          engine_code: null,
+          first_registration_date: null,
+          co2_wltp_g_km: null,
+          co2_nedc_g_km: null,
+          typenschein_no: null,
+          nova_class: null,
+          emission_class: null,
+          pickerl_due: null,
+          open_due_dates: [],
+          customer: { id: 'cust-1', type: 'COMPANY', company_name: 'Muster GmbH', first_name: 'Max', last_name: 'Muster' },
+          sales: [],
+          sales_orders: [],
+          workshop_orders: [],
+          invoices: [],
+        }),
+      ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-empty/parties'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-empty/inspection-records'), (route) => route.fulfill(json([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles/veh-empty/pickerl-open-order'), (route) => route.fulfill(json(null)))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-empty'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => route.fulfill(json({ data: [], meta: { total: 0 } })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), (route) => route.fulfill(json({ bays: [], mechanics: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop-orders/inspection-device-sources'), (route) => route.fulfill(json({ data: [] })))
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-empty'), (route) =>
+      route.fulfill(
+        json({
+          id: 'wo-empty',
+          order_number: 'WO-2026-0099',
+          status: 'SCHEDULED',
+          promised_time: null,
+          assigned_mechanic_id: null,
+          bay_id: null,
+          odometer: null,
+          fuel_level: null,
+          customer: { id: 'cust-1', type: 'PRIVATE', first_name: 'Max', last_name: 'Mustermann', company_name: null, email: null, phone: null },
+          vehicle: { id: 'veh-empty', make: 'Audi', model: 'A4', year: 2022, plate: 'W-1111A', vin: null },
+          tasks: [],
+        }),
+      ),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop-orders/wo-empty/measurements'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0, page: 1, pageSize: 50, pageCount: 1 } })),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop-orders/wo-empty/tyre-measurements'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop-orders/wo-empty/tyre-measurements/media'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-empty/warranty-claims'), (route) =>
+      route.fulfill(json({ data: [], meta: { total: 0 } })),
+    )
+  })
+
+  for (const viewport of [
+    { name: '375', width: 375, height: 812 },
+    { name: '1280', width: 1280, height: 800 },
+  ] as const) {
+    test(`WHEN lists are filtered/scoped and detail sections are empty at ${viewport.name}px in DE and EN THEN per-row repeats and empty-state sentences are gone`, async ({
+      page,
+    }, testInfo) => {
+      test.setTimeout(120_000)
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+
+      for (const language of ['de', 'en'] as const) {
+        const vehiclesLocale = language === 'de' ? deVehicles : enVehicles
+        const workshopLocale = language === 'de' ? deWorkshop : enWorkshop
+        const inventoryLocale = language === 'de' ? deInventory : enInventory
+        const enumsLocale = language === 'de' ? deEnums : enEnums
+
+        // 1. Vehicle list: unassigned row uses quiet em dash, not "Nicht zugewiesen" / "Unassigned"
+        await page.goto('/vehicles')
+        await ensureUiLanguage(page, language)
+        await expect(page.getByText('Skoda Octavia')).toBeVisible()
+        await expect(page.getByText(vehiclesLocale.shared.unassigned)).toHaveCount(0)
+        await expect(page.getByText('—')).toBeVisible()
+        await testInfo.attach(`aut-1112-vehicle-list-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        // 2. Estimates: filtered to SENT omits repeated badge; ALL keeps mixed badges
+        await page.goto('/workshop/estimates')
+        await expect(page.getByText('KV-2026-0001')).toBeVisible()
+        await expect(page.getByText(enumsLocale.status.SENT, { exact: true })).toHaveCount(1)
+        await testInfo.attach(`aut-1112-estimates-filtered-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        await page.goto('/workshop/estimates?status=ALL')
+        await expect(page.getByText('KV-2026-0002')).toBeVisible()
+        await expect(page.getByText(enumsLocale.status.SENT, { exact: true })).toHaveCount(2)
+        await expect(page.getByText(enumsLocale.status.APPROVED, { exact: true })).toHaveCount(2)
+        await testInfo.attach(`aut-1112-estimates-all-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        const customer = { id: 'cust-1', type: 'COMPANY', company_name: 'Muster GmbH', first_name: 'Max', last_name: 'Muster' }
+        const issuedInvoice = {
+          id: 'inv-1',
+          invoice_number: 'RE-2026-0001',
+          status: 'ISSUED',
+          date: '2026-10-01T00:00:00.000Z',
+          due_date: '2026-10-15T00:00:00.000Z',
+          total_gross: '120.00',
+          paid_amount: '0.00',
+          outstanding_amount: '120.00',
+          customer,
+        }
+        const draftInvoice = { ...issuedInvoice, id: 'inv-2', invoice_number: 'RE-D-0002', status: 'DRAFT' }
+
+        // 3. Invoices: filtered to ISSUED shows status once in toolbar and omits repeated row badge; unfiltered keeps mixed badges
+        await mockCursorList(page, { path: '/api/sales/invoices', rows: [issuedInvoice] })
+        await page.goto('/sales/invoices?filter_status=ISSUED')
+        await expect(page.getByText('RE-2026-0001')).toBeVisible()
+        await expect(page.getByTestId('status-filter-chip-ISSUED')).toHaveText(enumsLocale.status.ISSUED)
+        await expect(page.getByText(enumsLocale.status.ISSUED, { exact: true })).toHaveCount(1)
+        await testInfo.attach(`aut-1112-invoices-filtered-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        await mockCursorList(page, { path: '/api/sales/invoices', rows: [issuedInvoice, draftInvoice] })
+        await page.goto('/sales/invoices')
+        await expect(page.getByText('RE-D-0002')).toBeVisible()
+        await expect(page.getByText(enumsLocale.status.ISSUED, { exact: true })).toBeVisible()
+        await expect(page.getByText(enumsLocale.status.DRAFT, { exact: true })).toBeVisible()
+        await testInfo.attach(`aut-1112-invoices-all-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        const confirmedOrder = {
+          id: 'so-1',
+          order_number: 'SO-2026-0001',
+          status: 'CONFIRMED',
+          customer_id: 'cust-1',
+          customer,
+          vehicle: null,
+          total_amount: '250.00',
+          items: [],
+          invoice: null,
+          createdAt: '2026-10-01T00:00:00.000Z',
+        }
+        const draftOrder = { ...confirmedOrder, id: 'so-2', order_number: 'SO-2026-0002', status: 'DRAFT' }
+
+        // 4. Sales orders: filtered to CONFIRMED shows status once in toolbar and omits repeated row badge; unfiltered keeps mixed badges
+        await mockCursorList(page, { path: '/api/sales-orders', rows: [confirmedOrder] })
+        await page.goto('/sales-orders?filter_status=CONFIRMED')
+        await expect(page.getByText('SO-2026-0001')).toBeVisible()
+        await expect(page.getByTestId('status-filter-chip-CONFIRMED')).toHaveText(enumsLocale.status.CONFIRMED)
+        await expect(page.getByText(enumsLocale.status.CONFIRMED, { exact: true })).toHaveCount(1)
+        await testInfo.attach(`aut-1112-sales-orders-filtered-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        await mockCursorList(page, { path: '/api/sales-orders', rows: [confirmedOrder, draftOrder] })
+        await page.goto('/sales-orders')
+        await expect(page.getByText('SO-2026-0002')).toBeVisible()
+        await expect(page.getByText(enumsLocale.status.CONFIRMED, { exact: true })).toBeVisible()
+        await expect(page.getByText(enumsLocale.status.DRAFT, { exact: true })).toBeVisible()
+        await testInfo.attach(`aut-1112-sales-orders-all-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        // 5. Stock transfers: active site name ("Vienna Workshop") is replaced with quiet em dash
+        await page.goto('/stock-transfers')
+        await expect(page.getByText('TR-2026-0001')).toBeVisible()
+        await expect(page.locator('main').getByText('Vienna Workshop')).toHaveCount(0)
+        if (viewport.width >= 640) {
+          await expect(page.locator('main').getByText('Graz Branch')).toBeVisible()
+        }
+        await testInfo.attach(`aut-1112-stock-transfers-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        // 6. Vehicle detail empty sections: no empty-state sentences, scroll each section into view
+        await page.goto('/vehicles/veh-empty')
+        const tyreSetsHeading = page.getByRole('heading', { name: inventoryLocale.tyreStorage.summary.title })
+        const warrantyHeading = page.getByRole('heading', { name: vehiclesLocale.gewaehrleistungSection.title })
+        const partiesHeading = page.getByRole('heading', { name: vehiclesLocale.parties.title })
+        const dueDatesHeading = page.getByText(vehiclesLocale.openDueDates.title, { exact: true })
+        await expect(tyreSetsHeading).toBeVisible()
+        await expect(warrantyHeading).toBeVisible()
+        await expect(partiesHeading).toBeVisible()
+        await expect(dueDatesHeading).toBeVisible()
+        await expect(page.getByText(vehiclesLocale.openDueDates.empty)).toHaveCount(0)
+        await expect(page.getByText(vehiclesLocale.parties.empty)).toHaveCount(0)
+        await expect(page.getByText(inventoryLocale.tyreStorage.summary.empty)).toHaveCount(0)
+        await expect(page.getByText(vehiclesLocale.pickerlSection.empty)).toHaveCount(0)
+        await expect(page.getByText(vehiclesLocale.gewaehrleistungSection.noSale)).toHaveCount(0)
+        await tyreSetsHeading.scrollIntoViewIfNeeded()
+        await testInfo.attach(`aut-1112-vehicle-detail-empty-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        await warrantyHeading.scrollIntoViewIfNeeded()
+        await testInfo.attach(`aut-1112-vehicle-detail-empty-warranty-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        await dueDatesHeading.scrollIntoViewIfNeeded()
+        await testInfo.attach(`aut-1112-vehicle-detail-empty-lower-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        // 7. WO detail empty brake & tyre measurements + Garantie/Kulanz tab
+        await page.goto('/workshop/orders/wo-empty')
+        await expect(page.getByRole('heading', { level: 1, name: 'WO-2026-0099' })).toBeVisible()
+        await expect(page.getByText(workshopLocale.measurementsSection.empty)).toHaveCount(0)
+        await expect(page.getByText(workshopLocale.tyreReport.empty)).toHaveCount(0)
+        await testInfo.attach(`aut-1112-wo-detail-empty-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+
+        await page.goto('/workshop/orders/wo-empty/garantie-kulanz')
+        await expect(page.getByRole('heading', { level: 1, name: workshopLocale.warrantyClaimsPage.title })).toBeVisible()
+        await expect(page.getByText(workshopLocale.warranty.list.empty)).toHaveCount(0)
+        await expect(page.getByText(workshopLocale.warrantyClaimsPage.selectOrCreate)).toHaveCount(0)
+        await testInfo.attach(`aut-1112-wo-garantie-empty-${language}-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
         })
