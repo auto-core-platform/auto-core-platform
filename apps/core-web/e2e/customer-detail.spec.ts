@@ -1550,10 +1550,12 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
       await expectNoInnerHorizontalScroll(panel);
       await expectNoPageScroll(page);
 
-      await expectWithinWidth(panel.getByText(new RegExp(DE_CUSTOMERS.consent.status)).first(), width);
+      const statusLabel = panel.getByText(new RegExp(DE_CUSTOMERS.consent.status)).first();
+      await expectWithinWidth(statusLabel, width);
       await expectWithinWidth(panel.getByText(DE_STATUS.GRANTED).first(), width);
       await expectWithinWidth(panel.getByText(DE_STATUS.REVOKED).first(), width);
 
+      await statusLabel.scrollIntoViewIfNeeded();
       await testInfo.attach(`customer-consent-phone-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -1587,10 +1589,12 @@ test.describe('Customer detail Kontaktpräferenzen and Fahrzeuge on phone (AUT-1
       await expectNoInnerHorizontalScroll(panel);
       await expectNoPageScroll(page);
 
+      const vinValue = panel.getByText('WVWZZZ1JZXW000001');
       await expectWithinWidth(panel.getByText(new RegExp(DE_CUSTOMERS.detail.tables.vin)), width);
-      await expectWithinWidth(panel.getByText('WVWZZZ1JZXW000001'), width);
+      await expectWithinWidth(vinValue, width);
       await expectWithinWidth(panel.getByText('W-12345AB'), width);
 
+      await vinValue.scrollIntoViewIfNeeded();
       await testInfo.attach(`customer-vehicles-phone-de-${width}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
