@@ -1,0 +1,297 @@
+import { ImportRowAction } from '@prisma/client';
+import { IMPORT_ERROR_CODES } from './import.constants.js';
+import {
+  normalizePartRow,
+  planPartDryRunRows,
+  type PartMatchContext,
+} from './part-import.logic.js';
+
+function emptyPartContext(): PartMatchContext {
+  return {
+    mappingByExternalId: new Map(),
+    itemBySku: new Map(),
+    itemByEan: new Map(),
+    itemById: new Map(),
+    brandByName: new Map([
+      ['bosch', { id: 10, name: 'Bosch' }],
+      ['ate', { id: 11, name: 'ATE' }],
+    ]),
+    revenueGroupByCode: new Map([
+      ['RG-PARTS', { id: 20, name: 'Teile', account_number: 'RG-PARTS' }],
+      ['teile', { id: 20, name: 'Teile', account_number: 'RG-PARTS' }],
+    ]),
+    vendorIdByExternalId: new Map([['V-001', 'vendor-uuid-1']]),
+    supersededByIdInDb: new Map(),
+  };
+}
+
+const IDENTITY_MAPPING: Record<string, string> = {
+  external_id: 'external_id',
+  sku: 'sku',
+  name: 'name',
+  unit: 'unit',
+  cost_price: 'cost_price',
+  retail_price: 'retail_price',
+  ean: 'ean',
+  make: 'make',
+  revenue_group_code: 'revenue_group_code',
+  vendor_external_id: 'vendor_external_id',
+  vendor_part_no: 'vendor_part_no',
+  superseded_by_external_id: 'superseded_by_external_id',
+  core_charge_net: 'core_charge_net',
+  is_core_part: 'is_core_part',
+};
+
+function makePartRecord(
+  overrides: Partial<Record<string, string>> = {},
+): Record<string, string> {
+  return {
+    external_id: 'P-001',
+    sku: '0451103316',
+    name: 'Ölfilter',
+    unit: 'pcs',
+    cost_price: '5.50',
+    retail_price: '12.90',
+    ean: '4047024123456',
+    make: 'Bosch',
+    revenue_group_code: 'RG-PARTS',
+    vendor_external_id: 'V-001',
+    vendor_part_no: 'SUP-0451',
+    superseded_by_external_id: '',
+    core_charge_net: '0.00',
+    is_core_part: 'false',
+    ...overrides,
+  };
+}
+
+describe('part-import.logic', () => {
+  it('plans CatalogItem creation with SKU, prices, GS1 EAN, brand, revenue group, and VendorArticle', () => {
+    const context = emptyPartContext();
+    // 4006381333931 is a valid EAN-13 (check digit 1)
+    const rows = [
+      makePartRecord({
+        ean: '4006381333931',
+      }),
+    ];
+
+    const results = planPartDryRunRows(
+      rows,
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      {},
+      context,
+    );
+
+    expect(results).toHaveLength(1);
+    expect(results[0]?.action).toBe(ImportRowAction.CREATE);
+    expect(results[0]?.errors).toEqual([]);
+    expect(results[0]?.normalized).toMatchObject({
+      external_id: 'P-001',
+      sku: '0451103316',
+      name: 'Ölfilter',
+      unit: 'pcs',
+      cost_price: 5.5,
+      retail_price: 12.9,
+      ean: '4006381333931',
+      brand_id: 10,
+      revenue_group_id: 20,
+      source_system: 'incadea:pilot',
+      external_article_id: 'P-001',
+      vendor_id: 'vendor-uuid-1',
+      vendor_part_no: 'SUP-0451',
+      is_core_part: false,
+      core_charge_net: 0,
+    });
+  });
+
+  it('raises warning and still creates item when vendor_external_id is unknown', () => {
+    const context = emptyPartContext();
+    const results = planPartDryRunRows(
+      [
+        makePartRecord({
+          ean: '',
+          vendor_external_id: 'V-UNKNOWN',
+          vendor_part_no: 'SUP-999',
+        }),
+      ],
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      {},
+      context,
+    );
+
+    expect(results[0]?.action).toBe(ImportRowAction.CREATE);
+    expect(results[0]?.normalized).toMatchObject({
+      vendor_id: null,
+      vendor_part_no: null,
+    });
+    expect(results[0]?.warnings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: IMPORT_ERROR_CODES.UNKNOWN_VENDOR,
+          field: 'vendor_external_id',
+        }),
+      ]),
+    );
+  });
+
+  it('resolves supersession chains across rows and errors on supersession cycles', () => {
+    const context = emptyPartContext();
+    const results = planPartDryRunRows(
+      [
+        makePartRecord({
+          external_id: 'P-OLD',
+          sku: 'SKU-OLD',
+          ean: '',
+          superseded_by_external_id: 'P-NEW',
+        }),
+        makePartRecord({
+          external_id: 'P-NEW',
+          sku: 'SKU-NEW',
+          ean: '',
+          superseded_by_external_id: '',
+        }),
+        makePartRecord({
+          external_id: 'P-CYC-1',
+          sku: 'SKU-CYC-1',
+          ean: '',
+          superseded_by_external_id: 'P-CYC-2',
+        }),
+        makePartRecord({
+          external_id: 'P-CYC-2',
+          sku: 'SKU-CYC-2',
+          ean: '',
+          superseded_by_external_id: 'P-CYC-1',
+        }),
+      ],
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      {},
+      context,
+    );
+
+    expect(results[0]?.action).toBe(ImportRowAction.CREATE);
+    expect(results[0]?.normalized?.superseded_by_external_id).toBe('P-NEW');
+    expect(results[1]?.action).toBe(ImportRowAction.CREATE);
+
+    expect(results[2]?.action).toBe(ImportRowAction.ERROR);
+    expect(results[2]?.errors[0]?.code).toBe(
+      IMPORT_ERROR_CODES.SUPERSESSION_CYCLE,
+    );
+    expect(results[3]?.action).toBe(ImportRowAction.ERROR);
+    expect(results[3]?.errors[0]?.code).toBe(
+      IMPORT_ERROR_CODES.SUPERSESSION_CYCLE,
+    );
+  });
+
+  it('rejects duplicate SKU in the same file without corrupting valid rows', () => {
+    const context = emptyPartContext();
+    const results = planPartDryRunRows(
+      [
+        makePartRecord({ external_id: 'P-1', sku: 'DUP-SKU', ean: '' }),
+        makePartRecord({ external_id: 'P-2', sku: 'DUP-SKU', ean: '' }),
+        makePartRecord({ external_id: 'P-3', sku: 'UNIQUE-SKU', ean: '' }),
+      ],
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      {},
+      context,
+    );
+
+    expect(results[0]?.action).toBe(ImportRowAction.CREATE);
+    expect(results[1]?.action).toBe(ImportRowAction.ERROR);
+    expect(results[1]?.errors[0]?.code).toBe(
+      IMPORT_ERROR_CODES.DUPLICATE_SKU_IN_FILE,
+    );
+    expect(results[2]?.action).toBe(ImportRowAction.CREATE);
+  });
+
+  it('stores core/deposit attributes and emits warning without touching tax/invoice logic', () => {
+    const context = emptyPartContext();
+    const results = planPartDryRunRows(
+      [
+        makePartRecord({
+          ean: '',
+          core_charge_net: '35.00',
+          is_core_part: 'true',
+        }),
+      ],
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      {},
+      context,
+    );
+
+    expect(results[0]?.action).toBe(ImportRowAction.CREATE);
+    expect(results[0]?.normalized).toMatchObject({
+      is_core_part: true,
+      core_charge_net: 35,
+    });
+    expect(results[0]?.warnings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: IMPORT_ERROR_CODES.CORE_PART_PENDING_TAX_REVIEW,
+        }),
+      ]),
+    );
+  });
+
+  it('matches by external_id -> sku -> ean and respects fill_empty_only and idempotency', () => {
+    const context = emptyPartContext();
+    context.mappingByExternalId.set('P-001', 'item-1');
+    context.itemById.set('item-1', {
+      id: 'item-1',
+      sku: '0451103316',
+      name: 'Ölfilter',
+      unit: 'pcs',
+      cost_price: 5.5,
+      retail_price: 12.9,
+      ean: null,
+      brand_id: 10,
+      revenue_group_id: 20,
+      source_system: 'incadea:pilot',
+      external_article_id: 'P-001',
+      superseded_by_id: null,
+      specs: { is_core_part: false, core_charge_net: 0 },
+    });
+
+    // Identical re-run => SKIP
+    const rerun = planPartDryRunRows(
+      [makePartRecord({ ean: '' })],
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      { update_existing: true },
+      context,
+    );
+    expect(rerun[0]?.action).toBe(ImportRowAction.SKIP);
+
+    // fill_empty_only with new EAN (empty in DB) and changed name (non-empty in DB) => UPDATE
+    const fill = planPartDryRunRows(
+      [makePartRecord({ name: 'Changed Name', ean: '4006381333931' })],
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      { update_existing: true, fill_empty_only: true },
+      context,
+    );
+    expect(fill[0]?.action).toBe(ImportRowAction.UPDATE);
+  });
+
+  it('validates GS1 EAN check digit', () => {
+    const context = emptyPartContext();
+    const normalized = normalizePartRow(
+      makePartRecord({ ean: '4006381333939' }), // bad check digit
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      context,
+    );
+    expect(normalized.row).toBeNull();
+    expect(normalized.issues).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: IMPORT_ERROR_CODES.INVALID_EAN,
+          field: 'ean',
+        }),
+      ]),
+    );
+  });
+});

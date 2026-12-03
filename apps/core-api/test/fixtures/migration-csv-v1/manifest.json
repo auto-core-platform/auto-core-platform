@@ -16,13 +16,25 @@
       "name": "vehicles.csv",
       "sha256": "4bcff1cad4515cf4d24fd6972543d6b27d41471a9a9e3f285cbe2b397dd172e8",
       "row_count": 6
+    },
+    {
+      "name": "vendors.csv",
+      "sha256": "9fc80ef47fef785a959d96c6bf9f4f552a7ebb0b279f5f3ce4a3edfbe8db7690",
+      "row_count": 2
+    },
+    {
+      "name": "parts.csv",
+      "sha256": "1b180974aaf3a5cd81b8c2cf2596d29771b4d780346d7c221decae750316cdd9",
+      "row_count": 3
     }
   ],
   "assets": [],
   "control_totals": {
     "counts_by_type": {
       "customers": 8,
-      "vehicles": 6
+      "vehicles": 6,
+      "vendors": 2,
+      "parts": 3
     },
     "stock_value": null,
     "open_items": null,

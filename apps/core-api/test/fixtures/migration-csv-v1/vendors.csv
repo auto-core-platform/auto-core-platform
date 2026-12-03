@@ -1,0 +1,3 @@
+external_id,name,account_number,email,address_street,address_zip,address_city,address_country,supported_brands
+vend-001,Autoteile Nord GmbH,70001,orders@autoteile-nord.example,Industriestraße 10,01010,Wien,AT,[]
+vend-002,Bremsen Technik KG,70002,,Werkstraße 5,8010,Graz,AT,[]

@@ -74,6 +74,18 @@ Before a dry-run, optional `options.migration_manifest` validates the uploaded C
 - Duplicate **code** within the file is an error; duplicate **code** in the tenant follows `update_existing` (update vs skip) like other entity types.
 - Apply writes `LaborOperation` rows and optional `LaborFitment` rows; external IDs map through `external_id_mappings`.
 
+### Vendors (`VENDOR`)
+
+- Canonical `vendors.csv` columns (`external_id`, `name`, `account_number`, `email`, address fields, `supported_brands`).
+- Missing `email` generates the deterministic placeholder `migration-<sha256(source_system + LF + external_id)>@example.invalid` with a warning; unknown brands in `supported_brands` fail row validation.
+- Apply writes `Vendor` rows with `supportedBrands` and `external_id_mappings` (`VENDOR`); vendors are offered before parts in the wizard.
+
+### Parts (`PART`)
+
+- Canonical `parts.csv` columns (`external_id`, `sku`, `name`, `unit`, `cost_price`, `retail_price`, `ean`, `make`, `revenue_group_code`, `vendor_external_id`, `vendor_part_no`, `superseded_by_external_id`, `core_charge_net`, `is_core_part`).
+- Matches by `external_id` -> `sku` -> `ean`; duplicate `sku` in the file errors. Unknown `vendor_external_id` raises a warning and still creates the `CatalogItem` without a `VendorArticle`.
+- Supersession (`superseded_by_external_id`) is validated for cycles in dry-run and linked in a second pass after apply. Core/deposit parts (`is_core_part`, `core_charge_net`) are stored on `CatalogItem.specs` with a dry-run warning (no tax/invoice behavior).
+
 ## API (`/api/imports`)
 
 | Method | Path | Notes |

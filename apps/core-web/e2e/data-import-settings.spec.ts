@@ -774,3 +774,47 @@ test.describe('AUT-1045: custom fields import mapping', () => {
     })
   })
 })
+
+test('AUT-625: WHEN the import wizard lists entity types THEN VENDOR is offered before PART', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await installSettingsShellMocks(page)
+  await installImportMocks(page, {})
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: [
+          { entity_type: 'CUSTOMER', wizard: true, required_fields: ['external_id'] },
+          { entity_type: 'VENDOR', wizard: true, required_fields: ['external_id', 'name', 'account_number'] },
+          { entity_type: 'PART', wizard: true, required_fields: ['external_id', 'sku', 'name', 'unit', 'retail_price'] },
+        ],
+      }),
+    })
+  })
+
+  await page.goto('/settings/data-import')
+  const trigger = page.locator('#import-entity')
+  await expect(trigger).toBeVisible()
+  await trigger.click()
+
+  const options = page.getByRole('option')
+  await expect(options).toHaveText(['Kunde', 'Lieferant', 'Teile'])
+  await testInfo.attach('import-vendor-part-options-de-1280', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await trigger.scrollIntoViewIfNeeded()
+  await trigger.click()
+  await expect(options).toHaveText(['Kunde', 'Lieferant', 'Teile'])
+  await testInfo.attach('import-vendor-part-options-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+})
+

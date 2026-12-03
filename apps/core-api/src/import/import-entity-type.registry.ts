@@ -12,18 +12,22 @@ import { ImportVendorResolver } from './import-vendor.resolver.js';
 import {
   CUSTOMER_TEMPLATE,
   LABOR_OPERATION_TEMPLATE,
+  PART_TEMPLATE,
   SUPPLIER_PRICE_LIST_TEMPLATE,
   VEHICLE_DUE_DATE_TEMPLATE,
   VEHICLE_PARTY_TEMPLATE,
   VEHICLE_TEMPLATE,
+  VENDOR_TEMPLATE,
 } from './import.templates.js';
 import type { ImportTemplateDefinition } from './import.types.js';
 import { LaborOperationImportHandler } from './labor-operation-import.handler.js';
+import { PartImportHandler } from './part-import.handler.js';
 import type { SupplierChunkedApplyRunner } from './supplier-price-list-apply.runner.js';
 import { SupplierPriceListImportHandler } from './supplier-price-list-import.handler.js';
 import { VehicleDueDateImportHandler } from './vehicle-due-date-import.handler.js';
 import { VehicleImportHandler } from './vehicle-import.handler.js';
 import { VehiclePartyImportHandler } from './vehicle-party-import.handler.js';
+import { VendorImportHandler } from './vendor-import.handler.js';
 
 export type ImportHandlerDeps = {
   prisma: PrismaService;
@@ -98,6 +102,20 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     wizard: false,
     createHandler: (deps) =>
       new VehicleDueDateImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.VENDOR]: {
+    template: VENDOR_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: true,
+    createHandler: (deps) =>
+      new VendorImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.PART]: {
+    template: PART_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: true,
+    createHandler: (deps) =>
+      new PartImportHandler(deps.prisma, deps.audit, deps.rowRunner),
   },
 } satisfies Partial<Record<ImportEntityType, ImportEntityTypeRegistration>>;
 

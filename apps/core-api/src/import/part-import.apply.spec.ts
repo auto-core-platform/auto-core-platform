@@ -1,0 +1,215 @@
+import { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
+import {
+  applyPartImportRow,
+  resolvePartSupersessions,
+} from './part-import.apply.js';
+import type { ImportAuditWriter } from './import-audit.writer.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
+
+function createTxMock() {
+  return {
+    catalogItem: {
+      create: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+    },
+    externalIdMapping: {
+      create: jest.fn(),
+      upsert: jest.fn(),
+    },
+    vendorArticle: {
+      upsert: jest.fn(),
+    },
+    importJobRow: {
+      update: jest.fn(),
+    },
+  };
+}
+
+describe('part-import.apply', () => {
+  const audit: ImportAuditWriter = {
+    writeEntityAudit: jest.fn(),
+  } as unknown as ImportAuditWriter;
+
+  const ctx = {
+    tenantId: 'tenant-1',
+    job: {
+      id: 'job-1',
+      source_system: 'incadea:pilot',
+      options_json: {},
+    },
+    actorUserId: 'user-1',
+    audit,
+  };
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('creates CatalogItem, ExternalIdMapping, and VendorArticle', async () => {
+    const tx = createTxMock();
+    tx.catalogItem.create.mockResolvedValue({
+      id: 'item-1',
+      sku: '0451103316',
+      name: 'Ölfilter',
+      unit: 'pcs',
+      cost_price: 5.5,
+      retail_price: 12.9,
+      ean: '4006381333931',
+      brand_id: 10,
+      revenue_group_id: 20,
+    });
+
+    await applyPartImportRow(
+      tx as unknown as Prisma.TransactionClient,
+      ctx,
+      {
+        row_no: 1,
+        action: ImportRowAction.CREATE,
+        entity_id: null,
+        external_id: 'P-001',
+        normalized_json: {
+          external_id: 'P-001',
+          sku: '0451103316',
+          name: 'Ölfilter',
+          unit: 'pcs',
+          cost_price: 5.5,
+          retail_price: 12.9,
+          ean: '4006381333931',
+          brand_id: 10,
+          revenue_group_id: 20,
+          vendor_id: 'vendor-1',
+          vendor_part_no: 'SUP-0451',
+          is_core_part: true,
+          core_charge_net: 35,
+        },
+      },
+    );
+
+    expect(tx.catalogItem.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenant_id: 'tenant-1',
+        sku: '0451103316',
+        source_system: 'incadea:pilot',
+        external_article_id: 'P-001',
+        specs: { is_core_part: true, core_charge_net: 35 },
+      }),
+    });
+    expect(tx.externalIdMapping.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        entity_type: ImportEntityType.PART,
+        external_id: 'P-001',
+        entity_id: 'item-1',
+      }),
+    });
+    expect(tx.vendorArticle.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          vendor_id: 'vendor-1',
+          catalog_item_id: 'item-1',
+          vendor_article_no: 'SUP-0451',
+        }),
+      }),
+    );
+  });
+
+  it('resolves supersession chains in a second pass', async () => {
+    const tx = createTxMock();
+    const prismaMock = {
+      externalIdMapping: {
+        findMany: jest.fn().mockResolvedValue([
+          { external_id: 'P-OLD', entity_id: 'item-old' },
+          { external_id: 'P-NEW', entity_id: 'item-new' },
+        ]),
+      },
+      $transaction: jest.fn((fn: (client: unknown) => Promise<void>) => fn(tx)),
+    };
+
+    await resolvePartSupersessions(
+      prismaMock as unknown as PrismaService,
+      'tenant-1',
+      'incadea:pilot',
+      [
+        {
+          row_no: 1,
+          action: ImportRowAction.CREATE,
+          entity_id: 'item-old',
+          external_id: 'P-OLD',
+          normalized_json: {
+            external_id: 'P-OLD',
+            superseded_by_external_id: 'P-NEW',
+          },
+        },
+      ],
+    );
+
+    expect(tx.catalogItem.updateMany).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: 'item-old' },
+      data: { superseded_by_id: 'item-new' },
+    });
+  });
+
+  it('updates CatalogItem respecting fill_empty_only', async () => {
+    const tx = createTxMock();
+    tx.catalogItem.findFirst.mockResolvedValue({
+      id: 'item-1',
+      sku: '0451103316',
+      name: 'Existing Name',
+      unit: 'pcs',
+      cost_price: 5.5,
+      retail_price: 12.9,
+      ean: null,
+      brand_id: 10,
+      revenue_group_id: 20,
+      specs: null,
+    });
+    tx.catalogItem.update.mockResolvedValue({
+      id: 'item-1',
+      sku: '0451103316',
+      name: 'Existing Name',
+      unit: 'pcs',
+      cost_price: 5.5,
+      retail_price: 12.9,
+      ean: '4006381333931',
+      brand_id: 10,
+      revenue_group_id: 20,
+    });
+
+    await applyPartImportRow(
+      tx as unknown as Prisma.TransactionClient,
+      {
+        ...ctx,
+        job: {
+          ...ctx.job,
+          options_json: { update_existing: true, fill_empty_only: true },
+        },
+      },
+      {
+        row_no: 1,
+        action: ImportRowAction.UPDATE,
+        entity_id: 'item-1',
+        external_id: 'P-001',
+        normalized_json: {
+          external_id: 'P-001',
+          sku: '0451103316',
+          name: 'New Name',
+          unit: 'pcs',
+          cost_price: 6.0,
+          retail_price: 15.0,
+          ean: '4006381333931',
+          brand_id: 10,
+          revenue_group_id: 20,
+          is_core_part: false,
+          core_charge_net: 0,
+        },
+      },
+    );
+
+    const updateCall = tx.catalogItem.update.mock.calls[0]?.[0];
+    expect(updateCall.data.name).toBeUndefined();
+    expect(updateCall.data.ean).toBe('4006381333931');
+    expect(tx.externalIdMapping.upsert).toHaveBeenCalled();
+  });
+});

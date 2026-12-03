@@ -6,6 +6,15 @@ import { buildCanonicalMigrationIdentityMapping } from './canonical-migration-pr
 import { normalizeCustomerRow, planCustomerDryRunRow } from './customer-import.logic.js';
 import { normalizeVehicleRow } from './vehicle-import-normalize.row.js';
 import { planVehicleDryRunRow } from './vehicle-import-plan.row.js';
+import {
+  normalizeVendorRow,
+  planVendorDryRunRow,
+  type VendorMatchContext,
+} from './vendor-import.logic.js';
+import {
+  planPartDryRunRows,
+  type PartMatchContext,
+} from './part-import.logic.js';
 import type { CustomerMatchContext } from './customer-import.logic.js';
 import type { VehicleMatchContext } from './vehicle-import-plan.row.js';
 
@@ -104,5 +113,76 @@ describe('migration-csv-v1 fixture dry-run totals', () => {
     expect(totals.create).toBe(3);
     expect(totals.error).toBe(3);
     expect(totals.warnings).toBe(1);
+  });
+
+  it('matches expected vendor CREATE and warning counts', () => {
+    const buffer = readFileSync(join(fixtureDir, 'vendors.csv'));
+    const parsed = parseCsvFile(buffer);
+    const mapping = buildCanonicalMigrationIdentityMapping(
+      ImportEntityType.VENDOR,
+    );
+    const context: VendorMatchContext = {
+      mappingByExternalId: new Map(),
+      vendorByAccountNumber: new Map(),
+      vendorByEmail: new Map(),
+      vendorById: new Map(),
+      brandByName: new Map(),
+      externalIdSeenInFile: new Map(),
+      accountNumberSeenInFile: new Map(),
+    };
+
+    const results = parsed.rows.map((cells, index) => {
+      const record = rowToRecord(parsed.headers, cells);
+      const normalized = normalizeVendorRow(
+        record,
+        mapping,
+        'synthetic_dms:synth_fixture',
+        context,
+      );
+      return planVendorDryRunRow(
+        index + 1,
+        normalized.row!,
+        context,
+        {},
+        normalized.warnings,
+      );
+    });
+
+    expect(results).toHaveLength(2);
+    expect(results.filter((r) => r.action === 'CREATE')).toHaveLength(2);
+    expect(results.filter((r) => r.warnings.length > 0)).toHaveLength(1);
+  });
+
+  it('matches expected part CREATE and warning counts', () => {
+    const buffer = readFileSync(join(fixtureDir, 'parts.csv'));
+    const parsed = parseCsvFile(buffer);
+    const mapping = buildCanonicalMigrationIdentityMapping(
+      ImportEntityType.PART,
+    );
+    const context: PartMatchContext = {
+      mappingByExternalId: new Map(),
+      itemBySku: new Map(),
+      itemByEan: new Map(),
+      itemById: new Map(),
+      brandByName: new Map(),
+      revenueGroupByCode: new Map(),
+      vendorIdByExternalId: new Map([['vend-001', 'v-1']]),
+      supersededByIdInDb: new Map(),
+    };
+
+    const records = parsed.rows.map((cells) =>
+      rowToRecord(parsed.headers, cells),
+    );
+    const results = planPartDryRunRows(
+      records,
+      mapping,
+      'synthetic_dms:synth_fixture',
+      {},
+      context,
+    );
+
+    expect(results).toHaveLength(3);
+    expect(results.filter((r) => r.action === 'CREATE')).toHaveLength(3);
+    expect(results.filter((r) => r.warnings.length > 0)).toHaveLength(1);
   });
 });
