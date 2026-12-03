@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Card, CardContent } from '@/components/ui/card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -148,9 +149,75 @@ function PartyValidity({ row }: { row: CustomerVehicleRow }) {
   return <>{t('detail.validity.open', { from: formatIsoDateOnly(row.valid_from) })}</>
 }
 
-function VehiclesTable({ rows }: { rows: CustomerVehicleRow[] }) {
+function VehiclesMobileList({ rows }: { rows: CustomerVehicleRow[] }) {
   const { t } = useTranslation('customers')
   const notAvailable = t('detail.notAvailable')
+
+  return (
+    <ul data-testid='customer-vehicles-mobile-list' className='divide-y divide-border'>
+      {rows.map((row) => (
+        <li key={row.key}>
+          <Link
+            to={`/vehicles/${row.vehicle.id}`}
+            aria-label={t('detail.aria.openVehicle', {
+              make: row.vehicle.make,
+              model: row.vehicle.model,
+            })}
+            className='block space-y-1.5 px-4 py-3 text-sm hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring'
+          >
+            <div className='flex items-baseline justify-between gap-2'>
+              <span className='font-medium text-foreground'>
+                {row.vehicle.make} {row.vehicle.model}
+              </span>
+              <span className='text-xs text-muted-foreground'>
+                {row.is_active ? t('detail.partyStatus.active') : t('detail.partyStatus.ended')}
+              </span>
+            </div>
+            <div className='flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground'>
+              <span>
+                {t('detail.tables.plate')}:{' '}
+                <span className='text-foreground'>{row.vehicle.plate || notAvailable}</span>
+              </span>
+              <span className='break-all'>
+                {t('detail.tables.vin')}:{' '}
+                <span className='text-foreground'>{row.vin || notAvailable}</span>
+              </span>
+              <span>
+                {t('detail.tables.role')}:{' '}
+                <span className='text-foreground'>{formatVehiclePartyRole(row.role)}</span>
+              </span>
+              <span>
+                {t('detail.tables.validity')}:{' '}
+                <span className='text-foreground'><PartyValidity row={row} /></span>
+              </span>
+            </div>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function VehiclesTable({ rows }: { rows: CustomerVehicleRow[] }) {
+  const { t } = useTranslation('customers')
+  const isMobile = useIsMobile()
+  const notAvailable = t('detail.notAvailable')
+
+  if (isMobile) {
+    return (
+      <Card>
+        <CardContent className='p-0'>
+          {rows.length === 0 ? (
+            <p className='px-4 py-6 text-center text-sm text-muted-foreground'>
+              {t('detail.tables.noVehiclesRegistered')}
+            </p>
+          ) : (
+            <VehiclesMobileList rows={rows} />
+          )}
+        </CardContent>
+      </Card>
+    )
+  }
 
   return (
     <Card>
@@ -186,7 +253,9 @@ function VehiclesTable({ rows }: { rows: CustomerVehicleRow[] }) {
             ))}
             {rows.length === 0 && (
               <TableRow>
-                <TableCell colSpan={6} className='text-center py-4 text-muted-foreground'>{t('detail.tables.noVehiclesRegistered')}</TableCell>
+                <TableCell colSpan={6} className='text-center py-4 text-muted-foreground'>
+                  {t('detail.tables.noVehiclesRegistered')}
+                </TableCell>
               </TableRow>
             )}
           </TableBody>
