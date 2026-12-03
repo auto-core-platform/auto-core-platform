@@ -1,6 +1,9 @@
+import type { TFunction } from 'i18next'
+import { MemoryRouter } from 'react-router-dom'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { createWorkOrderDetailActions } from '@/features/actions/work-order-detail-actions'
 import { CheckoutFooter } from '@/pages/workshop/components/CheckoutFooter'
 import { useStickyBottomChromeHeight } from './use-sticky-bottom-chrome-height'
 
@@ -56,6 +59,13 @@ const checkoutFooterProps = {
   onCreateDraftInvoice: vi.fn(),
   onIssueInvoice: vi.fn(),
   onReopenTask: vi.fn(),
+  actionBinding: {
+    definitions: createWorkOrderDetailActions(
+      ((key: string) => key) as unknown as TFunction<'workshop'>,
+    ),
+    record: { id: 'wo-1', status: 'COMPLETED' as const, invoice: null },
+    role: 'OWNER',
+  },
 }
 
 describe('useStickyBottomChromeHeight (AUT-919)', () => {
@@ -156,7 +166,11 @@ describe('useStickyBottomChromeHeight (AUT-919)', () => {
 
   it('wires CheckoutFooter ref so the height variable is published at 375px', async () => {
     setViewport(375)
-    const { unmount } = render(<CheckoutFooter {...checkoutFooterProps} />)
+    const { unmount } = render(
+      <MemoryRouter>
+        <CheckoutFooter {...checkoutFooterProps} />
+      </MemoryRouter>,
+    )
 
     await waitFor(() => {
       expect(document.documentElement.style.getPropertyValue('--sticky-bottom-chrome-h')).toBe('112px')
@@ -171,7 +185,9 @@ describe('useStickyBottomChromeHeight (AUT-919)', () => {
     Object.defineProperty(window, 'innerHeight', { configurable: true, value: 844 })
 
     const { container } = render(
-      <CheckoutFooter {...checkoutFooterProps} isCheckoutOpen checkoutFooterTotal={250} />,
+      <MemoryRouter>
+        <CheckoutFooter {...checkoutFooterProps} isCheckoutOpen checkoutFooterTotal={250} />
+      </MemoryRouter>,
     )
 
     await waitFor(() => {

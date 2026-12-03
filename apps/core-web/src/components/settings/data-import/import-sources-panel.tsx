@@ -10,6 +10,7 @@ import {
   useUpdateImportSource,
 } from '@/api/imports'
 import { getErrorMessage } from '@/lib/error-utils'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -45,6 +46,7 @@ const EMPTY_FORM: SourceForm = { key: '', label: '', isDefault: false }
 /** Admin section: manage the tenant's import source keys. */
 export function ImportSourcesPanel() {
   const { t } = useTranslation(['settings', 'common'])
+  const isMobile = useIsMobile()
   const sourcesQuery = useImportSources()
   const sources = sourcesQuery.data?.data ?? []
   const createSource = useCreateImportSource()
@@ -106,9 +108,9 @@ export function ImportSourcesPanel() {
   return (
     <section className="space-y-4" aria-labelledby="import-sources-heading">
       <div>
-        <h3 id="import-sources-heading" className="text-base font-medium">
+        <h2 id="import-sources-heading" className="text-base font-medium">
           {t('dataImport.sources.title')}
-        </h3>
+        </h2>
       </div>
 
       <form onSubmit={handleCreate} className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">
@@ -156,66 +158,13 @@ export function ImportSourcesPanel() {
           </Button>
         </div>
       ) : (
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t('dataImport.sources.columnLabel')}</TableHead>
-                <TableHead>{t('dataImport.sources.columnKey')}</TableHead>
-                <TableHead>{t('dataImport.sources.columnDefault')}</TableHead>
-                <TableHead className="text-right" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {sources.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={4} className="text-sm text-muted-foreground">
-                    {t('dataImport.sources.empty')}
-                  </TableCell>
-                </TableRow>
-              ) : (
-                sources.map((source) => (
-                  <TableRow key={source.id}>
-                    <TableCell>{source.label}</TableCell>
-                    <TableCell className="font-mono text-sm">{source.key}</TableCell>
-                    <TableCell>
-                      {source.is_default ? (
-                        <Badge variant="secondary">{t('dataImport.sources.defaultBadge')}</Badge>
-                      ) : null}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <div className="flex justify-end gap-1">
-                        {source.is_default ? null : (
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="icon"
-                            aria-label={t('dataImport.sources.setDefaultAria', {
-                              label: source.label,
-                            })}
-                            disabled={updateSource.isPending}
-                            onClick={() => handleSetDefault(source.id)}
-                          >
-                            <Star className="h-4 w-4" />
-                          </Button>
-                        )}
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          aria-label={t('dataImport.sources.deleteAria', { label: source.label })}
-                          onClick={() => setPendingDeleteId(source.id)}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
+        <ImportSourcesList
+          sources={sources}
+          isMobile={isMobile}
+          isUpdating={updateSource.isPending}
+          onSetDefault={handleSetDefault}
+          onDelete={setPendingDeleteId}
+        />
       )}
 
       <AlertDialog
@@ -240,5 +189,150 @@ export function ImportSourcesPanel() {
         </AlertDialogContent>
       </AlertDialog>
     </section>
+  )
+}
+
+type ImportSourceRow = ReturnType<typeof useImportSources>['data'] extends { data: infer T } | undefined
+  ? T extends Array<infer U>
+    ? U
+    : never
+  : never
+
+function ImportSourceActions({
+  source,
+  isUpdating,
+  onSetDefault,
+  onDelete,
+}: {
+  source: ImportSourceRow
+  isUpdating: boolean
+  onSetDefault: (id: string) => void
+  onDelete: (id: string) => void
+}) {
+  const { t } = useTranslation('settings')
+
+  return (
+    <>
+      {source.is_default ? null : (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={t('dataImport.sources.setDefaultAria', {
+            label: source.label,
+          })}
+          disabled={isUpdating}
+          onClick={() => onSetDefault(source.id)}
+        >
+          <Star className="h-4 w-4" />
+        </Button>
+      )}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon"
+        aria-label={t('dataImport.sources.deleteAria', { label: source.label })}
+        onClick={() => onDelete(source.id)}
+      >
+        <Trash2 className="h-4 w-4" />
+      </Button>
+    </>
+  )
+}
+
+function ImportSourcesList({
+  sources,
+  isMobile,
+  isUpdating,
+  onSetDefault,
+  onDelete,
+}: {
+  sources: ImportSourceRow[]
+  isMobile: boolean
+  isUpdating: boolean
+  onSetDefault: (id: string) => void
+  onDelete: (id: string) => void
+}) {
+  const { t } = useTranslation('settings')
+
+  if (isMobile) {
+    if (sources.length === 0) {
+      return (
+        <p className="rounded-md border p-3 text-sm text-muted-foreground">
+          {t('dataImport.sources.empty')}
+        </p>
+      )
+    }
+    return (
+      <ul className="divide-y rounded-md border">
+        {sources.map((source) => (
+          <li key={source.id} className="flex items-start justify-between gap-3 p-3">
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="break-words font-medium">{source.label}</span>
+                {source.is_default ? (
+                  <Badge variant="secondary">{t('dataImport.sources.defaultBadge')}</Badge>
+                ) : null}
+              </div>
+              <p className="break-all font-mono text-sm text-muted-foreground">{source.key}</p>
+            </div>
+            <div className="flex shrink-0 gap-1">
+              <ImportSourceActions
+                source={source}
+                isUpdating={isUpdating}
+                onSetDefault={onSetDefault}
+                onDelete={onDelete}
+              />
+            </div>
+          </li>
+        ))}
+      </ul>
+    )
+  }
+
+  return (
+    <div className="rounded-md border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('dataImport.sources.columnLabel')}</TableHead>
+            <TableHead>{t('dataImport.sources.columnKey')}</TableHead>
+            <TableHead>{t('dataImport.sources.columnDefault')}</TableHead>
+            <TableHead className="text-right" />
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {sources.length === 0 ? (
+            <TableRow>
+              <TableCell colSpan={4} className="text-sm text-muted-foreground">
+                {t('dataImport.sources.empty')}
+              </TableCell>
+            </TableRow>
+          ) : (
+            sources.map((source) => (
+              <TableRow key={source.id}>
+                <TableCell>{source.label}</TableCell>
+                <TableCell className="font-mono text-sm">{source.key}</TableCell>
+                <TableCell>
+                  {source.is_default ? (
+                    <Badge variant="secondary">{t('dataImport.sources.defaultBadge')}</Badge>
+                  ) : null}
+                </TableCell>
+                <TableCell className="text-right">
+                  <div className="flex justify-end gap-1">
+                    <ImportSourceActions
+                      source={source}
+                      isUpdating={isUpdating}
+                      onSetDefault={onSetDefault}
+                      onDelete={onDelete}
+                    />
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))
+          )}
+        </TableBody>
+      </Table>
+    </div>
   )
 }

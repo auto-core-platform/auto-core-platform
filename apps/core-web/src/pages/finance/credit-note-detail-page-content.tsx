@@ -1,16 +1,16 @@
 import * as React from 'react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Trash2 } from 'lucide-react'
 import { useInvoice } from '@/api/sales'
 import { useCreditNote, type CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
-import { Button } from '@/components/ui/button'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createCreditNotePrintAction,
+  createCreditNoteDraftActions,
   creditNoteToActionRecord,
   type CreditNoteRowActionContext,
 } from '@/features/actions/credit-note-row-actions'
@@ -83,7 +83,7 @@ type HeaderActionsProps = {
   role: string | undefined
   saveStatus: React.ComponentProps<typeof DocumentSaveIndicator>['status']
   finalizeDisabled: boolean
-  setVoidOpen: (open: boolean) => void
+  onVoid: () => Promise<void>
   setFinalizeOpen: (open: boolean) => void
 }
 
@@ -94,23 +94,40 @@ function CreditNoteHeaderActions({
   role,
   saveStatus,
   finalizeDisabled,
-  setVoidOpen,
+  onVoid,
   setFinalizeOpen,
 }: HeaderActionsProps) {
   const { t } = useTranslation('finance')
+
+  const { finalize, voidDraft } = createCreditNoteDraftActions(t)
+  const runContext = { openFinalize: () => setFinalizeOpen(true), onVoid }
+  usePublishCurrentRecordActions(
+    'credit_note', creditNote, finalizeDisabled ? [voidDraft] : [voidDraft, finalize],
+    runContext, role, creditNote.creditNumber ?? creditNote.id,
+  )
 
   return (
     <>
       {canEditDraft ? <DocumentSaveIndicator status={saveStatus} /> : null}
       {canEditDraft ? (
         <>
-          <Button variant="outline" className="max-sm:min-h-11" onClick={() => setVoidOpen(true)}>
-            <Trash2 className="mr-2 h-4 w-4" />
-            {t('actions.void')}
-          </Button>
-          <Button className="max-sm:min-h-11" onClick={() => setFinalizeOpen(true)} disabled={finalizeDisabled}>
-            {t('actions.finalize')}
-          </Button>
+          <RegistryActionButton
+            action={voidDraft}
+            record={creditNote}
+            role={role}
+            runContext={runContext}
+            variant="outline"
+            className="max-sm:min-h-11"
+          />
+          <RegistryActionButton
+            action={finalize}
+            record={creditNote}
+            role={role}
+            runContext={runContext}
+            variant="default"
+            className="max-sm:min-h-11"
+            disabled={finalizeDisabled}
+          />
         </>
       ) : null}
       {creditNote.status === 'FINALIZED' ? <CreditNotePrintButton creditNote={creditNote} role={role} /> : null}
@@ -156,7 +173,7 @@ export default function CreditNoteDetailPage() {
             role={role}
             saveStatus={draft.saveStatus}
             finalizeDisabled={actions.finalizeDisabled}
-            setVoidOpen={actions.setVoidOpen}
+            onVoid={actions.handleVoid}
             setFinalizeOpen={actions.setFinalizeOpen}
           />
         }
@@ -184,12 +201,9 @@ export default function CreditNoteDetailPage() {
       </div>
 
       <CreditNoteDialogs
-        finalizeOpen={actions.finalizeOpen}
+        finalizeOpen={canEditDraft && actions.finalizeOpen}
         setFinalizeOpen={actions.setFinalizeOpen}
-        voidOpen={actions.voidOpen}
-        setVoidOpen={actions.setVoidOpen}
         onFinalize={() => void actions.handleFinalize()}
-        onVoid={() => void actions.handleVoid()}
       />
     </div>
   )

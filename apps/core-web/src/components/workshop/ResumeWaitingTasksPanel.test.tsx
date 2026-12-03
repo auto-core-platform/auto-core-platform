@@ -1,20 +1,30 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ResumeWaitingTasksPanel } from './ResumeWaitingTasksPanel'
 
 const mutateAsync = vi.fn()
 
+vi.mock('@/api/auth-session', () => ({
+  useAuthSession: () => ({ data: { activeRole: 'SALES' } }),
+}))
+
 vi.mock('@/api/workshop-waiting-tasks', () => ({
   useResumeWaitingTasks: () => ({ mutateAsync, isPending: false }),
 }))
 
-function renderPanel(props: { waitingCount: number; orderStatus: string }) {
+function renderPanel(
+  props: { waitingCount: number; orderStatus: string },
+  initialPath = '/',
+) {
   const client = new QueryClient()
   return render(
-    <QueryClientProvider client={client}>
-      <ResumeWaitingTasksPanel orderId="order-1" {...props} />
-    </QueryClientProvider>,
+    <MemoryRouter initialEntries={[initialPath]}>
+      <QueryClientProvider client={client}>
+        <ResumeWaitingTasksPanel orderId="order-1" {...props} />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -38,7 +48,19 @@ describe('ResumeWaitingTasksPanel', () => {
     renderPanel({ waitingCount: 2, orderStatus: 'IN_PROGRESS' })
 
     expect(screen.getByText(/2 Aufgaben warten auf den Kunden/)).toBeTruthy()
-    fireEvent.click(screen.getByRole('button', { name: 'Wartende Aufgaben fortsetzen' }))
+    const button = screen.getByRole('button', { name: 'Wartende Aufgaben fortsetzen' })
+    expect(button).toHaveAttribute('data-action-id', 'workOrder.resumeWaitingTasks')
+    fireEvent.click(button)
+
+    await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith('order-1'))
+  })
+
+  it('runs resume when ?action=workOrder.resumeWaitingTasks is in the URL', async () => {
+    mutateAsync.mockResolvedValue({ resumed_task_ids: ['t1'] })
+    renderPanel(
+      { waitingCount: 1, orderStatus: 'IN_PROGRESS' },
+      '/workshop/orders/order-1?action=workOrder.resumeWaitingTasks',
+    )
 
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith('order-1'))
   })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
@@ -16,12 +16,14 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { translateSalesApiError } from '@/features/sales/sales-api-error-i18n'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { canManageCreditNotes, canReadCreditNotes } from '@/lib/credit-note-quantity'
-import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import type { UsePdfDownloadResult } from '@/hooks/usePdfDownload'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
 import { usePageBreadcrumbs } from '@/hooks/usePageBreadcrumbs'
 import { formatDateShort } from '@/lib/format'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { canCreateInvoiceCreditNote, invoicePdfConfig } from '@/features/actions/invoice-actions'
+import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { InvoiceDetailHeader } from './InvoiceDetailHeader'
 import { InvoiceLineItemsCard } from './InvoiceLineItemsCard'
 import { RelatedCreditNotesCard } from './RelatedCreditNotesCard'
@@ -29,8 +31,6 @@ import { toNumber } from './invoice-detail-lines'
 import { resolveSettlementOutstanding } from './invoice-balance-display'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
-
-const INVOICES_API = '/api/invoices'
 
 const SETTLEMENT_STATUSES = new Set(['ISSUED', 'PAID'])
 
@@ -65,18 +65,23 @@ function useInvoicePageTitle(invoiceNumber: string | null | undefined) {
 }
 
 /** Credit-note permission, the invoice's credit context, and the create dialog. */
-function useInvoiceCreditNotes(invoiceId: string) {
+function useInvoiceCreditNotes(invoiceId: string, invoice: Invoice | undefined) {
   const navigate = useNavigate()
   const sessionQuery = useAuthSession()
-  const canManage = canManageCreditNotes(sessionQuery.data?.activeRole)
+  const role = sessionQuery.data?.activeRole
+  const canManage = canManageCreditNotes(role)
   const canRead = canReadCreditNotes(sessionQuery.data?.activeRole)
   const { data: context } = useInvoiceCreditContext(canRead ? invoiceId : '')
-  const [dialogOpen, setDialogOpen] = useState(false)
+  const { open: dialogOpen, onOpenChange: setDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.invoiceCreateCreditNote)
 
   return {
     canManage,
+    role,
     context,
-    dialogOpen,
+    dialogOpen: dialogOpen && Boolean(invoice && canCreateInvoiceCreditNote({
+      ...invoice,
+      coverageStatus: context?.coverageStatus,
+    })),
     setDialogOpen,
     openCreditNote: (creditNoteId: string) =>
       navigate(APP_ROUTE_PATHS.creditNoteDetail.replace(':id', creditNoteId)),
@@ -85,21 +90,7 @@ function useInvoiceCreditNotes(invoiceId: string) {
 
 function useInvoicePdfDownload(invoice: Invoice | undefined) {
   const { t } = useTranslation('sales')
-  return usePdfDownload({
-    postUrl: () => `${INVOICES_API}/${invoice?.id}/pdf`,
-    getUrl: () => `${INVOICES_API}/${invoice?.id}/pdf`,
-    filename: () =>
-      `invoice-${invoice?.invoice_number || invoice?.id}`
-        .replace(/[^a-z0-9]/gi, '_')
-        .toLowerCase() + '.pdf',
-    checkGenerationFailed: () =>
-      invoice ? fetchInvoicePdfGenerationError(invoice.id) : Promise.resolve(null),
-    messages: {
-      generating: t('invoices.detail.generatingPdf'),
-      success: t('invoices.detail.pdfSuccess'),
-      errorFallback: t('invoices.detail.pdfError'),
-    },
-  })
+  return usePdfDownload(invoicePdfConfig(invoice, t))
 }
 
 interface InvoiceDetailViewProps {
@@ -148,6 +139,7 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
       <InvoiceDetailHeader
         invoice={invoice}
         creditContext={creditNotes.context}
+        role={creditNotes.role}
         canManageCreditNote={creditNotes.canManage}
         showSettlement={showSettlement}
         onCreateCreditNote={() => creditNotes.setDialogOpen(true)}
@@ -180,7 +172,7 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
           <InvoiceInfoCard invoice={invoice} />
         </div>
 
-        <div className="lg:col-span-2">
+        <div className="min-w-0 lg:col-span-2">
           <InvoiceLineItemsCard invoice={invoice} remainingLines={creditNotes.context?.remainingLines} />
         </div>
       </div>
@@ -198,7 +190,7 @@ export default function InvoiceDetailPage() {
   const invoice = invoiceQuery.data
   const { data: settlement } = useInvoiceSettlement(id || undefined)
   useInvoicePageTitle(invoice?.invoice_number)
-  const creditNotes = useInvoiceCreditNotes(id)
+  const creditNotes = useInvoiceCreditNotes(id, invoice)
   const pdf = useInvoicePdfDownload(invoice)
 
   if (invoiceQuery.isPending || invoiceQuery.isLoading) return <DetailSkeleton label={t('invoices.detail.loading')} />

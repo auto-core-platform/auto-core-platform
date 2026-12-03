@@ -294,7 +294,7 @@ export function MarginRulesTab() {
 
       <Card>
         <CardHeader>
-          <CardTitle as="h3" className="text-base font-medium">{t('marginRules.priceJump.title')}</CardTitle>
+          <CardTitle className="text-base font-medium">{t('marginRules.priceJump.title')}</CardTitle>
         </CardHeader>
         <CardContent>
           <div className="flex flex-col gap-4 sm:flex-row sm:items-end max-w-md">
@@ -327,7 +327,7 @@ export function MarginRulesTab() {
       <Card>
         <CardHeader>
           <div className="flex items-center gap-1.5">
-            <CardTitle as="h3" className="text-base font-medium">{t('marginRules.activeRules.title')}</CardTitle>
+            <CardTitle className="text-base font-medium">{t('marginRules.activeRules.title')}</CardTitle>
             <EvaluationRuleInfo
               ariaLabel={t('marginRules.activeRules.infoAria')}
               description={t('marginRules.activeRules.description')}

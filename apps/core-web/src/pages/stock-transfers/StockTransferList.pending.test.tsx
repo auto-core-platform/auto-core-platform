@@ -21,6 +21,10 @@ vi.mock('@/api/inventory', async () => {
     }),
   }
 })
+const authSession = vi.hoisted(() => ({ activeSiteId: null as string | null }))
+vi.mock('@/api/auth-session', () => ({
+  useAuthSession: () => ({ data: { userId: 'user-1', activeRole: 'ADMIN', activeSiteId: authSession.activeSiteId } }),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const copy = deInventory.stockTransfers
@@ -200,5 +204,21 @@ describe('StockTransferList create behind a pending row (ADR-0036 R1)', () => {
     await pastSkeleton()
     expect(posts).toHaveLength(1)
     expect(screen.getAllByText('Wien')).toHaveLength(1)
+  })
+
+  // Regression guard (AUT-1112): active site name must not repeat on every row of StockTransferList.
+  it('replaces the active site name with a quiet em dash while keeping the other site visible', async () => {
+    authSession.activeSiteId = 'site-w'
+    transfers = [confirmed]
+    try {
+      renderList()
+
+      await screen.findByText('TR-9')
+      expect(screen.queryByText('Wien')).not.toBeInTheDocument()
+      expect(screen.getByText('Graz')).toBeInTheDocument()
+      expect(screen.getByText('—')).toBeInTheDocument()
+    } finally {
+      authSession.activeSiteId = null
+    }
   })
 })

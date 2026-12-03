@@ -11,7 +11,6 @@ import {
   type WorkshopCommandProposal,
   type WorkshopCommandSource,
 } from '@/api/workshop-command'
-import type { CommandError } from './command-error'
 import type { CommandVoiceState } from './useWorkshopCommandVoice'
 
 export function CommandHeader({
@@ -163,11 +162,9 @@ export function VoiceErrorAlert({ message }: { message: string | null }) {
 }
 
 export function CommandErrorAlert({
-  error,
   message,
   onReset,
 }: {
-  error: CommandError
   message: string
   onReset: () => void
 }) {
@@ -178,9 +175,6 @@ export function CommandErrorAlert({
       className="space-y-1 rounded-md border border-destructive/40 bg-destructive/5 p-2 text-xs"
     >
       <p>{message}</p>
-      {error.detail && error.code !== 'COMMAND_ID_REUSED' ? (
-        <p className="text-muted-foreground">{error.detail}</p>
-      ) : null}
       <Button
         type="button"
         size="sm"

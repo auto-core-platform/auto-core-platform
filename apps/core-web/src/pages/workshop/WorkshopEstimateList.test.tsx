@@ -81,7 +81,7 @@ describe('WorkshopEstimateList', () => {
   })
   afterEach(cleanup)
 
-  it('asks for SENT by default and shows the row columns', () => {
+  it('asks for SENT by default and omits the repeated row status badge', () => {
     mockList([row({})])
     renderList()
 
@@ -90,7 +90,18 @@ describe('WorkshopEstimateList', () => {
     expect(screen.getByText('WO-2026-0007')).toBeInTheDocument()
     expect(screen.getByText('Muster GmbH')).toBeInTheDocument()
     expect(screen.getByText('W-123AB')).toBeInTheDocument()
-    expect(screen.getAllByText('Gesendet')).toHaveLength(2) // the chip and the row's badge
+    expect(screen.getAllByText('Gesendet')).toHaveLength(1) // only the filter chip, not repeated per row
+  })
+
+  it('shows row status badges when unfiltered (ALL) so mixed statuses remain distinguishable', () => {
+    mockList([
+      row({ version_id: 'ver-1', estimate_number: 'KV-2026-0001', status: 'SENT' }),
+      row({ version_id: 'ver-2', estimate_number: 'KV-2026-0002', status: 'APPROVED' }),
+    ])
+    renderList('/workshop/estimates?status=ALL')
+
+    expect(screen.getAllByText('Gesendet')).toHaveLength(2) // filter chip + row badge
+    expect(screen.getAllByText('Freigegeben')).toHaveLength(2) // filter chip + row badge
   })
 
   it('opens the work order at the estimate version when a row is clicked', () => {

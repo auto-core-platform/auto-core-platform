@@ -142,4 +142,14 @@ describe('VehicleList create behind a pending row (ADR-0036 R1)', () => {
     fireEvent.click(within(alert).getByRole('button', { name: loading.dismiss }))
     expect(pendingRows()).toHaveLength(0)
   })
+
+  // Regression guard (AUT-1112): unassigned vehicle rows must not repeat "Nicht zugewiesen".
+  it('shows a quiet em dash instead of "Nicht zugewiesen" for unassigned vehicles', async () => {
+    server.vehicles = [serverVehicle('srv-unassigned')]
+    renderList()
+
+    await screen.findByText('Skoda Octavia')
+    expect(screen.queryByText(deVehicles.shared.unassigned)).not.toBeInTheDocument()
+    expect(screen.getByText('—')).toBeInTheDocument()
+  })
 })

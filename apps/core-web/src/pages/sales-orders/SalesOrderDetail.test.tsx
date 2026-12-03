@@ -90,6 +90,7 @@ describe('SalesOrderDetail create invoice', () => {
           <Routes>
             <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
           </Routes>
+          <EntityActionConfirmHost />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -97,6 +98,7 @@ describe('SalesOrderDetail create invoice', () => {
     fireEvent.click(screen.getByRole('button', { name: deSales.orders.detail.createInvoice }))
 
     expect(screen.getByText(deSales.orders.detail.createInvoiceDraftConfirm)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: deSales.shared.cancel }))
   })
 
   it('hands the draft to the invoice list without posting from the order page', async () => {
@@ -106,6 +108,7 @@ describe('SalesOrderDetail create invoice', () => {
           <Routes>
             <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
           </Routes>
+          <EntityActionConfirmHost />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -132,6 +135,7 @@ describe('SalesOrderDetail create invoice', () => {
           <Routes>
             <Route path="/sales-orders/:id" element={<SalesOrderDetail />} />
           </Routes>
+          <EntityActionConfirmHost />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -148,7 +152,7 @@ describe('SalesOrderDetail create invoice', () => {
   })
 
   it('navigates once when create invoice is requested again before the button can disable', () => {
-    const { result } = renderHook(() => useSalesOrderActions('so-1'))
+    const { result } = renderHook(() => useSalesOrderActions())
     const order = baseOrder as unknown as SalesOrder
     act(() => {
       result.current.createInvoice(order)

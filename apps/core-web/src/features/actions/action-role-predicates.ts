@@ -136,3 +136,13 @@ export function canPrintCreditNote(role: string | null | undefined): boolean {
 export function canManageSharedSavedViews(role: string | null | undefined): boolean {
   return role === 'OWNER' || role === 'ADMIN'
 }
+
+/** Same roles the party endpoints accept for writes. */
+export function canManageVehicleParties(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+}
+
+/** Same roles as the customer consent ledger. */
+export function canManageCustomerConsent(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+}

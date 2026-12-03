@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { toast } from 'sonner'
+import { getErrorMessage } from '@/lib/error-utils'
 import { Inbox, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
@@ -130,9 +131,7 @@ export function ApprovalsTab({
       await approveMutation.mutateAsync(proposal.id)
       toast.success(t('approvals.approveSuccess'))
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : t('approvals.approveError')
-      toast.error(msg)
+      toast.error(getErrorMessage(err, t('approvals.approveError')))
     }
   }
 
@@ -143,9 +142,7 @@ export function ApprovalsTab({
       toast.success(t('approvals.rejectSuccess'))
       return true
     } catch (err: unknown) {
-      const msg =
-        err instanceof Error ? err.message : t('approvals.rejectError')
-      toast.error(msg)
+      toast.error(getErrorMessage(err, t('approvals.rejectError')))
       return false
     }
   }

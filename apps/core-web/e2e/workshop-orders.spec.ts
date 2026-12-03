@@ -3,8 +3,9 @@ import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockWorkshopOrder } from './utils/mock-factories'
 import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock'
-import { pageOverflow } from './utils/phone-layout'
+import { expectNoPageScroll, pageOverflow, PHONE_WIDTHS } from './utils/phone-layout'
 import { DE_COMMON } from './helpers/de-common'
+import { DE_INVENTORY } from './helpers/de-inventory'
 import { DE_WORKSHOP } from './helpers/de-workshop'
 import { expectListPeekForRecord, openListPeekInFull } from './helpers/peek-list'
 
@@ -160,3 +161,120 @@ test.describe('Workshop Orders list', () => {
     })
   })
 })
+
+test.describe('AUT-1160: order-detail Reifenlager touch targets', () => {
+  test('WHEN the Reifenlager tyre-set links on WO-2026-0074 are measured at 375 and 390 THEN each hit area is at least 44x44 without overflow and keeps desktop density at 1280', async ({
+    page,
+  }, testInfo) => {
+    const order = createMockWorkshopOrder({
+      id: '7e9c6ea2-9c1e-446a-b5ff-d79154c5e47b',
+      order_number: 'WO-2026-0074',
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(order) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/estimates`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/communications`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/mechanic-findings`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop-orders/${order.id}/tyre-measurements`), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: 'e2e-site-id', name: 'Wien', code: 'WIE' }]),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/tyre-sets/by-vehicle/${order.vehicle.id}`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [
+            {
+              id: 'set-stored',
+              customerId: 'cust-1',
+              vehicleId: order.vehicle.id,
+              siteId: 'e2e-site-id',
+              locationId: 'loc-1',
+              locationCode: 'R01',
+              label: 'Winter 18"',
+              season: 'WINTER',
+              tyreCount: 4,
+              rimType: 'ALLOY',
+              dotCodes: [],
+              status: 'IN_STORAGE',
+              storedSince: '2026-11-25',
+              plannedSwapOn: '2026-12-01',
+              binLabel: 'R01-A3',
+            },
+            {
+              id: 'set-short',
+              customerId: 'cust-1',
+              vehicleId: order.vehicle.id,
+              siteId: 'e2e-site-id',
+              locationId: null,
+              locationCode: null,
+              label: 'S1',
+              season: 'SUMMER',
+              tyreCount: 4,
+              rimType: 'STEEL',
+              dotCodes: [],
+              status: 'ON_VEHICLE',
+              storedSince: null,
+              plannedSwapOn: null,
+              binLabel: null,
+            },
+          ],
+        }),
+      }),
+    )
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${order.id}`)
+
+    const embed = page.locator('div.border-t').filter({
+      has: page.getByRole('heading', { level: 2, name: DE_INVENTORY.tyreStorage.summary.title }),
+    })
+    const links = embed.getByRole('link')
+    await expect(links).toHaveCount(2)
+    await expect(links.first()).toBeVisible()
+
+    for (const link of await links.all()) {
+      await link.scrollIntoViewIfNeeded()
+      const box = await link.boundingBox()
+      expect(box, 'tyre-set link box at 1280px').toBeTruthy()
+      expect(box!.height, 'tyre-set link keeps desktop density at 1280px').toBeLessThan(44)
+    }
+    await testInfo.attach('aut-1160-order-tyre-links-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    for (const width of PHONE_WIDTHS) {
+      await page.setViewportSize({ width, height: 812 })
+      await expectNoPageScroll(page)
+      for (const link of await links.all()) {
+        await link.scrollIntoViewIfNeeded()
+        const box = await link.boundingBox()
+        expect(box, `tyre-set link box at ${width}px`).toBeTruthy()
+        expect(box!.width, `tyre-set link width at ${width}px`).toBeGreaterThanOrEqual(44)
+        expect(box!.height, `tyre-set link height at ${width}px`).toBeGreaterThanOrEqual(44)
+      }
+      if (width === 375) {
+        await testInfo.attach('aut-1160-order-tyre-links-de-375', {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+      }
+    }
+  })
+})
+

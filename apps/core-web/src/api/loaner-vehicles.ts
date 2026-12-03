@@ -62,9 +62,10 @@ export const loanerKeys = {
   overdue: (asOf?: string) => [...loanerKeys.all, 'overdue', asOf ?? ''] as const,
 }
 
-export function useLoanerFleet(options?: ListLoanerFleetOptions) {
+export function useLoanerFleet(options?: ListLoanerFleetOptions, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<LoanerVehicleListResponse>({
     queryKey: loanerKeys.fleet(options),
+    enabled,
     queryFn: async () => {
       const params = new URLSearchParams()
       if (options?.includeInactive !== undefined) {
@@ -106,9 +107,10 @@ async function fetchLoanerBookings(): Promise<LoanerBookingListResponse> {
   );
 }
 
-export function useLoanerBookings(loanerVehicleId?: string) {
+export function useLoanerBookings(loanerVehicleId?: string, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery<LoanerBookingListResponse>({
     queryKey: loanerKeys.bookings(loanerVehicleId),
+    enabled,
     queryFn: async () => {
       const json = await fetchLoanerBookings()
       if (!loanerVehicleId) {

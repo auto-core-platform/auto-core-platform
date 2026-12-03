@@ -1,0 +1,203 @@
+import { useEndVehicleParty, type VehiclePartyResponse } from '@/api/vehicles'
+import { getErrorMessage } from '@/lib/error-utils'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { ArrowLeft, Download, Package, Plus, Wrench } from 'lucide-react'
+import type { Vehicle } from '@/api/types'
+import type { TFunction } from 'i18next'
+import type { NavigateFunction, SetURLSearchParams } from 'react-router-dom'
+
+import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent } from './action-role-predicates'
+import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
+import { ACTION_DIALOG_SEARCH_PARAM, buildActionDialogHref } from './use-action-dialog-param'
+
+export type RecordActionNavigation = {
+  navigate: NavigateFunction
+  location?: { pathname: string; search: string }
+  setSearchParams?: SetURLSearchParams
+}
+
+export function openRecordActionDialog(
+  pathname: string,
+  id: string,
+  { navigate, location, setSearchParams }: RecordActionNavigation,
+  tab?: string,
+) {
+  const samePage = pathname === location?.pathname
+  const params = new URLSearchParams(samePage ? location.search : '')
+  if (tab) params.set('tab', tab)
+  if (samePage && setSearchParams) {
+    params.set(ACTION_DIALOG_SEARCH_PARAM, id)
+    setSearchParams(params, { replace: true })
+  } else {
+    navigate(buildActionDialogHref(pathname, id, params.toString()), { replace: samePage })
+  }
+}
+
+type RecordTarget = { id: string }
+type RecordAction = EntityActionDefinition<RecordTarget, RecordActionNavigation>
+
+function dialogAction(
+  id: string,
+  label: string,
+  path: (record: RecordTarget) => string,
+  isAllowedForRole: RecordAction['isAllowedForRole'],
+  icon?: RecordAction['icon'],
+  tab?: string,
+): RecordAction {
+  return {
+    id,
+    label,
+    kind: 'dialog',
+    icon,
+    isAllowedForRole,
+    isEnabled: () => true,
+    run: (record, context) => openRecordActionDialog(path(record), id, context, tab),
+  }
+}
+
+const customerPath = ({ id }: RecordTarget) => APP_ROUTE_PATHS.customerDetail.replace(':id', id)
+const vehiclePath = ({ id }: RecordTarget) => APP_ROUTE_PATHS.vehicleDetail.replace(':id', id)
+
+export function customerServiceVehicleActionId(vehicleId: string) {
+  return `${ids.customerStartService}.${vehicleId.replaceAll('-', '')}`
+}
+
+export function customerServiceVehicleChoices(vehicles: Vehicle[]): RecordAction['children'] {
+  if (vehicles.length < 2) return undefined
+
+  return vehicles.map((vehicle) => {
+    const id = customerServiceVehicleActionId(vehicle.id)
+    const description = `${vehicle.year} ${vehicle.make} ${vehicle.model}`
+    return {
+      id,
+      label: vehicle.plate ? `${description} (${vehicle.plate})` : description,
+      description: vehicle.vin ?? undefined,
+      run: (customer, context) => openRecordActionDialog(customerPath(customer), id, context),
+    }
+  })
+}
+
+export function createCustomerPageActions(t: TFunction<'customers'>) {
+  const salesOrderHref = ({ id }: RecordTarget) =>
+    '/sales-orders/new?' + new URLSearchParams({ customerId: id })
+  const salesOrder: RecordAction & { href: typeof salesOrderHref } = {
+    id: ids.customerNewSalesOrder,
+    kind: 'navigate',
+    label: t('detail.newSalesOrder'),
+    icon: Package,
+    isAllowedForRole: canOpenCustomer,
+    isEnabled: () => true,
+    href: salesOrderHref,
+    run: (record, { navigate }) => { navigate(salesOrderHref(record)) },
+  }
+
+  return {
+    create: dialogAction(ids.customerCreate, t('list.addCustomer'), () => APP_ROUTE_PATHS.customers, canOpenCustomer, Plus),
+    salesOrder,
+    startService: dialogAction(ids.customerStartService, t('detail.startService'), customerPath, canOpenCustomer, Wrench),
+    grant: dialogAction(ids.customerGrantConsent, t('consent.recordGrant'), customerPath, canManageCustomerConsent, undefined, 'consent'),
+    revoke: dialogAction(ids.customerRevokeConsent, t('consent.recordRevoke'), customerPath, canManageCustomerConsent, undefined, 'consent'),
+  }
+}
+
+export function createVehiclePageActions(t: TFunction<'vehicles'>) {
+  const back: RecordAction = {
+    id: ids.vehicleBack,
+    kind: 'navigate',
+    label: t('detail.aria.goBack'),
+    icon: ArrowLeft,
+    isAllowedForRole: canOpenVehicle,
+    isEnabled: () => true,
+    run: (_record, { navigate }) => { navigate(-1) },
+  }
+
+  return {
+    create: dialogAction(ids.vehicleCreate, t('list.addVehicle'), () => APP_ROUTE_PATHS.vehicles, canOpenVehicle, Plus),
+    edit: dialogAction(ids.vehicleEdit, t('detail.editVehicle'), vehiclePath, canOpenVehicle),
+    startService: dialogAction(ids.vehicleStartService, t('detail.serviceOrder'), vehiclePath, canOpenVehicle, Wrench),
+    changeCustomer: dialogAction(ids.vehicleChangeCustomer, t('detail.changeCustomer'), vehiclePath, canOpenVehicle),
+    addParty: dialogAction(ids.vehicleAddParty, t('parties.add'), vehiclePath, canManageVehicleParties, Plus),
+    back,
+  }
+}
+
+type VehicleInspectionTarget = RecordTarget & {
+  connectionId?: string
+  openOrder?: { id: string } | null
+}
+
+export function createVehicleInspectionActions(t: TFunction<'vehicles'>) {
+  const openOrder: EntityActionDefinition<VehicleInspectionTarget, RecordActionNavigation> = {
+    id: ids.vehicleOpenInspectionOrder,
+    kind: 'navigate',
+    label: t('pickerlSection.openOrder'),
+    isAllowedForRole: canRecordVehicleInspection,
+    isEnabled: (record) => Boolean(record.openOrder),
+    run: ({ openOrder }, { navigate }) => {
+      if (openOrder) navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', openOrder.id))
+    },
+  }
+
+  return {
+    record: dialogAction(ids.vehicleRecordInspection, t('pickerlSection.recordPickerl'), vehiclePath, canRecordVehicleInspection),
+    import: {
+      ...dialogAction(ids.vehicleImportInspection, t('pickerlSection.importInspection'), vehiclePath, canRecordVehicleInspection),
+      isEnabled: (record: VehicleInspectionTarget) => Boolean(record.connectionId),
+    },
+    openOrder,
+    createOrder: {
+      ...dialogAction(ids.vehicleCreateInspectionOrder, t('pickerlSection.createOrder'), vehiclePath, canRecordVehicleInspection),
+      isEnabled: (record: VehicleInspectionTarget) => record.openOrder === null,
+    },
+  }
+}
+
+export function createPickerlExportAction(t: TFunction<'vehicles'>): EntityActionDefinition<object, { exportCsv: () => Promise<void> }> {
+  return {
+    id: ids.vehiclePickerlExport,
+    kind: 'run',
+    label: t('pickerlDue.exportCsv'),
+    icon: Download,
+    isAllowedForRole: canOpenVehicle,
+    isEnabled: () => true,
+    run: (_record, { exportCsv }) => exportCsv(),
+  }
+}
+
+
+type VehiclePartyEndContext = { onEnd: (partyId: string) => void | Promise<void> }
+
+export function createVehiclePartyEndAction(t: TFunction<'vehicles'>) {
+  return {
+    id: ids.vehicleEndParty,
+    kind: 'run',
+    label: t('parties.end'),
+    destructive: true,
+    confirm: {
+      title: t('parties.endConfirmTitle'),
+      description: t('parties.endConfirmDescription'),
+      confirmLabel: t('parties.end'),
+    },
+    isAllowedForRole: canManageVehicleParties,
+    isEnabled: (party) => party.is_active,
+    run: (party, { onEnd }) => onEnd(party.id),
+  } satisfies EntityActionDefinition<VehiclePartyResponse, VehiclePartyEndContext>
+}
+
+export function useVehiclePartyEnd(vehicleId: string) {
+  const { t } = useTranslation('vehicles')
+  const endParty = useEndVehicleParty(vehicleId)
+  const onEnd = async (partyId: string) => {
+    try {
+      await endParty.mutateAsync(partyId)
+      toast.success(t('parties.ended'))
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('parties.endFailed')))
+    }
+  }
+
+  return { onEnd, endingPartyId: endParty.isPending ? endParty.variables : undefined }
+}

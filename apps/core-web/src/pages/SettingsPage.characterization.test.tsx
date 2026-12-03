@@ -236,7 +236,7 @@ describe('SettingsPage characterization: section resolution and redirects', () =
 
     expect(screen.getByRole('heading', { level: 1, name: tabNames.locations })).toBeVisible()
     expect(screen.queryByRole('heading', { level: 2, name: tabNames.locations })).not.toBeInTheDocument()
-    expect(screen.getByRole('heading', { level: 3, name: deSettings.storageLocations.add.title })).toBeVisible()
+    expect(screen.getByRole('heading', { level: 2, name: deSettings.storageLocations.add.title })).toBeVisible()
   })
 })
 

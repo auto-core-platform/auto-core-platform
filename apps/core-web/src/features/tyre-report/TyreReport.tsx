@@ -93,7 +93,84 @@ function getWheelStatusLabel(
   return tEnums(`tyreEvaluationState.${evaluation.state}`)
 }
 
-function TyreWheelCard({ wheel, photoUrl }: { wheel: Wheel; photoUrl?: string }) {
+type MetadataFieldKey =
+  | 'brand'
+  | 'model'
+  | 'size'
+  | 'dot'
+  | 'season'
+  | 'construction'
+  | 'winterMarking'
+  | 'age'
+
+type MetadataEntry = {
+  key: MetadataFieldKey
+  label: string
+  value: string
+}
+
+function buildWheelMetadata(wheel: Wheel, t: TFunction<'workshop', undefined>): MetadataEntry[] {
+  return [
+    { key: 'brand', label: t('tyreReport.fields.brand'), value: wheel.brand || '—' },
+    { key: 'model', label: t('tyreReport.fields.model'), value: wheel.model || '—' },
+    { key: 'size', label: t('tyreReport.fields.size'), value: wheel.size || '—' },
+    { key: 'dot', label: t('tyreReport.fields.dot'), value: wheel.dot || '—' },
+    { key: 'season', label: t('tyreReport.fields.season'), value: t(`tyreReport.seasons.${wheel.season}`) },
+    { key: 'construction', label: t('tyreReport.fields.construction'), value: t(`tyreReport.constructions.${wheel.construction}`) },
+    { key: 'winterMarking', label: t('tyreReport.fields.winterMarking'), value: t(`tyreReport.markings.${wheel.winterMarking}`) },
+    { key: 'age', label: t('tyreReport.ageLabel'), value: formatDotAge(wheel.evaluation.dot, Boolean(wheel.dot), t) },
+  ]
+}
+
+function findMajorityValue(values: string[]): string | null {
+  if (values.length === 1) return values[0] ?? null
+  const counts = new Map<string, number>()
+  for (const value of values) {
+    counts.set(value, (counts.get(value) ?? 0) + 1)
+  }
+  for (const [value, count] of counts) {
+    if (count > values.length / 2) return value
+  }
+  return null
+}
+
+function splitSetAndWheelMetadata(
+  wheels: Wheel[],
+  t: TFunction<'workshop', undefined>,
+): { setFields: MetadataEntry[]; wheelFields: MetadataEntry[][] } {
+  if (wheels.length === 0) return { setFields: [], wheelFields: [] }
+  const perWheel = wheels.map((wheel) => buildWheelMetadata(wheel, t))
+  const setFields: MetadataEntry[] = []
+  const majorityByKey = new Map<MetadataFieldKey, string>()
+
+  for (let index = 0; index < perWheel[0].length; index++) {
+    const entry = perWheel[0][index]
+    const majority = findMajorityValue(perWheel.map((entries) => entries[index].value))
+    if (majority !== null) {
+      setFields.push({ key: entry.key, label: entry.label, value: majority })
+      majorityByKey.set(entry.key, majority)
+    }
+  }
+
+  const wheelFields = perWheel.map((entries) =>
+    entries.filter((entry) => {
+      const setValue = majorityByKey.get(entry.key)
+      return setValue === undefined || entry.value !== setValue
+    }),
+  )
+
+  return { setFields, wheelFields }
+}
+
+function TyreWheelCard({
+  wheel,
+  metadataFields,
+  photoUrl,
+}: {
+  wheel: Wheel
+  metadataFields: MetadataEntry[]
+  photoUrl?: string
+}) {
   const { t } = useTranslation('workshop')
   const { t: tEnums } = useTranslation('enums')
   const { evaluation } = wheel
@@ -102,7 +179,6 @@ function TyreWheelCard({ wheel, photoUrl }: { wheel: Wheel; photoUrl?: string })
   const statusKey = evaluation.status ?? 'NOT_EVALUATED'
   const cardBorderClass = statusClassMap[statusKey] ?? NEUTRAL
   const statusLabel = getWheelStatusLabel(evaluation, tEnums)
-  const ageDisplay = formatDotAge(evaluation.dot, Boolean(wheel.dot), t)
   const worstReason = getWorstReasonCode(wheel)
   const reasonLine = getWheelReasonLine(wheel, t)
   const reasonDetail = worstReason === 'AT_WINTER_RULE_NOTICE'
@@ -114,8 +190,14 @@ function TyreWheelCard({ wheel, photoUrl }: { wheel: Wheel; photoUrl?: string })
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-semibold">{position}</h3>
         <span className="inline-flex items-center gap-1">
-          <Icon className="h-4 w-4" aria-hidden="true" />
-          <StatusBadge status={statusKey} label={statusLabel} />
+          {statusKey === 'GOOD' ? (
+            <Icon className="h-4 w-4" aria-label={statusLabel} />
+          ) : (
+            <>
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              <StatusBadge status={statusKey} label={statusLabel} />
+            </>
+          )}
         </span>
       </header>
       <dl className="grid grid-cols-3 gap-2 text-center">
@@ -132,18 +214,16 @@ function TyreWheelCard({ wheel, photoUrl }: { wheel: Wheel; photoUrl?: string })
           )
         })}
       </dl>
-      <dl className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 break-words text-sm text-foreground @[350px]:grid-cols-2 [&>div]:min-w-0">
-        {(['brand', 'model', 'size', 'dot'] as const).map((field) => (
-          <div key={field} className="min-w-0">
-            <dt className="text-muted-foreground">{t(`tyreReport.fields.${field}`)}</dt>
-            <dd className="break-words">{wheel[field] || '—'}</dd>
-          </div>
-        ))}
-        <div><dt className="text-muted-foreground">{t('tyreReport.fields.season')}</dt><dd>{t(`tyreReport.seasons.${wheel.season}`)}</dd></div>
-        <div><dt className="text-muted-foreground">{t('tyreReport.fields.construction')}</dt><dd>{t(`tyreReport.constructions.${wheel.construction}`)}</dd></div>
-        <div><dt className="text-muted-foreground">{t('tyreReport.fields.winterMarking')}</dt><dd>{t(`tyreReport.markings.${wheel.winterMarking}`)}</dd></div>
-        <div><dt className="text-muted-foreground">{t('tyreReport.ageLabel')}</dt><dd>{ageDisplay}</dd></div>
-      </dl>
+      {metadataFields.length > 0 && (
+        <dl className="grid min-w-0 grid-cols-1 gap-x-3 gap-y-1 break-words text-sm text-foreground @[350px]:grid-cols-2 [&>div]:min-w-0">
+          {metadataFields.map((field) => (
+            <div key={field.key} className="min-w-0">
+              <dt className="text-muted-foreground">{field.label}</dt>
+              <dd className="break-words">{field.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       {photoUrl && <img src={photoUrl} alt={t('tyreReport.photo', { position })} referrerPolicy="no-referrer" className="h-24 w-24 rounded-md object-cover" />}
       {reasonLine && (
         <div className="flex items-center gap-1.5">
@@ -173,21 +253,44 @@ function TyreWheelCard({ wheel, photoUrl }: { wheel: Wheel; photoUrl?: string })
 export function TyreReport({ measurement, mediaUrls = {} }: { measurement: TyreReportMeasurement; mediaUrls?: Record<string, string> }) {
   const { t } = useTranslation('workshop')
   const { t: tEnums } = useTranslation('enums')
+  const { setFields, wheelFields } = splitSetAndWheelMetadata(measurement.wheels, t)
+
   return (
     <div className="@container min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-semibold">{t('tyreReport.title')}</h2>
-        <StatusBadge status={measurement.worstStatus ?? 'NOT_EVALUATED'} label={measurement.worstStatus
-          ? tEnums(`tyreMeasurementStatus.${measurement.worstStatus}`)
-          : tEnums('tyreEvaluationState.UNSUPPORTED_COUNTRY')} />
+        {measurement.worstStatus === 'GOOD' ? (
+          <CircleCheck className="h-5 w-5 text-success" aria-label={tEnums('tyreMeasurementStatus.GOOD')} />
+        ) : (
+          <StatusBadge status={measurement.worstStatus ?? 'NOT_EVALUATED'} label={measurement.worstStatus
+            ? tEnums(`tyreMeasurementStatus.${measurement.worstStatus}`)
+            : tEnums('tyreEvaluationState.UNSUPPORTED_COUNTRY')} />
+        )}
       </div>
+      {setFields.length > 0 && (
+        <dl
+          data-testid="tyre-report-set-summary"
+          className="grid min-w-0 grid-cols-2 gap-x-4 gap-y-2 rounded-md border border-border bg-card p-4 text-sm @xl:grid-cols-4"
+        >
+          {setFields.map((field) => (
+            <div key={field.key} className="min-w-0">
+              <dt className="text-xs text-muted-foreground">{field.label}</dt>
+              <dd className="min-w-0 break-words font-medium text-foreground">{field.value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <div data-testid="tyre-wheel-layout" className="grid min-w-0 grid-cols-1 gap-4 @xl:grid-cols-2 @5xl:grid-cols-3">
         <div aria-hidden="true" className="mx-auto w-full max-w-40 self-center @xl:col-span-2 @5xl:col-span-1 @5xl:col-start-2 @5xl:row-start-1 @5xl:row-span-2 [&_svg]:h-auto [&_svg]:w-full" dangerouslySetInnerHTML={{ __html: sketchSvg }} />
-        {measurement.wheels.map((wheel) => {
+        {measurement.wheels.map((wheel, index) => {
           const mediaKey = wheel.mediaId !== undefined ? wheel.mediaId : wheel.position
           return (
             <div key={wheel.id ?? wheel.position} className={WHEEL_PLACEMENT[wheel.position]}>
-              <TyreWheelCard wheel={wheel} photoUrl={mediaKey ? mediaUrls[mediaKey] : undefined} />
+              <TyreWheelCard
+                wheel={wheel}
+                metadataFields={wheelFields[index] ?? []}
+                photoUrl={mediaKey ? mediaUrls[mediaKey] : undefined}
+              />
             </div>
           )
         })}

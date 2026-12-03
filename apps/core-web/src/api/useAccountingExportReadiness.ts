@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import type { components, paths } from '@/api/generated/openapi'
-import { createHttpError } from '@/lib/error-utils'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 import { accountingExportKeys } from './useAccountingExports'
 
@@ -62,13 +63,7 @@ export function buildAccountingExportReadinessQuery(
 }
 
 async function throwReadinessError(response: Response): Promise<never> {
-  const payload = (await response.json().catch(() => ({}))) as {
-    message?: string | string[]
-  }
-  const message = Array.isArray(payload.message)
-    ? payload.message.join(', ')
-    : payload.message || 'Failed to load export readiness'
-  throw createHttpError(message, response.status)
+  return throwHttpError(response, i18n.t('common:apiErrors.accounting.readinessLoadFailed'))
 }
 
 export function useAccountingExportReadiness(

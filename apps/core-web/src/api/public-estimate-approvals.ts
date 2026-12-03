@@ -155,11 +155,11 @@ async function request<T>(token: string, init: RequestInit): Promise<T> {
     throw new PublicEstimateApprovalError(0, null, 'Network error')
   }
   if (!response.ok) {
-    const payload = (await response.json().catch(() => ({}))) as { code?: unknown; message?: unknown }
+    const payload = (await response.json().catch(() => ({}))) as { code?: unknown }
     throw new PublicEstimateApprovalError(
       response.status,
       typeof payload.code === 'string' ? payload.code : null,
-      typeof payload.message === 'string' ? payload.message : 'Request failed',
+      '',
     )
   }
   return (await response.json()) as T

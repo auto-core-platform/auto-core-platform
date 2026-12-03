@@ -109,7 +109,7 @@ describe('useMarginRules', () => {
       expect(result.current.isError).toBe(true)
     })
 
-    expect(result.current.error?.message).toBe('Failed to fetch rules')
+    expect(result.current.error?.message).toBe('Die Anfrage konnte nicht verarbeitet werden.')
   })
 })
 

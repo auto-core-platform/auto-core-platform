@@ -3,7 +3,9 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useCreateInvoiceFromOrder } from '@/api/sales-orders'
-import type { Invoice } from '@/api/types'
+import type { Invoice, SalesOrder } from '@/api/types'
+import type { NavigateFunction } from 'react-router-dom'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { describePendingCreateError, useListPendingCreate } from '@/features/interaction/use-list-pending-create'
 import { requestInvoiceDraftEditorNavigation } from './invoice-draft-editor-navigation'
 
@@ -18,6 +20,16 @@ let queuedCreate: InvoiceDraftCreateRequest | null = null
 export function queueInvoiceDraftCreate(request: InvoiceDraftCreateRequest) {
   if (queuedCreate?.orderId === request.orderId) return
   queuedCreate = request
+}
+
+export function handOffInvoiceDraft(order: SalesOrder, navigate: NavigateFunction) {
+  const customer = order.customer
+  const customerName =
+    customer.type === 'COMPANY' && customer.company_name
+      ? customer.company_name
+      : `${customer.first_name} ${customer.last_name}`.trim()
+  queueInvoiceDraftCreate({ orderId: order.id, customerName })
+  navigate(APP_ROUTE_PATHS.salesInvoices, { replace: true })
 }
 
 export function takeQueuedInvoiceDraftCreate() {

@@ -12,6 +12,10 @@ import { ensureNamespaceLoaded } from "@/lib/i18n"
 import { isSalesOrderFinalizeBlocked } from "@/lib/sales-order-invoice-eligibility"
 import { formatCurrency } from "@/lib/utils"
 import { getInvoiceDraftView } from "./invoice-draft-view"
+import { canOpenBackOfficeDetail } from "@/features/actions/action-role-predicates"
+import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action"
+import { useActionParamOpen, useActionDialogParam } from "@/features/actions/use-action-dialog-param"
+import { useAuthSession } from "@/api/auth-session"
 import { InvoiceDraftHeader } from "./InvoiceDraftHeader"
 import { InvoiceDraftParties } from "./InvoiceDraftParties"
 import { InvoiceDraftStatus } from "./InvoiceDraftStatus"
@@ -91,6 +95,11 @@ export default function InvoiceDraftEditPage() {
     isLoading: record.isLoading,
     error: record.error,
   })
+  const role = useAuthSession().data?.activeRole
+  const finalizeParam = useActionDialogParam(ENTITY_ACTION_IDS.invoiceFinalize)
+  const canOpenFinalize = draft.view === "editable" && editor.isValid && !record.salesOrderBlocksFinalize
+    && !finalize.isFinalizeBusy && canOpenBackOfficeDetail(role)
+  useActionParamOpen(canOpenFinalize ? ENTITY_ACTION_IDS.invoiceFinalize : [], finalize.openDialog)
   if (draft.view !== "editable") {
     return <InvoiceDraftStatus view={draft.view} invoice={draft.invoice} error={record.error} />
   }
@@ -98,13 +107,14 @@ export default function InvoiceDraftEditPage() {
   return (
     <>
       <InvoiceDraftHeader
-        salesOrderId={draft.invoice.sales_order_id}
+        invoice={draft.invoice}
+        role={role}
         saveStatus={autosave.saveStatus}
         salesOrderStatus={record.salesOrderStatus}
         salesOrderBlocksFinalize={record.salesOrderBlocksFinalize}
         isValid={editor.isValid}
         isFinalizeBusy={finalize.isFinalizeBusy}
-        onFinalize={finalize.openDialog}
+        onFinalize={() => finalizeParam.onOpenChange(true)}
       />
 
       <div className="max-w-5xl mx-auto bg-card shadow-sm border rounded-lg p-8">

@@ -20,6 +20,7 @@ import {
 import { Skeleton } from '@/components/ui/skeleton'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { ConsentErrorState } from '@/components/customers/ConsentErrorState'
+import { useIsMobile } from '@/hooks/use-mobile'
 import { formatDateTime } from '@/lib/format'
 import { formatStatusLabel, translateEnumWithGenericFallback } from '@/lib/i18n'
 import type { useCustomerCommunicationHistory } from '@/api/customer-consent'
@@ -82,6 +83,38 @@ function PurposeSelect({ id, value, onChange }: { id: string; value: string; onC
   )
 }
 
+function ConsentHistoryMobileList({ history }: { history: NonNullable<HistoryEvents> }) {
+  const { t } = useTranslation('customers')
+  useTranslation('enums')
+
+  return (
+    <ul data-testid='consent-history-mobile-list' className='divide-y divide-border rounded-md border border-border'>
+      {history.map((event) => (
+        <li key={event.id} className='space-y-1.5 px-3 py-2.5 text-sm'>
+          <div className='flex items-baseline justify-between gap-2'>
+            <span className='font-medium text-foreground'>
+              {translateEnumWithGenericFallback('consentPurpose', event.purpose)}
+            </span>
+            <span className='text-xs text-muted-foreground'>
+              {translateEnumWithGenericFallback('consentChannel', event.channel)}
+            </span>
+          </div>
+          <div className='flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground'>
+            <span>
+              {t('consent.status')}:{' '}
+              <span className='text-foreground'>{formatStatusLabel(event.status)}</span>
+            </span>
+            <span>
+              {t('consent.recorded')}:{' '}
+              <span className='text-foreground'>{formatDateTime(event.recorded_at)}</span>
+            </span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 function HistoryBody({
   history,
   loading,
@@ -97,6 +130,7 @@ function HistoryBody({
 }) {
   const { t } = useTranslation('customers')
   const { t: tCommon } = useTranslation('common')
+  const isMobile = useIsMobile()
   useTranslation('enums')
 
   if (loading) {
@@ -112,6 +146,10 @@ function HistoryBody({
   }
   if (!history || history.length === 0) {
     return <p className='text-sm text-muted-foreground'>{t('consent.emptyHistory')}</p>
+  }
+
+  if (isMobile) {
+    return <ConsentHistoryMobileList history={history} />
   }
 
   return (
@@ -138,6 +176,47 @@ function HistoryBody({
   )
 }
 
+type ConsentPreferenceRow = {
+  channel: string
+  purpose: string
+  effective_status: string | null
+  allowed: boolean
+}
+
+function ConsentPreferencesMobileList({ rows }: { rows: ConsentPreferenceRow[] }) {
+  const { t } = useTranslation('customers')
+  useTranslation('enums')
+
+  return (
+    <ul data-testid='consent-preferences-mobile-list' className='divide-y divide-border rounded-md border border-border'>
+      {rows.map((row) => (
+        <li key={`${row.channel}-${row.purpose}`} className='space-y-1.5 px-3 py-2.5 text-sm'>
+          <div className='flex items-baseline justify-between gap-2'>
+            <span className='font-medium text-foreground'>
+              {translateEnumWithGenericFallback('consentPurpose', row.purpose)}
+            </span>
+            <span className='text-xs text-muted-foreground'>
+              {translateEnumWithGenericFallback('consentChannel', row.channel)}
+            </span>
+          </div>
+          <div className='flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground'>
+            <span>
+              {t('consent.status')}:{' '}
+              <span className='text-foreground'>
+                {row.effective_status ? formatStatusLabel(row.effective_status) : '—'}
+              </span>
+            </span>
+            <span>
+              {t('consent.allowed')}:{' '}
+              <span className='text-foreground'>{row.allowed ? t('consent.yes') : t('consent.no')}</span>
+            </span>
+          </div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 export function ConsentPreferencesContent({
   preferences,
   isError,
@@ -147,12 +226,7 @@ export function ConsentPreferencesContent({
 }: {
   preferences: {
     revision: number
-    preferences: Array<{
-      channel: string
-      purpose: string
-      effective_status: string | null
-      allowed: boolean
-    }>
+    preferences: ConsentPreferenceRow[]
   } | undefined
   isError: boolean
   error: unknown
@@ -160,6 +234,7 @@ export function ConsentPreferencesContent({
   actions: React.ReactNode
 }) {
   const { t } = useTranslation('customers')
+  const isMobile = useIsMobile()
   useTranslation('enums')
 
   if (isError) {
@@ -172,26 +247,30 @@ export function ConsentPreferencesContent({
   return (
     <>
       {actions}
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t('consent.channel')}</TableHead>
-            <TableHead>{t('consent.purpose')}</TableHead>
-            <TableHead>{t('consent.status')}</TableHead>
-            <TableHead>{t('consent.allowed')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {marketingRows.map((row) => (
-            <TableRow key={`${row.channel}-${row.purpose}`}>
-              <TableCell>{translateEnumWithGenericFallback('consentChannel', row.channel)}</TableCell>
-              <TableCell>{translateEnumWithGenericFallback('consentPurpose', row.purpose)}</TableCell>
-              <TableCell>{row.effective_status ? formatStatusLabel(row.effective_status) : '—'}</TableCell>
-              <TableCell>{row.allowed ? t('consent.yes') : t('consent.no')}</TableCell>
+      {isMobile ? (
+        <ConsentPreferencesMobileList rows={marketingRows} />
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t('consent.channel')}</TableHead>
+              <TableHead>{t('consent.purpose')}</TableHead>
+              <TableHead>{t('consent.status')}</TableHead>
+              <TableHead>{t('consent.allowed')}</TableHead>
             </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+          </TableHeader>
+          <TableBody>
+            {marketingRows.map((row) => (
+              <TableRow key={`${row.channel}-${row.purpose}`}>
+                <TableCell>{translateEnumWithGenericFallback('consentChannel', row.channel)}</TableCell>
+                <TableCell>{translateEnumWithGenericFallback('consentPurpose', row.purpose)}</TableCell>
+                <TableCell>{row.effective_status ? formatStatusLabel(row.effective_status) : '—'}</TableCell>
+                <TableCell>{row.allowed ? t('consent.yes') : t('consent.no')}</TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
       {preferences ? (
         <p className='text-xs text-muted-foreground'>
           {t('consent.revision')}: {preferences.revision}

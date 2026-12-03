@@ -83,23 +83,23 @@ describe("warranty claim API", () => {
     expect(fetchMock).toHaveBeenLastCalledWith("/api/workshop/orders/order-1/warranty-claims");
   });
 
-  it("shows the message the API returns when a request is refused", async () => {
+  it("translates 403 refusal without leaking raw backend message", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ message: "Garantie/Kulanz claims are restricted to owners, admins and workshop advisors." }, 403),
     );
 
     await expect(fetchWarrantyClaims("order-1")).rejects.toThrow(
-      "Garantie/Kulanz claims are restricted to owners, admins and workshop advisors.",
+      "Sie haben keine Berechtigung für diese Aktion.",
     );
   });
 
-  it("joins validation messages from the API", async () => {
+  it("translates 400 validation errors without leaking raw backend message", async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ message: ["type must be a valid enum value", "complaint is too long"] }, 400),
     );
 
     await expect(fetchWarrantyClaims("order-1")).rejects.toThrow(
-      "type must be a valid enum value complaint is too long",
+      "Die Anfrage konnte nicht verarbeitet werden.",
     );
   });
 
@@ -418,7 +418,7 @@ describe("warranty claim API", () => {
         claimId: "claim-1",
         payload: { status: "APPROVED" },
       }),
-    ).rejects.toThrow("The claim changed.");
+    ).rejects.toThrow("Die Anfrage steht im Konflikt mit dem aktuellen Stand.");
 
     expect(invalidate).toHaveBeenCalledWith({
       queryKey: warrantyClaimKeys.detail("order-1", "claim-1"),

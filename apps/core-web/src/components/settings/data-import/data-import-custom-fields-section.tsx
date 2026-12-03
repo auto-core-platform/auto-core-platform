@@ -272,7 +272,7 @@ export function DataImportCustomFieldsSection(props: DataImportCustomFieldsSecti
 
   return (
     <div className="space-y-3 rounded-md border border-border bg-card p-4">
-      <h5 className="text-sm font-medium">{t('dataImport.mapping.customFields.title')}</h5>
+      <h3 className="text-sm font-medium">{t('dataImport.mapping.customFields.title')}</h3>
 
       <div className="space-y-3">
         {props.unmappedHeaders.map((header) => {

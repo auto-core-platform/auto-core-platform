@@ -1,4 +1,5 @@
-import * as React from 'react'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
@@ -30,8 +31,7 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
   const navigate = useNavigate()
   const finalizeCreditNote = useFinalizeCreditNote()
   const voidCreditNote = useVoidCreditNote()
-  const [finalizeOpen, setFinalizeOpen] = React.useState(false)
-  const [voidOpen, setVoidOpen] = React.useState(false)
+  const { open: finalizeOpen, onOpenChange: setFinalizeOpen } = useActionDialogParam(ENTITY_ACTION_IDS.creditNoteFinalize)
 
   const handleFinalize = async () => {
     if (!creditNote) return
@@ -73,7 +73,6 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
         payload: { expectedVersion: draft.version },
       })
       toast.success(t('creditNotes.detail.toast.voided'))
-      setVoidOpen(false)
       navigate(APP_ROUTE_PATHS.salesInvoiceDetail.replace(':id', creditNote.originalInvoiceId))
     } catch (voidError: unknown) {
       toast.error(getErrorMessage(voidError, t('creditNotes.detail.toast.voidFailed')))
@@ -83,8 +82,6 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
   return {
     finalizeOpen,
     setFinalizeOpen,
-    voidOpen,
-    setVoidOpen,
     handleFinalize,
     handleVoid,
     finalizeDisabled:

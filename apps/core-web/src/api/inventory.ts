@@ -7,6 +7,7 @@ import { readOffsetPage } from './cursor-recovery'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
+import { parseHttpError } from '@/lib/error-utils'
 
 type InventoryApiResponse = {
     data: InventoryItem[]
@@ -130,13 +131,7 @@ export function useInventoryCursorList(params: InventoryCursorParams, enabled: b
 }
 
 async function parseApiError(response: Response, fallback: string): Promise<Error> {
-    try {
-        const body = (await response.json()) as { message?: string | string[] }
-        const message = Array.isArray(body.message) ? body.message.join(', ') : body.message
-        return Object.assign(new Error(message || fallback), { status: response.status })
-    } catch {
-        return Object.assign(new Error(fallback), { status: response.status })
-    }
+    return parseHttpError(response, fallback)
 }
 
 export const INVENTORY_ITEM_DETAIL_STALE_MS = DETAIL_PREFETCH_STALE_MS

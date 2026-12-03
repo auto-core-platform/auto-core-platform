@@ -36,9 +36,10 @@ describe('VehicleOpenDueDates', () => {
     expect(screen.getByText(/Fällig bei .*km/)).toBeInTheDocument()
   })
 
-  it('shows an empty state without open due dates', () => {
+  it('leaves the card silently empty without open due dates', () => {
     render(<VehicleOpenDueDates dueDates={[]} />)
 
-    expect(screen.getByText('Keine offenen Fälligkeiten.')).toBeInTheDocument()
+    expect(screen.getByText('Offene Fälligkeiten')).toBeInTheDocument()
+    expect(screen.queryByText('Keine offenen Fälligkeiten.')).not.toBeInTheDocument()
   })
 })

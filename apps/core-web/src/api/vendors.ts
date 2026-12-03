@@ -2,6 +2,8 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { isVendorUpdateOptimisticEligible } from '@/features/interaction/parts-purchasing-update-eligibility'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { patchRecordInCache, restoreRecordFields } from '@/lib/optimistic-record-patch'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
@@ -152,8 +154,7 @@ export function useVendorArticles(vendorId: string | null | undefined) {
         queryFn: async () => {
             const res = await fetchWithAuth(`${VENDORS_API}/${vendorId}/articles`)
             if (!res.ok) {
-                const error = await res.json().catch(() => ({ message: 'Failed to load vendor articles' }))
-                throw new Error(error.message || 'Failed to load vendor articles')
+                await throwHttpError(res, i18n.t('common:apiErrors.vendors.articlesLoadFailed'))
             }
             return res.json() as Promise<VendorArticle[]>
         },

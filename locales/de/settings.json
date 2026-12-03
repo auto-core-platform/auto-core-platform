@@ -1196,6 +1196,7 @@
         "issues": "Hinweise"
       },
       "issueError": "Fehler: {{message}}",
+      "vatIdIgnored": "Die Zeile wird ohne UID importiert, weil die UID ungültig ist.",
       "issueWarning": "Warnung: {{message}}",
       "previousPage": "Vorherige Seite",
       "nextPage": "Nächste Seite",

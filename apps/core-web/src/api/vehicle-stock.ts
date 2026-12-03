@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { throwHttpError } from '@/lib/error-utils'
 import { fetchWithAuth } from './client'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
@@ -94,17 +95,8 @@ export type VehicleStockMarginReportRow = components['schemas']['VehicleStockMar
 export type VehicleStockAgeReportResponse = components['schemas']['VehicleStockAgeReportResponseDto']
 export type VehicleStockMarginReportResponse = components['schemas']['VehicleStockMarginReportResponseDto']
 
-type ApiErrorBody = {
-  message?: string
-  code?: string
-}
-
 async function parseError(response: Response, fallback: string) {
-  const payload = (await response.json().catch(() => ({}))) as ApiErrorBody
-  throw Object.assign(new Error(payload.message || fallback), {
-    status: response.status,
-    data: payload,
-  })
+  await throwHttpError(response, fallback)
 }
 
 function reportQuery(filters: Record<string, string | number | undefined>): string {

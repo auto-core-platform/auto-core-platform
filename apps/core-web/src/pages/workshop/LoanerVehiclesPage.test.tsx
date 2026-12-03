@@ -8,6 +8,9 @@ import * as workshopApi from '@/api/workshop'
 
 vi.mock('@/api/loaner-vehicles')
 vi.mock('@/api/workshop')
+vi.mock('@/api/auth-session', () => ({
+  useAuthSession: () => ({ data: { activeRole: 'SALES' } }),
+}))
 vi.mock('@/components/sales/CustomerSearch', () => ({
   CustomerSearch: ({
     onChange,

@@ -277,6 +277,34 @@ test.describe('AUT-663: global search palette', () => {
       );
     });
 
+    test('opens the existing vehicle edit dialog from Cmd+K', async ({ page }, testInfo) => {
+      await mockSearch(page);
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicleId}/parties`), (route) =>
+        route.fulfill({ json: { data: [] } }),
+      );
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicleId}`), (route) =>
+        route.fulfill({ json: { id: vehicleId, year: 2021, make: 'VW', model: 'Golf', plate: 'W-MUS1' } }),
+      );
+      await page.goto(`/vehicles/${vehicleId}`);
+      await expect(page.getByRole('heading', { name: '2021 VW Golf' })).toBeVisible();
+
+      await openPalette(page);
+      await page.getByRole('option', { name: /Fahrzeug bearbeiten/ }).click();
+
+      const title = page.getByRole('heading', { name: 'Fahrzeug bearbeiten' });
+      await expect(title).toBeVisible();
+      await testInfo.attach('vehicle-edit-from-palette-de-desktop', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(title).toBeVisible();
+      await testInfo.attach('vehicle-edit-from-palette-de-375', {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+
     test('opens intake prefilled from a vehicle detail page', async ({ page }) => {
       await mockSearch(page);
       await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicleId}/parties`), (route) =>

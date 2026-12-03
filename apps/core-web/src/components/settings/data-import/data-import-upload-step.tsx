@@ -21,9 +21,9 @@ export function DataImportUploadStep(props: DataImportUploadStepProps) {
 
   return (
     <section className="space-y-4" aria-labelledby="import-step-upload">
-      <h4 id="import-step-upload" className="font-medium">
+      <h2 id="import-step-upload" className="font-medium">
         {t('dataImport.upload.title')}
-      </h4>
+      </h2>
       <div className="space-y-2 max-w-lg">
         <Label htmlFor="import-file">{t('dataImport.upload.fileLabel')}</Label>
         <Input

@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { SafeTrans } from "@/lib/i18n"
+import { getErrorMessage } from "@/lib/error-utils"
 import { toast } from "sonner"
 import { Plus, ChevronRight, ChevronDown, Loader2, GripVertical, Pencil, Trash2 } from "lucide-react"
 
@@ -435,7 +436,7 @@ export function LaborCategoriesTab() {
       toast.success(t("labor.categories.toast.created"))
       setAddForm(defaultFormState)
     } catch (error: unknown) {
-      toast.error((error as Error).message || t("labor.categories.toast.createFailed"))
+      toast.error(getErrorMessage(error, t("labor.categories.toast.createFailed")))
     } finally {
       setIsAddPending(false)
     }
@@ -475,7 +476,7 @@ export function LaborCategoriesTab() {
       setIsEditOpen(false)
       setEditCategory(null)
     } catch (error: unknown) {
-      toast.error((error as Error).message || t("labor.categories.toast.updateFailed"))
+      toast.error(getErrorMessage(error, t("labor.categories.toast.updateFailed")))
     }
   }
 
@@ -510,7 +511,7 @@ export function LaborCategoriesTab() {
       await deleteMutation.mutateAsync(deleteTarget.id)
       toast.success(t("labor.categories.toast.deleted"))
     } catch (error: unknown) {
-      toast.error((error as Error).message || t("labor.categories.toast.deleteFailed"))
+      toast.error(getErrorMessage(error, t("labor.categories.toast.deleteFailed")))
     } finally {
       setIsDeleteOpen(false)
       setDeleteTarget(null)

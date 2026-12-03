@@ -1,10 +1,20 @@
-import { useCustomer } from '@/api/customers'
+import type { CustomerDetailResponse } from '@/pages/customers/customer-detail-model'
+import { useCustomer, useCustomerNotes } from '@/api/customers'
+import { useInvoice } from '@/api/sales'
 import { useSalesOrder } from '@/api/sales-orders'
 import { useTyreSet } from '@/api/tyre-storage'
 import { useCreditNote } from '@/api/useCreditNotes'
-import { useVehicle } from '@/api/vehicles'
+import { useOpenPickerlWorkshopOrder, useVehicle, useVehicleParties } from '@/api/vehicles'
+import { useInspectionSourceConnections } from '@/api/vehicle-inspection-imports'
+import { canManageCustomerNotes, canManageVehicleParties } from '@/features/actions/action-role-predicates'
+import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { useWorkshopOrder } from '@/api/workshop'
-import { useWorkshopEstimateVersion } from '@/api/workshop-estimates'
+import {
+  useWorkshopEstimateVersion,
+  useWorkshopOrderEstimate,
+} from '@/api/workshop-estimates'
+import { useWarrantyClaims } from '@/api/warranty-claims'
+import { useLoanerBooking, useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
 
 /** The id of the record when the palette is open on a record of that entity, else an empty id (no fetch). */
@@ -12,33 +22,98 @@ function idOfEntity(recordRef: GlobalSearchRecordRef | null, entity: GlobalSearc
   return enabled && recordRef?.entity === entity ? recordRef.id : ''
 }
 
-export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean) {
-  const workshopOrderQuery = useWorkshopOrder(idOfEntity(recordRef, 'workshop_order', enabled))
-  const customerQuery = useCustomer(idOfEntity(recordRef, 'customer', enabled))
-  const vehicleQuery = useVehicle(idOfEntity(recordRef, 'vehicle', enabled))
+/**
+ * Lists behind the sub-menu actions: the order's warranty claims, and the loaner fleet and bookings. The
+ * loaner page has page-level actions without a focused row, so its lists load whenever it is the record page.
+ */
+function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled: boolean) {
+  const warrantyClaimsQuery = useWarrantyClaims(idOfEntity(recordRef, 'workshop_order', enabled))
+  const loanerEnabled = enabled && recordRef?.entity === 'loaner_vehicle'
+  const loanerFleetQuery = useLoanerFleet(undefined, { enabled: loanerEnabled })
+  const loanerBookingsQuery = useLoanerBookings(undefined, { enabled: loanerEnabled })
+  return {
+    warrantyClaims: warrantyClaimsQuery.data?.data,
+    loanerFleet: loanerFleetQuery.data?.data,
+    loanerBookings: loanerBookingsQuery.data?.data,
+    isLoadingLoaners: loanerFleetQuery.isLoading || loanerBookingsQuery.isLoading,
+  }
+}
+
+function useVehiclePaletteData(vehicleId: string, role: string | undefined, inspectionEnabled: boolean) {
+  const vehicleQuery = useVehicle(vehicleId)
+  const vehicleParties = useVehicleParties(canManageVehicleParties(role) ? vehicleId : '')
+  const canInspectVehicle = inspectionEnabled && canRecordVehicleInspection(role) && Boolean(vehicleId)
+  const inspectionConnections = useInspectionSourceConnections(canInspectVehicle)
+  const openInspectionOrder = useOpenPickerlWorkshopOrder(canInspectVehicle ? vehicleId : '')
+  return {
+    query: vehicleQuery,
+    parties: vehicleParties.data?.data,
+    ...(canInspectVehicle ? {
+      inspection: {
+        connectionId: inspectionConnections.data?.data[0]?.id,
+        openOrder: openInspectionOrder.data,
+      },
+    } : {}),
+  }
+}
+
+function useOrderPaletteData(workshopOrderId: string) {
+  const orderQuery = useWorkshopOrder(workshopOrderId)
+  const estimateQuery = useWorkshopOrderEstimate(workshopOrderId)
+  return {
+    order: orderQuery.data,
+    workOrderEstimate: estimateQuery.data,
+    isLoading: orderQuery.isLoading || estimateQuery.isLoading,
+  }
+}
+
+function listInvoiceId(recordRef: GlobalSearchRecordRef | null, enabled: boolean): string {
+  return enabled && recordRef?.entity === 'invoice' && recordRef.fromList ? recordRef.id : ''
+}
+
+export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean, role: string | undefined, inspectionEnabled: boolean) {
+  const orderData = useOrderPaletteData(idOfEntity(recordRef, 'workshop_order', enabled))
+  const { isLoadingLoaners, ...actionLists } = usePaletteActionLists(recordRef, enabled)
+  const loanerBookingQuery = useLoanerBooking(idOfEntity(recordRef, 'loaner_booking', enabled))
+  const customerId = idOfEntity(recordRef, 'customer', enabled)
+  const customerQuery = useCustomer<CustomerDetailResponse>(customerId)
+  const customerNotes = useCustomerNotes(customerId, canManageCustomerNotes(role))
+  const vehicleId = idOfEntity(recordRef, 'vehicle', enabled)
+  const { query: vehicleQuery, parties: vehicleParties, inspection } = useVehiclePaletteData(vehicleId, role, inspectionEnabled)
   const estimateQuery = useWorkshopEstimateVersion(idOfEntity(recordRef, 'estimate', enabled) || null)
   const tyreSetQuery = useTyreSet(idOfEntity(recordRef, 'tyre_set', enabled))
   const creditNoteQuery = useCreditNote(idOfEntity(recordRef, 'credit_note', enabled))
+  const invoiceQuery = useInvoice(listInvoiceId(recordRef, enabled))
   const salesOrderQuery = useSalesOrder(idOfEntity(recordRef, 'sales_order', enabled))
 
   const loadingByEntity: Record<GlobalSearchRecordRef['entity'], boolean> = {
-    workshop_order: workshopOrderQuery.isLoading,
+    workshop_order: orderData.isLoading,
     customer: customerQuery.isLoading,
     vehicle: vehicleQuery.isLoading,
     estimate: estimateQuery.isLoading,
     tyre_set: tyreSetQuery.isLoading,
+    loaner_vehicle: isLoadingLoaners,
+    loaner_booking: loanerBookingQuery.isLoading,
     credit_note: creditNoteQuery.isLoading,
     sales_order: salesOrderQuery.isLoading,
+    invoice: invoiceQuery.isLoading,
   }
 
   return {
-    order: workshopOrderQuery.data,
+    order: orderData.order,
+    workOrderEstimate: orderData.workOrderEstimate,
+    ...actionLists,
+    loanerBooking: loanerBookingQuery.data,
     customer: customerQuery.data,
+    customerNotes: customerNotes.data?.data,
     vehicle: vehicleQuery.data,
+    vehicleParties,
+    inspection,
     estimate: estimateQuery.data,
     tyreSet: tyreSetQuery.data,
     creditNote: creditNoteQuery.data,
     salesOrder: salesOrderQuery.data,
-    isLoadingContext: enabled && Boolean(recordRef && loadingByEntity[recordRef.entity]),
+    invoice: invoiceQuery.data,
+    isLoadingContext: Boolean(enabled && recordRef && loadingByEntity[recordRef.entity]),
   }
 }

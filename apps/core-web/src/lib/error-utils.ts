@@ -1,10 +1,10 @@
 import {
   getApiErrorBody,
+  getErrorMessage,
   normalizeApiError,
-  translateApiError,
 } from '@/api/api-error'
 import { wireCodeForHttpStatus } from '@/api/http-status-fallback-codes'
-import { i18n } from '@/lib/i18n'
+export { getErrorMessage } from '@/api/api-error'
 
 export const VEHICLE_HAS_ACTIVE_ORDER_CODE = 'VEHICLE_HAS_ACTIVE_ORDER'
 
@@ -45,73 +45,6 @@ export function resolveWireErrorCode(error: unknown): string | null {
   return null
 }
 
-function appendServerReference(
-  message: string,
-  normalized: ReturnType<typeof normalizeApiError>,
-  extraEventId?: string,
-): string {
-  const status = normalized?.status ?? null
-  if (status !== null && status >= 500) {
-    const reference =
-      normalized?.requestId ||
-      normalized?.eventId ||
-      extraEventId
-    if (reference && !message.includes('(ref: ')) {
-      return `${message} (ref: ${reference})`
-    }
-  }
-
-  const eventId = normalized?.eventId || extraEventId
-  if (
-    eventId &&
-    (status === null || status < 500) &&
-    !message.includes('(Error ID: ')
-  ) {
-    return `${message} (Error ID: ${eventId})`
-  }
-
-  return message
-}
-
-function syntheticErrorForTranslation(error: unknown, wireCode: string) {
-  const body = getApiErrorBody(error)
-  const status = getErrorStatus(error)
-  return {
-    response: {
-      status: status ?? body?.statusCode ?? 400,
-      data: { ...body, code: wireCode },
-    },
-  }
-}
-
-/** A wire code the web app has no copy for says less than the caller's own failure text. */
-function hasWireCodeCopy(code: string): boolean {
-  return i18n.exists(`errors:codes.${code}`)
-}
-
-export function getErrorMessage(
-  error: unknown,
-  fallbackMessage: string,
-  interpolate?: Record<string, string | undefined>,
-): string {
-  if (!isObjectLike(error)) {
-    return fallbackMessage
-  }
-
-  const wireCode = resolveWireErrorCode(error)
-  const normalized = normalizeApiError(error)
-  const message =
-    wireCode && hasWireCodeCopy(wireCode)
-      ? translateApiError(
-          syntheticErrorForTranslation(error, wireCode),
-          'errors:generic.unexpected',
-          interpolate,
-        )
-      : fallbackMessage
-
-  return appendServerReference(message, normalized, (error as ApiErrorLike).eventId)
-}
-
 /** A 403 gets the permission copy; any other failure keeps the caller's own, more specific text. */
 export function getPermissionAwareErrorMessage(error: unknown, fallbackMessage: string): string {
   return getErrorStatus(error) === 403 ? getErrorMessage(error, fallbackMessage) : fallbackMessage
@@ -148,6 +81,7 @@ export function isAbortError(error: unknown): boolean {
  */
 export type HttpError = Error & {
   status: number
+  data?: ReturnType<typeof getApiErrorBody>
   response?: {
     status: number
     data?: ReturnType<typeof getApiErrorBody>
@@ -177,6 +111,7 @@ export function createHttpError(
   const err = new Error(message) as HttpError
   err.status = status
   if (body !== undefined) {
+    err.data = body
     err.response = { status, data: body }
   }
   return err
@@ -199,11 +134,11 @@ export async function getErrorMessageFromResponse(
   return getErrorMessage(synthetic, fallbackMessage)
 }
 
-/** Reads structured API errors and throws with `.status` attached (no backend message text). */
-export async function throwHttpError(
+/** Reads structured API errors and returns an HttpError with `.status` and `.data`/`.response` attached (no backend message text). */
+export async function parseHttpError(
   response: Response,
-  fallback: string,
-): Promise<never> {
+  fallback?: string,
+): Promise<HttpError> {
   const data = (await response.json().catch(() => undefined)) as
     | ReturnType<typeof getApiErrorBody>
     | undefined
@@ -214,5 +149,13 @@ export async function throwHttpError(
     },
   }
   const message = getErrorMessage(synthetic, fallback)
-  throw createHttpError(message, response.status, data)
+  return createHttpError(message, response.status, data)
+}
+
+/** Reads structured API errors and throws with `.status` attached (no backend message text). */
+export async function throwHttpError(
+  response: Response,
+  fallback?: string,
+): Promise<never> {
+  throw await parseHttpError(response, fallback)
 }

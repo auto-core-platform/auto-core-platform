@@ -16,6 +16,7 @@ import {
   createMockFinanceSettings,
   createMockListResponse,
   createMockRevenueGroup,
+  createMockStorageLocation,
 } from './utils/mock-factories'
 
 /**
@@ -220,6 +221,25 @@ test.describe('Heading order on detail pages', () => {
     await page.waitForLoadState('networkidle')
 
     await expect(page.getByRole('heading', { level: 1, name: DE_SETTINGS.tabs.brands })).toBeVisible()
+    await expectNoHeadingOrderViolations(page)
+  })
+
+  test('settings storage locations tab has no heading-order violations', async ({ page }) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations/tree'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([createMockStorageLocation({ name: 'Aisle F' })]),
+      })
+    })
+
+    await page.goto('/settings/locations')
+    await page.waitForLoadState('networkidle')
+
+    await expect(page.getByRole('heading', { level: 1, name: DE_SETTINGS.tabs.locations })).toBeVisible()
+    await expect(
+      page.getByRole('heading', { level: 2, name: DE_SETTINGS.storageLocations.add.title, exact: true }),
+    ).toBeVisible()
     await expectNoHeadingOrderViolations(page)
   })
 

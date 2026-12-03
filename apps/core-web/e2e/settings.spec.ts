@@ -428,11 +428,11 @@ test.describe('AUT-1165: settings sections show their title once', () => {
 
 /**
  * AUT-1165 anti-criteria: headings that separate genuinely different sections on one settings page
- * survive the de-duplication, and the custom-field GDPR notice stays readable.
+ * survive the de-duplication. The custom-field GDPR paragraph stays gone (AUT-1111).
  */
 test.describe('AUT-1165: settings section headings that carry content stay', () => {
   for (const language of ['de', 'en'] as const) {
-    test(`multi-section settings pages keep their own headings in ${language.toUpperCase()}`, async ({ page }) => {
+    test(`multi-section settings pages keep their own headings in ${language.toUpperCase()}`, async ({ page }, testInfo) => {
       await page.addInitScript(() => window.localStorage.setItem('e2e-custom-fields-enabled', 'true'));
       await page.addInitScript(({ key, value }) => window.localStorage.setItem(key, value), {
         key: UI_LANGUAGE_STORAGE_KEY,
@@ -444,24 +444,35 @@ test.describe('AUT-1165: settings section headings that carry content stay', () 
       const copy = language === 'de' ? DE_SETTINGS : enSettings;
       const corePage = new AutoCorePage(page, '');
 
+      const shot = async (name: string) => {
+        await testInfo.attach(`aut1165-${name}-${language}`, {
+          body: await page.screenshot({ fullPage: true }),
+          contentType: 'image/png',
+        });
+      };
+
       await corePage.navigate('/settings/hours');
       await expect(page.getByRole('heading', { level: 2, name: copy.workshopHours.title, exact: true })).toBeVisible();
       await expect(page.getByRole('heading', { level: 2, name: copy.workshopHours.holidays.title, exact: true })).toBeVisible();
+      await shot('hours');
 
       await corePage.navigate('/settings/locations');
-      await expect(page.getByRole('heading', { level: 3, name: copy.storageLocations.add.title, exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { level: 2, name: copy.storageLocations.add.title, exact: true })).toBeVisible();
+      await shot('locations');
 
       await corePage.navigate('/settings/labor');
       await expect(page.getByRole('heading', { level: 3, name: copy.labor.categories.title, exact: true })).toBeVisible();
+      await shot('labor');
 
       await corePage.navigate('/settings/vehicle-data');
       await expect(page.getByRole('heading', { level: 2, name: copy.vehicleData.catalog.title, exact: true })).toBeVisible();
+      await shot('vehicle-data');
 
       await corePage.navigate('/settings/notifications');
       await expect(page.getByText(copy.notifications.device.title, { exact: true })).toBeVisible();
 
       await corePage.navigate('/settings/custom-fields');
-      await expect(page.getByText(copy.customFields.legalNotice)).toBeVisible();
+      await expect(page.getByText(copy.customFields.legalNotice)).toHaveCount(0);
     });
   }
 });

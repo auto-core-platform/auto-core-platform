@@ -4,7 +4,6 @@ import type { VehiclePartyResponse } from '@/api/vehicles'
 import { translateEnum } from '@/lib/i18n/enum-labels'
 import { getCustomerName } from './vehicle-detail-model'
 
-type TenantMemberRole = components['schemas']['TenantMemberRole']
 export type VehiclePartyRole = components['schemas']['VehiclePartyRole']
 
 export const VEHICLE_PARTY_ROLES: VehiclePartyRole[] = [
@@ -19,10 +18,7 @@ export const VEHICLE_PARTY_ROLES: VehiclePartyRole[] = [
   'PREVIOUS_OWNER',
 ]
 
-/** Same roles the party endpoints accept for writes. */
-export function canManageVehicleParties(activeRole: TenantMemberRole | null | undefined): boolean {
-  return activeRole === 'OWNER' || activeRole === 'ADMIN' || activeRole === 'SALES'
-}
+export { canManageVehicleParties } from '@/features/actions/action-role-predicates'
 
 export function formatVehiclePartyRole(role: VehiclePartyRole): string {
   return translateEnum('vehiclePartyRole', role)

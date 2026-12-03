@@ -201,7 +201,7 @@ function StorageLocationsTab() {
             <div>
                 <Card>
                     <CardHeader>
-                        <CardTitle as="h3">{t('storageLocations.add.title')}</CardTitle>
+                        <CardTitle>{t('storageLocations.add.title')}</CardTitle>
                         <CardDescription>{t('storageLocations.add.description')}</CardDescription>
                     </CardHeader>
                     <CardContent>

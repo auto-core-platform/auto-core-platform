@@ -1,4 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import type { components } from './generated/openapi'
@@ -96,8 +98,7 @@ export function useDeleteLaborCategory() {
         method: 'DELETE',
       })
       if (!res.ok) {
-        const error = await res.json().catch(() => ({ message: 'Failed to delete labor category' }))
-        throw new Error(error.message || 'Failed to delete labor category')
+        await throwHttpError(res, i18n.t('common:apiErrors.labor.deleteCategoryFailed'))
       }
       return id
     },

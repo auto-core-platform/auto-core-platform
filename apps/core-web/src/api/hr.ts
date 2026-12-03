@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { QueryClient } from '@tanstack/react-query'
+import { parseHttpError } from '@/lib/error-utils'
+import type { HttpError } from '@/lib/error-utils'
 import { employeeKeys } from './employees'
 import { fetchWithAuth } from './client'
 import type { components } from './generated/openapi'
@@ -50,36 +52,20 @@ export const hrKeys = {
 export class HrApiError extends Error {
   readonly status: number
 
-  constructor(message: string, status: number) {
+  readonly data: HttpError['data']
+
+  constructor(message: string, status: number, data?: HttpError['data']) {
     super(message)
     this.name = 'HrApiError'
     this.status = status
+    this.data = data
   }
 }
 
-function extractErrorMessage(value: unknown): string | undefined {
-  if (typeof value === 'string') return value
-
-  if (Array.isArray(value)) {
-    const messages = value
-      .map((entry) => extractErrorMessage(entry))
-      .filter((message): message is string => Boolean(message))
-
-    return messages.length > 0 ? messages.join(', ') : undefined
-  }
-
-  if (value && typeof value === 'object') {
-    const record = value as Record<string, unknown>
-    return extractErrorMessage(record.message) ?? extractErrorMessage(record.error)
-  }
-
-  return undefined
-}
-
-async function parseHrResponse<T>(response: Response, fallbackMessage: string): Promise<T> {
+async function parseHrResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
-    const payload = await response.json().catch(() => undefined) as unknown
-    throw new HrApiError(extractErrorMessage(payload) ?? fallbackMessage, response.status)
+    const { message, status, data } = await parseHttpError(response)
+    throw new HrApiError(message, status, data)
   }
 
   return response.json() as Promise<T>
@@ -122,7 +108,7 @@ export function useHrMe() {
     queryKey: hrKeys.me(),
     queryFn: async () => {
       const response = await fetchWithAuth(`${HR_API}/me`)
-      return parseHrResponse<HrMeResponse>(response, 'Failed to fetch HR profile')
+      return parseHrResponse<HrMeResponse>(response)
     },
   })
 }
@@ -132,7 +118,7 @@ export function useHrMeClock() {
     queryKey: hrKeys.clock(),
     queryFn: async () => {
       const response = await fetchWithAuth(`${HR_API}/me/clock`)
-      return parseHrResponse<HrClockResponse>(response, 'Failed to fetch attendance clock')
+      return parseHrResponse<HrClockResponse>(response)
     },
   })
 }
@@ -146,7 +132,7 @@ export function useHrEmployeeClock(employeeId: string | null) {
       }
 
       const response = await fetchWithAuth(`${HR_API}/attendance/${employeeId}/clock`)
-      return parseHrResponse<HrClockResponse>(response, 'Failed to fetch employee attendance clock')
+      return parseHrResponse<HrClockResponse>(response)
     },
     enabled: Boolean(employeeId),
   })
@@ -161,7 +147,7 @@ export function useHrAttendance(from: string, to: string, employeeId?: string) {
       const params = new URLSearchParams({ from, to })
       addQueryParameter(params, 'employeeId', normalizedEmployeeId)
       const response = await fetchWithAuth(withQuery(`${HR_API}/attendance`, params))
-      return parseHrResponse<AttendanceEvent[]>(response, 'Failed to fetch attendance')
+      return parseHrResponse<AttendanceEvent[]>(response)
     },
   })
 }
@@ -172,7 +158,7 @@ export function useMyLeave(year: number) {
     queryFn: async () => {
       const params = new URLSearchParams({ year: String(year) })
       const response = await fetchWithAuth(withQuery(`${HR_API}/me/leave`, params))
-      return parseHrResponse<MyLeaveResponse>(response, 'Failed to fetch leave bookings')
+      return parseHrResponse<MyLeaveResponse>(response)
     },
   })
 }
@@ -188,7 +174,7 @@ export function useTeamLeave(from = '', to = '', employeeId?: string) {
       addQueryParameter(params, 'to', to)
       addQueryParameter(params, 'employeeId', normalizedEmployeeId)
       const response = await fetchWithAuth(withQuery(`${HR_API}/leave`, params))
-      return parseHrResponse<LeaveRequest[]>(response, 'Failed to fetch team leave')
+      return parseHrResponse<LeaveRequest[]>(response)
     },
   })
 }
@@ -203,7 +189,7 @@ export function usePunchClock() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      return parseHrResponse<PunchResponse>(response, 'Failed to punch attendance clock')
+      return parseHrResponse<PunchResponse>(response)
     },
     onSuccess: () => invalidateHrQueries(queryClient),
   })
@@ -219,7 +205,7 @@ export function usePunchEmployeeClock() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      return parseHrResponse<PunchResponse>(response, 'Failed to punch employee attendance')
+      return parseHrResponse<PunchResponse>(response)
     },
     onSuccess: () => invalidateHrQueries(queryClient),
   })
@@ -235,7 +221,7 @@ export function useCreateLeave() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      return parseHrResponse<LeaveRequest>(response, 'Failed to create leave booking')
+      return parseHrResponse<LeaveRequest>(response)
     },
     onSuccess: () => invalidateLeaveQueries(queryClient),
   })
@@ -251,7 +237,7 @@ export function useCreateEmployeeLeave() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      return parseHrResponse<LeaveRequest>(response, 'Failed to create employee leave booking')
+      return parseHrResponse<LeaveRequest>(response)
     },
     onSuccess: () => invalidateLeaveQueries(queryClient),
   })
@@ -265,7 +251,7 @@ export function useCancelLeave() {
       const response = await fetchWithAuth(`${HR_API}/leave/${id}/cancel`, {
         method: 'POST',
       })
-      return parseHrResponse<LeaveRequest>(response, 'Failed to cancel leave booking')
+      return parseHrResponse<LeaveRequest>(response)
     },
     onSuccess: () => invalidateLeaveQueries(queryClient),
   })
@@ -281,7 +267,7 @@ export function useUpdateLeave() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       })
-      return parseHrResponse<LeaveRequest>(response, 'Failed to update leave booking')
+      return parseHrResponse<LeaveRequest>(response)
     },
     onSuccess: () => invalidateLeaveQueries(queryClient),
   })
@@ -297,7 +283,7 @@ export function usePatchLeaveBalance() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(data),
       })
-      return parseHrResponse<LeaveBalanceResponse>(response, 'Failed to update leave balance')
+      return parseHrResponse<LeaveBalanceResponse>(response)
     },
     onSuccess: () => invalidateLeaveQueries(queryClient),
   })
@@ -312,7 +298,7 @@ export function useEmployeeWorkSchedule(employeeId: string | null) {
       }
 
       const response = await fetchWithAuth(`${HR_API}/employees/${employeeId}/work-schedule`)
-      return parseHrResponse<EmployeeWorkScheduleResponse>(response, 'Failed to fetch work schedule')
+      return parseHrResponse<EmployeeWorkScheduleResponse>(response)
     },
     enabled: Boolean(employeeId),
   })
@@ -328,7 +314,7 @@ export function useCreateWorkSchedule(employeeId: string) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       })
-      return parseHrResponse<EmployeeWorkScheduleVersion>(response, 'Failed to create work schedule')
+      return parseHrResponse<EmployeeWorkScheduleVersion>(response)
     },
     onSuccess: () => invalidateWorkScheduleQueries(queryClient, employeeId),
   })
@@ -351,7 +337,7 @@ export function useUpdateWorkSchedule(employeeId: string) {
           body: JSON.stringify(data),
         },
       )
-      return parseHrResponse<EmployeeWorkScheduleVersion>(response, 'Failed to update work schedule')
+      return parseHrResponse<EmployeeWorkScheduleVersion>(response)
     },
     onSuccess: () => invalidateWorkScheduleQueries(queryClient, employeeId),
   })
