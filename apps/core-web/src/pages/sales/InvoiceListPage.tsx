@@ -11,6 +11,11 @@ import { Button } from '@/components/ui/button'
 import { isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import {
+  DataTableStatusFilterChips,
+  getSingleStatusFilter,
+  removeStatusFromColumnFilters,
+} from '@/components/data-table/data-table-status-filter-chips'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { toDataTableContextActions } from '@/features/actions/entity-action'
 import { createInvoiceDownloadAction, useInvoicePdfActionContext } from '@/features/actions/invoice-actions'
@@ -53,7 +58,13 @@ export default function InvoiceListPage() {
   const pending = useInvoicePendingCreate(data, dataUpdatedAt)
   const listLoading = Boolean(tableProps.isLoading) && pending.rows.length === data.length
 
-  const columns: ColumnDef<Invoice>[] = [
+  const statusFilter = queryParams.filters.find((filter) => filter.field === 'status')?.value
+  const singleStatusFilter = getSingleStatusFilter(queryParams.filters)
+  const hideStatusColumn = Boolean(singleStatusFilter) && pending.rows.every((row) => (
+    isDataTablePendingRow(row) || (row.status === singleStatusFilter && !(Number(row.paid_amount) > 0 && Number(row.outstanding_amount) > 0))
+  ))
+
+  const allColumns: ColumnDef<Invoice>[] = [
     {
       accessorKey: 'invoice_number',
       meta: { mobile: 'title' },
@@ -85,7 +96,7 @@ export default function InvoiceListPage() {
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('invoices.list.columns.status')} />
       ),
-      cell: ({ row }) => <InvoiceStatusCell invoice={row.original} />,
+      cell: ({ row }) => <InvoiceStatusCell invoice={row.original} filteredStatus={singleStatusFilter} />,
     },
     {
       accessorKey: 'paid_amount',
@@ -115,6 +126,10 @@ export default function InvoiceListPage() {
     },
   ]
 
+  const columns = hideStatusColumn
+    ? allColumns.filter((column) => (column as { accessorKey?: string }).accessorKey !== 'status')
+    : allColumns
+
   return (
     <>
       <div className={PAGE_HEADER_ROW}>
@@ -136,6 +151,14 @@ export default function InvoiceListPage() {
         bypassSkeleton={pending.rows.length !== data.length}
         saveViewTitle={t('invoices.list.saveViewTitle')}
         searchPlaceholder={t('invoices.list.searchPlaceholder')}
+        toolbarFilters={
+          <DataTableStatusFilterChips
+            statusFilter={statusFilter}
+            onRemoveStatus={(status) =>
+              tableState.setColumnFilters((previous) => removeStatusFromColumnFilters(previous, status))
+            }
+          />
+        }
         rowBehaviour={{
           getRowContextActions: (row) => isDataTablePendingRow(row)
             ? []

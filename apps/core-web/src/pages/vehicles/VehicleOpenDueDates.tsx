@@ -16,10 +16,8 @@ export function VehicleOpenDueDates({ dueDates }: VehicleOpenDueDatesProps) {
       <CardHeader>
         <CardTitle>{t('openDueDates.title')}</CardTitle>
       </CardHeader>
-      <CardContent>
-        {dueDates.length === 0 ? (
-          <p className='text-sm text-muted-foreground'>{t('openDueDates.empty')}</p>
-        ) : (
+      {dueDates.length > 0 ? (
+        <CardContent>
           <ul className='space-y-3'>
             {dueDates.map((item) => (
               <li key={item.id} className='text-sm'>
@@ -37,8 +35,8 @@ export function VehicleOpenDueDates({ dueDates }: VehicleOpenDueDatesProps) {
               </li>
             ))}
           </ul>
-        )}
-      </CardContent>
+        </CardContent>
+      ) : null}
     </Card>
   )
 }

@@ -83,7 +83,6 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
         ) : null}
         <VehiclePartyTable
           parties={active}
-          emptyText={t('parties.empty')}
           onEnd={canManage ? onEnd : undefined}
           endingPartyId={endingPartyId}
           role={role}

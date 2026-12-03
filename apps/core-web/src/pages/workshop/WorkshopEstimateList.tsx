@@ -32,7 +32,8 @@ export default function WorkshopEstimateList() {
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const { query, rows } = useEstimateListData(view, queryParams)
   const rowBehaviour = useEstimateListRowBehaviour(rows)
-  const columns = useMemo(() => createEstimateListColumns(t), [t])
+  const hideStatusColumn = view.showOlder || view.status !== 'ALL'
+  const columns = useMemo(() => createEstimateListColumns(t, { hideStatusColumn }), [hideStatusColumn, t])
   // Search and sort only see the loaded pages, which matters while there are more.
   const isPartialView = Boolean(queryParams.search || queryParams.sortField)
 

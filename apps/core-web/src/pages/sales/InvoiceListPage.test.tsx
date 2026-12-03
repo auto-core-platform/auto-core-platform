@@ -10,6 +10,7 @@ import { createEchoSafeInvalidator } from '@/features/realtime/echo-safe-invalid
 import { getQueryKeysToInvalidateForEntityType } from '@/features/realtime/dashboard-entity-map'
 import { resetCursorRecoveryForTests } from '@/api/cursor-recovery'
 import deCommon from '../../../../../locales/de/common.json'
+import deEnums from '../../../../../locales/de/enums.json'
 import deErrors from '../../../../../locales/de/errors.json'
 import { resetIntentPrefetchScheduler } from '@/lib/intent-prefetch'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
@@ -574,5 +575,38 @@ describe('InvoiceListPage', () => {
       sortField: 'date',
       sortDirection: 'asc',
     })
+  })
+
+  // Regression guard (AUT-1112): filtered invoice list shows status once in toolbar and omits repeated row badge; multi-status & unfiltered keep row badges.
+  it('shows the active status in the toolbar and omits the repeated row badge when filtered to ISSUED, while multi-status and unfiltered keep row badges', async () => {
+    serveInvoices(() => [
+      makeInvoice({ id: 'inv-1', invoice_number: 'RE-2026-0001', status: 'ISSUED' }),
+      makeInvoice({ id: 'inv-2', invoice_number: 'RE-2026-0002', status: 'ISSUED' }),
+    ])
+    renderPage('/sales/invoices?filter_status=ISSUED')
+
+    await screen.findByText('RE-2026-0001')
+    expect(screen.getByTestId('status-filter-chip-ISSUED')).toHaveTextContent(deEnums.status.ISSUED)
+    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(1)
+    expect(screen.queryByRole('columnheader', { name: deSales.invoices.list.columns.status })).not.toBeInTheDocument()
+
+    cleanup()
+    serveInvoices(() => [
+      makeInvoice({ id: 'inv-1', invoice_number: 'RE-2026-0001', status: 'ISSUED' }),
+      makeInvoice({ id: 'inv-2', invoice_number: 'RE-2026-0002', status: 'DRAFT' }),
+    ])
+    renderPage('/sales/invoices?filter_status=ISSUED,DRAFT')
+
+    await screen.findByText('RE-2026-0001')
+    expect(screen.getByRole('columnheader', { name: deSales.invoices.list.columns.status })).toBeInTheDocument()
+    expect(screen.getAllByText(deEnums.status.ISSUED)).toHaveLength(2)
+    expect(screen.getAllByText(deEnums.status.DRAFT)).toHaveLength(2)
+
+    cleanup()
+    renderPage('/sales/invoices')
+
+    await screen.findByText('RE-2026-0001')
+    expect(screen.getByText(deEnums.status.ISSUED)).toBeInTheDocument()
+    expect(screen.getByText(deEnums.status.DRAFT)).toBeInTheDocument()
   })
 })

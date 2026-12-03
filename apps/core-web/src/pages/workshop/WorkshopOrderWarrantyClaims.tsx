@@ -195,11 +195,7 @@ export function WorkshopOrderWarrantyClaims() {
             <p role="alert" className="text-sm text-destructive">
               {getErrorMessage(activeClaimQuery.error, t("warrantyClaimsPage.claimLoadError"))}
             </p>
-          ) : (
-            <Empty className="border">
-              <EmptyDescription>{t("warrantyClaimsPage.selectOrCreate")}</EmptyDescription>
-            </Empty>
-          )}
+          ) : null}
         </div>
       </div>
     </div>
