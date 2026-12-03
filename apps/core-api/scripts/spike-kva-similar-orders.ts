@@ -317,8 +317,7 @@ async function runCli(): Promise<void> {
 if (
   isDirectRun({
     moduleUrl: import.meta.url,
-    moduleFilename:
-      typeof __filename !== 'undefined' ? __filename : undefined,
+    moduleFilename: undefined,
     argv1: process.argv[1],
   })
 ) {
