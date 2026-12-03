@@ -2033,9 +2033,11 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         // 6. Vehicle detail empty sections: no empty-state sentences, scroll each section into view
         await page.goto('/vehicles/veh-empty')
         const tyreSetsHeading = page.getByRole('heading', { name: inventoryLocale.tyreStorage.summary.title })
+        const warrantyHeading = page.getByRole('heading', { name: vehiclesLocale.gewaehrleistungSection.title })
         const partiesHeading = page.getByRole('heading', { name: vehiclesLocale.parties.title })
         const dueDatesHeading = page.getByText(vehiclesLocale.openDueDates.title, { exact: true })
         await expect(tyreSetsHeading).toBeVisible()
+        await expect(warrantyHeading).toBeVisible()
         await expect(partiesHeading).toBeVisible()
         await expect(dueDatesHeading).toBeVisible()
         await expect(page.getByText(vehiclesLocale.openDueDates.empty)).toHaveCount(0)
@@ -2045,6 +2047,11 @@ test.describe('AUT-1112: Kompakte Texte leftovers (per-row repeats and empty-sta
         await expect(page.getByText(vehiclesLocale.gewaehrleistungSection.noSale)).toHaveCount(0)
         await tyreSetsHeading.scrollIntoViewIfNeeded()
         await testInfo.attach(`aut-1112-vehicle-detail-empty-${language}-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: 'image/png',
+        })
+        await warrantyHeading.scrollIntoViewIfNeeded()
+        await testInfo.attach(`aut-1112-vehicle-detail-empty-warranty-${language}-${viewport.name}`, {
           body: await page.screenshot(),
           contentType: 'image/png',
         })
