@@ -216,7 +216,8 @@ test.describe('Garantie/Kulanz claims on a workshop order', () => {
     )
 
     await corePage.navigate(`/workshop/orders/${ORDER_ID}/garantie-kulanz`)
-    await expect(page.getByText(W.list.empty)).toBeVisible()
+    await expect(page.getByRole('button', { name: W.claimsPage.create })).toBeVisible()
+    await expect(page.getByText(W.list.empty)).toHaveCount(0)
     await page.getByRole('button', { name: W.claimsPage.create }).click()
 
     await expect(
