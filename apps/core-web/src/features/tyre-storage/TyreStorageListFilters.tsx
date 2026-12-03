@@ -53,7 +53,7 @@ function MobileFilterToggleButton({
 }) {
   return (
     <CollapsibleTrigger asChild>
-      <Button type="button" variant="outline" className="min-h-11 shrink-0 gap-2 md:hidden">
+      <Button type="button" variant="outline" data-testid="tyre-filters-toggle" className="min-h-11 shrink-0 gap-2 md:hidden">
         <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
         <span>{label}</span>
         {activeCount > 0 ? (
