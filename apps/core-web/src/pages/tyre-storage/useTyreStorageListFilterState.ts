@@ -48,7 +48,7 @@ export function useTyreStorageListFilterState() {
 
   const parsed = readFiltersFromSearchParams(searchParams)
   const customerLookupId = selectedCustomer?.id === parsed.customerId ? '' : parsed.customerId
-  const { data: fetchedCustomer } = useCustomer<Customer>(customerLookupId)
+  const fetchedCustomer = useCustomer<Customer>(customerLookupId)?.data
   const customerFilter = resolveCustomerFilter(parsed.customerId, selectedCustomer, fetchedCustomer)
 
   const updateParam = useCallback(
