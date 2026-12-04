@@ -118,6 +118,31 @@ describe('withCronJobLock in-process guard', () => {
     expect(connect).toHaveBeenCalledTimes(1);
   });
 
+  it('runs a retried invocation again once the first has released the lock', async () => {
+    mockLockPool();
+    let runs = 0;
+    const work = async () => {
+      runs += 1;
+    };
+
+    expect(await withCronJobLock('retry-guard-test', work)).toBe(true);
+    expect(await withCronJobLock('retry-guard-test', work)).toBe(true);
+    expect(runs).toBe(2);
+  });
+
+  it('skips the run when another instance holds the advisory lock', async () => {
+    const { query } = mockLockPool();
+    query.mockImplementation(async (sql: string) =>
+      sql.includes('pg_try_advisory_lock')
+        ? { rows: [{ acquired: false }] }
+        : { rows: [] },
+    );
+    const work = jest.fn(async () => {});
+
+    expect(await withCronJobLock('held-elsewhere-test', work)).toBe(false);
+    expect(work).not.toHaveBeenCalled();
+  });
+
   it('clears the in-process reservation when getCronJobLockPool throws', async () => {
     const { connect, pool } = mockLockPool();
     mockGetCronJobLockPool

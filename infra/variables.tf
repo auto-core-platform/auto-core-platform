@@ -195,3 +195,9 @@ variable "allow_unauthenticated" {
   type        = bool
   default     = true
 }
+
+variable "cron_recovery_schedule" {
+  description = "Cloud Scheduler cron expression for the per-minute recovery jobs; relax on cost-constrained environments."
+  type        = string
+  default     = "* * * * *"
+}
