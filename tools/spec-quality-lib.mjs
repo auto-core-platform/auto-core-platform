@@ -191,15 +191,18 @@ function privateAccessKeys(source, masked, ranges) {
   const keys = []
   for (const { pattern, cast } of patterns) {
     for (const match of source.matchAll(pattern)) {
-      if (isInsideBlanked(ranges, match.index)) continue
-      if (!cast && focusedTestKeys(match[0], []).length > 0) continue
-      const end = match.index + match[0].length
-      if (/^\s*\??\.\s*mock/.test(masked.slice(end))) continue
-      if (cast && isExpectArgument(masked, match.index + match[0].indexOf(')'))) continue
-      keys.push(match[1])
+      if (isPrivateAccess(match, cast, masked, ranges)) keys.push(match[1])
     }
   }
   return keys
+}
+
+function isPrivateAccess(match, cast, masked, ranges) {
+  if (isInsideBlanked(ranges, match.index)) return false
+  if (!cast && focusedTestKeys(match[0], []).length > 0) return false
+  const end = match.index + match[0].length
+  if (/^\s*\??\.\s*mock/.test(masked.slice(end))) return false
+  return !cast || !isExpectArgument(masked, match.index + match[0].indexOf(')'))
 }
 
 const FOCUSED_TEST = /(?<![\w.$])(?:(fit|fdescribe)(?=\s*\()|((?:it|test|describe)(?:\s*\.\s*(?:describe|concurrent|serial|parallel))*)(?:\s*\.\s*only\b|\s*\[\s*['"]only['"]\s*\])(?=\s*[.(]))/g

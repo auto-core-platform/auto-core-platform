@@ -86,15 +86,7 @@ function offendersFromFixtures(files) {
 describe('spec quality guard', () => {
   it('rejects focused test and suite declarations before they can hide failures', () => {
     const file = 'focused.spec.ts'
-    const source = `
-      // test.only('example', () => {})
-      const help = "Run describe.only to focus locally"
-      describe.only('invoices', () => {})
-      test . only.each([1])('row %d', () => {})
-      it['only']('a refund', () => {})
-      fit('an invoice', () => {})
-      fdescribe('sales', () => {})
-    `
+    const source = fs.readFileSync(new URL('./spec-quality-fixtures/focused-tests.txt', import.meta.url), 'utf8')
     assert.deepEqual(offendersFromFixtures({ [file]: source }),
       ['describe.only', 'test.only', 'it.only', 'fit', 'fdescribe'].map((key) => ({
         file, rule: 'focused-test', key,

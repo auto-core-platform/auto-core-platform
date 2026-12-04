@@ -205,6 +205,10 @@ describe('Production image version pins (AUT-167)', () => {
 
   it('keeps every listed Node pin identical to .nvmrc (AUT-975, AUT-993)', () => {
     const expected = readNvmrcVersion();
+    const buildWorkflow = fs.readFileSync(BUILD_WORKFLOW_PATH, 'utf8');
+    const fullstackWorkflow = fs.readFileSync(FULLSTACK_WORKFLOW_PATH, 'utf8');
+    expect(buildWorkflow).toMatch(/^\s*node-version-file: \.nvmrc\s*$/m);
+    expect(fullstackWorkflow).toMatch(/^\s*node-version-file: \.nvmrc\s*$/m);
     const dockerfile = fs.readFileSync(DOCKERFILE_PATH, 'utf8');
     const { worker } = splitDockerStages(dockerfile);
     const cursorDockerfile = fs.readFileSync(CURSOR_DOCKERFILE_PATH, 'utf8');
