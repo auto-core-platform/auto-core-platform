@@ -25,6 +25,8 @@ export type PositionPlanIntakeHooks = {
   ): Promise<void>;
 };
 
+import type { AuditService } from '../audit/audit.service.js';
+
 export interface WorkshopIntakeServices {
   prisma: PrismaService;
   tenantContext: TenantContextService;
@@ -34,6 +36,7 @@ export interface WorkshopIntakeServices {
   domainEventStore: DomainEventStoreService;
   requestContext: RequestContextService;
   positionPlan?: PositionPlanIntakeHooks;
+  auditService?: AuditService;
 }
 
 export interface ExecuteBasicOrderUpdateParams {

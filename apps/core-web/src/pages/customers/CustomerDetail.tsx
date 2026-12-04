@@ -17,6 +17,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { CustomerContactCard } from './CustomerContactCard'
 import { CustomerDetailTabs } from './CustomerDetailTabs'
 import { CustomerNotesCard } from '@/components/customers/CustomerNotesCard'
+import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { CustomerStartService } from './CustomerStartService'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
 import { useAuthSession } from '@/api/auth-session'
@@ -83,6 +84,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
         description={
           <div className='flex flex-wrap items-center gap-2'>
             {customer.type === 'COMPANY' && <Badge variant='outline'>{t('detail.companyBadge')}</Badge>}
+            <CustomerBlockBadge blockLevel={customer.block_level} blockReason={customer.block_reason} />
             {customer.legacy_restricted_at != null && <StatusBadge status='RESTRICTED' />}
             <span>{t('detail.idLabel', { id: customer.id.substring(0, 8) })}</span>
           </div>

@@ -10,6 +10,7 @@ import { LegacyNumbers } from '@/components/LegacyNumbers'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { TyreSetsSummary } from '@/features/tyre-storage/TyreSetsSummary'
 import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSection'
+import { CustomerBlockEditorSection } from '@/components/customers/CustomerBlockEditorSection'
 import type { CustomerDetailResponse } from './customer-detail-model'
 
 function useSaveCustomerField(customerId: string) {
@@ -207,6 +208,11 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
               data: { custom_fields: { [key]: value } },
             })
           }
+        />
+        <CustomerBlockEditorSection
+          customerId={customer.id}
+          blockLevel={customer.block_level}
+          blockReason={customer.block_reason}
         />
       </CardContent>
     </Card>

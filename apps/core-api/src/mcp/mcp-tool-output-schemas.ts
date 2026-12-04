@@ -180,6 +180,8 @@ const customerFields = {
   address_city: nullableString,
   address_zip: nullableString,
   address_country: nullableString,
+  block_level: z.enum(['NONE', 'INVOICING', 'ALL']).optional(),
+  block_reason: nullableString.optional(),
   createdAt: isoDateTime,
   updatedAt: isoDateTime,
 };

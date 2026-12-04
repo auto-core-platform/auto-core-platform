@@ -59,6 +59,8 @@
     "DELETE": "Gelöscht",
     "EXPORTABLE": "Exportierbar",
     "BLOCKED": "Blockiert",
+    "BLOCKED_INVOICING": "Rechnungssperre",
+    "BLOCKED_ALL": "Vollsperre",
     "READY": "Bereit",
     "SHORTAGE": "Fehlmenge",
     "WAITING": "Wartend",

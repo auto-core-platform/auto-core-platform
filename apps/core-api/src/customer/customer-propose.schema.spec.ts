@@ -96,6 +96,20 @@ describe('customer proposal schemas (AUT-613)', () => {
     expect(result.success).toBe(false);
   });
 
+  it('rejects block_level and block_reason on create and update (HUMAN_ONLY)', () => {
+    const createResult = proposeCustomerCreateInputSchema.safeParse({
+      ...VALID_CREATE,
+      block_level: 'ALL',
+    });
+    expect(createResult.success).toBe(false);
+
+    const updateResult = proposeCustomerUpdateInputSchema.safeParse({
+      ...VALID_UPDATE,
+      changes: { block_level: 'NONE', block_reason: 'Override' },
+    });
+    expect(updateResult.success).toBe(false);
+  });
+
   it('rejects a malformed e-mail and a malformed customer id', () => {
     expect(
       proposeCustomerCreateInputSchema.safeParse({

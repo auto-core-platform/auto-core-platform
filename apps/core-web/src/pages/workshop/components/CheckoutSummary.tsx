@@ -59,6 +59,7 @@ export interface CheckoutSummaryProps {
   onCreateDraftInvoice: () => void
   onIssueInvoice: () => void
   onReopenTask: (taskId: string) => void
+  issueBlocked?: boolean
 }
 
 /** The page passes the registry binding next to the props the checkout hook builds. */
@@ -77,6 +78,7 @@ type CheckoutInvoiceActionsProps = Pick<
   | 'issuePending'
   | 'onCreateDraftInvoice'
   | 'onIssueInvoice'
+  | 'issueBlocked'
 > &
   CheckoutActionBindingProps
 
@@ -102,6 +104,7 @@ function CheckoutInvoiceActions({
   onCreateDraftInvoice,
   onIssueInvoice,
   actionBinding,
+  issueBlocked = false,
 }: CheckoutInvoiceActionsProps) {
   const { t } = useTranslation('workshop')
   const page = { createDraftInvoice: onCreateDraftInvoice, issueInvoice: onIssueInvoice }
@@ -141,7 +144,7 @@ function CheckoutInvoiceActions({
           size='sm'
           showIcon={false}
           className='max-md:min-h-11'
-          disabled={!canIssueInvoiceInCheckout || issuePending}
+          disabled={!canIssueInvoiceInCheckout || issuePending || issueBlocked}
           aria-busy={issuePending}
           loading={issuePending}
         />
@@ -178,6 +181,7 @@ export function CheckoutSummary({
   onCreateDraftInvoice,
   onIssueInvoice,
   onReopenTask,
+  issueBlocked,
   actionBinding,
 }: CheckoutSummaryProps & CheckoutActionBindingProps) {
   const { t } = useTranslation('workshop')
@@ -202,6 +206,7 @@ export function CheckoutSummary({
             onCreateDraftInvoice={onCreateDraftInvoice}
             onIssueInvoice={onIssueInvoice}
             actionBinding={actionBinding}
+            issueBlocked={issueBlocked}
           />
         </div>
       </CardHeader>

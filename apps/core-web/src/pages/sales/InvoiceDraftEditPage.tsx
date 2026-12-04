@@ -48,6 +48,7 @@ function useInvoiceDraftRecord(invoiceId: string | undefined) {
 
 export default function InvoiceDraftEditPage() {
   const { t } = useTranslation("sales")
+  const activeRole = useAuthSession().data?.activeRole
   React.useEffect(() => {
     void ensureNamespaceLoaded("sales")
   }, [])
@@ -158,6 +159,13 @@ export default function InvoiceDraftEditPage() {
         isFinalizing={finalize.isFinalizing}
         errorMessage={finalize.errorMessage}
         onConfirm={finalize.confirm}
+        customerBlockLevel={editor.customer?.block_level}
+        customerBlockReason={editor.customer?.block_reason}
+        isOwner={activeRole === 'OWNER'}
+        overrideEnabled={finalize.overrideEnabled}
+        onOverrideEnabledChange={finalize.setOverrideEnabled}
+        overrideReason={finalize.overrideReason}
+        onOverrideReasonChange={finalize.setOverrideReason}
       />
 
       <InvoicePartSearchDialog

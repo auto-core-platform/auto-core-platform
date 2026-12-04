@@ -25,6 +25,7 @@ import { pipeline } from 'node:stream/promises';
 import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { PdfWorker } from '../common/pdf/index.js';
+import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 import {
   WorkshopEstimateListResponseDto,
   WorkshopEstimateResponseDto,
@@ -95,8 +96,8 @@ export class WorkshopEstimateController {
 
   @Post('orders/:id/estimates')
   @ApiCreatedResponse({ type: WorkshopEstimateResponseDto })
-  create(@Param('id') id: string) {
-    return this.estimates.createForOrder(id);
+  create(@Param('id') id: string, @Body() body?: CustomerBlockOverrideDto) {
+    return this.estimates.createForOrder(id, body);
   }
 
   @Get('orders/:id/estimates')

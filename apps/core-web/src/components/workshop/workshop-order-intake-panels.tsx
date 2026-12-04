@@ -1,4 +1,5 @@
 import type { Customer, Vehicle } from '@/api/types'
+import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -128,12 +129,20 @@ function IntakeSelectedVehicle({
           plate: selectedVehicle.plate || t('orderIntake.na'),
         })}
       </div>
-      <div className="text-sm">
-        {t('orderIntake.customerLabel', {
-          name: selectedVehicle.customer
-            ? `${selectedVehicle.customer.first_name} ${selectedVehicle.customer.last_name}`
-            : t('orderIntake.noLinkedCustomer'),
-        })}
+      <div className="text-sm space-y-1">
+        <div>
+          {t('orderIntake.customerLabel', {
+            name: selectedVehicle.customer
+              ? `${selectedVehicle.customer.first_name} ${selectedVehicle.customer.last_name}`
+              : t('orderIntake.noLinkedCustomer'),
+          })}
+        </div>
+        {selectedVehicle.customer ? (
+          <CustomerBlockBadge
+            blockLevel={selectedVehicle.customer.block_level}
+            blockReason={selectedVehicle.customer.block_reason}
+          />
+        ) : null}
       </div>
     </div>
   )
@@ -236,7 +245,10 @@ function IntakeCustomerList({
             onClick={() => onSelectCustomer(customer as ExistingCustomer)}
             className={`w-full text-left px-3 py-2 border-b last:border-b-0 hover:bg-accent ${selectedCustomerId === customer.id ? 'bg-accent' : ''}`}
           >
-            <div className="text-sm font-medium">{customer.first_name} {customer.last_name}</div>
+            <div className="flex flex-wrap items-center gap-1.5 text-sm font-medium">
+              <span>{customer.first_name} {customer.last_name}</span>
+              <CustomerBlockBadge blockLevel={customer.block_level} blockReason={customer.block_reason} />
+            </div>
             <div className="text-xs text-muted-foreground">{customer.email || t('orderIntake.noEmail')} · {customer.phone || t('orderIntake.noPhone')}</div>
           </button>
         ))}

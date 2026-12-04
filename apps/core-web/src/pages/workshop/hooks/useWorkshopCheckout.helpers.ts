@@ -1,11 +1,12 @@
+import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice } from '@/api/types'
 import type { GroupedCheckoutTask } from './useWorkshopCalculations'
 import type { DiscountState } from './useWorkshopCalculations'
 import { resolveCheckoutFooterTotal } from '@/lib/workshop-checkout-billing'
 import type { CheckoutFooterProps } from '../components/CheckoutFooter'
-import { buildCheckoutFooterProps } from './useWorkshopCheckout.logic'
 import {
+  buildCheckoutFooterProps,
   computeTaskLineDiscountOverrides,
   computeUpdatedLineDiscountType,
   computeUpdatedLineDiscountValue,
@@ -36,7 +37,15 @@ export function createWorkshopCheckoutEventHandlers(params: {
       }
     }) => Promise<unknown>
   }
-  issueInvoice: { mutateAsync: (id: string) => Promise<Invoice> }
+  issueInvoice: {
+    mutateAsync: (
+      input:
+        | string
+        | { invoiceId: string; overrideCustomerBlock?: boolean; blockOverrideReason?: string },
+    ) => Promise<Invoice>
+  }
+  issueOverride?: CustomerBlockOverridePayload
+  clearIssueOverride?: () => void
   setExpandedTaskGroups: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
   setTaskDiscountOverrides: React.Dispatch<React.SetStateAction<Record<string, string>>>
   setLineDiscountOverrides: React.Dispatch<React.SetStateAction<Record<string, DiscountState>>>
@@ -56,16 +65,21 @@ export function createWorkshopCheckoutEventHandlers(params: {
     if (id) params.setCheckoutInvoiceIdOverride(id)
   }
 
-  const handleIssueInvoiceInCheckout = async () => {
+  const handleIssueInvoiceInCheckout = async (override?: {
+    overrideCustomerBlock: true
+    blockOverrideReason: string
+  }) => {
     if (!params.activeInvoiceId || !params.canIssueInvoiceInCheckout) return
-    await executeIssueInvoiceWithDiscounts({
+    const issued = await executeIssueInvoiceWithDiscounts({
       activeInvoiceId: params.activeInvoiceId,
       fetchedInvoice: params.fetchedInvoice,
       lineDiscountOverrides: params.lineDiscountOverrides,
       checkoutLineRowByRowKey: params.checkoutLineRowByRowKey,
       updateInvoiceDiscount: params.updateInvoiceDiscount,
       issueInvoice: params.issueInvoice,
+      override: override ?? params.issueOverride,
     })
+    if (issued) params.clearIssueOverride?.()
   }
 
   const handleToggleGroup = (taskId: string) => {
@@ -153,6 +167,11 @@ export function buildWorkshopCheckoutChrome(params: {
   checkoutDiscountTotal: number
   checkoutNetTotal: number
   checkoutTaxTotal: number
+  customerBlockLevel?: string | null
+  customerBlockReason?: string | null
+  onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void
+  issueBlocked?: boolean
+  overrideKey?: string
 }): { checkoutFooterTotal: number; footerProps: CheckoutFooterProps } {
   const resolvedFooterTotal = resolveCheckoutFooterTotal(
     params.isCheckoutOpen,
@@ -191,6 +210,11 @@ export function buildWorkshopCheckoutChrome(params: {
     onLineDiscountValueChange: params.handlers.handleLineDiscountValueChange,
     onCreateDraftInvoice: () => void params.handlers.handleCreateDraftInCheckout(),
     onIssueInvoice: () => void params.handlers.handleIssueInvoiceInCheckout(),
+    customerBlockLevel: params.customerBlockLevel,
+    customerBlockReason: params.customerBlockReason,
+    onIssueOverrideChange: params.onIssueOverrideChange,
+    issueBlocked: params.issueBlocked,
+    overrideKey: params.overrideKey,
     onReopenTask: params.handlers.handleReopenTask,
   })
 

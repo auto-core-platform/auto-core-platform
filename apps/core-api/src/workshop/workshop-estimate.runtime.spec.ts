@@ -13,6 +13,7 @@ function buildService(role: string | undefined) {
   const tx = {
     workshopOrder: { findFirst: jest.fn().mockResolvedValue(null) },
     workshopEstimateVersion: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
   };
   const prisma = {
     $transaction: jest.fn(async (callback: (client: typeof tx) => unknown) =>
@@ -20,7 +21,7 @@ function buildService(role: string | undefined) {
     ),
     workshopOrder: tx.workshopOrder,
     workshopEstimateVersion: tx.workshopEstimateVersion,
-    workshopEstimate: { findFirst: jest.fn().mockResolvedValue(null) },
+    workshopEstimate: tx.workshopEstimate,
     workshopEstimateSequence: { upsert: jest.fn() },
     financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
   };
@@ -171,6 +172,30 @@ describe('WorkshopEstimateService access and send gating', () => {
     await expect(service.createForOrder('order-1')).rejects.toBeInstanceOf(
       NotFoundException,
     );
+    expect(prisma.workshopEstimateSequence.upsert).not.toHaveBeenCalled();
+  });
+
+  it('rejects estimate creation when customer has block_level = ALL without override', async () => {
+    const { service, prisma } = buildService('ADMIN');
+    prisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'order-1',
+      site_id: 'site-1',
+      status: 'INTAKE',
+      order_number: 'WO-1',
+      odometer: 1000,
+      customer: {
+        id: 'cust-1',
+        block_level: 'ALL',
+        block_reason: 'Zahlungsverzug',
+      },
+      vehicle: null,
+      tasks: [],
+    });
+
+    await expect(service.createForOrder('order-1')).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'CUSTOMER_BLOCKED_ORDERS' },
+    });
     expect(prisma.workshopEstimateSequence.upsert).not.toHaveBeenCalled();
   });
 });

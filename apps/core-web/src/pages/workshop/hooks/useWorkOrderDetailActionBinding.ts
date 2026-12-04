@@ -3,6 +3,8 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
 import type { WorkshopOrder } from '@/api/types'
+import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
+import { customerBlockOf } from '@/components/customers/CustomerBlockOverrideControl'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
@@ -73,7 +75,9 @@ export function useWorkOrderDetailActionBinding({
         },
         issueInvoice: () => {
           setIsCheckoutOpen(true)
-          void handleIssueInvoiceInCheckout()
+          if (!isCustomerBlocked(customerBlockOf(order.customer).blockLevel)) {
+            void handleIssueInvoiceInCheckout()
+          }
         },
         reopenTask: handleReopenTask,
         addTask: () => newTaskInputRef.current?.focus(),
@@ -86,6 +90,7 @@ export function useWorkOrderDetailActionBinding({
       handleIssueInvoiceInCheckout,
       handleReopenTask,
       navigate,
+      order.customer,
       openFitmentSearch,
       requestDeleteTask,
       setIsCheckoutOpen,

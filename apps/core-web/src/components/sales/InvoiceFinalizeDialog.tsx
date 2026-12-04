@@ -11,6 +11,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import { isCustomerBlocked } from "@/components/customers/CustomerBlockBadge"
+import { CustomerBlockOverrideControl } from "@/components/customers/CustomerBlockOverrideControl"
 
 interface InvoiceFinalizeDialogProps {
   open: boolean
@@ -18,16 +20,44 @@ interface InvoiceFinalizeDialogProps {
   isFinalizing: boolean
   errorMessage: string | null
   onConfirm: () => void
+  customerBlockLevel?: string | null
+  customerBlockReason?: string | null
+  isOwner?: boolean
+  overrideEnabled?: boolean
+  onOverrideEnabledChange?: (enabled: boolean) => void
+  overrideReason?: string
+  onOverrideReasonChange?: (reason: string) => void
 }
 
-export function InvoiceFinalizeDialog({
-  open,
-  onOpenChange,
-  isFinalizing,
-  errorMessage,
-  onConfirm,
-}: InvoiceFinalizeDialogProps) {
+function isFinalizeConfirmBlocked(props: {
+  customerBlockLevel?: string | null
+  isOwner?: boolean
+  overrideEnabled?: boolean
+  overrideReason?: string
+}): boolean {
+  if (!isCustomerBlocked(props.customerBlockLevel)) {
+    return false
+  }
+  return !props.isOwner || !props.overrideEnabled || !props.overrideReason?.trim()
+}
+
+export function InvoiceFinalizeDialog(props: InvoiceFinalizeDialogProps) {
+  const {
+    open,
+    onOpenChange,
+    isFinalizing,
+    errorMessage,
+    onConfirm,
+    customerBlockLevel,
+    customerBlockReason,
+    isOwner = false,
+    overrideEnabled = false,
+    onOverrideEnabledChange,
+    overrideReason = "",
+    onOverrideReasonChange,
+  } = props
   const { t } = useTranslation(['sales', 'common'])
+  const confirmBlocked = isFinalizeConfirmBlocked(props)
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -37,6 +67,17 @@ export function InvoiceFinalizeDialog({
           <AlertDialogDescription>
             {t('sales:invoiceEditor.finalizeDialog.description')}
           </AlertDialogDescription>
+          {isCustomerBlocked(customerBlockLevel) ? (
+            <CustomerBlockOverrideControl
+              blockLevel={customerBlockLevel}
+              blockReason={customerBlockReason}
+              isOwner={isOwner}
+              overrideEnabled={overrideEnabled}
+              onOverrideEnabledChange={(v) => onOverrideEnabledChange?.(v)}
+              overrideReason={overrideReason}
+              onOverrideReasonChange={(v) => onOverrideReasonChange?.(v)}
+            />
+          ) : null}
           {errorMessage ? (
             <p className="text-sm text-destructive" role="alert">
               {errorMessage}
@@ -49,7 +90,7 @@ export function InvoiceFinalizeDialog({
             type="button"
             variant="destructive"
             className="max-sm:min-h-11"
-            disabled={isFinalizing}
+            disabled={isFinalizing || confirmBlocked}
             aria-busy={isFinalizing}
             onClick={onConfirm}
           >

@@ -95,8 +95,15 @@ export class SalesService {
     );
   }
 
-  async finalize(id: string) {
+  async finalize(
+    id: string,
+    override?: {
+      overrideCustomerBlock?: boolean;
+      blockOverrideReason?: string;
+    },
+  ) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authUser = this.tenantContext.getAuthenticatedUser?.();
     const invoice = await this.prisma.invoice.findFirst({
       where: { id, tenant_id: tenantId },
       include: { items: true },
@@ -111,7 +118,11 @@ export class SalesService {
     }
 
     const finalized = await this.prisma.$transaction(async (tx) =>
-      this.invoiceFinalization.finalizeInTransaction(tx, tenantId, invoice),
+      this.invoiceFinalization.finalizeInTransaction(tx, tenantId, invoice, {
+        override,
+        userRole: authUser?.role,
+        userId: authUser?.userId,
+      }),
     );
     return omitInvoiceSnapshot(finalized);
   }

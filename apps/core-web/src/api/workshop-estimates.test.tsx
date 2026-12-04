@@ -83,6 +83,24 @@ describe('workshop estimate mutations', () => {
     expect(invalidate).toHaveBeenCalledWith({ queryKey: workshopEstimateKeys.order('order-1') })
   })
 
+  it('posts the owner override when the estimate is created for a blocked customer', async () => {
+    const queryClient = new QueryClient()
+    fetchMock.mockResolvedValueOnce(jsonResponse({ id: 'est-1' }, 201))
+
+    const { result } = renderHook(() => useCreateWorkshopEstimate(), { wrapper: wrapperFor(queryClient) })
+    await result.current.mutateAsync({
+      orderId: 'order-1',
+      overrideCustomerBlock: true,
+      blockOverrideReason: 'Barzahlung',
+    })
+
+    expect(fetchMock).toHaveBeenCalledWith('/api/workshop/orders/order-1/estimates', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ overrideCustomerBlock: true, blockOverrideReason: 'Barzahlung' }),
+    })
+  })
+
   it('surfaces the translated error message when sending is refused', async () => {
     const queryClient = new QueryClient()
     fetchMock.mockResolvedValueOnce(

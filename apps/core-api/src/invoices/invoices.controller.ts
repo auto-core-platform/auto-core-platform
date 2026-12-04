@@ -25,6 +25,7 @@ import { UpdateInvoiceDiscountsDto } from './dto/update-invoice-discounts.dto.js
 import { InvoiceResponseDto } from '../sales/dto/invoice-response.dto.js';
 import { InvoicePdfService } from './invoice-pdf.service.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
+import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 
 interface InvoicePdfPayload {
   filename: string;
@@ -92,8 +93,13 @@ export class InvoicesController {
     'Invoice finalization consumes numbering sequences and creates irreversible legal tax records',
   )
   @ApiOkResponse({ type: InvoiceResponseDto })
-  issue(@Param('id', ParseUUIDPipe) id: string) {
-    return this.invoicesService.issueInvoice(id);
+  issue(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body?: CustomerBlockOverrideDto,
+  ) {
+    return body
+      ? this.invoicesService.issueInvoice(id, body)
+      : this.invoicesService.issueInvoice(id);
   }
 
   @Post(':id/pdf')

@@ -22,6 +22,13 @@ vi.mock('sonner', () => ({
 vi.mock('react-router-dom', () => ({
   useNavigate: () => mockNavigate,
 }))
+vi.mock('@/api/auth-session', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/auth-session')>()
+  return {
+    ...actual,
+    useAuthSession: () => ({ data: { activeRole: 'SERVICE_ADVISOR' } }),
+  }
+})
 
 describe('WorkshopOrderIntakeDialog', () => {
   beforeEach(() => {

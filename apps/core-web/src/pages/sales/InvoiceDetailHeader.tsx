@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
 import { InvoiceSettlementActions } from '@/components/finance/InvoiceSettlementActions'
+import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { invoiceDetailActions, isInvoiceCreditEligible } from '@/features/actions/invoice-actions'
@@ -52,6 +53,12 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
       ) : null}
       {coverageLabelKey ? (
         <StatusBadge status="PARTIAL" label={t(coverageLabelKey)} />
+      ) : null}
+      {invoice.customer ? (
+        <CustomerBlockBadge
+          blockLevel={invoice.customer.block_level}
+          blockReason={invoice.customer.block_reason}
+        />
       ) : null}
     </div>
   )

@@ -30,6 +30,7 @@ import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.consta
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
 import { DryRunRefused } from '../dry-run/dry-run.decorators.js';
+import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 
 @Controller('sales')
 export class SalesController {
@@ -60,8 +61,8 @@ export class SalesController {
     'Invoice finalization consumes numbering sequences and creates irreversible legal tax records',
   )
   @ApiOkResponse({ type: InvoiceResponseDto })
-  finalize(@Param('id') id: string) {
-    return this.salesService.finalize(id);
+  finalize(@Param('id') id: string, @Body() body?: CustomerBlockOverrideDto) {
+    return this.salesService.finalize(id, body);
   }
 
   @Get('invoices/capped-count')

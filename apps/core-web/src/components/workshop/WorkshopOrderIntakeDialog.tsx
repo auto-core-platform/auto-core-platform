@@ -36,6 +36,8 @@ import { PageLoader } from '@/components/ui/PageLoader'
 import { SubmitButtonPending } from '@/components/data-table/data-table-states'
 import { RegistrationDocumentIntakeStep } from './RegistrationDocumentIntakeStep'
 import { IntakeExistingVehiclePanel, IntakeNewVehiclePanel, IntakeOrderFields } from './workshop-order-intake-panels'
+import { useIntakeOrderBlockOverride } from './use-intake-order-block-override'
+import { CustomerBlockOverrideControl } from '@/components/customers/CustomerBlockOverrideControl'
 import {
   submitWorkshopIntakeOrder,
   type PendingOrderFailure,
@@ -88,6 +90,12 @@ export function WorkshopOrderIntakeDialog({
   const [existingOrderConflict, setExistingOrderConflict] = useState<ExistingOrderConflict | null>(
     null,
   )
+  const blockOverride = useIntakeOrderBlockOverride({
+    activeTab,
+    customerMode,
+    vehicleCustomer: selectedVehicle?.customer,
+    selectedCustomer,
+  })
   // Counts attempts and resets, so a request that finishes after the dialog was reset cannot store its conflict.
   const attemptRef = useRef(0)
   const initialVehicleQuery = useVehicle<ExistingVehicle>(initialVehicleId ?? '')
@@ -123,6 +131,7 @@ export function WorkshopOrderIntakeDialog({
     setOdometer('')
     setFuelLevel('50')
     setNotes('')
+    blockOverride.reset()
     setExistingOrderConflict(null)
   }
 
@@ -159,6 +168,7 @@ export function WorkshopOrderIntakeDialog({
     odometer: Number(odometer),
     fuelLevel: Number(fuelLevel),
     reportedIssue: notes || undefined,
+    ...blockOverride.overridePayload,
   }
 
   const formSignature = JSON.stringify([newVehicle, newCustomer, customerMode, selectedCustomer?.id ?? null])
@@ -300,6 +310,18 @@ export function WorkshopOrderIntakeDialog({
             onNotesChange={setNotes}
           />
 
+          {blockOverride.blockedForOrders && blockOverride.activeCustomer ? (
+            <CustomerBlockOverrideControl
+              blockLevel={blockOverride.activeCustomer.block_level}
+              blockReason={blockOverride.activeCustomer.block_reason}
+              isOwner={blockOverride.isOwner}
+              overrideEnabled={blockOverride.overrideEnabled}
+              onOverrideEnabledChange={blockOverride.setOverrideEnabled}
+              overrideReason={blockOverride.overrideReason}
+              onOverrideReasonChange={blockOverride.setOverrideReason}
+            />
+          ) : null}
+
           {activeConflict ? (
             <Alert>
               <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
@@ -327,7 +349,7 @@ export function WorkshopOrderIntakeDialog({
             type="button"
             pending={createOrder.isPending || registerIntake.isPending}
             label={pickerlMode ? t('orderIntake.createPickerl') : t('orderIntake.createOrder')}
-            disabled={!canSubmit || activeTab === 'registration-document'}
+            disabled={!canSubmit || blockOverride.preventsSubmit || activeTab === 'registration-document'}
             onClick={handleCreateOrder}
           />
         </DialogFooter>

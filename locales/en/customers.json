@@ -32,6 +32,22 @@
     "searchPlaceholder": "Search customers…",
     "empty": "No customer found."
   },
+  "block": {
+    "label": "Block level",
+    "reasonLabel": "Block reason",
+    "reasonPlaceholder": "Enter reason…",
+    "levels": {
+      "NONE": "No block",
+      "INVOICING": "Invoicing blocked",
+      "ALL": "All blocked"
+    },
+    "save": "Save block",
+    "overrideTitle": "Override customer block",
+    "overrideCheckbox": "Override block as owner",
+    "overrideReasonLabel": "Override reason",
+    "overrideReasonPlaceholder": "Enter override reason…",
+    "overrideOwnerOnly": "Only owners can override a block."
+  },
   "list": {
     "title": "Customers",
     "description": "Manage your customer database and CRM.",
