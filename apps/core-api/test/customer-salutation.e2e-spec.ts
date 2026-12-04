@@ -46,6 +46,13 @@ describe('Customer salutation fields (e2e)', () => {
     tenantBId = tenantB.tenantId;
     ownerToken = createTestAuthToken(authService, tenantA, { role: 'OWNER' });
     tokenB = createTestAuthToken(authService, tenantB, { role: 'ADMIN' });
+    const site = await createTenantAwarePrisma(
+      basePrisma,
+      tenantAId,
+    ).site.findFirstOrThrow({
+      where: { tenant_id: tenantAId },
+      select: { id: true },
+    });
     const memberToken = async (role: 'SALES' | 'ACCOUNTING' | 'TECH') => {
       const uid = `e2e-${role.toLowerCase()}-1168-${Date.now()}`;
       const user = await basePrisma.user.create({
@@ -55,6 +62,9 @@ describe('Customer salutation fields (e2e)', () => {
         tenantId: tenantAId,
         userId: user.id,
         role,
+      });
+      await basePrisma.siteMembership.create({
+        data: { tenant_id: tenantAId, user_id: user.id, site_id: site.id },
       });
       return createTestAuthToken(authService, tenantA, {
         sub: uid,
@@ -130,16 +140,20 @@ describe('Customer salutation fields (e2e)', () => {
       .expect(400);
   });
 
-  it('role matrix: ACCOUNTING and TECH cannot edit the fields', async () => {
-    const created = await createCustomer();
-    for (const token of [accountingToken, techToken]) {
+  it.each(['ACCOUNTING', 'TECH'] as const)(
+    'role matrix: %s cannot edit the fields',
+    async (role) => {
+      const created = await createCustomer();
       await http()
         .patch(`/api/customers/${created.id}`)
-        .set('Authorization', `Bearer ${token}`)
+        .set(
+          'Authorization',
+          `Bearer ${role === 'ACCOUNTING' ? accountingToken : techToken}`,
+        )
         .send({ title: 'Dr.' })
         .expect(403);
-    }
-  });
+    },
+  );
 
   it('tenant isolation: another tenant cannot edit or read the fields', async () => {
     const created = await createCustomer({ title: 'Dr.' });

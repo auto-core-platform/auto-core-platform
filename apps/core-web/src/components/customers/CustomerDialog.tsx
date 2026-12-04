@@ -168,8 +168,6 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             </div>
                         )}
 
-                        <CustomerSalutationFields control={form.control} />
-
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField
                                 control={form.control}
@@ -198,6 +196,8 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                 )}
                             />
                         </div>
+
+                        <CustomerSalutationFields control={form.control} />
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField
