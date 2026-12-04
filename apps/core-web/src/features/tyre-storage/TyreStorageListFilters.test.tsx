@@ -70,4 +70,13 @@ describe('TyreStorageListFilters', () => {
     fireEvent.click(filterButton)
     expect(filterButton).toHaveAttribute('aria-expanded', 'true')
   })
+
+  // Regression: the toggle's aria-controls named no element, so assistive tech could not reach the panel it expands.
+  it('points the mobile Filter toggle at the filter panel it expands', () => {
+    renderFilters()
+    const filterButton = screen.getByRole('button', { name: /Filter/ })
+    const panel = document.getElementById(filterButton.getAttribute('aria-controls') ?? '')
+    expect(panel).not.toBeNull()
+    expect(within(panel!).getByText(deInventory.tyreStorage.list.filters.season)).toBeInTheDocument()
+  })
 })

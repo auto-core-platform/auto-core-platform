@@ -6,7 +6,7 @@ import type { Customer } from '@/api/types'
 import type { StorageLocation } from '@/api/locations'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -90,8 +90,9 @@ function CollapsibleFilterFields({
   const containerClass = filtersOpen ? 'col-span-2 grid grid-cols-2 gap-3 md:contents' : 'hidden md:contents'
   const customerLockClass = filtersLocked ? 'pointer-events-none opacity-50' : ''
 
+  // forceMount keeps the fields on the desktop bar; the classes hide them only below md while collapsed.
   return (
-    <div className={containerClass}>
+    <CollapsibleContent forceMount className={containerClass}>
       <div className={`col-span-2 min-w-0 space-y-1 md:col-span-1 md:min-w-[16rem] ${customerLockClass}`}>
         <Label>{t('tyreStorage.list.filters.customer')}</Label>
         <CustomerSearch value={customerFilter} onChange={onCustomerFilterChange} />
@@ -161,7 +162,7 @@ function CollapsibleFilterFields({
           disabled={filtersLocked}
         />
       </div>
-    </div>
+    </CollapsibleContent>
   )
 }
 
