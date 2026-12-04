@@ -20,6 +20,8 @@ describe('Workshop planner tyre sets (e2e)', () => {
   let adminToken: string;
   let demoToken: string;
   let storedSetId: string;
+  let storedOrderId: string;
+  let plainOrderId: string;
   const from = new Date(Date.now() + 86_400_000);
   from.setUTCHours(0, 0, 0, 0);
   const to = new Date(from.getTime() + 86_400_000);
@@ -121,7 +123,7 @@ describe('Workshop planner tyre sets (e2e)', () => {
     });
 
     const start = new Date(from.getTime() + 8 * 3_600_000);
-    await prisma.workshopOrder.create({
+    const order = await prisma.workshopOrder.create({
       data: {
         tenant_id: tenantId,
         site_id: siteId,
@@ -136,6 +138,35 @@ describe('Workshop planner tyre sets (e2e)', () => {
         scheduled_end_at: new Date(start.getTime() + 3_600_000),
       },
     });
+    storedOrderId = order.id;
+
+    const plainVehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customer.id,
+        make: 'VW',
+        model: 'Polo',
+        year: 2020,
+        vin: `VIN-PLAN-PLAIN-${Date.now()}`,
+      },
+    });
+    const plainStart = new Date(start.getTime() + 2 * 3_600_000);
+    const plainOrder = await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        order_number: `WO-PLAIN-${Date.now()}`,
+        customer_id: customer.id,
+        vehicle_id: plainVehicle.id,
+        bay_id: bay.id,
+        odometer: 2000,
+        fuel_level: 40,
+        status: 'SCHEDULED',
+        scheduled_start_at: plainStart,
+        scheduled_end_at: new Date(plainStart.getTime() + 3_600_000),
+      },
+    });
+    plainOrderId = plainOrder.id;
   });
 
   afterAll(async () => {
@@ -154,8 +185,11 @@ describe('Workshop planner tyre sets (e2e)', () => {
   it('adds only the stored set with its bin and worst status', async () => {
     const res = await getPlanner(adminToken).expect(200);
 
-    expect(res.body.bookings).toHaveLength(1);
-    expect(res.body.bookings[0].tyreSets).toEqual([
+    expect(res.body.bookings).toHaveLength(2);
+    const booking = res.body.bookings.find(
+      (b: { orderId: string }) => b.orderId === storedOrderId,
+    );
+    expect(booking.tyreSets).toEqual([
       {
         id: storedSetId,
         label: 'Winter QA',
@@ -167,6 +201,16 @@ describe('Workshop planner tyre sets (e2e)', () => {
     ]);
   });
 
+  it('leaves a booking without a stored set unchanged', async () => {
+    const res = await getPlanner(adminToken).expect(200);
+    const plain = res.body.bookings.find(
+      (b: { orderId: string }) => b.orderId === plainOrderId,
+    );
+
+    expect(plain).toBeDefined();
+    expect(plain).not.toHaveProperty('tyreSets');
+  });
+
   it('omits tyreSets for a role without tyre.set.read', async () => {
     await prisma.tenantMember.updateMany({
       where: { tenant_id: tenantId },
@@ -174,7 +218,9 @@ describe('Workshop planner tyre sets (e2e)', () => {
     });
     const res = await getPlanner(demoToken).expect(200);
 
-    expect(res.body.bookings).toHaveLength(1);
-    expect(res.body.bookings[0]).not.toHaveProperty('tyreSets');
+    expect(res.body.bookings).toHaveLength(2);
+    for (const booking of res.body.bookings) {
+      expect(booking).not.toHaveProperty('tyreSets');
+    }
   });
 });
