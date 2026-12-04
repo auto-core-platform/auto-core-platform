@@ -111,19 +111,15 @@ export function SitesSettingsTab() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-medium">{t('sites.title')}</h2>
-      </div>
-
       <SitesTable sites={sites ?? []} selectedSiteId={selectedSiteId} onSelect={setSelectedSiteId} />
 
       {selectedSite ? (
         <div className="space-y-4 rounded-lg border bg-card p-6 shadow-sm">
           <div>
-            <h3 className="font-medium">
+            <h2 className="font-medium">
               {t('sites.memberships.title', { name: selectedSite.name })}
               <span className="ml-2 font-mono text-sm text-muted-foreground">{selectedSite.code}</span>
-            </h3>
+            </h2>
           </div>
 
           <div className="flex flex-col gap-3 md:flex-row md:items-end">

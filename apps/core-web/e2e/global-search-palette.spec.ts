@@ -425,6 +425,81 @@ test.describe('AUT-663: global search palette', () => {
     });
   });
 
+  // AUT-1163: the palette opened with focus on the close X, so the first keystrokes never reached the input.
+  test('keeps typed text in the input and filters the results', async ({ page }, testInfo) => {
+    const requests: SearchRequest[] = [];
+    await mockSearch(page, requests, async ({ q }) => {
+      const results = [
+        { id: 'c0000000-0000-4000-8000-00000000000a', title: 'Anna Huber' },
+        { id: 'c0000000-0000-4000-8000-00000000000b', title: 'Josef Bauer' },
+      ]
+        .filter((row) => row.title.toLowerCase().includes(q.toLowerCase()))
+        .map((row) => ({ ...row, type: 'customer', subtitle: '', href: `/customers/${row.id}`, score: 1 }));
+      return [{ type: 'customer', results }];
+    });
+    await page.goto('/dashboard');
+
+    const input = await openPalette(page);
+    await expect(input, 'the palette must open with its input focused').toBeFocused();
+    await page.keyboard.type('Huber');
+
+    await expect(input).toHaveValue('Huber');
+    await expect(page.getByRole('option', { name: /Anna Huber/ })).toBeVisible();
+    expect(requests.at(-1)?.q).toBe('Huber');
+    await expect(page.getByRole('option', { name: /Josef Bauer/ })).toHaveCount(0);
+    await expect(input).toBeInViewport();
+    await testInfo.attach('aut-1163-global-search-focus-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(input).toBeFocused();
+    await expect(input).toHaveValue('Huber');
+    await expect(input).toBeInViewport();
+    await testInfo.attach('aut-1163-global-search-focus-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  // AUT-1163: Escape then Ctrl+K reopened only on the third press; one press must always be enough.
+  for (const route of ['/dashboard', '/customers', '/workshop/board', '/inventory', '/settings']) {
+    test(`reopens on the first Ctrl+K after Escape from ${route}`, async ({ page }, testInfo) => {
+      await mockSearch(page);
+      await page.goto(route);
+
+      await openPalette(page);
+      await page.keyboard.press('Escape');
+      await expect(page.getByPlaceholder(PLACEHOLDER)).toBeHidden();
+
+      await page.keyboard.press('ControlOrMeta+k');
+      const input = page.getByPlaceholder(PLACEHOLDER);
+      await expect(input, `${route}: one Ctrl+K must open the palette`).toBeVisible();
+      await expect(input, `${route}: focus must land in the input`).toBeFocused();
+
+      await page.setViewportSize({ width: 1280, height: 812 });
+      await input.pressSequentially('Huber');
+      await expect(input).toHaveValue('Huber');
+      await expect(input).toBeFocused();
+      await expect(input).toBeInViewport();
+      const slug = route.slice(1).replaceAll('/', '-');
+      await testInfo.attach(`aut-1163-global-search-reopen-${slug}-de-1280`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(input, `${route}: one Ctrl+K stays open at 375`).toBeVisible();
+      await expect(input).toBeFocused();
+      await expect(input).toHaveValue('Huber');
+      await expect(input).toBeInViewport();
+      await testInfo.attach(`aut-1163-global-search-reopen-${slug}-de-375`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  }
+
   test('lists a recently opened item after a reload', async ({ page }) => {
     await mockSearch(page);
     await page.goto('/dashboard');
@@ -432,7 +507,7 @@ test.describe('AUT-663: global search palette', () => {
     const input = await openPalette(page);
     await input.fill('muster');
     await page.getByRole('option', { name: /Erika Musterfrau/ }).click();
-    await expect(page).toHaveURL(/\/customers\//);
+    await expect(page).toHaveURL(new RegExp('/customers/'));
 
     await page.reload();
     await openPalette(page);

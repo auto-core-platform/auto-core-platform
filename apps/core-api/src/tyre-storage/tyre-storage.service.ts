@@ -31,6 +31,15 @@ import {
 } from './tyre-set-latest-measurement.js';
 import { queryTyreSetsForList } from './tyre-set-list.read.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
+import {
+  DUE_FOR_SWAP_CSV_HEADER,
+  dueForSwapCsvLine,
+} from './tyre-storage-csv.helpers.js';
+import { tyreSeasonLabel } from './tyre-season-labels.js';
+import {
+  DEFAULT_DISPLAY_LANGUAGE,
+  type DisplayLanguage,
+} from '../common/i18n/display-language.js';
 import type { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
 import type {
   CreateTyreSetDto,
@@ -206,24 +215,23 @@ export class TyreStorageService {
     };
   }
 
-  async exportDueForSwapCsv(): Promise<string> {
+  async exportDueForSwapCsv(locale?: DisplayLanguage): Promise<string> {
     const { data } = await this.listDueForSwap();
-    const header =
-      'label,season,planned_swap_on,customer,phone,email,plate,bin_label,location_code';
+    const language = locale ?? (await this.exportLocale());
     const lines = data.map((row) =>
-      [
-        csvEscape(row.label),
-        row.season,
-        row.plannedSwapOn ?? '',
-        csvEscape(row.customerName ?? ''),
-        csvEscape(row.customerPhone ?? ''),
-        csvEscape(row.customerEmail ?? ''),
-        csvEscape(row.vehiclePlate ?? ''),
-        csvEscape(row.binLabel ?? ''),
-        csvEscape(row.locationCode ?? ''),
-      ].join(','),
+      dueForSwapCsvLine(row, tyreSeasonLabel(language, row.season)),
     );
-    return [header, ...lines].join('\n');
+    return [DUE_FOR_SWAP_CSV_HEADER, ...lines].join('\n');
+  }
+
+  private async exportLocale(): Promise<DisplayLanguage> {
+    const userId = this.tenantContext.getAuthenticatedUser()?.userId;
+    if (!userId) return DEFAULT_DISPLAY_LANGUAGE;
+    const user = await this.prisma.user.findUnique({
+      where: { firebaseUid: userId },
+      select: { locale: true },
+    });
+    return user?.locale ?? DEFAULT_DISPLAY_LANGUAGE;
   }
 
   async findByCustomer(customerId: string) {
@@ -902,22 +910,4 @@ function resolveEventLocationId(
     );
   }
   return requiredTarget;
-}
-
-function csvEscape(value: string): string {
-  const escaped =
-    value.startsWith('=') ||
-    value.startsWith('+') ||
-    value.startsWith('-') ||
-    value.startsWith('@')
-      ? `'${value}`
-      : value;
-  if (
-    escaped.includes(',') ||
-    escaped.includes('"') ||
-    escaped.includes('\n')
-  ) {
-    return `"${escaped.replaceAll('"', '""')}"`;
-  }
-  return escaped;
 }

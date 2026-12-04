@@ -119,8 +119,30 @@ const fullScreenOnPhoneClassName = cn(
   'max-sm:pb-[calc(1rem+env(safe-area-inset-bottom,0px))] max-sm:pt-[calc(1rem+env(safe-area-inset-top,0px))]',
   'max-sm:[&_button:not([role=checkbox])]:min-h-11 max-sm:[&_input:not([type=checkbox])]:min-h-11 max-sm:[&_summary]:min-h-11 max-sm:[&_summary]:py-2.5',
   // The close button sits in the corner, above the title row and clear of the notch and the body scrollbar.
-  'max-sm:[&>button:first-of-type]:right-2 max-sm:[&>button:first-of-type]:top-[calc(0.5rem+env(safe-area-inset-top,0px))]',
+  'max-sm:[&>.dialog-close]:right-2 max-sm:[&>.dialog-close]:top-[calc(0.5rem+env(safe-area-inset-top,0px))]',
 )
+
+const dialogCloseClassName =
+  'dialog-close absolute right-4 top-4 z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground'
+
+const dialogEditableFieldSelector = [
+  'input:not([type=hidden]):not([type=button]):not([type=submit]):not([type=reset]):not([type=checkbox]):not([type=radio]):not([disabled]):not([readonly])',
+  'textarea:not([disabled]):not([readonly])',
+  // Radix Select renders an aria-hidden native select for form integration.
+  'select:not([disabled]):not([aria-hidden=true])',
+  '[contenteditable=true]:not([disabled])',
+].join(',')
+
+/**
+ * Radix focuses the first tabbable descendant on open, so a close button rendered first swallows the
+ * first keystrokes. A dialog can opt out of the editable-field search with `data-dialog-autofocus`.
+ */
+function findDialogFocusTarget(content: HTMLElement): HTMLElement | null {
+  return (
+    content.querySelector<HTMLElement>('[data-dialog-autofocus]') ??
+    content.querySelector<HTMLElement>(dialogEditableFieldSelector)
+  )
+}
 
 function callerManagesDialogLayout(className: string) {
   return /\bflex-col\b/.test(className) && /\boverflow-hidden\b/.test(className)
@@ -129,8 +151,18 @@ function callerManagesDialogLayout(className: string) {
 const DialogContent = React.forwardRef<
   React.ElementRef<typeof DialogPrimitive.Content>,
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { fullScreenOnPhone?: boolean }
->(({ className, children, fullScreenOnPhone, ...props }, ref) => {
+>(({ className, children, fullScreenOnPhone, onOpenAutoFocus, ...props }, ref) => {
   const { t } = useTranslation('common')
+  const contentRef = React.useRef<React.ElementRef<typeof DialogPrimitive.Content> | null>(null)
+  const setContentRef = React.useCallback(
+    (node: React.ElementRef<typeof DialogPrimitive.Content> | null) => {
+      contentRef.current = node
+      if (typeof ref === 'function') ref(node)
+      else if (ref) ref.current = node
+    },
+    [ref],
+  )
+
   const contentClassName = cn(
     `fixed left-[50%] top-[50%] z-50 flex w-[calc(100%-1rem)] max-w-lg max-h-[90dvh] translate-x-[-50%] translate-y-[-50%] flex-col gap-4 overflow-hidden border bg-background p-6 shadow-lg ${motionDurationClass.overlay} data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%] sm:w-full sm:rounded-lg motion-reduce:animate-none motion-reduce:duration-0`,
     fullScreenOnPhone && fullScreenOnPhoneClassName,
@@ -139,19 +171,33 @@ const DialogContent = React.forwardRef<
   const managedLayout = callerManagesDialogLayout(className ?? '')
   const layout = managedLayout ? null : resolveDialogLayout(children)
 
+  function handleOpenAutoFocus(event: Event) {
+    onOpenAutoFocus?.(event)
+    if (event.defaultPrevented) return
+    const content = contentRef.current
+    if (!content) return
+    const target = findDialogFocusTarget(content)
+    if (!target) return
+    target.focus()
+    // Only claim the mount focus when it actually landed, so Radix still handles a hidden first field.
+    if (document.activeElement === target) event.preventDefault()
+  }
+
   return (
   <DialogPortal>
     <DialogOverlay />
     <DialogPrimitive.Content
-      ref={ref}
+      ref={setContentRef}
       className={contentClassName}
+      onOpenAutoFocus={handleOpenAutoFocus}
       {...props}
     >
-      <DialogPrimitive.Close className="absolute right-4 top-4 z-10 inline-flex min-h-11 min-w-11 items-center justify-center rounded-sm opacity-70 ring-offset-background transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:pointer-events-none data-[state=open]:bg-accent data-[state=open]:text-muted-foreground">
+      {managedLayout || !layout ? children : renderManagedDialogLayout(layout)}
+      {/* Last in the DOM so the close affordance trails the form fields in the focus order (AUT-1163). */}
+      <DialogPrimitive.Close className={dialogCloseClassName}>
         <X className="h-4 w-4" />
         <span className="sr-only">{t('actions.close')}</span>
       </DialogPrimitive.Close>
-      {managedLayout || !layout ? children : renderManagedDialogLayout(layout)}
     </DialogPrimitive.Content>
   </DialogPortal>
   )

@@ -864,6 +864,46 @@ describe('Tyre storage (e2e)', () => {
     expect(media.body.code).toBe('TYRE_MEASUREMENT_MEDIA_INVALID');
   });
 
+  it.each(['ACCOUNTING', 'TECH'] as const)(
+    'returns 403 when %s exports the due CSV',
+    async (role) => {
+      await tenantPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        data: { role },
+      });
+      try {
+        await request(app.getHttpServer())
+          .get('/api/tyre-sets/due-for-swap/export')
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(403);
+      } finally {
+        await tenantPrisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId, user_id: userId },
+          data: { role: 'ADMIN' },
+        });
+      }
+    },
+  );
+
+  it('lets SALES export the due CSV', async () => {
+    await tenantPrisma.tenantMember.updateMany({
+      where: { tenant_id: tenantId, user_id: userId },
+      data: { role: 'SALES' },
+    });
+    try {
+      const response = await request(app.getHttpServer())
+        .get('/api/tyre-sets/due-for-swap/export')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(response.text).toContain('season');
+    } finally {
+      await tenantPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        data: { role: 'ADMIN' },
+      });
+    }
+  });
+
   it('lets TECH inspect with readings but not check sets in or out', async () => {
     const created = await createMeasuredSet('TECH inspect', vehicleId);
     await tenantPrisma.tenantMember.updateMany({

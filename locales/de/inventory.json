@@ -373,6 +373,17 @@
       "dimension": "Dimension: {{value}}",
       "eventTimeline": "Ereignisverlauf"
     },
+    "printTag": {
+      "rack": "Regal: {{value}}",
+      "dot": "DOT: {{value}}",
+      "tread": "Profil: {{value}} mm",
+      "storedSince": "Eingelagert am: {{value}}",
+      "condition": {
+        "GOOD": "Gut",
+        "RECOMMENDED": "Grenzwertig",
+        "URGENT": "Dringend"
+      }
+    },
     "form": {
       "editTitle": "Reifensatz bearbeiten",
       "createTitle": "+ Reifensatz",

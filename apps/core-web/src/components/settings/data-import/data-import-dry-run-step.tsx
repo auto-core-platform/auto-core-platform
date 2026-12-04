@@ -69,9 +69,9 @@ export function DataImportDryRunStep(props: DataImportDryRunStepProps) {
 
   return (
     <section className="space-y-4" aria-labelledby="import-step-dryrun">
-      <h4 id="import-step-dryrun" className="font-medium">
+      <h2 id="import-step-dryrun" className="font-medium">
         {t('dataImport.dryRun.title')}
-      </h4>
+      </h2>
 
       <ImportBackgroundProgressAlert
         job={job}

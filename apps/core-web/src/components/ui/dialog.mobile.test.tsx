@@ -50,7 +50,7 @@ describe('DialogContent mobile foundations', () => {
     )
 
     expect(screen.getByText('Long title next to the close button').className).toContain('max-sm:px-12')
-    expect(screen.getByRole('dialog').className).toContain('max-sm:[&>button:first-of-type]:right-2')
+    expect(screen.getByRole('dialog').className).toContain('max-sm:[&>.dialog-close]:right-2')
   })
 
   it('keeps DialogHeader outside the scroll region', () => {
