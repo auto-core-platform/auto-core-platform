@@ -50,6 +50,18 @@ import {
   createLoanerBookingPrintAction,
   createLoanerFleetActions,
 } from './loaner-actions'
+import {
+  createHrEmployeeActions,
+  createHrLeaveCancelAction,
+  createHrLeavePageActions,
+} from './hr-actions'
+import {
+  createVehiclePurchaseActions,
+  createVehicleSaleActions,
+  createVehicleStockDeleteDraftAction,
+  createVehicleStockDetailActions,
+  createVehicleStockListActions,
+} from './vehicle-stock-actions'
 
 type RecordItem = { id: string; status: string }
 type Context = { navigate: (path: string) => void }
@@ -145,6 +157,14 @@ describe('entity action registry helpers', () => {
       ...createInventoryLedgerActions(passthroughT as TFunction<'inventory'>),
       ...createSalesOrderRowActions(passthroughT as TFunction<'sales'>),
       ...createBankReconciliationActions(passthroughT as TFunction<'finance'>),
+      ...Object.values(createHrEmployeeActions(passthroughT as TFunction<'hr'>)),
+      ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
+      createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
+      ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
+      createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),
+      ...Object.values(createVehicleStockDetailActions(passthroughT as TFunction<'vehicleStock'>)),
+      ...Object.values(createVehiclePurchaseActions(passthroughT as TFunction<'vehicleStock'>)),
+      ...Object.values(createVehicleSaleActions(passthroughT as TFunction<'vehicleStock'>)),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

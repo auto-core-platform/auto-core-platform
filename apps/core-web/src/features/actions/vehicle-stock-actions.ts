@@ -1,0 +1,264 @@
+import { useCallback } from 'react'
+import type { TFunction } from 'i18next'
+import { useNavigate, type NavigateFunction } from 'react-router-dom'
+import {
+  ArrowLeft,
+  BadgeEuro,
+  BarChart3,
+  CheckCircle2,
+  Download,
+  Megaphone,
+  PackageCheck,
+  Plus,
+  Trash2,
+  Wrench,
+} from 'lucide-react'
+import { toast } from 'sonner'
+
+import type { VehicleStockDetail, VehicleStockRow } from '@/api/vehicle-stock'
+import { useCreateWorkshopOrder } from '@/api/workshop'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { getErrorMessage } from '@/lib/error-utils'
+import { canOpenBackOfficeDetail } from './action-role-predicates'
+import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+
+export type VehicleStockListActionContext = {
+  navigate: NavigateFunction
+}
+
+export type VehicleStockDraftDeleteContext = {
+  onDeleteDraft: (purchaseId: string) => void | Promise<void>
+}
+
+export type VehicleStockDetailRecord = Pick<
+  VehicleStockDetail,
+  'id' | 'stock_status' | 'mileage' | 'year' | 'make' | 'model'
+>
+
+export type VehicleStockDetailActionContext = {
+  navigate: NavigateFunction
+  startPrep: (vehicle: VehicleStockDetailRecord) => void | Promise<void>
+}
+
+export type VehiclePurchaseActionRecord = {
+  id: string
+  isDraft: boolean
+}
+
+export type VehiclePurchaseActionContext = {
+  navigate: NavigateFunction
+  receive: (purchaseId: string) => void | Promise<void>
+}
+
+export type VehicleSaleActionRecord = {
+  id: string
+  vehicleId: string
+  isDraft: boolean
+  isCancelled: boolean
+  isFinalizing: boolean
+  isDownloading: boolean
+  isSaving: boolean
+}
+
+export type VehicleSaleActionContext = {
+  navigate: NavigateFunction
+  onDownload: () => void
+  onFinalize: () => void
+}
+
+export function isVehicleStockSellable(
+  vehicle: Pick<VehicleStockDetailRecord, 'stock_status'>,
+): boolean {
+  return vehicle.stock_status === 'IN_STOCK' || vehicle.stock_status === 'RESERVED'
+}
+
+export function createVehicleStockListActions(t: TFunction<'vehicleStock'>) {
+  const reports: EntityActionDefinition<object, VehicleStockListActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockReports,
+    kind: 'navigate',
+    label: t('stockList.reports'),
+    icon: BarChart3,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_record, { navigate }) => {
+      navigate(APP_ROUTE_PATHS.vehicleStockReports)
+    },
+  }
+
+  const createPurchase: EntityActionDefinition<object, VehicleStockListActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockCreatePurchase,
+    kind: 'navigate',
+    label: t('stockList.addVehicle'),
+    icon: Plus,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_record, { navigate }) => {
+      navigate(APP_ROUTE_PATHS.vehicleStockPurchaseNew)
+    },
+  }
+
+  return { reports, createPurchase }
+}
+
+export function createVehicleStockDeleteDraftAction(
+  t: TFunction<'vehicleStock'>,
+): EntityActionDefinition<Pick<VehicleStockRow, 'draft_purchase_id'>, VehicleStockDraftDeleteContext> {
+  return {
+    id: ENTITY_ACTION_IDS.vehicleStockDeleteDraft,
+    kind: 'run',
+    label: t('shared.delete'),
+    icon: Trash2,
+    destructive: true,
+    confirm: {
+      title: t('stockList.deleteDraftTitle'),
+      description: t('stockList.deleteDraftConfirm'),
+      confirmLabel: t('shared.delete'),
+    },
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: (row) => Boolean(row.draft_purchase_id),
+    run: (row, { onDeleteDraft }) => {
+      if (row.draft_purchase_id) {
+        return onDeleteDraft(row.draft_purchase_id)
+      }
+    },
+  }
+}
+
+export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
+  const back: EntityActionDefinition<VehicleStockDetailRecord, VehicleStockDetailActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockBack,
+    kind: 'navigate',
+    label: t('stockDetail.backAria'),
+    icon: ArrowLeft,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_record, { navigate }) => {
+      navigate(APP_ROUTE_PATHS.vehicleStock)
+    },
+  }
+
+  const listing: EntityActionDefinition<VehicleStockDetailRecord, VehicleStockDetailActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockListing,
+    kind: 'navigate',
+    label: t('listing.title'),
+    icon: Megaphone,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (record, { navigate }) => {
+      navigate(APP_ROUTE_PATHS.vehicleStockListing.replace(':vehicleId', record.id))
+    },
+  }
+
+  const stockPrep: EntityActionDefinition<VehicleStockDetailRecord, VehicleStockDetailActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockPrep,
+    kind: 'run',
+    label: t('stockDetail.stockPrep'),
+    icon: Wrench,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: (record) => isVehicleStockSellable(record),
+    run: (record, { startPrep }) => startPrep(record),
+  }
+
+  const sell: EntityActionDefinition<VehicleStockDetailRecord, VehicleStockDetailActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleStockSell,
+    kind: 'navigate',
+    label: t('stockDetail.sell'),
+    icon: BadgeEuro,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: (record) => isVehicleStockSellable(record),
+    run: (record, { navigate }) => {
+      navigate(`${APP_ROUTE_PATHS.vehicleStockSaleNew}?vehicleId=${record.id}`)
+    },
+  }
+
+  return { back, listing, stockPrep, sell }
+}
+
+export function createVehiclePurchaseActions(t: TFunction<'vehicleStock'>) {
+  const back: EntityActionDefinition<VehiclePurchaseActionRecord, VehiclePurchaseActionContext> = {
+    id: ENTITY_ACTION_IDS.vehiclePurchaseBack,
+    kind: 'navigate',
+    label: t('purchase.backAria'),
+    icon: ArrowLeft,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (_record, { navigate }) => {
+      navigate(APP_ROUTE_PATHS.vehicleStock)
+    },
+  }
+
+  const receive: EntityActionDefinition<VehiclePurchaseActionRecord, VehiclePurchaseActionContext> = {
+    id: ENTITY_ACTION_IDS.vehiclePurchaseReceive,
+    kind: 'run',
+    label: t('purchase.receive'),
+    icon: PackageCheck,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: (record) => Boolean(record.id) && record.isDraft,
+    run: (record, { receive: receiveFn }) => receiveFn(record.id),
+  }
+
+  return { back, receive }
+}
+
+export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
+  const back: EntityActionDefinition<VehicleSaleActionRecord, VehicleSaleActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleSaleBack,
+    kind: 'navigate',
+    label: t('sale.backAria'),
+    icon: ArrowLeft,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: () => true,
+    run: (record, { navigate }) => {
+      navigate(record.vehicleId ? `/vehicle-stock/${record.vehicleId}` : APP_ROUTE_PATHS.vehicleStock)
+    },
+  }
+
+  const downloadKaufvertrag: EntityActionDefinition<VehicleSaleActionRecord, VehicleSaleActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleSaleDownloadKaufvertrag,
+    kind: 'run',
+    label: t('sale.downloadKaufvertrag'),
+    icon: Download,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: (record) =>
+      Boolean(record.id) &&
+      !record.isFinalizing &&
+      !record.isDownloading &&
+      !record.isSaving &&
+      !record.isCancelled,
+    run: (_record, { onDownload }) => onDownload(),
+  }
+
+  const finalize: EntityActionDefinition<VehicleSaleActionRecord, VehicleSaleActionContext> = {
+    id: ENTITY_ACTION_IDS.vehicleSaleFinalize,
+    kind: 'run',
+    label: t('sale.finalizeInvoice'),
+    icon: CheckCircle2,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: (record) =>
+      Boolean(record.id) && record.isDraft && !record.isFinalizing && !record.isSaving,
+    run: (_record, { onFinalize }) => onFinalize(),
+  }
+
+  return { back, downloadKaufvertrag, finalize }
+}
+
+export function useStartVehicleStockPrep(t: TFunction<'vehicleStock'>) {
+  const navigate = useNavigate()
+  const createPrep = useCreateWorkshopOrder()
+  return useCallback(
+    async (record: VehicleStockDetailRecord) => {
+      try {
+        const order = await createPrep.mutateAsync({
+          vehicleId: record.id,
+          purpose: 'STOCK_PREP',
+          odometer: record.mileage ?? 0,
+          fuelLevel: 50,
+        })
+        navigate(`/workshop/orders/${order.id}`)
+      } catch (err) {
+        toast.error(getErrorMessage(err, t('stockDetail.prepFailed')))
+      }
+    },
+    [createPrep, navigate, t],
+  )
+}

@@ -6,13 +6,14 @@ import { useInvoicePdfActionContext } from '@/features/actions/invoice-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { usePdfDownload } from '@/hooks/usePdfDownload'
 import { useWorkOrderActionRunContext } from '@/features/actions/use-work-order-action-run-context'
+import { useStartVehicleStockPrep } from '@/features/actions/vehicle-stock-actions'
 import { useCustomerDeleteHandler } from '@/pages/customers/use-customer-delete-handler'
 import { useSalesOrderDeleteHandler } from '@/pages/sales-orders/use-sales-order-delete-handler'
 
 import type { PaletteContextTranslations } from './use-palette-context-translations'
 
 export function usePaletteContextRunContexts(
-  { customers: tCustomers, vehicles: tVehicles, finance: tFinance, sales: tSales }: PaletteContextTranslations,
+  { customers: tCustomers, vehicles: tVehicles, finance: tFinance, sales: tSales, vehicleStock: tVehicleStock }: PaletteContextTranslations,
   vehicleId: string,
   customerId: string,
 ) {
@@ -27,6 +28,7 @@ export function usePaletteContextRunContexts(
   const workshop = useWorkOrderActionRunContext()
   const creditNotePdf = usePdfDownload()
   const { runContext: invoice, isLoading: isDownloadingInvoice } = useInvoicePdfActionContext()
+  const startPrep = useStartVehicleStockPrep(tVehicleStock)
 
   return {
     customer: { navigate, location, onDelete: handleCustomerDelete, t: tCustomers, notes },
@@ -37,5 +39,6 @@ export function usePaletteContextRunContexts(
     creditNote: { t: tFinance, generateAndDownload: creditNotePdf.download },
     salesOrder: { navigate, onDelete: handleSalesOrderDelete, t: tSales },
     invoice: isDownloadingInvoice ? undefined : invoice,
+    vehicleStock: { navigate, startPrep },
   }
 }

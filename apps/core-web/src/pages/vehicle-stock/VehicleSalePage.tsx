@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import {
@@ -10,7 +10,11 @@ import {
 } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import { useVehicleSale, useVehicleStockDetail } from '@/api/vehicle-stock'
 import { CapabilityGate } from '@/components/CapabilityGate'
+import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { Customer } from '@/api/types'
+import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { createVehicleSaleActions } from '@/features/actions/vehicle-stock-actions'
 import { useVehicleSaleForm } from './useVehicleSaleForm'
 import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
@@ -38,6 +42,9 @@ export default function VehicleSalePage() {
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
+  const navigate = useNavigate()
+  const role = useActiveSessionRole()
+  const canDownloadKaufvertrag = selectEffectiveCapabilities(useAuthSession()?.data)?.kaufvertragAt === true
   const { id, existing, vehicleId, vehicle } = useVehicleSaleRecord()
   const form = useVehicleSaleForm(existing, vehicleId)
   const invoicing = useVehicleSaleInvoicing()
@@ -52,6 +59,45 @@ export default function VehicleSalePage() {
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
+  const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
+  const onDownload = useCallback(() => void kaufvertrag.downloadKaufvertragPdf(), [kaufvertrag])
+  const onFinalize = useCallback(() => void invoicing.finalize(draft, tradeInRef), [draft, invoicing])
+  const saleRecord = useMemo(
+    () => ({
+      id: draft.saleId,
+      vehicleId,
+      isDraft,
+      isCancelled: existing?.status === 'CANCELLED',
+      isFinalizing: invoicing.isFinalizing,
+      isDownloading: kaufvertrag.isDownloadingKaufvertrag,
+      isSaving: draft.saveStatus === 'saving',
+    }),
+    [
+      draft.saleId,
+      draft.saveStatus,
+      existing?.status,
+      invoicing.isFinalizing,
+      isDraft,
+      kaufvertrag.isDownloadingKaufvertrag,
+      vehicleId,
+    ],
+  )
+  const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
+  const publishedActions = useMemo(() => {
+    if (!draft.saleId) return []
+    return [
+      ...(canDownloadKaufvertrag ? [saleActions.downloadKaufvertrag] : []),
+      saleActions.finalize,
+    ]
+  }, [canDownloadKaufvertrag, draft.saleId, saleActions.downloadKaufvertrag, saleActions.finalize])
+  usePublishCurrentRecordActions(
+    'vehicle_sale',
+    saleRecord,
+    publishedActions,
+    saleRunContext,
+    role,
+    t('sale.title'),
+  )
 
   const handleCustomerChange = (nextCustomer: Customer | null) => {
     if (invoicing.finalizingRef.current) return

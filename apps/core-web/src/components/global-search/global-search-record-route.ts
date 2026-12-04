@@ -15,6 +15,9 @@ export type GlobalSearchRecordRef =
   /** The loaner fleet page: the focused fleet row, or an empty id for the page-level actions. */
   | { entity: 'loaner_vehicle'; id: string }
   | { entity: 'loaner_booking'; id: string }
+  | { entity: 'vehicle_stock'; id: string }
+  | { entity: 'vehicle_purchase'; id: string }
+  | { entity: 'vehicle_sale'; id: string }
 
 const RESERVED_VEHICLE_DETAIL_SEGMENTS = new Set([
   APP_ROUTE_PATHS.vehiclePickerlDue.replace('/vehicles/', ''),
@@ -25,6 +28,13 @@ const RESERVED_VEHICLE_DETAIL_SEGMENTS = new Set([
 const RESERVED_SALES_ORDER_DETAIL_SEGMENTS = new Set([
   APP_ROUTE_PATHS.salesOrderNew.replace(`${APP_ROUTE_PATHS.salesOrders}/`, ''),
 ])
+
+const RESERVED_VEHICLE_STOCK_DETAIL_SEGMENTS = new Set([
+  APP_ROUTE_PATHS.vehicleStockReports.replace(`${APP_ROUTE_PATHS.vehicleStock}/`, ''),
+])
+
+const RESERVED_VEHICLE_PURCHASE_SEGMENTS = new Set(['new'])
+const RESERVED_VEHICLE_SALE_SEGMENTS = new Set(['new'])
 
 const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
   path: string
@@ -39,6 +49,8 @@ const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
   { path: APP_ROUTE_PATHS.vehicleDetail, entity: 'vehicle', reservedSegments: RESERVED_VEHICLE_DETAIL_SEGMENTS },
   { path: APP_ROUTE_PATHS.creditNoteDetail, entity: 'credit_note' },
   { path: APP_ROUTE_PATHS.salesOrderDetail, entity: 'sales_order', reservedSegments: RESERVED_SALES_ORDER_DETAIL_SEGMENTS },
+  { path: APP_ROUTE_PATHS.vehicleStockPurchaseDetail, entity: 'vehicle_purchase', reservedSegments: RESERVED_VEHICLE_PURCHASE_SEGMENTS },
+  { path: APP_ROUTE_PATHS.vehicleStockSaleDetail, entity: 'vehicle_sale', reservedSegments: RESERVED_VEHICLE_SALE_SEGMENTS },
 ]
 
 const FOCUSED_LIST_ROUTES = [
@@ -77,6 +89,14 @@ export function parseGlobalSearchRecordRef(
     if (id && !route.reservedSegments?.has(id)) {
       return { entity: route.entity, id }
     }
+  }
+
+  const vehicleStockId = matchPath(
+    { path: APP_ROUTE_PATHS.vehicleStockDetail, end: true },
+    pathname,
+  )?.params.vehicleId
+  if (vehicleStockId && !RESERVED_VEHICLE_STOCK_DETAIL_SEGMENTS.has(vehicleStockId)) {
+    return { entity: 'vehicle_stock', id: vehicleStockId }
   }
 
   return parseInvoiceRecordRef(pathname)

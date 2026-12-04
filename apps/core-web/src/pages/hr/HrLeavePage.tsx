@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
@@ -23,7 +23,8 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { useHrLeaveRegistryActions } from '@/features/actions/hr-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage, getErrorStatus } from '@/lib/error-utils'
 import { formatIsoDateOnly } from '@/lib/format'
@@ -218,7 +219,7 @@ export default function HrLeavePage() {
     leaveEmployees.find((employee) => employee.id === selectedEmployeeId) ??
     hrMeQuery.data?.employee ??
     leaveEmployees[0]
-  const openCreateSheet = (employeeId?: string, startOn?: string, endOn?: string) => {
+  const openCreateSheet = useCallback((employeeId?: string, startOn?: string, endOn?: string) => {
     setSelectedBooking(null)
     setSelectedEmployeeId(
       employeeId ?? hrMeQuery.data?.employee.id ?? leaveEmployees[0]?.id,
@@ -226,7 +227,17 @@ export default function HrLeavePage() {
     setSelectedStartOn(startOn)
     setSelectedEndOn(endOn)
     setSheetOpen(true)
-  }
+  }, [hrMeQuery.data?.employee.id, leaveEmployees])
+  const role = activeRole ?? undefined
+  const handleBookLeave = useCallback(() => openCreateSheet(), [openCreateSheet])
+  const shiftMonthBy = useCallback((offset: number) => setMonth((current) => shiftMonth(current, offset)), [])
+  const { leaveActions, leaveRunContext } = useHrLeaveRegistryActions({
+    t,
+    isMissingEmployee,
+    showsTeamLeave,
+    openCreateSheet: handleBookLeave,
+    shiftMonthBy,
+  })
 
   const canCancelBooking = (booking: LeaveRequest): boolean => {
     if (booking.status !== 'BOOKED') return false
@@ -255,9 +266,14 @@ export default function HrLeavePage() {
         </div>
         <div className='flex items-center gap-3 max-sm:flex-wrap max-sm:[&_button]:min-h-11'>
           <RemainingLeaveBadge hrMe={hrMeQuery} myLeave={myLeaveQuery} schedule={meScheduleQuery} />
-          <Button type='button' onClick={() => openCreateSheet()}>
-            {t('leave.bookLeave')}
-          </Button>
+          <RegistryActionButton
+            action={leaveActions.book}
+            record={{}}
+            runContext={leaveRunContext}
+            role={role}
+            variant='default'
+            showIcon={false}
+          />
         </div>
       </div>
 
@@ -311,13 +327,25 @@ export default function HrLeavePage() {
               <p className='text-sm text-muted-foreground'>{t('leave.teamLeaveHint')}</p>
             </div>
             <div className='flex items-center gap-2 max-sm:[&_button]:min-h-11'>
-              <Button type='button' variant='outline' size='sm' onClick={() => setMonth((current) => shiftMonth(current, -1))}>
-                {t('leave.previous')}
-              </Button>
+              <RegistryActionButton
+                action={leaveActions.previousMonth}
+                record={{}}
+                runContext={leaveRunContext}
+                role={role}
+                variant='outline'
+                size='sm'
+                showIcon={false}
+              />
               <span className='min-w-36 text-center text-sm font-medium'>{formatMonthLabel(month)}</span>
-              <Button type='button' variant='outline' size='sm' onClick={() => setMonth((current) => shiftMonth(current, 1))}>
-                {t('leave.next')}
-              </Button>
+              <RegistryActionButton
+                action={leaveActions.nextMonth}
+                record={{}}
+                runContext={leaveRunContext}
+                role={role}
+                variant='outline'
+                size='sm'
+                showIcon={false}
+              />
             </div>
           </div>
           <TeamLeaveMonthGrid

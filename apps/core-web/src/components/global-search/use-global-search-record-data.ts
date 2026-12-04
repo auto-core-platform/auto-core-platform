@@ -5,6 +5,7 @@ import { useSalesOrder } from '@/api/sales-orders'
 import { useTyreSet } from '@/api/tyre-storage'
 import { useCreditNote } from '@/api/useCreditNotes'
 import { useOpenPickerlWorkshopOrder, useVehicle, useVehicleParties } from '@/api/vehicles'
+import { useVehicleStockDetail } from '@/api/vehicle-stock'
 import { useInspectionSourceConnections } from '@/api/vehicle-inspection-imports'
 import { canManageCustomerNotes, canManageVehicleParties } from '@/features/actions/action-role-predicates'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
@@ -85,6 +86,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
   const creditNoteQuery = useCreditNote(idOfEntity(recordRef, 'credit_note', enabled))
   const invoiceQuery = useInvoice(listInvoiceId(recordRef, enabled))
   const salesOrderQuery = useSalesOrder(idOfEntity(recordRef, 'sales_order', enabled))
+  const vehicleStockQuery = useVehicleStockDetail(idOfEntity(recordRef, 'vehicle_stock', enabled))
 
   const loadingByEntity: Record<GlobalSearchRecordRef['entity'], boolean> = {
     workshop_order: orderData.isLoading,
@@ -97,6 +99,9 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     credit_note: creditNoteQuery.isLoading,
     sales_order: salesOrderQuery.isLoading,
     invoice: invoiceQuery.isLoading,
+    vehicle_stock: vehicleStockQuery.isLoading,
+    vehicle_purchase: false,
+    vehicle_sale: false,
   }
 
   return {
@@ -114,6 +119,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     creditNote: creditNoteQuery.data,
     salesOrder: salesOrderQuery.data,
     invoice: invoiceQuery.data,
+    vehicleStock: vehicleStockQuery.data,
     isLoadingContext: Boolean(enabled && recordRef && loadingByEntity[recordRef.entity]),
   }
 }

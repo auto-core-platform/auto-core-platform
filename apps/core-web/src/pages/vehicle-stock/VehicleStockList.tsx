@@ -3,14 +3,13 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { Car, Plus } from 'lucide-react'
+import { Car } from 'lucide-react'
 import { toast } from 'sonner'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge, formatStatusLabel } from '@/components/status/StatusBadge'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useVehicleStockListState } from '@/api/vehicle-stock-list'
-import { Button } from '@/components/ui/button'
 import {
   VEHICLE_STOCK_STATUS_OPTIONS,
   useDeleteVehiclePurchase,
@@ -19,7 +18,9 @@ import {
   type VehicleStockRow,
 } from '@/api/vehicle-stock'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useAuthRole } from '@/features/actions/use-auth-role'
+import { createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -138,6 +139,9 @@ export default function VehicleStockList() {
     [emDash, na, t],
   )
 
+  const listActions = useMemo(() => createVehicleStockListActions(t), [t])
+  const listRunContext = useMemo(() => ({ navigate }), [navigate])
+
   return (
     <>
       <div className={PAGE_HEADER_ROW}>
@@ -145,12 +149,21 @@ export default function VehicleStockList() {
           <h1 className="text-2xl font-semibold tracking-tight">{t('stockList.title')}</h1>
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
-          <Button variant="outline" onClick={() => navigate('/vehicle-stock/reports')}>
-            {t('stockList.reports')}
-          </Button>
-          <Button onClick={() => navigate('/vehicle-stock/purchases/new')}>
-            <Plus className="mr-2 h-4 w-4" /> {t('stockList.addVehicle')}
-          </Button>
+          <RegistryActionButton
+            action={listActions.reports}
+            record={{}}
+            runContext={listRunContext}
+            role={role}
+            variant="outline"
+            showIcon={false}
+          />
+          <RegistryActionButton
+            action={listActions.createPurchase}
+            record={{}}
+            runContext={listRunContext}
+            role={role}
+            variant="default"
+          />
         </div>
       </div>
 

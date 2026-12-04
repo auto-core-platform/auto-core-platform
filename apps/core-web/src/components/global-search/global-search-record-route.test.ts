@@ -79,6 +79,26 @@ describe('parseGlobalSearchRecordRef', () => {
     expect(parseGlobalSearchRecordRef('/sales-orders')).toBeNull()
   })
 
+  it('recognises vehicle stock detail, purchase detail, and sale detail routes', () => {
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/veh-1')).toEqual({
+      entity: 'vehicle_stock',
+      id: 'veh-1',
+    })
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/purchases/pur-1')).toEqual({
+      entity: 'vehicle_purchase',
+      id: 'pur-1',
+    })
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/sales/sale-1')).toEqual({
+      entity: 'vehicle_sale',
+      id: 'sale-1',
+    })
+    expect(parseGlobalSearchRecordRef('/vehicle-stock')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/reports')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/purchases/new')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/sales/new')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/veh-1/listing')).toBeNull()
+  })
+
   it('ignores list routes and nested workshop paths', () => {
     expect(parseGlobalSearchRecordRef('/workshop/orders')).toBeNull()
     expect(parseGlobalSearchRecordRef('/workshop/orders/order-1/check-in')).toBeNull()

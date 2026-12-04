@@ -122,6 +122,23 @@ export const ENTITY_ACTION_IDS = {
   bankTransactionConfirm: 'bankTransaction.confirm',
   bankTransactionIgnore: 'bankTransaction.ignore',
   bankTransactionUndo: 'bankTransaction.undo',
+  hrEmployeeCreate: 'hrEmployee.create',
+  hrLeaveBook: 'hrLeave.book',
+  hrLeavePreviousMonth: 'hrLeave.previousMonth',
+  hrLeaveNextMonth: 'hrLeave.nextMonth',
+  hrLeaveCancel: 'hrLeave.cancel',
+  vehicleStockReports: 'vehicleStock.reports',
+  vehicleStockCreatePurchase: 'vehicleStock.createPurchase',
+  vehicleStockDeleteDraft: 'vehicleStock.deleteDraft',
+  vehicleStockBack: 'vehicleStock.back',
+  vehicleStockListing: 'vehicleStock.listing',
+  vehicleStockPrep: 'vehicleStock.stockPrep',
+  vehicleStockSell: 'vehicleStock.sell',
+  vehiclePurchaseBack: 'vehiclePurchase.back',
+  vehiclePurchaseReceive: 'vehiclePurchase.receive',
+  vehicleSaleBack: 'vehicleSale.back',
+  vehicleSaleDownloadKaufvertrag: 'vehicleSale.downloadKaufvertrag',
+  vehicleSaleFinalize: 'vehicleSale.finalize',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)

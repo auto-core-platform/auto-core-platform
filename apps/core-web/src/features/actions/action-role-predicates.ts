@@ -146,3 +146,18 @@ export function canManageVehicleParties(role: string | null | undefined): boolea
 export function canManageCustomerConsent(role: string | null | undefined): boolean {
   return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
 }
+
+/** HR management actions (employees, leave approvals/adjustments) are restricted to OWNER/ADMIN. */
+export function canManageHr(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN'
+}
+
+/** Team leave calendar and month navigation are visible to OWNER, ADMIN, and SALES. */
+export function canViewTeamLeave(role: string | null | undefined): boolean {
+  return canManageHr(role) || role === 'SALES'
+}
+
+/** Any signed-in member with an employee record can book leave. */
+export function canBookLeave(role: string | null | undefined): boolean {
+  return typeof role === 'string' && role !== ''
+}

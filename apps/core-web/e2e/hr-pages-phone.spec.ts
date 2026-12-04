@@ -139,4 +139,30 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     expect(select.x, 'select right of the title').toBeGreaterThan(title.x + title.width)
     expect(select.y, 'select in the title row').toBeLessThan(title.y + 80)
   })
+
+  test('AUT-708: WHEN Cmd+K runs book leave on /hr/leave THEN the booking sheet opens at 1280px and 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockHr(page)
+    await new AutoCorePage(page, '').navigate('/hr/leave')
+
+    await expect(page.getByRole('button', { name: '+ Urlaub' })).toBeVisible()
+    await page.keyboard.press('Control+k')
+    const palette = page.getByRole('dialog')
+    await expect(palette).toBeVisible()
+    await palette.getByText('+ Urlaub').click()
+
+    const sheetHeading = page.getByRole('heading', { name: 'Urlaub buchen' })
+    await expect(sheetHeading).toBeVisible()
+    await testInfo.attach('hr-leave-palette-sheet-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(sheetHeading).toBeVisible()
+    await testInfo.attach('hr-leave-palette-sheet-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })

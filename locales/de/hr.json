@@ -153,6 +153,8 @@
     "next": "Weiter",
     "searchPlaceholder": "Urlaub suchen…",
     "cancel": "Stornieren",
+    "cancelConfirmTitle": "Urlaub stornieren",
+    "cancelConfirmDescription": "Diese Urlaubsbuchung wirklich stornieren?",
     "columns": {
       "employee": "Mitarbeiter",
       "dateRange": "Zeitraum",

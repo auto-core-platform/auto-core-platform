@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockListResponse, createMockVehicleStockRow } from './utils/mock-factories';
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock';
 import { DE_COMMON } from './helpers/de-common';
+import { deVehicleStock } from '../src/test/de-vehicleStock';
 import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { pageOverflow } from './utils/phone-layout';
 
@@ -262,5 +263,52 @@ test.describe('Vehicle stock — infinite list (AUT-890)', () => {
     await expect(page.getByRole('button', { name: dataTable.loading.retry })).toHaveCount(0);
     expect(listCalls).toBe(1);
     await testInfo.attach('aut-1066-vehicle-stock-403-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-708: WHEN Cmd+K is opened on vehicle stock detail THEN registry actions appear at 1280px and 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/veh-1'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'veh-1',
+          make: 'Audi',
+          model: 'A4',
+          year: 2021,
+          vin: 'WAUZZZ8K9BA000001',
+          stock_status: 'IN_STOCK',
+          cost_basis: '15000.00',
+          mileage: 42000,
+          color: 'Schwarz',
+          key_number: null,
+          registration_certificate_no: null,
+          reserved_for_customer: null,
+          ledger_entries: [],
+        }),
+      });
+    });
+
+    await new AutoCorePage(page, deVehicleStock.stockDetail.sell).navigate('/vehicle-stock/veh-1');
+    await expect(page.getByRole('button', { name: deVehicleStock.stockDetail.sell })).toBeEnabled();
+
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(deVehicleStock.stockDetail.sell)).toBeVisible();
+    await expect(dialog.getByText(deVehicleStock.stockDetail.stockPrep)).toBeVisible();
+    await testInfo.attach('vehicle-stock-detail-palette-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(dialog.getByText(deVehicleStock.stockDetail.sell)).toBeVisible();
+    await testInfo.attach('vehicle-stock-detail-palette-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 });

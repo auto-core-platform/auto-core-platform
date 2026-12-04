@@ -156,7 +156,10 @@
       "workOrder": "Aktionen für {{orderNo}}",
       "estimate": "Aktionen für Kostenvoranschlag {{number}} v{{version}}",
       "creditNote": "Aktionen für Gutschrift {{number}}",
-      "salesOrder": "Aktionen für {{orderNo}}"
+      "salesOrder": "Aktionen für {{orderNo}}",
+      "vehicleStock": "Aktionen für {{vehicle}}",
+      "vehiclePurchase": "Aktionen für Fahrzeugeinkauf",
+      "vehicleSale": "Aktionen für Fahrzeugverkauf"
     },
     "savedViews": {
       "heading": "Gespeicherte Ansichten",

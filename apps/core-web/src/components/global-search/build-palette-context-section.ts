@@ -40,6 +40,11 @@ import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-ac
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
 import { createCreditNotePrintAction, type CreditNoteRowActionContext } from '@/features/actions/credit-note-row-actions'
+import type { VehicleStockDetail } from '@/api/vehicle-stock'
+import {
+  createVehicleStockDetailActions,
+  type VehicleStockDetailActionContext,
+} from '@/features/actions/vehicle-stock-actions'
 import {
   buildCreditNotePaletteContextActions,
   buildCustomerPaletteContextActions,
@@ -64,6 +69,7 @@ type PaletteContextRunContexts = {
   creditNote: CreditNoteRowActionContext
   salesOrder: SalesOrderRowActionContext
   invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown> }
+  vehicleStock?: VehicleStockDetailActionContext
 }
 
 type PaletteRecords = {
@@ -83,6 +89,7 @@ type PaletteRecords = {
   creditNote?: CreditNoteResponseDto
   salesOrder?: SalesOrder
   invoice?: Invoice
+  vehicleStock?: VehicleStockDetail
 }
 
 type PaletteSectionInput = {
@@ -389,6 +396,21 @@ function salesOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
   )
 }
 
+function vehicleStockItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const vehicleStock = input.records.vehicleStock
+  const runContext = input.runContexts.vehicleStock
+  if (!vehicleStock || !runContext) return []
+  const { listing, stockPrep, sell } = createVehicleStockDetailActions(input.translations.vehicleStock)
+  const label = `${vehicleStock.year} ${vehicleStock.make} ${vehicleStock.model}`
+  return mapRegistryActionsToPalette(
+    [listing, stockPrep, sell],
+    input.role,
+    vehicleStock,
+    runContext,
+    () => input.translations.nav('globalSearch.contextActions.vehicleStock', { vehicle: label }),
+  )
+}
+
 const PALETTE_ITEMS: Record<
   GlobalSearchRecordRef['entity'],
   (input: PaletteSectionInput) => PaletteContextAction[]
@@ -412,6 +434,9 @@ const PALETTE_ITEMS: Record<
       ({ label }) => records.invoice?.invoice_number ?? label,
     )
   },
+  vehicle_stock: vehicleStockItems,
+  vehicle_purchase: () => [],
+  vehicle_sale: () => [],
 }
 
 function paletteItems(input: PaletteSectionInput): PaletteContextAction[] {
