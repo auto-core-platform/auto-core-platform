@@ -187,6 +187,7 @@ const customerFields = {
   address_country: nullableString,
   block_level: z.enum(['NONE', 'INVOICING', 'ALL']).optional(),
   block_reason: nullableString.optional(),
+  default_bill_to_customer_id: nullableIdString.optional(),
   createdAt: isoDateTime,
   updatedAt: isoDateTime,
 };
@@ -319,6 +320,7 @@ const workshopOrderShape = {
   status: z.enum(WorkshopOrderStatus),
   purpose: z.enum(WorkshopOrderPurpose),
   customer_id: nullableIdString,
+  bill_to_customer_id: nullableIdString.optional(),
   vehicle_id: idString,
   staging_location_id: nullableIdString,
   mechanic_id: nullableIdString,

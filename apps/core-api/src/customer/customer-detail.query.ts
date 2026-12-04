@@ -8,8 +8,19 @@ import type { HistoryPagination } from '../common/utils/history-pagination.util.
 
 export const CUSTOMER_VEHICLE_PARTY_LIMIT = 100;
 
+const DEFAULT_BILL_TO_SUMMARY_SELECT = {
+  id: true,
+  type: true,
+  company_name: true,
+  first_name: true,
+  last_name: true,
+} as const;
+
 export type CustomerDetailRecord = Prisma.CustomerGetPayload<{
   include: {
+    default_bill_to_customer: {
+      select: typeof DEFAULT_BILL_TO_SUMMARY_SELECT;
+    };
     vehicles: true;
     sales_orders: true;
     workshop_orders: {
@@ -49,6 +60,7 @@ export function buildCustomerDetailInclude(
   const slice = { skip: pagination.skip, take: pagination.limit };
 
   return {
+    default_bill_to_customer: { select: DEFAULT_BILL_TO_SUMMARY_SELECT },
     vehicles: {
       include: {
         location: true,

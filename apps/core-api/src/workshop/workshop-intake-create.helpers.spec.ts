@@ -6,6 +6,7 @@ import {
 import {
   executeCreateWorkshopOrder,
   findPickerlDuplicate,
+  resolveCreateBillToCustomerId,
   resolveCreateSiteId,
 } from './workshop-intake-create.helpers.js';
 import {
@@ -365,5 +366,82 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
       }),
       undefined,
     );
+  });
+});
+
+describe('resolveCreateBillToCustomerId (AUT-638)', () => {
+  const BILL_TO_ID = '11111111-1111-4111-8111-111111111111';
+  const prismaWith = (found: unknown) =>
+    ({
+      customer: { findFirst: jest.fn().mockResolvedValue(found) },
+    }) as any;
+
+  it('prefills the default bill-to of the customer when the request omits it', async () => {
+    const prisma = prismaWith(null);
+
+    await expect(
+      resolveCreateBillToCustomerId(
+        prisma,
+        'tenant-1',
+        {},
+        { default_bill_to_customer_id: BILL_TO_ID },
+      ),
+    ).resolves.toBe(BILL_TO_ID);
+    expect(prisma.customer.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('keeps no bill-to when the customer has none (unchanged behaviour)', async () => {
+    await expect(
+      resolveCreateBillToCustomerId(prismaWith(null), 'tenant-1', {}, {
+        default_bill_to_customer_id: null,
+      }),
+    ).resolves.toBeNull();
+  });
+
+  it('lets an explicit null suppress the prefill', async () => {
+    await expect(
+      resolveCreateBillToCustomerId(
+        prismaWith(null),
+        'tenant-1',
+        { billToCustomerId: null },
+        { default_bill_to_customer_id: BILL_TO_ID },
+      ),
+    ).resolves.toBeNull();
+  });
+
+  it('accepts an explicit bill-to of the tenant', async () => {
+    const prisma = prismaWith({ id: BILL_TO_ID });
+
+    await expect(
+      resolveCreateBillToCustomerId(
+        prisma,
+        'tenant-1',
+        { billToCustomerId: BILL_TO_ID },
+        { default_bill_to_customer_id: null },
+      ),
+    ).resolves.toBe(BILL_TO_ID);
+    expect(prisma.customer.findFirst).toHaveBeenCalledWith({
+      where: { id: BILL_TO_ID, tenant_id: 'tenant-1' },
+      select: { id: true, default_bill_to_customer_id: true },
+    });
+  });
+
+  it('rejects an explicit bill-to of another tenant', async () => {
+    await expect(
+      resolveCreateBillToCustomerId(
+        prismaWith(null),
+        'tenant-1',
+        { billToCustomerId: BILL_TO_ID },
+        { default_bill_to_customer_id: null },
+      ),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_BILL_TO_NOT_FOUND' },
+    });
+  });
+
+  it('has no bill-to for an order without a customer (stock prep)', async () => {
+    await expect(
+      resolveCreateBillToCustomerId(prismaWith(null), 'tenant-1', {}, null),
+    ).resolves.toBeNull();
   });
 });

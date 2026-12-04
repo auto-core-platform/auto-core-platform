@@ -27,6 +27,23 @@ export class CustomerHistoryMetaDto {
   hasMore!: boolean;
 }
 
+export class CustomerBillToSummaryDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: CustomerType })
+  type!: CustomerType;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  company_name?: string | null;
+
+  @ApiProperty()
+  first_name!: string;
+
+  @ApiProperty()
+  last_name!: string;
+}
+
 export class CustomerDetailResponseDto {
   @ApiProperty({ type: () => [LegacyIdDto], readOnly: true })
   legacy_ids!: LegacyIdDto[];
@@ -150,6 +167,13 @@ export class CustomerDetailResponseDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   default_bill_to_customer_id?: string | null;
+
+  @ApiProperty({
+    type: () => CustomerBillToSummaryDto,
+    required: false,
+    nullable: true,
+  })
+  default_bill_to_customer?: CustomerBillToSummaryDto | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
   labor_price_group_id?: string | null;

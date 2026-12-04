@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import * as creditNotesApi from '@/api/useCreditNotes'
+import * as creditNoteListApi from '@/api/credit-note-list'
 import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import CreditNotesPage from './CreditNotesPage'
@@ -11,6 +11,7 @@ import CreditNotesPage from './CreditNotesPage'
 registerGermanUiForTests()
 
 vi.mock('@/api/useCreditNotes')
+vi.mock('@/api/credit-note-list')
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
   fn as unknown as ReturnType<typeof vi.fn>
@@ -34,9 +35,9 @@ function renderPage() {
 
 describe('CreditNotesPage', () => {
   beforeEach(() => {
-    asMock(creditNotesApi.useCreditNotes).mockReturnValue({
-      data: { data: [], meta: { pageCount: 1 } },
-      isLoading: false,
+    asMock(creditNoteListApi.useCreditNoteListState).mockReturnValue({
+      notes: [],
+      tableProps: { pageCount: 1, isLoading: false },
     })
   })
 

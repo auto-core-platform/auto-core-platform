@@ -554,7 +554,9 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_TECH,
     'site',
   ),
-  'TyreStorageController.create': op('tyre.set.create', BACK_OFFICE, 'site'),
+  'TyreStorageController.create': op('tyre.set.create', BACK_OFFICE, 'site', [
+    'business_state',
+  ]),
   'TyreStorageController.update': op('tyre.set.update', BACK_OFFICE, 'site'),
   'TyreStorageController.remove': op('tyre.set.delete', BACK_OFFICE, 'site', [
     'business_state',

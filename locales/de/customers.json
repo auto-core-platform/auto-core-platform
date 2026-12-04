@@ -345,5 +345,16 @@
       "titleSuffix": "Titel nachgestellt",
       "letterSalutation": "Briefanrede"
     }
+  },
+  "billTo": {
+    "label": "Rechnungsempfänger (abweichend)",
+    "none": "Kein abweichender Empfänger",
+    "search": "Kunden suchen…",
+    "loading": "Lädt…",
+    "empty": "Kein Kunde gefunden.",
+    "clear": "Empfänger entfernen",
+    "saved": "Rechnungsempfänger gespeichert",
+    "saveFailed": "Rechnungsempfänger nicht gespeichert",
+    "change": "Ändern"
   }
 }

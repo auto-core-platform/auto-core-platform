@@ -3703,6 +3703,7 @@ model CreditNote {
   @@unique([tenant_id, idempotency_key])
   @@index([tenant_id])
   @@index([tenant_id, site_id, date])
+  @@index([tenant_id, site_id, createdAt, id])
   @@index([tenant_id, legal_entity_id, date])
   @@index([credit_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "credit_notes_credit_number_trgm_idx")
   @@map("credit_notes")
@@ -3765,6 +3766,7 @@ model PurchaseInvoice {
 
   @@unique([tenant_id, invoice_number]) // tenant-scoped
   @@index([tenant_id])
+  @@index([tenant_id, due_date, id])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
   @@map("purchase_invoices")
@@ -4808,6 +4810,8 @@ model TyreSet {
   planned_swap_on     DateTime?         @db.Date
   bin_label           String?
   created_by_user_id  String?
+  idempotency_key     String?           @db.VarChar(128)
+  request_hash        String?           @db.Char(64)
   events              TyreSetEvent[]
   tyre_measurements   TyreMeasurement[]
   createdAt           DateTime          @default(now())
@@ -4815,6 +4819,7 @@ model TyreSet {
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id])
+  @@unique([tenant_id, created_by_user_id, idempotency_key], map: "tyre_sets_tenant_user_idempotency_key")
   @@index([tenant_id, status])
   @@index([tenant_id, customer_id])
   @@index([tenant_id, site_id, status])

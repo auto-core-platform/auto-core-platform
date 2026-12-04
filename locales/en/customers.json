@@ -345,5 +345,16 @@
       "titleSuffix": "Title suffix",
       "letterSalutation": "Letter greeting"
     }
+  },
+  "billTo": {
+    "label": "Bill-to customer (different)",
+    "none": "No different payer",
+    "search": "Search customers…",
+    "loading": "Loading…",
+    "empty": "No customer found.",
+    "clear": "Remove payer",
+    "saved": "Bill-to customer saved",
+    "saveFailed": "Bill-to customer not saved",
+    "change": "Change"
   }
 }

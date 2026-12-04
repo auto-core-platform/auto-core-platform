@@ -333,6 +333,9 @@ async function recordPurgeAuditLog(
   }
 }
 
+// Purge writes deliberately omit `updatedAt`: the column is `@updatedAt`, so
+// Prisma stamps it at write time (monotonic for Apply's optimistic lock)
+// instead of the run-start `now` captured by the cron.
 async function expireStaleDryRunJob(
   prisma: PrismaLike,
   tenantId: string,
@@ -350,7 +353,6 @@ async function expireStaleDryRunJob(
     data: {
       status: ImportJobStatus.CANCELLED,
       cancelled_at: now,
-      updatedAt: now,
       options_json: {
         ...jobOptions,
         cancel_reason: 'expired',
@@ -392,7 +394,6 @@ async function markJobPurged(
       status: job.status,
     },
     data: {
-      updatedAt: now,
       options_json: {
         ...jobOptions,
         rows_purged: true,
@@ -436,7 +437,6 @@ export async function markPurgeCompleted(
       status: currentStatus,
     },
     data: {
-      updatedAt: new Date(),
       options_json: {
         ...currentOptions,
         rows_purged: true,
@@ -670,12 +670,32 @@ async function purgeRowsForStaleJob(
   );
 }
 
+function warnWhenScanCapReached(
+  logger: ImportJobRowPurgeLogger | undefined,
+  tenantId: string,
+  cap: number,
+  candidates: number,
+): void {
+  if (candidates < cap) {
+    return;
+  }
+  logger?.warn(
+    JSON.stringify({
+      event: 'import_job_row_purge.scan_cap_reached',
+      tenantId,
+      cap,
+      candidates,
+    }),
+  );
+}
+
 export async function fetchEligiblePurgeJobs(
   prisma: PrismaLike,
   tenantId: string,
   cutoffs: ImportJobRowPurgeCutoffs,
   targetCount: number,
   maxCandidatesScanned = readImportJobRowPurgeMaxCandidatesScanned(),
+  logger?: ImportJobRowPurgeLogger,
 ): Promise<StalePurgeJob[]> {
   const eligible: StalePurgeJob[] = [];
   const pageSize = Math.max(targetCount, 25);
@@ -720,6 +740,8 @@ export async function fetchEligiblePurgeJobs(
     }
   }
 
+  warnWhenScanCapReached(logger, tenantId, maxCandidatesScanned, skip);
+
   return eligible;
 }
 
@@ -745,6 +767,7 @@ export async function purgeStaleImportJobRowsForTenant(
     cutoffs,
     jobsPerTenant,
     maxCandidatesScanned,
+    options.logger,
   );
 
   let rowsDeleted = 0;

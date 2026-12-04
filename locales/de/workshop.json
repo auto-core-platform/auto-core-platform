@@ -1742,5 +1742,18 @@
     "loanerCancelConfirm": "Buchung stornieren",
     "loanerCancelKeep": "Buchung behalten",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}"
+  },
+  "orderParties": {
+    "orderingCustomer": "Auftraggeber",
+    "billTo": "Rechnungsempfänger",
+    "none": "Wie Auftraggeber",
+    "search": "Kunden suchen…",
+    "loading": "Lädt…",
+    "empty": "Kein Kunde gefunden.",
+    "clear": "Empfänger entfernen",
+    "saved": "Rechnungsempfänger gespeichert",
+    "saveFailed": "Rechnungsempfänger nicht gespeichert",
+    "change": "Ändern",
+    "set": "Rechnungsempfänger festlegen"
   }
 }

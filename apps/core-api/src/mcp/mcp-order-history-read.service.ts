@@ -143,6 +143,7 @@ export class McpOrderHistoryReadService {
       address_country: detail.address_country,
       block_level: detail.block_level,
       block_reason: detail.block_reason,
+      default_bill_to_customer_id: detail.default_bill_to_customer_id,
       createdAt: detail.createdAt,
       updatedAt: detail.updatedAt,
       legacy_ids: detail.legacy_ids,
