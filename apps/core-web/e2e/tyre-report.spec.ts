@@ -83,9 +83,16 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
       }
       latest = {
         ...latest, id: 'measurement-saved-804',
-        wheels: latest.wheels.map((wheel) => ({
-          ...wheel, ...body.wheels.find((entry) => entry.position === wheel.position),
-        })),
+        wheels: latest.wheels.map((wheel) => {
+          const posted = body.wheels.find((entry) => entry.position === wheel.position)
+          if (!posted) return wheel
+          return {
+            ...wheel,
+            ...posted,
+            treadInnerMm: Object.hasOwn(posted, 'treadInnerMm') ? Number(posted.treadInnerMm) : null,
+            treadOuterMm: Object.hasOwn(posted, 'treadOuterMm') ? Number(posted.treadOuterMm) : null,
+          }
+        }),
       }
       return json(endpoint === HOTEL_ENDPOINT ? tyreSet() : latest, 201)
     }
@@ -631,34 +638,72 @@ test.describe('Public estimate approval tyre report (AUT-805)', () => {
   })
 })
 
+async function showTreadAboveOrderFooter(page: Page, card: Locator) {
+  const tread = card.getByTestId('tyre-minimum-tread')
+  const points = card.locator('dl').first()
+  await tread.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
+  const footer = page.locator('[data-sticky-bottom-chrome]')
+  await expect(tread).toBeVisible()
+  await expect(points).toBeVisible()
+  const treadBox = await tread.boundingBox()
+  const pointsBox = await points.boundingBox()
+  const footerBox = await footer.boundingBox()
+  expect(treadBox).toBeTruthy()
+  expect(pointsBox).toBeTruthy()
+  if (footerBox && treadBox && pointsBox) {
+    expect(treadBox.y + treadBox.height).toBeLessThanOrEqual(footerBox.y + 1)
+    expect(pointsBox.y + pointsBox.height).toBeLessThanOrEqual(footerBox.y + 1)
+  }
+}
+
+async function expectSingleValueWheel(card: Locator) {
+  await expect(card.getByTestId('tyre-minimum-tread')).toHaveText('3,5 mm')
+  await expect(card.locator('dd').nth(0)).toHaveText('—')
+  await expect(card.locator('dd').nth(1)).toHaveText('3,5 mm')
+  await expect(card.locator('dd').nth(2)).toHaveText('—')
+}
+
 test.describe('Single tread value per wheel', () => {
   test('WHEN only the middle tread is entered THEN save omits inner and outer and the report shows the minimum', async ({ page }, testInfo) => {
     const state = await mockTyreReport(page)
     await page.setViewportSize({ width: 375, height: 812 })
     await navigateToPlacement(page, 'order')
-    const card = page.getByRole('article', { name: report.positions.FL, exact: true })
-    await card.scrollIntoViewIfNeeded()
-    await expect(card.getByText(report.minimumTread, { exact: true })).toBeVisible()
-    await assertNoOverflow(page.getByTestId('tyre-wheel-layout'))
-    await assertNoOverflow(page.locator('html'))
-    await testInfo.attach('tyre-minimum-report-de-375', {
-      body: await page.screenshot(),
-      contentType: 'image/png',
-    })
-
     const dialog = await openMeasurement(page, 'workOrder')
     const middle = dialog.getByRole('spinbutton', { name: `${report.positions.FL} ${report.fields.treadMiddleMm}`, exact: true })
     await expect(middle).toHaveClass(/min-h-11/)
     await expect(dialog.getByRole('spinbutton', { name: `${report.positions.FL} ${report.fields.treadInnerMm}`, exact: true })).not.toHaveAttribute('required', '')
+    for (const position of POSITIONS) {
+      await dialog.getByRole('spinbutton', { name: `${report.positions[position]} ${report.fields.treadMiddleMm}`, exact: true }).fill('3.5')
+    }
+    const save = dialog.getByRole('button', { name: report.save, exact: true })
+    const lastMiddle = dialog.getByRole('spinbutton', { name: `${report.positions.RR} ${report.fields.treadMiddleMm}`, exact: true })
+    // The last wheel's detail fields sit between Mitte and Speichern, so 812px hides one of them.
+    await page.setViewportSize({ width: 375, height: 1400 })
+    await lastMiddle.evaluate((element) => {
+      let scroller: HTMLElement | null = element.parentElement
+      while (scroller) {
+        const style = getComputedStyle(scroller)
+        if (/(auto|scroll)/.test(style.overflowY) && scroller.scrollHeight > scroller.clientHeight + 1) break
+        scroller = scroller.parentElement
+      }
+      if (!scroller) {
+        element.scrollIntoView({ block: 'center', inline: 'nearest' })
+        return
+      }
+      scroller.scrollTop += element.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 8
+    })
+    await expect(save).toBeEnabled()
+    await expect(save).toBeInViewport()
+    await expect(lastMiddle).toBeInViewport()
+    await expect(lastMiddle).toHaveValue('3.5')
+    await expect(dialog.getByRole('spinbutton', { name: `${report.positions.RR} ${report.fields.treadInnerMm}`, exact: true })).toHaveValue('')
+    await expect(dialog.getByRole('spinbutton', { name: `${report.positions.RR} ${report.fields.treadOuterMm}`, exact: true })).toHaveValue('')
     await assertNoOverflow(dialog)
     await testInfo.attach('tyre-minimum-form-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
-    for (const position of POSITIONS) {
-      await dialog.getByRole('spinbutton', { name: `${report.positions[position]} ${report.fields.treadMiddleMm}`, exact: true }).fill('3.5')
-    }
-    await dialog.getByRole('button', { name: report.save, exact: true }).click()
+    await save.click()
     await expect(dialog).toBeHidden()
     expect(state.submissions).toHaveLength(1)
     for (const wheel of state.submissions[0].body.wheels) {
@@ -667,9 +712,19 @@ test.describe('Single tread value per wheel', () => {
       expect(wheel).not.toHaveProperty('treadOuterMm')
     }
 
+    await page.setViewportSize({ width: 375, height: 812 })
+    const card = page.getByRole('article', { name: report.positions.FL, exact: true })
+    await expectSingleValueWheel(card)
+    await showTreadAboveOrderFooter(page, card)
+    await assertNoOverflow(page.locator('html'))
+    await testInfo.attach('tyre-minimum-report-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
     await page.setViewportSize({ width: 1280, height: 800 })
-    await card.scrollIntoViewIfNeeded()
-    await expect(card.getByText(report.minimumTread, { exact: true })).toBeVisible()
+    await expectSingleValueWheel(card)
+    await showTreadAboveOrderFooter(page, card)
     await assertNoOverflow(page.locator('html'))
     await testInfo.attach('tyre-minimum-report-de-1280', {
       body: await page.screenshot(),
