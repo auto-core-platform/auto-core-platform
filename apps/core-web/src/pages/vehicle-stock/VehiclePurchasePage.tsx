@@ -78,6 +78,36 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
   }
 }
 
+type ExistingVehiclePurchase = NonNullable<ReturnType<typeof useVehiclePurchase>['data']>
+
+function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): PurchaseForm {
+  return {
+    seller_type: existing.seller_type,
+    vendor_id: existing.vendor_id ?? '',
+    customer_id: existing.customer_id ?? '',
+    vin: existing.vin,
+    make: existing.make,
+    model: existing.model,
+    year: String(existing.year),
+    plate: existing.plate ?? '',
+    color: existing.color ?? '',
+    mileage: existing.mileage != null ? String(existing.mileage) : '',
+    purchase_price: String(existing.purchase_price),
+  }
+}
+
+function buildCustomerFromExisting(existing: ExistingVehiclePurchase): Customer | null {
+  if (!existing.customer) return null
+  return {
+    id: existing.customer.id,
+    type: existing.customer.type,
+    first_name: existing.customer.first_name,
+    last_name: existing.customer.last_name,
+    company_name: existing.customer.company_name ?? undefined,
+    email: existing.customer.email ?? '',
+  }
+}
+
 export default function VehiclePurchasePage() {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
@@ -99,31 +129,13 @@ export default function VehiclePurchasePage() {
 
   useEffect(() => {
     if (!existing) return
-    const nextForm: PurchaseForm = {
-      seller_type: existing.seller_type,
-      vendor_id: existing.vendor_id ?? '',
-      customer_id: existing.customer_id ?? '',
-      vin: existing.vin,
-      make: existing.make,
-      model: existing.model,
-      year: String(existing.year),
-      plate: existing.plate ?? '',
-      color: existing.color ?? '',
-      mileage: existing.mileage != null ? String(existing.mileage) : '',
-      purchase_price: String(existing.purchase_price),
-    }
+    const nextForm = buildPurchaseFormFromExisting(existing)
     setPurchaseId(existing.id)
     setForm(nextForm)
     lastSavedSerialized.current = JSON.stringify(toPayload(nextForm))
-    if (existing.customer) {
-      setCustomer({
-        id: existing.customer.id,
-        type: existing.customer.type,
-        first_name: existing.customer.first_name,
-        last_name: existing.customer.last_name,
-        company_name: existing.customer.company_name ?? undefined,
-        email: existing.customer.email ?? '',
-      })
+    const nextCustomer = buildCustomerFromExisting(existing)
+    if (nextCustomer) {
+      setCustomer(nextCustomer)
     }
   }, [existing])
 

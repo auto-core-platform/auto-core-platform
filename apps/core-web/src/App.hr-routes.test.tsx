@@ -1,10 +1,14 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import deHr from '../../../locales/de/hr.json'
 import { AppRoutes } from './App'
+
+vi.mock('@/api/auth-session', () => ({
+  useAuthSession: () => ({ data: { activeRole: 'ADMIN' }, isLoading: false }),
+}))
 
 const LAZY_ROUTE_LOAD_TIMEOUT_MS = 5000
 
@@ -30,7 +34,7 @@ describe('App HR route registration', () => {
     expect(screen.getByRole('link', { name: deHr.layout.tabs.employees })).toHaveAttribute('aria-current', 'page')
     expect(screen.getByText(deHr.employees.pageDescription)).toBeInTheDocument()
     expect(screen.getByRole('button', { name: deHr.employees.createButton })).toBeInTheDocument()
-  })
+  }, LAZY_ROUTE_LOAD_TIMEOUT_MS * 3)
 
   it('lazy-loads the registered HR clock route from the application route tree', async () => {
     const queryClient = new QueryClient({

@@ -37,19 +37,88 @@ function useVehicleSaleRecord() {
   return { id, existing, vehicleId, vehicle }
 }
 
+function getSaleStatusFlags(
+  existing: ReturnType<typeof useVehicleSale>['data'],
+  isFinalizing: boolean,
+) {
+  const isDraft = !existing || existing.status === 'DRAFT'
+  return {
+    isDraft,
+    isCancelled: existing?.status === 'CANCELLED',
+    locked: !isDraft || isFinalizing,
+    tradeInPurchase: existing?.trade_in_purchase ?? null,
+  }
+}
+
+function useVehicleSaleRegistryActions({
+  t,
+  saleId,
+  vehicleId,
+  isDraft,
+  isCancelled,
+  isFinalizing,
+  isDownloading,
+  saveStatus,
+  onDownload,
+  onFinalize,
+}: {
+  t: ReturnType<typeof useTranslation<'vehicleStock'>>['t']
+  saleId: string
+  vehicleId: string
+  isDraft: boolean
+  isCancelled: boolean
+  isFinalizing: boolean
+  isDownloading: boolean
+  saveStatus: string
+  onDownload: () => void
+  onFinalize: () => void
+}) {
+  const navigate = useNavigate()
+  const role = useActiveSessionRole()
+  const canDownloadKaufvertrag = selectEffectiveCapabilities(useAuthSession()?.data)?.kaufvertragAt === true
+  const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
+  const saleRecord = useMemo(
+    () => ({
+      id: saleId,
+      vehicleId,
+      isDraft,
+      isCancelled,
+      isFinalizing,
+      isDownloading,
+      isSaving: saveStatus === 'saving',
+    }),
+    [isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
+  )
+  const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
+  const publishedActions = useMemo(() => {
+    if (!saleId) return []
+    return [
+      ...(canDownloadKaufvertrag ? [saleActions.downloadKaufvertrag] : []),
+      saleActions.finalize,
+    ]
+  }, [canDownloadKaufvertrag, saleActions.downloadKaufvertrag, saleActions.finalize, saleId])
+  usePublishCurrentRecordActions(
+    'vehicle_sale',
+    saleRecord,
+    publishedActions,
+    saleRunContext,
+    role,
+    t('sale.title'),
+  )
+}
+
 export default function VehicleSalePage() {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
-  const navigate = useNavigate()
-  const role = useActiveSessionRole()
-  const canDownloadKaufvertrag = selectEffectiveCapabilities(useAuthSession()?.data)?.kaufvertragAt === true
   const { id, existing, vehicleId, vehicle } = useVehicleSaleRecord()
   const form = useVehicleSaleForm(existing, vehicleId)
   const invoicing = useVehicleSaleInvoicing()
-  const isDraft = !existing || existing.status === 'DRAFT'
-  const locked = !isDraft || invoicing.isFinalizing
+  const { isDraft, isCancelled, locked, tradeInPurchase } = getSaleStatusFlags(
+    existing,
+    invoicing.isFinalizing,
+  )
   const draft = useVehicleSaleAutosave({
     routeSaleId: id,
     existing,
@@ -59,45 +128,20 @@ export default function VehicleSalePage() {
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
-  const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
   const onDownload = useCallback(() => void kaufvertrag.downloadKaufvertragPdf(), [kaufvertrag])
   const onFinalize = useCallback(() => void invoicing.finalize(draft, tradeInRef), [draft, invoicing])
-  const saleRecord = useMemo(
-    () => ({
-      id: draft.saleId,
-      vehicleId,
-      isDraft,
-      isCancelled: existing?.status === 'CANCELLED',
-      isFinalizing: invoicing.isFinalizing,
-      isDownloading: kaufvertrag.isDownloadingKaufvertrag,
-      isSaving: draft.saveStatus === 'saving',
-    }),
-    [
-      draft.saleId,
-      draft.saveStatus,
-      existing?.status,
-      invoicing.isFinalizing,
-      isDraft,
-      kaufvertrag.isDownloadingKaufvertrag,
-      vehicleId,
-    ],
-  )
-  const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
-  const publishedActions = useMemo(() => {
-    if (!draft.saleId) return []
-    return [
-      ...(canDownloadKaufvertrag ? [saleActions.downloadKaufvertrag] : []),
-      saleActions.finalize,
-    ]
-  }, [canDownloadKaufvertrag, draft.saleId, saleActions.downloadKaufvertrag, saleActions.finalize])
-  usePublishCurrentRecordActions(
-    'vehicle_sale',
-    saleRecord,
-    publishedActions,
-    saleRunContext,
-    role,
-    t('sale.title'),
-  )
+  useVehicleSaleRegistryActions({
+    t,
+    saleId: draft.saleId,
+    vehicleId,
+    isDraft,
+    isCancelled,
+    isFinalizing: invoicing.isFinalizing,
+    isDownloading: kaufvertrag.isDownloadingKaufvertrag,
+    saveStatus: draft.saveStatus,
+    onDownload,
+    onFinalize,
+  })
 
   const handleCustomerChange = (nextCustomer: Customer | null) => {
     if (invoicing.finalizingRef.current) return
@@ -112,11 +156,11 @@ export default function VehicleSalePage() {
           saleId={draft.saleId}
           saveStatus={draft.saveStatus}
           isDraft={isDraft}
-          isCancelled={existing?.status === 'CANCELLED'}
+          isCancelled={isCancelled}
           isFinalizing={invoicing.isFinalizing}
           isDownloading={kaufvertrag.isDownloadingKaufvertrag}
-          onDownload={() => void kaufvertrag.downloadKaufvertragPdf()}
-          onFinalize={() => void invoicing.finalize(draft, tradeInRef)}
+          onDownload={onDownload}
+          onFinalize={onFinalize}
         />
       </div>
 
@@ -130,7 +174,7 @@ export default function VehicleSalePage() {
             ref={tradeInRef}
             saleId={draft.saleId}
             salePrice={form.priceNumber}
-            purchase={existing?.trade_in_purchase ?? null}
+            purchase={tradeInPurchase}
             editable={!locked}
           />
         </div>
