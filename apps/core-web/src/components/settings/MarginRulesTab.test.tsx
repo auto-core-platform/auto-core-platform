@@ -128,10 +128,11 @@ describe('MarginRulesTab', () => {
     cleanup()
   })
 
-  it('renders rule list table with German headers and rule details', () => {
+  it('renders rule list table with German headers, no own title and the create action', () => {
     renderTab()
 
-    expect(screen.getByText('Margenregeln')).toBeInTheDocument()
+    expect(screen.queryByText('Margenregeln')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: deSettings.marginRules.createButton })).toBeInTheDocument()
     expect(screen.getByText('Bosch Verschleißteile')).toBeInTheDocument()
     expect(screen.getByText('Bosch')).toBeInTheDocument()
     expect(screen.getByText('Verschleißteile')).toBeInTheDocument()

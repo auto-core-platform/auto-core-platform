@@ -10,6 +10,26 @@ import type { TyreMeasurementValues } from './TyreMeasurementForm'
 
 type Wheel = components['schemas']['CreateTyreWheelDto']
 const POINTS = ['treadInnerMm', 'treadMiddleMm', 'treadOuterMm'] as const
+type TreadPoint = (typeof POINTS)[number]
+
+function isEnteredTread(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value)
+}
+
+function shoulderPairMessage(
+  point: TreadPoint,
+  index: number,
+  value: unknown,
+  values: TyreMeasurementValues,
+  message: string,
+) {
+  if (point === 'treadMiddleMm') return true
+  const wheel = values.wheels[index]
+  const inner = isEnteredTread(wheel?.treadInnerMm)
+  const outer = isEnteredTread(wheel?.treadOuterMm)
+  if (inner === outer || isEnteredTread(value)) return true
+  return message
+}
 const TEXT_FIELDS = ['brand', 'model', 'size', 'dot'] as const
 const CHOICES = {
   season: [
@@ -92,15 +112,17 @@ export function TyreWheelFields({ form, index, position, onPhoto, mediaUrls }: P
         {POINTS.map((point) => {
           const path = `wheels.${index}.${point}` as const
           const error = form.formState.errors.wheels?.[index]?.[point]
+          const middle = point === 'treadMiddleMm'
           return <div key={point} className="min-w-0 space-y-1">
             <Label htmlFor={path}>{t(`tyreReport.fields.${point}`)}</Label>
-            <Input id={path} aria-label={`${positionLabel} ${t(`tyreReport.fields.${point}`)}`} type="number" inputMode="decimal" min={0} max={20} step={0.01} required className="min-h-11"
+            <Input id={path} aria-label={`${positionLabel} ${t(`tyreReport.fields.${point}`)}`} type="number" inputMode="decimal" min={0} max={20} step={0.01} required={middle} className="min-h-11"
               aria-invalid={Boolean(error)} aria-describedby={error ? `${path}-error` : undefined}
               {...form.register(path, {
                 setValueAs: (value: string) => value === '' ? undefined : Number(value),
-                required: t('tyreReport.invalidField'),
+                required: middle ? t('tyreReport.invalidField') : false,
                 min: { value: 0, message: t('tyreReport.treadMin') },
                 max: { value: 20, message: t('tyreReport.treadMax') },
+                validate: (value, values) => shoulderPairMessage(point, index, value, values, t('tyreReport.invalidField')),
               })} />
             {error && <p id={`${path}-error`} className="text-xs sm:text-sm text-destructive">{error.message}</p>}
           </div>
