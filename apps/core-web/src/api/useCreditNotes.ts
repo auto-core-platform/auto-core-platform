@@ -1,4 +1,4 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import {
   downloadPdfFromGetUrl,
@@ -7,6 +7,9 @@ import {
 import { fetchWithAuth } from './client'
 import { invoiceKeys } from './sales'
 import { throwHttpError } from '@/lib/error-utils'
+import type { CursorListQueryParams } from './cursor-list'
+import { readOffsetPage } from './cursor-recovery'
+import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 
 export type CreditNoteResponseDto = components['schemas']['CreditNoteResponseDto']
 export type CreateCreditNoteDto = components['schemas']['CreateCreditNoteDto']
@@ -20,8 +23,15 @@ const CREDIT_NOTES_API = '/api/credit-notes'
 
 export const creditNoteKeys = {
   all: ['credit-notes'] as const,
+  lists: () => [...creditNoteKeys.all, 'list'] as const,
   list: (params: CreditNotesListParams = {}) =>
-    [...creditNoteKeys.all, 'list', params] as const,
+    [...creditNoteKeys.lists(), params] as const,
+  /** Cursor chain, separate from the offset list so a page refresh never restarts the other mode. */
+  cursorLists: () => [...creditNoteKeys.all, 'cursor'] as const,
+  cursorList: (params: CursorListQueryParams) =>
+    [...creditNoteKeys.cursorLists(), params] as const,
+  cappedCount: (filters: CursorListQueryParams) =>
+    [...creditNoteKeys.all, 'capped-count', filters] as const,
   detail: (id: string) => [...creditNoteKeys.all, 'detail', id] as const,
   invoiceContext: (invoiceId: string) =>
     [...creditNoteKeys.all, 'invoice-context', invoiceId] as const,
@@ -48,10 +58,18 @@ async function parseError(response: Response, fallback: string) {
   await throwHttpError(response, fallback)
 }
 
-export function useCreditNotes(params: CreditNotesListParams = {}) {
+export function useCreditNotes(
+  params: CreditNotesListParams = {},
+  /** Offset fallback under the scope gate. Cursor mode leaves this idle. */
+  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
+) {
+  const scopeDigest = options?.scopeDigest
   return useQuery<CreditNotesListResponse>({
-    queryKey: creditNoteKeys.list(params),
-    queryFn: async () => {
+    queryKey: scopedOffsetKey(creditNoteKeys.list(params), scopeDigest),
+    enabled: options?.enabled ?? true,
+    ...(options?.fresh ? { staleTime: 0 } : {}),
+    placeholderData: keepPreviousData,
+    queryFn: () => readScopedOffset(scopeDigest, () => readOffsetPage(options?.offsetEpisodeKey, params.page, async () => {
       const searchParams = new URLSearchParams()
       if (params.page) searchParams.set('page', String(params.page))
       if (params.limit) searchParams.set('limit', String(params.limit))
@@ -67,7 +85,7 @@ export function useCreditNotes(params: CreditNotesListParams = {}) {
         await parseError(response, 'Failed to fetch credit notes')
       }
       return response.json() as Promise<CreditNotesListResponse>
-    },
+    })),
   })
 }
 

@@ -6,10 +6,14 @@ export const SCOPE_CONTEXT_ID_TOKEN_LIFETIME_SECONDS = 60 * 60;
 export const SCOPE_CONTEXT_TOKEN_VERSION = 1;
 
 export const SCOPE_CONTEXT_ECHO_PATHS = [
+  '/api/credit-notes',
+  '/api/credit-notes/capped-count',
   '/api/customers',
   '/api/customers/capped-count',
   '/api/inventory',
   '/api/inventory/capped-count',
+  '/api/purchase-invoices',
+  '/api/purchase-invoices/capped-count',
   '/api/sales/invoices',
   '/api/sales/invoices/capped-count',
   '/api/sales-orders',
@@ -26,8 +30,10 @@ export const SCOPE_CONTEXT_ECHO_PATHS = [
 
 /** Echo paths whose plain GET is an offset list: the digest is echoed only in cursor mode. */
 export const SCOPE_CONTEXT_CURSOR_LIST_PATHS = [
+  '/api/credit-notes',
   '/api/customers',
   '/api/inventory',
+  '/api/purchase-invoices',
   '/api/sales/invoices',
   '/api/sales-orders',
   '/api/vehicles',
@@ -37,6 +43,10 @@ export const SCOPE_CONTEXT_CURSOR_LIST_PATHS = [
 ] as const;
 
 export const SCOPE_CONTEXT_POLICY_OPERATION_IDS = [
+  'CreditNotesController.list',
+  'CreditNotesController.cappedCount',
+  'PurchaseInvoiceController.findAll',
+  'PurchaseInvoiceController.cappedCount',
   'CustomerController.findAll',
   'CustomerController.cappedCount',
   'InventoryController.findAll',

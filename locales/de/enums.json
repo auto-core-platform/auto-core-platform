@@ -186,7 +186,8 @@
     "VEHICLE_DUE_DATE": "Fahrzeugfälligkeiten",
     "TYRE_SET": "Reifensätze",
     "VENDOR": "Lieferant",
-    "PART": "Teile"
+    "PART": "Teile",
+    "LABOR_PRICE_GROUP": "Arbeitspreisgruppen"
   },
   "importField": {
     "customer": {

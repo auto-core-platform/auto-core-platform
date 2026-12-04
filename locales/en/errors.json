@@ -340,6 +340,7 @@
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": "Invoice source ownership changed during commitment.",
     "LABOR_CATEGORY_UNKNOWN": "The labor category was not found. Check the category; the row is imported without it.",
     "LABOR_NOT_AVAILABLE": "Labor position requires a configured labor operation",
+    "LABOR_PRICE_GROUP_UNKNOWN": "The labor price group was not found. Check the code; the customer is imported without a group.",
     "LANDING_DEMO_ACCOUNT_CONFLICT": "Demo access cannot be provisioned for this email.",
     "LANDING_DEMO_CAPTCHA_FAILED": "Die Sicherheitsprüfung ist fehlgeschlagen.",
     "LANDING_DEMO_EMAIL_LINK_PROVIDER_DISABLED": "Demo access is temporarily unavailable. Please try again later.",

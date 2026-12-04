@@ -311,15 +311,19 @@ test('AUT-1057 Anti-criterion: untouched legacy WHEN/THEN tests without attach d
   assert.deepEqual(result.unmatchedAttachments, [])
 })
 
-test('Anti-criterion: build.yaml passes PR_BODY only via env and never interpolates it into shell', () => {
-  const workflow = readFileSync(path.join(REPO_ROOT, '.github/workflows/build.yaml'), 'utf8')
+test('Anti-criterion: the workflows pass PR_BODY only via env and never interpolate it into shell', () => {
+  // The check itself runs in pr-body.yaml (re-runs on PR body edits); build.yaml runs its unit tests.
+  const prBody = readFileSync(path.join(REPO_ROOT, '.github/workflows/pr-body.yaml'), 'utf8')
+  const build = readFileSync(path.join(REPO_ROOT, '.github/workflows/build.yaml'), 'utf8')
 
-  assert.match(workflow, /node \.github\/scripts\/ui-screenshots-check\.mjs/)
-  assert.match(workflow, /npm run ui-screenshots-check:test/)
+  assert.match(prBody, /node \.github\/scripts\/ui-screenshots-check\.mjs/)
+  assert.match(build, /npm run ui-screenshots-check:test/)
 
   // Verify no run: block interpolates pull_request.body directly into shell
-  const runBlocks = workflow.matchAll(/^([ ]*)(?:- )?run:[^\r\n]*(?:\r?\n(?:\1 +[^\r\n]*| *(?=\r?$)))*/gm)
-  for (const match of runBlocks) {
-    assert.doesNotMatch(match[0], /github\.event\.pull_request\.body/)
+  for (const workflow of [prBody, build]) {
+    const runBlocks = workflow.matchAll(/^([ ]*)(?:- )?run:[^\r\n]*(?:\r?\n(?:\1 +[^\r\n]*| *(?=\r?$)))*/gm)
+    for (const match of runBlocks) {
+      assert.doesNotMatch(match[0], /github\.event\.pull_request\.body/)
+    }
   }
 })

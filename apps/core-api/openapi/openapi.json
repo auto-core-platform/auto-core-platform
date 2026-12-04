@@ -1793,6 +1793,25 @@
         "operationId": "PurchaseInvoiceController_findAll",
         "parameters": [
           {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
             "name": "order",
             "required": true,
             "in": "query",
@@ -1817,9 +1836,43 @@
             }
           },
           {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "description": "Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
             "name": "sortBy",
             "required": true,
             "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only: `due_date` (default), `invoice_date`, `createdAt` or `vendor_invoice_number`.",
             "schema": {
               "type": "string"
             }
@@ -1839,6 +1892,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": false,
+            "in": "header",
+            "description": "Required in cursor mode (ADR-0038).",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1847,12 +1909,66 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/PurchaseInvoicePaginatedResponseDto"
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/PurchaseInvoicePaginatedResponseDto"
+                    },
+                    {
+                      "$ref": "#/components/schemas/PurchaseInvoiceCursorPageResponseDto"
+                    }
+                  ]
                 }
               }
             }
           }
         },
+        "tags": [
+          "PurchaseInvoice"
+        ]
+      }
+    },
+    "/api/purchase-invoices/capped-count": {
+      "get": {
+        "operationId": "PurchaseInvoiceController_cappedCount",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vendorId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CappedListCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bounded match count for the incoming bill list (ADR-0035)",
         "tags": [
           "PurchaseInvoice"
         ]
@@ -12729,10 +12845,66 @@
         ]
       }
     },
+    "/api/credit-notes/capped-count": {
+      "get": {
+        "operationId": "CreditNotesController_cappedCount",
+        "parameters": [
+          {
+            "name": "originalInvoiceId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CappedListCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bounded match count for the credit note list (ADR-0035)",
+        "tags": [
+          "CreditNotes"
+        ]
+      }
+    },
     "/api/credit-notes": {
       "get": {
         "operationId": "CreditNotesController_list",
         "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "limit",
             "required": false,
@@ -12760,9 +12932,56 @@
             }
           },
           {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "description": "Use `cursor` for ADR-0035 keyset paging (needs the Scope Context header). Omit keeps page/limit.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only: `createdAt` (default) or `date`.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "createdAt",
+                "date"
+              ]
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": false,
+            "in": "header",
+            "description": "Required in cursor mode (ADR-0038).",
             "schema": {
               "type": "string"
             }
@@ -12774,19 +12993,26 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
+                  "oneOf": [
                     {
-                      "$ref": "#/components/schemas/PaginatedResponseDto"
-                    },
-                    {
-                      "properties": {
-                        "data": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/CreditNoteResponseDto"
+                      "allOf": [
+                        {
+                          "$ref": "#/components/schemas/PaginatedResponseDto"
+                        },
+                        {
+                          "properties": {
+                            "data": {
+                              "type": "array",
+                              "items": {
+                                "$ref": "#/components/schemas/CreditNoteResponseDto"
+                              }
+                            }
                           }
                         }
-                      }
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/CreditNoteCursorPageResponseDto"
                     }
                   ]
                 }
@@ -12794,6 +13020,7 @@
             }
           }
         },
+        "summary": "List credit notes. Offset page by default; `pagination=cursor` returns a keyset page (ADR-0035).",
         "tags": [
           "CreditNotes"
         ]
@@ -17210,6 +17437,7 @@
                       "VEHICLE",
                       "SUPPLIER_PRICE_LIST",
                       "LABOR_OPERATION",
+                      "LABOR_PRICE_GROUP",
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
                       "VENDOR",
@@ -17264,6 +17492,7 @@
                 "VEHICLE",
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
+                "LABOR_PRICE_GROUP",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VENDOR",
@@ -17421,6 +17650,7 @@
                 "VEHICLE",
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
+                "LABOR_PRICE_GROUP",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VENDOR",
@@ -18268,7 +18498,17 @@
       },
       "post": {
         "operationId": "TyreStorageController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Repeats with the same key and payload return the first set (200).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -18280,6 +18520,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          },
           "201": {
             "description": "",
             "content": {
@@ -22641,6 +22891,24 @@
           },
           "meta": {
             "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "PurchaseInvoiceCursorPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseInvoiceResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
           }
         },
         "required": [
@@ -37532,6 +37800,24 @@
           "remainingLines"
         ]
       },
+      "CreditNoteCursorPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreditNoteResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "CreditNotePartialLineDto": {
         "type": "object",
         "properties": {
@@ -43187,6 +43473,7 @@
           "VEHICLE",
           "SUPPLIER_PRICE_LIST",
           "LABOR_OPERATION",
+          "LABOR_PRICE_GROUP",
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
           "VENDOR",
@@ -43261,6 +43548,16 @@
                   "code",
                   "description",
                   "standard_aw",
+                  "hourly_rate"
+                ]
+              },
+              {
+                "entity_type": "LABOR_PRICE_GROUP",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "code",
+                  "name",
                   "hourly_rate"
                 ]
               },
@@ -44276,6 +44573,26 @@
           "createdAt"
         ]
       },
+      "TyreSetNextWorkshopOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "scheduledStartAt"
+        ]
+      },
       "TyreSetResponseDto": {
         "type": "object",
         "properties": {
@@ -44381,6 +44698,16 @@
               }
             ]
           },
+          "nextWorkshopOrder": {
+            "nullable": true,
+            "description": "Due-for-swap list only: earliest open scheduled order of the same vehicle and site.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSetNextWorkshopOrderDto"
+              }
+            ]
+          },
           "customerName": {
             "type": "string"
           },
@@ -44437,131 +44764,6 @@
           },
           "RR": {
             "type": "number"
-          }
-        }
-      },
-      "CreateTyreSetDto": {
-        "type": "object",
-        "properties": {
-          "customerId": {
-            "type": "string"
-          },
-          "vehicleId": {
-            "type": "string"
-          },
-          "locationId": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "season": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TyreSeason"
-              }
-            ]
-          },
-          "tyreCount": {
-            "type": "number",
-            "default": 4
-          },
-          "rimType": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TyreRimType"
-              }
-            ]
-          },
-          "brand": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
-          },
-          "dimension": {
-            "type": "string",
-            "example": "245/45 R18"
-          },
-          "dotCodes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "treadDepthMm": {
-            "$ref": "#/components/schemas/TreadDepthDto"
-          },
-          "conditionNotes": {
-            "type": "string"
-          },
-          "binLabel": {
-            "type": "string"
-          },
-          "plannedSwapOn": {
-            "type": "string",
-            "format": "date"
-          }
-        },
-        "required": [
-          "customerId",
-          "label",
-          "season"
-        ]
-      },
-      "UpdateTyreSetDto": {
-        "type": "object",
-        "properties": {
-          "vehicleId": {
-            "type": "object"
-          },
-          "label": {
-            "type": "string"
-          },
-          "season": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TyreSeason"
-              }
-            ]
-          },
-          "tyreCount": {
-            "type": "number"
-          },
-          "rimType": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TyreRimType"
-              }
-            ]
-          },
-          "brand": {
-            "type": "object"
-          },
-          "model": {
-            "type": "object"
-          },
-          "dimension": {
-            "type": "object"
-          },
-          "dotCodes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "treadDepthMm": {
-            "$ref": "#/components/schemas/TreadDepthDto"
-          },
-          "conditionNotes": {
-            "type": "object"
-          },
-          "binLabel": {
-            "type": "object"
-          },
-          "plannedSwapOn": {
-            "type": "string",
-            "format": "date"
           }
         }
       },
@@ -44655,6 +44857,152 @@
           "treadMiddleMm",
           "season"
         ]
+      },
+      "CreateTyreSetDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "season": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSeason"
+              }
+            ]
+          },
+          "tyreCount": {
+            "type": "number",
+            "default": 4
+          },
+          "rimType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreRimType"
+              }
+            ]
+          },
+          "brand": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "dimension": {
+            "type": "string",
+            "example": "245/45 R18"
+          },
+          "dotCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "treadDepthMm": {
+            "$ref": "#/components/schemas/TreadDepthDto"
+          },
+          "conditionNotes": {
+            "type": "string"
+          },
+          "binLabel": {
+            "type": "string"
+          },
+          "plannedSwapOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "wheels": {
+            "description": "Measurement recorded with the CHECK_IN; requires vehicleId and locationId.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateTyreWheelDto"
+            }
+          },
+          "weightClass": {
+            "type": "string",
+            "enum": [
+              "UP_TO_3500_KG",
+              "OVER_3500_KG"
+            ],
+            "description": "Weight class for the readings; defaults to UP_TO_3500_KG."
+          },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "odometer": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "customerId",
+          "label",
+          "season"
+        ]
+      },
+      "UpdateTyreSetDto": {
+        "type": "object",
+        "properties": {
+          "vehicleId": {
+            "type": "object"
+          },
+          "label": {
+            "type": "string"
+          },
+          "season": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSeason"
+              }
+            ]
+          },
+          "tyreCount": {
+            "type": "number"
+          },
+          "rimType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreRimType"
+              }
+            ]
+          },
+          "brand": {
+            "type": "object"
+          },
+          "model": {
+            "type": "object"
+          },
+          "dimension": {
+            "type": "object"
+          },
+          "dotCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "treadDepthMm": {
+            "$ref": "#/components/schemas/TreadDepthDto"
+          },
+          "conditionNotes": {
+            "type": "object"
+          },
+          "binLabel": {
+            "type": "object"
+          },
+          "plannedSwapOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
       },
       "TyreSetLocationActionDto": {
         "type": "object",

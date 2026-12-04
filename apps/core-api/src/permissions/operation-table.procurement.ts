@@ -79,6 +79,11 @@ export const PROCUREMENT_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'site',
   ),
+  'PurchaseInvoiceController.cappedCount': op(
+    'purchase.invoice.read',
+    BACK_OFFICE_DEMO,
+    'site',
+  ),
   'PurchaseInvoiceController.findOne': op(
     'purchase.invoice.read',
     BACK_OFFICE_DEMO,

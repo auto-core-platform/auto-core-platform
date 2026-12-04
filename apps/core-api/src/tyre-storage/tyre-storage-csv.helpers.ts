@@ -1,7 +1,7 @@
 import type { TyreSetResponseDto } from './dto/tyre-set.dto.js';
 
 export const DUE_FOR_SWAP_CSV_HEADER =
-  'label,season,planned_swap_on,customer,phone,email,plate,bin_label,location_code';
+  'label,season,planned_swap_on,customer,phone,email,plate,bin_label,location_code,appointment_at,workshop_order_number,condition';
 
 const FORMULA_PREFIXES = ['=', '+', '-', '@', '\t', '\r'];
 
@@ -41,5 +41,8 @@ export function dueForSwapCsvLine(
     escapeCsvValue(row.vehiclePlate ?? ''),
     escapeCsvValue(row.binLabel ?? ''),
     escapeCsvValue(row.locationCode ?? ''),
+    row.nextWorkshopOrder?.scheduledStartAt ?? '',
+    escapeCsvValue(row.nextWorkshopOrder?.orderNumber ?? ''),
+    row.latestMeasurement?.worstStatus ?? '',
   ].join(',');
 }

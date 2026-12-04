@@ -33,6 +33,37 @@ export async function cappedCatalogItemListCount(
   return cappedCountFromRows(rows);
 }
 
+/** Bounded match count for credit notes (ADR-0035 §5); site-scoped, runs inside the scope-context snapshot. */
+export async function cappedCreditNoteListCount(
+  db: { creditNote: Pick<Prisma.TransactionClient['creditNote'], 'findMany'> },
+  where: Prisma.CreditNoteWhereInput,
+): Promise<CappedListCountResult> {
+  const rows = await db.creditNote.findMany({
+    where,
+    select: { id: true },
+    take: LIST_COUNT_PROBE_TAKE,
+  });
+  return cappedCountFromRows(rows);
+}
+
+/** Bounded match count for incoming bills (purchase invoices, ADR-0035 §5). */
+export async function cappedPurchaseInvoiceListCount(
+  db: {
+    purchaseInvoice: Pick<
+      Prisma.TransactionClient['purchaseInvoice'],
+      'findMany'
+    >;
+  },
+  where: Prisma.PurchaseInvoiceWhereInput,
+): Promise<CappedListCountResult> {
+  const rows = await db.purchaseInvoice.findMany({
+    where,
+    select: { id: true },
+    take: LIST_COUNT_PROBE_TAKE,
+  });
+  return cappedCountFromRows(rows);
+}
+
 /** Bounded match count for dealer stock vehicles (ADR-0035 §5). */
 export async function cappedVehicleListCount(
   db: { vehicle: Pick<Prisma.TransactionClient['vehicle'], 'findMany'> },

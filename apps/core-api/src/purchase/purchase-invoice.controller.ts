@@ -7,11 +7,29 @@ import {
   Query,
   Patch,
   Delete,
+  Headers,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse, ApiQuery } from '@nestjs/swagger';
+import {
+  ApiCreatedResponse,
+  ApiExtraModels,
+  ApiHeader,
+  ApiOkResponse,
+  ApiOperation,
+  ApiQuery,
+  getSchemaPath,
+} from '@nestjs/swagger';
+import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
+import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
+import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
+import { PurchaseInvoiceListService } from './purchase-invoice-list.service.js';
+import {
+  parsePurchaseInvoiceSortDirection,
+  resolvePurchaseInvoiceOffsetPaging,
+} from './purchase-invoice-list-cursor.js';
 import { PurchaseInvoiceService } from './purchase-invoice.service.js';
 import { CreatePurchaseInvoiceDto } from './dto/create-purchase-invoice.dto.js';
 import {
+  PurchaseInvoiceCursorPageResponseDto,
   PurchaseInvoicePaginatedResponseDto,
   PurchaseInvoiceResponseDto,
 } from './dto/purchase-invoice-response.dto.js';
@@ -19,7 +37,10 @@ import { PurchaseInvoiceStatus } from '@prisma/client';
 
 @Controller('purchase-invoices')
 export class PurchaseInvoiceController {
-  constructor(private readonly service: PurchaseInvoiceService) {}
+  constructor(
+    private readonly service: PurchaseInvoiceService,
+    private readonly list: PurchaseInvoiceListService,
+  ) {}
 
   @Post()
   @ApiCreatedResponse({ type: PurchaseInvoiceResponseDto })
@@ -27,9 +48,61 @@ export class PurchaseInvoiceController {
     return this.service.create(createDto);
   }
 
+  @Get('capped-count')
+  @ApiOperation({
+    operationId: 'PurchaseInvoiceController_cappedCount',
+    summary: 'Bounded match count for the incoming bill list (ADR-0035)',
+  })
+  @ApiQuery({ name: 'vendorId', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'status', required: false, schema: { type: 'string' } })
+  @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
+  @ApiOkResponse({ type: CappedListCountResponseDto })
+  cappedCount(
+    @Query('vendorId') vendorId?: string,
+    @Query('status') status?: PurchaseInvoiceStatus,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    return this.list.cappedListCount({ vendorId, status }, scopeContext);
+  }
+
   @Get()
-  @ApiOkResponse({ type: PurchaseInvoicePaginatedResponseDto })
+  @ApiExtraModels(
+    PurchaseInvoicePaginatedResponseDto,
+    PurchaseInvoiceCursorPageResponseDto,
+  )
+  @ApiOkResponse({
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(PurchaseInvoicePaginatedResponseDto) },
+        { $ref: getSchemaPath(PurchaseInvoiceCursorPageResponseDto) },
+      ],
+    },
+  })
   @ApiQuery({ name: 'status', required: true, schema: { type: 'string' } })
+  @ApiListCursorModeQuery()
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Cursor mode only. Default 50, maximum 100.',
+    schema: { type: 'integer', minimum: 1 },
+  })
+  @ApiQuery({
+    name: 'sortField',
+    required: false,
+    description:
+      'Cursor mode only: `due_date` (default), `invoice_date`, `createdAt` or `vendor_invoice_number`.',
+    schema: { type: 'string' },
+  })
+  @ApiQuery({
+    name: 'sortDirection',
+    required: false,
+    schema: { type: 'string', enum: ['asc', 'desc'] },
+  })
+  @ApiHeader({
+    name: SCOPE_CONTEXT_HEADER,
+    required: false,
+    description: 'Required in cursor mode (ADR-0038).',
+  })
   findAll(
     @Query('vendorId') vendorId?: string,
     @Query('status') status?: PurchaseInvoiceStatus,
@@ -37,24 +110,32 @@ export class PurchaseInvoiceController {
     @Query('pageSize') pageSize?: string,
     @Query('sortBy') sortBy: string = 'due_date',
     @Query('order') order: 'asc' | 'desc' = 'asc',
+    @Query('pagination') pagination?: string,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
+    @Query('sortField') sortField?: string,
+    @Query('sortDirection') sortDirection?: string,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
-    // Validate and normalize pagination parameters
-    let pageNum = page ? parseInt(page, 10) : 1;
-    let pageSizeNum = pageSize ? parseInt(pageSize, 10) : 25;
-
-    // Ensure valid integers, treating NaN and non-positive values as defaults
-    if (!Number.isFinite(pageNum) || pageNum < 1) pageNum = 1;
-    if (!Number.isFinite(pageSizeNum) || pageSizeNum < 1) pageSizeNum = 25;
-
-    // Enforce maximum page size
-    const MAX_PAGE_SIZE = 100;
-    if (pageSizeNum > MAX_PAGE_SIZE) pageSizeNum = MAX_PAGE_SIZE;
-
+    if (pagination === 'cursor' || cursor) {
+      return this.list.findAllWithCursor(
+        {
+          vendorId,
+          status,
+          sortField,
+          sortDirection: parsePurchaseInvoiceSortDirection(sortDirection),
+          limit,
+          cursor,
+        },
+        scopeContext,
+      );
+    }
+    const paging = resolvePurchaseInvoiceOffsetPaging(page, pageSize);
     return this.service.findAll(
       vendorId,
       status,
-      pageNum,
-      pageSizeNum,
+      paging.page,
+      paging.pageSize,
       sortBy,
       order,
     );

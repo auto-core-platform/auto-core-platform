@@ -7,6 +7,8 @@ export const LIST_CURSOR_ENDPOINT = {
   vehicleStock: 'vehicle-stock',
   inventory: 'inventory',
   invoices: 'invoices',
+  creditNotes: 'credit-notes',
+  purchaseInvoices: 'purchase-invoices',
   salesOrders: 'sales-orders',
   workshopOrders: 'workshop-orders',
   workshopEstimates: 'workshop-estimates',

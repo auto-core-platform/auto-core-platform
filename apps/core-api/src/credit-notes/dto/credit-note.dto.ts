@@ -17,6 +17,7 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { Type } from 'class-transformer';
+import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 
 export class CreditNotePartialLineDto {
   @ApiProperty()
@@ -200,6 +201,56 @@ export class CreditNoteListQueryDto {
   @IsOptional()
   @IsUUID()
   originalInvoiceId?: string;
+
+  @ApiPropertyOptional({
+    enum: ['offset', 'cursor'],
+    description:
+      'Use `cursor` for ADR-0035 keyset paging (needs the Scope Context header). Omit keeps page/limit.',
+  })
+  @IsOptional()
+  @IsIn(['offset', 'cursor'])
+  pagination?: 'offset' | 'cursor';
+
+  @ApiPropertyOptional({
+    description:
+      'Opaque cursor from meta.nextCursor of the previous cursor page',
+  })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cursor mode only: `createdAt` (default) or `date`.',
+    enum: ['createdAt', 'date'],
+  })
+  @IsOptional()
+  @IsString()
+  sortField?: string;
+
+  @ApiPropertyOptional({ enum: ['asc', 'desc'] })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sortDirection?: 'asc' | 'desc';
+}
+
+export class CreditNoteCappedCountQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  originalInvoiceId?: string;
+}
+
+export class CreditNoteCursorPageResponseDto {
+  @ApiProperty({ type: () => [CreditNoteResponseDto] })
+  data!: CreditNoteResponseDto[];
+
+  @ApiProperty({ type: () => ListCursorPageMetaDto })
+  meta!: ListCursorPageMetaDto;
 }
 
 export class InvoiceCreditContextResponseDto {

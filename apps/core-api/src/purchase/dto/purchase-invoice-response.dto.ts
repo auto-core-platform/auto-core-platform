@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { PurchaseInvoiceStatus } from '@prisma/client';
+import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { VendorResponseDto } from '../../vendor/dto/vendor-response.dto.js';
 
@@ -96,6 +97,14 @@ export class PurchaseInvoicePaginatedResponseDto {
 
   @ApiProperty({ type: PaginationMetaDto })
   meta!: PaginationMetaDto;
+}
+
+export class PurchaseInvoiceCursorPageResponseDto {
+  @ApiProperty({ type: [PurchaseInvoiceResponseDto] })
+  data!: PurchaseInvoiceResponseDto[];
+
+  @ApiProperty({ type: () => ListCursorPageMetaDto })
+  meta!: ListCursorPageMetaDto;
 }
 
 export class UnbilledReceiptItemDto {

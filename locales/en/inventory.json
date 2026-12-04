@@ -358,7 +358,23 @@
         "swapDue": "Swap due"
       },
       "exportFailed": "CSV export failed",
-      "dueCount": "Due for swap ({{count}})"
+      "dueCount": "Due for swap ({{count}})",
+      "due": {
+        "groups": {
+          "today": "Today",
+          "tomorrow": "Tomorrow",
+          "dayAfter": "Day after tomorrow",
+          "later": "Later",
+          "unbooked": "No appointment"
+        },
+        "urgency": {
+          "URGENT": "Urgent",
+          "RECOMMENDED": "Borderline"
+        },
+        "appointment": "Appt. {{date}}",
+        "swapOn": "Swap {{date}}",
+        "empty": "Nothing due."
+      }
     },
     "detail": {
       "loading": "Loading tyre set…",

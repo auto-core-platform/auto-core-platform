@@ -557,6 +557,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the incoming bill list (ADR-0035) */
+        get: operations["PurchaseInvoiceController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}": {
         parameters: {
             query?: never;
@@ -4039,6 +4056,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/credit-notes/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the credit note list (ADR-0035) */
+        get: operations["CreditNotesController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/credit-notes": {
         parameters: {
             query?: never;
@@ -4046,6 +4080,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** List credit notes. Offset page by default; `pagination=cursor` returns a keyset page (ADR-0035). */
         get: operations["CreditNotesController_list"];
         put?: never;
         post?: never;
@@ -6967,6 +7002,10 @@ export interface components {
         PurchaseInvoicePaginatedResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
+        };
+        PurchaseInvoiceCursorPageResponseDto: {
+            data: components["schemas"]["PurchaseInvoiceResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         UnbilledReceiptItemDto: {
             purchaseOrderItemId: string;
@@ -11135,6 +11174,10 @@ export interface components {
             pdfGeneratedAt?: string | null;
             pdfGenerationError?: string | null;
         };
+        CreditNoteCursorPageResponseDto: {
+            data: components["schemas"]["CreditNoteResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
         CreditNotePartialLineDto: {
             originalItemId: string;
             /** @example 1.000 */
@@ -12878,7 +12921,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -12923,6 +12966,16 @@ export interface components {
              *           "code",
              *           "description",
              *           "standard_aw",
+             *           "hourly_rate"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "LABOR_PRICE_GROUP",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "code",
+             *           "name",
              *           "hourly_rate"
              *         ]
              *       },
@@ -13221,6 +13274,12 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        TyreSetNextWorkshopOrderDto: {
+            id: string;
+            orderNumber: string;
+            /** Format: date-time */
+            scheduledStartAt: string;
+        };
         TyreSetResponseDto: {
             id: string;
             customerId: string;
@@ -13245,6 +13304,8 @@ export interface components {
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
+            /** @description Due-for-swap list only: earliest open scheduled order of the same vehicle and site. */
+            nextWorkshopOrder?: components["schemas"]["TyreSetNextWorkshopOrderDto"] | null;
             customerName?: string;
             vehiclePlate?: string | null;
             customerPhone?: string | null;
@@ -13258,42 +13319,6 @@ export interface components {
             FR?: number;
             RL?: number;
             RR?: number;
-        };
-        CreateTyreSetDto: {
-            customerId: string;
-            vehicleId?: string;
-            locationId?: string;
-            label: string;
-            season: components["schemas"]["TyreSeason"];
-            /** @default 4 */
-            tyreCount: number;
-            rimType?: components["schemas"]["TyreRimType"];
-            brand?: string;
-            model?: string;
-            /** @example 245/45 R18 */
-            dimension?: string;
-            dotCodes?: string[];
-            treadDepthMm?: components["schemas"]["TreadDepthDto"];
-            conditionNotes?: string;
-            binLabel?: string;
-            /** Format: date */
-            plannedSwapOn?: string;
-        };
-        UpdateTyreSetDto: {
-            vehicleId?: Record<string, never>;
-            label?: string;
-            season?: components["schemas"]["TyreSeason"];
-            tyreCount?: number;
-            rimType?: components["schemas"]["TyreRimType"];
-            brand?: Record<string, never>;
-            model?: Record<string, never>;
-            dimension?: Record<string, never>;
-            dotCodes?: string[];
-            treadDepthMm?: components["schemas"]["TreadDepthDto"];
-            conditionNotes?: Record<string, never>;
-            binLabel?: Record<string, never>;
-            /** Format: date */
-            plannedSwapOn?: string;
         };
         CreateTyreWheelDto: {
             /** @enum {string} */
@@ -13320,6 +13345,51 @@ export interface components {
             dot?: string | null;
             /** Format: uuid */
             mediaId?: string | null;
+        };
+        CreateTyreSetDto: {
+            customerId: string;
+            vehicleId?: string;
+            locationId?: string;
+            label: string;
+            season: components["schemas"]["TyreSeason"];
+            /** @default 4 */
+            tyreCount: number;
+            rimType?: components["schemas"]["TyreRimType"];
+            brand?: string;
+            model?: string;
+            /** @example 245/45 R18 */
+            dimension?: string;
+            dotCodes?: string[];
+            treadDepthMm?: components["schemas"]["TreadDepthDto"];
+            conditionNotes?: string;
+            binLabel?: string;
+            /** Format: date */
+            plannedSwapOn?: string;
+            /** @description Measurement recorded with the CHECK_IN; requires vehicleId and locationId. */
+            wheels?: components["schemas"]["CreateTyreWheelDto"][];
+            /**
+             * @description Weight class for the readings; defaults to UP_TO_3500_KG.
+             * @enum {string}
+             */
+            weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
+            workshopOrderId?: string;
+            odometer?: number;
+        };
+        UpdateTyreSetDto: {
+            vehicleId?: Record<string, never>;
+            label?: string;
+            season?: components["schemas"]["TyreSeason"];
+            tyreCount?: number;
+            rimType?: components["schemas"]["TyreRimType"];
+            brand?: Record<string, never>;
+            model?: Record<string, never>;
+            dimension?: Record<string, never>;
+            dotCodes?: string[];
+            treadDepthMm?: components["schemas"]["TreadDepthDto"];
+            conditionNotes?: Record<string, never>;
+            binLabel?: Record<string, never>;
+            /** Format: date */
+            plannedSwapOn?: string;
         };
         TyreSetLocationActionDto: {
             locationId?: string;
@@ -15294,14 +15364,26 @@ export interface operations {
     PurchaseInvoiceController_findAll: {
         parameters: {
             query: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: number;
                 order: string;
                 page: string;
                 pageSize: string;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
                 sortBy: string;
+                sortDirection?: "asc" | "desc";
+                /** @description Cursor mode only: `due_date` (default), `invoice_date`, `createdAt` or `vendor_invoice_number`. */
+                sortField?: string;
                 status: string;
                 vendorId: string;
             };
-            header?: never;
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -15312,7 +15394,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PurchaseInvoicePaginatedResponseDto"];
+                    "application/json": components["schemas"]["PurchaseInvoicePaginatedResponseDto"] | components["schemas"]["PurchaseInvoiceCursorPageResponseDto"];
                 };
             };
         };
@@ -15336,6 +15418,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_cappedCount: {
+        parameters: {
+            query?: {
+                status?: string;
+                vendorId?: string;
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
                 };
             };
         };
@@ -22004,15 +22110,15 @@ export interface operations {
             };
         };
     };
-    CreditNotesController_list: {
+    CreditNotesController_cappedCount: {
         parameters: {
             query?: {
-                limit?: number;
                 originalInvoiceId?: string;
-                page?: number;
                 search?: string;
             };
-            header?: never;
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -22023,9 +22129,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNotesController_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                limit?: number;
+                originalInvoiceId?: string;
+                page?: number;
+                /** @description Use `cursor` for ADR-0035 keyset paging (needs the Scope Context header). Omit keeps page/limit. */
+                pagination?: "offset" | "cursor";
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                /** @description Cursor mode only: `createdAt` (default) or `date`. */
+                sortField?: "createdAt" | "date";
+            };
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["PaginatedResponseDto"] & {
                         data?: components["schemas"]["CreditNoteResponseDto"][];
-                    };
+                    }) | components["schemas"]["CreditNoteCursorPageResponseDto"];
                 };
             };
         };
@@ -24734,7 +24874,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -24769,7 +24909,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -24841,7 +24981,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
                 sourceSystem: string;
             };
             header?: never;
@@ -25367,7 +25507,10 @@ export interface operations {
     TyreStorageController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Repeats with the same key and payload return the first set (200). */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -25377,6 +25520,14 @@ export interface operations {
             };
         };
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
             201: {
                 headers: {
                     [name: string]: unknown;
