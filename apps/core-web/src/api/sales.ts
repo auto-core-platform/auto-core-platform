@@ -163,9 +163,7 @@ export function useFinalizeInvoice() {
                       })
             const response = await fetchWithAuth(`/api/sales/invoices/${invoiceId}/finalize`, {
                 method: 'PUT',
-                ...(body
-                    ? { headers: { 'Content-Type': 'application/json' }, body }
-                    : {}),
+                ...(body ? { headers: { 'Content-Type': 'application/json' }, body } : {}),
             })
             await throwIfSalesResponseNotOk(response, 'Failed to finalize invoice')
             return response.json() as Promise<Invoice>

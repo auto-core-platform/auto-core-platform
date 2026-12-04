@@ -112,27 +112,6 @@ describe('query-key factory invalidation', () => {
     })
   })
 
-  it('sends the owner override as JSON when finalizing a blocked customer invoice', async () => {
-    const queryClient = createQueryClient()
-    mocks.fetchWithAuth.mockResolvedValue(jsonOk({ id: 'inv-1', status: 'FINALIZED' }))
-
-    const { result } = renderHook(() => useFinalizeInvoice(), { wrapper: createWrapper(queryClient) })
-    await result.current.mutateAsync({
-      invoiceId: 'inv-1',
-      overrideCustomerBlock: true,
-      blockOverrideReason: 'Anzahlung eingegangen',
-    })
-
-    expect(mocks.fetchWithAuth).toHaveBeenCalledWith('/api/sales/invoices/inv-1/finalize', {
-      method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        overrideCustomerBlock: true,
-        blockOverrideReason: 'Anzahlung eingegangen',
-      }),
-    })
-  })
-
   it('refreshes workshop order list and detail after creating a draft invoice', async () => {
     const queryClient = createQueryClient()
     queryClient.setQueryData(invoiceKeys.all, [])
@@ -187,6 +166,27 @@ describe('query-key factory invalidation', () => {
 
     expect(mocks.fetchWithAuth).toHaveBeenCalledWith('/api/invoices/inv-1/issue', {
       method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        overrideCustomerBlock: true,
+        blockOverrideReason: 'Anzahlung eingegangen',
+      }),
+    })
+  })
+
+  it('puts the owner override as application/json when finalising a blocked customer invoice', async () => {
+    const queryClient = createQueryClient()
+    mocks.fetchWithAuth.mockResolvedValue(jsonOk({ id: 'inv-1', status: 'FINAL' }))
+
+    const { result } = renderHook(() => useFinalizeInvoice(), { wrapper: createWrapper(queryClient) })
+    await result.current.mutateAsync({
+      invoiceId: 'inv-1',
+      overrideCustomerBlock: true,
+      blockOverrideReason: 'Anzahlung eingegangen',
+    })
+
+    expect(mocks.fetchWithAuth).toHaveBeenCalledWith('/api/sales/invoices/inv-1/finalize', {
+      method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         overrideCustomerBlock: true,
