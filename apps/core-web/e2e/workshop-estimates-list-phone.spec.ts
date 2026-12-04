@@ -1,8 +1,10 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList } from './utils/cursor-list-mock'
 import { expectNoPageScroll } from './utils/phone-layout'
+import deCommon from '../../../locales/de/common.json' with { type: 'json' }
 
-/** AUT-795: the estimates list works at 375px: rows, filters, load more with the cursor, a row opens the work order. */
+/** AUT-795 + AUT-959: the estimates list works at 375px in ADR-0035 infinite mode and keeps legacy Load more on ineligible sorts. */
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
 const estimate = (n: number, overrides: Record<string, unknown> = {}) => ({
   version_id: `ver-${n}`,
@@ -22,7 +24,7 @@ const estimate = (n: number, overrides: Record<string, unknown> = {}) => ({
 })
 
 test.describe('Estimates list on a phone (AUT-795)', () => {
-  test('shows rows, filters by status and loads more at 375px', async ({ page }) => {
+  test('shows rows, filters by status and loads more on an ineligible sort at 375px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const requests: URL[] = []
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates'), (route) => {
@@ -40,7 +42,7 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
         ),
       )
     })
-    await new AutoCorePage(page, '').navigate('/workshop/estimates')
+    await new AutoCorePage(page, '').navigate('/workshop/estimates?sortField=estimate_number&sortDirection=asc')
 
     const rows = page.locator('[data-table-row="true"]')
     await expect(rows).toHaveCount(1)
@@ -62,8 +64,11 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
 
   test('the filter bar stays compact and inside the screen, and a row opens the work order', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/capped-count'), (route) =>
+      route.fulfill(json(e2eCappedCountBody(1))),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates'), (route) =>
-      route.fulfill(json({ data: [estimate(1, { version: 2 })], meta: { page_size: 25, next_cursor: null } })),
+      route.fulfill(json(e2eCursorPageBody([estimate(1, { version: 2 })], { limit: 50 }))),
     )
     await new AutoCorePage(page, '').navigate('/workshop/estimates')
 
@@ -95,9 +100,12 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
   test('Scenario 1: all status chips including Alle are fully visible, >=44px, and usable at 375px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const requests: URL[] = []
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/capped-count'), (route) =>
+      route.fulfill(json(e2eCappedCountBody(1))),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates'), (route) => {
       requests.push(new URL(route.request().url()))
-      return route.fulfill(json({ data: [estimate(1)], meta: { page_size: 25, next_cursor: null } }))
+      return route.fulfill(json(e2eCursorPageBody([estimate(1)], { limit: 50 })))
     })
     await new AutoCorePage(page, '').navigate('/workshop/estimates')
 
@@ -118,8 +126,11 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
   for (const width of [375, 390]) {
     test(`Scenario 2: toolbar stays compact without stacking all filters at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 812 })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/capped-count'), (route) =>
+        route.fulfill(json(e2eCappedCountBody(1))),
+      )
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates'), (route) =>
-        route.fulfill(json({ data: [estimate(1)], meta: { page_size: 25, next_cursor: null } })),
+        route.fulfill(json(e2eCursorPageBody([estimate(1)], { limit: 50 }))),
       )
       await new AutoCorePage(page, '').navigate('/workshop/estimates')
 
@@ -136,8 +147,11 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
 
   test('Scenario 6: EN copy fits at 375px and desktop expands filter bar on click', async ({ page }) => {
     await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates/capped-count'), (route) =>
+      route.fulfill(json(e2eCappedCountBody(1))),
+    )
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/estimates'), (route) =>
-      route.fulfill(json({ data: [estimate(1)], meta: { page_size: 25, next_cursor: null } })),
+      route.fulfill(json(e2eCursorPageBody([estimate(1)], { limit: 50 }))),
     )
 
     await page.setViewportSize({ width: 375, height: 812 })
@@ -154,5 +168,63 @@ test.describe('Estimates list on a phone (AUT-795)', () => {
     await expect(page.getByTestId('estimate-sent-from')).toBeVisible()
     await expect(page.getByTestId('estimate-sent-to')).toBeVisible()
     await expect(page.getByRole('checkbox', { name: 'Show older versions' })).toBeVisible()
+  })
+
+  test('infinite next block, no load more', async ({ page }, testInfo) => {
+    const rows = Array.from({ length: 60 }, (_, index) =>
+      estimate(index + 1, {
+        version_id: `ver-inf-${index + 1}`,
+        estimate_number: `KV-2026-${String(1000 + index)}`,
+        order_id: `order-inf-${index + 1}`,
+        order_number: `WO-2026-${String(1000 + index)}`,
+      }),
+    )
+    const requests = await mockCursorList(page, { path: '/api/workshop/estimates', rows })
+
+    for (const viewport of [
+      { width: 1280, height: 800 },
+      { width: 375, height: 812 },
+    ]) {
+      const startedAt = requests.list.length
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await new AutoCorePage(page, 'Kostenvoranschläge').navigate('/workshop/estimates')
+
+      const row =
+        viewport.width < 768
+          ? page.locator('li[data-table-row="true"]')
+          : page.locator('tr[data-table-row="true"]')
+      await expect(row.first()).toBeVisible()
+      await expect(page.getByTestId('data-table-count')).toHaveText('60 Treffer')
+
+      const thisVisit = () => requests.list.slice(startedAt)
+      const firstBlock = thisVisit().find((url) => !url.searchParams.has('cursor'))
+      expect(Object.fromEntries(firstBlock?.searchParams ?? [])).toMatchObject({
+        pagination: 'cursor',
+        limit: '50',
+      })
+      expect(firstBlock?.searchParams.has('page')).toBe(false)
+      expect(firstBlock?.searchParams.has('pageSize')).toBe(false)
+      await expect(page.getByRole('combobox', { name: deCommon.dataTable.rowsPerPageAria })).toHaveCount(0)
+
+      await expect(async () => {
+        await page.evaluate(() => {
+          window.scrollTo(0, document.documentElement.scrollHeight)
+          const scroller = document.querySelector('table')?.parentElement
+          if (scroller) scroller.scrollTop = scroller.scrollHeight
+        })
+        expect(thisVisit().some((url) => url.searchParams.get('cursor') === 'offset:50')).toBe(true)
+      }).toPass()
+      await expect(page.getByTestId('data-table-announcement')).toHaveText(
+        deCommon.dataTable.infinite.endReached_other.replace('{{count}}', '60'),
+      )
+      await expect(page.getByRole('button', { name: deCommon.dataTable.infinite.loadMore })).toHaveCount(0)
+      await expectNoPageScroll(page)
+      const shot = await page.screenshot()
+      if (viewport.width === 1280) {
+        await testInfo.attach('estimates-infinite-next-block-de-1280', { body: shot, contentType: 'image/png' })
+      } else {
+        await testInfo.attach('estimates-infinite-next-block-de-375', { body: shot, contentType: 'image/png' })
+      }
+    }
   })
 })
