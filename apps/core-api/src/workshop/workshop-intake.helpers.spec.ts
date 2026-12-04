@@ -733,7 +733,7 @@ describe('workshop-intake.helpers', () => {
         { vehicleId: 'v-1', customerId: 'c-1' },
         WorkshopOrderPurpose.CUSTOMER_REPAIR,
       );
-      expect(result.id).toBe('v-1');
+      expect(result.vehicle.id).toBe('v-1');
     });
   });
 
