@@ -1008,7 +1008,7 @@ describe('customer import GDPR apply & incadea option default (AUT-632)', () => 
     });
   });
 
-  it('applies legacy_restricted_at and RESTRICTED communication state without creating consent rows', async () => {
+  it('applies legacy_restricted_at and marketing-only flags without creating consent rows', async () => {
     h.prisma.externalIdMapping.findFirst.mockResolvedValue(null);
     h.prisma.externalIdMapping.create.mockResolvedValue({});
     h.prisma.customer.create.mockImplementation(
@@ -1048,6 +1048,7 @@ describe('customer import GDPR apply & incadea option default (AUT-632)', () => 
             legacy_restricted: true,
             legacy_restricted_reason: 'GDPR_INACTIVE_3Y',
             privacy_objection: true,
+            mail_stop: true,
           },
         }),
       ],
@@ -1059,18 +1060,13 @@ describe('customer import GDPR apply & incadea option default (AUT-632)', () => 
       data: expect.objectContaining({
         legacy_restricted_at: expect.any(Date),
         legacy_restricted_reason: 'GDPR_INACTIVE_3Y',
+        custom_fields: {
+          privacy_objection: true,
+          mail_stop: true,
+        },
       }),
     });
-    expect(h.prisma.customerCommunicationState.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        create: expect.objectContaining({
-          tenant_id: TENANT_ID,
-          controller_legal_entity_id: 'le-1',
-          customer_id: 'cust-restricted-1',
-          processing_status: 'RESTRICTED',
-        }),
-      }),
-    );
+    expect(h.prisma.customerCommunicationState.upsert).not.toHaveBeenCalled();
     expect(h.prisma.customerConsent.create).not.toHaveBeenCalled();
   });
 });

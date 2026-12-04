@@ -371,11 +371,21 @@ describe('customer-import.logic', () => {
           children: '2',
           hobbies: 'skiing',
           profession: 'engineer',
+          'Letzte Aktivität': '2026-01-01',
         },
         gdprMapping,
         { gdpr_activity_filter: true, cutover_date: '2026-11-01' },
       );
-      const serialized = JSON.stringify(normalized.row);
+      const planned = planCustomerDryRunRow(
+        1,
+        normalized.row!,
+        emptyContext(),
+        { gdpr_activity_filter: true, cutover_date: '2026-11-01' },
+        normalized.warnings,
+      );
+      expect(planned.action).toBe(ImportRowAction.CREATE);
+      expect(planned.normalized).not.toHaveProperty('children');
+      const serialized = JSON.stringify(planned.normalized);
       for (const forbidden of [
         '1980-05-01',
         '1234010580',

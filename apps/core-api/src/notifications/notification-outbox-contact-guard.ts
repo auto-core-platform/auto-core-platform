@@ -7,6 +7,7 @@ import {
   type CustomerConsentPurpose,
   type Prisma,
 } from '@prisma/client';
+import { readMarketingContactFlags } from '../customer/customer-marketing-flags.js';
 import {
   canContact,
   type ContactPermissionReason,
@@ -131,7 +132,11 @@ export async function evaluateOutboxContactPermission(
 
   const customer = await tx.customer.findFirst({
     where: { tenant_id: input.tenantId, id: customerId },
-    select: { contact_email_ok: true, legacy_restricted_at: true },
+    select: {
+      contact_email_ok: true,
+      legacy_restricted_at: true,
+      custom_fields: true,
+    },
   });
   if (!customer) {
     return { action: 'block', reason: 'NO_CONTACT_POINT', customerId };
@@ -170,6 +175,7 @@ export async function evaluateOutboxContactPermission(
     events: mapLedgerRows(events),
     processingRestricted: state != null && state.processing_status !== 'ACTIVE',
     legacyRestricted: customer.legacy_restricted_at != null,
+    ...readMarketingContactFlags(customer.custom_fields),
     transactionalProjection: {
       orderEmailConfirmed: customer.contact_email_ok,
     },

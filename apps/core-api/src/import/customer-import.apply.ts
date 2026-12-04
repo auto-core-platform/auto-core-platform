@@ -13,6 +13,7 @@ import {
 } from './import-external-id.store.js';
 import type { ImportApplyJob, ImportApplyRow } from './import-type-handler.js';
 import { confirmationAfterEmailWrite } from '../customer/customer-contact-email.js';
+import { withMarketingContactFlags } from '../customer/customer-marketing-flags.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import {
   recordImportRowBeforeSnapshot,
@@ -75,39 +76,11 @@ function buildCustomerUpdateData(
   return withPhoneDigits(data);
 }
 
-async function applyCustomerGdprState(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  customerId: string,
-  payload: Record<string, unknown>,
-): Promise<void> {
-  if (payload.privacy_objection !== true && payload.mail_stop !== true) {
-    return;
-  }
-  const legalEntities = await tx.legalEntity.findMany({
-    where: { tenant_id: tenantId, is_active: true },
-    select: { id: true },
-  });
-  for (const le of legalEntities) {
-    await tx.customerCommunicationState.upsert({
-      where: {
-        tenant_id_controller_legal_entity_id_customer_id: {
-          tenant_id: tenantId,
-          controller_legal_entity_id: le.id,
-          customer_id: customerId,
-        },
-      },
-      create: {
-        tenant_id: tenantId,
-        controller_legal_entity_id: le.id,
-        customer_id: customerId,
-        processing_status: 'RESTRICTED',
-      },
-      update: {
-        processing_status: 'RESTRICTED',
-      },
-    });
-  }
+function marketingFlags(payload: Record<string, unknown>) {
+  return {
+    privacyObjection: payload.privacy_objection === true,
+    mailStop: payload.mail_stop === true,
+  };
 }
 
 async function createCustomer(
@@ -118,6 +91,11 @@ async function createCustomer(
   payload: Record<string, unknown>,
 ): Promise<void> {
   const createCf = pickIncomingCustomFields(payload);
+  const customFields = withMarketingContactFlags(
+    createCf,
+    marketingFlags(payload),
+  );
+  const hasCustomFields = Object.keys(customFields).length > 0;
   const legacyRestricted = payload.legacy_restricted === true;
   const legacyRestrictedReason =
     typeof payload.legacy_restricted_reason === 'string'
@@ -137,7 +115,9 @@ async function createCustomer(
       address_zip: payload.address_zip as string | null,
       address_city: payload.address_city as string | null,
       address_country: (payload.address_country as string | null) ?? 'AT',
-      ...(createCf ? { custom_fields: createCf as Prisma.InputJsonValue } : {}),
+      ...(hasCustomFields
+        ? { custom_fields: customFields as Prisma.InputJsonValue }
+        : {}),
       ...(legacyRestricted
         ? {
             legacy_restricted_at: new Date(),
@@ -146,7 +126,6 @@ async function createCustomer(
         : {}),
     }),
   });
-  await applyCustomerGdprState(tx, ctx.tenantId, created.id, payload);
   await createExternalMapping(
     tx,
     ctx.tenantId,
@@ -174,7 +153,9 @@ async function createCustomer(
     null,
     {
       ...pickCustomerAuditSnapshot(created),
-      ...(createCf ? { custom_fields: created.custom_fields ?? createCf } : {}),
+      ...(hasCustomFields
+        ? { custom_fields: created.custom_fields ?? customFields }
+        : {}),
     },
   );
 }
@@ -195,10 +176,13 @@ async function updateCustomer(
   }
   const incomingCf = pickIncomingCustomFields(payload);
   const options = (ctx.job.options_json as ImportJobOptions) ?? {};
+  const flags = marketingFlags(payload);
+  const writeCustomFields =
+    incomingCf != null || flags.privacyObjection || flags.mailStop;
   const beforeSnapshot = {
     ...pickCustomerAuditSnapshot(before),
     contact_email_ok: before.contact_email_ok,
-    ...(incomingCf ? { custom_fields: before.custom_fields } : {}),
+    ...(writeCustomFields ? { custom_fields: before.custom_fields } : {}),
   };
   const updateData = buildCustomerUpdateData(before, payload, options);
   if (payload.legacy_restricted === true && !before.legacy_restricted_at) {
@@ -208,18 +192,22 @@ async function updateCustomer(
         ? payload.legacy_restricted_reason
         : 'GDPR_INACTIVE_3Y';
   }
-  if (incomingCf) {
-    updateData.custom_fields = mergeCustomFieldValuesForUpdate(
-      before.custom_fields,
-      incomingCf,
-      options.fill_empty_only === true,
+  if (writeCustomFields) {
+    updateData.custom_fields = withMarketingContactFlags(
+      incomingCf
+        ? mergeCustomFieldValuesForUpdate(
+            before.custom_fields,
+            incomingCf,
+            options.fill_empty_only === true,
+          )
+        : before.custom_fields,
+      flags,
     ) as Prisma.InputJsonValue;
   }
   const after = await tx.customer.update({
     where: { id: entityId },
     data: updateData,
   });
-  await applyCustomerGdprState(tx, ctx.tenantId, after.id, payload);
   await upsertExternalMapping(
     tx,
     ctx.tenantId,
@@ -246,11 +234,11 @@ async function updateCustomer(
     AuditLogAction.UPDATE,
     {
       ...pickCustomerAuditSnapshot(before),
-      ...(incomingCf ? { custom_fields: before.custom_fields } : {}),
+      ...(writeCustomFields ? { custom_fields: before.custom_fields } : {}),
     },
     {
       ...pickCustomerAuditSnapshot(after),
-      ...(incomingCf ? { custom_fields: after.custom_fields } : {}),
+      ...(writeCustomFields ? { custom_fields: after.custom_fields } : {}),
     },
   );
 }
