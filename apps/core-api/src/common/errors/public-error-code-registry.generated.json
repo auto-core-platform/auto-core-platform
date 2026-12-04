@@ -371,6 +371,18 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_BILL_TO_CHAIN": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_BILL_TO_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_BILL_TO_SELF": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_BLOCKED_INVOICING": {
       "public": true,
       "params": []
@@ -405,6 +417,10 @@
     },
     "CUSTOMER_IDENTITY_INCOMPLETE": {
       "public": false,
+      "params": []
+    },
+    "CUSTOMER_IS_BILL_TO": {
+      "public": true,
       "params": []
     },
     "CUSTOMER_NO_CHANGES": {

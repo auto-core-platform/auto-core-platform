@@ -319,5 +319,16 @@
     "pinFailed": "Anheften konnte nicht geändert werden. Bitte versuchen Sie es erneut.",
     "deleteSuccess": "Notiz gelöscht.",
     "deleteFailed": "Notiz konnte nicht gelöscht werden. Bitte versuchen Sie es erneut."
+  },
+  "billTo": {
+    "label": "Rechnungsempfänger (abweichend)",
+    "none": "Kein abweichender Empfänger",
+    "search": "Kunden suchen…",
+    "loading": "Lädt…",
+    "empty": "Kein Kunde gefunden.",
+    "clear": "Empfänger entfernen",
+    "saved": "Rechnungsempfänger gespeichert",
+    "saveFailed": "Rechnungsempfänger nicht gespeichert",
+    "change": "Ändern"
   }
 }

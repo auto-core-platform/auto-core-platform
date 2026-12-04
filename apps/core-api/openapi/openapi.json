@@ -24162,6 +24162,10 @@
             "type": "string",
             "nullable": true
           },
+          "default_bill_to_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -25947,6 +25951,12 @@
             "nullable": true,
             "maxLength": 500
           },
+          "default_bill_to_customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Different payer (bill-to customer); prefilled on new orders."
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true,
@@ -26314,6 +26324,37 @@
           "hasMore"
         ]
       },
+      "CustomerBillToSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "COMPANY"
+            ]
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "first_name",
+          "last_name"
+        ]
+      },
       "CustomerDetailResponseDto": {
         "type": "object",
         "properties": {
@@ -26475,6 +26516,15 @@
             "type": "string",
             "nullable": true
           },
+          "default_bill_to_customer": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerBillToSummaryDto"
+              }
+            ]
+          },
           "labor_price_group_id": {
             "type": "string",
             "nullable": true
@@ -26565,6 +26615,12 @@
             "type": "string",
             "nullable": true,
             "maxLength": 500
+          },
+          "default_bill_to_customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Different payer (bill-to customer); prefilled on new orders."
           },
           "custom_fields": {
             "type": "object",
@@ -29639,6 +29695,10 @@
             "type": "string",
             "nullable": true
           },
+          "default_bill_to_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -30124,6 +30184,12 @@
           "customerId": {
             "type": "string",
             "format": "uuid"
+          },
+          "billToCustomerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to."
           },
           "vehicleId": {
             "type": "string",
@@ -30660,6 +30726,16 @@
               }
             ]
           },
+          "bill_to_customer": {
+            "nullable": true,
+            "description": "Payer (Rechnungsempfänger) when different from the customer.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/WorkshopCustomerSummaryDto"
+              }
+            ]
+          },
           "vehicle": {
             "$ref": "#/components/schemas/WorkshopVehicleSummaryDto"
           },
@@ -30763,6 +30839,12 @@
           },
           "scheduledEndAt": {
             "type": "string"
+          },
+          "billToCustomerId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Payer; null clears it. Rejected once the order is invoiced."
           },
           "siteId": {
             "type": "string",

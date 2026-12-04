@@ -21,6 +21,7 @@ import { SiteContextService } from '../site/site-context.service.js';
 import { resolveSiteTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import {
   buildInvoiceSnapshotV2,
+  resolvePayerTermsSource,
   type InvoiceSnapshotV2,
   type InvoiceSnapshotV2Margin,
 } from './invoice-snapshot-v2.js';
@@ -76,6 +77,21 @@ export type PreparedInvoiceSnapshot = {
   supplyTo: Date;
   logoAssetId: string | null;
 };
+
+async function loadBillToPaymentTermsDays(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  workshopOrderId: string | null,
+): Promise<number | null> {
+  if (!workshopOrderId) {
+    return null;
+  }
+  const order = await tx.workshopOrder.findFirst({
+    where: { id: workshopOrderId, tenant_id: tenantId },
+    select: { bill_to_customer: { select: { payment_terms_days: true } } },
+  });
+  return order?.bill_to_customer?.payment_terms_days ?? null;
+}
 
 export async function lockInvoiceRowForUpdate(
   tx: Prisma.TransactionClient,
@@ -196,8 +212,13 @@ export class InvoiceSnapshotCommitService {
     );
 
     const timeZone = await resolveSiteTimeZone(tx, tenantId, ownership.siteId);
+    const billToPaymentTermsDays = await loadBillToPaymentTermsDays(
+      tx,
+      tenantId,
+      invoice.workshop_order_id,
+    );
     const paymentDays = resolveInvoicePaymentTermsDays(
-      invoice.customer,
+      resolvePayerTermsSource(invoice.customer, billToPaymentTermsDays),
       seller,
     );
     const { supplyFrom, supplyTo, dueDate } = computeInvoiceDates(
@@ -235,6 +256,7 @@ export class InvoiceSnapshotCommitService {
       committedAt,
       documentLocale,
       timeZone,
+      billToPaymentTermsDays,
     });
 
     return {

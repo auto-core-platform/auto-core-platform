@@ -590,5 +590,9 @@
   "WORKSHOP_ORDER_NOT_OPEN": "Wartende Aufgaben können nur fortgesetzt werden, solange der Auftrag offen ist.",
   "WORKSHOP_ROLE_FORBIDDEN": "Werkstattrolle nicht berechtigt.",
   "WORKSHOP_TASK_CHANGED": "Die Aufgaben wurden beim Fortsetzen geändert. Laden Sie den Auftrag neu und versuchen Sie es erneut.",
-  "ZERO_UNIT_PRICE": "Stückpreis null."
+  "ZERO_UNIT_PRICE": "Stückpreis null.",
+  "CUSTOMER_IS_BILL_TO": "Dieser Kunde ist bei Aufträgen als Rechnungsempfänger eingetragen. Entfernen Sie ihn dort zuerst.",
+  "CUSTOMER_BILL_TO_SELF": "Der Kunde kann nicht sein eigener Rechnungsempfänger sein.",
+  "CUSTOMER_BILL_TO_CHAIN": "Der Rechnungsempfänger hat selbst einen Rechnungsempfänger oder ist schon Rechnungsempfänger.",
+  "CUSTOMER_BILL_TO_NOT_FOUND": "Rechnungsempfänger nicht gefunden."
 }

@@ -69,6 +69,14 @@ export const customerProposeFieldsSchema = z
     vat_id: z.string().trim().min(1).max(32).optional(),
     address: customerProposeAddressSchema.optional(),
     preferred_language: customerProposeLanguageSchema.optional(),
+    default_bill_to_customer_id: z
+      .string()
+      .uuid()
+      .nullable()
+      .optional()
+      .describe(
+        'Different payer (bill-to customer) for new orders; null clears it',
+      ),
   })
   .strict();
 

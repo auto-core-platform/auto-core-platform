@@ -19,6 +19,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createWorkshopOrderJobCardPdfAction } from '@/features/actions/work-order-row-actions'
 import { workshopOrderToListRow } from '@/features/peek/WorkshopOrderPeekContent'
 import type { CatalogSearchSession } from '@/features/workshop/catalog-source-copy'
+import { OrderBillToField } from './OrderParties'
 
 type WorkshopMechanicOption = {
   id: string
@@ -378,9 +379,13 @@ export function CustomerVehicleInfo({
         </CardHeader>
         <CardContent className='space-y-3 text-sm'>
           <div>
+            {order.bill_to_customer_id && (
+              <div className='text-muted-foreground'>{t('orderParties.orderingCustomer')}</div>
+            )}
             <div className='font-medium'>{customerName}</div>
             <div className='text-muted-foreground'>{order.customer?.email}</div>
           </div>
+          <OrderBillToField order={order} />
           <div>
             <div className='text-muted-foreground'>{t('orderHeader.phone')}</div>
             <div className='font-medium'>{customerPhone || na}</div>

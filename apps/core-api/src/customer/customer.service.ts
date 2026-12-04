@@ -30,6 +30,7 @@ import {
   assertCustomerVatIdFormat,
   normalizeCustomerVatId,
 } from './customer-vat-id.validation.js';
+import { assertDefaultBillToWrite } from './customer-bill-to.helpers.js';
 import { withPhoneDigits } from './customer-phone.util.js';
 import {
   assertCanEditCustomerBlock,
@@ -45,6 +46,7 @@ import {
 const CUSTOMER_HAS_ACTIVE_REFERENCES_CODE = 'CUSTOMER_HAS_ACTIVE_REFERENCES';
 const CUSTOMER_HAS_VEHICLES_CODE = 'CUSTOMER_HAS_VEHICLES';
 const CUSTOMER_HAS_VEHICLE_PARTIES_CODE = 'CUSTOMER_HAS_VEHICLE_PARTIES';
+const CUSTOMER_IS_BILL_TO_CODE = 'CUSTOMER_IS_BILL_TO';
 const CUSTOMER_RETENTION_BLOCKS_DELETE_CODE =
   'CUSTOMER_RETENTION_BLOCKS_DELETE';
 
@@ -136,6 +138,7 @@ async function getCustomerReferenceCounts(
     consentEvents,
     vehicleParties,
     retainedNotes,
+    billToOrders,
   ] = await Promise.all([
     prisma.salesOrder.count({ where: siteScoped }),
     prisma.invoice.count({ where: tenantScoped }),
@@ -153,6 +156,9 @@ async function getCustomerReferenceCounts(
         retain_until: { gte: now },
       },
     }),
+    prisma.workshopOrder.count({
+      where: { tenant_id: tenantId, bill_to_customer_id: customerId },
+    }),
   ]);
   return {
     salesOrders,
@@ -165,6 +171,7 @@ async function getCustomerReferenceCounts(
     consentEvents,
     vehicleParties,
     retainedNotes,
+    billToOrders,
   };
 }
 
@@ -222,6 +229,12 @@ export class CustomerService {
       createCustomerDto.vat_id,
     );
     const normalizedVatId = normalizeCustomerVatId(createCustomerDto.vat_id);
+    await assertDefaultBillToWrite(
+      this.prisma,
+      tenantId,
+      undefined,
+      createCustomerDto.default_bill_to_customer_id,
+    );
     const validatedCustomFields =
       createCustomerDto.custom_fields !== undefined && this.customFields
         ? await this.customFields.prepareEntityCustomFieldsWrite(
@@ -359,6 +372,14 @@ export class CustomerService {
       assertCustomerVatIdFormat(mergedCountry, mergedVatId);
     }
 
+    await assertDefaultBillToWrite(
+      this.prisma,
+      tenantId,
+      id,
+      updateCustomerDto.default_bill_to_customer_id,
+      existing.default_bill_to_customer_id,
+    );
+
     const blockUpdate = resolveCustomerBlockUpdate(
       updateCustomerDto,
       this.tenantContext.getAuthenticatedUser?.()?.role,
@@ -374,7 +395,7 @@ export class CustomerService {
         : undefined;
 
     const restUpdateDto = omitCustomFields(updateCustomerDto);
-    const data: Prisma.CustomerUpdateInput = {
+    const data: Prisma.CustomerUncheckedUpdateInput = {
       ...restUpdateDto,
       ...blockUpdate,
       ...(validatedCustomFields !== undefined
@@ -452,6 +473,14 @@ export class CustomerService {
         code: CUSTOMER_HAS_ACTIVE_REFERENCES_CODE,
         message:
           'Customer cannot be deleted because it has linked orders or invoices. Use archive/deactivate instead.',
+      });
+    }
+
+    if (counts.billToOrders > 0) {
+      throw new ConflictException({
+        code: CUSTOMER_IS_BILL_TO_CODE,
+        message:
+          'Customer cannot be deleted while workshop orders name it as bill-to customer.',
       });
     }
 
