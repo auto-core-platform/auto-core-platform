@@ -1184,6 +1184,22 @@ describe('Tyre storage (e2e)', () => {
       expect(await counts()).toEqual(before);
     });
 
+    it('rolls back set and CHECK_IN when the measurement write fails in the transaction', async () => {
+      const before = await counts();
+      const failed = await postSet(
+        baseBody('Atomic rollback', {
+          wheels: fourWheels({ dot: '0099' }),
+        }),
+      ).expect(400);
+      expect(failed.body.code).toBe('TYRE_DOT_INVALID_WEEK');
+      expect(await counts()).toEqual(before);
+      expect(
+        await tenantPrisma.tyreSet.count({
+          where: { tenant_id: tenantId, label: 'Atomic rollback' },
+        }),
+      ).toBe(0);
+    });
+
     it('returns the first set for a repeated Idempotency-Key', async () => {
       const key = `idem-${Date.now()}-same`;
       const body = baseBody('Idempotent', { wheels: fourWheels() });
