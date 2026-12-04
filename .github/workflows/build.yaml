@@ -14,8 +14,8 @@ on:
       - synchronize
       - reopened
       - edited
-      - labeled
-      - unlabeled
+  # labeled/unlabeled are not triggers here: a label change re-ran all ~18 jobs on an unchanged head.
+  # The only label gate (gate-override for Code Health) lives in code-health.yaml.
   # Push on main gives every squash-merge its own CI result. No paths-ignore: the PR trigger has none.
   push:
     branches:
@@ -113,6 +113,10 @@ jobs:
 
       - name: Verify bug regression at base script (unit tests)
         run: npm run bug-regression-at-base:test
+
+      - name: Verify pilot name guard script (unit tests)
+        # Was its own job: an 8 s test held a runner slot (~1 min with setup) on every PR run.
+        run: npm run pilot-name-guard:test
 
       - name: Verify declared PR risk meets path-derived minimum
         if: github.event_name == 'pull_request'
@@ -641,8 +645,21 @@ jobs:
           cache: npm
           cache-dependency-path: package-lock.json
 
+      - name: Restore workspace dependencies
+        id: node-modules
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # Same image, paths and key as backend-e2e, so both share one cache entry. Exact key only
+          # (no restore-keys): see backend-e2e. Saves the ~80 s npm ci per shard inside the container.
+          path: |
+            node_modules
+            apps/core-api/node_modules
+            apps/core-web/node_modules
+          key: node-modules-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('package-lock.json', 'package.json', 'apps/core-api/package.json', 'apps/core-web/package.json', '.nvmrc') }}
+
       - name: Install workspace dependencies
-        run: npm ci
+        if: steps.node-modules.outputs.cache-hit != 'true'
+        run: npm ci --prefer-offline --no-audit --no-fund
 
       - name: Runner CPU count
         run: echo "vCPUs=$(nproc)"
@@ -705,86 +722,3 @@ jobs:
 
       - name: Validate Terraform configuration
         run: terraform -chdir=infra validate
-
-  code-health:
-    # Fallow audit: fails only on findings this PR introduces (dead code, complexity, duplication,
-    # new suppressions, weakened tests). No continue-on-error: the check status is the result.
-    # Human override: allowlisted actor adds `gate-override` (CI runs on label/unlabeled).
-    name: Code Health (Fallow)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    permissions:
-      contents: read
-      pull-requests: read
-      checks: read
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          # Full history: audit compares against the merge base and attributes findings as new or inherited.
-          fetch-depth: 0
-
-      - name: Check gate-override label
-        id: override
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          GATE_OVERRIDE_ACTORS: ${{ vars.GATE_OVERRIDE_ACTORS }}
-        run: node .github/scripts/verify-gate-override.mjs
-
-      - name: Setup Node
-        if: steps.override.outputs.skip != 'true'
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: package-lock.json
-
-      - name: Install workspace dependencies
-        # Fallow resolves imports and tsconfig chains through node_modules; lifecycle scripts are not needed.
-        if: steps.override.outputs.skip != 'true'
-        run: npm ci --ignore-scripts --no-audit --no-fund
-
-      - name: Fallow audit
-        if: steps.override.outputs.skip != 'true'
-        uses: fallow-rs/fallow@57325d871dfae9cf383db5b27a0dec166b885135 # v3.50.0
-        with:
-          command: audit
-          version: 3.43.2
-          gate: new-only
-          # SARIF lands in the fallow-audit artifact. Code-scanning upload is off: audit SARIF has
-          # several runs per category, which the CodeQL upload action rejects.
-          format: sarif
-          sarif: false
-          annotations: true
-          artifacts-dir: fallow-artifacts
-          branded-token: false
-
-      - name: Upload Fallow results
-        if: always() && steps.override.outputs.skip != 'true'
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: fallow-audit
-          path: fallow-artifacts
-          retention-days: 14
-          if-no-files-found: warn
-
-  pilot-name-guard-tests:
-    name: Pilot Name Guard (Tests)
-    if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-
-      - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
-        with:
-          node-version-file: .nvmrc
-
-      - name: Verify pilot name guard script (unit tests)
-        run: npm run pilot-name-guard:test
-

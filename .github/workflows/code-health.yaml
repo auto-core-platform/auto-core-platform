@@ -1,0 +1,90 @@
+name: Code Health
+
+# Split from build.yaml so that adding or removing the `gate-override` label re-runs only this
+# audit. Before, every label change re-ran the whole PR Build Check (~18 jobs) on an unchanged head.
+# Job name stays "Code Health (Fallow)", so the check name on the PR does not change.
+on:
+  pull_request:
+    # Same bases as build.yaml.
+    branches:
+      - main
+      - 'feat/*'
+      - 'feature/*'
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+      - unlabeled
+
+concurrency:
+  group: code-health-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  code-health:
+    # Fallow audit: fails only on findings this PR introduces (dead code, complexity, duplication,
+    # new suppressions, weakened tests). No continue-on-error: the check status is the result.
+    # Human override: allowlisted actor adds `gate-override` (this workflow runs on labeled/unlabeled).
+    name: Code Health (Fallow)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read
+      checks: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # Full history: audit compares against the merge base and attributes findings as new or inherited.
+          fetch-depth: 0
+
+      - name: Check gate-override label
+        id: override
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GATE_OVERRIDE_ACTORS: ${{ vars.GATE_OVERRIDE_ACTORS }}
+        run: node .github/scripts/verify-gate-override.mjs
+
+      - name: Setup Node
+        if: steps.override.outputs.skip != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+
+      - name: Install workspace dependencies
+        # Fallow resolves imports and tsconfig chains through node_modules; lifecycle scripts are not needed.
+        if: steps.override.outputs.skip != 'true'
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Fallow audit
+        if: steps.override.outputs.skip != 'true'
+        uses: fallow-rs/fallow@57325d871dfae9cf383db5b27a0dec166b885135 # v3.50.0
+        with:
+          command: audit
+          version: 3.43.2
+          gate: new-only
+          # SARIF lands in the fallow-audit artifact. Code-scanning upload is off: audit SARIF has
+          # several runs per category, which the CodeQL upload action rejects.
+          format: sarif
+          sarif: false
+          annotations: true
+          artifacts-dir: fallow-artifacts
+          branded-token: false
+
+      - name: Upload Fallow results
+        if: always() && steps.override.outputs.skip != 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fallow-audit
+          path: fallow-artifacts
+          retention-days: 14
+          if-no-files-found: warn
