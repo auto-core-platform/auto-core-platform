@@ -334,6 +334,17 @@ export class TyreSetEventResponseDto {
   note!: string | null;
 }
 
+export class TyreSetNextWorkshopOrderDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty({ format: 'date-time' })
+  scheduledStartAt!: string;
+}
+
 export class TyreSetResponseDto {
   @ApiProperty()
   id!: string;
@@ -404,6 +415,14 @@ export class TyreSetResponseDto {
     description: 'Most recent tyre measurement linked to this set.',
   })
   latestMeasurement?: TyreMeasurementResponseDto | null;
+
+  @ApiPropertyOptional({
+    type: TyreSetNextWorkshopOrderDto,
+    nullable: true,
+    description:
+      'Due-for-swap list only: earliest open scheduled order of the same vehicle and site.',
+  })
+  nextWorkshopOrder?: TyreSetNextWorkshopOrderDto | null;
 
   @ApiPropertyOptional({ type: String })
   customerName?: string;
