@@ -17,9 +17,28 @@ Legal gate met (Memo 16, 2026-11-26). Binding ACP Accounting decisions of 2026-1
 
 Out of scope: code, cron/automatic runs, inkasso handover, DE rules, default interest, an as-of date for balances.
 
+## Code status (checked on `main` 09c9b44, 2026-12-04)
+
+The AUT-1073 ticket text describes the code as of `origin/main d82d67125`. Some of it has changed since. This spec follows the current code; the corrections are:
+
+| Ticket statement | Current code | Effect on this spec |
+|---|---|---|
+| Balance logic exists only in bank reconciliation | Shared function exists (AUT-1074, done): `apps/core-api/src/finance/receivables/invoice-balance.ts` with `computeInvoiceBalance` (TS) and `invoiceBalanceSql` (SQL). Used by bank (`bank-outstanding.ts`, `bank-matching.query.ts`), cash desk (`settlement-snapshot.validation.ts`) and invoice lists | Balance section describes the existing function; OP list and dunning reuse it |
+| `invoice-snapshot-commit.service.ts` L195–198 uses `seller.payment_terms_days ?? 0` | Fallback removed (AUT-1088, done). L199–206: `resolveInvoicePaymentTermsDays(invoice.customer, seller)` then `computeInvoiceDates(invoice, paymentDays, timeZone)`. Missing or invalid terms throw 422 `INVOICE_PAYMENT_TERMS_MISSING` | Due-date rule is already enforced; no new code ticket needed for the guard |
+| LegalEntity payment terms may be empty | `LegalEntity.payment_terms_days Int @default(14)`, not nullable (`schema.prisma` L541; migration `20261126150000_aut1088_mandatory_legal_entity_payment_terms`) | Mandatory by schema |
+| `Customer.payment_terms_days` is ignored | Used: the invoice customer's value wins over the LegalEntity value (`invoice-snapshot-v2.ts` L29–48). The separate bill-to payer is not there yet (AUT-638 in progress) | Bill-to precedence stays a target (AUT-638) |
+| `FINALIZED` excluded from bank (`bank-matching.query.ts` L80) | Bank includes it: `BANK_OPEN_INVOICE_STATUSES = [ISSUED, FINALIZED]` (L16–19, ADR-0040 amendment, AUT-1078). Invoices with a PENDING/UNKNOWN payment are not offered for matching (L88) | Only the cash desk still excludes `FINALIZED` |
+| Cash desk excludes `FINALIZED` (`settlement-snapshot.validation.ts` L17–25) | Still true: L21–30 allow only `ISSUED` workshop invoices; sales-order and vehicle-sale invoices are outside the settlement slice | Open: cash desk for `FINALIZED` needs its own code ticket (see Open questions) |
+| `sales/invoice-finalization.service.ts` L111–112 | Transition to `FINALIZED` now at L136 | Line reference only |
+| `bank-allocation.service.ts` L94–96, 395 | `invoiceRevision` at L95–103 (includes `updatedAt`); compared at L400 | Line reference only |
+| `schema.prisma` L621, L680, L627 | `Payment.external_receipt_date` L621, `BankTransaction.booking_date` L682, `Payment.createdAt` L629 | Line reference only |
+| Due date on the Vienna calendar day | Computed on the site's time zone (`resolveSiteTimeZone`), default `Europe/Vienna` (`DEFAULT_INVOICE_TIME_ZONE`) | Same day for all current AT sites; aging stays on Vienna day |
+
+Not yet in code (expected, later tickets): `FinanceSettings.dunning_enabled`, `InvoiceDunningState`, `finance.receivables.*` and `finance.dunning.*` permissions.
+
 ## Balance
 
-One function (AUT-1074), used by bank reconciliation, cash desk, OP list and dunning:
+One function (AUT-1074, implemented in `finance/receivables/invoice-balance.ts`), used by bank reconciliation, cash desk, OP list and dunning:
 
 | Field | Meaning |
 |---|---|
@@ -39,16 +58,16 @@ One function (AUT-1074), used by bank reconciliation, cash desk, OP list and dun
 | Status | Treatment |
 |---|---|
 | `ISSUED` | Open-capable |
-| `FINALIZED` (vehicle sale, sales orders) | Open-capable (decision 6). Today excluded from bank (`bank-matching.query.ts`) and cash desk (`settlement-snapshot.validation.ts`); both use the shared function |
+| `FINALIZED` (vehicle sale, sales orders) | Open-capable (decision 6). Bank already accepts it (AUT-1078). The cash desk (`settlement-snapshot.validation.ts`) still accepts only `ISSUED` workshop invoices. Both use the shared function |
 | `PAID` | Not open; shown as a hint only when balance != 0 |
 | DRAFT/VOID, legacy open items | Not in scope (legacy: ADR-0031) |
 
 ## Due date (decision 8)
 
 - Every invoice carries a payment term; due date is never empty.
-- LegalEntity `payment_terms_days` is mandatory. Invoice commit guard: no `due_date = null`, and no `due_date` silently equal to the invoice date because terms are missing. The `?? 0` fallback in `invoice-snapshot-commit.service.ts` goes away. An explicit 0-day term stays possible but must be set deliberately.
-- Bill-to customer `payment_terms_days` wins over the LegalEntity value (implemented via AUT-638).
-- The guard and its tests need a code ticket; this ticket is docs only.
+- LegalEntity `payment_terms_days` is mandatory. Invoice commit guard: no `due_date = null`, and no `due_date` silently equal to the invoice date because terms are missing. An explicit 0-day term stays possible but must be set deliberately.
+- Already implemented by AUT-1088: the `?? 0` fallback is gone, the column is non-null with default 14, and issue/finalize fails with 422 `INVOICE_PAYMENT_TERMS_MISSING` when no term resolves.
+- Precedence: bill-to customer `payment_terms_days` → invoice customer → LegalEntity → error. Today the invoice customer wins over the LegalEntity; the bill-to step comes with AUT-638.
 - The dunning proposal (AUT-1081) additionally refuses invoices without a valid due date.
 
 ## Aging buckets
@@ -108,10 +127,15 @@ Fees and interest appear only on the dunning letter. **Never booked, never in th
 - [ ] RKSV treatment when a fee is paid in cash/card (§ 131b BAO)
 - [ ] RZL/DATEV accounts for any later booking of fees/interest
 
+## Open questions
+
+- [ ] Cash desk for `FINALIZED` vehicle-sale and sales-order invoices (decision 6): which code ticket extends the settlement slice? None is linked yet.
+- [ ] Bill-to customer without own payment terms (AUT-638): fall back to the invoice customer or directly to the LegalEntity?
+
 ## Acceptance cases
 
 - [ ] RD-01: balance function returns all six fields; overpayment gives negative `signedBalance`, `outstanding` 0.
-- [ ] RD-02: `FINALIZED` vehicle-sale and sales-order invoices appear as open; bank and cash desk accept them.
+- [ ] RD-02: `FINALIZED` vehicle-sale and sales-order invoices appear as open in the OP list; bank accepts them (done, AUT-1078); cash desk per the open question below.
 - [ ] RD-03: PENDING/UNKNOWN payment is not subtracted and shows "payment under review".
 - [ ] RD-04: bucket boundaries evaluated on the Vienna calendar day (test across UTC midnight).
 - [ ] RD-05: commit for a LegalEntity without payment terms fails; `due_date` is never null or silently equal to the invoice date.

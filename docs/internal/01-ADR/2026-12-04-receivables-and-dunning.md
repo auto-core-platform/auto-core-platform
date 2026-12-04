@@ -15,15 +15,17 @@ tags: [adr, finance, receivables, dunning]
 
 ## Context
 
-Balance logic exists only inside bank reconciliation ([ADR-0040](2026-11-18-bank-reconciliation.md)). Nothing defines which invoice statuses are open, how pending payments, overpayments and fees count, or when an invoice is due. Open-item (OP) lists and dunning (AUT-1074…AUT-1086) need one contract so they do not each invent a balance. Three code facts drive the decisions:
+Balance logic started inside bank reconciliation ([ADR-0040](2026-11-18-bank-reconciliation.md)). Nothing defined which invoice statuses are open, how pending payments, overpayments and fees count, or when an invoice is due. Open-item (OP) lists and dunning (AUT-1074…AUT-1086) need one contract so they do not each invent a balance. Three code facts drove the decisions (ticket analysis on `d82d67125`):
 
-- `invoice-snapshot-commit.service.ts` computes dates with `seller.payment_terms_days ?? 0`, and `persistV2Snapshot` overwrites `due_date`. A LegalEntity without terms gives due date = invoice date, so the invoice is overdue at once and dunnable. `Customer.payment_terms_days` exists but is ignored.
-- `FINALIZED` invoices (vehicle sale, sales orders) are excluded from bank matching and the cash desk, although they are receivable.
+- `invoice-snapshot-commit.service.ts` computed dates with `seller.payment_terms_days ?? 0`, and `persistV2Snapshot` overwrites `due_date`. A LegalEntity without terms gave due date = invoice date, so the invoice was overdue at once and dunnable.
+- `FINALIZED` invoices (vehicle sale, sales orders) were excluded from bank matching and the cash desk, although they are receivable.
 - Bank undo compares the invoice revision including `updatedAt` (`bank-allocation.service.ts`), so any dunning write to `Invoice` would break undo.
+
+Checked on `main` 09c9b44 (2026-12-04): the shared balance function exists (AUT-1074, `finance/receivables/invoice-balance.ts`); the `?? 0` fallback is gone and terms are mandatory (AUT-1088, 422 `INVOICE_PAYMENT_TERMS_MISSING`); bank matching accepts `FINALIZED` (AUT-1078). The cash desk still accepts only `ISSUED` workshop invoices. The spec's "Code status" section lists the details.
 
 ## Decision
 
-1. **One balance function** returns `{gross, credited, paid, pending, outstanding (>= 0), signedBalance}`. Bank, cash desk, OP list and dunning all use it (AUT-1074). Builds on the balance rule in [ADR-0040](2026-11-18-bank-reconciliation.md).
+1. **One balance function** returns `{gross, credited, paid, pending, outstanding (>= 0), signedBalance}`. Bank, cash desk, OP list and dunning all use it (AUT-1074, implemented). Builds on the balance rule in [ADR-0040](2026-11-18-bank-reconciliation.md).
 2. **Open-capable statuses are `ISSUED` and `FINALIZED`** (ACP Accounting decision 6). `PAID` with balance != 0 appears only as a hint.
 3. **PENDING/UNKNOWN payments are not subtracted** and are flagged "payment under review". Overpayment is a negative `signedBalance`; no offsetting between invoices.
 4. **Aging buckets** (not due, 1–30, 31–60, 61–90, >90 days) use the Europe/Vienna calendar day.
@@ -31,7 +33,7 @@ Balance logic exists only inside bank reconciliation ([ADR-0040](2026-11-18-bank
 6. **Fees and interest (decision 9)** appear only on the dunning letter. They are never booked, never in the accounting export ([ADR-0023](2026-09-20-legal-invoicing-and-accounting-export.md)), never in the OP balance. Default interest is out of MVP.
 7. **Dunning state, level and block live in a separate table** (`InvoiceDunningState`), not on `Invoice`.
 8. **Permissions** follow the [ADR-0034](2026-11-02-custom-tenant-roles.md) catalogue pattern: `finance.receivables.read`, `finance.dunning.read|run|approve|settings.update|block.update`.
-9. **Due date is never empty (decision 8).** LegalEntity payment terms become mandatory, and invoice commit is guarded: no null `due_date`, none silently equal to the invoice date because terms are missing. The `?? 0` fallback goes away; an explicit 0-day term stays possible. Bill-to customer terms win over the LegalEntity value (AUT-638).
+9. **Due date is never empty (decision 8).** LegalEntity payment terms become mandatory, and invoice commit is guarded: no null `due_date`, none silently equal to the invoice date because terms are missing. The `?? 0` fallback is removed (AUT-1088); an explicit 0-day term stays possible. Bill-to customer terms win over the LegalEntity value (AUT-638, open).
 10. **Legal rules** (Vorgaben 1–9: fee limits, letter content, tax, retention, email) are binding and listed with statute sections in the spec.
 11. **Lists** follow [ADR-0035](2026-11-02-cursor-based-infinite-lists.md) and [ADR-0038](2026-11-08-authoritative-scope-context-for-cursor-lists.md); migrated legacy balances stay under [ADR-0031](2026-10-19-incadea-migration-hard-cutover.md).
 
@@ -45,7 +47,8 @@ Balance logic exists only inside bank reconciliation ([ADR-0040](2026-11-18-bank
 
 ### Negative
 
-- Tenants must maintain payment terms before they can issue (guard needs a code ticket).
+- Tenants must maintain payment terms before they can issue (guard in place since AUT-1088).
+- The cash desk does not yet settle `FINALIZED` invoices; that needs a separate code ticket.
 - Fees and interest never reach the books until the tax-advisor items are closed.
 
 ### Neutral
@@ -73,4 +76,4 @@ Balance logic exists only inside bank reconciliation ([ADR-0040](2026-11-18-bank
 
 | Field | Value |
 |-------|-------|
-| Issues | AUT-1073; builds AUT-1074…AUT-1086; related AUT-638 |
+| Issues | AUT-1073; builds AUT-1074…AUT-1086; related AUT-638, AUT-1078, AUT-1088 |
