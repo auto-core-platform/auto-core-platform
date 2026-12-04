@@ -266,7 +266,8 @@
       "errors": {
         "integer": "Bitte eine ganze Zahl eingeben.",
         "range": "Bitte 0 bis {{max}} Tage eingeben."
-      }
+      },
+      "save": "Speichern"
     }
   },
   "activity": {

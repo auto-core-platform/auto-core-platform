@@ -11,6 +11,7 @@ import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGa
 import { TyreSetsSummary } from '@/features/tyre-storage/TyreSetsSummary'
 import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSection'
 import { CustomerBlockEditorSection } from '@/components/customers/CustomerBlockEditorSection'
+import { CustomerPaymentTermsEditorSection } from '@/components/customers/CustomerPaymentTermsEditorSection'
 import type { CustomerDetailResponse } from './customer-detail-model'
 
 function useSaveCustomerField(customerId: string) {
@@ -213,6 +214,11 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
           customerId={customer.id}
           blockLevel={customer.block_level}
           blockReason={customer.block_reason}
+        />
+        <CustomerPaymentTermsEditorSection
+          customerId={customer.id}
+          days={customer.payment_terms_days}
+          text={customer.payment_terms_text}
         />
       </CardContent>
     </Card>

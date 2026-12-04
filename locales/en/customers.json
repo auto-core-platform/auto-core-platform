@@ -266,7 +266,8 @@
       "errors": {
         "integer": "Enter a whole number.",
         "range": "Enter 0 to {{max}} days."
-      }
+      },
+      "save": "Save"
     }
   },
   "activity": {
