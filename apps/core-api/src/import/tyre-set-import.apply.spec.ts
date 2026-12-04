@@ -10,8 +10,15 @@ function makeTx(overrides: Record<string, unknown> = {}) {
   const createdMappings: Array<Record<string, unknown>> = [];
   const updatedRows: Array<Record<string, unknown>> = [];
   const writtenAudits: Prisma.AuditLogUncheckedCreateInput[] = [];
+  const steps: string[] = [];
+  const rawQueries: Array<{ sql: string; values: unknown[] }> = [];
 
   const tx = {
+    $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) => {
+      steps.push('raw-query');
+      rawQueries.push({ sql: strings.join('?'), values });
+      return [];
+    },
     customer: {
       findFirst: async ({ where }: { where: { id: string; tenant_id: string } }) =>
         where.tenant_id === 'tenant-a' && where.id === 'cust-1'
@@ -25,10 +32,12 @@ function makeTx(overrides: Record<string, unknown> = {}) {
           : null,
     },
     site: {
-      findFirst: async ({ where }: { where: { id: string; tenant_id: string } }) =>
-        where.tenant_id === 'tenant-a' && where.id === 'site-1'
+      findFirst: async ({ where }: { where: { id: string; tenant_id: string } }) => {
+        steps.push('site-active-check');
+        return where.tenant_id === 'tenant-a' && where.id === 'site-1'
           ? { id: 'site-1' }
-          : null,
+          : null;
+      },
     },
     storageLocation: {
       findFirst: async ({ where }: { where: { id: string; tenant_id: string; site_id: string } }) =>
@@ -80,6 +89,8 @@ function makeTx(overrides: Record<string, unknown> = {}) {
     createdMappings,
     updatedRows,
     writtenAudits,
+    steps,
+    rawQueries,
   };
 }
 
@@ -194,7 +205,33 @@ describe('applyTyreSetImportRow', () => {
       entity_id: 'tyre-set-1',
     });
 
+    // The audit after-image keeps both source dates as import provenance.
     expect(writtenAudits).toHaveLength(1);
+    expect(writtenAudits[0].after).toMatchObject({
+      stored_since: '2026-04-10',
+      last_change_on: '2026-04-10',
+      importJobId: 'job-1',
+    });
+  });
+
+  // Catches a set created on a site deactivated (or a bin deleted) between the active check and the insert.
+  it('locks the site row before rechecking that the site is active', async () => {
+    const { tx, steps, rawQueries } = makeTx();
+
+    await applyTyreSetImportRow(tx, makeCtx(), {
+      row_no: 1,
+      action: ImportRowAction.CREATE,
+      entity_id: null,
+      external_id: 'TYRE-001',
+      normalized_json: VALID_PAYLOAD,
+    });
+
+    expect(steps.indexOf('raw-query')).toBeGreaterThanOrEqual(0);
+    expect(steps.indexOf('raw-query')).toBeLessThan(
+      steps.indexOf('site-active-check'),
+    );
+    expect(rawQueries[0].sql).toContain('FOR UPDATE');
+    expect(rawQueries[0].values).toEqual(['tenant-a', 'site-1']);
   });
 
   it('writes nothing when action is SKIP (idempotent re-run)', async () => {

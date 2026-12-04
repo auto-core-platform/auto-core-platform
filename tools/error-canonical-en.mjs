@@ -199,6 +199,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The label matches more than one storage location. Check the storage location.',
   IMPORT_TYRE_BIN_LABEL_ONLY:
     'No matching storage location found; keeping the bin label as free text.',
+  IMPORT_TYRE_INCOMPLETE_DATA:
+    'A detail is missing in the source data. Review it before cutover.',
   IMPORT_TYRE_MIXED_SEASONS:
     'Mixed seasons detected in the tyre set. Check the season.',
   IMPORT_TYRE_RETURNED_HISTORY_DISABLED:

@@ -283,6 +283,7 @@
     "IMPORT_SUPPLIER_VENDOR_REQUIRED": "Für diese Preisliste fehlt der Lieferant. Bitte wählen Sie einen Lieferanten.",
     "IMPORT_TYRE_AMBIGUOUS_BIN": "Die Bezeichnung passt zu mehr als einem Lagerplatz. Bitte prüfen Sie den Lagerplatz.",
     "IMPORT_TYRE_BIN_LABEL_ONLY": "Kein passender Lagerplatz gefunden; die Bezeichnung wird als Freitext gespeichert.",
+    "IMPORT_TYRE_INCOMPLETE_DATA": "In den Quelldaten fehlt eine Angabe. Bitte prüfen Sie sie vor der Übernahme.",
     "IMPORT_TYRE_MIXED_SEASONS": "Gemischte Saisons im Reifensatz erkannt. Bitte prüfen Sie die Saison.",
     "IMPORT_TYRE_RETURNED_HISTORY_DISABLED": "Ausgelagerter Reifensatz wurde übersprungen, da die Rückgaben-Option deaktiviert ist.",
     "IMPORT_TYRE_RETURNED_OLDER_THAN_12_MONTHS": "Ausgelagerter Reifensatz ist älter als 12 Monate und wird nicht importiert.",

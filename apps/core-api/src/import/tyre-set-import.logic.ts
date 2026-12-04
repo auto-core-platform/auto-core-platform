@@ -26,6 +26,7 @@ export const TYRE_SET_ISSUE_CODES = {
   UNKNOWN_BIN: IMPORT_ERROR_CODES.TYRE_UNKNOWN_BIN,
   AMBIGUOUS_BIN: IMPORT_ERROR_CODES.TYRE_AMBIGUOUS_BIN,
   BIN_LABEL_ONLY: IMPORT_ERROR_CODES.TYRE_BIN_LABEL_ONLY,
+  INCOMPLETE_DATA: IMPORT_ERROR_CODES.TYRE_INCOMPLETE_DATA,
   MIXED_SEASONS: IMPORT_ERROR_CODES.TYRE_MIXED_SEASONS,
   RETURNED_HISTORY_DISABLED: IMPORT_ERROR_CODES.TYRE_RETURNED_HISTORY_DISABLED,
   RETURNED_OLDER_THAN_12_MONTHS:
@@ -69,14 +70,17 @@ const ALLOWED_POSITIONS = new Set([
   'SPARE_1',
   'SPARE_2',
 ]);
-const ALLOWED_POS_FIELDS = new Set([
+/** Every position object carries exactly these properties; JSON null means unknown. */
+const POSITION_FIELDS = [
   'brand',
   'model',
   'dimension',
   'dot_code',
   'tread_depth_mm',
-  'season',
-]);
+] as const;
+const ALLOWED_POS_FIELDS = new Set<string>(POSITION_FIELDS);
+/** Decimal string with exactly two fraction digits, no sign or exponent. */
+const TREAD_DEPTH_PATTERN = /^\d{1,2}\.\d{2}$/;
 
 type TyrePositionSnapshot = {
   brand: string | null;
@@ -90,14 +94,12 @@ type ParsedPositions = {
   treadDepths: Record<string, number> | null;
   dotCodes: string[];
   positions: Record<string, TyrePositionSnapshot> | null;
-  hasMixedSeasons: boolean;
 };
 
 type CommonTyreFacts = {
   brand: string | null;
   model: string | null;
   dimension: string | null;
-  season: TyreSeason;
 };
 
 type NormalizedTyreSetRow = {
@@ -208,14 +210,13 @@ function parseTreadDepth(
   raw: unknown,
   issues: ImportRowIssue[],
 ): number | null {
+  // A missing property is reported by checkPositionKeys.
   if (raw === null || raw === undefined) return null;
   const num =
-    typeof raw === 'number'
-      ? raw
-      : typeof raw === 'string' && /^\d+(\.\d{1,2})?$/.test(raw)
-        ? Number(raw)
-        : Number.NaN;
-  if (Number.isNaN(num) || num < 0 || num > 20) {
+    typeof raw === 'string' && TREAD_DEPTH_PATTERN.test(raw)
+      ? Number(raw)
+      : Number.NaN;
+  if (Number.isNaN(num) || num > 20) {
     issues.push(
       invalidIssue(
         'positions_json',
@@ -242,6 +243,16 @@ function checkPositionKeys(
       );
     }
   }
+  for (const key of POSITION_FIELDS) {
+    if (!(key in obj)) {
+      issues.push(
+        invalidIssue(
+          'positions_json',
+          `${posKey}.${key} is required (use null when unknown)`,
+        ),
+      );
+    }
+  }
 }
 
 function checkPositionCommonMatches(
@@ -253,11 +264,11 @@ function checkPositionCommonMatches(
   for (const field of ['brand', 'model', 'dimension'] as const) {
     const val = obj[field];
     if (val === null || val === undefined) continue;
-    if (typeof val !== 'string') {
+    if (typeof val !== 'string' || val.trim() === '') {
       issues.push(
         invalidIssue(
           'positions_json',
-          `${posKey}.${field} must be string or null`,
+          `${posKey}.${field} must be a nonempty string or null`,
         ),
       );
     } else if (common[field] && val !== common[field]) {
@@ -281,7 +292,6 @@ function validatePositionEntry(
     treadDepths: Record<string, number>;
     dotCodes: string[];
     positions: Record<string, TyrePositionSnapshot>;
-    seasons: Set<string>;
   },
 ): void {
   if (!entry || typeof entry !== 'object' || Array.isArray(entry)) {
@@ -307,13 +317,45 @@ function validatePositionEntry(
     dot_code: dot,
     tread_depth_mm: depth,
   };
+}
 
-  if (typeof obj.season === 'string' && VALID_SEASONS.has(obj.season)) {
-    acc.seasons.add(obj.season);
-    if (common.season && obj.season !== common.season) {
-      acc.seasons.add(common.season);
+function endOfJsonString(raw: string, start: number): number {
+  let index = start + 1;
+  while (raw[index] !== '"') {
+    index += raw[index] === '\\' ? 2 : 1;
+  }
+  return index;
+}
+
+function nextNonSpaceChar(raw: string, from: number): string | undefined {
+  let index = from;
+  while (index < raw.length && /\s/.test(raw[index])) index++;
+  return raw[index];
+}
+
+/**
+ * Returns a key that occurs twice in one object of already-parsed JSON, or null.
+ * JSON.parse keeps only the last duplicate, so the earlier position would be lost silently.
+ */
+function findDuplicateJsonKey(raw: string): string | null {
+  const scopes: Array<Set<string> | null> = [];
+  for (let index = 0; index < raw.length; index++) {
+    const char = raw[index];
+    if (char === '{') scopes.push(new Set());
+    else if (char === '[') scopes.push(null);
+    else if (char === '}' || char === ']') scopes.pop();
+    else if (char === '"') {
+      const end = endOfJsonString(raw, index);
+      const scope = scopes[scopes.length - 1];
+      if (scope && nextNonSpaceChar(raw, end + 1) === ':') {
+        const key = JSON.parse(raw.slice(index, end + 1)) as string;
+        if (scope.has(key)) return key;
+        scope.add(key);
+      }
+      index = end;
     }
   }
+  return null;
 }
 
 function parseRawPositionsObject(
@@ -333,6 +375,16 @@ function parseRawPositionsObject(
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
     issues.push(
       invalidIssue('positions_json', 'positions_json must be a JSON object'),
+    );
+    return null;
+  }
+  const duplicateKey = findDuplicateJsonKey(raw);
+  if (duplicateKey !== null) {
+    issues.push(
+      invalidIssue(
+        'positions_json',
+        `positions_json repeats the key "${duplicateKey}"`,
+      ),
     );
     return null;
   }
@@ -356,28 +408,14 @@ function parsePositionsJson(
   cutoffYear: number,
   issues: ImportRowIssue[],
 ): ParsedPositions {
-  if (!raw) {
-    return {
-      treadDepths: null,
-      dotCodes: [],
-      positions: null,
-      hasMixedSeasons: false,
-    };
-  }
-  const entries = parseRawPositionsObject(raw, tyreCount, issues);
+  const entries = raw ? parseRawPositionsObject(raw, tyreCount, issues) : null;
   if (!entries) {
-    return {
-      treadDepths: null,
-      dotCodes: [],
-      positions: null,
-      hasMixedSeasons: false,
-    };
+    return { treadDepths: null, dotCodes: [], positions: null };
   }
   const acc = {
     treadDepths: {} as Record<string, number>,
     dotCodes: [] as string[],
     positions: {} as Record<string, TyrePositionSnapshot>,
-    seasons: new Set<string>(),
   };
   for (const [posKey, entry] of entries) {
     if (!ALLOWED_POSITIONS.has(posKey)) {
@@ -393,7 +431,6 @@ function parsePositionsJson(
       Object.keys(acc.treadDepths).length > 0 ? acc.treadDepths : null,
     dotCodes: [...new Set(acc.dotCodes)],
     positions: Object.keys(acc.positions).length > 0 ? acc.positions : null,
-    hasMixedSeasons: acc.seasons.size > 1,
   };
 }
 
@@ -497,10 +534,11 @@ function normalizeTyreSetRecord(
   const positions = parsePositionsJson(
     cell(record, mapping, 'positions_json'),
     tyre_count,
-    { brand, model, dimension, season },
+    { brand, model, dimension },
     Number(cutoff.slice(0, 4)),
     issues,
   );
+  // A mixed-season observation lives in condition_notes (spec); season stays one TyreSeason.
   const notesIndicateMixed =
     condition_notes !== null &&
     /mixed\s*season|mischbereifung/i.test(condition_notes);
@@ -530,10 +568,73 @@ function normalizeTyreSetRecord(
       stored_since,
       last_change_on,
       planned_swap_on,
-      hasMixedSeasons: positions.hasMixedSeasons || notesIndicateMixed,
+      hasMixedSeasons: notesIndicateMixed,
     },
     issues,
   };
+}
+
+function incompleteIssue(field: string, message: string): ImportRowIssue {
+  return { code: TYRE_SET_ISSUE_CODES.INCOMPLETE_DATA, message, field };
+}
+
+function incompletePositionWarnings(
+  row: NormalizedTyreSetRow,
+): ImportRowIssue[] {
+  const positions = Object.entries(row.positions_json ?? {});
+  const warnings: ImportRowIssue[] = [];
+  if (positions.length < row.tyre_count) {
+    warnings.push(
+      incompleteIssue(
+        'positions_json',
+        `Positional detail covers ${positions.length} of ${row.tyre_count} tyres`,
+      ),
+    );
+  }
+  if (positions.length === 0) return warnings;
+  for (const [posKey, snapshot] of positions) {
+    if (Object.values(snapshot).every((value) => value === null)) {
+      warnings.push(
+        incompleteIssue('positions_json', `${posKey} has no observed facts`),
+      );
+    }
+  }
+  if (row.dot_codes.length === 0) {
+    warnings.push(
+      incompleteIssue(
+        'positions_json',
+        'dot_code is unknown for every position',
+      ),
+    );
+  }
+  if (row.tread_depth_mm_json === null) {
+    warnings.push(
+      incompleteIssue(
+        'positions_json',
+        'tread_depth_mm is unknown for every position',
+      ),
+    );
+  }
+  return warnings;
+}
+
+/** Field-specific warnings for unknown facts on an IN_STORAGE row; never invents a value. */
+function incompleteDataWarnings(row: NormalizedTyreSetRow): ImportRowIssue[] {
+  if (row.status !== TyreSetStatus.IN_STORAGE) return [];
+  const positions = Object.values(row.positions_json ?? {});
+  const warnings: ImportRowIssue[] = [];
+  for (const field of ['brand', 'model', 'dimension'] as const) {
+    if (!row[field] && positions.every((pos) => pos[field] === null)) {
+      warnings.push(incompleteIssue(field, `${field} is unknown`));
+    }
+  }
+  warnings.push(...incompletePositionWarnings(row));
+  for (const field of ['stored_since', 'last_change_on'] as const) {
+    if (!row[field]) {
+      warnings.push(incompleteIssue(field, `${field} is unknown`));
+    }
+  }
+  return warnings;
 }
 
 function binsOutsideStorage(row: NormalizedTyreSetRow): ImportRowIssue[] {
@@ -723,6 +824,7 @@ function resolveTyreSetReferences(
   }
 
   if (!resolveStatusScope(prepared, row, ctx, cutoff)) return;
+  prepared.warnings.push(...incompleteDataWarnings(row));
 
   resolveCustomerAndVehicle(prepared, row, ctx);
 

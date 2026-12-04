@@ -170,6 +170,119 @@ describe('planTyreSetRows', () => {
     });
   });
 
+  const fullPosition = (overrides: Record<string, unknown> = {}) =>
+    JSON.stringify({
+      brand: null,
+      model: null,
+      dimension: null,
+      dot_code: '1024',
+      tread_depth_mm: '6.50',
+      ...overrides,
+    });
+
+  // Catches positions_json facts that were silently dropped or accepted outside the v1.1 contract.
+  it.each<[string, string, Record<string, string>?]>([
+    [
+      'a duplicate position key (the first wheel would be lost)',
+      `{"FL":${fullPosition()},"FL":${fullPosition({ tread_depth_mm: '3.00' })}}`,
+    ],
+    [
+      'a property outside the five contract properties',
+      `{"FL":${fullPosition({ season: 'SUMMER' })}}`,
+    ],
+    [
+      'a position that omits a contract property',
+      `{"FL":${JSON.stringify({ brand: null, model: null, dimension: null, dot_code: '1024' })}}`,
+    ],
+    [
+      'an empty string standing in for an unknown brand',
+      `{"FL":${fullPosition({ brand: '' })}}`,
+      { brand: '' },
+    ],
+    [
+      'a tread depth without exactly two fraction digits',
+      `{"FL":${fullPosition({ tread_depth_mm: '6.5' })}}`,
+    ],
+    [
+      'a tread depth given as a JSON number',
+      `{"FL":${fullPosition({ tread_depth_mm: 6.5 })}}`,
+    ],
+  ])('rejects positions_json with %s', (_case, positionsJson, overrides) => {
+    const [result] = planTyreSetRows(
+      [
+        {
+          rowNo: 1,
+          record: makeRecord({ ...overrides, positions_json: positionsJson }),
+        },
+      ],
+      IDENTITY_MAPPING,
+      makeCtx(),
+    );
+
+    expect(result.action).toBe(ImportRowAction.ERROR);
+    expect(result.errors.map((error) => error.field)).toContain(
+      'positions_json',
+    );
+  });
+
+  // Catches IN_STORAGE rows with unknown facts being created without the spec's incomplete-data warnings.
+  it('warns per unknown fact on an IN_STORAGE row and still creates it', () => {
+    const [blank, partial] = planTyreSetRows(
+      [
+        {
+          rowNo: 1,
+          record: makeRecord({
+            external_id: 'TYRE-BLANK',
+            brand: '',
+            model: '',
+            dimension: '',
+            positions_json: '',
+            stored_since: '',
+            last_change_on: '',
+          }),
+        },
+        {
+          rowNo: 2,
+          record: makeRecord({
+            external_id: 'TYRE-PARTIAL',
+            positions_json: `{"FL":${JSON.stringify({
+              brand: null,
+              model: null,
+              dimension: null,
+              dot_code: null,
+              tread_depth_mm: null,
+            })}}`,
+          }),
+        },
+      ],
+      IDENTITY_MAPPING,
+      makeCtx(),
+    );
+
+    expect(blank.action).toBe(ImportRowAction.CREATE);
+    const blankIncomplete = blank.warnings.filter(
+      (warning) => warning.code === TYRE_SET_ISSUE_CODES.INCOMPLETE_DATA,
+    );
+    expect(blankIncomplete.map((warning) => warning.field).sort()).toEqual([
+      'brand',
+      'dimension',
+      'last_change_on',
+      'model',
+      'positions_json',
+      'stored_since',
+    ]);
+
+    expect(partial.action).toBe(ImportRowAction.CREATE);
+    const partialIncomplete = partial.warnings.filter(
+      (warning) => warning.code === TYRE_SET_ISSUE_CODES.INCOMPLETE_DATA,
+    );
+    // 1 of 4 positions, an all-null position, no DOT code, no tread depth.
+    expect(partialIncomplete).toHaveLength(4);
+    expect(
+      partialIncomplete.every((warning) => warning.field === 'positions_json'),
+    ).toBe(true);
+  });
+
   it('links StorageLocation when bin_label matches an existing site location, otherwise keeps bin_label', () => {
     const [matched, unmatched] = planTyreSetRows(
       [

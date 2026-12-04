@@ -8,6 +8,7 @@ import {
   TyreSetEventType,
   TyreSetStatus,
 } from '@prisma/client';
+import { lockActiveSiteForLocationWrites } from '../inventory/location-deletion.helpers.js';
 import { importBaselineNote } from '../tyre-storage/tyre-set-event.helpers.js';
 import { dateToDay, dayToDate } from '../vehicle/vehicle-party-date.util.js';
 import {
@@ -85,6 +86,11 @@ async function assertReferencesInTenant(
   tenantId: string,
   payload: TyreSetPayload,
 ): Promise<void> {
+  // Site-row lock first (ADR-0022): serializes with site deactivation and bin deletion.
+  await lockActiveSiteForLocationWrites(tx, {
+    tenantId,
+    siteId: payload.site_id,
+  });
   const [customer, site] = await Promise.all([
     tx.customer.findFirst({
       where: { id: payload.customer_id, tenant_id: tenantId },
@@ -196,6 +202,7 @@ export async function applyTyreSetImportRow(
       location_id: created.location_id,
       status: created.status,
       stored_since: dateToDay(created.stored_since),
+      last_change_on: dateToDay(created.last_change_on),
       planned_swap_on: dateToDay(created.planned_swap_on),
     },
   );
