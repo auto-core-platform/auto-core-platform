@@ -329,7 +329,7 @@
       "selectCustomerToCreate": "Wählen Sie in den Filtern einen Kunden, um hier einen Satz anzulegen",
       "filters": {
         "plateVin": "Kennzeichen / FIN",
-        "searchPlateVin": "Kennzeichen oder FIN suchen…",
+        "searchPlateVin": "Kennzeichen oder FIN",
         "customer": "Kunde",
         "season": "Saison",
         "status": "Status",
