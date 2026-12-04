@@ -55,7 +55,7 @@ describe('import entity type registry', () => {
     );
   });
 
-  it('opens the wizard only for the four wizard types', () => {
+  it('opens the wizard only for the wizard types', () => {
     expect(
       listImportEntityTypes()
         .filter((entry) => entry.wizard)
@@ -65,6 +65,7 @@ describe('import entity type registry', () => {
       ImportEntityType.CUSTOMER,
       ImportEntityType.LABOR_OPERATION,
       ImportEntityType.SUPPLIER_PRICE_LIST,
+      ImportEntityType.TYRE_SET,
       ImportEntityType.VEHICLE,
     ]);
   });

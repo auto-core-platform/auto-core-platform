@@ -16968,7 +16968,8 @@
                       "SUPPLIER_PRICE_LIST",
                       "LABOR_OPERATION",
                       "VEHICLE_PARTY",
-                      "VEHICLE_DUE_DATE"
+                      "VEHICLE_DUE_DATE",
+                      "TYRE_SET"
                     ]
                   },
                   "sourceSystem": {
@@ -17019,7 +17020,8 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "VEHICLE_PARTY",
-                "VEHICLE_DUE_DATE"
+                "VEHICLE_DUE_DATE",
+                "TYRE_SET"
               ],
               "type": "string"
             }
@@ -17173,7 +17175,8 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "VEHICLE_PARTY",
-                "VEHICLE_DUE_DATE"
+                "VEHICLE_DUE_DATE",
+                "TYRE_SET"
               ],
               "type": "string"
             }
@@ -42755,7 +42758,8 @@
           "SUPPLIER_PRICE_LIST",
           "LABOR_OPERATION",
           "VEHICLE_PARTY",
-          "VEHICLE_DUE_DATE"
+          "VEHICLE_DUE_DATE",
+          "TYRE_SET"
         ]
       },
       "ImportEntityTypeResponseDto": {
@@ -42845,6 +42849,20 @@
                   "external_id",
                   "vehicle_external_id",
                   "kind"
+                ]
+              },
+              {
+                "entity_type": "TYRE_SET",
+                "wizard": true,
+                "required_fields": [
+                  "external_id",
+                  "customer_external_id",
+                  "site_code",
+                  "label",
+                  "season",
+                  "tyre_count",
+                  "rim_type",
+                  "status"
                 ]
               }
             ],

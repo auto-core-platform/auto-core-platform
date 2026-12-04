@@ -1141,7 +1141,8 @@
         "fillEmptyOnly": "Nur leere Felder füllen",
         "allowMissingVin": "FIN optional",
         "invalidVatAsError": "Ungültige UID als Fehler",
-        "createCatalogItems": "Neue Artikel im Katalog anlegen"
+        "createCatalogItems": "Neue Artikel im Katalog anlegen",
+        "includeReturnedHistory": "Rückgaben (letzte 12 Monate)"
       },
       "previewTitle": "Vorschau (erste 20 Zeilen)",
       "uploadProgress": "CSV wird hochgeladen… {{percent}} %",

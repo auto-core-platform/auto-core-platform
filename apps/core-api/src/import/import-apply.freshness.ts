@@ -36,6 +36,8 @@ const TARGET_LOOKUPS: Partial<Record<ImportEntityType, TargetLookup>> = {
     ]);
     return found(record) || found(notice);
   },
+  [ImportEntityType.TYRE_SET]: async (tx, tenantId, id) =>
+    found(await tx.tyreSet.findFirst({ where: { tenant_id: tenantId, id } })),
 };
 
 async function assertTargetExists(

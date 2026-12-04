@@ -1141,7 +1141,8 @@
         "fillEmptyOnly": "Fill empty only",
         "allowMissingVin": "Allow missing VIN",
         "invalidVatAsError": "Invalid VAT ID as error",
-        "createCatalogItems": "Create new catalog items"
+        "createCatalogItems": "Create new catalog items",
+        "includeReturnedHistory": "Returned sets (last 12 months)"
       },
       "previewTitle": "Preview (first 20 rows)",
       "uploadProgress": "Uploading CSV… {{percent}}%",

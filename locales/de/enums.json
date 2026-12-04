@@ -179,7 +179,8 @@
     "SUPPLIER_PRICE_LIST": "Lieferantenpreisliste",
     "LABOR_OPERATION": "Arbeitswerte",
     "VEHICLE_PARTY": "Fahrzeugbeteiligte",
-    "VEHICLE_DUE_DATE": "Fahrzeugfälligkeiten"
+    "VEHICLE_DUE_DATE": "Fahrzeugfälligkeiten",
+    "TYRE_SET": "Reifensätze"
   },
   "importField": {
     "customer": {
@@ -231,6 +232,27 @@
       "fitment_year_from": "Baujahr von",
       "fitment_year_to": "Baujahr bis",
       "fitment_engine_code": "Motorcode"
+    },
+    "tyreSet": {
+      "external_id": "Reifensatz-Nr",
+      "customer_external_id": "Kunden-Nr",
+      "vehicle_external_id": "Fahrzeug-Nr",
+      "site_code": "Standort-Code",
+      "bin_code": "Lagerplatz-Code",
+      "bin_label": "Lagerplatz-Bezeichnung",
+      "label": "Bezeichnung",
+      "season": "Saison",
+      "tyre_count": "Anzahl",
+      "rim_type": "Felgentyp",
+      "brand": "Marke",
+      "model": "Modell",
+      "dimension": "Dimension",
+      "positions_json": "Positionen (JSON)",
+      "condition_notes": "Zustandshinweise",
+      "status": "Status",
+      "stored_since": "Eingelagert seit",
+      "last_change_on": "Letzte Änderung",
+      "planned_swap_on": "Geplanter Wechsel"
     }
   },
   "documentBrandAssetState": {

@@ -15,12 +15,13 @@ const wizardEntries = registry.filter((entry) => entry.wizard)
 const apiOnlyEntries = registry.filter((entry) => !entry.wizard)
 
 describe('import entity types from the core-api registry', () => {
-  it('offers the four wizard types in registry order', () => {
+  it('offers the wizard types in registry order', () => {
     expect(wizardImportEntityTypes(registry)).toEqual([
       'CUSTOMER',
       'VEHICLE',
       'SUPPLIER_PRICE_LIST',
       'LABOR_OPERATION',
+      'TYRE_SET',
     ])
   })
 
