@@ -244,6 +244,30 @@ describe('planTyreSetRows', () => {
     );
   });
 
+  it('rejects a RETURNED row that still has a bin label', () => {
+    const [result] = planTyreSetRows(
+      [
+        {
+          rowNo: 1,
+          record: makeRecord({
+            external_id: 'TYRE-RET-BIN',
+            status: 'RETURNED',
+            bin_code: '',
+            bin_label: 'Shelf B-99',
+            last_change_on: '2026-10-01',
+          }),
+        },
+      ],
+      IDENTITY_MAPPING,
+      makeCtx({
+        options: { cutover_date: '2026-11-01', include_returned_history: true },
+      }),
+    );
+
+    expect(result.action).toBe(ImportRowAction.ERROR);
+    expect(result.errors.map((error) => error.field)).toContain('bin_label');
+  });
+
   it('rejects an invalid explicit bin_code instead of falling back to bin_label', () => {
     const [result] = planTyreSetRows(
       [

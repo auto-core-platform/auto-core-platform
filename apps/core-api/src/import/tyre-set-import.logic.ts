@@ -548,6 +548,14 @@ function resolveLocation(
         invalidIssue('bin_code', 'bin_code must be blank when not IN_STORAGE'),
       );
     }
+    if (row.bin_label) {
+      prepared.issues.push(
+        invalidIssue(
+          'bin_label',
+          'bin_label must be blank when not IN_STORAGE',
+        ),
+      );
+    }
     prepared.locationId = null;
     prepared.resolvedBinLabel = null;
     return;
