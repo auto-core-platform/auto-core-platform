@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { DataTable } from '@/components/data-table/DataTable'
 import { fetchWithAuth } from '@/api/client'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { executeEntityAction } from '@/features/actions/entity-action'
@@ -17,6 +16,7 @@ import {
   exportDueTyreSetsCsv,
   tyreStorageExportFailedMessage,
 } from '@/features/tyre-storage/tyre-storage-list-export'
+import { TyreStorageListResults } from '@/features/tyre-storage/TyreStorageListResults'
 import { TyreStorageListFilters } from '@/features/tyre-storage/TyreStorageListFilters'
 import { useTyreStorageListPage } from './useTyreStorageListPage'
 
@@ -177,17 +177,15 @@ export default function TyreStorageListPage() {
         />
       </div>
 
-      <DataTable
-        columns={columns}
-        data={rows}
+      <TyreStorageListResults
+        viewMode={viewMode}
+        rows={rows}
         isLoading={isLoading}
-        rowBehaviour={{
-          onRowClick: (row) => navigate(APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', row.id)),
-        }}
-        {...tableState}
+        columns={columns}
+        tableState={tableState}
         pageCount={pageCount}
         pageSizeOptions={pageSizeOptions}
-        enableCsvExport={false}
+        onOpenRow={(row) => navigate(APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', row.id))}
       />
 
       <TyreSetFormDialog

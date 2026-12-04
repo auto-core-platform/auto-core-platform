@@ -44194,6 +44194,26 @@
           "createdAt"
         ]
       },
+      "TyreSetNextWorkshopOrderDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "scheduledStartAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "orderNumber",
+          "scheduledStartAt"
+        ]
+      },
       "TyreSetResponseDto": {
         "type": "object",
         "properties": {
@@ -44296,6 +44316,16 @@
             "allOf": [
               {
                 "$ref": "#/components/schemas/TyreMeasurementResponseDto"
+              }
+            ]
+          },
+          "nextWorkshopOrder": {
+            "nullable": true,
+            "description": "Due-for-swap list only: earliest open scheduled order of the same vehicle and site.",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSetNextWorkshopOrderDto"
               }
             ]
           },

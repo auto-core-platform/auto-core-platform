@@ -903,6 +903,91 @@ describe('Tyre storage (e2e)', () => {
     expect(media.body.code).toBe('TYRE_MEASUREMENT_MEDIA_INVALID');
   });
 
+  it('links the earliest open same-site order to due rows and ignores other sites and closed orders (AUT-1123)', async () => {
+    const clock = app.get(TyreStorageClock);
+    clock.setOverride(new Date('2026-11-30T09:00:00.000Z'));
+    try {
+      const dueVehicleId = await createPlateSearchVehicle('W-1123QA');
+      const dueSet = await tenantPrisma.tyreSet.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          vehicle_id: dueVehicleId,
+          site_id: siteId,
+          location_id: storageLocationId,
+          label: 'AUT-1123 due',
+          season: 'WINTER',
+          status: 'IN_STORAGE',
+          planned_swap_on: new Date('2026-12-05T00:00:00.000Z'),
+        },
+      });
+      const unbookedVehicleId = await createPlateSearchVehicle('W-1123UB');
+      const unbookedSet = await tenantPrisma.tyreSet.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          vehicle_id: unbookedVehicleId,
+          site_id: siteId,
+          location_id: storageLocationId,
+          label: 'AUT-1123 unbooked',
+          season: 'WINTER',
+          status: 'IN_STORAGE',
+          planned_swap_on: new Date('2026-12-06T00:00:00.000Z'),
+        },
+      });
+      const order = (
+        suffix: string,
+        orderSiteId: string,
+        status: 'SCHEDULED' | 'COMPLETED',
+        startsAt: string,
+        orderVehicleId = dueVehicleId,
+      ) =>
+        tenantPrisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: orderSiteId,
+            vehicle_id: orderVehicleId,
+            order_number: `WO-1123-${suffix}`,
+            status,
+            odometer: 100,
+            fuel_level: 50,
+            scheduled_start_at: new Date(startsAt),
+          },
+        });
+      await order('OTHERSITE', branchSiteId, 'SCHEDULED', '2026-11-30T10:00:00.000Z');
+      await order('DONE', siteId, 'COMPLETED', '2026-12-01T07:00:00.000Z');
+      await order('PAST', siteId, 'SCHEDULED', '2026-11-29T08:00:00.000Z');
+      await order('LATER', siteId, 'SCHEDULED', '2026-12-03T08:00:00.000Z');
+      const next = await order('NEXT', siteId, 'SCHEDULED', '2026-12-01T08:00:00.000Z');
+      await order('DONE-UB', siteId, 'COMPLETED', '2026-12-01T08:00:00.000Z', unbookedVehicleId);
+
+      const res = await request(app.getHttpServer())
+        .get('/api/tyre-sets/due-for-swap')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const byId = new Map<string, { nextWorkshopOrder: unknown }>(
+        res.body.data.map((row: { id: string }) => [row.id, row]),
+      );
+      expect(byId.get(dueSet.id)?.nextWorkshopOrder).toEqual({
+        id: next.id,
+        orderNumber: 'WO-1123-NEXT',
+        scheduledStartAt: '2026-12-01T08:00:00.000Z',
+      });
+      expect(byId.get(unbookedSet.id)?.nextWorkshopOrder).toBeNull();
+
+      const csv = await request(app.getHttpServer())
+        .get('/api/tyre-sets/due-for-swap/export')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(csv.text.split('\n')[0]).toContain(
+        'appointment_at,workshop_order_number,condition',
+      );
+      expect(csv.text).toContain('2026-12-01T08:00:00.000Z,WO-1123-NEXT');
+    } finally {
+      clock.setOverride(null);
+    }
+  });
+
   it.each(['ACCOUNTING', 'TECH'] as const)(
     'returns 403 when %s exports the due CSV',
     async (role) => {

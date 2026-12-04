@@ -35,6 +35,11 @@ import {
   DUE_FOR_SWAP_CSV_HEADER,
   dueForSwapCsvLine,
 } from './tyre-storage-csv.helpers.js';
+import { resolveSiteTimeZone } from '../sales/helpers/invoice-number.helpers.js';
+import {
+  loadNextWorkshopOrders,
+  startOfDayInTimeZone,
+} from './tyre-due-workshop-order.js';
 import { tyreSeasonLabel } from './tyre-season-labels.js';
 import {
   DEFAULT_DISPLAY_LANGUAGE,
@@ -210,8 +215,20 @@ export class TyreStorageService {
       filtered.map((row) => row.id),
     );
 
+    const timeZone = await resolveSiteTimeZone(this.prisma, tenantId, siteId);
+    const nextOrders = await loadNextWorkshopOrders(
+      this.prisma,
+      { tenantId, siteId, notBefore: startOfDayInTimeZone(asOf, timeZone) },
+      filtered.map((row) => row.vehicle_id),
+    );
+
     return {
-      data: filtered.map((row) => this.toResponse(row, latest.get(row.id))),
+      data: filtered.map((row) => ({
+        ...this.toResponse(row, latest.get(row.id)),
+        nextWorkshopOrder: row.vehicle_id
+          ? (nextOrders.get(row.vehicle_id) ?? null)
+          : null,
+      })),
     };
   }
 

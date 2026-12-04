@@ -110,4 +110,32 @@ describe('dueForSwapCsvLine', () => {
     expect(line.split(',')[1]).toBe('Winter');
     expect(line.split(',')[2]).toBe('2026-04-15');
   });
+
+  it('fills appointment, order number and condition for a booked urgent set', () => {
+    const line = dueForSwapCsvLine(
+      {
+        ...row,
+        nextWorkshopOrder: {
+          id: 'order-1',
+          orderNumber: 'WO-2026-0074',
+          scheduledStartAt: '2026-12-01T08:00:00.000Z',
+        },
+        latestMeasurement: { worstStatus: 'URGENT' } as never,
+      },
+      'Winter',
+    );
+    const cells = line.split(',');
+
+    expect(cells.slice(9)).toEqual([
+      '2026-12-01T08:00:00.000Z',
+      'WO-2026-0074',
+      'URGENT',
+    ]);
+  });
+
+  it('leaves the new columns empty without order or measurement', () => {
+    const cells = dueForSwapCsvLine(row, 'Winter').split(',');
+
+    expect(cells.slice(9)).toEqual(['', '', '']);
+  });
 });

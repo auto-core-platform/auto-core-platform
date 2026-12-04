@@ -13188,6 +13188,12 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        TyreSetNextWorkshopOrderDto: {
+            id: string;
+            orderNumber: string;
+            /** Format: date-time */
+            scheduledStartAt: string;
+        };
         TyreSetResponseDto: {
             id: string;
             customerId: string;
@@ -13212,6 +13218,8 @@ export interface components {
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
+            /** @description Due-for-swap list only: earliest open scheduled order of the same vehicle and site. */
+            nextWorkshopOrder?: components["schemas"]["TyreSetNextWorkshopOrderDto"] | null;
             customerName?: string;
             vehiclePlate?: string | null;
             customerPhone?: string | null;
