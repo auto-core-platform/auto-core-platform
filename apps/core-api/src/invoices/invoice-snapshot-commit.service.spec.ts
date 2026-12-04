@@ -957,6 +957,60 @@ describe('InvoiceSnapshotCommitService', () => {
     expect(prepared.snapshot.payment_terms.days).toBe(30);
   });
 
+  it('never puts the due date before the invoice date when the customer has 0 payment days (AUT-1170)', async () => {
+    tx.financeSettings.findFirst.mockResolvedValue(null);
+    const prepared = await service.prepareV2Snapshot({
+      tx: tx as never,
+      tenantId: 'tenant-1',
+      invoice: {
+        id: 'inv-1',
+        tenant_id: 'tenant-1',
+        customer_id: customer.id,
+        vehicle_id: null,
+        sales_order_id: null,
+        workshop_order_id: 'wo-1',
+        vehicle_sale_id: null,
+        site_id: 'site-1',
+        legal_entity_id: 'le-1',
+        currency: 'EUR',
+        status: InvoiceStatus.DRAFT,
+        tax_mode: InvoiceTaxMode.STANDARD,
+        invoice_number: null,
+        draft_number: 'RE-D-1',
+        draft_number_seq: 1,
+        date: new Date('2026-09-01T10:00:00.000Z'),
+        date_day: new Date('2026-09-01T00:00:00.000Z'),
+        due_date: new Date('2026-09-15T10:00:00.000Z'),
+        supply_date_from: null,
+        supply_date_to: null,
+        total_net: new Prisma.Decimal(100),
+        total_tax: new Prisma.Decimal(20),
+        total_gross: new Prisma.Decimal(120),
+        notes: null,
+        internal_notes: null,
+        snapshot: null,
+        global_discount_type: null,
+        global_discount_value: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        customer: {
+          ...customer,
+          payment_terms_days: 0,
+          payment_terms_text: 'Sofort zahlbar.',
+        },
+        vehicle: null,
+        items: [],
+      } as never,
+      invoiceNumber: 'RE-2026-0002',
+    });
+
+    expect(prepared.snapshot.due_date).toBe(prepared.snapshot.date);
+    expect(prepared.snapshot.payment_terms).toEqual({
+      days: 0,
+      text: 'Sofort zahlbar.',
+    });
+  });
+
   it('rejects with 422 INVOICE_PAYMENT_TERMS_MISSING and persists nothing when neither customer nor seller has payment terms', async () => {
     tx.financeSettings.findFirst.mockResolvedValue(null);
     tx.legalEntity.findFirst.mockResolvedValue({

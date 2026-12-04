@@ -47,6 +47,14 @@ export function resolveInvoicePaymentTermsDays(
   return days;
 }
 
+export function resolveInvoicePaymentTermsText(
+  customer: Pick<Customer, 'payment_terms_text'>,
+  seller: { payment_terms_text?: string | null },
+): string {
+  const customerText = customer.payment_terms_text?.trim();
+  return customerText || (seller.payment_terms_text ?? '');
+}
+
 export const INVOICE_SNAPSHOT_SCHEMA_VERSION = 2;
 export const INVOICE_SNAPSHOT_TEMPLATE_VERSION = 'invoice-pdf-v1';
 export const INVOICE_BRANDED_TEMPLATE_VERSION = 'invoice-brand-v1';
@@ -699,7 +707,7 @@ export function buildInvoiceSnapshotV2(
     supply_date_to: calendarDateInTimeZone(supplyTo, timeZone),
     payment_terms: {
       days: paymentDays,
-      text: seller.payment_terms_text ?? '',
+      text: resolveInvoicePaymentTermsText(invoice.customer, seller),
     },
     items: snapshotItems,
     ...buildSnapshotAmounts(invoice, snapshotItems, lineAllocations, netByLine),

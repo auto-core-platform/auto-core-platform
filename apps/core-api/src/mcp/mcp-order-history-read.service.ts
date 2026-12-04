@@ -139,6 +139,8 @@ export class McpOrderHistoryReadService {
       address_country: detail.address_country,
       block_level: detail.block_level,
       block_reason: detail.block_reason,
+      payment_terms_days: detail.payment_terms_days,
+      payment_terms_text: detail.payment_terms_text,
       createdAt: detail.createdAt,
       updatedAt: detail.updatedAt,
       legacy_ids: detail.legacy_ids,
