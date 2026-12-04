@@ -280,7 +280,8 @@ export function openPurchaseOrderDialogParam(
   navigate: NavigateFunction,
   orderId: string,
   actionId: string,
+  pathname: string,
 ) {
   const detailPath = APP_ROUTE_PATHS.purchaseOrderDetail.replace(':id', orderId)
-  navigate(buildActionDialogHref(detailPath, actionId), { replace: true })
+  navigate(buildActionDialogHref(detailPath, actionId), { replace: pathname === detailPath })
 }

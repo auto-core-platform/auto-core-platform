@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -886,6 +887,35 @@ describe('PurchaseOrderDetail behavior', () => {
 
     it('focuses the quick-add part search input when ?action=purchaseOrder.quickAdd is present', () => {
       renderAt('/purchase-orders/po-1?action=purchaseOrder.quickAdd')
+      expect(searchInput()).toHaveFocus()
+    })
+
+    it('keeps ?action=purchaseOrder.quickAdd until the order has loaded, then focuses the search', () => {
+      function Harness() {
+        const [loaded, setLoaded] = useState(false)
+        asMock(purchaseOrderApi.usePurchaseOrder).mockReturnValue(
+          loaded
+            ? { data: draftPurchaseOrder, isLoading: false, error: null }
+            : { data: undefined, isLoading: true, error: null },
+        )
+        return (
+          <>
+            <button type="button" aria-label="load-order" onClick={() => setLoaded(true)} />
+            <PurchaseOrderDetail />
+          </>
+        )
+      }
+
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={['/purchase-orders/po-1?action=purchaseOrder.quickAdd']}>
+            <Harness />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+      expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'load-order' }))
       expect(searchInput()).toHaveFocus()
     })
   })

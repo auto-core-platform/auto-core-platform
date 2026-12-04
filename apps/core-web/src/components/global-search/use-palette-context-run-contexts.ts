@@ -60,10 +60,10 @@ export function usePaletteContextRunContexts(
         })
       },
       onReceive: (po: PurchaseOrderDetailActionRecord) => {
-        openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderReceive)
+        openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderReceive, location.pathname)
       },
       onQuickAdd: (po: PurchaseOrderDetailActionRecord) => {
-        openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderQuickAdd)
+        openPurchaseOrderDialogParam(navigate, po.id, ENTITY_ACTION_IDS.purchaseOrderQuickAdd, location.pathname)
       },
       onDeleteOrder: async (orderId: string) => {
         try {

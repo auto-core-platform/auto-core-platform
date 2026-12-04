@@ -9,6 +9,7 @@ import {
   createPurchaseOrderListActions,
   createVendorDetailActions,
   createVendorListActions,
+  openPurchaseOrderDialogParam,
   type PurchaseOrderDetailActionRecord,
 } from './purchasing-vendor-actions'
 
@@ -161,5 +162,14 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
       opts?.count !== undefined ? `${key}:${opts.count}` : key
     const detail = createPurchaseOrderDetailActions(countingT as unknown as TFunction<'finance'>, 3)
     expect(detail.createBill.label).toBe('purchaseOrders.detail.createBill:3')
+  })
+
+  it('pushes receive and quick-add from the list and replaces them on the open detail page', () => {
+    const navigate = vi.fn()
+    openPurchaseOrderDialogParam(navigate, 'po-1', 'purchaseOrder.receive', '/purchase-orders')
+    expect(navigate).toHaveBeenCalledWith('/purchase-orders/po-1?action=purchaseOrder.receive', { replace: false })
+
+    openPurchaseOrderDialogParam(navigate, 'po-1', 'purchaseOrder.quickAdd', '/purchase-orders/po-1')
+    expect(navigate).toHaveBeenLastCalledWith('/purchase-orders/po-1?action=purchaseOrder.quickAdd', { replace: true })
   })
 })

@@ -32,7 +32,7 @@ import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
-import { useActionParamOpen } from "@/features/actions/use-action-dialog-param";
+import { useActionParamDispatch } from "@/features/actions/use-action-dialog-param";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
@@ -43,18 +43,23 @@ import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 
 function usePurchaseOrderActionParams(
+  poLoaded: boolean,
   setReceiveOpen: (open: boolean) => void,
   itemInputRef: React.RefObject<HTMLInputElement | null>,
 ) {
-  const openReceiveDialog = useCallback(() => {
-    setReceiveOpen(true);
-  }, [setReceiveOpen]);
-  const focusQuickAdd = useCallback(() => {
-    itemInputRef.current?.focus();
-  }, [itemInputRef]);
+  const dispatch = useCallback((actionId: string) => {
+    if (actionId === ENTITY_ACTION_IDS.purchaseOrderReceive) {
+      setReceiveOpen(true);
+      return true;
+    }
+    if (actionId !== ENTITY_ACTION_IDS.purchaseOrderQuickAdd) return false;
+    // The search input mounts only after the order leaves the skeleton.
+    if (!poLoaded || !itemInputRef.current) return false;
+    itemInputRef.current.focus();
+    return true;
+  }, [itemInputRef, poLoaded, setReceiveOpen]);
 
-  useActionParamOpen(ENTITY_ACTION_IDS.purchaseOrderReceive, openReceiveDialog);
-  useActionParamOpen(ENTITY_ACTION_IDS.purchaseOrderQuickAdd, focusQuickAdd);
+  useActionParamDispatch(dispatch);
 }
 
 export default function PurchaseOrderDetail() {
@@ -77,7 +82,7 @@ export default function PurchaseOrderDetail() {
   });
   const lineEditing = usePurchaseOrderLineEditing(po, id);
 
-  usePurchaseOrderActionParams(setIsReceiveDialogOpen, quickAdd.itemInputRef);
+  usePurchaseOrderActionParams(Boolean(po), setIsReceiveDialogOpen, quickAdd.itemInputRef);
 
   const { data: unbilledItems = [] } = useUnbilledReceipts(po?.vendor_id);
 
