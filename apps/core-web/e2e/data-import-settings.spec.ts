@@ -107,6 +107,7 @@ async function installImportMocks(
       entity_id: string | null
       errors: Array<{ code: string; message: string }>
       warnings: Array<{ code: string; message: string }>
+      normalized?: Record<string, unknown> | null
     }>
     onApply?: () => void
   },
@@ -953,3 +954,99 @@ test('AUT-625: WHEN the import wizard lists entity types THEN VENDOR is offered 
   })
 })
 
+
+test('AUT-637: WHEN labor rows carry a make THEN the dry-run shows the prefixed codes at 1280 and 375 px', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await installSettingsShellMocks(page)
+  const laborJob = createMockImportJob({
+    id: 'import-job-labor-1',
+    file_name: 'labor_operations.csv',
+    mapping: { external_id: 'external_id', code: 'code', description: 'description' },
+    totals: { rows: 2, create: 2, update: 0, skip: 0, error: 0 },
+  })
+  await installImportMocks(page, {
+    job: { ...laborJob, entity_type: 'LABOR_OPERATION' as unknown as 'CUSTOMER' },
+    rows: [
+      {
+        row_no: 1,
+        external_id: 'OP-1',
+        action: 'CREATE',
+        entity_id: null,
+        errors: [],
+        warnings: [],
+        normalized: { make: 'Example Make', code: 'EX-A123' },
+      },
+      {
+        row_no: 2,
+        external_id: 'OP-2',
+        action: 'CREATE',
+        entity_id: null,
+        errors: [],
+        warnings: [],
+        normalized: { make: 'Sample Motors', code: 'SA-A123' },
+      },
+    ],
+  })
+
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: [
+          { entity_type: 'CUSTOMER', wizard: true, required_fields: ['external_id'] },
+          {
+            entity_type: 'LABOR_OPERATION',
+            wizard: true,
+            required_fields: ['external_id', 'code', 'description', 'standard_aw', 'hourly_rate'],
+          },
+        ],
+      }),
+    })
+  })
+
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/LABOR_OPERATION'), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        entity_type: 'LABOR_OPERATION',
+        fields: [{ key: 'external_id', label_de: 'Arbeitswert-Nr', required: true }],
+        csv: 'external_id;code;description;standard_aw;hourly_rate\n',
+      }),
+    })
+  })
+
+  await page.goto('/settings/data-import')
+  await page.locator('#import-entity').click()
+  await page.getByRole('option', { name: 'Arbeitswerte' }).click()
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).click()
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'labor_operations.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(
+      'external_id;code;description;standard_aw;hourly_rate\nOP-1;A123;Oil change;1.00;80.00\n',
+      'utf8',
+    ),
+  })
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+
+  const firstCode = page.getByTestId('dry-run-code-1')
+  await expect(firstCode).toHaveText('EX-A123')
+  await expect(page.getByTestId('dry-run-code-2')).toHaveText('SA-A123')
+  await testInfo.attach('labor-import-dry-run-codes-de-1280', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+
+  await page.setViewportSize({ width: 375, height: 812 })
+  await firstCode.scrollIntoViewIfNeeded()
+  await expect(firstCode).toBeVisible()
+  await testInfo.attach('labor-import-dry-run-codes-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+})

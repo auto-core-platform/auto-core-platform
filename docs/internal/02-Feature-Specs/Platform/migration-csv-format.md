@@ -217,7 +217,7 @@ Control stock value = sum of each row's `quantity * unit_cost`, rounded half-up 
 | category_name | O text | Exact tenant LaborCategory name; unknown warns and leaves category unset on creation. |
 | is_active | O boolean | Creation default true. |
 
-The configured, immutable make prefix plus original code produces tenant-unique ACP LaborOperation.code (AUT-637). E.g. synthetic make “Example Make” with prefix EX- and code 001 produces EX-001. Two alias names resolving to the same make/code conflict, not two operations. Preserve original code as external_operation_code; existing mapping identity remains external_id. Prefix configuration is persisted outside the file and cannot change on retry. Reject resulting tenant-code collisions and field-length overflow. No make guessing from operation text.
+The make prefix plus the original code produces the tenant-unique ACP LaborOperation.code (AUT-637). Example: synthetic make “Example Make” with prefix EX- and code 001 produces EX-001. The prefix is an import option per make (`labor_make_prefixes`, keyed by make name); default is the first two letters of the normalised make, uppercase, plus `-`. The dry-run lists the resulting codes. `make_brand_id` is set from the make: an existing make brand or alias is reused, otherwise the brand is created. Re-import matches by `external_id`; a changed description or rate updates the operation, unchanged input is a no-op, and an existing code is never re-coded by a changed prefix option. The same make and code twice, or two makes that produce the same code, is a row error. Rows without `make` import as before (code unchanged). The original code is not stored separately; it is the code without its prefix.
 
 ### `labor_standard_times.csv`
 

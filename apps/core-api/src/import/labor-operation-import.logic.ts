@@ -2,6 +2,10 @@ import { ImportRowAction } from '@prisma/client';
 import { recordsEqual } from './customer-import.logic.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import { parseGermanNumber } from './number-parse.util.js';
+import {
+  laborMakeKey,
+  resolveLaborMakePrefix,
+} from './labor-operation-make.js';
 import type {
   DryRunRowResult,
   ImportJobOptions,
@@ -18,6 +22,7 @@ export type LaborOperationSnapshot = {
   internal_cost: number | null;
   category_id: string | null;
   fitments: NormalizedLaborFitmentRow[];
+  make_brand_id?: number | null;
 };
 
 export type LaborMatchContext = {
@@ -27,6 +32,10 @@ export type LaborMatchContext = {
   categoryByName: Map<string, string>;
   externalIdSeenInFile: Map<string, number>;
   codeSeenInFile: Map<string, number>;
+  /** Import option: code prefix per normalised make. */
+  makePrefixes?: Record<string, string>;
+  /** Existing vehicle make brands by normalised make. */
+  brandIdByMake?: Map<string, number>;
 };
 
 function cellValue(
@@ -252,6 +261,23 @@ function fitmentsEqual(
   return yearFromOk && yearToOk && engineOk;
 }
 
+function makeBrandEqual(
+  existing: LaborOperationSnapshot,
+  desired: Record<string, unknown>,
+): boolean {
+  if (typeof desired.make !== 'string') {
+    return true;
+  }
+  const existingBrandId = existing.make_brand_id ?? null;
+  if (existingBrandId === null) {
+    return false;
+  }
+  return (
+    typeof desired.make_brand_id !== 'number' ||
+    desired.make_brand_id === existingBrandId
+  );
+}
+
 export function laborRecordsEqual(
   existing: LaborOperationSnapshot,
   desired: Record<string, unknown>,
@@ -271,6 +297,9 @@ export function laborRecordsEqual(
     fillEmptyOnly,
   );
   if (!baseEqual) {
+    return false;
+  }
+  if (!makeBrandEqual(existing, desired)) {
     return false;
   }
   const desiredFitment = desired.fitment as NormalizedLaborFitmentRow | null;
@@ -308,6 +337,11 @@ export function normalizeLaborOperationRow(
     });
     return { row: null, issues, warnings };
   }
+
+  const make = cellValue(record, mapping, 'make') || null;
+  const prefixedCode = make
+    ? `${resolveLaborMakePrefix(make, context.makePrefixes)}${code}`
+    : code;
 
   const description = cellValue(record, mapping, 'description');
   if (!description) {
@@ -363,7 +397,7 @@ export function normalizeLaborOperationRow(
 
   const row: NormalizedLaborOperationRow = {
     external_id: externalId,
-    code,
+    code: prefixedCode,
     description,
     standard_aw: standardAwResult.value as number,
     hourly_rate: hourlyRateResult.value as number,
@@ -371,6 +405,7 @@ export function normalizeLaborOperationRow(
     category_name: categoryName,
     category_id: categoryId,
     fitment: fitmentResult.fitment,
+    ...(make ? { make, source_code: code } : {}),
   };
 
   return { row, issues, warnings };
@@ -378,8 +413,18 @@ export function normalizeLaborOperationRow(
 
 function buildNormalizedPayload(
   row: NormalizedLaborOperationRow,
+  context: LaborMatchContext,
 ): Record<string, unknown> {
+  const makeFields = row.make
+    ? {
+        make: row.make,
+        source_code: row.source_code,
+        make_brand_id:
+          context.brandIdByMake?.get(laborMakeKey(row.make)) ?? null,
+      }
+    : {};
   return {
+    ...makeFields,
     external_id: row.external_id,
     code: row.code,
     description: row.description,
@@ -390,6 +435,56 @@ function buildNormalizedPayload(
     category_name: row.category_name,
     fitment: row.fitment,
   };
+}
+
+function isOtherMakeOperation(
+  existing: LaborOperationSnapshot,
+  payload: Record<string, unknown>,
+  mappingEntityId: string | null,
+): boolean {
+  const desiredBrandId = payload.make_brand_id;
+  return (
+    mappingEntityId === null &&
+    typeof desiredBrandId === 'number' &&
+    existing.make_brand_id != null &&
+    existing.make_brand_id !== desiredBrandId
+  );
+}
+
+function applyMakeScope(
+  planned: {
+    rowNo: number;
+    row: NormalizedLaborOperationRow;
+    payload: Record<string, unknown>;
+    mappingEntityId: string | null;
+    warnings: ImportRowIssue[];
+  },
+  existing: LaborOperationSnapshot | undefined,
+): DryRunRowResult | null {
+  const { rowNo, row, payload, mappingEntityId, warnings } = planned;
+  if (!row.make || !existing) {
+    return null;
+  }
+  if (isOtherMakeOperation(existing, payload, mappingEntityId)) {
+    return {
+      row_no: rowNo,
+      external_id: row.external_id,
+      action: ImportRowAction.ERROR,
+      entity_id: null,
+      errors: [
+        {
+          code: IMPORT_ERROR_CODES.LABOR_CODE_CONFLICT,
+          message: 'code already belongs to a labor operation of another make',
+          field: 'code',
+        },
+      ],
+      warnings,
+      normalized: null,
+    };
+  }
+  // A changed prefix option never re-codes an existing operation.
+  payload.code = existing.code;
+  return null;
 }
 
 export function planLaborOperationDryRunRow(
@@ -440,7 +535,7 @@ export function planLaborOperationDryRunRow(
   }
   context.codeSeenInFile.set(codeKey, rowNo);
 
-  const payload = buildNormalizedPayload(row);
+  const payload = buildNormalizedPayload(row, context);
   const mappingEntityId =
     context.mappingByExternalId.get(row.external_id) ?? null;
   const codeEntityId = context.operationByCode.get(codeKey) ?? null;
@@ -465,6 +560,13 @@ export function planLaborOperationDryRunRow(
   }
 
   const entityId = mappingEntityId ?? codeEntityId;
+  const makeConflict = applyMakeScope(
+    { rowNo, row, payload, mappingEntityId, warnings },
+    context.operationById.get(entityId ?? ''),
+  );
+  if (makeConflict) {
+    return makeConflict;
+  }
   const updateExisting = options.update_existing === true;
 
   if (!entityId) {
