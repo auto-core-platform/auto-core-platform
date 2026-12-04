@@ -162,7 +162,10 @@ export function evaluateCustomerGdprRow(
     ...(mailStop ? { mailStop: true } : {}),
   };
 
-  if (options.gdpr_activity_filter !== true) {
+  if (
+    options.gdpr_activity_filter !== true ||
+    (!mapping.last_activity_date && !mapping.has_open_matters)
+  ) {
     return flags;
   }
 
