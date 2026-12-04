@@ -157,7 +157,6 @@ function TransferActionButtons({
         className="max-sm:min-h-11"
         aria-busy={requestActions.approvePending}
         loading={requestActions.approvePending}
-        whenUnavailable={access.canApprove ? 'disable' : 'hide'}
       />
 
       <RegistryActionButton
@@ -220,7 +219,6 @@ function TransferActionButtons({
         className="max-sm:min-h-11"
         aria-busy={fulfilmentActions.shipPending}
         loading={fulfilmentActions.shipPending}
-        whenUnavailable={access.canShip ? 'disable' : 'hide'}
       />
 
       <RegistryActionButton
@@ -233,7 +231,6 @@ function TransferActionButtons({
         className="max-sm:min-h-11"
         aria-busy={fulfilmentActions.receivePending}
         loading={fulfilmentActions.receivePending}
-        whenUnavailable={access.canReceive ? 'disable' : 'hide'}
       />
 
       <RegistryActionButton
@@ -246,7 +243,6 @@ function TransferActionButtons({
         className="max-sm:min-h-11"
         aria-busy={fulfilmentActions.returnPending}
         loading={fulfilmentActions.returnPending}
-        whenUnavailable={access.canReturn ? 'disable' : 'hide'}
       />
     </div>
   )
