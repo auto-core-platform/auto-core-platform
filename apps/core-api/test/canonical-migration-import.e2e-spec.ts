@@ -306,4 +306,136 @@ describe('Canonical migration CSV import (e2e)', () => {
       await cleanupTestTenantGraph(prisma, freshTenant.tenantId);
     }
   });
+
+  it('imports vendors then parts with supersession, core attribute, and idempotent re-run', async () => {
+    const vendorCsv = readFileSync(join(migrationFixtureDir, 'vendors.csv'));
+    const vendorDryRun = await request(app.getHttpServer())
+      .post('/imports')
+      .set('Authorization', authHeader)
+      .field('entityType', 'VENDOR')
+      .field('sourceSystem', CANONICAL_MIGRATION_FIXTURE_SOURCE_SYSTEM)
+      .field(
+        'mapping',
+        JSON.stringify(buildCanonicalMigrationIdentityMapping('VENDOR')),
+      )
+      .attach('file', vendorCsv, 'vendors.csv')
+      .expect(201);
+
+    expect(vendorDryRun.body.totals).toMatchObject({
+      rows: 2,
+      create: 2,
+      error: 0,
+    });
+
+    const vendorApply = await request(app.getHttpServer())
+      .post(`/imports/${vendorDryRun.body.id}/apply`)
+      .set('Authorization', authHeader)
+      .send({})
+      .expect(202);
+    expect(vendorApply.body.status).toBe('APPLIED');
+
+    const partCsv = readFileSync(join(migrationFixtureDir, 'parts.csv'));
+    const partDryRun = await request(app.getHttpServer())
+      .post('/imports')
+      .set('Authorization', authHeader)
+      .field('entityType', 'PART')
+      .field('sourceSystem', CANONICAL_MIGRATION_FIXTURE_SOURCE_SYSTEM)
+      .field(
+        'mapping',
+        JSON.stringify(buildCanonicalMigrationIdentityMapping('PART')),
+      )
+      .attach('file', partCsv, 'parts.csv')
+      .expect(201);
+
+    expect(partDryRun.body.totals).toMatchObject({
+      rows: 3,
+      create: 3,
+      error: 0,
+    });
+
+    const partApply = await request(app.getHttpServer())
+      .post(`/imports/${partDryRun.body.id}/apply`)
+      .set('Authorization', authHeader)
+      .send({})
+      .expect(202);
+    expect(partApply.body.status).toBe('APPLIED');
+
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+    const oldPart = await tenantPrisma.catalogItem.findFirst({
+      where: { sku: 'EX-1001' },
+      include: { vendorArticles: true },
+    });
+    const newPart = await tenantPrisma.catalogItem.findFirst({
+      where: { sku: 'EX-1002' },
+    });
+    const corePart = await tenantPrisma.catalogItem.findFirst({
+      where: { sku: 'EX-2001' },
+    });
+
+    expect(oldPart?.superseded_by_id).toBe(newPart?.id);
+    expect(oldPart?.vendorArticles).toHaveLength(1);
+    expect(corePart?.specs).toEqual({
+      is_core_part: true,
+      core_charge_net: 35,
+    });
+
+    const rerunParts = await request(app.getHttpServer())
+      .post('/imports')
+      .set('Authorization', authHeader)
+      .field('entityType', 'PART')
+      .field('sourceSystem', CANONICAL_MIGRATION_FIXTURE_SOURCE_SYSTEM)
+      .field(
+        'mapping',
+        JSON.stringify(buildCanonicalMigrationIdentityMapping('PART')),
+      )
+      .attach('file', partCsv, 'parts.csv')
+      .expect(201);
+
+    expect(rerunParts.body.totals).toMatchObject({
+      rows: 3,
+      create: 0,
+      update: 0,
+      skip: 3,
+      error: 0,
+    });
+  });
+
+  it('isolates vendor and part imports across tenants', async () => {
+    const otherTenant = await createTestTenant(
+      prisma,
+      'canonical-migration-other',
+    );
+    try {
+      await createTenantAwarePrisma(prisma, otherTenant.tenantId).importSource.create({
+        data: {
+          tenant_id: otherTenant.tenantId,
+          key: CANONICAL_MIGRATION_FIXTURE_SOURCE_SYSTEM,
+          label: 'Synthetic DMS Fixture',
+          is_default: true,
+        },
+      });
+      const otherHeader = `Bearer ${createTestAuthToken(authService, otherTenant)}`;
+      const partCsv = readFileSync(join(migrationFixtureDir, 'parts.csv'));
+      const otherDryRun = await request(app.getHttpServer())
+        .post('/imports')
+        .set('Authorization', otherHeader)
+        .field('entityType', 'PART')
+        .field('sourceSystem', CANONICAL_MIGRATION_FIXTURE_SOURCE_SYSTEM)
+        .field(
+          'mapping',
+          JSON.stringify(buildCanonicalMigrationIdentityMapping('PART')),
+        )
+        .attach('file', partCsv, 'parts.csv')
+        .expect(201);
+
+      expect(otherDryRun.body.totals).toMatchObject({
+        rows: 3,
+        create: 3,
+        skip: 0,
+        update: 0,
+      });
+    } finally {
+      await cleanupTestTenantGraph(prisma, otherTenant.tenantId);
+    }
+  });
 });

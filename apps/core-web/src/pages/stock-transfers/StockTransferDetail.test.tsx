@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deEnums from '../../../../../locales/de/enums.json'
 import deInventory from '../../../../../locales/de/inventory.json'
 import type { StockTransfer } from '@/api/stock-transfers'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import StockTransferDetail from './StockTransferDetail'
@@ -972,6 +973,126 @@ describe('StockTransferDetail', () => {
         expect(control.closest('.truncate, .shrink-0')).toBeNull()
         expect(control).toHaveClass('h-11')
       }
+    })
+  })
+
+  describe('action registry and Cmd+K parity (AUT-706)', () => {
+    function PaletteProbe() {
+      const items = useCurrentRecordActions({ entity: 'stock_transfer', id: 'transfer-1' })
+      return (
+        <div data-testid="palette-probe">
+          {items.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              data-palette-id={item.id}
+              disabled={item.disabled}
+              onClick={item.onSelect}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )
+    }
+
+    function renderWithPalette() {
+      return render(
+        <MemoryRouter initialEntries={['/stock-transfers/transfer-1']}>
+          <Routes>
+            <Route path="/stock-transfers/:id" element={<><StockTransferDetail /><PaletteProbe /></>} />
+          </Routes>
+        </MemoryRouter>,
+      )
+    }
+
+    it('publishes every header action to Cmd+K with matching data-action-id on APPROVED transfer', async () => {
+      setup({ transfer: { status: 'APPROVED' } })
+      const { container } = renderWithPalette()
+
+      await waitFor(() => {
+        const paletteIds = Array.from(
+          screen.getByTestId('palette-probe').querySelectorAll('button'),
+        ).map((b) => b.getAttribute('data-palette-id'))
+        expect(paletteIds).toEqual(['stockTransfer.cancel', 'stockTransfer.ship'])
+      })
+      const shipButton = container.querySelector('[data-action-id="stockTransfer.ship"]')
+      const paletteShip = screen.getByTestId('palette-probe').querySelector('[data-palette-id="stockTransfer.ship"]')
+      expect(container.querySelector('[data-action-id="stockTransfer.cancel"]')).toBeInTheDocument()
+      expect(shipButton).toBeDisabled()
+      expect(paletteShip).toBeDisabled()
+    })
+
+    it('disables approve in the header and in Cmd+K while the request is in flight', async () => {
+      const mutations = setup({ transfer: { status: 'REQUESTED' } })
+      mutations.approve.isPending = true
+      const { container } = renderWithPalette()
+
+      const header = container.querySelector('[data-action-id="stockTransfer.approve"]')
+      expect(header).toBeDisabled()
+      const paletteApprove = await waitFor(() => {
+        const button = screen.getByTestId('palette-probe').querySelector('[data-palette-id="stockTransfer.approve"]')
+        expect(button).toBeDisabled()
+        return button!
+      })
+      fireEvent.click(header!)
+      fireEvent.click(paletteApprove)
+      expect(mutations.approve.mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('disables receive and return in Cmd+K while those requests are in flight', async () => {
+      const mutations = setup({ transfer: { status: 'SHIPPED' }, activeSiteId: TO_SITE })
+      mutations.receive.isPending = true
+      mutations.return.isPending = true
+      const { container } = renderWithPalette()
+
+      await waitFor(() => {
+        const palette = screen.getByTestId('palette-probe')
+        expect(palette.querySelector('[data-palette-id="stockTransfer.receive"]')).toBeDisabled()
+        expect(palette.querySelector('[data-palette-id="stockTransfer.return"]')).toBeDisabled()
+      })
+      fireEvent.click(container.querySelector('[data-action-id="stockTransfer.return"]')!)
+      expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('enables ship in the header and in Cmd+K once every line has a source bin', async () => {
+      setup({
+        transfer: { status: 'APPROVED' },
+        lines: [{ ...baseLine, sourceLocationId: 'bin-1' }],
+      })
+      const { container } = renderWithPalette()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('palette-probe').querySelector('[data-palette-id="stockTransfer.ship"]')).toBeEnabled()
+      })
+      expect(container.querySelector('[data-action-id="stockTransfer.ship"]')).toBeEnabled()
+    })
+
+    it('opens the same cancel reason dialog when triggered from Cmd+K', async () => {
+      setup({ transfer: { status: 'REQUESTED' } })
+      renderWithPalette()
+
+      const paletteCancel = await waitFor(() => {
+        const btn = screen.getByTestId('palette-probe').querySelector('[data-palette-id="stockTransfer.cancel"]')
+        expect(btn).not.toBeNull()
+        return btn!
+      })
+      fireEvent.click(paletteCancel)
+      expect(screen.getByRole('alertdialog')).toHaveTextContent(detail.cancelDialog.title)
+    })
+
+    it('omits approve and reject from both page and Cmd+K when role is SALES', async () => {
+      setup({ transfer: { status: 'REQUESTED' }, role: 'SALES', userId: 'requester-1' })
+      const { container } = renderWithPalette()
+
+      await waitFor(() => {
+        const paletteIds = Array.from(
+          screen.getByTestId('palette-probe').querySelectorAll('button'),
+        ).map((b) => b.getAttribute('data-palette-id'))
+        expect(paletteIds).toEqual(['stockTransfer.cancel'])
+      })
+      expect(container.querySelector('[data-action-id="stockTransfer.approve"]')).not.toBeInTheDocument()
+      expect(container.querySelector('[data-action-id="stockTransfer.reject"]')).not.toBeInTheDocument()
     })
   })
 })

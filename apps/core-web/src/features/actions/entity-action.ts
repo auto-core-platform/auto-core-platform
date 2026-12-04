@@ -82,6 +82,23 @@ export const ENTITY_ACTION_IDS = {
   vehiclePickerlContact: 'vehicle.pickerl.contact',
   estimateOpen: 'estimate.open',
   tyreSetRecordTyreMeasurement: 'tyreSet.recordTyreMeasurement',
+  tyreSetCreate: 'tyreSet.create',
+  tyreSetEdit: 'tyreSet.edit',
+  tyreSetPrintTag: 'tyreSet.printTag',
+  tyreSetCheckIn: 'tyreSet.checkIn',
+  tyreSetCheckOut: 'tyreSet.checkOut',
+  tyreSetMove: 'tyreSet.move',
+  tyreSetDispose: 'tyreSet.dispose',
+  tyreSetExportDueCsv: 'tyreSet.exportDueCsv',
+  tyreSetShowAll: 'tyreSet.showAll',
+  tyreSetShowDue: 'tyreSet.showDue',
+  stockTransferCreate: 'stockTransfer.create',
+  stockTransferApprove: 'stockTransfer.approve',
+  stockTransferReject: 'stockTransfer.reject',
+  stockTransferCancel: 'stockTransfer.cancel',
+  stockTransferShip: 'stockTransfer.ship',
+  stockTransferReceive: 'stockTransfer.receive',
+  stockTransferReturn: 'stockTransfer.return',
   importJobResume: 'importJob.resume',
   importJobOpen: 'importJob.open',
   importJobUndo: 'importJob.undo',
@@ -198,6 +215,8 @@ export type EntityActionDefinition<TRecord, TRunContext> = {
   shortcutKey?: string
   isAllowedForRole: (role: string | undefined) => boolean
   isEnabled: (record: TRecord) => boolean
+  /** `disable` keeps a role-allowed action visible but not runnable (page button and Cmd+K). */
+  whenUnavailable?: 'hide' | 'disable' | ((record: TRecord) => 'hide' | 'disable')
   children?: EntityActionChildren<TRecord, TRunContext>
   run: (record: TRecord, context: TRunContext) => void | Promise<void>
 } & EntityActionConfirmationVariant<TRecord>

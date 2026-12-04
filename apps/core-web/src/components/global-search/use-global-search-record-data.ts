@@ -104,6 +104,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     vehicle_purchase: false,
     vehicle_sale: false,
     hr_leave: false,
+    stock_transfer: false,
   }
 
   return {

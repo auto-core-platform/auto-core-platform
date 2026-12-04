@@ -5,7 +5,7 @@
  * Evidence summary (2026-11-09):
  * - Application Prisma writers (below); no raw `UPDATE catalog_items` in `apps/core-api/src`.
  * - Seeds/jobs: `prisma/fixtures/inventory.fixture.ts` (upsert/update); `clean-db.ts` (deleteMany).
- * - Imports: supplier price list apply (create/update); import undo (updateMany + deleteMany recreate path).
+ * - Imports: supplier price list apply and part import apply (create/update); import undo (updateMany + deleteMany recreate path).
  * - Workshop JIT catalog line: `updateMany` + `create`.
  * - E2E/tests create parts directly via Prisma (not request-time writers).
  * - Existing DB triggers on `catalog_items`: none before AUT-928 migration.
@@ -14,6 +14,7 @@
 export const REGISTERED_CATALOG_ITEM_WRITER_PATHS = [
   'import/import-undo-writer.ts',
   'import/import-undo.service.ts',
+  'import/part-import.apply.ts',
   'import/supplier-price-list-import.apply.ts',
   'inventory/guarded-price/guarded-price-txe.ts',
   'inventory/inventory-item-mutations.service.ts',

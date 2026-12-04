@@ -161,3 +161,23 @@ export function canViewTeamLeave(role: string | null | undefined): boolean {
 export function canBookLeave(role: string | null | undefined): boolean {
   return typeof role === 'string' && role !== ''
 }
+
+/** Tyre storage hotel write actions (edit, check-in, check-out, move, dispose, create). */
+export function canWriteTyreSet(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+}
+
+/** Printing a tyre-set tag is available to any viewer with an active session role. */
+export function canPrintTyreSetTag(role: string | null | undefined): boolean {
+  return role !== ''
+}
+
+/** Stock transfer creation is a back-office action (TECH stays in mechanic shell). */
+export function canCreateStockTransfer(role: string | null | undefined): boolean {
+  return canOpenBackOfficeDetail(role)
+}
+
+/** Approving or rejecting a stock transfer requires OWNER or ADMIN (plus source site membership). */
+export function canApproveOrRejectStockTransferRole(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN'
+}
