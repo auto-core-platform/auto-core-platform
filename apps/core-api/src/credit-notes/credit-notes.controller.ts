@@ -3,6 +3,7 @@ import {
   Controller,
   Get,
   Header,
+  Headers,
   HttpException,
   Logger,
   Param,
@@ -14,17 +15,29 @@ import {
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
+  ApiExtraModels,
+  ApiHeader,
   ApiOkResponse,
+  ApiOperation,
   ApiProduces,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import type { Readable } from 'node:stream';
 import * as Sentry from '@sentry/node';
-import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
+import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
+import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
+import {
+  PaginatedResponseDto,
+  PaginationMetaDto,
+} from '../common/dto/paginated-response.dto.js';
 import { PdfWorker } from '../common/pdf/index.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
+import { CreditNoteListService } from './credit-note-list.service.js';
 import { CreditNotesService } from './credit-notes.service.js';
 import {
   CreateCreditNoteDto,
+  CreditNoteCappedCountQueryDto,
+  CreditNoteCursorPageResponseDto,
   CreditNoteListQueryDto,
   CreditNoteResponseDto,
   FinalizeCreditNoteDto,
@@ -78,11 +91,66 @@ export class CreditNotesController {
   constructor(
     private readonly creditNotesService: CreditNotesService,
     private readonly creditNotePdfService: CreditNotePdfService,
+    private readonly creditNoteList: CreditNoteListService,
   ) {}
 
+  @Get('capped-count')
+  @ApiOperation({
+    operationId: 'CreditNotesController_cappedCount',
+    summary: 'Bounded match count for the credit note list (ADR-0035)',
+  })
+  @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
+  @ApiOkResponse({ type: CappedListCountResponseDto })
+  cappedCount(
+    @Query() query: CreditNoteCappedCountQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    return this.creditNoteList.cappedListCount(query, scopeContext);
+  }
+
   @Get()
-  @ApiPaginatedResponse(CreditNoteResponseDto)
-  list(@Query() query: CreditNoteListQueryDto) {
+  @ApiOperation({
+    summary:
+      'List credit notes. Offset page by default; `pagination=cursor` returns a keyset page (ADR-0035).',
+  })
+  @ApiHeader({
+    name: SCOPE_CONTEXT_HEADER,
+    required: false,
+    description: 'Required in cursor mode (ADR-0038).',
+  })
+  @ApiExtraModels(
+    PaginatedResponseDto,
+    PaginationMetaDto,
+    CreditNoteResponseDto,
+    CreditNoteCursorPageResponseDto,
+  )
+  @ApiOkResponse({
+    schema: {
+      oneOf: [
+        {
+          allOf: [
+            { $ref: getSchemaPath(PaginatedResponseDto) },
+            {
+              properties: {
+                data: {
+                  type: 'array',
+                  items: { $ref: getSchemaPath(CreditNoteResponseDto) },
+                },
+              },
+            },
+          ],
+        },
+        { $ref: getSchemaPath(CreditNoteCursorPageResponseDto) },
+      ],
+    },
+  })
+  list(
+    @Query() query: CreditNoteListQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    if (query.pagination === 'cursor') {
+      return this.creditNoteList.findAllWithCursor(query, scopeContext);
+    }
     return this.creditNotesService.list(query);
   }
 
