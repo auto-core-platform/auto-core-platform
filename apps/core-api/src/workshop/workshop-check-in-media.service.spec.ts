@@ -442,7 +442,9 @@ describe('WorkshopCheckInMediaService', () => {
           file: file(jpeg, 'image/jpeg'),
         }),
       ).rejects.toMatchObject({
-        response: { message: 'purpose must be CHECK_IN or CHECK_IN_SIGNATURE.' },
+        response: {
+          message: 'purpose must be CHECK_IN or CHECK_IN_SIGNATURE.',
+        },
       });
       await expect(
         service.upload(ORDER_ID, {
