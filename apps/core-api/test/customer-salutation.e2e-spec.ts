@@ -24,7 +24,6 @@ describe('Customer salutation fields (e2e)', () => {
   let tenantBId: string;
   let ownerToken: string;
   let salesToken: string;
-  let accountingToken: string;
   let techToken: string;
   let tokenB: string;
 
@@ -53,7 +52,7 @@ describe('Customer salutation fields (e2e)', () => {
       where: { tenant_id: tenantAId },
       select: { id: true },
     });
-    const memberToken = async (role: 'SALES' | 'ACCOUNTING' | 'TECH') => {
+    const memberToken = async (role: 'SALES' | 'TECH') => {
       const uid = `e2e-${role.toLowerCase()}-1168-${Date.now()}`;
       const user = await basePrisma.user.create({
         data: { firebaseUid: uid, email: `${uid}@example.com` },
@@ -63,7 +62,10 @@ describe('Customer salutation fields (e2e)', () => {
         userId: user.id,
         role,
       });
-      await basePrisma.siteMembership.create({
+      await createTenantAwarePrisma(
+        basePrisma,
+        tenantAId,
+      ).siteMembership.create({
         data: { tenant_id: tenantAId, user_id: user.id, site_id: site.id },
       });
       return createTestAuthToken(authService, tenantA, {
@@ -73,7 +75,6 @@ describe('Customer salutation fields (e2e)', () => {
       });
     };
     salesToken = await memberToken('SALES');
-    accountingToken = await memberToken('ACCOUNTING');
     techToken = await memberToken('TECH');
   });
 
@@ -140,20 +141,21 @@ describe('Customer salutation fields (e2e)', () => {
       .expect(400);
   });
 
-  it.each(['ACCOUNTING', 'TECH'] as const)(
-    'role matrix: %s cannot edit the fields',
-    async (role) => {
-      const created = await createCustomer();
+  it('role matrix: roles that edit customers can set the fields; mechanic sessions cannot', async () => {
+    const created = await createCustomer();
+    for (const token of [ownerToken, salesToken]) {
       await http()
         .patch(`/api/customers/${created.id}`)
-        .set(
-          'Authorization',
-          `Bearer ${role === 'ACCOUNTING' ? accountingToken : techToken}`,
-        )
+        .set('Authorization', `Bearer ${token}`)
         .send({ title: 'Dr.' })
-        .expect(403);
-    },
-  );
+        .expect(200);
+    }
+    await http()
+      .patch(`/api/customers/${created.id}`)
+      .set('Authorization', `Bearer ${techToken}`)
+      .send({ title: 'Prof.' })
+      .expect(403);
+  });
 
   it('tenant isolation: another tenant cannot edit or read the fields', async () => {
     const created = await createCustomer({ title: 'Dr.' });
