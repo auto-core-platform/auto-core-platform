@@ -13,7 +13,9 @@ on:
       - opened
       - synchronize
       - reopened
-      - edited
+      # No `edited`: a PR body edit does not change the code. The body checks (Risk line, screenshots) run in
+      # pr-body.yaml; a second full build here would cancel the running one (concurrency) and report failure.
+      # labeled/unlabeled stay for the `gate-override` label of Code Health (Fallow).
       - labeled
       - unlabeled
   # Push on main gives every squash-merge its own CI result. No paths-ignore: the PR trigger has none.
@@ -114,26 +116,10 @@ jobs:
       - name: Verify bug regression at base script (unit tests)
         run: npm run bug-regression-at-base:test
 
-      - name: Verify declared PR risk meets path-derived minimum
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: |
-          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
-          node .github/scripts/risk-from-paths.mjs
-
       - name: Verify UI screenshot check script (unit tests)
         run: npm run ui-screenshots-check:test
 
-      - name: Verify UI PRs include screenshots
-        if: github.event_name == 'pull_request'
-        env:
-          BASE_REF: ${{ github.base_ref }}
-          PR_BODY: ${{ github.event.pull_request.body }}
-        run: |
-          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
-          node .github/scripts/ui-screenshots-check.mjs
+      # The PR body checks (Risk line, UI screenshots) run in pr-body.yaml.
 
       - name: Generate Prisma Client
         run: npm exec --workspace=core-api -- prisma generate
