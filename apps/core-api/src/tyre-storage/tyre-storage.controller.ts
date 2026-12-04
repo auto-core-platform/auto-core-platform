@@ -10,13 +10,16 @@ import {
   Post,
   Put,
   Query,
+  Req,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
+  ApiHeader,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+import type { Request } from 'express';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
@@ -62,8 +65,20 @@ export class TyreStorageController {
   @Get('due-for-swap/export')
   @Header('Content-Type', 'text/csv; charset=utf-8')
   @ApiOperation({ summary: 'CSV export for due-for-swap list' })
-  async exportDueForSwap() {
-    return this.tyreStorageService.exportDueForSwapCsv();
+  @ApiHeader({
+    name: 'Accept-Language',
+    required: false,
+    description: 'Export language (de or en); defaults to the user preference',
+  })
+  async exportDueForSwap(@Req() req: Request) {
+    const language = req.get('Accept-Language');
+    const locale =
+      language && language.trim() !== '*'
+        ? req.acceptsLanguages('de', 'en')
+        : false;
+    return this.tyreStorageService.exportDueForSwapCsv(
+      locale === 'de' || locale === 'en' ? locale : undefined,
+    );
   }
 
   @Get('by-customer/:customerId')

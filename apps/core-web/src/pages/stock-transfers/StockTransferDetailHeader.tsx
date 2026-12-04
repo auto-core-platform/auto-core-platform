@@ -104,8 +104,8 @@ function TransferActionButtons({
     useMemo(() => createStockTransferDetailActions(t), [t])
 
   const record: StockTransferDetailActionRecord = useMemo(
-    () => ({ ...transfer, access }),
-    [transfer, access],
+    () => ({ ...transfer, access, shipReady, shipPending: fulfilmentActions.shipPending }),
+    [access, fulfilmentActions.shipPending, shipReady, transfer],
   )
 
   const runContext: StockTransferDetailActionContext = useMemo(
@@ -203,7 +203,7 @@ function TransferActionButtons({
         className="max-sm:min-h-11"
         aria-busy={fulfilmentActions.shipPending}
         loading={fulfilmentActions.shipPending}
-        disabled={!shipReady}
+        whenUnavailable={access.canShip ? 'disable' : 'hide'}
       />
 
       <RegistryActionButton

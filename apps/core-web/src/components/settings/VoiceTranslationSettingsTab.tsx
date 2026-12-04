@@ -8,7 +8,7 @@ import {
   useVoiceTranslationSettings,
 } from '@/api/voice-translation'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -83,10 +83,7 @@ export function VoiceTranslationSettingsTab() {
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>{t('voiceTranslation.title')}</CardTitle>
-      </CardHeader>
-      <CardContent>
+      <CardContent className="pt-6">
         <form onSubmit={handleSave} className='space-y-4'>
           <div className='grid gap-2'>
             <Label htmlFor='voice-target-language'>{t('voiceTranslation.targetLanguage')}</Label>

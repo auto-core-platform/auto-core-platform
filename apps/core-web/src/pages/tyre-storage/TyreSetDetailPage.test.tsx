@@ -1,17 +1,25 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { TyreSet } from '@/api/tyre-storage'
 import { measurement } from '@/features/tyre-report/tyre-report.test-fixtures'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { changeUiLanguage } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import deInventory from '../../../../../locales/de/inventory.json'
 import deEnums from '../../../../../locales/de/enums.json'
 import TyreSetDetailPage from './TyreSetDetailPage'
 
-const state = vi.hoisted(() => ({ role: 'ADMIN' as string | undefined, tyreSet: {} as TyreSet, isLoading: false, isError: false }))
+const state = vi.hoisted(() => ({
+  role: 'ADMIN' as string | undefined,
+  tyreSet: {} as TyreSet,
+  isLoading: false,
+  isError: false,
+  sites: [] as { id: string; code: string; name: string; legalEntityId: string }[],
+}))
 const { useLocations, refetch } = vi.hoisted(() => ({ useLocations: vi.fn(() => ({ data: [] })), refetch: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: state.role } }) }))
+vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: state.sites }) }))
 vi.mock('@/api/tyre-storage', () => ({
   useTyreSet: () => ({ data: state.isError || state.isLoading ? undefined : state.tyreSet, isLoading: state.isLoading, isError: state.isError, refetch }),
   useTyreSetAction: () => ({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false }),
@@ -32,6 +40,7 @@ beforeEach(() => {
   state.isLoading = false
   state.isError = false
   state.role = 'ADMIN'
+  state.sites = [{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }]
   state.tyreSet = {
     id: 'set-1', customerId: 'customer-1', vehicleId: 'vehicle-1', siteId: 'site-1', locationId: 'rack-1',
     label: 'Winter', season: 'WINTER', tyreCount: 4, rimType: 'NONE', status: 'IN_STORAGE', dotCodes: [], events: [],
@@ -94,9 +103,11 @@ describe('TyreSetDetailPage', () => {
     state.tyreSet.dimension = '205/55 R16'
     state.tyreSet.events = [{ id: 'event-1', eventType: 'CHECK_IN', occurredAt: '2026-10-01T10:00:00Z', note: 'Rack checked' }]
     renderPage()
-    expect(await screen.findByText(/: B-4$/)).toBeVisible()
-    expect(screen.getByText(/RACK-A/)).toBeVisible()
-    expect(screen.getByText('Dimension: 205/55 R16')).toBeVisible()
+    expect(await screen.findByText(deInventory.tyreStorage.detail.storageTitle)).toBeVisible()
+    const storage = storageCard()
+    expect(storage.getByText(/: B-4$/)).toBeVisible()
+    expect(storage.getByText(/RACK-A/)).toBeVisible()
+    expect(storage.getByText('Dimension: 205/55 R16')).toBeVisible()
     expect(screen.queryByText(/&#x2F;/)).not.toBeInTheDocument()
     expect(screen.getByText('Rack checked')).toBeVisible()
   })
@@ -106,7 +117,7 @@ describe('TyreSetDetailPage', () => {
     state.tyreSet.binLabel = 'RACK/B-1'
     renderPage()
     expect(await screen.findByText('Dimension: 205/55 R16 91H')).toBeVisible()
-    expect(screen.getByText('Lagerplatz: RACK/B-1')).toBeVisible()
+    expect(storageCard().getByText('Lagerplatz: RACK/B-1')).toBeVisible()
     expect(screen.queryByText(/&#x2F;/)).not.toBeInTheDocument()
   })
 
@@ -117,11 +128,20 @@ describe('TyreSetDetailPage', () => {
     state.tyreSet.dimension = '205/55 R16'
   }
 
+  /** The print tag repeats storage rows for paper; on-screen assertions stay inside the storage card. */
+  function storageCard() {
+    const card = screen
+      .getByText(deInventory.tyreStorage.detail.storageTitle)
+      .closest('.no-print')
+    if (!(card instanceof HTMLElement)) throw new Error('storage card not rendered')
+    return within(card)
+  }
+
   it('shows bin, location and stored-since for an IN_STORAGE set (AUT-1115)', async () => {
     withStoredFixture()
     renderPage()
-    expect(await screen.findByText('Lagerplatz: B-4')).toBeVisible()
-    expect(screen.getByText('Lagerort: RACK-A')).toBeVisible()
+    expect(await screen.findByText('Lagerort: RACK-A')).toBeVisible()
+    expect(storageCard().getByText('Lagerplatz: B-4')).toBeVisible()
     expect(screen.getByText('Eingelagert seit: 10.01.2026')).toBeVisible()
   })
 
@@ -322,5 +342,56 @@ describe('TyreSetDetailPage', () => {
       expect(screen.getByTestId('tyre-palette-ids')).toHaveTextContent('tyreSet.printTag')
     })
     expect(screen.getByTestId('tyre-palette-ids')).not.toHaveTextContent('tyreSet.dispose')
+  })
+
+  function printTag() {
+    const tag = document.querySelector('.tyre-set-print-tag')
+    if (!(tag instanceof HTMLElement)) throw new Error('print tag not rendered')
+    return within(tag)
+  }
+
+  it('prints the German label with season, rack, bin, DOTs, tread, stored-since and site (AUT-1121)', async () => {
+    withStoredFixture()
+    state.tyreSet.label = 'Winterräder W-1130QA'
+    state.tyreSet.customerName = 'Max Muster'
+    state.tyreSet.vehiclePlate = 'W-1130QA'
+    state.tyreSet.latestMeasurement = measurement
+    renderPage()
+    await screen.findByRole('heading', { name: 'Winterräder W-1130QA' })
+
+    const tag = printTag()
+    expect(tag.getByText('Filiale Wien')).toBeInTheDocument()
+    expect(tag.getByText('Winter')).toBeInTheDocument()
+    expect(tag.getByText('Regal: RACK-A')).toBeInTheDocument()
+    expect(tag.getByText('Lagerplatz: B-4')).toBeInTheDocument()
+    expect(tag.getByText('DOT: 1220')).toBeInTheDocument()
+    expect(tag.getByText('Profil: 3,5 mm · Grenzwertig')).toBeInTheDocument()
+    expect(tag.getByText('Eingelagert am: 10.01.2026')).toBeInTheDocument()
+  })
+
+  it.each([
+    ['WINTER', 'Winter'],
+    ['SUMMER', 'Summer'],
+    ['ALL_SEASON', 'All-season'],
+  ] as const)('prints the English season label %s as %s, never the enum (AUT-1121)', async (season, label) => {
+    await changeUiLanguage('en')
+    state.tyreSet.label = 'Winterräder W-1130QA'
+    state.tyreSet.season = season
+    renderPage()
+    await screen.findByRole('heading', { name: 'Winterräder W-1130QA' })
+
+    const tag = printTag()
+    expect(tag.getByText(label)).toBeInTheDocument()
+    expect(tag.queryByText(season)).not.toBeInTheDocument()
+  })
+
+  it('omits the DOT and tread rows on the print tag without a measurement (AUT-1121)', async () => {
+    withStoredFixture()
+    renderPage()
+    await screen.findByRole('heading', { name: 'Winter' })
+
+    const tag = printTag()
+    expect(tag.queryByText(/^DOT:/)).not.toBeInTheDocument()
+    expect(tag.queryByText(/^Profil:/)).not.toBeInTheDocument()
   })
 })

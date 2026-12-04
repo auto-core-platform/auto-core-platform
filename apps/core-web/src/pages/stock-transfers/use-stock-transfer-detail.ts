@@ -170,6 +170,7 @@ export function useFulfilmentActions(
     receivePending: receiveMutation.isPending,
     returnPending: returnMutation.isPending,
     ship: (transfer: StockTransfer) => {
+      if (shipMutation.isPending) return
       if (!access.canShip) {
         toast.error(t('inventory:stockTransfers.detail.toast.switchSiteBeforeShip'))
         return

@@ -982,7 +982,13 @@ describe('StockTransferDetail', () => {
       return (
         <div data-testid="palette-probe">
           {items.map((item) => (
-            <button key={item.id} type="button" data-palette-id={item.id} onClick={item.onSelect}>
+            <button
+              key={item.id}
+              type="button"
+              data-palette-id={item.id}
+              disabled={item.disabled}
+              onClick={item.onSelect}
+            >
               {item.label}
             </button>
           ))}
@@ -1010,8 +1016,24 @@ describe('StockTransferDetail', () => {
         ).map((b) => b.getAttribute('data-palette-id'))
         expect(paletteIds).toEqual(['stockTransfer.cancel', 'stockTransfer.ship'])
       })
+      const shipButton = container.querySelector('[data-action-id="stockTransfer.ship"]')
+      const paletteShip = screen.getByTestId('palette-probe').querySelector('[data-palette-id="stockTransfer.ship"]')
       expect(container.querySelector('[data-action-id="stockTransfer.cancel"]')).toBeInTheDocument()
-      expect(container.querySelector('[data-action-id="stockTransfer.ship"]')).toBeInTheDocument()
+      expect(shipButton).toBeDisabled()
+      expect(paletteShip).toBeDisabled()
+    })
+
+    it('enables ship in the header and in Cmd+K once every line has a source bin', async () => {
+      setup({
+        transfer: { status: 'APPROVED' },
+        lines: [{ ...baseLine, sourceLocationId: 'bin-1' }],
+      })
+      const { container } = renderWithPalette()
+
+      await waitFor(() => {
+        expect(screen.getByTestId('palette-probe').querySelector('[data-palette-id="stockTransfer.ship"]')).toBeEnabled()
+      })
+      expect(container.querySelector('[data-action-id="stockTransfer.ship"]')).toBeEnabled()
     })
 
     it('opens the same cancel reason dialog when triggered from Cmd+K', async () => {

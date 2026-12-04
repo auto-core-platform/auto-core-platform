@@ -31,6 +31,8 @@ export function createStockTransferCreateAction(
 
 export type StockTransferDetailActionRecord = StockTransfer & {
   access: TransferAccess
+  shipReady: boolean
+  shipPending: boolean
 }
 
 export type StockTransferDetailActionContext = {
@@ -88,7 +90,8 @@ export function createStockTransferDetailActions(
       label: t('inventory:actions.ship'),
       icon: Truck,
       isAllowedForRole: (role) => role !== '',
-      isEnabled: (record) => record.access.canShip,
+      isEnabled: (record) => record.access.canShip && record.shipReady && !record.shipPending,
+      whenUnavailable: (record) => (record.access.canShip ? 'disable' : 'hide'),
       run: (record, context) => context.ship(record),
     },
     {

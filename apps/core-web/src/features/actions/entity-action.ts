@@ -198,6 +198,8 @@ export type EntityActionDefinition<TRecord, TRunContext> = {
   shortcutKey?: string
   isAllowedForRole: (role: string | undefined) => boolean
   isEnabled: (record: TRecord) => boolean
+  /** `disable` keeps a role-allowed action visible but not runnable (page button and Cmd+K). */
+  whenUnavailable?: 'hide' | 'disable' | ((record: TRecord) => 'hide' | 'disable')
   children?: EntityActionChildren<TRecord, TRunContext>
   run: (record: TRecord, context: TRunContext) => void | Promise<void>
 } & EntityActionConfirmationVariant<TRecord>

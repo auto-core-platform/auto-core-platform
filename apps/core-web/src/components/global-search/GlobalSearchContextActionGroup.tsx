@@ -20,7 +20,10 @@ export function GlobalSearchContextActionGroup({
             key={action.id}
             value={`${action.id} ${action.label}`}
             data-action-id={action.id}
-            onSelect={() => onSelect(action)}
+            disabled={action.disabled}
+            onSelect={() => {
+              if (!action.disabled) onSelect(action)
+            }}
           >
             {Icon ? <Icon aria-hidden="true" className="mr-2 h-4 w-4 shrink-0" /> : null}
             <div className="flex min-w-0 flex-1 flex-col">

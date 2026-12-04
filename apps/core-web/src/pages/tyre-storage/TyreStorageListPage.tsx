@@ -4,12 +4,14 @@ import { useTranslation } from 'react-i18next'
 import { DataTable } from '@/components/data-table/DataTable'
 import { fetchWithAuth } from '@/api/client'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { executeEntityAction } from '@/features/actions/entity-action'
 import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
+import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { triggerBlobDownload } from '@/lib/download'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { toast } from 'sonner'
-import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { createTyreStorageListColumns } from '@/features/tyre-storage/tyre-storage-list-columns'
 import {
   exportDueTyreSetsCsv,
@@ -62,7 +64,12 @@ export default function TyreStorageListPage() {
   const exportDueCsv = useCallback(async () => {
     await exportDueTyreSetsCsv(
       {
-        fetchExport: () => fetchWithAuth('/api/tyre-sets/due-for-swap/export'),
+        fetchExport: () =>
+          fetchWithAuth('/api/tyre-sets/due-for-swap/export', {
+            headers: {
+              'Accept-Language': i18n.language.split('-')[0] === 'en' ? 'en' : 'de',
+            },
+          }),
         downloadBlob: triggerBlobDownload,
         showExportFailed: (message) => toast.error(message),
       },
@@ -90,6 +97,17 @@ export default function TyreStorageListPage() {
     }),
     [customerFilter?.id, exportDueCsv, setCreateOpen, setViewMode, t],
   )
+  const listActions = useMemo(
+    () => [exportAction, createAction, showAllAction, showDueAction],
+    [createAction, exportAction, showAllAction, showDueAction],
+  )
+  const dispatchListAction = useCallback((actionId: string) => {
+    const action = listActions.find((item) => item.id === actionId)
+    if (!action) return false
+    executeEntityAction(action, actionRecord, actionContext)
+    return true
+  }, [actionContext, actionRecord, listActions])
+  useActionParamDispatch(dispatchListAction)
 
   return (
     <div className="space-y-6">
