@@ -39,7 +39,7 @@ export async function loadDocumentsSection(
   };
 }
 
-export async function countVehicleDocuments(
+async function countVehicleDocuments(
   deps: VehicleContextSectionDeps,
   tenantId: string,
   siteId: string,
