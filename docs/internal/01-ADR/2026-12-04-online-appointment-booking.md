@@ -21,6 +21,8 @@ tags:
 
 §9 is research, not legal advice. Legal reviews it.
 
+**Amended by [ADR-0042](2026-12-04-public-api-write-scopes-and-webhooks.md)** (§1, §2): appointment-type management and the default seed are also available when `public_api_write` is on and `online_booking` is off. Partner appointment requests through the public API are pending actions, not `WorkshopBookingRequest`s, and do not count against the online caps in §6. The partner write API that §10 leaves out of scope is ADR-0042.
+
 ## Context
 
 Competitors offer online booking in their base tariff. ACP already has the planner calendar (ADR-0019), a slot engine (`findWorkshopSlots` in `workshop-planner.slots.ts`, exposed as `WorkshopPlannerService.listAvailableSlots`) and a bay-lock booking guard (`WorkshopScheduleService.assertCanBook` / `assertBayFree`). It has no appointment types, no public booking form and no accept flow.
