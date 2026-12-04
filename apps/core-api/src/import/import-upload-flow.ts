@@ -68,6 +68,7 @@ export class ImportUploadFlow {
   private async authorizeDryRunRequest(
     entityType: ImportEntityType,
     optionsJson: ImportJobOptions,
+    sourceSystem?: string,
   ) {
     const { tenantContext, prisma } = this.deps;
     assertTenantAdmin(tenantContext);
@@ -81,7 +82,7 @@ export class ImportUploadFlow {
     const migrationManifest =
       parseMigrationManifestFromDryRunOptions(optionsJson);
     const options: ImportJobOptions = {
-      ...normalizeImportOptions(optionsJson),
+      ...normalizeImportOptions(optionsJson, sourceSystem),
       ...(migrationManifest
         ? { cutover_date: migrationManifest.cutover_date }
         : {}),
@@ -107,7 +108,11 @@ export class ImportUploadFlow {
   }) {
     const { prisma, handlers, audit, serialize } = this.deps;
     const { tenantId, userId, migrationManifest, options, entityType } =
-      await this.authorizeDryRunRequest(params.entityType, params.optionsJson);
+      await this.authorizeDryRunRequest(
+        params.entityType,
+        params.optionsJson,
+        params.sourceSystem,
+      );
     const stagingRequest =
       params.uploadRequest && getImportStagingKey(params.uploadRequest)
         ? params.uploadRequest
@@ -206,7 +211,11 @@ export class ImportUploadFlow {
   }) {
     const { handlers } = this.deps;
     const { tenantId, userId, migrationManifest, options, entityType } =
-      await this.authorizeDryRunRequest(params.entityType, params.optionsJson);
+      await this.authorizeDryRunRequest(
+        params.entityType,
+        params.optionsJson,
+        params.sourceSystem,
+      );
     if (migrationManifest) {
       assertCanonicalMigrationUploadAllowed(
         { originalname: params.fileName },

@@ -200,4 +200,192 @@ describe('customer-import.logic', () => {
       result.warnings.some((w) => w.code === 'IMPORT_CONSENT_COLUMN_IGNORED'),
     ).toBe(true);
   });
+
+  describe('GDPR activity filter (AUT-632)', () => {
+    const gdprMapping = {
+      ...mapping,
+      last_activity_date: 'Letzte Aktivität',
+      has_open_matters: 'Offene Vorgänge',
+      privacy_objection: 'Widerspruch',
+      mail_stop: 'Werbesperre',
+      anonymized: 'Anonymisiert',
+    };
+
+    const emptyContext = () => ({
+      mappingByExternalId: new Map<string, string>(),
+      customerByEmail: new Map<
+        string,
+        { id: string; record: Record<string, unknown> }
+      >(),
+      customerById: new Map<string, Record<string, unknown>>(),
+      duplicateNameKeys: new Set<string>(),
+      externalIdSeenInFile: new Map<string, number>(),
+      emailSeenInFile: new Map<string, number>(),
+    });
+
+    it.each([
+      ['2019-01-01', 'false', ImportRowAction.CREATE, true],
+      ['2023-11-01', 'false', ImportRowAction.CREATE, true],
+      ['2023-11-02', 'false', ImportRowAction.CREATE, false],
+      ['2018-12-31', 'false', ImportRowAction.SKIP, false],
+      ['', 'false', ImportRowAction.SKIP, false],
+      ['2010-01-01', 'true', ImportRowAction.CREATE, true],
+      ['', 'true', ImportRowAction.CREATE, true],
+    ])(
+      'plans %s (open_matters=%s) at cutover 2026-11-01 as %s (restricted=%s)',
+      (lastActivity, openMatters, expectedAction, expectedRestricted) => {
+        const options = {
+          gdpr_activity_filter: true,
+          cutover_date: '2026-11-01',
+        };
+        const normalized = normalizeCustomerRow(
+          {
+            'Kunden-Nr': 'c-1',
+            Vorname: 'Max',
+            Nachname: 'Muster',
+            'Letzte Aktivität': lastActivity,
+            'Offene Vorgänge': openMatters,
+          },
+          gdprMapping,
+          options,
+        );
+        const planned = planCustomerDryRunRow(
+          1,
+          normalized.row!,
+          emptyContext(),
+          options,
+          normalized.warnings,
+        );
+        expect(planned.action).toBe(expectedAction);
+        if (expectedAction === ImportRowAction.SKIP) {
+          expect(planned.warnings).toContainEqual(
+            expect.objectContaining({ code: 'IMPORT_CUSTOMER_GDPR_INACTIVE' }),
+          );
+        } else {
+          expect(planned.normalized?.legacy_restricted).toBe(
+            expectedRestricted,
+          );
+        }
+      },
+    );
+
+    it('clamps Feb 29 cutover to Feb 28 when computing 3-year restriction threshold', () => {
+      const options = {
+        gdpr_activity_filter: true,
+        cutover_date: '2024-02-29',
+      };
+      const restrictedRow = normalizeCustomerRow(
+        {
+          'Kunden-Nr': 'c-feb28',
+          Vorname: 'A',
+          Nachname: 'B',
+          'Letzte Aktivität': '2021-02-28',
+          'Offene Vorgänge': 'false',
+        },
+        gdprMapping,
+        options,
+      ).row!;
+      const activeRow = normalizeCustomerRow(
+        {
+          'Kunden-Nr': 'c-mar01',
+          Vorname: 'A',
+          Nachname: 'B',
+          'Letzte Aktivität': '2021-03-01',
+          'Offene Vorgänge': 'false',
+        },
+        gdprMapping,
+        options,
+      ).row!;
+      expect(
+        planCustomerDryRunRow(1, restrictedRow, emptyContext(), options, [])
+          .normalized?.legacy_restricted,
+      ).toBe(true);
+      expect(
+        planCustomerDryRunRow(2, activeRow, emptyContext(), options, [])
+          .normalized?.legacy_restricted,
+      ).toBe(false);
+    });
+
+    it('always skips anonymized rows before identity validation even when filter is off', () => {
+      const options = { gdpr_activity_filter: false };
+      const normalized = normalizeCustomerRow(
+        {
+          Anonymisiert: 'true',
+          'Letzte Aktivität': '2026-10-01',
+        },
+        gdprMapping,
+        options,
+      );
+      expect(normalized.issues).toEqual([]);
+      const planned = planCustomerDryRunRow(
+        1,
+        normalized.row!,
+        emptyContext(),
+        options,
+        normalized.warnings,
+      );
+      expect(planned.action).toBe(ImportRowAction.SKIP);
+      expect(planned.warnings).toContainEqual(
+        expect.objectContaining({ code: 'IMPORT_CUSTOMER_ANONYMIZED' }),
+      );
+    });
+
+    it('imports old inactive customers without skipping when gdpr_activity_filter is false', () => {
+      const options = {
+        gdpr_activity_filter: false,
+        cutover_date: '2026-11-01',
+      };
+      const normalized = normalizeCustomerRow(
+        {
+          'Kunden-Nr': 'c-old',
+          Vorname: 'Old',
+          Nachname: 'Customer',
+          'Letzte Aktivität': '2010-01-01',
+          'Offene Vorgänge': 'false',
+        },
+        gdprMapping,
+        options,
+      );
+      const planned = planCustomerDryRunRow(
+        1,
+        normalized.row!,
+        emptyContext(),
+        options,
+        normalized.warnings,
+      );
+      expect(planned.action).toBe(ImportRowAction.CREATE);
+      expect(planned.normalized?.legacy_restricted).toBeUndefined();
+    });
+
+    it('never imports personal data columns (DOB, SSN, bank account, marital status, children, hobbies, profession)', () => {
+      const normalized = normalizeCustomerRow(
+        {
+          'Kunden-Nr': 'c-personal',
+          Vorname: 'Erika',
+          Nachname: 'Muster',
+          date_of_birth: '1980-05-01',
+          social_security_number: '1234010580',
+          bank_account: 'AT611904300234573201',
+          iban: 'AT611904300234573201',
+          marital_status: 'married',
+          children: '2',
+          hobbies: 'skiing',
+          profession: 'engineer',
+        },
+        gdprMapping,
+        { gdpr_activity_filter: true, cutover_date: '2026-11-01' },
+      );
+      const serialized = JSON.stringify(normalized.row);
+      for (const forbidden of [
+        '1980-05-01',
+        '1234010580',
+        'AT611904300234573201',
+        'married',
+        'skiing',
+        'engineer',
+      ]) {
+        expect(serialized).not.toContain(forbidden);
+      }
+    });
+  });
 });

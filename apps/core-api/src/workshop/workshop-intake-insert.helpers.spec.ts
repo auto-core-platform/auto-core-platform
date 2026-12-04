@@ -16,6 +16,9 @@ const baseDto = {
 
 function buildCreateTx() {
   return {
+    customer: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
     workshopOrder: {
       create: jest.fn().mockResolvedValue({ id: 'wo-1' }),
     },

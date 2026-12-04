@@ -206,7 +206,7 @@ describe('validateMigrationBundle', () => {
     ).toBe(true);
   });
 
-  it('reports unsupported anonymized=true on customers', () => {
+  it('allows anonymized=true on customers (handled by customer import SKIP)', () => {
     const parsedHeader = parseCanonicalMigrationCsv(
       headerOnlyCanonicalCsvBytes('customers.csv'),
     );
@@ -244,7 +244,7 @@ describe('validateMigrationBundle', () => {
           i.code === MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_UNSUPPORTED_CAPABILITY &&
           i.field === 'anonymized',
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('reports unsupported inventory_role=USED on vehicles', () => {

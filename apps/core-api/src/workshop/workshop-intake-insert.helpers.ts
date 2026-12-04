@@ -189,6 +189,16 @@ export async function insertWorkshopOrder(
   params: InsertWorkshopOrderParams,
 ): Promise<WorkshopOrderWithRelations> {
   const { tx, tenantId, siteId, dto, purpose, booked, orderNumber } = params;
+  if (purpose === WorkshopOrderPurpose.CUSTOMER_REPAIR && dto.customerId) {
+    const { liftCustomerLegacyRestrictionIfPresent } =
+      await import('../customer/customer-legacy-restriction.js');
+    await liftCustomerLegacyRestrictionIfPresent(tx, {
+      tenantId,
+      customerId: dto.customerId,
+      source: 'workshop_order.create',
+      reason: 'NEW_INTERACTION',
+    });
+  }
   return tx.workshopOrder.create({
     data: {
       tenant_id: tenantId,

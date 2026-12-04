@@ -131,7 +131,7 @@ export async function evaluateOutboxContactPermission(
 
   const customer = await tx.customer.findFirst({
     where: { tenant_id: input.tenantId, id: customerId },
-    select: { contact_email_ok: true },
+    select: { contact_email_ok: true, legacy_restricted_at: true },
   });
   if (!customer) {
     return { action: 'block', reason: 'NO_CONTACT_POINT', customerId };
@@ -169,6 +169,7 @@ export async function evaluateOutboxContactPermission(
     channel,
     events: mapLedgerRows(events),
     processingRestricted: state != null && state.processing_status !== 'ACTIVE',
+    legacyRestricted: customer.legacy_restricted_at != null,
     transactionalProjection: {
       orderEmailConfirmed: customer.contact_email_ok,
     },

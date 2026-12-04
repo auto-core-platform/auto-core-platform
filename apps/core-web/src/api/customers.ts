@@ -106,6 +106,9 @@ export function useCustomers(
                         const typeFilter = queryParams.filters.find((f) => f.field === 'type')?.value
                         if (typeFilter) params.append('type', typeFilter)
 
+                        const restrictedFilter = queryParams.filters.find((f) => f.field === 'restricted')?.value
+                        if (restrictedFilter) params.append('restricted', restrictedFilter)
+
                         url += `?${params.toString()}`
                     }
 
@@ -391,6 +394,28 @@ export function useDeleteCustomerNote(customerId: string) {
         onSuccess: () => {
             void queryClient.invalidateQueries({ queryKey: customerKeys.notes(customerId) })
             void queryClient.invalidateQueries({ queryKey: customerKeys.detail(customerId) })
+        },
+    })
+}
+
+export function useLiftCustomerLegacyRestriction() {
+    const queryClient = useQueryClient()
+    return useMutation<Customer, Error, string>({
+        mutationKey: ['customers', 'lift-legacy-restriction'],
+        mutationFn: async (id) => {
+            const response = await fetchWithAuth(`/api/customers/${id}/lift-legacy-restriction`, {
+                method: 'POST',
+            })
+            if (!response.ok) {
+                await throwApiResponseError(response, i18n.t('customers:detail.liftRestrictionFailed'))
+            }
+            return response.json()
+        },
+        onSuccess: (_data, id) => {
+            void queryClient.invalidateQueries({ queryKey: customerKeys.detail(id) })
+            void queryClient.invalidateQueries({ queryKey: customerKeys.lists() })
+            void queryClient.invalidateQueries({ queryKey: customerKeys.cursorLists() })
+            void queryClient.invalidateQueries({ queryKey: [...customerKeys.all, 'capped-count'] })
         },
     })
 }

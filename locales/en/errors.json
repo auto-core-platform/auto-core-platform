@@ -215,6 +215,8 @@
     "IMPORT_APPLY_IN_PROGRESS": "The import is already running. Wait for it to finish.",
     "IMPORT_ARTICLE_NOT_FOUND": "The item was not found. Check the item number or allow new items to be created.",
     "IMPORT_CONSENT_COLUMN_IGNORED": "Consent and marketing columns are not imported.",
+    "IMPORT_CUSTOMER_ANONYMIZED": "Customer is anonymized and was skipped.",
+    "IMPORT_CUSTOMER_GDPR_INACTIVE": "Customer was skipped due to inactivity without open matters.",
     "IMPORT_DESCRIPTION_REQUIRED": "The description is missing. Enter a description for this row.",
     "IMPORT_DIRECT_UPLOAD_CONTENT_TYPE": "This file type is not supported. Upload a CSV file.",
     "IMPORT_DIRECT_UPLOAD_INVALID": "The file could not be prepared for import. Upload it again.",

@@ -75,6 +75,41 @@ function buildCustomerUpdateData(
   return withPhoneDigits(data);
 }
 
+async function applyCustomerGdprState(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  customerId: string,
+  payload: Record<string, unknown>,
+): Promise<void> {
+  if (payload.privacy_objection !== true && payload.mail_stop !== true) {
+    return;
+  }
+  const legalEntities = await tx.legalEntity.findMany({
+    where: { tenant_id: tenantId, is_active: true },
+    select: { id: true },
+  });
+  for (const le of legalEntities) {
+    await tx.customerCommunicationState.upsert({
+      where: {
+        tenant_id_controller_legal_entity_id_customer_id: {
+          tenant_id: tenantId,
+          controller_legal_entity_id: le.id,
+          customer_id: customerId,
+        },
+      },
+      create: {
+        tenant_id: tenantId,
+        controller_legal_entity_id: le.id,
+        customer_id: customerId,
+        processing_status: 'RESTRICTED',
+      },
+      update: {
+        processing_status: 'RESTRICTED',
+      },
+    });
+  }
+}
+
 async function createCustomer(
   tx: Prisma.TransactionClient,
   ctx: CustomerApplyContext,
@@ -83,6 +118,11 @@ async function createCustomer(
   payload: Record<string, unknown>,
 ): Promise<void> {
   const createCf = pickIncomingCustomFields(payload);
+  const legacyRestricted = payload.legacy_restricted === true;
+  const legacyRestrictedReason =
+    typeof payload.legacy_restricted_reason === 'string'
+      ? payload.legacy_restricted_reason
+      : 'GDPR_INACTIVE_3Y';
   const created = await tx.customer.create({
     data: withPhoneDigits({
       tenant_id: ctx.tenantId,
@@ -98,8 +138,15 @@ async function createCustomer(
       address_city: payload.address_city as string | null,
       address_country: (payload.address_country as string | null) ?? 'AT',
       ...(createCf ? { custom_fields: createCf as Prisma.InputJsonValue } : {}),
+      ...(legacyRestricted
+        ? {
+            legacy_restricted_at: new Date(),
+            legacy_restricted_reason: legacyRestrictedReason,
+          }
+        : {}),
     }),
   });
+  await applyCustomerGdprState(tx, ctx.tenantId, created.id, payload);
   await createExternalMapping(
     tx,
     ctx.tenantId,
@@ -154,6 +201,13 @@ async function updateCustomer(
     ...(incomingCf ? { custom_fields: before.custom_fields } : {}),
   };
   const updateData = buildCustomerUpdateData(before, payload, options);
+  if (payload.legacy_restricted === true && !before.legacy_restricted_at) {
+    updateData.legacy_restricted_at = new Date();
+    updateData.legacy_restricted_reason =
+      typeof payload.legacy_restricted_reason === 'string'
+        ? payload.legacy_restricted_reason
+        : 'GDPR_INACTIVE_3Y';
+  }
   if (incomingCf) {
     updateData.custom_fields = mergeCustomFieldValuesForUpdate(
       before.custom_fields,
@@ -165,6 +219,7 @@ async function updateCustomer(
     where: { id: entityId },
     data: updateData,
   });
+  await applyCustomerGdprState(tx, ctx.tenantId, after.id, payload);
   await upsertExternalMapping(
     tx,
     ctx.tenantId,

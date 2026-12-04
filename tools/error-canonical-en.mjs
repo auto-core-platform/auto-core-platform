@@ -81,6 +81,10 @@ export const CANONICAL_EN_MESSAGES = {
     'This file type is not supported. Upload a CSV file.',
   IMPORT_DIRECT_UPLOAD_INVALID:
     'The file could not be prepared for import. Upload it again.',
+  IMPORT_CUSTOMER_ANONYMIZED:
+    'Customer is anonymized and was skipped.',
+  IMPORT_CUSTOMER_GDPR_INACTIVE:
+    'Customer was skipped due to inactivity without open matters.',
   IMPORT_DIRECT_UPLOAD_NOT_FOUND:
     'The uploaded file is no longer available. Upload it again.',
   IMPORT_DIRECT_UPLOAD_TOO_LARGE:

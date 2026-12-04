@@ -95,7 +95,7 @@ export class CustomerConsentService {
     );
     const customer = await this.prisma.customer.findFirst({
       where: { tenant_id: tenantId, id: customerId },
-      select: { contact_email_ok: true },
+      select: { contact_email_ok: true, legacy_restricted_at: true },
     });
     const events = await this.loadLedgerSlices(
       tenantId,
@@ -110,6 +110,7 @@ export class CustomerConsentService {
           channel,
           events,
           processingRestricted: state.processing_status !== 'ACTIVE',
+          legacyRestricted: customer?.legacy_restricted_at != null,
           transactionalProjection: {
             orderEmailConfirmed: customer?.contact_email_ok ?? false,
           },
@@ -613,7 +614,7 @@ export class CustomerConsentService {
     );
     const customer = await this.prisma.customer.findFirst({
       where: { tenant_id: tenantId, id: customerId },
-      select: { contact_email_ok: true },
+      select: { contact_email_ok: true, legacy_restricted_at: true },
     });
     const events = await this.loadLedgerSlices(
       tenantId,
@@ -625,6 +626,7 @@ export class CustomerConsentService {
       channel,
       events,
       processingRestricted: state.processing_status !== 'ACTIVE',
+      legacyRestricted: customer?.legacy_restricted_at != null,
       transactionalProjection: {
         orderEmailConfirmed: customer?.contact_email_ok ?? false,
       },
