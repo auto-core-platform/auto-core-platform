@@ -9,7 +9,7 @@ import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
-import { createVehicleSaleActions } from '@/features/actions/vehicle-stock-actions'
+import { createVehicleSaleActions, vehicleSaleBackLabel } from '@/features/actions/vehicle-stock-actions'
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -38,7 +38,7 @@ export function VehicleSaleTitle({
         variant="ghost"
         size="icon"
         className="shrink-0 max-sm:min-h-11 max-sm:min-w-11"
-        aria-label={vehicleId ? t('sale.backToVehicleAria') : t('sale.backAria')}
+        aria-label={vehicleSaleBackLabel(t, vehicleId)}
         data-action-id={saleActions.back.id}
         onClick={() =>
           executeEntityAction(

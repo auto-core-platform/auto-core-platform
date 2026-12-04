@@ -203,11 +203,16 @@ export function createVehiclePurchaseActions(t: TFunction<'vehicleStock'>) {
   return { back, receive }
 }
 
+export function vehicleSaleBackLabel(t: TFunction<'vehicleStock'>, vehicleId: string): string {
+  return vehicleId ? t('sale.backToVehicleAria') : t('sale.backAria')
+}
+
 export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
   const back: EntityActionDefinition<VehicleSaleActionRecord, VehicleSaleActionContext> = {
     id: ENTITY_ACTION_IDS.vehicleSaleBack,
     kind: 'navigate',
     label: t('sale.backAria'),
+    labelFor: (record) => vehicleSaleBackLabel(t, record.vehicleId),
     icon: ArrowLeft,
     isAllowedForRole: canOpenBackOfficeDetail,
     isEnabled: () => true,

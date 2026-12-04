@@ -209,6 +209,8 @@ export type EntityActionChildren<TRecord, TRunContext> =
 export type EntityActionDefinition<TRecord, TRunContext> = {
   id: string
   label: string
+  /** Palette label when it depends on the record. The page button should use the same text. */
+  labelFor?: (record: TRecord) => string
   kind?: EntityActionKind
   icon?: LucideIcon
   /** Single-letter shortcut when a list row is focused (AUT-694). */

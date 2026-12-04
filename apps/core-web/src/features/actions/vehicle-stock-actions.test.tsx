@@ -14,6 +14,7 @@ import {
   createVehiclePurchaseActions,
   createVehicleSaleActions,
   createVehicleStockDeleteDraftAction,
+  vehicleSaleBackLabel,
   createVehicleStockDetailActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
@@ -146,6 +147,17 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
     const navigate = vi.fn()
     saleBack.run(notReady, { navigate, onDownload: vi.fn(), onFinalize: vi.fn() })
     expect(navigate).toHaveBeenCalledWith('/vehicle-stock/veh-1')
+    expect(saleItems.find((item) => item.id === 'vehicleSale.back')?.label).toBe(
+      vehicleSaleBackLabel(vehicleStockT, 'veh-1'),
+    )
+    const listBack = mapRegistryActionsToPalette(
+      [saleBack],
+      'ADMIN',
+      { ...notReady, vehicleId: '' },
+      { navigate, onDownload: vi.fn(), onFinalize: vi.fn() },
+      () => '',
+    )
+    expect(listBack[0]?.label).toBe(vehicleSaleBackLabel(vehicleStockT, ''))
   })
 
   it.each([
