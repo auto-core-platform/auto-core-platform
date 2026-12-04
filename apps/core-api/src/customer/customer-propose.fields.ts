@@ -133,6 +133,9 @@ export function toCustomerUpdateData(
   assignOptional(data, 'phone', changes.phone);
   assignOptional(data, 'vat_id', normalizeCustomerVatId(changes.vat_id));
   assignOptional(data, 'preferred_language', changes.preferred_language);
+  if (changes.default_bill_to_customer_id !== undefined) {
+    data.default_bill_to_customer_id = changes.default_bill_to_customer_id;
+  }
   if (changes.address) {
     assertCustomerVatIdFormat(
       changes.address.country ?? customer.address_country,

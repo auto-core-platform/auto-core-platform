@@ -63,6 +63,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
   })
   customer?: WorkshopCustomerSummaryDto | null;
 
+  @ApiProperty({
+    type: () => WorkshopCustomerSummaryDto,
+    required: false,
+    nullable: true,
+    description: 'Payer (Rechnungsempfänger) when different from the customer.',
+  })
+  bill_to_customer?: WorkshopCustomerSummaryDto | null;
+
   @ApiProperty({ type: () => WorkshopVehicleSummaryDto })
   vehicle!: WorkshopVehicleSummaryDto;
 

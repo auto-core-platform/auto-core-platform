@@ -36,8 +36,19 @@ export const ORDER_WITH_RELATIONS = {
   },
 } as const;
 
+export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
+  id: true,
+  type: true,
+  company_name: true,
+  first_name: true,
+  last_name: true,
+  email: true,
+  phone: true,
+} as const;
+
 export const ORDER_WITH_INVOICE_RELATIONS = {
   customer: true,
+  bill_to_customer: { select: BILL_TO_CUSTOMER_SUMMARY_SELECT },
   vehicle: true,
   invoice: { select: { id: true, invoice_number: true } },
   loaner_bookings: {

@@ -217,4 +217,74 @@ describe('executeUpdateOrder', () => {
     ).rejects.toThrow(NotFoundException);
     expect(prisma.workshopOrder.updateMany).not.toHaveBeenCalled();
   });
+  describe('bill-to customer (AUT-638)', () => {
+    const BILL_TO_ID = '11111111-1111-4111-8111-111111111111';
+
+    it('changes the bill-to of a not yet invoiced order within the tenant', async () => {
+      const { services, prisma, updatedOrder } = buildServices(persistedOrder);
+      const findCustomer = jest.fn().mockResolvedValue({ id: BILL_TO_ID });
+      Object.assign(prisma, { customer: { findFirst: findCustomer } });
+
+      await expect(
+        executeUpdateOrder(services, 'wo-1', { billToCustomerId: BILL_TO_ID }),
+      ).resolves.toBe(updatedOrder);
+
+      expect(findCustomer).toHaveBeenCalledWith({
+        where: { id: BILL_TO_ID, tenant_id: 'tenant-1' },
+        select: { id: true, default_bill_to_customer_id: true },
+      });
+      expect(prisma.workshopOrder.updateMany).toHaveBeenCalledWith({
+        where: { id: 'wo-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+        data: expect.objectContaining({ bill_to_customer_id: BILL_TO_ID }),
+      });
+    });
+
+    it('clears the bill-to with null', async () => {
+      const { services, prisma } = buildServices(persistedOrder);
+
+      await executeUpdateOrder(services, 'wo-1', { billToCustomerId: null });
+
+      expect(prisma.workshopOrder.updateMany).toHaveBeenCalledWith({
+        where: { id: 'wo-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+        data: expect.objectContaining({ bill_to_customer_id: null }),
+      });
+    });
+
+    it('rejects a bill-to change once the order is invoiced', async () => {
+      const { services, prisma } = buildServices({
+        ...persistedOrder,
+        status: WorkshopOrderStatus.INVOICED,
+      });
+
+      await expect(
+        executeUpdateOrder(services, 'wo-1', { billToCustomerId: BILL_TO_ID }),
+      ).rejects.toThrow(BadRequestException);
+      expect(prisma.workshopOrder.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('never sets a bill-to customer from another tenant', async () => {
+      const { services, prisma } = buildServices(persistedOrder);
+      Object.assign(prisma, {
+        customer: { findFirst: jest.fn().mockResolvedValue(null) },
+      });
+
+      await expect(
+        executeUpdateOrder(services, 'wo-1', { billToCustomerId: BILL_TO_ID }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_BILL_TO_NOT_FOUND' },
+      });
+      expect(prisma.workshopOrder.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not touch the bill-to when the update omits it', async () => {
+      const { services, prisma } = buildServices(persistedOrder);
+
+      await executeUpdateOrder(services, 'wo-1', { notes: 'x' });
+
+      expect(prisma.workshopOrder.updateMany).toHaveBeenCalledWith({
+        where: { id: 'wo-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+        data: { reported_issue: undefined, notes: 'x' },
+      });
+    });
+  });
 });
