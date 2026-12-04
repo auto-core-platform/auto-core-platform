@@ -1,10 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
-  UnprocessableEntityException,
 } from '@nestjs/common';
 import {
   Prisma,
@@ -15,27 +13,22 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { processUploadImage } from '../common/media/image-processing.js';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
 import { resolveEstimateScope } from './workshop-estimate-scope.js';
 import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
+import { assertCheckInAllowsMediaMutation } from './workshop-check-in-media-validation.js';
 import {
-  assertCheckInAllowsMediaMutation,
-  assertMcpWorkshopMediaUploadDeclared,
-} from './workshop-check-in-media-validation.js';
+  type CheckInMediaUploadInput,
+  processCheckInMediaBytes,
+  validateCheckInMediaUploadRequest,
+} from './workshop-check-in-media-upload-request.js';
 import { lockWorkshopCheckInForUpdate } from './workshop-check-in-lock.helpers.js';
 import { resolveCheckInMediaUploaderEmployeeId } from './workshop-check-in-media-attribution.js';
-import { CHECK_IN_PHOTO_MAIN_LIMITS } from './workshop-check-in-photo-limits.js';
-import { CHECK_IN_SIGNATURE_MAX_BYTES } from './workshop-check-in-signature-limits.js';
-import { reencodeCheckInSignaturePng } from './workshop-check-in-signature-upload.js';
 import { deleteCheckInStoredPhotoIfUnreferenced } from './workshop-check-in-media-storage-cleanup.js';
 import type {
   WorkshopCheckInMediaItemDto,
   WorkshopCheckInMediaListDto,
 } from './dto/workshop-check-in-media.dto.js';
-
-const CLIENT_UPLOAD_ID_UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 const checkInMediaRowSelect = {
   id: true,
@@ -57,13 +50,6 @@ type CheckInMediaRow = {
   size_bytes: number;
   storage_bucket: string;
   storage_key: string;
-};
-
-type UploadInput = {
-  file: Express.Multer.File | undefined;
-  clientUploadId: string;
-  purpose: string;
-  expectedRevision: number;
 };
 
 export type WorkshopCheckInMediaUploadResult = {
@@ -120,71 +106,13 @@ export class WorkshopCheckInMediaService {
 
   async upload(
     orderId: string,
-    input: UploadInput,
+    input: CheckInMediaUploadInput,
   ): Promise<WorkshopCheckInMediaUploadResult> {
-    if (!input.file?.buffer?.length) {
-      throw new BadRequestException('Multipart field "file" is required.');
-    }
-    if (
-      input.purpose !== 'CHECK_IN' &&
-      input.purpose !== 'CHECK_IN_SIGNATURE'
-    ) {
-      throw new BadRequestException(
-        'purpose must be CHECK_IN or CHECK_IN_SIGNATURE.',
-      );
-    }
-    const isSignature = input.purpose === 'CHECK_IN_SIGNATURE';
-    const clientUploadId = input.clientUploadId?.trim();
-    if (!clientUploadId) {
-      throw new BadRequestException('client_upload_id is required.');
-    }
-    if (!CLIENT_UPLOAD_ID_UUID_RE.test(clientUploadId)) {
-      throw new BadRequestException('client_upload_id must be a valid UUID.');
-    }
-
-    const declaredMime = input.file.mimetype || 'application/octet-stream';
-    assertMcpWorkshopMediaUploadDeclared(declaredMime, input.file.size);
-
-    let processedBytes: Buffer;
-    let mimeType: string;
-    if (isSignature) {
-      if (declaredMime !== 'image/png') {
-        throw new UnprocessableEntityException({
-          code: CHECK_IN_ERROR_CODES.CHECK_IN_MEDIA_INVALID,
-          message: 'Check-in signature must be a PNG image.',
-        });
-      }
-      try {
-        processedBytes = await reencodeCheckInSignaturePng(input.file.buffer);
-      } catch {
-        throw new UnprocessableEntityException({
-          code: CHECK_IN_ERROR_CODES.CHECK_IN_MEDIA_INVALID,
-          message: 'Check-in signature could not be processed.',
-        });
-      }
-      mimeType = 'image/png';
-    } else {
-      try {
-        const processed = await processUploadImage(input.file.buffer, {
-          main: CHECK_IN_PHOTO_MAIN_LIMITS,
-        });
-        processedBytes = processed.main.bytes;
-      } catch {
-        throw new UnprocessableEntityException({
-          code: CHECK_IN_ERROR_CODES.CHECK_IN_MEDIA_INVALID,
-          message: 'Check-in photo could not be processed.',
-        });
-      }
-      mimeType = 'image/jpeg';
-    }
-
+    const request = validateCheckInMediaUploadRequest(input);
+    const { isSignature, clientUploadId, expectedPurpose } = request;
+    const { bytes: processedBytes, mimeType } =
+      await processCheckInMediaBytes(request);
     const sizeBytes = processedBytes.length;
-    if (isSignature && sizeBytes > CHECK_IN_SIGNATURE_MAX_BYTES) {
-      throw new UnprocessableEntityException({
-        code: CHECK_IN_ERROR_CODES.CHECK_IN_MEDIA_INVALID,
-        message: 'Check-in signature could not be processed.',
-      });
-    }
 
     const { tenantId, siteId } = await resolveEstimateScope({
       prisma: this.prisma,
@@ -221,10 +149,6 @@ export class WorkshopCheckInMediaService {
         storage_key: true,
       },
     });
-    const expectedPurpose = isSignature
-      ? WorkshopMediaPurpose.CHECK_IN_SIGNATURE
-      : WorkshopMediaPurpose.CHECK_IN;
-
     if (existingMedia) {
       if (
         existingMedia.purpose !== expectedPurpose ||
@@ -263,7 +187,7 @@ export class WorkshopCheckInMediaService {
           orderId,
           checkInId: checkInRow.id,
           bytes: processedBytes,
-          filename: input.file.originalname,
+          filename: request.file.originalname,
           objectId: randomUUID(),
         })
       : await this.mediaStorage.uploadCheckInPhoto({
@@ -272,7 +196,7 @@ export class WorkshopCheckInMediaService {
           checkInId: checkInRow.id,
           bytes: processedBytes,
           mimeType,
-          filename: input.file.originalname,
+          filename: request.file.originalname,
           objectId: randomUUID(),
         });
 
