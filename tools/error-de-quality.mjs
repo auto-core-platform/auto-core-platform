@@ -14,7 +14,7 @@ const ENGLISH_MARKERS =
   /\b(the|this|please|must|could|already|failed|request|invalid|cannot|unable|should|would|have|has|was|were|your|with|from|into|when|while|before|after)\b/i
 
 /**
- * Technical text that must never reach users in DE copy (see .agents/skills/acp-i18n/SKILL.md):
+ * Technical text excluded from German user-facing messages.
  * leading error codes, API paths and HTTP verbs, snake_case field names, transport jargon,
  * and "VIN" (de-AT uses "FIN").
  */

@@ -6,6 +6,7 @@
  * - weak-existence-assertion: test asserts only existence, or is titled "should be defined".
  * - bare-spy-assertion: test asserts only a bare toHaveBeenCalled().
  * - private-access: spec reaches into the unit under test with `as any` or a bracketed method call.
+ * - focused-test: a focused test or suite can silently exclude other tests.
  */
 import fs from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -16,6 +17,7 @@ export const RULES = {
   'weak-existence-assertion': 'test only asserts that something exists',
   'bare-spy-assertion': 'test only asserts a bare toHaveBeenCalled() without arguments',
   'private-access': 'test reaches a private member of the unit under test',
+  'focused-test': 'focused test or suite excludes other tests',
 }
 
 const SPEC_FILE = /\.(spec|e2e-spec|test)\.tsx?$/
@@ -189,14 +191,26 @@ function privateAccessKeys(source, masked, ranges) {
   const keys = []
   for (const { pattern, cast } of patterns) {
     for (const match of source.matchAll(pattern)) {
-      if (isInsideBlanked(ranges, match.index)) continue
-      const end = match.index + match[0].length
-      if (/^\s*\??\.\s*mock/.test(masked.slice(end))) continue
-      if (cast && isExpectArgument(masked, match.index + match[0].indexOf(')'))) continue
-      keys.push(match[1])
+      if (isPrivateAccess(match, cast, masked, ranges)) keys.push(match[1])
     }
   }
   return keys
+}
+
+function isPrivateAccess(match, cast, masked, ranges) {
+  if (isInsideBlanked(ranges, match.index)) return false
+  if (!cast && focusedTestKeys(match[0], []).length > 0) return false
+  const end = match.index + match[0].length
+  if (/^\s*\??\.\s*mock/.test(masked.slice(end))) return false
+  return !cast || !isExpectArgument(masked, match.index + match[0].indexOf(')'))
+}
+
+const FOCUSED_TEST = /(?<![\w.$])(?:(fit|fdescribe)(?=\s*\()|((?:it|test|describe)(?:\s*\.\s*(?:describe|concurrent|serial|parallel))*)(?:\s*\.\s*only\b|\s*\[\s*['"]only['"]\s*\])(?=\s*[.(]))/g
+
+function focusedTestKeys(source, ranges) {
+  return [...source.matchAll(FOCUSED_TEST)]
+    .filter((match) => !isInsideBlanked(ranges, match.index))
+    .map((match) => match[1] ?? `${match[2].replace(/\s/g, '')}.only`)
 }
 
 /**
@@ -231,6 +245,7 @@ function analyzeSource(source, relativeFile) {
     ...(isThinFile ? [['thin-large-spec', '*']] : []),
     ...tests.map(testOffender).filter(Boolean),
     ...privateAccessKeys(source, masked, ranges).map((key) => ['private-access', key]),
+    ...focusedTestKeys(source, ranges).map((key) => ['focused-test', key]),
   ]
   return {
     offenders: rules.map(([rule, key]) => ({ file: relativeFile, rule, key })),

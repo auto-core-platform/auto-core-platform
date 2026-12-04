@@ -8,7 +8,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
 
-export const SKILL_DOC = '.agents/skills/acp-testing/SKILL.md'
 export const E2E_DIR = 'apps/core-api/test'
 export const BASELINE_FILE = 'tools/e2e-date-literals-baseline.json'
 export const CHECK_FILE = 'tools/check-e2e-date-literals.mjs'
@@ -192,7 +191,7 @@ export function formatFindings(findings) {
     ...findings.map(describeFinding),
     '',
     'New specs derive the day from the record they just created, or pin the whole scenario to one',
-    `fixture clock — see ${SKILL_DOC}.`,
+    'fixture clock.',
     `The committed baseline (${BASELINE_FILE}) may only shrink. When a count went down, run`,
     'npm run e2e-dates:baseline and commit the diff. Raising a count is a deliberate',
     'baseline change that needs review; the check never grows the baseline itself.',

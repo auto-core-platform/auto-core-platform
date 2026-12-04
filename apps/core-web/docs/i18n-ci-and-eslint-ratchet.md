@@ -51,7 +51,7 @@ In those files `no-restricted-syntax` fails on Tailwind palette colors (`text-sl
 
 To add a folder:
 
-1. Replace palette classes with tokens using the mapping table in `.agents/skills/acp-ui-polish/SKILL.md` (section 2).
+1. Replace palette classes with semantic tokens from [`src/index.css`](../src/index.css).
 2. Append the glob to `tokenRatchetFiles`. The list is **monotonic**: only grow it.
 3. Run `npm run lint --workspace=core-web` and the selector tests (`npx vitest run scripts/eslint-tokens-ratchet.test.ts`).
 

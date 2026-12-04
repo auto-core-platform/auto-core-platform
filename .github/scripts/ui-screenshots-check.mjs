@@ -6,10 +6,6 @@ import { fileURLToPath } from 'node:url'
 import { normalizeRepoPath } from './codeowners-match-lib.mjs'
 import { listChangedPathsAgainstBase, readRiskCheckCliEnv } from './risk-from-paths.mjs'
 
-const MARKDOWN_IMAGE_RE = /!\[[^\]]*\]\(\s*[^\s)]+[^)]*\)/
-const HTML_IMAGE_RE = /<img\b/i
-const GITHUB_ATTACHMENT_URL_RE =
-  /https:\/\/(?:github\.com\/(?:user-attachments|[^/\s]+\/[^/\s]+\/assets)\/|user-images\.githubusercontent\.com\/)\S+/i
 const NA_LINE_RE = /^Screenshots:\s*n\/a\s*[-–]\s*(.+)$/i
 // Screenshot evidence as named Playwright attachments (testInfo.attach) of this head's CI run. The ACP
 // orchestrator downloads them from the playwright-report-* artifacts and the code reviewer opens them.
@@ -101,29 +97,6 @@ export function extractPlaywrightAttachmentNames(body) {
     }
   }
   return names.length > 0 ? names : null
-}
-
-/**
- * Returns true when the PR body contains an image (markdown, `<img>`, or GitHub attachment URL),
- * a `Screenshots: Playwright attachments – <names>` line, or a `Screenshots: n/a – <reason>` line
- * with a non-empty reason (ignoring HTML comments).
- *
- * @param {string | null | undefined} body
- * @returns {boolean}
- */
-export function hasScreenshotOrNa(body) {
-  if (!body || typeof body !== 'string') {
-    return false
-  }
-  const stripped = stripHtmlComments(body)
-  if (
-    MARKDOWN_IMAGE_RE.test(stripped) ||
-    HTML_IMAGE_RE.test(stripped) ||
-    GITHUB_ATTACHMENT_URL_RE.test(stripped)
-  ) {
-    return true
-  }
-  return hasNaEscape(stripped) || extractPlaywrightAttachmentNames(stripped) !== null
 }
 
 function isIdentStart(ch) {
@@ -635,12 +608,6 @@ function inspectChangedSpecs(changedSpecFiles, readHeadFile, readBaseFile) {
   return { missingAttachTests, producedAttachments }
 }
 
-function findUnmatchedAttachments(prBody, producedAttachments) {
-  const bodyNames = extractPlaywrightAttachmentNames(prBody)
-  if (!bodyNames) return []
-  return bodyNames.filter((name) => !producedAttachments.some((att) => att.matches(name)))
-}
-
 /**
  * @param {{
  *   changedPaths: string[],
@@ -670,8 +637,9 @@ export function verifyUiScreenshots(input) {
     input.readHeadFile ?? (() => null),
     input.readBaseFile ?? (() => null),
   )
-  const unmatchedAttachments = findUnmatchedAttachments(input.prBody, producedAttachments)
-  const missingPrBodyEvidence = uiFiles.length > 0 && !hasScreenshotOrNa(input.prBody)
+  const bodyNames = extractPlaywrightAttachmentNames(input.prBody)
+  const unmatchedAttachments = (bodyNames ?? []).filter((name) => !producedAttachments.some((att) => att.matches(name)))
+  const missingPrBodyEvidence = uiFiles.length > 0 && bodyNames === null
   const ok =
     !missingPrBodyEvidence &&
     missingAttachTests.length === 0 &&
@@ -720,7 +688,7 @@ function formatFailureReasons(result) {
   const reasons = []
   if (result.missingPrBodyEvidence) {
     reasons.push(
-      `missing screenshot evidence for: ${result.uiFiles.join(', ')}. Name the Playwright screenshot attachments in a \`Screenshots: Playwright attachments – <names>\` line, attach screenshots in the PR body (markdown image, <img>, or GitHub attachment URL), or add a \`Screenshots: n/a – <reason>\` line.`,
+      `missing screenshot evidence for: ${result.uiFiles.join(', ')}. Name the Playwright screenshot attachments in a \`Screenshots: Playwright attachments – <names>\` line or add a \`Screenshots: n/a – <reason>\` line.`,
     )
   }
   if (result.missingAttachTests.length > 0) {

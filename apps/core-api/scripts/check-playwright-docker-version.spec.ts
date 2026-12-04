@@ -21,7 +21,6 @@ const FULLSTACK_WORKFLOW_PATH = path.join(
 const NVMRC_PATH = path.join(REPO_ROOT, '.nvmrc');
 const CURSOR_DOCKERFILE_PATH = path.join(REPO_ROOT, '.cursor', 'Dockerfile');
 const CLOUDBUILD_STAGING_PATH = path.join(REPO_ROOT, 'cloudbuild.staging.yaml');
-const AGENTS_MD_PATH = path.join(REPO_ROOT, 'agents.md');
 const VERIFY_SCRIPT_PATH = path.join(
   CORE_API_ROOT,
   'scripts',
@@ -206,15 +205,16 @@ describe('Production image version pins (AUT-167)', () => {
 
   it('keeps every listed Node pin identical to .nvmrc (AUT-975, AUT-993)', () => {
     const expected = readNvmrcVersion();
+    const buildWorkflow = fs.readFileSync(BUILD_WORKFLOW_PATH, 'utf8');
+    const fullstackWorkflow = fs.readFileSync(FULLSTACK_WORKFLOW_PATH, 'utf8');
+    expect(buildWorkflow).toMatch(/^\s*node-version-file: \.nvmrc\s*$/m);
+    expect(fullstackWorkflow).toMatch(/^\s*node-version-file: \.nvmrc\s*$/m);
     const dockerfile = fs.readFileSync(DOCKERFILE_PATH, 'utf8');
     const { worker } = splitDockerStages(dockerfile);
     const cursorDockerfile = fs.readFileSync(CURSOR_DOCKERFILE_PATH, 'utf8');
     const cloudBuild = fs.readFileSync(CLOUDBUILD_PATH, 'utf8');
     const cloudBuildStaging = fs.readFileSync(CLOUDBUILD_STAGING_PATH, 'utf8');
     const verifyScript = fs.readFileSync(VERIFY_SCRIPT_PATH, 'utf8');
-    const agentsMd = fs.readFileSync(AGENTS_MD_PATH, 'utf8');
-
-    expect(expected).toBe('26.13.1');
     const builderPin = dockerfile.match(
       /^FROM node:([0-9.]+)-slim@sha256:[a-f0-9]{64} AS builder$/m,
     );
@@ -241,7 +241,6 @@ describe('Production image version pins (AUT-167)', () => {
     expect(stagingPin?.[1]).toBe(expected);
     expect(verifyScript).not.toContain('PDF_WORKER_NODE_MAJOR');
     expect(verifyScript).toMatch(/process\.versions\.node !== expected/);
-    expect(agentsMd).toContain(`**${expected}** from`);
   });
 
   it('requires digest-pinned node stages for builder, worker, and api (AUT-975, AUT-1038)', () => {

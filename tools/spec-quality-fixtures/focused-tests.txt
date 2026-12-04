@@ -1,0 +1,7 @@
+// test.only('example', () => {})
+const help = "Run describe.only to focus locally"
+describe.only('invoices', () => {})
+test . only.each([1])('row %d', () => {})
+it['only']('a refund', () => {})
+fit('an invoice', () => {})
+fdescribe('sales', () => {})

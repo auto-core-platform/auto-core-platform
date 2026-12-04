@@ -15,7 +15,7 @@ Risk: low
 
 ## Tests
 <!-- Checks run + results; explicitly note anything not run. -->
-Follow the [existing checks and completion rules](https://github.com/vandean25/auto-core-platform/blob/main/agents.md#github-pull-request-workflow).
+<!-- Open Linear issue PRs as drafts. Mark them ready when all required checks are green. -->
 
 Implementer-Session-URL:
 <!-- Optional: paste the real implementation-session URL, or leave blank. Never guess a URL or include tokens/credentials/token-bearing links. -->

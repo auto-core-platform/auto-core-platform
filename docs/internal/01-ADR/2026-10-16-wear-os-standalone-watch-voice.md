@@ -79,19 +79,11 @@ Named test devices, store access, and the STT probe are prerequisites in the fea
 - The feature spec's synthetic probes are the acceptance tests for pairing expiry, revoke, tenant switch, assignment change, task close, duplicate delivery, and the watch projection.
 - A later device pass on a Pixel Watch 4 and a Galaxy Watch Ultra (2025) confirms the microphone starts only from the capture screen and stops when that screen pauses. This ADR does not require that pass to be proposed.
 
-## Pragmatic Enforcer Analysis
+## Task binding and scope
 
-Pragmatic mode is on (`docs/internal/.architecture/config.yml`, balanced). Security and data-integrity exemptions apply to the grant hash and the task binding. They do not apply to a second platform.
+Trusting the task ID in a queued upload would let the request name a different task after the mechanic is reassigned. The permit binds the upload to the authorized task while offline.
 
-| Assessment | Score | Evidence |
-| --- | --- | --- |
-| Necessity | 8 | AUT-517 requires one platform, revocable pairing, offline retry, and a binding that cannot follow a changed task. Waiting leaves those rules unstated for whoever builds the client |
-| Complexity | 5 | Four small tables, one grant guard, one narrower task DTO. Reuses voice-note transcription, draft acceptance, and the browser review. No phone app, no new STT vendor, no new draft status |
-| Ratio | 0.63 | Under the 1.5 threshold |
-
-Simpler alternative that was rejected: skip the permit table and trust the task id in the upload. That is smaller, and it fails the offline rule, because the queued request can name a different task after the mechanic is reassigned.
-
-Recommendation: **Approve with the simplifications already in the decision.** Defer watchOS, a phone companion, Play production release, and a refresh-token family. Those are recorded in `docs/internal/.architecture/deferrals.md`.
+WatchOS, a phone companion, Play production release, and a refresh-token family are recorded in [the deferrals log](../.architecture/deferrals.md).
 
 ## References
 

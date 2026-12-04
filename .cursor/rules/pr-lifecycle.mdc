@@ -2,23 +2,6 @@
 alwaysApply: true
 ---
 
-# PR Lifecycle & CI Verification
+# Cursor Cloud Agent PR subscriptions
 
-- When opening a pull request for a Linear issue, create it initially as a **Draft PR** (`gh pr create --draft ...`).
-- Monitor/verify that all continuous integration checks (linting, tests, build) pass.
-- Once and only when all CI checks succeed, mark the pull request as ready for review:
-
-  ```bash
-  gh pr ready <PR_NUMBER>
-  ```
-
-## Cloud Agent subscriptions (required until merge)
-
-After pushing a branch and creating or updating its PR, each Cloud Agent **must** subscribe to both CI and PR activity using the `cursor-subscriptions` MCP tools — do not poll in a loop.
-
-1. **CI:** `subscribe_github_ci` for the branch — wake on terminal check results (pass/fail).
-2. **PR comments:** `subscribe_github_pr` with scope `pr` (PR URL or repo + number) — wake on review comments, `@cursoragent` mentions, reviews, and other PR activity.
-
-Keep both subscriptions active for the entire PR lifecycle. Re-subscribe after each push or when a subscription expires (`list_subscriptions` → check `expiresAt`). **Unsubscribe only after the PR is merged or closed.**
-
-On wake: re-read the PR (comments and checks) from the source of truth; fix failures or address review feedback; push; re-subscribe; repeat until merged.
+After pushing a PR, subscribe to both `subscribe_github_ci` for its branch and `subscribe_github_pr` with scope `pr`. End the turn so wake notifications can arrive. On wake, read the current checks and review comments, address them, then renew both subscriptions after each push or when `expiresAt` passes. Unsubscribe after the PR merges or closes.

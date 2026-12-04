@@ -10,7 +10,7 @@ tags: [adr, frontend, interaction, accessibility]
 
 ## Status
 
-**Accepted — 2026-11-02.** Approved by Dejan Dosenovic, including the stakeholder refinements below. This records the architecture decision reviewed from the [original interaction draft](../00-Inbox/concept-frontend-interaction-rules.md). No runtime behavior, agent instructions or CI guards change through this documentation PR. Implementation and pilot validation remain outstanding and require their own reviewed plans.
+**Accepted — 2026-11-02.** Approved by Dejan Dosenovic, including the stakeholder refinements below.
 
 ## Context and Decision Drivers
 
@@ -105,7 +105,7 @@ The current optimistic helper's unconditional settlement invalidation needs an e
 
 ### Enforcement and source of truth
 
-This ADR owns the rationale and contract. The implementation adds the root `AGENTS.md` section “Frontend interaction rules” as the single coding-agent entry point, linking here and to the shared APIs; do not copy the rules to `.cursor/rules`, CLAUDE.md or skills. Reconcile overlapping skill guidance by linking to that entry point. Add one interaction-compliance item to the PR checklist and Definition of Done. Acceptance of this documentation does not make those repository edits or claim new CI enforcement exists.
+This ADR owns the rationale and contract. The [interaction guards](../../../apps/core-web/src/features/interaction/guards) and [action registry tests](../../../apps/core-web/src/features/actions/registry-parity.test.ts) enforce the wiring. Review authorization, concurrency, and whether a write can be undone against the domain contract.
 
 Implement guards alongside the shared capabilities, before applying them to new consumers:
 
@@ -201,7 +201,6 @@ Necessity **8/10**: existing helpers and inconsistent interactions justify a com
 
 ## References
 
-- [Original draft](../00-Inbox/concept-frontend-interaction-rules.md)
 - [ADR-0001: Realtime](2026-04-12-prisma-extends-realtime-sync.md), [ADR-0005: Deletion](2026-04-12-deletion-policy-enforcement.md), [deletion policy](../../deletion-policy.md)
 - [ADR-0006: Auto-save](2026-04-12-form-auto-save-patterns.md), [ADR-0010: OpenAPI](2026-04-12-openapi-contract-first.md)
 - [ADR-0013: Tenant isolation](2026-04-15-row-level-multi-tenancy.md), [ADR-0022: Site scope](2026-08-31-site-operational-scope.md)

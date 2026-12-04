@@ -148,6 +148,21 @@ export default defineConfig([
       'no-restricted-syntax': 'off',
     },
   },
+  {
+    files: ['src/**/*.{test,spec}.{ts,tsx}'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...intlRestrictedSyntax,
+        {
+          selector:
+            'CallExpression:matches([callee.name=/^(find|get|query)(All)?ByRole$/], [callee.property.name=/^(find|get|query)(All)?ByRole$/])' +
+            ' > ObjectExpression.arguments > Property:matches([key.name="exact"], [key.value="exact"])',
+          message: 'Testing Library role queries use the name matcher. Remove the Playwright exact option.',
+        },
+      ],
+    },
+  },
   // AUT-659: token ratchet. A later no-restricted-syntax replaces the earlier one, so the Intl and API error selectors are repeated.
   {
     files: tokenRatchetFiles,

@@ -26,7 +26,7 @@ tags:
 
 ## Requirements / Scenarios (WHEN/THEN)
 
-> One scenario per behavior. Every scenario maps to exactly one test (see `agents.md`).
+> Write one scenario per behavior and identify its regression test.
 
 - **WHEN** a workshop admin saves a sales order form with valid values, **THEN** the order is stored as `DRAFT` and shows the Saved indicator.
 
@@ -65,11 +65,6 @@ tags:
 | Method | Route | Change Description |
 |--------|-------|--------------------|
 |        |       |                    |
-
-### OpenAPI Regeneration
-
-- [ ] `npm --prefix apps/core-api run openapi:generate`
-- [ ] `npm --prefix apps/core-web run api:types:generate`
 
 ---
 
