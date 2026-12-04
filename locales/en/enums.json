@@ -181,7 +181,9 @@
     "LABOR_OPERATION": "Labor operations",
     "VEHICLE_PARTY": "Vehicle parties",
     "VEHICLE_DUE_DATE": "Vehicle due dates",
-    "TYRE_SET": "Tyre sets"
+    "TYRE_SET": "Tyre sets",
+    "VENDOR": "Vendor",
+    "PART": "Parts"
   },
   "importField": {
     "customer": {
@@ -254,6 +256,33 @@
       "stored_since": "Stored since",
       "last_change_on": "Last change on",
       "planned_swap_on": "Planned swap on"
+    },
+    "vendor": {
+      "external_id": "Vendor number",
+      "name": "Supplier name",
+      "account_number": "Account number",
+      "email": "Email",
+      "address_street": "Street",
+      "address_zip": "Postal code",
+      "address_city": "City",
+      "address_country": "Country",
+      "supported_brands": "Supported brands"
+    },
+    "part": {
+      "external_id": "Part number",
+      "sku": "SKU",
+      "name": "Name",
+      "unit": "Unit",
+      "cost_price": "Cost price",
+      "retail_price": "Retail price",
+      "ean": "EAN",
+      "make": "Make",
+      "revenue_group_code": "Revenue group",
+      "vendor_external_id": "Vendor number",
+      "vendor_part_no": "Vendor part no.",
+      "superseded_by_external_id": "Superseded by",
+      "core_charge_net": "Core charge (net)",
+      "is_core_part": "Core part"
     }
   },
   "documentBrandAssetState": {

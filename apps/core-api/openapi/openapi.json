@@ -17123,6 +17123,8 @@
                       "LABOR_OPERATION",
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
+                      "VENDOR",
+                      "PART",
                       "TYRE_SET"
                     ]
                   },
@@ -17175,6 +17177,8 @@
                 "LABOR_OPERATION",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
+                "VENDOR",
+                "PART",
                 "TYRE_SET"
               ],
               "type": "string"
@@ -17330,6 +17334,8 @@
                 "LABOR_OPERATION",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
+                "VENDOR",
+                "PART",
                 "TYRE_SET"
               ],
               "type": "string"
@@ -42923,6 +42929,8 @@
           "LABOR_OPERATION",
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
+          "VENDOR",
+          "PART",
           "TYRE_SET"
         ]
       },
@@ -43013,6 +43021,26 @@
                   "external_id",
                   "vehicle_external_id",
                   "kind"
+                ]
+              },
+              {
+                "entity_type": "VENDOR",
+                "wizard": true,
+                "required_fields": [
+                  "external_id",
+                  "name",
+                  "account_number"
+                ]
+              },
+              {
+                "entity_type": "PART",
+                "wizard": true,
+                "required_fields": [
+                  "external_id",
+                  "sku",
+                  "name",
+                  "unit",
+                  "retail_price"
                 ]
               },
               {
