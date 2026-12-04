@@ -240,7 +240,7 @@ describe('planTyreSetRows', () => {
 
     expect(result.action).toBe(ImportRowAction.ERROR);
     expect(result.errors.map((e) => e.code)).toContain(
-      TYRE_SET_ISSUE_CODES.UNKNOWN_BIN,
+      TYRE_SET_ISSUE_CODES.AMBIGUOUS_BIN,
     );
   });
 
@@ -262,6 +262,37 @@ describe('planTyreSetRows', () => {
     expect(result.action).toBe(ImportRowAction.ERROR);
     expect(result.errors.map((e) => e.code)).toContain(
       TYRE_SET_ISSUE_CODES.UNKNOWN_BIN,
+    );
+  });
+
+  it('rejects ON_VEHICLE and DISPOSED instead of skipping them', () => {
+    const [onVehicle, disposed] = planTyreSetRows(
+      [
+        {
+          rowNo: 1,
+          record: makeRecord({ external_id: 'TYRE-ON', status: 'ON_VEHICLE' }),
+        },
+        {
+          rowNo: 2,
+          record: makeRecord({
+            external_id: 'TYRE-GONE',
+            status: 'DISPOSED',
+            bin_code: '',
+            bin_label: '',
+          }),
+        },
+      ],
+      IDENTITY_MAPPING,
+      makeCtx(),
+    );
+
+    expect(onVehicle.action).toBe(ImportRowAction.ERROR);
+    expect(disposed.action).toBe(ImportRowAction.ERROR);
+    expect(onVehicle.errors.map((error) => error.code)).toContain(
+      TYRE_SET_ISSUE_CODES.STATUS_NOT_IN_SCOPE,
+    );
+    expect(disposed.errors.map((error) => error.code)).toContain(
+      TYRE_SET_ISSUE_CODES.STATUS_NOT_IN_SCOPE,
     );
   });
 

@@ -8,6 +8,7 @@ import {
   TyreSetEventType,
   TyreSetStatus,
 } from '@prisma/client';
+import { importBaselineNote } from '../tyre-storage/tyre-set-event.helpers.js';
 import { dateToDay, dayToDate } from '../vehicle/vehicle-party-date.util.js';
 import {
   ApplyRowStaleError,
@@ -41,6 +42,7 @@ type TyreSetPayload = {
   dimension: string | null;
   dot_codes: string[];
   tread_depth_mm_json: Record<string, number> | null;
+  positions_json: Record<string, unknown> | null;
   condition_notes: string | null;
   status: TyreSetStatus;
   stored_since: string | null;
@@ -137,35 +139,27 @@ export async function applyTyreSetImportRow(
         payload.tread_depth_mm_json === null
           ? Prisma.JsonNull
           : (payload.tread_depth_mm_json as Prisma.InputJsonValue),
+      positions_json:
+        payload.positions_json === null
+          ? Prisma.JsonNull
+          : (payload.positions_json as Prisma.InputJsonValue),
       condition_notes: payload.condition_notes,
       status: payload.status,
       stored_since: storedSinceDate,
+      last_change_on: lastChangeDate,
       planned_swap_on: plannedSwapDate,
       created_by_user_id: ctx.actorUserId || null,
     },
   });
 
-  const eventType =
-    payload.status === TyreSetStatus.IN_STORAGE
-      ? TyreSetEventType.CHECK_IN
-      : TyreSetEventType.INSPECTED;
-  const occurredAt = storedSinceDate ?? lastChangeDate ?? new Date();
-
   await tx.tyreSetEvent.create({
     data: {
       tenant_id: ctx.tenantId,
       tyre_set_id: created.id,
-      event_type: eventType,
-      occurred_at: occurredAt,
-      to_location_id:
-        payload.status === TyreSetStatus.IN_STORAGE
-          ? payload.location_id
-          : null,
-      tread_depth_mm_json:
-        payload.tread_depth_mm_json === null
-          ? Prisma.JsonNull
-          : (payload.tread_depth_mm_json as Prisma.InputJsonValue),
-      note: 'migrated',
+      event_type: TyreSetEventType.IMPORT_BASELINE,
+      occurred_at: new Date(),
+      to_location_id: payload.location_id,
+      note: importBaselineNote(payload.status),
       created_by_user_id: ctx.actorUserId || null,
     },
   });

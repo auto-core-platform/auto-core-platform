@@ -173,6 +173,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The supplier item number is missing. Enter it for this row.',
   IMPORT_SUPPLIER_VENDOR_REQUIRED:
     'This price list has no supplier. Select a supplier.',
+  IMPORT_TYRE_AMBIGUOUS_BIN:
+    'The label matches more than one storage location. Check the storage location.',
   IMPORT_TYRE_BIN_LABEL_ONLY:
     'No matching storage location found; keeping the bin label as free text.',
   IMPORT_TYRE_MIXED_SEASONS:
@@ -182,7 +184,7 @@ export const CANONICAL_EN_MESSAGES = {
   IMPORT_TYRE_RETURNED_OLDER_THAN_12_MONTHS:
     'Returned tyre set is older than 12 months and will not be imported.',
   IMPORT_TYRE_STATUS_NOT_IN_SCOPE:
-    'This tyre set status is skipped by this import.',
+    'This tyre set status is not imported.',
   IMPORT_TYRE_UNKNOWN_BIN:
     'The specified storage location was not found at the site. Check the storage location.',
   IMPORT_TYRE_UNKNOWN_SITE:

@@ -13022,7 +13022,7 @@ export interface components {
         /** @enum {string} */
         TyreSetStatus: "NEW" | "IN_STORAGE" | "ON_VEHICLE" | "RETURNED" | "DISPOSED";
         /** @enum {string} */
-        TyreSetEventType: "CHECK_IN" | "CHECK_OUT" | "MOVED" | "INSPECTED" | "DISPOSED";
+        TyreSetEventType: "CHECK_IN" | "CHECK_OUT" | "MOVED" | "INSPECTED" | "DISPOSED" | "IMPORT_BASELINE";
         TyreSetEventResponseDto: {
             id: string;
             eventType: components["schemas"]["TyreSetEventType"];

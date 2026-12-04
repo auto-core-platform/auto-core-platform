@@ -89,6 +89,7 @@
     "CHECK_IN": "Check-in",
     "CHECK_OUT": "Check-out",
     "INSPECTED": "Inspected",
+    "IMPORT_BASELINE": "Imported",
     "PENDING": "Pending",
     "EXECUTED": "Executed",
     "FAILED": "Failed",

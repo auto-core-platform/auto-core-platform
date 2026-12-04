@@ -194,13 +194,18 @@ describe('Tyre set import (e2e)', () => {
       bin_label: 'Shelf B-99',
       status: 'IN_STORAGE',
     });
+    expect(linked?.last_change_on).toEqual(
+      new Date(`${storedSince}T00:00:00.000Z`),
+    );
     expect(linked?.events).toHaveLength(1);
     expect(linked?.events[0]).toMatchObject({
-      event_type: 'CHECK_IN',
-      occurred_at: new Date(`${storedSince}T00:00:00.000Z`),
+      event_type: 'IMPORT_BASELINE',
       to_location_id: locationId,
-      note: 'migrated',
+      note: 'migrated:IN_STORAGE',
     });
+    expect(linked?.events[0].occurred_at).not.toEqual(
+      new Date(`${storedSince}T00:00:00.000Z`),
+    );
 
     // Idempotent replay
     const replay = await dryRun([tyreRow()]);

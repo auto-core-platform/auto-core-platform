@@ -119,6 +119,15 @@ const VALID_PAYLOAD = {
   dimension: '205/55 R16',
   dot_codes: ['1024', '1124'],
   tread_depth_mm_json: { FL: 6.5, FR: 6.4, RL: 6.2, RR: 6.1 },
+  positions_json: {
+    FL: {
+      brand: 'Synthetic Tyres',
+      model: 'Snow Example',
+      dimension: '205/55 R16',
+      dot_code: '1024',
+      tread_depth_mm: 6.5,
+    },
+  },
   condition_notes: 'TPMS sensors OK',
   status: 'IN_STORAGE',
   stored_since: '2026-04-10',
@@ -159,19 +168,22 @@ describe('applyTyreSetImportRow', () => {
       condition_notes: 'TPMS sensors OK',
       status: 'IN_STORAGE',
       stored_since: new Date('2026-04-10T00:00:00.000Z'),
+      last_change_on: new Date('2026-04-10T00:00:00.000Z'),
       planned_swap_on: new Date('2026-11-15T00:00:00.000Z'),
+      positions_json: VALID_PAYLOAD.positions_json,
     });
 
     expect(createdEvents).toHaveLength(1);
     expect(createdEvents[0]).toMatchObject({
       tenant_id: 'tenant-a',
       tyre_set_id: 'tyre-set-1',
-      event_type: 'CHECK_IN',
-      occurred_at: new Date('2026-04-10T00:00:00.000Z'),
+      event_type: 'IMPORT_BASELINE',
       to_location_id: 'loc-1',
-      tread_depth_mm_json: { FL: 6.5, FR: 6.4, RL: 6.2, RR: 6.1 },
-      note: 'migrated',
+      note: 'migrated:IN_STORAGE',
     });
+    expect(createdEvents[0].occurred_at).not.toEqual(
+      new Date('2026-04-10T00:00:00.000Z'),
+    );
 
     expect(createdMappings).toHaveLength(1);
     expect(createdMappings[0]).toMatchObject({

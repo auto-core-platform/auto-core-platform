@@ -97,6 +97,7 @@ export const statusClassMap: Record<string, string> = {
   CHECK_IN: SUCCESS,
   CHECK_OUT: INFO,
   INSPECTED: NEUTRAL,
+  IMPORT_BASELINE: NEUTRAL,
   // Agent supervision statuses & tiers
   PENDING: WARNING,
   EXECUTED: SUCCESS,

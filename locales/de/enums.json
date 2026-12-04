@@ -89,6 +89,7 @@
     "CHECK_IN": "Einlagerung",
     "CHECK_OUT": "Auslagerung",
     "INSPECTED": "Geprüft",
+    "IMPORT_BASELINE": "Übernahme",
     "PENDING": "Ausstehend",
     "EXECUTED": "Ausgeführt",
     "FAILED": "Fehlgeschlagen",

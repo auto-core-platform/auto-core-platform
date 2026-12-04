@@ -24,6 +24,7 @@ import type {
 export const TYRE_SET_ISSUE_CODES = {
   UNKNOWN_SITE: IMPORT_ERROR_CODES.TYRE_UNKNOWN_SITE,
   UNKNOWN_BIN: IMPORT_ERROR_CODES.TYRE_UNKNOWN_BIN,
+  AMBIGUOUS_BIN: IMPORT_ERROR_CODES.TYRE_AMBIGUOUS_BIN,
   BIN_LABEL_ONLY: IMPORT_ERROR_CODES.TYRE_BIN_LABEL_ONLY,
   MIXED_SEASONS: IMPORT_ERROR_CODES.TYRE_MIXED_SEASONS,
   RETURNED_HISTORY_DISABLED: IMPORT_ERROR_CODES.TYRE_RETURNED_HISTORY_DISABLED,
@@ -77,9 +78,18 @@ const ALLOWED_POS_FIELDS = new Set([
   'season',
 ]);
 
+type TyrePositionSnapshot = {
+  brand: string | null;
+  model: string | null;
+  dimension: string | null;
+  dot_code: string | null;
+  tread_depth_mm: number | null;
+};
+
 type ParsedPositions = {
   treadDepths: Record<string, number> | null;
   dotCodes: string[];
+  positions: Record<string, TyrePositionSnapshot> | null;
   hasMixedSeasons: boolean;
 };
 
@@ -106,6 +116,7 @@ type NormalizedTyreSetRow = {
   dimension: string | null;
   dot_codes: string[];
   tread_depth_mm_json: Record<string, number> | null;
+  positions_json: Record<string, TyrePositionSnapshot> | null;
   condition_notes: string | null;
   status: TyreSetStatus;
   stored_since: string | null;
@@ -269,6 +280,7 @@ function validatePositionEntry(
   acc: {
     treadDepths: Record<string, number>;
     dotCodes: string[];
+    positions: Record<string, TyrePositionSnapshot>;
     seasons: Set<string>;
   },
 ): void {
@@ -287,6 +299,14 @@ function validatePositionEntry(
 
   const depth = parseTreadDepth(obj.tread_depth_mm, issues);
   if (depth !== null) acc.treadDepths[posKey] = depth;
+
+  acc.positions[posKey] = {
+    brand: typeof obj.brand === 'string' ? obj.brand : null,
+    model: typeof obj.model === 'string' ? obj.model : null,
+    dimension: typeof obj.dimension === 'string' ? obj.dimension : null,
+    dot_code: dot,
+    tread_depth_mm: depth,
+  };
 
   if (typeof obj.season === 'string' && VALID_SEASONS.has(obj.season)) {
     acc.seasons.add(obj.season);
@@ -337,15 +357,26 @@ function parsePositionsJson(
   issues: ImportRowIssue[],
 ): ParsedPositions {
   if (!raw) {
-    return { treadDepths: null, dotCodes: [], hasMixedSeasons: false };
+    return {
+      treadDepths: null,
+      dotCodes: [],
+      positions: null,
+      hasMixedSeasons: false,
+    };
   }
   const entries = parseRawPositionsObject(raw, tyreCount, issues);
   if (!entries) {
-    return { treadDepths: null, dotCodes: [], hasMixedSeasons: false };
+    return {
+      treadDepths: null,
+      dotCodes: [],
+      positions: null,
+      hasMixedSeasons: false,
+    };
   }
   const acc = {
     treadDepths: {} as Record<string, number>,
     dotCodes: [] as string[],
+    positions: {} as Record<string, TyrePositionSnapshot>,
     seasons: new Set<string>(),
   };
   for (const [posKey, entry] of entries) {
@@ -361,6 +392,7 @@ function parsePositionsJson(
     treadDepths:
       Object.keys(acc.treadDepths).length > 0 ? acc.treadDepths : null,
     dotCodes: [...new Set(acc.dotCodes)],
+    positions: Object.keys(acc.positions).length > 0 ? acc.positions : null,
     hasMixedSeasons: acc.seasons.size > 1,
   };
 }
@@ -492,6 +524,7 @@ function normalizeTyreSetRecord(
       dimension,
       dot_codes: positions.dotCodes,
       tread_depth_mm_json: positions.treadDepths,
+      positions_json: positions.positions,
       condition_notes,
       status,
       stored_since,
@@ -542,7 +575,7 @@ function resolveLocation(
     );
     if (matches.length > 1) {
       prepared.issues.push({
-        code: TYRE_SET_ISSUE_CODES.UNKNOWN_BIN,
+        code: TYRE_SET_ISSUE_CODES.AMBIGUOUS_BIN,
         message: `StorageLocation "${row.bin_label}" matches more than one location on site "${row.site_code}"`,
         field: 'bin_label',
       });
@@ -584,8 +617,7 @@ function resolveStatusScope(
   if (row.status === TyreSetStatus.IN_STORAGE) return true;
 
   if (row.status !== TyreSetStatus.RETURNED) {
-    prepared.action = ImportRowAction.SKIP;
-    prepared.warnings.push({
+    prepared.issues.push({
       code: TYRE_SET_ISSUE_CODES.STATUS_NOT_IN_SCOPE,
       message: `Status ${row.status} is not in import scope`,
       field: 'status',
@@ -759,6 +791,7 @@ export function planTyreSetRows(
         dimension: row.dimension,
         dot_codes: row.dot_codes,
         tread_depth_mm_json: row.tread_depth_mm_json,
+        positions_json: row.positions_json,
         condition_notes: row.condition_notes,
         status: row.status,
         stored_since: row.stored_since,

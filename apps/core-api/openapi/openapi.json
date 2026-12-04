@@ -43541,7 +43541,8 @@
           "CHECK_OUT",
           "MOVED",
           "INSPECTED",
-          "DISPOSED"
+          "DISPOSED",
+          "IMPORT_BASELINE"
         ]
       },
       "TyreSetEventResponseDto": {

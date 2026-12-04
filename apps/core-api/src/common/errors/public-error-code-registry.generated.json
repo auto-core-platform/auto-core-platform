@@ -1071,6 +1071,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_TYRE_AMBIGUOUS_BIN": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_TYRE_BIN_LABEL_ONLY": {
       "public": true,
       "params": []
