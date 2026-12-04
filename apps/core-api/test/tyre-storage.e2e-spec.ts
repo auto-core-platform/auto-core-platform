@@ -1245,6 +1245,28 @@ describe('Tyre storage (e2e)', () => {
       expect(theirs.body.id).not.toBe(mine.body.id);
     });
 
+    it.each(['TECH', 'ACCOUNTING'] as const)(
+      'refuses a one-step create for %s with 403 and writes nothing',
+      async (role) => {
+        const before = await counts();
+        await tenantPrisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId, user_id: userId },
+          data: { role },
+        });
+        try {
+          await postSet(baseBody('Role denied', { wheels: fourWheels() }), {
+            key: `idem-${Date.now()}-${role}`,
+          }).expect(403);
+        } finally {
+          await tenantPrisma.tenantMember.updateMany({
+            where: { tenant_id: tenantId, user_id: userId },
+            data: { role: 'ADMIN' },
+          });
+        }
+        expect(await counts()).toEqual(before);
+      },
+    );
+
     it('creates without wheels like before', async () => {
       const res = await postSet(baseBody('No wheels')).expect(201);
       expect(res.body.status).toBe('IN_STORAGE');
