@@ -23,6 +23,14 @@ describe('parseGlobalSearchRecordRef', () => {
     expect(parseGlobalSearchRecordRef('/workshop/tyre-storage/set-1/events')).toBeNull()
   })
 
+  it('reads stock transfer detail routes but not the list', () => {
+    expect(parseGlobalSearchRecordRef('/stock-transfers/tr-1')).toEqual({
+      entity: 'stock_transfer',
+      id: 'tr-1',
+    })
+    expect(parseGlobalSearchRecordRef('/stock-transfers')).toBeNull()
+  })
+
   it.each([
     ['/customers', 'customer'],
     ['/vehicles', 'vehicle'],

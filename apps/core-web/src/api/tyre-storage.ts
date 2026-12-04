@@ -82,9 +82,10 @@ export function useTyreSetsByVehicle(vehicleId: string | undefined) {
   })
 }
 
-export function useDueTyreSets() {
+export function useDueTyreSets(enabled = true) {
   return useQuery<{ data: TyreSet[] }>({
     queryKey: tyreStorageKeys.due(),
+    enabled,
     queryFn: async () => {
       const response = await fetchWithAuth('/api/tyre-sets/due-for-swap')
       if (!response.ok) throw new Error('Failed to load due tyre sets')

@@ -129,6 +129,7 @@ function usePaletteSubPages({
   }
 
   const runContextAction = (action: PaletteContextAction) => {
+    if (action.disabled) return
     const children = action.children
     if (children?.length) {
       setSearch('')

@@ -132,10 +132,12 @@ export function useRequestActions(id: string) {
     cancelReason,
     setCancelReason,
     approvePending: approveMutation.isPending,
-    approve: (transfer: StockTransfer) =>
-      runAction(t('inventory:stockTransfers.detail.toast.approved'), failed, () =>
+    approve: (transfer: StockTransfer) => {
+      if (approveMutation.isPending) return
+      return runAction(t('inventory:stockTransfers.detail.toast.approved'), failed, () =>
         approveMutation.mutateAsync({ expectedVersion: transfer.version }),
-      ),
+      )
+    },
     reject: (transfer: StockTransfer) =>
       runAction(t('inventory:stockTransfers.detail.toast.rejected'), failed, () =>
         rejectMutation.mutateAsync({
@@ -170,6 +172,7 @@ export function useFulfilmentActions(
     receivePending: receiveMutation.isPending,
     returnPending: returnMutation.isPending,
     ship: (transfer: StockTransfer) => {
+      if (shipMutation.isPending) return
       if (!access.canShip) {
         toast.error(t('inventory:stockTransfers.detail.toast.switchSiteBeforeShip'))
         return
@@ -206,6 +209,7 @@ export function useFulfilmentActions(
       })
     },
     returnUnreceived: (transfer: StockTransfer) => {
+      if (returnMutation.isPending) return
       const lines = buildReturnLines(transfer, inputs.returnQtyByLine)
       if (lines.length === 0) {
         toast.error(t('inventory:stockTransfers.detail.toast.enterReturnQty'))

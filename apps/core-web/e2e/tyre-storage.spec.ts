@@ -18,6 +18,7 @@ import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 import deEnums from '../../../locales/de/enums.json' with { type: 'json' }
 import enEnums from '../../../locales/en/enums.json' with { type: 'json' }
+import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 
 const mockTyreSet = {
   id: 'tyre-set-1',
@@ -1130,6 +1131,40 @@ test.describe('AUT-1162: Kompakte Texte on tyre-set detail', () => {
     await expectNoPageScroll(page)
     await testInfo.attach('aut-1162-tyre-set-detail-ok-en-375', {
       body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN Cmd+K opens on tyre set detail at 1280 and 375 px THEN registry actions appear and dispose opens the dialog', async ({ page }, testInfo) => {
+    await mockDetailRoutes(page, allGoodMeasurement)
+
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await new AutoCorePage(page, 'Tyre Storage').navigate('/workshop/tyre-storage/tyre-set-1')
+    await expect(page.locator('[data-action-id="tyreSet.dispose"]')).toBeVisible()
+
+    await page.keyboard.press('ControlOrMeta+k')
+    const palette = page.getByRole('dialog')
+    await expect(palette.getByText(deNav.globalSearch.contextActions.heading)).toBeVisible()
+    const disposeOption = palette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.dispose) })
+    await expect(disposeOption).toBeVisible()
+    await disposeOption.click()
+    const disposeDialog = page.getByRole('dialog', { name: DE_INVENTORY.tyreStorage.actionDialog.dispose })
+    await expect(disposeDialog).toBeVisible()
+    await testInfo.attach('tyre-storage-cmdk-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.keyboard.press('Escape')
+    await expect(disposeDialog).toBeHidden()
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.keyboard.press('ControlOrMeta+k')
+    const narrowPalette = page.getByRole('dialog')
+    await expect(narrowPalette.getByText(deNav.globalSearch.contextActions.heading)).toBeVisible()
+    await narrowPalette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.dispose) }).click()
+    await expect(page.getByRole('dialog', { name: DE_INVENTORY.tyreStorage.actionDialog.dispose })).toBeVisible()
+    await testInfo.attach('tyre-storage-cmdk-de-375', {
+      body: await page.screenshot(),
       contentType: 'image/png',
     })
   })
