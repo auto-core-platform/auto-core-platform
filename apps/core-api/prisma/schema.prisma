@@ -1152,6 +1152,7 @@ model Brand {
 
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, normalized_name]) // tenant-scoped canonical name
+  @@unique([tenant_id, id])
   @@index([tenant_id])
   @@map("brands")
 }
@@ -1733,6 +1734,7 @@ model Vendor {
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
+  @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_name_trgm_idx")
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_email_trgm_idx")
@@ -2103,7 +2105,7 @@ model Vehicle {
   /// AUT-662: normalizePlate(plate), kept in sync by every plate write path; backs plate search.
   plate_normalized                String?
   make_brand_id                   Int?                            @map("make_brand_id")
-  makeBrand                       Brand?                          @relation("VehicleMakeBrand", fields: [make_brand_id], references: [id], onDelete: SetNull)
+  makeBrand                       Brand?                          @relation("VehicleMakeBrand", fields: [tenant_id, make_brand_id], references: [tenant_id, id], onDelete: SetNull)
   hsn                             String?
   tsn                             String?
   identity_keys                   Json?                           @map("identity_keys")
@@ -2114,7 +2116,7 @@ model Vehicle {
   fuel_type                       String?                         @map("fuel_type")
   power_kw                        Int?                            @map("power_kw")
   customer_id                     String?
-  customer                        Customer?                       @relation(fields: [customer_id], references: [id])
+  customer                        Customer?                       @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: SetNull)
   inventory_role                  VehicleInventoryRole            @default(CUSTOMER)
   stock_status                    VehicleStockStatus?
   stock_received_at               DateTime?
@@ -2135,7 +2137,7 @@ model Vehicle {
   location_id                     String?
   location                        StorageLocation?                @relation("VehicleLot", fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: Restrict)
   reserved_for_customer_id        String?
-  reserved_for_customer           Customer?                       @relation("VehicleStockReservation", fields: [reserved_for_customer_id], references: [id], onDelete: SetNull)
+  reserved_for_customer           Customer?                       @relation("VehicleStockReservation", fields: [tenant_id, reserved_for_customer_id], references: [tenant_id, id], onDelete: SetNull)
   invoices                        Invoice[]
   sales_orders                    SalesOrder[]
   workshop_orders                 WorkshopOrder[]
@@ -2525,12 +2527,12 @@ model VehiclePurchase {
   status                      VehiclePurchaseStatus          @default(DRAFT)
   seller_type                 VehiclePurchaseSellerType
   vendor_id                   String?
-  vendor                      Vendor?                        @relation(fields: [vendor_id], references: [id])
+  vendor                      Vendor?                        @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id], onDelete: SetNull)
   customer_id                 String?
-  customer                    Customer?                      @relation("VehiclePurchaseSeller", fields: [customer_id], references: [id])
+  customer                    Customer?                      @relation("VehiclePurchaseSeller", fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: SetNull)
   acquisition_kind            VehicleAcquisitionKind         @default(DIRECT)
   vehicle_id                  String?
-  vehicle                     Vehicle?                       @relation(fields: [vehicle_id], references: [id])
+  vehicle                     Vehicle?                       @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: SetNull)
   vin                         String?
   make                        String
   model                       String
@@ -2569,9 +2571,9 @@ model VehicleSale {
   sale_number                          String
   status                               VehicleSaleStatus    @default(DRAFT)
   vehicle_id                           String
-  vehicle                              Vehicle              @relation(fields: [vehicle_id], references: [id])
+  vehicle                              Vehicle              @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
   customer_id                          String
-  customer                             Customer             @relation(fields: [customer_id], references: [id])
+  customer                             Customer             @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
   sale_price                           Decimal              @db.Decimal(12, 2)
   cost_basis_snapshot                  Decimal?             @db.Decimal(12, 2)
   margin_vat_snapshot                  Decimal?             @db.Decimal(12, 2)
@@ -2615,16 +2617,16 @@ model VehicleLedgerEntry {
   tenant_id           String
   tenant              Tenant                 @relation(fields: [tenant_id], references: [id])
   vehicle_id          String
-  vehicle             Vehicle                @relation(fields: [vehicle_id], references: [id])
+  vehicle             Vehicle                @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
   entry_type          VehicleLedgerEntryType
   amount              Decimal                @db.Decimal(12, 2)
   posting_date        DateTime
   vehicle_purchase_id String?
-  vehicle_purchase    VehiclePurchase?       @relation(fields: [vehicle_purchase_id], references: [id])
+  vehicle_purchase    VehiclePurchase?       @relation(fields: [tenant_id, vehicle_purchase_id], references: [tenant_id, id], onDelete: SetNull)
   vehicle_sale_id     String?
-  vehicle_sale        VehicleSale?           @relation(fields: [vehicle_sale_id], references: [id])
+  vehicle_sale        VehicleSale?           @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: SetNull)
   workshop_order_id   String?
-  workshop_order      WorkshopOrder?         @relation(fields: [workshop_order_id], references: [id])
+  workshop_order      WorkshopOrder?         @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
   notes               String?
   createdAt           DateTime               @default(now())
 
