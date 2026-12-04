@@ -120,6 +120,9 @@ describe('SalesOrderService', () => {
       deleteMany: jest.fn(),
       createMany: jest.fn(),
     },
+    customer: {
+      findFirst: jest.fn().mockResolvedValue(null),
+    },
   };
 
   const mockFinance = {

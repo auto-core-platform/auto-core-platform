@@ -29,9 +29,12 @@ const CUSTOMER_CURSOR_SORTS = {
   },
 } as const;
 
+import type { CustomerRestrictedFilter } from './customer-legacy-restriction.js';
+
 export type CustomerCursorQuery = {
   search?: string;
   type?: 'PRIVATE' | 'COMPANY';
+  restricted?: CustomerRestrictedFilter;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: string;
@@ -75,5 +78,9 @@ export function resolveCustomerCursorLimit(limit?: string): number {
 
 /** Exactly the filters the resolver applies; any change resets the cursor chain. */
 export function customerListFilterContext(query: CustomerCursorQuery) {
-  return { search: query.search ?? '', type: query.type ?? '' };
+  return {
+    search: query.search ?? '',
+    type: query.type ?? '',
+    restricted: query.restricted ?? '',
+  };
 }

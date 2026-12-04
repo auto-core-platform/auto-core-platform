@@ -25,6 +25,7 @@ import { usePeekSearchParam } from '@/features/peek/use-peek-search-param'
 import { CustomerIconCell, CustomerNameCell } from './customer-list-cells'
 import { useCustomerListRowBehaviour } from './useCustomerListRowBehaviour'
 import { useCustomerPendingCreate } from './useCustomerPendingCreate'
+import { CustomerRestrictedFilter } from '@/components/customers/CustomerRestrictedFilter'
 
 export const CUSTOMER_CREATE_DIALOG_ACTION_IDS = [ENTITY_ACTION_IDS.customerCreate, 'create'] as const
 
@@ -37,6 +38,11 @@ export default function CustomerList() {
     void ensureNamespaceLoaded('customers')
   }, [])
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
+  const restrictedOnly = queryParams.filters.some((f) => f.field === 'restricted' && f.value === 'true')
+  const handleRestrictedToggle = (next: boolean) => {
+    const otherFilters = tableState.columnFilters.filter((f) => f.id !== 'restricted')
+    tableState.setColumnFilters(next ? [...otherFilters, { id: 'restricted', value: 'true' }] : otherFilters)
+  }
   const customFields = useCustomFieldList<Customer>('CUSTOMER')
   const list = useCustomerListState(queryParams, customFields.params)
 
@@ -146,7 +152,12 @@ export default function CustomerList() {
         saveViewTitle={t('list.saveViewTitle')}
         dashboardSource={DASHBOARD_WIDGET_SOURCE_CUSTOMERS}
         enableMobileCsvExport={customFields.definitions.length > 0}
-        toolbarFilters={<CustomFieldListFilters definitions={customFields.definitions} filters={customFields.filters} onApply={customFields.apply} />}
+        toolbarFilters={
+          <div className="flex flex-wrap items-center gap-2">
+            <CustomerRestrictedFilter restrictedOnly={restrictedOnly} onToggle={handleRestrictedToggle} />
+            <CustomFieldListFilters definitions={customFields.definitions} filters={customFields.filters} onApply={customFields.apply} />
+          </div>
+        }
         {...list.tableProps}
         searchPlaceholder={t('list.searchPlaceholder')}
         emptyState={

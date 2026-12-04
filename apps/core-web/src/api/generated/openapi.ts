@@ -1434,6 +1434,23 @@ export interface paths {
         patch: operations["CustomerController_update"];
         trace?: never;
     };
+    "/api/customers/{id}/lift-legacy-restriction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lift legacy GDPR restriction on a customer (audited) */
+        post: operations["CustomerController_liftLegacyRestriction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers/{id}/art15-export": {
         parameters: {
             query?: never;
@@ -7428,6 +7445,8 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
+            legacy_restricted_at?: string | null;
+            legacy_restricted_reason?: string | null;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -8893,6 +8912,8 @@ export interface components {
             custom_fields?: {
                 [key: string]: unknown;
             };
+            legacy_restricted_at?: string | null;
+            legacy_restricted_reason?: string | null;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -16803,6 +16824,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
+                restricted?: "true" | "false" | "all";
                 /** @description Free-text search term for customer name, company name, email, or legacy ID */
                 search?: string;
                 sortDirection?: "asc" | "desc";
@@ -16862,6 +16885,8 @@ export interface operations {
     CustomerController_cappedCount: {
         parameters: {
             query?: {
+                /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
+                restricted?: "true" | "false" | "all";
                 /** @description Same search as the customer list */
                 search?: string;
                 type?: "PRIVATE" | "COMPANY";
@@ -16969,6 +16994,27 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateCustomerDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerController_liftLegacyRestriction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {

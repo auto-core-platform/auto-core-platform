@@ -216,6 +216,8 @@
     "IMPORT_ARTICLE_NOT_FOUND": "The item was not found. Check the item number or allow new items to be created.",
     "IMPORT_CONSENT_COLUMN_IGNORED": "Consent and marketing columns are not imported.",
     "IMPORT_CORE_PART_PENDING_TAX_REVIEW": "Core and deposit amounts are stored as an attribute only. Tax handling follows after review.",
+    "IMPORT_CUSTOMER_ANONYMIZED": "Customer is anonymized and was skipped.",
+    "IMPORT_CUSTOMER_GDPR_INACTIVE": "Customer was skipped due to inactivity without open matters.",
     "IMPORT_DESCRIPTION_REQUIRED": "The description is missing. Enter a description for this row.",
     "IMPORT_DIRECT_UPLOAD_CONTENT_TYPE": "This file type is not supported. Upload a CSV file.",
     "IMPORT_DIRECT_UPLOAD_INVALID": "The file could not be prepared for import. Upload it again.",

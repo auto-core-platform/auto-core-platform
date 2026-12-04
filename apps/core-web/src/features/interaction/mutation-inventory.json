@@ -195,6 +195,12 @@
       "serverConfirmedReason": "Deletion is guarded by the deletion policy (open orders, invoices, vehicles); the server decides and the client cannot predict or safely roll it back."
     },
     {
+      "operationId": "customer.lift-legacy-restriction",
+      "owningHook": "useLiftCustomerLegacyRestriction",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Lifting a legacy GDPR restriction requires server-side audit logging and role authorization."
+    },
+    {
       "operationId": "customer.note.create",
       "owningHook": "useCreateCustomerNote",
       "classification": "server-confirmed",

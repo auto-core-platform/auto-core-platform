@@ -160,4 +160,73 @@ describe('canContact', () => {
     });
     expect(result.allowed).toBe(true);
   });
+
+  it('blocks marketing and transactional contact when customer is legacyRestricted', () => {
+    const grantEvent = {
+      purpose: 'NEWSLETTER' as const,
+      channel: 'EMAIL' as const,
+      status: 'GRANTED' as const,
+      sequence: 1,
+      basis: 'CONSENT' as const,
+      text_version: 'v1',
+      text_snapshot: 'Shown consent text',
+    };
+    const marketing = canContact({
+      purpose: 'NEWSLETTER',
+      channel: 'EMAIL',
+      events: [grantEvent],
+      legacyRestricted: true,
+    });
+    expect(marketing).toEqual({
+      allowed: false,
+      reason: 'PROCESSING_RESTRICTED',
+    });
+
+    const transactional = canContact({
+      purpose: 'ORDER_COMMUNICATION',
+      channel: 'EMAIL',
+      events: [],
+      legacyRestricted: true,
+      transactionalProjection: { orderEmailConfirmed: true },
+    });
+    expect(transactional).toEqual({
+      allowed: false,
+      reason: 'PROCESSING_RESTRICTED',
+    });
+  });
+
+  it.each([
+    ['privacyObjection', { privacyObjection: true }, 'PROCESSING_RESTRICTED'],
+    ['mailStop', { mailStop: true }, 'CONTACT_WITHDRAWN'],
+  ] as const)(
+    'blocks marketing when %s is set even if a grant exists, while keeping confirmed order communication',
+    (_label, flags, expectedReason) => {
+      const marketing = canContact({
+        purpose: 'SERVICE_REMINDER',
+        channel: 'EMAIL',
+        events: [
+          {
+            purpose: 'SERVICE_REMINDER',
+            channel: 'EMAIL',
+            status: 'GRANTED',
+            sequence: 1,
+            basis: 'CONSENT',
+            text_version: 'v1',
+            text_snapshot: 'Shown consent text',
+          },
+        ],
+        ...flags,
+      });
+      expect(marketing).toEqual({ allowed: false, reason: expectedReason });
+
+      const transactional = canContact({
+        purpose: 'ORDER_COMMUNICATION',
+        channel: 'EMAIL',
+        events: [],
+        ...flags,
+        transactionalProjection: { orderEmailConfirmed: true },
+      });
+      expect(transactional.allowed).toBe(true);
+    },
+  );
 });

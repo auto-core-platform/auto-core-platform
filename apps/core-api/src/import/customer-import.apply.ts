@@ -13,6 +13,7 @@ import {
 } from './import-external-id.store.js';
 import type { ImportApplyJob, ImportApplyRow } from './import-type-handler.js';
 import { confirmationAfterEmailWrite } from '../customer/customer-contact-email.js';
+import { withMarketingContactFlags } from '../customer/customer-marketing-flags.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import {
   recordImportRowBeforeSnapshot,
@@ -75,6 +76,13 @@ function buildCustomerUpdateData(
   return withPhoneDigits(data);
 }
 
+function marketingFlags(payload: Record<string, unknown>) {
+  return {
+    privacyObjection: payload.privacy_objection === true,
+    mailStop: payload.mail_stop === true,
+  };
+}
+
 async function createCustomer(
   tx: Prisma.TransactionClient,
   ctx: CustomerApplyContext,
@@ -83,6 +91,16 @@ async function createCustomer(
   payload: Record<string, unknown>,
 ): Promise<void> {
   const createCf = pickIncomingCustomFields(payload);
+  const customFields = withMarketingContactFlags(
+    createCf,
+    marketingFlags(payload),
+  );
+  const hasCustomFields = Object.keys(customFields).length > 0;
+  const legacyRestricted = payload.legacy_restricted === true;
+  const legacyRestrictedReason =
+    typeof payload.legacy_restricted_reason === 'string'
+      ? payload.legacy_restricted_reason
+      : 'GDPR_INACTIVE_3Y';
   const created = await tx.customer.create({
     data: withPhoneDigits({
       tenant_id: ctx.tenantId,
@@ -97,7 +115,15 @@ async function createCustomer(
       address_zip: payload.address_zip as string | null,
       address_city: payload.address_city as string | null,
       address_country: (payload.address_country as string | null) ?? 'AT',
-      ...(createCf ? { custom_fields: createCf as Prisma.InputJsonValue } : {}),
+      ...(hasCustomFields
+        ? { custom_fields: customFields as Prisma.InputJsonValue }
+        : {}),
+      ...(legacyRestricted
+        ? {
+            legacy_restricted_at: new Date(),
+            legacy_restricted_reason: legacyRestrictedReason,
+          }
+        : {}),
     }),
   });
   await createExternalMapping(
@@ -127,7 +153,9 @@ async function createCustomer(
     null,
     {
       ...pickCustomerAuditSnapshot(created),
-      ...(createCf ? { custom_fields: created.custom_fields ?? createCf } : {}),
+      ...(hasCustomFields
+        ? { custom_fields: created.custom_fields ?? customFields }
+        : {}),
     },
   );
 }
@@ -148,17 +176,32 @@ async function updateCustomer(
   }
   const incomingCf = pickIncomingCustomFields(payload);
   const options = (ctx.job.options_json as ImportJobOptions) ?? {};
+  const flags = marketingFlags(payload);
+  const writeCustomFields =
+    incomingCf != null || flags.privacyObjection || flags.mailStop;
   const beforeSnapshot = {
     ...pickCustomerAuditSnapshot(before),
     contact_email_ok: before.contact_email_ok,
-    ...(incomingCf ? { custom_fields: before.custom_fields } : {}),
+    ...(writeCustomFields ? { custom_fields: before.custom_fields } : {}),
   };
   const updateData = buildCustomerUpdateData(before, payload, options);
-  if (incomingCf) {
-    updateData.custom_fields = mergeCustomFieldValuesForUpdate(
-      before.custom_fields,
-      incomingCf,
-      options.fill_empty_only === true,
+  if (payload.legacy_restricted === true && !before.legacy_restricted_at) {
+    updateData.legacy_restricted_at = new Date();
+    updateData.legacy_restricted_reason =
+      typeof payload.legacy_restricted_reason === 'string'
+        ? payload.legacy_restricted_reason
+        : 'GDPR_INACTIVE_3Y';
+  }
+  if (writeCustomFields) {
+    updateData.custom_fields = withMarketingContactFlags(
+      incomingCf
+        ? mergeCustomFieldValuesForUpdate(
+            before.custom_fields,
+            incomingCf,
+            options.fill_empty_only === true,
+          )
+        : before.custom_fields,
+      flags,
     ) as Prisma.InputJsonValue;
   }
   const after = await tx.customer.update({
@@ -191,11 +234,11 @@ async function updateCustomer(
     AuditLogAction.UPDATE,
     {
       ...pickCustomerAuditSnapshot(before),
-      ...(incomingCf ? { custom_fields: before.custom_fields } : {}),
+      ...(writeCustomFields ? { custom_fields: before.custom_fields } : {}),
     },
     {
       ...pickCustomerAuditSnapshot(after),
-      ...(incomingCf ? { custom_fields: after.custom_fields } : {}),
+      ...(writeCustomFields ? { custom_fields: after.custom_fields } : {}),
     },
   );
 }

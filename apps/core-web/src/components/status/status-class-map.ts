@@ -136,4 +136,5 @@ export const statusClassMap: Record<string, string> = {
   FORBIDDEN: DESTRUCTIVE,
   NOT_FOUND: DESTRUCTIVE,
   INVALID: DESTRUCTIVE,
+  RESTRICTED: WARNING,
 }
