@@ -1,7 +1,7 @@
 ---
 title: "ADR-0041: Online Appointment Booking for End Customers"
 date: "2026-12-04"
-status: proposed
+status: accepted
 deciders: "Product Owner (Dejan Dosenovic); Legal reviews §9"
 linear-issue: "https://linear.app/auto-core-platform/issue/AUT-1144"
 linear-project: "Online-Terminbuchung für Endkunden"
@@ -17,7 +17,7 @@ tags:
 
 ## Status
 
-**Proposed — 2026-12-04.** Contract for the N1 tickets: [AUT-1147](https://linear.app/auto-core-platform/issue/AUT-1147) (N1-2a), [AUT-1150](https://linear.app/auto-core-platform/issue/AUT-1150) (N1-2b), [AUT-1151](https://linear.app/auto-core-platform/issue/AUT-1151) (N1-3a), [AUT-1153](https://linear.app/auto-core-platform/issue/AUT-1153) (N1-3b), [AUT-1154](https://linear.app/auto-core-platform/issue/AUT-1154) (N1-4), [AUT-1155](https://linear.app/auto-core-platform/issue/AUT-1155) (N1-5). Engineering may build behind the flag once this ADR is accepted. **Turning the flag on for a real tenant** additionally needs Legal's answers to the open questions in §9.6.
+**Accepted — 2026-12-04** (Product Owner). Contract for the N1 tickets: [AUT-1147](https://linear.app/auto-core-platform/issue/AUT-1147) (N1-2a), [AUT-1150](https://linear.app/auto-core-platform/issue/AUT-1150) (N1-2b), [AUT-1151](https://linear.app/auto-core-platform/issue/AUT-1151) (N1-3a), [AUT-1153](https://linear.app/auto-core-platform/issue/AUT-1153) (N1-3b), [AUT-1154](https://linear.app/auto-core-platform/issue/AUT-1154) (N1-4), [AUT-1155](https://linear.app/auto-core-platform/issue/AUT-1155) (N1-5). Engineering may build behind the flag. **Turning the flag on for a real tenant** additionally needs Legal's answers to the open questions in §9.6.
 
 §9 is research, not legal advice. Legal reviews it.
 
