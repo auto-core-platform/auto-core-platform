@@ -85,6 +85,19 @@ function useVendorDelete(t: ReturnType<typeof useTranslation<'finance'>>['t']) {
     }
 }
 
+function parseVendorListData(responseData: ReturnType<typeof useVendors>['data']): {
+    data: Vendor[]
+    pageCount: number
+} {
+    if (Array.isArray(responseData)) {
+        return { data: responseData, pageCount: 1 }
+    }
+    return {
+        data: responseData?.data ?? [],
+        pageCount: responseData?.meta?.pageCount ?? 1,
+    }
+}
+
 export default function VendorList() {
     const { t } = useTranslation('finance')
     useEffect(() => {
@@ -99,8 +112,7 @@ export default function VendorList() {
     const handleDelete = useVendorDelete(t)
     const { open: isDialogOpen, onOpenChange: setIsDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.vendorCreate)
 
-    const data: Vendor[] = Array.isArray(responseData) ? responseData : responseData?.data ?? []
-    const pageCount = Array.isArray(responseData) ? 1 : responseData?.meta?.pageCount ?? 1
+    const { data, pageCount } = parseVendorListData(responseData)
     const pending = useVendorPendingCreate(data, dataUpdatedAt)
     const columns = useVendorColumns(pending.dismiss, t)
 
