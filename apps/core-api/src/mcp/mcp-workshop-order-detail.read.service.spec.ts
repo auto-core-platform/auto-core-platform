@@ -123,10 +123,10 @@ describe('McpWorkshopOrderDetailReadService', () => {
 
   it('returns the bill-to customer of the order (AUT-638)', async () => {
     const BILL_TO_ID = '00000000-0000-4000-8000-0000000000b1';
-    const { service } = buildService({
-      ...orderDetail(),
+    const order = Object.assign(orderDetail(), {
       bill_to_customer_id: BILL_TO_ID,
     });
+    const { service } = buildService(order);
 
     const result = await service.getWorkshopOrder({
       workshop_order_id: ORDER_ID,
