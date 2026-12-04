@@ -775,6 +775,141 @@ test.describe('AUT-1045: custom fields import mapping', () => {
   })
 })
 
+test('AUT-636: TYRE_SET wizard step shows returned-history option and localized dry-run issues at 1280 and 375 px', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await installSettingsShellMocks(page)
+  const tyreJob = createMockImportJob({
+    id: 'import-job-tyre-1',
+    entity_type: 'CUSTOMER',
+    file_name: 'tyre_sets.csv',
+    mapping: {
+      external_id: 'external_id',
+      customer_external_id: 'customer_external_id',
+      site_code: 'site_code',
+      label: 'label',
+      season: 'season',
+      tyre_count: 'tyre_count',
+      rim_type: 'rim_type',
+      status: 'status',
+    },
+    options: { include_returned_history: true },
+    totals: { rows: 2, create: 1, update: 0, skip: 0, error: 1 },
+  })
+  await installImportMocks(page, {
+    job: { ...tyreJob, entity_type: 'TYRE_SET' as unknown as 'CUSTOMER' },
+    rows: [
+      {
+        row_no: 1,
+        external_id: 'TYRE-001',
+        action: 'CREATE',
+        entity_id: null,
+        errors: [],
+        warnings: [{ code: 'IMPORT_TYRE_MIXED_SEASONS', field: 'season', message: 'Mixed seasons' }],
+      },
+      {
+        row_no: 2,
+        external_id: 'TYRE-002',
+        action: 'ERROR',
+        entity_id: null,
+        errors: [{ code: 'IMPORT_VALUE_REQUIRED', field: 'customer_external_id', message: 'Required' }],
+        warnings: [],
+      },
+    ],
+  })
+
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/entity-types'), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        data: [
+          { entity_type: 'CUSTOMER', wizard: true, required_fields: ['external_id'] },
+          {
+            entity_type: 'TYRE_SET',
+            wizard: true,
+            required_fields: [
+              'external_id',
+              'customer_external_id',
+              'site_code',
+              'label',
+              'season',
+              'tyre_count',
+              'rim_type',
+              'status',
+            ],
+          },
+        ],
+      }),
+    })
+  })
+
+  await page.route(AutoCorePage.apiRouteMatcher('/api/imports/templates/TYRE_SET'), async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        entity_type: 'TYRE_SET',
+        fields: [{ key: 'external_id', label_de: 'Reifensatz-Nr', required: true }],
+        csv: 'external_id;customer_external_id;site_code;label;season;tyre_count;rim_type;status\n',
+      }),
+    })
+  })
+
+  await page.goto('/settings/data-import')
+  await page.locator('#import-entity').click()
+  await page.getByRole('option', { name: 'Reifensätze' }).click()
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.source.continue }).click()
+
+  const csvBody =
+    'external_id;customer_external_id;site_code;label;season;tyre_count;rim_type;status\n' +
+    'TYRE-001;CUST-001;SITE-A;Winterreifen;WINTER;4;ALLOY;IN_STORAGE\n'
+  await page.locator('input[type="file"]').setInputFiles({
+    name: 'tyre_sets.csv',
+    mimeType: 'text/csv',
+    buffer: Buffer.from(csvBody, 'utf8'),
+  })
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
+
+  const returnedOption = page.getByLabel(DE_SETTINGS.dataImport.mapping.options.includeReturnedHistory)
+  await returnedOption.scrollIntoViewIfNeeded()
+  await expect(returnedOption).toBeVisible()
+  await returnedOption.click()
+  await expect(returnedOption).toBeChecked()
+  await testInfo.attach('tyre-set-import-mapping-de-1280', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+
+  await page.setViewportSize({ width: 375, height: 812 })
+  await returnedOption.scrollIntoViewIfNeeded()
+  await expect(returnedOption).toBeVisible()
+  await testInfo.attach('tyre-set-import-mapping-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
+  const mixedWarning = page.getByText(deErrors.codes.IMPORT_TYRE_MIXED_SEASONS)
+  await expect(mixedWarning).toBeVisible()
+  await expect(page.getByText(deErrors.codes.IMPORT_VALUE_REQUIRED)).toBeVisible()
+  await testInfo.attach('tyre-set-import-dry-run-de-1280', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+
+  await page.setViewportSize({ width: 375, height: 812 })
+  await mixedWarning.scrollIntoViewIfNeeded()
+  await expect(mixedWarning).toBeVisible()
+  await testInfo.attach('tyre-set-import-dry-run-de-375', {
+    body: await page.screenshot(),
+    contentType: 'image/png',
+  })
+})
+
+
 test('AUT-625: WHEN the import wizard lists entity types THEN VENDOR is offered before PART', async ({
   page,
 }, testInfo) => {

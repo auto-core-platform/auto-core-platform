@@ -195,6 +195,24 @@ export const CANONICAL_EN_MESSAGES = {
     'The supplier item number is missing. Enter it for this row.',
   IMPORT_SUPPLIER_VENDOR_REQUIRED:
     'This price list has no supplier. Select a supplier.',
+  IMPORT_TYRE_AMBIGUOUS_BIN:
+    'The label matches more than one storage location. Check the storage location.',
+  IMPORT_TYRE_BIN_LABEL_ONLY:
+    'No matching storage location found; keeping the bin label as free text.',
+  IMPORT_TYRE_INCOMPLETE_DATA:
+    'A detail is missing in the source data. Review it before cutover.',
+  IMPORT_TYRE_MIXED_SEASONS:
+    'Mixed seasons detected in the tyre set. Check the season.',
+  IMPORT_TYRE_RETURNED_HISTORY_DISABLED:
+    'Returned tyre set skipped because the returned history option is disabled.',
+  IMPORT_TYRE_RETURNED_OLDER_THAN_12_MONTHS:
+    'Returned tyre set is older than 12 months and will not be imported.',
+  IMPORT_TYRE_STATUS_NOT_IN_SCOPE:
+    'This tyre set status is not imported.',
+  IMPORT_TYRE_UNKNOWN_BIN:
+    'The specified storage location was not found at the site. Check the storage location.',
+  IMPORT_TYRE_UNKNOWN_SITE:
+    'The specified site was not found or is inactive. Check the site code.',
   IMPORT_UNIT_REQUIRED: 'The unit is missing. Enter a unit for this row.',
   IMPORT_UNKNOWN_BRAND:
     'The brand was not found. Check the spelling or create the brand first.',

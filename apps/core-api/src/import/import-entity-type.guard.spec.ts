@@ -14,6 +14,7 @@ describe('import type handler registry', () => {
       ImportEntityType.VEHICLE_DUE_DATE,
       ImportEntityType.VENDOR,
       ImportEntityType.PART,
+      ImportEntityType.TYRE_SET,
     ]) {
       expect(parseImportEntityType(entityType)).toBe(entityType);
       expect(() => assertImplementedImportEntityType(entityType)).not.toThrow();
@@ -22,7 +23,6 @@ describe('import type handler registry', () => {
 
   it('rejects schema-only import entity types with IMPORT_INVALID_ENTITY_TYPE', () => {
     for (const entityType of [
-      ImportEntityType.TYRE_SET,
       ImportEntityType.LABOR_PRICE_GROUP,
       ImportEntityType.LEGACY_INVOICE,
     ]) {

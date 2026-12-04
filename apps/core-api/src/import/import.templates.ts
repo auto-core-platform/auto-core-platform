@@ -130,6 +130,33 @@ export const SUPPLIER_PRICE_LIST_TEMPLATE: ImportTemplateDefinition = {
     'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis;UVP;Einheit',
 };
 
+export const TYRE_SET_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.TYRE_SET,
+  fields: [
+    { key: 'external_id', label_de: 'Reifensatz-Nr', required: true },
+    { key: 'customer_external_id', label_de: 'Kunden-Nr', required: true },
+    { key: 'vehicle_external_id', label_de: 'Fahrzeug-Nr', required: false },
+    { key: 'site_code', label_de: 'Standort-Code', required: true },
+    { key: 'bin_code', label_de: 'Lagerplatz-Code', required: false },
+    { key: 'bin_label', label_de: 'Lagerplatz-Bezeichnung', required: false },
+    { key: 'label', label_de: 'Bezeichnung', required: true },
+    { key: 'season', label_de: 'Saison', required: true },
+    { key: 'tyre_count', label_de: 'Anzahl', required: true },
+    { key: 'rim_type', label_de: 'Felgentyp', required: true },
+    { key: 'brand', label_de: 'Marke', required: false },
+    { key: 'model', label_de: 'Modell', required: false },
+    { key: 'dimension', label_de: 'Dimension', required: false },
+    { key: 'positions_json', label_de: 'Positionen (JSON)', required: false },
+    { key: 'condition_notes', label_de: 'Zustandshinweise', required: false },
+    { key: 'status', label_de: 'Status', required: true },
+    { key: 'stored_since', label_de: 'Eingelagert seit', required: false },
+    { key: 'last_change_on', label_de: 'Letzte Änderung', required: false },
+    { key: 'planned_swap_on', label_de: 'Geplanter Wechsel', required: false },
+  ],
+  csv_header:
+    'external_id;customer_external_id;vehicle_external_id;site_code;bin_code;bin_label;label;season;tyre_count;rim_type;brand;model;dimension;positions_json;condition_notes;status;stored_since;last_change_on;planned_swap_on',
+};
+
 export const VENDOR_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.VENDOR,
   fields: [

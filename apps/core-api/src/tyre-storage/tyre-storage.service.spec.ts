@@ -431,6 +431,54 @@ describe('TyreStorageService', () => {
         }),
       );
     });
+
+    it('shows migrated IN_STORAGE sets in listDueForSwap with their planned_swap_on', async () => {
+      const dueDate = new Date(clock.now());
+      dueDate.setUTCDate(dueDate.getUTCDate() + 5);
+      const expectedSwapOn = dueDate.toISOString().slice(0, 10);
+
+      mockPrisma.tyreSet.findMany.mockResolvedValueOnce([
+        {
+          id: 'migrated-set-1',
+          tenant_id: tenantId,
+          customer_id: customerId,
+          vehicle_id: null,
+          site_id: siteId,
+          location_id: null,
+          location: null,
+          label: 'Migrated Winter Set',
+          season: 'WINTER',
+          tyre_count: 4,
+          rim_type: 'ALLOY',
+          brand: 'Synthetic Tyres',
+          model: 'Snow Example',
+          dimension: '205/55 R16',
+          dot_codes: ['1024'],
+          tread_depth_mm_json: { FL: 6.5, FR: 6.4, RL: 6.2, RR: 6.1 },
+          condition_notes: null,
+          status: 'IN_STORAGE',
+          stored_since: new Date('2026-04-10T00:00:00.000Z'),
+          planned_swap_on: dueDate,
+          bin_label: 'Shelf B-99',
+          customer: {
+            first_name: 'Max',
+            last_name: 'Muster',
+            phone: null,
+            email: null,
+          },
+          vehicle: null,
+        },
+      ]);
+
+      const due = await service.listDueForSwap();
+      expect(due.data).toHaveLength(1);
+      expect(due.data[0]).toMatchObject({
+        id: 'migrated-set-1',
+        status: 'IN_STORAGE',
+        binLabel: 'Shelf B-99',
+        plannedSwapOn: expectedSwapOn,
+      });
+    });
   });
 
   describe('exportDueForSwapCsv (AUT-1121)', () => {

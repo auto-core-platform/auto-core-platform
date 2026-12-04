@@ -1119,6 +1119,42 @@
       "public": true,
       "params": []
     },
+    "IMPORT_TYRE_AMBIGUOUS_BIN": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_BIN_LABEL_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_INCOMPLETE_DATA": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_MIXED_SEASONS": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_RETURNED_HISTORY_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_RETURNED_OLDER_THAN_12_MONTHS": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_STATUS_NOT_IN_SCOPE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_UNKNOWN_BIN": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_UNKNOWN_SITE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_UNIT_REQUIRED": {
       "public": true,
       "params": []

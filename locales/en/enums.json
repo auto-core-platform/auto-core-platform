@@ -90,6 +90,7 @@
     "CHECK_IN": "Check-in",
     "CHECK_OUT": "Check-out",
     "INSPECTED": "Inspected",
+    "IMPORT_BASELINE": "Imported",
     "PENDING": "Pending",
     "EXECUTED": "Executed",
     "FAILED": "Failed",
@@ -181,6 +182,7 @@
     "LABOR_OPERATION": "Labor operations",
     "VEHICLE_PARTY": "Vehicle parties",
     "VEHICLE_DUE_DATE": "Vehicle due dates",
+    "TYRE_SET": "Tyre sets",
     "VENDOR": "Vendor",
     "PART": "Parts"
   },
@@ -234,6 +236,27 @@
       "fitment_year_from": "Fitment year from",
       "fitment_year_to": "Fitment year to",
       "fitment_engine_code": "Fitment engine code"
+    },
+    "tyreSet": {
+      "external_id": "Tyre set ID",
+      "customer_external_id": "Customer ID",
+      "vehicle_external_id": "Vehicle ID",
+      "site_code": "Site code",
+      "bin_code": "Bin code",
+      "bin_label": "Bin label",
+      "label": "Label",
+      "season": "Season",
+      "tyre_count": "Tyre count",
+      "rim_type": "Rim type",
+      "brand": "Brand",
+      "model": "Model",
+      "dimension": "Dimension",
+      "positions_json": "Positions (JSON)",
+      "condition_notes": "Condition notes",
+      "status": "Status",
+      "stored_since": "Stored since",
+      "last_change_on": "Last change on",
+      "planned_swap_on": "Planned swap on"
     },
     "vendor": {
       "external_id": "Vendor number",

@@ -14,6 +14,7 @@ import {
   LABOR_OPERATION_TEMPLATE,
   PART_TEMPLATE,
   SUPPLIER_PRICE_LIST_TEMPLATE,
+  TYRE_SET_TEMPLATE,
   VEHICLE_DUE_DATE_TEMPLATE,
   VEHICLE_PARTY_TEMPLATE,
   VEHICLE_TEMPLATE,
@@ -24,6 +25,7 @@ import { LaborOperationImportHandler } from './labor-operation-import.handler.js
 import { PartImportHandler } from './part-import.handler.js';
 import type { SupplierChunkedApplyRunner } from './supplier-price-list-apply.runner.js';
 import { SupplierPriceListImportHandler } from './supplier-price-list-import.handler.js';
+import { TyreSetImportHandler } from './tyre-set-import.handler.js';
 import { VehicleDueDateImportHandler } from './vehicle-due-date-import.handler.js';
 import { VehicleImportHandler } from './vehicle-import.handler.js';
 import { VehiclePartyImportHandler } from './vehicle-party-import.handler.js';
@@ -116,6 +118,13 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     wizard: true,
     createHandler: (deps) =>
       new PartImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.TYRE_SET]: {
+    template: TYRE_SET_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: true,
+    createHandler: (deps) =>
+      new TyreSetImportHandler(deps.prisma, deps.audit, deps.rowRunner),
   },
 } satisfies Partial<Record<ImportEntityType, ImportEntityTypeRegistration>>;
 

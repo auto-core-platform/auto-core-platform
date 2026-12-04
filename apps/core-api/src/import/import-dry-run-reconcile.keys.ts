@@ -127,6 +127,7 @@ const ENTITY_ROW_TRACKERS: Partial<Record<ImportEntityType, RowKeyTracker[]>> =
     [ImportEntityType.PART]: [trackPartKeys],
     [ImportEntityType.VEHICLE_PARTY]: [trackVehicleBoundKeys],
     [ImportEntityType.VEHICLE_DUE_DATE]: [trackVehicleBoundKeys],
+    [ImportEntityType.TYRE_SET]: [trackVehicleBoundKeys],
   };
 
 /** Reconcile grouping keys for one persisted import row (matches dry-run group cap rules). */

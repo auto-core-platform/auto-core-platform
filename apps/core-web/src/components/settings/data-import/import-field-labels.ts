@@ -343,6 +343,28 @@ export const SUPPLIER_PRICE_LIST_IMPORT_FIELDS: ImportFieldDefinition[] = [
   },
 ]
 
+export const TYRE_SET_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  { key: 'external_id', required: true, headerAliases: ['external_id', 'reifensatz-nr', 'tyre set id'] },
+  { key: 'customer_external_id', required: true, headerAliases: ['customer_external_id', 'kunden-nr', 'customer id'] },
+  { key: 'vehicle_external_id', required: false, headerAliases: ['vehicle_external_id', 'fahrzeug-nr', 'vehicle id'] },
+  { key: 'site_code', required: true, headerAliases: ['site_code', 'standort-code', 'site code'] },
+  { key: 'bin_code', required: false, headerAliases: ['bin_code', 'lagerplatz-code', 'bin code'] },
+  { key: 'bin_label', required: false, headerAliases: ['bin_label', 'lagerplatz-bezeichnung', 'bin label'] },
+  { key: 'label', required: true, headerAliases: ['label', 'bezeichnung'] },
+  { key: 'season', required: true, headerAliases: ['season', 'saison'] },
+  { key: 'tyre_count', required: true, headerAliases: ['tyre_count', 'anzahl', 'tyre count'] },
+  { key: 'rim_type', required: true, headerAliases: ['rim_type', 'felgentyp', 'rim type'] },
+  { key: 'brand', required: false, headerAliases: ['brand', 'marke'] },
+  { key: 'model', required: false, headerAliases: ['model', 'modell'] },
+  { key: 'dimension', required: false, headerAliases: ['dimension'] },
+  { key: 'positions_json', required: false, headerAliases: ['positions_json', 'positionen (json)'] },
+  { key: 'condition_notes', required: false, headerAliases: ['condition_notes', 'zustandshinweise'] },
+  { key: 'status', required: true, headerAliases: ['status'] },
+  { key: 'stored_since', required: false, headerAliases: ['stored_since', 'eingelagert seit'] },
+  { key: 'last_change_on', required: false, headerAliases: ['last_change_on', 'letzte änderung'] },
+  { key: 'planned_swap_on', required: false, headerAliases: ['planned_swap_on', 'geplanter wechsel'] },
+]
+
 export const VENDOR_IMPORT_FIELDS: ImportFieldDefinition[] = [
   { key: 'external_id', required: true, headerAliases: ['external_id', 'lieferanten-nr'] },
   { key: 'name', required: true, headerAliases: ['name', 'lieferantenname'] },
@@ -379,6 +401,7 @@ const IMPORT_FIELDS_BY_ENTITY: Record<ImportEntityTypeUi, ImportFieldDefinition[
   LABOR_OPERATION: LABOR_OPERATION_IMPORT_FIELDS,
   VENDOR: VENDOR_IMPORT_FIELDS,
   PART: PART_IMPORT_FIELDS,
+  TYRE_SET: TYRE_SET_IMPORT_FIELDS,
 }
 
 export function getImportFieldsForEntity(entityType: ImportEntityTypeUi): ImportFieldDefinition[] {

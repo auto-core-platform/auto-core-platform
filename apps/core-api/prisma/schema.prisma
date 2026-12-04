@@ -4658,6 +4658,7 @@ enum TyreSetEventType {
   MOVED
   INSPECTED
   DISPOSED
+  IMPORT_BASELINE
 }
 
 enum TyreWheelPosition {
@@ -4799,9 +4800,11 @@ model TyreSet {
   dimension           String?
   dot_codes           String[]
   tread_depth_mm_json Json?
+  positions_json      Json?
   condition_notes     String?
   status              TyreSetStatus     @default(IN_STORAGE)
   stored_since        DateTime?         @db.Date
+  last_change_on      DateTime?         @db.Date
   planned_swap_on     DateTime?         @db.Date
   bin_label           String?
   created_by_user_id  String?

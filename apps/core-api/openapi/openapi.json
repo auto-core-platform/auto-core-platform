@@ -17183,7 +17183,8 @@
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
                       "VENDOR",
-                      "PART"
+                      "PART",
+                      "TYRE_SET"
                     ]
                   },
                   "sourceSystem": {
@@ -17236,7 +17237,8 @@
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VENDOR",
-                "PART"
+                "PART",
+                "TYRE_SET"
               ],
               "type": "string"
             }
@@ -17392,7 +17394,8 @@
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VENDOR",
-                "PART"
+                "PART",
+                "TYRE_SET"
               ],
               "type": "string"
             }
@@ -43002,7 +43005,8 @@
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
           "VENDOR",
-          "PART"
+          "PART",
+          "TYRE_SET"
         ]
       },
       "ImportEntityTypeResponseDto": {
@@ -43112,6 +43116,20 @@
                   "name",
                   "unit",
                   "retail_price"
+                ]
+              },
+              {
+                "entity_type": "TYRE_SET",
+                "wizard": true,
+                "required_fields": [
+                  "external_id",
+                  "customer_external_id",
+                  "site_code",
+                  "label",
+                  "season",
+                  "tyre_count",
+                  "rim_type",
+                  "status"
                 ]
               }
             ],
@@ -43626,7 +43644,8 @@
           "CHECK_OUT",
           "MOVED",
           "INSPECTED",
-          "DISPOSED"
+          "DISPOSED",
+          "IMPORT_BASELINE"
         ]
       },
       "TyreSetEventResponseDto": {

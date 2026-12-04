@@ -6,6 +6,8 @@ export type ImportJobOptions = {
   allow_missing_vin?: boolean;
   invalid_vat_as_error?: boolean;
   create_new_catalog_items?: boolean;
+  include_returned_history?: boolean;
+  allow_bin_label_only?: boolean;
   accept_all_price_jumps?: boolean;
   accepted_row_numbers?: number[];
   price_jump_threshold_percent?: number;

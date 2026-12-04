@@ -55,7 +55,7 @@ describe('import entity type registry', () => {
     );
   });
 
-  it('opens the wizard only for the six wizard types, with VENDOR before PART', () => {
+  it('opens the wizard for the registered wizard types, with VENDOR before PART', () => {
     const wizardTypes = listImportEntityTypes()
       .filter((entry) => entry.wizard)
       .map((entry) => entry.entity_type);
@@ -64,6 +64,7 @@ describe('import entity type registry', () => {
       ImportEntityType.LABOR_OPERATION,
       ImportEntityType.PART,
       ImportEntityType.SUPPLIER_PRICE_LIST,
+      ImportEntityType.TYRE_SET,
       ImportEntityType.VEHICLE,
       ImportEntityType.VENDOR,
     ]);

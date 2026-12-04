@@ -143,6 +143,20 @@ describe('import-undo.guard', () => {
       );
     });
 
+    // Catches a customer-import undo hard-deleting a customer that owns an imported tyre set (FK failure).
+    it('returns BLOCKED when customer owns a tyre set', async () => {
+      mockCustomer();
+      mockRows(client, 'tyreSet', [{ id: 'ts-1', customer_id: 'cust-1' }]);
+
+      const results = await checkCustomer();
+
+      expect(results.get('cust-1')?.status).toBe('BLOCKED');
+      expect(results.get('cust-1')?.reason).toBe(
+        UNDO_BLOCKED_REASONS.DOWNSTREAM_TYRE_RECORD,
+      );
+      expect(results.get('cust-1')?.references).toContain('tyreSet:ts-1');
+    });
+
     it('returns BLOCKED when customer is linked to a legacy document', async () => {
       mockCustomer();
       mockRows(client, 'legacyDocument', [
