@@ -732,7 +732,7 @@ describe('Labor Module (e2e)', () => {
       const techBearer = await createMemberBearer(
         app.get<PrismaService>(PrismaService),
         app.get(AuthService),
-        testTenant,
+        otherTenant,
         'TECH',
       );
 
