@@ -457,4 +457,92 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await expect(row.locator("td").nth(3)).toHaveText("10");
     await expect(row.locator("td").nth(4)).toHaveText("0");
   });
+
+  // AUT-707: Cmd+K parity, ?action= dialog handoff, and registry confirm dialog at 1280px and 375px.
+  test("AUT-707: purchase order Cmd+K actions, ?action= receive handoff, and delete confirm at 1280 and 375px", async ({
+    page,
+  }, testInfo) => {
+    const mockVendor = createMockVendor({
+      id: VENDOR_ID,
+      name: "Nordstern Ersatzteile GmbH",
+    });
+    const mockPO = createMockPurchaseOrder({
+      id: PO_ID,
+      order_number: "PO-2026-0707",
+      status: "DRAFT",
+      vendor_id: VENDOR_ID,
+      vendor: mockVendor,
+      items: [
+        {
+          id: "item-1",
+          catalog_item_id: "cat-1",
+          quantity: 4,
+          quantity_received: 0,
+          unit_cost: 15.0,
+          catalog_item: { sku: "TEST-SKU-1", name: "Test Part" },
+        },
+      ],
+    });
+
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) =>
+      route.fulfill({ json: [] }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher("/api/search/stream"), (route) =>
+      route.fulfill({ status: 200, contentType: "application/x-ndjson", body: "" }),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`),
+      async (route) => route.fulfill({ json: mockPO }),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher("/api/vendors"),
+      async (route) => route.fulfill({ json: createMockListResponse([mockVendor]) }),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher("/api/inventory"),
+      async (route) => route.fulfill({ json: createMockListResponse([]) }),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`),
+      async (route) => route.fulfill({ json: [] }),
+    );
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(`/purchase-orders/${PO_ID}`);
+    await expect(page.getByRole("heading", { name: "PO-2026-0707", exact: true })).toBeVisible();
+
+    await page.keyboard.press("ControlOrMeta+k");
+    const palette = page.getByRole("dialog");
+    await expect(palette).toBeVisible();
+    await expect(palette.getByText(DE_FINANCE.actions.markAsSent)).toBeVisible();
+    await expect(palette.getByText(DE_FINANCE.actions.receiveGoods)).toBeVisible();
+    await expect(palette.getByText(DE_FINANCE.purchaseOrders.detail.quickAddLabel)).toBeVisible();
+    await testInfo.attach("po-detail-palette-de-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+
+    await palette.getByText(DE_FINANCE.actions.receiveGoods).click();
+    const receiveDialog = page.getByRole("dialog");
+    await expect(
+      receiveDialog.getByRole("heading", {
+        name: DE_FINANCE.purchaseOrders.detail.receiveDialog.title.replace("{{orderNumber}}", "PO-2026-0707"),
+      }),
+    ).toBeVisible();
+    await testInfo.attach("po-detail-receive-dialog-de-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    await receiveDialog.getByRole("button", { name: DE_FINANCE.actions.cancel }).click();
+    await expect(receiveDialog).toBeHidden();
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole("button", { name: `${DE_FINANCE.purchaseOrders.detail.deleteItem} TEST-SKU-1 Test Part` }).click();
+    const confirmDialog = page.getByRole("alertdialog");
+    await expect(confirmDialog.getByText(DE_FINANCE.purchaseOrders.detail.deleteItemConfirm)).toBeVisible();
+    await testInfo.attach("po-detail-delete-confirm-de-375", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  });
 });

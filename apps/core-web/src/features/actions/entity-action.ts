@@ -122,6 +122,18 @@ export const ENTITY_ACTION_IDS = {
   bankTransactionConfirm: 'bankTransaction.confirm',
   bankTransactionIgnore: 'bankTransaction.ignore',
   bankTransactionUndo: 'bankTransaction.undo',
+  purchaseOrderCreate: 'purchaseOrder.create',
+  purchaseOrderMarkAsSent: 'purchaseOrder.markAsSent',
+  purchaseOrderCreateBill: 'purchaseOrder.createBill',
+  purchaseOrderReceive: 'purchaseOrder.receive',
+  purchaseOrderQuickAdd: 'purchaseOrder.quickAdd',
+  purchaseOrderDeleteItem: 'purchaseOrder.deleteItem',
+  purchaseOrderDelete: 'purchaseOrder.delete',
+  vendorCreate: 'vendor.create',
+  vendorDelete: 'vendor.delete',
+  vendorImportPriceList: 'vendor.importPriceList',
+  vendorNewPurchaseOrder: 'vendor.newPurchaseOrder',
+  vendorNewPurchaseBill: 'vendor.newPurchaseBill',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)

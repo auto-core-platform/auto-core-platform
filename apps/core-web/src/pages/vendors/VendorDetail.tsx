@@ -68,17 +68,26 @@ export default function VendorDetail() {
         actions={
           <>
           <Button variant='outline' className='max-sm:min-h-11' asChild>
-            <Link to={`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendor.id}`}>
+            <Link
+              to={`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendor.id}`}
+              data-action-id='vendor.importPriceList'
+            >
               <FileUp className='mr-2 h-4 w-4' /> {t('vendors.detail.importPriceList', { ns: 'finance' })}
             </Link>
           </Button>
           <Button className='max-sm:min-h-11' asChild>
-            <Link to={`/purchase-orders/new?vendorId=${vendor.id}`}>
+            <Link
+              to={`/purchase-orders/new?vendorId=${vendor.id}`}
+              data-action-id='vendor.newPurchaseOrder'
+            >
               <Package className='mr-2 h-4 w-4' /> {t('vendors.detail.purchaseOrder', { ns: 'finance' })}
             </Link>
           </Button>
           <Button variant='outline' className='max-sm:min-h-11' asChild>
-            <Link to={`/purchase-bills/new?vendorId=${vendor.id}`}>
+            <Link
+              to={`/purchase-bills/new?vendorId=${vendor.id}`}
+              data-action-id='vendor.newPurchaseBill'
+            >
               <ReceiptText className='mr-2 h-4 w-4' /> {t('vendors.detail.purchaseBill', { ns: 'finance' })}
             </Link>
           </Button>

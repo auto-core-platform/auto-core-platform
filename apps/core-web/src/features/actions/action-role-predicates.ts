@@ -146,3 +146,12 @@ export function canManageVehicleParties(role: string | null | undefined): boolea
 export function canManageCustomerConsent(role: string | null | undefined): boolean {
   return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
 }
+
+/** Mechanics (TECH) stay on the mechanic shell; back-office roles manage purchase orders and vendors. */
+export function canManagePurchaseOrders(role: string | null | undefined): boolean {
+  return role !== '' && role !== 'TECH'
+}
+
+export function canManageVendors(role: string | null | undefined): boolean {
+  return role !== '' && role !== 'TECH'
+}

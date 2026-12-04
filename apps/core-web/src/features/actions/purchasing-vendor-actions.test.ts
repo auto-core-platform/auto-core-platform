@@ -1,0 +1,158 @@
+// @vitest-environment node
+import type { TFunction } from 'i18next'
+import { describe, expect, it, vi } from 'vitest'
+
+import { canManagePurchaseOrders, canManageVendors } from './action-role-predicates'
+import { filterEntityActions, isRegisteredEntityActionId } from './entity-action'
+import {
+  createPurchaseOrderDetailActions,
+  createPurchaseOrderListActions,
+  createVendorDetailActions,
+  createVendorListActions,
+  type PurchaseOrderDetailActionRecord,
+} from './purchasing-vendor-actions'
+
+const passthroughT = (key: string) => key
+
+function poRecord(overrides: Partial<PurchaseOrderDetailActionRecord> = {}): PurchaseOrderDetailActionRecord {
+  return {
+    id: 'po-1',
+    vendor_id: 'vendor-1',
+    order_number: 'PO-2026-0001',
+    status: 'DRAFT',
+    createdAt: '2026-08-18T00:00:00.000Z',
+    items: [
+      {
+        id: 'item-1',
+        catalog_item_id: 'cat-1',
+        quantity: 2,
+        quantity_received: 0,
+        unit_cost: '10',
+      },
+    ],
+    unbilledCount: 0,
+    ...overrides,
+  }
+}
+
+describe('purchasing and vendor role predicates', () => {
+  it.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING', 'DEMO'])(
+    'allows back-office role %s for purchase orders and vendors',
+    (role) => {
+      expect(canManagePurchaseOrders(role)).toBe(true)
+      expect(canManageVendors(role)).toBe(true)
+    },
+  )
+
+  it.each(['TECH', ''])('denies role %j for purchase orders and vendors', (role) => {
+    expect(canManagePurchaseOrders(role)).toBe(false)
+    expect(canManageVendors(role)).toBe(false)
+  })
+})
+
+describe('purchase order registry actions (Scenarios 1 & 3)', () => {
+  it('registers all action IDs and exposes header/line actions with the same enabled state as the page', () => {
+    const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
+    const list = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>)
+    const all = [
+      list.create,
+      list.remove,
+      detail.markAsSent,
+      detail.createBill,
+      detail.receive,
+      detail.quickAdd,
+      detail.deleteItem,
+      detail.remove,
+    ]
+    for (const action of all) {
+      expect(isRegisteredEntityActionId(action.id)).toBe(true)
+    }
+
+    const draftNoUnbilled = poRecord({ status: 'DRAFT', unbilledCount: 0 })
+    expect(filterEntityActions([detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.remove], 'ADMIN', draftNoUnbilled).map((a) => a.id)).toEqual([
+      'purchaseOrder.markAsSent',
+      'purchaseOrder.receive',
+      'purchaseOrder.quickAdd',
+      'purchaseOrder.delete',
+    ])
+
+    const partialWithUnbilled = poRecord({ status: 'PARTIAL', unbilledCount: 2 })
+    expect(filterEntityActions([detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.remove], 'ADMIN', partialWithUnbilled).map((a) => a.id)).toEqual([
+      'purchaseOrder.createBill',
+      'purchaseOrder.receive',
+      'purchaseOrder.quickAdd',
+    ])
+
+    const completedWithUnbilled = poRecord({ status: 'COMPLETED', unbilledCount: 1 })
+    expect(filterEntityActions([detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.remove], 'ADMIN', completedWithUnbilled).map((a) => a.id)).toEqual([
+      'purchaseOrder.createBill',
+    ])
+  })
+
+  it('excludes all purchase order and vendor actions from Cmd+K for TECH', () => {
+    const poDetail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
+    const poList = createPurchaseOrderListActions(passthroughT as TFunction<'finance'>)
+    const vendorDetail = createVendorDetailActions(passthroughT as TFunction<'finance'>)
+    const vendorList = createVendorListActions(passthroughT as TFunction<'finance'>)
+
+    const po = poRecord({ status: 'DRAFT', unbilledCount: 1 })
+    const vendor = { id: 'vendor-1', name: 'Nordteile' }
+
+    expect(filterEntityActions([poList.create], 'TECH', {})).toEqual([])
+    expect(filterEntityActions([poList.remove], 'TECH', po)).toEqual([])
+    expect(
+      filterEntityActions(
+        [poDetail.markAsSent, poDetail.createBill, poDetail.receive, poDetail.quickAdd, poDetail.deleteItem, poDetail.remove],
+        'TECH',
+        po,
+      ),
+    ).toEqual([])
+    expect(filterEntityActions([vendorList.create], 'TECH', {})).toEqual([])
+    expect(filterEntityActions([vendorList.remove], 'TECH', vendor)).toEqual([])
+    expect(
+      filterEntityActions(
+        [vendorDetail.importPriceList, vendorDetail.newPurchaseOrder, vendorDetail.newPurchaseBill],
+        'TECH',
+        vendor,
+      ),
+    ).toEqual([])
+  })
+
+  it('exposes deletable line items only when quantity_received is 0', () => {
+    const detail = createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>)
+    const po = poRecord({
+      items: [
+        {
+          id: 'item-open',
+          catalog_item_id: 'c1',
+          quantity: 2,
+          quantity_received: 0,
+          unit_cost: '5',
+          catalog_item: { id: 'c1', sku: 'SKU-1', name: 'Filter', retail_price: '10', unit: 'pcs', revision: 1 },
+        },
+        {
+          id: 'item-rec',
+          catalog_item_id: 'c2',
+          quantity: 2,
+          quantity_received: 1,
+          unit_cost: '5',
+          catalog_item: { id: 'c2', sku: 'SKU-2', name: 'Plug', retail_price: '10', unit: 'pcs', revision: 1 },
+        },
+      ],
+    })
+    const children = typeof detail.deleteItem.children === 'function'
+      ? detail.deleteItem.children(po, {
+          navigate: vi.fn(),
+          onMarkAsSent: vi.fn(),
+          onReceive: vi.fn(),
+          onQuickAdd: vi.fn(),
+          onDeleteOrder: vi.fn(),
+          onDeleteItem: vi.fn(),
+        })
+      : []
+
+    expect(children.map((c) => c.id)).toEqual(['purchaseOrder.deleteItem.itemopen'])
+    expect(children[0]?.destructive).toBe(true)
+    expect(children[0]?.confirm).toBeDefined()
+  })
+})

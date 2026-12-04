@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { useAuthSession } from '@/api/auth-session'
 import { useDeleteVendor, useVendors } from '@/api/vendors'
-import { Button } from '@/components/ui/button'
 import { VendorDialog } from './VendorDialog'
-import { Plus } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
@@ -15,6 +14,10 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import type { Vendor } from '@/api/types'
 import { toast } from 'sonner'
 import { DASHBOARD_WIDGET_SOURCE_VENDORS } from '@/features/dashboard-widgets/sources'
+import { ENTITY_ACTION_IDS, toDataTableContextActions } from '@/features/actions/entity-action'
+import { createVendorListActions } from '@/features/actions/purchasing-vendor-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
@@ -34,37 +37,15 @@ function VendorNameCell({ vendor, onDismiss }: { vendor: Vendor; onDismiss: (loc
     )
 }
 
-export default function VendorList() {
-    const { t } = useTranslation('finance')
-    useEffect(() => {
-        void ensureNamespaceLoaded('finance')
-    }, [])
-
-    const navigate = useNavigate()
-    const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-    const { data: responseData, isLoading, dataUpdatedAt } = useVendors(queryParams)
-    const deleteMutation = useDeleteVendor()
-    const [isDialogOpen, setIsDialogOpen] = useState(false)
-
-    const data: Vendor[] = Array.isArray(responseData) ? responseData : responseData?.data ?? []
-    const pageCount = Array.isArray(responseData) ? 1 : responseData?.meta?.pageCount ?? 1
-    const pending = useVendorPendingCreate(data, dataUpdatedAt)
-
-    const handleDelete = async (id: string) => {
-        if (!confirm(t('vendors.list.deleteConfirm'))) return
-        try {
-            await deleteMutation.mutateAsync(id)
-            toast.success(t('vendors.list.deleted'))
-        } catch (error: unknown) {
-            toast.error(getErrorMessage(error, t('vendors.list.deleteFailed')))
-        }
-    }
-
-    const columns: ColumnDef<Vendor>[] = useMemo(() => [
+function useVendorColumns(
+    onDismiss: (localId: string) => void,
+    t: ReturnType<typeof useTranslation<'finance'>>['t'],
+): ColumnDef<Vendor>[] {
+    return useMemo(() => [
         {
             accessorKey: 'name',
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('columns.name')} />,
-            cell: ({ row }) => <VendorNameCell vendor={row.original} onDismiss={pending.dismiss} />,
+            cell: ({ row }) => <VendorNameCell vendor={row.original} onDismiss={onDismiss} />,
         },
         {
             accessorKey: 'email',
@@ -89,7 +70,39 @@ export default function VendorList() {
                 </div>
             ),
         },
-    ], [pending.dismiss, t])
+    ], [onDismiss, t])
+}
+
+function useVendorDelete(t: ReturnType<typeof useTranslation<'finance'>>['t']) {
+    const deleteMutation = useDeleteVendor()
+    return async (id: string) => {
+        try {
+            await deleteMutation.mutateAsync(id)
+            toast.success(t('vendors.list.deleted'))
+        } catch (error: unknown) {
+            toast.error(getErrorMessage(error, t('vendors.list.deleteFailed')))
+        }
+    }
+}
+
+export default function VendorList() {
+    const { t } = useTranslation('finance')
+    useEffect(() => {
+        void ensureNamespaceLoaded('finance')
+    }, [])
+
+    const navigate = useNavigate()
+    const role = useAuthSession().data?.activeRole
+    const listActions = useMemo(() => createVendorListActions(t), [t])
+    const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
+    const { data: responseData, isLoading, dataUpdatedAt } = useVendors(queryParams)
+    const handleDelete = useVendorDelete(t)
+    const { open: isDialogOpen, onOpenChange: setIsDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.vendorCreate)
+
+    const data: Vendor[] = Array.isArray(responseData) ? responseData : responseData?.data ?? []
+    const pageCount = Array.isArray(responseData) ? 1 : responseData?.meta?.pageCount ?? 1
+    const pending = useVendorPendingCreate(data, dataUpdatedAt)
+    const columns = useVendorColumns(pending.dismiss, t)
 
     return (
         <>
@@ -97,9 +110,14 @@ export default function VendorList() {
                 <div className="min-w-0 max-sm:w-full">
                     <h1 className="text-2xl font-semibold tracking-tight">{t('vendors.list.title')}</h1>
                 </div>
-                <Button className="max-sm:min-h-11" onClick={() => setIsDialogOpen(true)}>
-                    <Plus className="mr-2 h-4 w-4" /> {t('vendors.list.create')}
-                </Button>
+                <RegistryActionButton
+                    action={listActions.create}
+                    record={{}}
+                    runContext={{ onOpenCreate: () => setIsDialogOpen(true) }}
+                    role={role}
+                    variant="default"
+                    className="max-sm:min-h-11"
+                />
             </div>
 
             <DataTable
@@ -114,13 +132,10 @@ export default function VendorList() {
                 searchPlaceholder={t('vendors.list.searchPlaceholder')}
                 rowBehaviour={{
                   onRowClick: (row) => navigate(`/vendors/${row.id}`),
-                  getRowContextActions: (row) => [
-                    {
-                      label: t('actions.delete'),
-                      onClick: () => void handleDelete(row.id),
-                      destructive: true,
-                    },
-                  ],
+                  getRowContextActions: (row) =>
+                    toDataTableContextActions([listActions.remove], role, row, {
+                      onDelete: handleDelete,
+                    }),
                 }}
                 {...tableState}
             />

@@ -236,6 +236,7 @@
       "create": "Bestellung",
       "saveViewTitle": "Bestellungen",
       "searchPlaceholder": "Bestellungen durchsuchen…",
+      "deleteConfirmTitle": "Bestellung löschen",
       "deleteConfirm": "Diese Bestellung wirklich löschen?",
       "deleted": "Bestellung gelöscht",
       "deleteFailed": "Bestellung konnte nicht gelöscht werden"
@@ -267,6 +268,7 @@
       "partsGroup": "Teile",
       "qtyPlaceholder": "Menge",
       "addButton": "+ Hinzufügen",
+      "quickAddLabel": "Position hinzufügen",
       "createBill_one": "Eingangsrechnung anlegen ({{count}} Position)",
       "createBill_other": "Eingangsrechnung anlegen ({{count}} Positionen)",
       "cannotDeleteReceived": "Empfangene Positionen können nicht gelöscht werden",
@@ -361,6 +363,7 @@
       "create": "Lieferant",
       "saveViewTitle": "Lieferanten",
       "searchPlaceholder": "Lieferanten durchsuchen…",
+      "deleteConfirmTitle": "Lieferant löschen",
       "deleteConfirm": "Diesen Lieferanten wirklich löschen?",
       "deleted": "Lieferant gelöscht",
       "deleteFailed": "Lieferant konnte nicht gelöscht werden"

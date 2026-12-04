@@ -8,6 +8,7 @@ import {
   CommandEmpty,
   CommandGroup,
 } from "@/components/ui/command";
+import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
 import { formatCurrency } from "@/lib/utils";
 import type { InventoryItem, PurchaseOrderQuickAdd as QuickAdd } from "./usePurchaseOrderQuickAdd";
 
@@ -121,6 +122,7 @@ export function QuickAddBar({ quickAdd }: { quickAdd: QuickAdd }) {
         <Button
           type="button"
           size="sm"
+          data-action-id={ENTITY_ACTION_IDS.purchaseOrderQuickAdd}
           className="h-8 px-3 text-xs"
           onClick={confirmAddItem}
           disabled={!stagedItem || isAdding}

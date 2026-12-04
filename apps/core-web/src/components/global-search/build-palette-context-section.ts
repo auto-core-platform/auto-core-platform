@@ -21,11 +21,19 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import type { WorkshopEstimate, WorkshopEstimateVersionDetail } from '@/api/workshop-estimates'
 import type { EstimateRowActionContext } from '@/features/actions/estimate-row-actions'
 import { createEstimateRowActions } from '@/features/actions/estimate-row-actions'
-import type { Invoice, SalesOrder, WarrantyClaim, WorkshopOrder } from '@/api/types'
+import type { Invoice, SalesOrder, Vendor, WarrantyClaim, WorkshopOrder } from '@/api/types'
 import type { CustomerRowActionContext } from '@/features/actions/customer-row-actions'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
 import type { SalesOrderRowActionContext } from '@/features/actions/sales-order-row-actions'
 import { createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
+import {
+  createPurchaseOrderDetailActions,
+  createVendorDetailActions,
+  createVendorListActions,
+  type PurchaseOrderActionContext,
+  type PurchaseOrderDetailActionRecord,
+  type VendorDetailActionContext,
+} from '@/features/actions/purchasing-vendor-actions'
 import type { VehicleRowActionContext } from '@/features/actions/vehicle-row-actions'
 import { createVehicleRowActions } from '@/features/actions/vehicle-row-actions'
 import { createInvoiceDownloadAction } from '@/features/actions/invoice-actions'
@@ -63,6 +71,8 @@ type PaletteContextRunContexts = {
   tyreSet: TyreSetRowActionContext
   creditNote: CreditNoteRowActionContext
   salesOrder: SalesOrderRowActionContext
+  purchaseOrder?: PurchaseOrderActionContext
+  vendor?: VendorDetailActionContext
   invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown> }
 }
 
@@ -82,6 +92,8 @@ type PaletteRecords = {
   tyreSet?: TyreSet
   creditNote?: CreditNoteResponseDto
   salesOrder?: SalesOrder
+  purchaseOrder?: PurchaseOrderDetailActionRecord
+  vendor?: Vendor
   invoice?: Invoice
 }
 
@@ -389,6 +401,41 @@ function salesOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
   )
 }
 
+function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const purchaseOrder = input.records.purchaseOrder
+  const runContext = input.runContexts.purchaseOrder
+  if (!purchaseOrder || !runContext) return []
+  const actions = createPurchaseOrderDetailActions(input.translations.finance)
+  return mapRegistryActionsToPalette(
+    [actions.markAsSent, actions.createBill, actions.receive, actions.quickAdd, actions.deleteItem, actions.remove],
+    input.role,
+    purchaseOrder,
+    runContext,
+    () =>
+      input.translations.nav('globalSearch.contextActions.purchaseOrder', {
+        orderNo: purchaseOrder.order_number,
+      }),
+  )
+}
+
+function vendorItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const vendor = input.records.vendor
+  const runContext = input.runContexts.vendor
+  if (!vendor || !runContext) return []
+  const detail = createVendorDetailActions(input.translations.finance)
+  const list = createVendorListActions(input.translations.finance)
+  return mapRegistryActionsToPalette(
+    [detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, list.remove],
+    input.role,
+    vendor,
+    runContext,
+    () =>
+      input.translations.nav('globalSearch.contextActions.vendor', {
+        name: vendor.name,
+      }),
+  )
+}
+
 const PALETTE_ITEMS: Record<
   GlobalSearchRecordRef['entity'],
   (input: PaletteSectionInput) => PaletteContextAction[]
@@ -402,6 +449,8 @@ const PALETTE_ITEMS: Record<
   loaner_booking: loanerBookingItems,
   credit_note: creditNoteItems,
   sales_order: salesOrderItems,
+  purchase_order: purchaseOrderItems,
+  vendor: vendorItems,
   invoice: ({ records, role, translations, runContexts }) => {
     if (!records.invoice || !runContexts.invoice) return []
     return mapRegistryActionsToPalette(

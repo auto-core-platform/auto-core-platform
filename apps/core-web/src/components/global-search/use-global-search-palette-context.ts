@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { createCustomerPageActions, createPickerlExportAction, createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
+import { createPurchaseOrderListActions, createVendorListActions } from '@/features/actions/purchasing-vendor-actions'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextActionSection } from './global-search-context-actions'
 
@@ -26,6 +27,18 @@ function listPageActions(
     const action = createPickerlExportAction(translations.vehicles)
     return mapRegistryActionsToPalette([action], role, {}, {
       exportCsv: async () => {
+        navigate(buildActionDialogHref(location.pathname, action.id, location.search), { replace: true })
+      },
+    }, () => '')
+  }
+  if (location.pathname === APP_ROUTE_PATHS.purchaseOrders) {
+    const action = createPurchaseOrderListActions(translations.finance).create
+    return mapRegistryActionsToPalette([action], role, {}, { navigate }, () => '')
+  }
+  if (location.pathname === APP_ROUTE_PATHS.vendors) {
+    const action = createVendorListActions(translations.finance).create
+    return mapRegistryActionsToPalette([action], role, {}, {
+      onOpenCreate: () => {
         navigate(buildActionDialogHref(location.pathname, action.id, location.search), { replace: true })
       },
     }, () => '')

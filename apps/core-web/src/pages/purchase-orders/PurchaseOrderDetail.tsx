@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useParams } from "react-router-dom";
 import {
@@ -31,6 +31,8 @@ import { Input } from "@/components/ui/input";
 import { useDocumentTitle } from "@/hooks/useDocumentTitle";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
 import { ensureNamespaceLoaded } from "@/lib/i18n";
+import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
+import { useActionParamOpen } from "@/features/actions/use-action-dialog-param";
 import { PurchaseOrderHeader } from "./PurchaseOrderHeader";
 import { PurchaseOrderSummaryCards } from "./PurchaseOrderSummaryCards";
 import { QuickAddBar } from "./PurchaseOrderQuickAdd";
@@ -39,6 +41,21 @@ import { usePurchaseOrderLineEditing } from "./usePurchaseOrderLineEditing";
 import { useMergeFeedback, usePurchaseOrderQuickAdd } from "./usePurchaseOrderQuickAdd";
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+
+function usePurchaseOrderActionParams(
+  setReceiveOpen: (open: boolean) => void,
+  itemInputRef: React.RefObject<HTMLInputElement | null>,
+) {
+  const openReceiveDialog = useCallback(() => {
+    setReceiveOpen(true);
+  }, [setReceiveOpen]);
+  const focusQuickAdd = useCallback(() => {
+    itemInputRef.current?.focus();
+  }, [itemInputRef]);
+
+  useActionParamOpen(ENTITY_ACTION_IDS.purchaseOrderReceive, openReceiveDialog);
+  useActionParamOpen(ENTITY_ACTION_IDS.purchaseOrderQuickAdd, focusQuickAdd);
+}
 
 export default function PurchaseOrderDetail() {
   const { t } = useTranslation("finance");
@@ -59,6 +76,8 @@ export default function PurchaseOrderDetail() {
     onMerged: mergeFeedback.triggerMergeFeedback,
   });
   const lineEditing = usePurchaseOrderLineEditing(po, id);
+
+  usePurchaseOrderActionParams(setIsReceiveDialogOpen, quickAdd.itemInputRef);
 
   const { data: unbilledItems = [] } = useUnbilledReceipts(po?.vendor_id);
 
