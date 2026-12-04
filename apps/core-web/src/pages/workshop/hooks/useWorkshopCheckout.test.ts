@@ -422,6 +422,46 @@ describe('useWorkshopCheckout', () => {
       })
     })
 
+    it('forgets the override when the customer changes and after the invoice is issued', async () => {
+      const linkedOrder = {
+        ...baseOrder,
+        invoice: { id: 'inv-draft-1' },
+        customer: { id: 'cust-1' },
+      } as WorkshopOrder
+      vi.mocked(salesApi.useInvoice).mockReturnValue({
+        data: { id: 'inv-draft-1', status: 'DRAFT', invoice_number: 'INV-DRAFT', items: [] },
+        isLoading: false,
+      } as unknown as ReturnType<typeof salesApi.useInvoice>)
+      mockIssueInvoice.mockResolvedValue({ id: 'inv-draft-1', invoice_number: 'INV-FINAL' })
+
+      const { result, rerender } = renderHook(
+        ({ order }: { order: WorkshopOrder }) => useWorkshopCheckout({ order }),
+        { initialProps: { order: linkedOrder } },
+      )
+      const reason = { overrideCustomerBlock: true as const, blockOverrideReason: 'Barzahlung' }
+      act(() => {
+        result.current.footerProps.onIssueOverrideChange?.(reason)
+      })
+      await act(async () => {
+        await result.current.handleIssueInvoiceInCheckout()
+      })
+      expect(mockIssueInvoice).toHaveBeenLastCalledWith({ invoiceId: 'inv-draft-1', ...reason })
+
+      await act(async () => {
+        await result.current.handleIssueInvoiceInCheckout()
+      })
+      expect(mockIssueInvoice).toHaveBeenLastCalledWith('inv-draft-1')
+
+      act(() => {
+        result.current.footerProps.onIssueOverrideChange?.(reason)
+      })
+      rerender({ order: { ...linkedOrder, customer: { id: 'cust-2' } } as WorkshopOrder })
+      await act(async () => {
+        await result.current.handleIssueInvoiceInCheckout()
+      })
+      expect(mockIssueInvoice).toHaveBeenLastCalledWith('inv-draft-1')
+    })
+
     it('closes checkout and calls onReopenTask when reopen requested', () => {
       const reopenSpy = vi.fn()
       const { result } = renderHook(() =>

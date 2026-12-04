@@ -14,13 +14,6 @@ import {
   executeIssueInvoiceWithDiscounts,
 } from './useWorkshopCheckout.logic'
 
-/** The checkout hook is at the complexity limit, so the issue override lives here, next to the control. */
-let pendingIssueOverride: CustomerBlockOverridePayload | undefined
-
-export function setPendingIssueOverride(payload: CustomerBlockOverridePayload | undefined) {
-  pendingIssueOverride = payload
-}
-
 export function createWorkshopCheckoutEventHandlers(params: {
   navigate: NavigateFunction
   activeInvoiceId: string | null | undefined
@@ -51,6 +44,8 @@ export function createWorkshopCheckoutEventHandlers(params: {
         | { invoiceId: string; overrideCustomerBlock?: boolean; blockOverrideReason?: string },
     ) => Promise<Invoice>
   }
+  issueOverride?: CustomerBlockOverridePayload
+  clearIssueOverride?: () => void
   setExpandedTaskGroups: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
   setTaskDiscountOverrides: React.Dispatch<React.SetStateAction<Record<string, string>>>
   setLineDiscountOverrides: React.Dispatch<React.SetStateAction<Record<string, DiscountState>>>
@@ -75,15 +70,16 @@ export function createWorkshopCheckoutEventHandlers(params: {
     blockOverrideReason: string
   }) => {
     if (!params.activeInvoiceId || !params.canIssueInvoiceInCheckout) return
-    await executeIssueInvoiceWithDiscounts({
+    const issued = await executeIssueInvoiceWithDiscounts({
       activeInvoiceId: params.activeInvoiceId,
       fetchedInvoice: params.fetchedInvoice,
       lineDiscountOverrides: params.lineDiscountOverrides,
       checkoutLineRowByRowKey: params.checkoutLineRowByRowKey,
       updateInvoiceDiscount: params.updateInvoiceDiscount,
       issueInvoice: params.issueInvoice,
-      override: override ?? pendingIssueOverride,
+      override: override ?? params.issueOverride,
     })
+    if (issued) params.clearIssueOverride?.()
   }
 
   const handleToggleGroup = (taskId: string) => {
@@ -174,6 +170,8 @@ export function buildWorkshopCheckoutChrome(params: {
   customerBlockLevel?: string | null
   customerBlockReason?: string | null
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void
+  issueBlocked?: boolean
+  overrideKey?: string
 }): { checkoutFooterTotal: number; footerProps: CheckoutFooterProps } {
   const resolvedFooterTotal = resolveCheckoutFooterTotal(
     params.isCheckoutOpen,
@@ -215,6 +213,8 @@ export function buildWorkshopCheckoutChrome(params: {
     customerBlockLevel: params.customerBlockLevel,
     customerBlockReason: params.customerBlockReason,
     onIssueOverrideChange: params.onIssueOverrideChange,
+    issueBlocked: params.issueBlocked,
+    overrideKey: params.overrideKey,
     onReopenTask: params.handlers.handleReopenTask,
   })
 

@@ -12,8 +12,8 @@ import {
   buildWorkshopCheckoutChrome,
   createWorkshopCheckoutEventHandlers,
 } from './useWorkshopCheckout.helpers'
-import { customerBlockOf } from '@/components/customers/CustomerBlockOverrideControl'
-import { setPendingIssueOverride } from './useWorkshopCheckout.helpers'
+import { customerBlockOf, type CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
+import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { getCheckoutCapabilities } from './useWorkshopCheckout.logic'
 
 export interface UseWorkshopCheckoutOptions {
@@ -33,15 +33,8 @@ export function useWorkshopCheckout({
   const updateInvoiceDiscount = useUpdateInvoiceDiscount()
 
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false)
-  const [expandedTaskGroups, setExpandedTaskGroups] = useState<
-    Record<string, boolean>
-  >({})
-  const [taskDiscountOverrides, setTaskDiscountOverrides] = useState<
-    Record<string, string>
-  >({})
-  const [lineDiscountOverrides, setLineDiscountOverrides] = useState<
-    Record<string, DiscountState>
-  >({})
+  const discounts = useCheckoutDiscountDraft()
+  const issueBlock = useCheckoutIssueOverride(order)
   const [checkoutInvoiceIdOverride, setCheckoutInvoiceIdOverride] = useState<
     string | null
   >(null)
@@ -56,7 +49,7 @@ export function useWorkshopCheckout({
   const calculations = useWorkshopCalculations({
     orderTasks: order?.tasks,
     taskLineItemOverrides,
-    lineDiscountOverrides,
+    lineDiscountOverrides: discounts.lineDiscountOverrides,
     fetchedInvoice: fetchedInvoice ?? null,
     isCheckoutView: isCheckoutOpen,
   })
@@ -106,15 +99,17 @@ export function useWorkshopCheckout({
     createDraftInvoice,
     setCheckoutInvoiceIdOverride,
     fetchedInvoice,
-    lineDiscountOverrides,
+    lineDiscountOverrides: discounts.lineDiscountOverrides,
     checkoutLineRowByRowKey,
     checkoutLineRows,
     discountSeedFromInvoice,
     updateInvoiceDiscount,
     issueInvoice,
-    setExpandedTaskGroups,
-    setTaskDiscountOverrides,
-    setLineDiscountOverrides,
+    issueOverride: issueBlock.override,
+    clearIssueOverride: issueBlock.clearOverride,
+    setExpandedTaskGroups: discounts.setExpandedTaskGroups,
+    setTaskDiscountOverrides: discounts.setTaskDiscountOverrides,
+    setLineDiscountOverrides: discounts.setLineDiscountOverrides,
     onReopenTask,
   })
 
@@ -134,15 +129,17 @@ export function useWorkshopCheckout({
     createDraftPending: createDraftInvoice.isPending,
     issuePending: issueInvoice.isPending,
     groupedCheckoutTasks,
-    expandedTaskGroups,
-    taskDiscountOverrides,
+    expandedTaskGroups: discounts.expandedTaskGroups,
+    taskDiscountOverrides: discounts.taskDiscountOverrides,
     checkoutSubtotal,
     checkoutDiscountTotal,
     checkoutNetTotal,
     checkoutTaxTotal,
     customerBlockLevel: customerBlock.blockLevel,
     customerBlockReason: customerBlock.blockReason,
-    onIssueOverrideChange: setPendingIssueOverride,
+    onIssueOverrideChange: issueBlock.setOverride,
+    issueBlocked: issueNeedsOverride(customerBlock.blockLevel, issueBlock.override),
+    overrideKey: checkoutCustomerKey(order),
   })
 
   return {
@@ -158,9 +155,9 @@ export function useWorkshopCheckout({
     isCheckoutOpen,
     setIsCheckoutOpen,
     closeCheckout: handlers.closeCheckout,
-    expandedTaskGroups,
-    taskDiscountOverrides,
-    lineDiscountOverrides,
+    expandedTaskGroups: discounts.expandedTaskGroups,
+    taskDiscountOverrides: discounts.taskDiscountOverrides,
+    lineDiscountOverrides: discounts.lineDiscountOverrides,
     checkoutFooterTotal,
     primaryCheckoutActionLabel,
     canCreateDraftInCheckout,
@@ -183,5 +180,45 @@ export function useWorkshopCheckout({
     handleLineDiscountValueChange: handlers.handleLineDiscountValueChange,
     handleReopenTask: handlers.handleReopenTask,
     footerProps,
+  }
+}
+
+function useCheckoutDiscountDraft() {
+  const [expandedTaskGroups, setExpandedTaskGroups] = useState<Record<string, boolean>>({})
+  const [taskDiscountOverrides, setTaskDiscountOverrides] = useState<Record<string, string>>({})
+  const [lineDiscountOverrides, setLineDiscountOverrides] = useState<Record<string, DiscountState>>({})
+  return {
+    expandedTaskGroups,
+    setExpandedTaskGroups,
+    taskDiscountOverrides,
+    setTaskDiscountOverrides,
+    lineDiscountOverrides,
+    setLineDiscountOverrides,
+  }
+}
+
+function issueNeedsOverride(
+  blockLevel: string | null | undefined,
+  override: CustomerBlockOverridePayload | undefined,
+): boolean {
+  return isCustomerBlocked(blockLevel) && !override
+}
+
+function checkoutCustomerKey(order: WorkshopOrder | undefined): string {
+  return `${order?.id ?? ''}:${order?.customer?.id ?? ''}`
+}
+
+function useCheckoutIssueOverride(order: WorkshopOrder | undefined) {
+  const [override, setOverride] = useState<CustomerBlockOverridePayload | undefined>()
+  const key = checkoutCustomerKey(order)
+  const [seenKey, setSeenKey] = useState(key)
+  if (seenKey !== key) {
+    setSeenKey(key)
+    setOverride(undefined)
+  }
+  return {
+    override,
+    setOverride,
+    clearOverride: () => setOverride(undefined),
   }
 }

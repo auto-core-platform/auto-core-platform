@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import {
   CustomerBlockOverrideControl,
@@ -16,6 +17,9 @@ export function InvoiceIssueBlockControl({
   onChange: (payload: CustomerBlockOverridePayload | undefined) => void
 }) {
   const override = useCustomerBlockOverrideDraft()
+  useEffect(() => {
+    return () => onChange(undefined)
+  }, [onChange])
   if (!isCustomerBlocked(blockLevel)) return null
 
   const publish = (enabled: boolean, reason: string) => {

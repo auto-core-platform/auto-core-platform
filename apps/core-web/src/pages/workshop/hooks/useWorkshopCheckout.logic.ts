@@ -178,7 +178,7 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     ) => Promise<Invoice>
   }
   override?: { overrideCustomerBlock: true; blockOverrideReason: string }
-}): Promise<void> {
+}): Promise<boolean> {
   const {
     activeInvoiceId,
     fetchedInvoice,
@@ -213,9 +213,11 @@ export async function executeIssueInvoiceWithDiscounts(params: {
         number: formatInvoiceNumber(invoice),
       }),
     )
+    return true
   } catch (error: unknown) {
     toast.error(
       getErrorMessage(error, i18n.t('checkout.toast.invoiceIssueFailed', { ns: 'workshop' })),
     )
+    return false
   }
 }

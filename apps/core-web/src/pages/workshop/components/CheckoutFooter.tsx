@@ -24,6 +24,8 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   customerBlockLevel?: string | null;
   customerBlockReason?: string | null;
   onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void;
+  issueBlocked?: boolean;
+  overrideKey?: string;
 }
 
 export function CheckoutFooter({
@@ -36,6 +38,7 @@ export function CheckoutFooter({
   customerBlockLevel,
   customerBlockReason,
   onIssueOverrideChange,
+  overrideKey,
   ...summaryProps
 }: CheckoutFooterProps & CheckoutActionBindingProps) {
   const { t } = useTranslation('workshop')
@@ -109,6 +112,7 @@ export function CheckoutFooter({
           </div>
           {onIssueOverrideChange ? (
             <InvoiceIssueBlockControl
+              key={overrideKey ?? customerBlockLevel ?? 'block'}
               blockLevel={customerBlockLevel}
               blockReason={customerBlockReason}
               onChange={onIssueOverrideChange}
