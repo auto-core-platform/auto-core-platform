@@ -1339,6 +1339,10 @@
       "public": false,
       "params": []
     },
+    "LABOR_PRICE_GROUP_UNKNOWN": {
+      "public": false,
+      "params": []
+    },
     "LANDING_DEMO_ACCOUNT_CONFLICT": {
       "public": false,
       "params": []

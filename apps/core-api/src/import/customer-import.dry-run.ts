@@ -48,6 +48,7 @@ async function loadCustomerMatchContext(
   tenantId: string,
   sourceSystem: string,
   includeCustomFields: boolean,
+  includePriceGroups: boolean,
 ): Promise<CustomerMatchContext> {
   const mappings = await prisma.externalIdMapping.findMany({
     where: {
@@ -60,9 +61,18 @@ async function loadCustomerMatchContext(
     mappings.map((row) => [row.external_id, row.entity_id]),
   );
 
-  const customers = await prisma.customer.findMany({
-    where: { tenant_id: tenantId },
-  });
+  const [customers, priceGroups] = await Promise.all([
+    prisma.customer.findMany({ where: { tenant_id: tenantId } }),
+    includePriceGroups
+      ? prisma.laborPriceGroup.findMany({
+          where: { tenant_id: tenantId },
+          select: { id: true, code: true },
+        })
+      : Promise.resolve(null),
+  ]);
+  const priceGroupCodeById = new Map(
+    (priceGroups ?? []).map((g) => [g.id, g.code]),
+  );
   const customerByEmail = new Map<
     string,
     { id: string; record: Record<string, unknown> }
@@ -74,6 +84,11 @@ async function loadCustomerMatchContext(
     const snapshot = pickCustomerAuditSnapshot(customer);
     if (includeCustomFields) {
       snapshot.custom_fields = customer.custom_fields;
+    }
+    if (priceGroups) {
+      snapshot.labor_price_group_code = customer.labor_price_group_id
+        ? (priceGroupCodeById.get(customer.labor_price_group_id) ?? null)
+        : null;
     }
     customerById.set(customer.id, snapshot);
     const emailKey = normalizeMatchEmail(customer.email);
@@ -93,6 +108,9 @@ async function loadCustomerMatchContext(
     duplicateNameKeys,
     externalIdSeenInFile: new Map<string, number>(),
     emailSeenInFile: new Map<string, number>(),
+    priceGroupCodes: priceGroups
+      ? new Set(priceGroups.map((g) => g.code))
+      : undefined,
   };
 }
 
@@ -108,6 +126,7 @@ function planCustomerCsvRow(
     input.mapping,
     input.options,
     customFieldsContext,
+    context.priceGroupCodes,
   );
   if (!normalized.row) {
     return {
@@ -156,6 +175,7 @@ export async function planCustomerDryRun(
     input.tenantId,
     input.sourceSystem,
     mappedFields.length > 0,
+    Boolean(input.mapping.labor_price_group_code),
   );
   const oversized = oversizedRowNosFromParsedCsv(
     parsed,

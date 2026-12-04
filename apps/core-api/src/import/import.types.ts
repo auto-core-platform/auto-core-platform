@@ -56,6 +56,7 @@ export type NormalizedCustomerRow = {
   address_zip: string | null;
   address_city: string | null;
   address_country: string | null;
+  labor_price_group_code?: string;
   custom_fields?: Record<string, unknown>;
   legacy_restricted?: boolean;
   legacy_restricted_reason?: string | null;

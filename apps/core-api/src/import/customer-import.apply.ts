@@ -83,6 +83,43 @@ function marketingFlags(payload: Record<string, unknown>) {
   };
 }
 
+/** Id of the tenant's price group with this code, or undefined when none exists. */
+async function resolvePriceGroupId(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  payload: Record<string, unknown>,
+): Promise<string | undefined> {
+  if (typeof payload.labor_price_group_code !== 'string') {
+    return undefined;
+  }
+  const group = await tx.laborPriceGroup.findFirst({
+    where: { tenant_id: tenantId, code: payload.labor_price_group_code },
+    select: { id: true },
+  });
+  return group?.id;
+}
+
+/** The price group change of an update row: its write and the value an undo restores. */
+async function planPriceGroupUpdate(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  payload: Record<string, unknown>,
+  currentGroupId: string | null,
+  options: ImportJobOptions,
+): Promise<{
+  before: Record<string, unknown>;
+  update: Prisma.CustomerUpdateInput;
+}> {
+  const groupId = await resolvePriceGroupId(tx, tenantId, payload);
+  if (!groupId || (options.fill_empty_only && currentGroupId)) {
+    return { before: {}, update: {} };
+  }
+  return {
+    before: { labor_price_group_id: currentGroupId },
+    update: { labor_price_group: { connect: { id: groupId } } },
+  };
+}
+
 async function createCustomer(
   tx: Prisma.TransactionClient,
   ctx: CustomerApplyContext,
@@ -101,9 +138,11 @@ async function createCustomer(
     typeof payload.legacy_restricted_reason === 'string'
       ? payload.legacy_restricted_reason
       : 'GDPR_INACTIVE_3Y';
+  const priceGroupId = await resolvePriceGroupId(tx, ctx.tenantId, payload);
   const created = await tx.customer.create({
     data: withPhoneDigits({
       tenant_id: ctx.tenantId,
+      ...(priceGroupId ? { labor_price_group_id: priceGroupId } : {}),
       type: payload.type as Prisma.CustomerCreateInput['type'],
       company_name: payload.company_name as string | null,
       first_name: String(payload.first_name),
@@ -179,12 +218,21 @@ async function updateCustomer(
   const flags = marketingFlags(payload);
   const writeCustomFields =
     incomingCf != null || flags.privacyObjection || flags.mailStop;
+  const priceGroup = await planPriceGroupUpdate(
+    tx,
+    ctx.tenantId,
+    payload,
+    before.labor_price_group_id,
+    options,
+  );
   const beforeSnapshot = {
     ...pickCustomerAuditSnapshot(before),
+    ...priceGroup.before,
     contact_email_ok: before.contact_email_ok,
     ...(writeCustomFields ? { custom_fields: before.custom_fields } : {}),
   };
   const updateData = buildCustomerUpdateData(before, payload, options);
+  Object.assign(updateData, priceGroup.update);
   if (payload.legacy_restricted === true && !before.legacy_restricted_at) {
     updateData.legacy_restricted_at = new Date();
     updateData.legacy_restricted_reason =
