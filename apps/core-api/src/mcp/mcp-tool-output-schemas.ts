@@ -1,4 +1,5 @@
 import {
+  CustomerSalutation,
   CustomerType,
   InvoiceStatus,
   InvoiceTaxMode,
@@ -173,6 +174,10 @@ const customerFields = {
   company_name: nullableString,
   first_name: z.string(),
   last_name: z.string(),
+  salutation: z.enum(CustomerSalutation).nullable().optional(),
+  title: nullableString.optional(),
+  title_suffix: nullableString.optional(),
+  letter_salutation: nullableString.optional(),
   email: nullableString,
   phone: nullableString,
   vat_id: nullableString,

@@ -92,6 +92,37 @@ describe('buildInvoiceSnapshotV2', () => {
     expect(snapshot.translation_bundle_version).toBeTruthy();
   });
 
+  it('AUT-1168: freezes salutation fields only when set, and a later customer edit does not change the snapshot', () => {
+    const build = (row: typeof customer) =>
+      buildInvoiceSnapshotV2({
+        invoice: buildInvoice({ customer: row }),
+        seller,
+        siteId: 'site-1',
+        legalEntityId: seller.id,
+        lineAllocations: [buildLineAllocation()],
+        documentLocale: 'de',
+      });
+    const plain = build(customer);
+    expect(plain.customer).not.toHaveProperty('salutation');
+    expect(plain.customer).not.toHaveProperty('title');
+
+    const edited = {
+      ...customer,
+      salutation: 'MR' as const,
+      title: 'Dr.',
+      title_suffix: 'BSc',
+    };
+    const frozen = build(edited);
+    expect(frozen.customer).toMatchObject({
+      salutation: 'MR',
+      title: 'Dr.',
+      title_suffix: 'BSc',
+    });
+    const stored = JSON.stringify(frozen);
+    edited.title = 'Prof.';
+    expect(JSON.stringify(frozen)).toBe(stored);
+  });
+
   it('freezes seller, ownership and accounting allocation on v2 snapshot', () => {
     const snapshot = buildInvoiceSnapshotV2({
       invoice: {
@@ -99,7 +130,7 @@ describe('buildInvoiceSnapshotV2', () => {
         tenant_id: 'tenant-1',
         invoice_number: 'RE-2026-0001',
         draft_number: 'RE-D-1',
-    draft_number_seq: 1,
+        draft_number_seq: 1,
         customer_id: customer.id,
         vehicle_id: null,
         sales_order_id: 'so-1',
@@ -594,7 +625,10 @@ describe('isInvoiceSnapshotV2 branding validation', () => {
   it.each([
     [
       'malformed nested tokens',
-      { ...defaultBranding, tokens: { ...defaultBranding.tokens, header_band: 'html' } },
+      {
+        ...defaultBranding,
+        tokens: { ...defaultBranding.tokens, header_band: 'html' },
+      },
     ],
     [
       'low-contrast primary color',
@@ -610,7 +644,10 @@ describe('isInvoiceSnapshotV2 branding validation', () => {
         logo: { ...confirmedBranding.logo, sha256: 'not-a-hash' },
       },
     ],
-    ['an unknown branding schema version', { ...defaultBranding, schema_version: 2 }],
+    [
+      'an unknown branding schema version',
+      { ...defaultBranding, schema_version: 2 },
+    ],
   ])('rejects %s', (_description, branding) => {
     expect(
       isInvoiceSnapshotV2({
@@ -700,7 +737,9 @@ function buildInvoice(overrides: Partial<InvoiceInput> = {}): InvoiceInput {
 }
 
 function buildLineAllocation(
-  overrides: Partial<Parameters<typeof buildInvoiceSnapshotV2>[0]['lineAllocations'][number]> = {},
+  overrides: Partial<
+    Parameters<typeof buildInvoiceSnapshotV2>[0]['lineAllocations'][number]
+  > = {},
 ) {
   return {
     id: 'line-1',

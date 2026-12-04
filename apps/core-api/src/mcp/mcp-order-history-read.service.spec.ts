@@ -106,10 +106,13 @@ describe('McpOrderHistoryReadService', () => {
   describe('getCustomer', () => {
     it('includes legacy customer numbers from every source in the compact read', async () => {
       const detail = await customerService.findOne();
-      customerService.findOne.mockResolvedValue({ ...detail, legacy_ids: [
-        { source_system: 'legacy_system:company_a', external_id: '00123' },
-        { source_system: 'legacy_system:company_b', external_id: '00456' },
-      ] });
+      customerService.findOne.mockResolvedValue({
+        ...detail,
+        legacy_ids: [
+          { source_system: 'legacy_system:company_a', external_id: '00123' },
+          { source_system: 'legacy_system:company_b', external_id: '00456' },
+        ],
+      });
 
       const result = await service.getCustomer({ customer_id: CUSTOMER_ID });
 
@@ -117,6 +120,26 @@ describe('McpOrderHistoryReadService', () => {
         { source_system: 'legacy_system:company_a', external_id: '00123' },
         { source_system: 'legacy_system:company_b', external_id: '00456' },
       ]);
+    });
+
+    it('includes the salutation, title and letter salutation fields', async () => {
+      const detail = await customerService.findOne();
+      customerService.findOne.mockResolvedValue({
+        ...detail,
+        salutation: 'MR',
+        title: 'Dr.',
+        title_suffix: 'BSc',
+        letter_salutation: 'Lieber Max',
+      });
+
+      const result = await service.getCustomer({ customer_id: CUSTOMER_ID });
+
+      expect(result).toMatchObject({
+        salutation: 'MR',
+        title: 'Dr.',
+        title_suffix: 'BSc',
+        letter_salutation: 'Lieber Max',
+      });
     });
 
     it('returns the contact data and vehicles, and drops the nested REST history arrays', async () => {
