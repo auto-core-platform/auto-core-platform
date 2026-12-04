@@ -75,16 +75,32 @@ export function useUpdateInvoiceDiscount() {
   })
 }
 
+export type IssueInvoiceInput =
+  | string
+  | {
+      invoiceId: string
+      overrideCustomerBlock?: boolean
+      blockOverrideReason?: string
+    }
+
 export function useIssueInvoice() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: [...invoiceKeys.all, 'issue'],
-    mutationFn: async (invoiceId: string) => {
+    mutationFn: async (input: IssueInvoiceInput) => {
+      const invoiceId = typeof input === 'string' ? input : input.invoiceId
+      const body =
+        typeof input === 'string' || !input.overrideCustomerBlock
+          ? undefined
+          : JSON.stringify({
+              overrideCustomerBlock: true,
+              blockOverrideReason: input.blockOverrideReason,
+            })
       const response = await fetchWithAuth(
         `${INVOICES_API}/${invoiceId}/issue`,
-        {
-          method: 'PATCH',
-        },
+        body
+          ? { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body }
+          : { method: 'PATCH' },
       )
       if (!response.ok) {
         await throwHttpError(response, i18n.t('common:apiErrors.invoices.issueFailed'))

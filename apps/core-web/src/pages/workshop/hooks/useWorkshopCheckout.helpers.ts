@@ -1,17 +1,25 @@
+import type { CustomerBlockOverridePayload } from '@/components/customers/CustomerBlockOverrideControl'
 import type { NavigateFunction } from 'react-router-dom'
 import type { Invoice } from '@/api/types'
 import type { GroupedCheckoutTask } from './useWorkshopCalculations'
 import type { DiscountState } from './useWorkshopCalculations'
 import { resolveCheckoutFooterTotal } from '@/lib/workshop-checkout-billing'
 import type { CheckoutFooterProps } from '../components/CheckoutFooter'
-import { buildCheckoutFooterProps } from './useWorkshopCheckout.logic'
 import {
+  buildCheckoutFooterProps,
   computeTaskLineDiscountOverrides,
   computeUpdatedLineDiscountType,
   computeUpdatedLineDiscountValue,
   executeCreateDraftInvoice,
   executeIssueInvoiceWithDiscounts,
 } from './useWorkshopCheckout.logic'
+
+/** The checkout hook is at the complexity limit, so the issue override lives here, next to the control. */
+let pendingIssueOverride: CustomerBlockOverridePayload | undefined
+
+export function setPendingIssueOverride(payload: CustomerBlockOverridePayload | undefined) {
+  pendingIssueOverride = payload
+}
 
 export function createWorkshopCheckoutEventHandlers(params: {
   navigate: NavigateFunction
@@ -36,7 +44,13 @@ export function createWorkshopCheckoutEventHandlers(params: {
       }
     }) => Promise<unknown>
   }
-  issueInvoice: { mutateAsync: (id: string) => Promise<Invoice> }
+  issueInvoice: {
+    mutateAsync: (
+      input:
+        | string
+        | { invoiceId: string; overrideCustomerBlock?: boolean; blockOverrideReason?: string },
+    ) => Promise<Invoice>
+  }
   setExpandedTaskGroups: React.Dispatch<React.SetStateAction<Record<string, boolean>>>
   setTaskDiscountOverrides: React.Dispatch<React.SetStateAction<Record<string, string>>>
   setLineDiscountOverrides: React.Dispatch<React.SetStateAction<Record<string, DiscountState>>>
@@ -56,7 +70,10 @@ export function createWorkshopCheckoutEventHandlers(params: {
     if (id) params.setCheckoutInvoiceIdOverride(id)
   }
 
-  const handleIssueInvoiceInCheckout = async () => {
+  const handleIssueInvoiceInCheckout = async (override?: {
+    overrideCustomerBlock: true
+    blockOverrideReason: string
+  }) => {
     if (!params.activeInvoiceId || !params.canIssueInvoiceInCheckout) return
     await executeIssueInvoiceWithDiscounts({
       activeInvoiceId: params.activeInvoiceId,
@@ -65,6 +82,7 @@ export function createWorkshopCheckoutEventHandlers(params: {
       checkoutLineRowByRowKey: params.checkoutLineRowByRowKey,
       updateInvoiceDiscount: params.updateInvoiceDiscount,
       issueInvoice: params.issueInvoice,
+      override: override ?? pendingIssueOverride,
     })
   }
 
@@ -153,6 +171,9 @@ export function buildWorkshopCheckoutChrome(params: {
   checkoutDiscountTotal: number
   checkoutNetTotal: number
   checkoutTaxTotal: number
+  customerBlockLevel?: string | null
+  customerBlockReason?: string | null
+  onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void
 }): { checkoutFooterTotal: number; footerProps: CheckoutFooterProps } {
   const resolvedFooterTotal = resolveCheckoutFooterTotal(
     params.isCheckoutOpen,
@@ -191,6 +212,9 @@ export function buildWorkshopCheckoutChrome(params: {
     onLineDiscountValueChange: params.handlers.handleLineDiscountValueChange,
     onCreateDraftInvoice: () => void params.handlers.handleCreateDraftInCheckout(),
     onIssueInvoice: () => void params.handlers.handleIssueInvoiceInCheckout(),
+    customerBlockLevel: params.customerBlockLevel,
+    customerBlockReason: params.customerBlockReason,
+    onIssueOverrideChange: params.onIssueOverrideChange,
     onReopenTask: params.handlers.handleReopenTask,
   })
 

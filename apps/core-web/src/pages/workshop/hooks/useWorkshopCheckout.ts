@@ -12,6 +12,8 @@ import {
   buildWorkshopCheckoutChrome,
   createWorkshopCheckoutEventHandlers,
 } from './useWorkshopCheckout.helpers'
+import { customerBlockOf } from '@/components/customers/CustomerBlockOverrideControl'
+import { setPendingIssueOverride } from './useWorkshopCheckout.helpers'
 import { getCheckoutCapabilities } from './useWorkshopCheckout.logic'
 
 export interface UseWorkshopCheckoutOptions {
@@ -116,6 +118,7 @@ export function useWorkshopCheckout({
     onReopenTask,
   })
 
+  const customerBlock = customerBlockOf(order?.customer)
   const { checkoutFooterTotal, footerProps } = buildWorkshopCheckoutChrome({
     isCheckoutOpen,
     activeInvoiceId,
@@ -137,6 +140,9 @@ export function useWorkshopCheckout({
     checkoutDiscountTotal,
     checkoutNetTotal,
     checkoutTaxTotal,
+    customerBlockLevel: customerBlock.blockLevel,
+    customerBlockReason: customerBlock.blockReason,
+    onIssueOverrideChange: setPendingIssueOverride,
   })
 
   return {

@@ -26,8 +26,10 @@ vi.mock('@/api/workshop-estimates', async () => {
     fetchWorkshopEstimatePdfError: vi.fn(),
   }
 })
+const authRole = vi.hoisted(() => ({ role: 'SALES' }))
+
 vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: 'SALES' } }),
+  useAuthSession: () => ({ data: { activeRole: authRole.role } }),
 }))
 vi.mock('@/api/customers', () => ({ useCustomer: vi.fn(), useUpdateCustomer: vi.fn() }))
 vi.mock('@/hooks/usePdfDownload', () => ({ usePdfDownload: vi.fn() }))
@@ -130,9 +132,9 @@ const store: {
   customerSendBlockers: [],
 }
 
-const createMutateAsync = vi.fn(async (orderId: string) => {
+const createMutateAsync = vi.fn(async (_input: string | { orderId: string }) => {
   store.versions = [DRAFT_V1]
-  return estimate(store.versions, { workshop_order_id: orderId })
+  return estimate(store.versions, { workshop_order_id: ORDER_ID })
 })
 const reviseMutateAsync = vi.fn(async (_orderId: string) => {
   store.versions = [...(store.versions ?? []), DRAFT_V2]
@@ -216,6 +218,7 @@ beforeEach(() => {
   sendMutateAsync.mockClear()
   downloadMock.mockClear()
   updateCustomerMutateAsync.mockClear()
+  authRole.role = 'SALES'
   orderCustomer = null
   customerRecord.contact_email_ok = false
   asMock(customersApi.useCustomer).mockImplementation((id: string) => ({
@@ -245,6 +248,26 @@ describe('WorkshopEstimateCard', () => {
     expect(screen.getByText('Noch kein Kostenvoranschlag für diesen Auftrag.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'PDF herunterladen' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'An Kunden senden' })).toBeNull()
+  })
+
+  it('sends the owner override when creating an estimate for a fully blocked customer', async () => {
+    authRole.role = 'OWNER'
+    orderCustomer = { ...CUSTOMER, block_level: 'ALL', block_reason: 'Zahlungsverzug' } as typeof CUSTOMER
+    renderCard('INTAKE')
+
+    const create = screen.getByRole('button', { name: 'Kostenvoranschlag erstellen' })
+    expect(create).toBeDisabled()
+    fireEvent.click(screen.getByLabelText('Sperre als Inhaber übersteuern'))
+    fireEvent.change(screen.getByLabelText('Grund für Aufhebung'), { target: { value: 'Barzahlung' } })
+    expect(create).toBeEnabled()
+    fireEvent.click(create)
+    await waitFor(() =>
+      expect(createMutateAsync).toHaveBeenCalledWith({
+        orderId: ORDER_ID,
+        overrideCustomerBlock: true,
+        blockOverrideReason: 'Barzahlung',
+      }),
+    )
   })
 
   it('offers no create control on a closed order', () => {

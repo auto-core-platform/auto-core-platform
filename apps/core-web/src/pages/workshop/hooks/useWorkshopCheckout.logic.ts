@@ -170,7 +170,14 @@ export async function executeIssueInvoiceWithDiscounts(params: {
       payload: { lineItems: InvoiceLineDiscountUpdate[] }
     }) => Promise<unknown>
   }
-  issueInvoice: { mutateAsync: (id: string) => Promise<Invoice> }
+  issueInvoice: {
+    mutateAsync: (
+      input:
+        | string
+        | { invoiceId: string; overrideCustomerBlock?: boolean; blockOverrideReason?: string },
+    ) => Promise<Invoice>
+  }
+  override?: { overrideCustomerBlock: true; blockOverrideReason: string }
 }): Promise<void> {
   const {
     activeInvoiceId,
@@ -179,6 +186,7 @@ export async function executeIssueInvoiceWithDiscounts(params: {
     checkoutLineRowByRowKey,
     updateInvoiceDiscount,
     issueInvoice,
+    override,
   } = params
 
   try {
@@ -196,7 +204,9 @@ export async function executeIssueInvoiceWithDiscounts(params: {
       }
     }
 
-    const invoice = await issueInvoice.mutateAsync(activeInvoiceId)
+    const invoice = await issueInvoice.mutateAsync(
+      override ? { invoiceId: activeInvoiceId, ...override } : activeInvoiceId,
+    )
     toast.success(
       i18n.t('checkout.toast.invoiceIssued', {
         ns: 'workshop',

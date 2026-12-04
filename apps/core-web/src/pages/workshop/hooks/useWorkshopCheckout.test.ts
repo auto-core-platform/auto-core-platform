@@ -396,6 +396,32 @@ describe('useWorkshopCheckout', () => {
       )
     })
 
+    it('issues a blocked customer invoice with the owner override', async () => {
+      const linkedOrder: WorkshopOrder = {
+        ...baseOrder,
+        invoice: { id: 'inv-draft-1' },
+      }
+      vi.mocked(salesApi.useInvoice).mockReturnValue({
+        data: { id: 'inv-draft-1', status: 'DRAFT', invoice_number: 'INV-DRAFT', items: [] },
+        isLoading: false,
+      } as unknown as ReturnType<typeof salesApi.useInvoice>)
+      mockIssueInvoice.mockResolvedValueOnce({ id: 'inv-draft-1', invoice_number: 'INV-FINAL' })
+
+      const { result } = renderHook(() => useWorkshopCheckout({ order: linkedOrder }))
+      await act(async () => {
+        await result.current.handleIssueInvoiceInCheckout({
+          overrideCustomerBlock: true,
+          blockOverrideReason: 'Anzahlung eingegangen',
+        })
+      })
+
+      expect(mockIssueInvoice).toHaveBeenCalledWith({
+        invoiceId: 'inv-draft-1',
+        overrideCustomerBlock: true,
+        blockOverrideReason: 'Anzahlung eingegangen',
+      })
+    })
+
     it('closes checkout and calls onReopenTask when reopen requested', () => {
       const reopenSpy = vi.fn()
       const { result } = renderHook(() =>

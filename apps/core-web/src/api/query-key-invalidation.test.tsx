@@ -143,11 +143,33 @@ describe('query-key factory invalidation', () => {
 
     await result.current.mutateAsync('inv-1')
 
+    expect(mocks.fetchWithAuth).toHaveBeenCalledWith('/api/invoices/inv-1/issue', { method: 'PATCH' })
     await waitFor(() => {
       expect(queryClient.getQueryData(invoiceKeys.detail('inv-1'))).toEqual(issuedInvoice)
       expect(queryClient.getQueryState(invoiceKeys.all)?.isInvalidated).toBe(true)
       expect(queryClient.getQueryState(workshopKeys.orders())?.isInvalidated).toBe(true)
       expect(queryClient.getQueryState(workshopKeys.order('wo-1'))?.isInvalidated).toBe(true)
+    })
+  })
+
+  it('posts the owner override when issuing a blocked customer invoice', async () => {
+    const queryClient = createQueryClient()
+    mocks.fetchWithAuth.mockResolvedValue(jsonOk({ id: 'inv-1', status: 'ISSUED' }))
+
+    const { result } = renderHook(() => useIssueInvoice(), { wrapper: createWrapper(queryClient) })
+    await result.current.mutateAsync({
+      invoiceId: 'inv-1',
+      overrideCustomerBlock: true,
+      blockOverrideReason: 'Anzahlung eingegangen',
+    })
+
+    expect(mocks.fetchWithAuth).toHaveBeenCalledWith('/api/invoices/inv-1/issue', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        overrideCustomerBlock: true,
+        blockOverrideReason: 'Anzahlung eingegangen',
+      }),
     })
   })
 

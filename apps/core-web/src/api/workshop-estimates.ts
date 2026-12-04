@@ -130,14 +130,36 @@ function invalidateEstimate(queryClient: ReturnType<typeof useQueryClient>, orde
   ])
 }
 
+export type CreateWorkshopEstimateInput =
+  | string
+  | {
+      orderId: string
+      overrideCustomerBlock?: boolean
+      blockOverrideReason?: string
+    }
+
 export function useCreateWorkshopEstimate() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (orderId: string) => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/estimates`, { method: 'POST' })
+    mutationFn: async (input: CreateWorkshopEstimateInput) => {
+      const orderId = typeof input === 'string' ? input : input.orderId
+      const body =
+        typeof input === 'string' || !input.overrideCustomerBlock
+          ? undefined
+          : JSON.stringify({
+              overrideCustomerBlock: true,
+              blockOverrideReason: input.blockOverrideReason,
+            })
+      const response = await fetchWithAuth(
+        `${WORKSHOP_API}/orders/${orderId}/estimates`,
+        body
+          ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }
+          : { method: 'POST' },
+      )
       return readJson<WorkshopEstimate>(response, 'Kostenvoranschlag konnte nicht erstellt werden.')
     },
-    onSuccess: (_estimate, orderId) => invalidateEstimate(queryClient, orderId),
+    onSuccess: (_estimate, input) =>
+      invalidateEstimate(queryClient, typeof input === 'string' ? input : input.orderId),
   })
 }
 

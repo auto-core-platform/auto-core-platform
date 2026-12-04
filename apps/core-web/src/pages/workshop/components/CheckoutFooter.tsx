@@ -11,6 +11,8 @@ import {
   type CheckoutSummaryProps,
 } from "./CheckoutSummary";
 import { WorkOrderDetailActionButton } from "./WorkOrderDetailActionButton";
+import { InvoiceIssueBlockControl } from "./InvoiceIssueBlockControl";
+import type { CustomerBlockOverridePayload } from "@/components/customers/CustomerBlockOverrideControl";
 
 export interface CheckoutFooterProps extends CheckoutSummaryProps {
   checkoutFooterTotal: number;
@@ -19,6 +21,9 @@ export interface CheckoutFooterProps extends CheckoutSummaryProps {
   primaryActionLabel: string;
   onPrimaryAction: () => void;
   onClose: () => void;
+  customerBlockLevel?: string | null;
+  customerBlockReason?: string | null;
+  onIssueOverrideChange?: (payload: CustomerBlockOverridePayload | undefined) => void;
 }
 
 export function CheckoutFooter({
@@ -28,6 +33,9 @@ export function CheckoutFooter({
   primaryActionLabel,
   onPrimaryAction,
   onClose,
+  customerBlockLevel,
+  customerBlockReason,
+  onIssueOverrideChange,
   ...summaryProps
 }: CheckoutFooterProps & CheckoutActionBindingProps) {
   const { t } = useTranslation('workshop')
@@ -99,6 +107,13 @@ export function CheckoutFooter({
               className="max-md:min-h-11"
             />
           </div>
+          {onIssueOverrideChange ? (
+            <InvoiceIssueBlockControl
+              blockLevel={customerBlockLevel}
+              blockReason={customerBlockReason}
+              onChange={onIssueOverrideChange}
+            />
+          ) : null}
           <CheckoutSummary {...summaryProps} />
         </div>
       )}
