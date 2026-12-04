@@ -16,6 +16,7 @@ import {
   exportDueTyreSetsCsv,
   tyreStorageExportFailedMessage,
 } from '@/features/tyre-storage/tyre-storage-list-export'
+import { DataTable } from '@/components/data-table/DataTable'
 import { TyreStorageListResults } from '@/features/tyre-storage/TyreStorageListResults'
 import { TyreStorageListFilters } from '@/features/tyre-storage/TyreStorageListFilters'
 import { useTyreStorageListPage } from './useTyreStorageListPage'
@@ -177,16 +178,20 @@ export default function TyreStorageListPage() {
         />
       </div>
 
-      <TyreStorageListResults
-        viewMode={viewMode}
-        rows={rows}
-        isLoading={isLoading}
-        columns={columns}
-        tableState={tableState}
-        pageCount={pageCount}
-        pageSizeOptions={pageSizeOptions}
-        onOpenRow={(row) => navigate(APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', row.id))}
-      />
+      <TyreStorageListResults viewMode={viewMode} rows={rows} isLoading={isLoading}>
+        <DataTable
+          columns={columns}
+          data={rows}
+          isLoading={isLoading}
+          rowBehaviour={{
+            onRowClick: (row) => navigate(APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', row.id)),
+          }}
+          {...tableState}
+          pageCount={pageCount}
+          pageSizeOptions={pageSizeOptions}
+          enableCsvExport={false}
+        />
+      </TyreStorageListResults>
 
       <TyreSetFormDialog
         open={createOpen}

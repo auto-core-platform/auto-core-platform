@@ -905,7 +905,10 @@ describe('Tyre storage (e2e)', () => {
 
   it('links the earliest open same-site order to due rows and ignores other sites and closed orders (AUT-1123)', async () => {
     const clock = app.get(TyreStorageClock);
-    clock.setOverride(new Date('2026-11-30T09:00:00.000Z'));
+    // Fixed scenario clock: day 0 at 00:00 UTC, offsets in whole days.
+    const at = (days: number, hour = 0) =>
+      new Date(Date.UTC(2026, 10, 30 + days, hour));
+    clock.setOverride(at(0, 9));
     try {
       const dueVehicleId = await createPlateSearchVehicle('W-1123QA');
       const dueSet = await tenantPrisma.tyreSet.create({
@@ -918,7 +921,7 @@ describe('Tyre storage (e2e)', () => {
           label: 'AUT-1123 due',
           season: 'WINTER',
           status: 'IN_STORAGE',
-          planned_swap_on: new Date('2026-12-05T00:00:00.000Z'),
+          planned_swap_on: at(5),
         },
       });
       const unbookedVehicleId = await createPlateSearchVehicle('W-1123UB');
@@ -932,14 +935,14 @@ describe('Tyre storage (e2e)', () => {
           label: 'AUT-1123 unbooked',
           season: 'WINTER',
           status: 'IN_STORAGE',
-          planned_swap_on: new Date('2026-12-06T00:00:00.000Z'),
+          planned_swap_on: at(6),
         },
       });
       const order = (
         suffix: string,
         orderSiteId: string,
         status: 'SCHEDULED' | 'COMPLETED',
-        startsAt: string,
+        startsAt: Date,
         orderVehicleId = dueVehicleId,
       ) =>
         tenantPrisma.workshopOrder.create({
@@ -951,15 +954,15 @@ describe('Tyre storage (e2e)', () => {
             status,
             odometer: 100,
             fuel_level: 50,
-            scheduled_start_at: new Date(startsAt),
+            scheduled_start_at: startsAt,
           },
         });
-      await order('OTHERSITE', branchSiteId, 'SCHEDULED', '2026-11-30T10:00:00.000Z');
-      await order('DONE', siteId, 'COMPLETED', '2026-12-01T07:00:00.000Z');
-      await order('PAST', siteId, 'SCHEDULED', '2026-11-29T08:00:00.000Z');
-      await order('LATER', siteId, 'SCHEDULED', '2026-12-03T08:00:00.000Z');
-      const next = await order('NEXT', siteId, 'SCHEDULED', '2026-12-01T08:00:00.000Z');
-      await order('DONE-UB', siteId, 'COMPLETED', '2026-12-01T08:00:00.000Z', unbookedVehicleId);
+      await order('OTHERSITE', branchSiteId, 'SCHEDULED', at(0, 10));
+      await order('DONE', siteId, 'COMPLETED', at(1, 7));
+      await order('PAST', siteId, 'SCHEDULED', at(-1, 8));
+      await order('LATER', siteId, 'SCHEDULED', at(3, 8));
+      const next = await order('NEXT', siteId, 'SCHEDULED', at(1, 8));
+      await order('DONE-UB', siteId, 'COMPLETED', at(1, 8), unbookedVehicleId);
 
       const res = await request(app.getHttpServer())
         .get('/api/tyre-sets/due-for-swap')
@@ -971,7 +974,7 @@ describe('Tyre storage (e2e)', () => {
       expect(byId.get(dueSet.id)?.nextWorkshopOrder).toEqual({
         id: next.id,
         orderNumber: 'WO-1123-NEXT',
-        scheduledStartAt: '2026-12-01T08:00:00.000Z',
+        scheduledStartAt: at(1, 8).toISOString(),
       });
       expect(byId.get(unbookedSet.id)?.nextWorkshopOrder).toBeNull();
 
@@ -982,7 +985,7 @@ describe('Tyre storage (e2e)', () => {
       expect(csv.text.split('\n')[0]).toContain(
         'appointment_at,workshop_order_number,condition',
       );
-      expect(csv.text).toContain('2026-12-01T08:00:00.000Z,WO-1123-NEXT');
+      expect(csv.text).toContain(`${at(1, 8).toISOString()},WO-1123-NEXT`);
     } finally {
       clock.setOverride(null);
     }
