@@ -536,6 +536,21 @@ function normalizeTyreSetRecord(
   };
 }
 
+function binsOutsideStorage(row: NormalizedTyreSetRow): ImportRowIssue[] {
+  const issues: ImportRowIssue[] = [];
+  if (row.bin_code) {
+    issues.push(
+      invalidIssue('bin_code', 'bin_code must be blank when not IN_STORAGE'),
+    );
+  }
+  if (row.bin_label) {
+    issues.push(
+      invalidIssue('bin_label', 'bin_label must be blank when not IN_STORAGE'),
+    );
+  }
+  return issues;
+}
+
 function resolveLocation(
   prepared: PreparedTyreSet,
   row: NormalizedTyreSetRow,
@@ -543,19 +558,7 @@ function resolveLocation(
   ctx: TyreSetPlanContext,
 ): void {
   if (row.status !== TyreSetStatus.IN_STORAGE) {
-    if (row.bin_code) {
-      prepared.issues.push(
-        invalidIssue('bin_code', 'bin_code must be blank when not IN_STORAGE'),
-      );
-    }
-    if (row.bin_label) {
-      prepared.issues.push(
-        invalidIssue(
-          'bin_label',
-          'bin_label must be blank when not IN_STORAGE',
-        ),
-      );
-    }
+    prepared.issues.push(...binsOutsideStorage(row));
     prepared.locationId = null;
     prepared.resolvedBinLabel = null;
     return;
