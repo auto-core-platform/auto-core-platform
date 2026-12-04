@@ -9,7 +9,7 @@ import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteC
 
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
-import { getFocusedDataTableRowId } from '@/features/shortcuts/shortcut-guard'
+import { getPaletteDataTableRowId } from '@/features/shortcuts/shortcut-guard'
 import { buildPaletteContextSection } from './build-palette-context-section'
 import { intakePrefillForRecord } from './global-search-context-actions'
 import { parseGlobalSearchRecordRef } from './global-search-record-route'
@@ -57,7 +57,7 @@ function listPageActions(
 
 function usePaletteRecordRef(open: boolean, pathname: string) {
   // Capture the active row before the dialog takes focus.
-  const rowId = useMemo(() => (open ? getFocusedDataTableRowId() : null), [open])
+  const rowId = useMemo(() => (open ? getPaletteDataTableRowId() : null), [open])
   return useMemo(() => parseGlobalSearchRecordRef(pathname, rowId), [pathname, rowId])
 }
 

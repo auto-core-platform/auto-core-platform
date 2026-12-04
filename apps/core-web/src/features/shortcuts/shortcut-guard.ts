@@ -1,5 +1,17 @@
 const OVERLAY_SELECTOR = '[role="dialog"], [role="alertdialog"]'
-const DATA_TABLE_ROW_SELECTOR = 'tr[data-table-row="true"]'
+const DATA_TABLE_ROW_SELECTOR = '[data-table-row="true"]'
+
+let notedDataTableRowId: string | null = null
+
+/** The row the user last focused or right-clicked, so Cmd+K still sees it after the menu takes focus. */
+export function noteDataTableRowFromElement(element: Element | null): void {
+  const id = element?.closest(DATA_TABLE_ROW_SELECTOR)?.getAttribute('data-row-id')
+  if (id) notedDataTableRowId = id
+}
+
+export function getPaletteDataTableRowId(): string | null {
+  return getFocusedDataTableRowId() ?? notedDataTableRowId
+}
 
 export function hasShortcutModifier(event: KeyboardEvent): boolean {
   return event.ctrlKey || event.metaKey || event.altKey

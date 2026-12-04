@@ -336,7 +336,8 @@ test.describe('Vehicle stock — infinite list (AUT-890)', () => {
     });
 
     await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock');
-    await page.locator('[data-row-id="draft-purchase-123"]').focus();
+    await page.locator('[data-row-id="draft-purchase-123"]').click({ button: 'right' });
+    await page.keyboard.press('Escape');
     await page.keyboard.press('Control+k');
     const palette = page.getByRole('dialog');
     await expect(palette.getByText(DE_VEHICLE_STOCK.shared.delete)).toBeVisible();

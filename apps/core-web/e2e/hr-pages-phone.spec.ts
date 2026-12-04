@@ -193,7 +193,8 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       ),
     )
     await new AutoCorePage(page, '').navigate('/hr/leave')
-    await page.locator('[data-row-id="leave-1"]').focus()
+    await page.locator('[data-row-id="leave-1"]').click({ button: 'right' })
+    await page.keyboard.press('Escape')
     await page.keyboard.press('Control+k')
     const palette = page.getByRole('dialog')
     await palette.getByText('Stornieren', { exact: true }).click()
