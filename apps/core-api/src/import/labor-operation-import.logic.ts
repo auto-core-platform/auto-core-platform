@@ -481,7 +481,7 @@ function applyMakeScope(
       entity_id: null,
       errors: [
         {
-          code: IMPORT_ERROR_CODES.LABOR_CODE_CONFLICT,
+          code: IMPORT_ERROR_CODES.LABOR_CODE_OTHER_MAKE,
           message: 'code already belongs to a labor operation of another make',
           field: 'code',
         },

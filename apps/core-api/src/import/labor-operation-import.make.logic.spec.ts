@@ -147,7 +147,7 @@ describe('labor-operation-import make-scoped codes', () => {
     const make = brands.size ? 'Example Make' : 'Exotic Make';
     const result = plan(ctx, 1, record('9', make, 'A123'));
     expect(result.action).toBe(ImportRowAction.ERROR);
-    expect(result.errors[0].code).toBe('IMPORT_LABOR_CODE_CONFLICT');
+    expect(result.errors[0].code).toBe('IMPORT_LABOR_CODE_OTHER_MAKE');
   });
 
   it('reports a row error when an alias and the brand name spell the same make', () => {

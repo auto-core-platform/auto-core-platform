@@ -265,6 +265,7 @@
     "IMPORT_JOB_PURGED": "The prepared import data was deleted. Upload the file again and run the dry-run again.",
     "IMPORT_JOB_STALE": "The dry-run is no longer current. Run it again.",
     "IMPORT_LABOR_CODE_CONFLICT": "The external ID and labor code refer to different labor operations. Check both values.",
+    "IMPORT_LABOR_CODE_OTHER_MAKE": "The labor code already belongs to another make.",
     "IMPORT_LABOR_CODE_REQUIRED": "The labor code is missing. Enter a code for this row.",
     "IMPORT_LABOR_DESCRIPTION_REQUIRED": "The labor operation description is missing. Enter a description for this row.",
     "IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED": "The fitment make or model is missing. Enter both values.",

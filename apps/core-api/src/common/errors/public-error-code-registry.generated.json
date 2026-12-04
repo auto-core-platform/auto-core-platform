@@ -1055,6 +1055,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_LABOR_CODE_OTHER_MAKE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_LABOR_CODE_REQUIRED": {
       "public": true,
       "params": []
