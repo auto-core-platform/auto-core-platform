@@ -9,13 +9,24 @@ export type TenantApiKeyList = components['schemas']['TenantApiKeyListResponseDt
 export type CreateTenantApiKeyPayload = components['schemas']['CreateTenantApiKeyDto']
 export type PublicApiScope = CreateTenantApiKeyPayload['scopes'][number]
 
-export const API_KEY_SCOPE_OPTIONS: readonly { value: PublicApiScope; label: string; description: string }[] = [
+export const API_KEY_SCOPE_OPTIONS: readonly {
+  value: PublicApiScope
+  label: string
+  description: string
+  write?: boolean
+}[] = [
   { value: 'customers:read', label: 'Customers', description: 'Names, contact details and addresses.' },
   { value: 'vehicles:read', label: 'Vehicles', description: 'Vehicle identity: make, model, VIN and plate.' },
   { value: 'invoices:read', label: 'Invoices', description: 'Invoice headers and totals.' },
   { value: 'workshop-orders:read', label: 'Workshop orders', description: 'Status and scheduling of workshop orders.' },
   { value: 'stock:read', label: 'Parts stock', description: 'Parts quantities per storage location.' },
+  { value: 'appointments:write', label: 'Appointments', description: 'Request appointments.', write: true },
 ]
+
+/** Write scopes appear only when the tenant flag public_api_write is on (ADR-0042 section 7). */
+export function visibleApiKeyScopeOptions(publicApiWriteEnabled: boolean) {
+  return API_KEY_SCOPE_OPTIONS.filter((option) => publicApiWriteEnabled || !option.write)
+}
 
 export const tenantApiKeyKeys = {
   all: ['tenant-api-keys'] as const,

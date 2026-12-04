@@ -13,7 +13,10 @@ import type { AuthenticatedUser } from '../../auth/types/authenticated-user.js';
 import { IS_PUBLIC_KEY } from '../../common/decorators/public.decorator.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PUBLIC_API_SCOPE_KEY } from '../decorators/require-public-api-scope.decorator.js';
-import type { PublicApiScope } from '../public-api-scopes.js';
+import {
+  isPublicApiWriteScope,
+  type PublicApiScope,
+} from '../public-api-scopes.js';
 import { ApiKeyAuthenticatorService } from './api-key-authenticator.service.js';
 import {
   toApiKeyTenantUser,
@@ -26,6 +29,13 @@ import {
 import { isApiKeyToken } from './api-key-token.js';
 
 const BEARER_PREFIX = 'Bearer ';
+
+type Refusal = {
+  principal: ApiKeyPrincipal;
+  method: string;
+  route: string;
+  scope: PublicApiScope | null;
+};
 
 /** Request shape after this guard: the verified principal is attached for the audit interceptor. */
 export type ApiKeyRequest = Request & {
@@ -100,10 +110,7 @@ export class ApiKeyAuthGuard implements CanActivate {
       );
     }
 
-    if (!principal.scopes.includes(scope)) {
-      await this.refuse(refusal, HttpStatus.FORBIDDEN, 'missing_scope');
-      throw new ForbiddenException(`API key is missing the ${scope} scope.`);
-    }
+    await this.assertScopeHeld(principal, scope, refusal);
 
     const decision = await this.authenticator.consumeRateLimit(principal, now);
     if (!decision.allowed) {
@@ -121,13 +128,28 @@ export class ApiKeyAuthGuard implements CanActivate {
     return true;
   }
 
+  /** Decision order of ADR-0042 section 7: the write flag comes before the scope check. */
+  private async assertScopeHeld(
+    principal: ApiKeyPrincipal,
+    scope: PublicApiScope,
+    refusal: Refusal,
+  ): Promise<void> {
+    if (isPublicApiWriteScope(scope) && !principal.publicApiWriteEnabled) {
+      await this.refuse(refusal, HttpStatus.FORBIDDEN, 'write_disabled');
+      throw new ForbiddenException({
+        code: 'PUBLIC_API_WRITE_DISABLED',
+        message: 'Public API write access is not enabled for this tenant.',
+      });
+    }
+
+    if (!principal.scopes.includes(scope)) {
+      await this.refuse(refusal, HttpStatus.FORBIDDEN, 'missing_scope');
+      throw new ForbiddenException(`API key is missing the ${scope} scope.`);
+    }
+  }
+
   private async refuse(
-    refusal: {
-      principal: ApiKeyPrincipal;
-      method: string;
-      route: string;
-      scope: PublicApiScope | null;
-    },
+    refusal: Refusal,
     httpStatus: number,
     reason: string,
   ): Promise<void> {

@@ -5,14 +5,15 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import {
-  API_KEY_SCOPE_OPTIONS,
   type PublicApiScope,
   type TenantApiKey,
   type TenantApiKeyCreated,
   useCreateTenantApiKey,
   useRevokeTenantApiKey,
   useTenantApiKeys,
+  visibleApiKeyScopeOptions,
 } from '@/api/api-keys'
+import { useAuthSession } from '@/api/auth-session'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -49,6 +50,7 @@ const SCOPE_I18N_KEYS = {
   'invoices:read': 'invoices_read',
   'workshop-orders:read': 'workshop_orders_read',
   'stock:read': 'stock_read',
+  'appointments:write': 'appointments_write',
 } as const satisfies Record<PublicApiScope, string>
 
 function formatDateTimeOrFallback(value: string | null | undefined, fallback: string) {
@@ -87,6 +89,8 @@ export function ApiKeysSettingsTab() {
   const { t } = useTranslation(['settings', 'common'])
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { data: responseData, error, isLoading, refetch } = useTenantApiKeys()
+  const { data: session } = useAuthSession()
+  const publicApiWriteEnabled = session?.publicApiWriteEnabled === true
   const createMutation = useCreateTenantApiKey()
   const revokeMutation = useRevokeTenantApiKey()
 
@@ -302,7 +306,7 @@ export function ApiKeysSettingsTab() {
 
             <fieldset className='space-y-3'>
               <legend className='text-sm font-medium'>{t('apiKeys.createDialog.scopesLegend')}</legend>
-              {API_KEY_SCOPE_OPTIONS.map((option) => {
+              {visibleApiKeyScopeOptions(publicApiWriteEnabled).map((option) => {
                 const checkboxId = `api-key-scope-${option.value}`
                 return (
                   <div key={option.value} className='flex items-start gap-3'>

@@ -354,6 +354,10 @@
       "stock_read": {
         "label": "Parts stock",
         "description": "Parts quantities per storage location."
+      },
+      "appointments_write": {
+        "label": "Appointments (write)",
+        "description": "Request appointments."
       }
     },
     "toast": {

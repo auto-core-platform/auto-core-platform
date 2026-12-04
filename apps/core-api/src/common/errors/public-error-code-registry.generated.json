@@ -45,6 +45,10 @@
       "public": true,
       "params": []
     },
+    "API_KEY_SCOPE_EXCEEDS_CREATOR": {
+      "public": true,
+      "params": []
+    },
     "AT_RECIPIENT_UID_REQUIRED": {
       "public": false,
       "params": []
@@ -1801,6 +1805,10 @@
     },
     "PROVIDER_READ_FAILED": {
       "public": false,
+      "params": []
+    },
+    "PUBLIC_API_WRITE_DISABLED": {
+      "public": true,
       "params": []
     },
     "PUSH_MESSAGE_REJECTED": {

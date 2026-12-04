@@ -15,6 +15,8 @@ export type ApiKeyPrincipal = {
   expiresAt: Date | null;
   revokedAt: Date | null;
   rateLimitPerMinute: number;
+  /** Tenant flag `public_api_write` (ADR-0042 section 7). Default off. */
+  publicApiWriteEnabled: boolean;
 };
 
 export function toApiKeyTenantUser(

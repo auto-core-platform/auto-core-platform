@@ -6544,6 +6544,8 @@ export interface components {
             tyrePrepareListEnabled: boolean;
             tyreStorageReceiptEnabled: boolean;
             customFieldsEnabled?: boolean;
+            /** @description Tenant flag public_api_write (default off). Gates the write-scope picker for API keys. */
+            publicApiWriteEnabled?: boolean;
         };
         SwitchTenantDto: {
             /** Format: uuid */
@@ -12740,6 +12742,7 @@ export interface components {
             slug: string;
             isActive: boolean;
             customFieldsEnabled: boolean;
+            publicApiWriteEnabled: boolean;
             memberCount: number;
             /** Format: date-time */
             createdAt: string;
@@ -12766,6 +12769,7 @@ export interface components {
             slug?: string;
             isActive?: boolean;
             customFieldsEnabled?: boolean;
+            publicApiWriteEnabled?: boolean;
         };
         LogLevelOverrideDto: {
             /**
@@ -14283,7 +14287,7 @@ export interface components {
              * @example acp_live_3f9a2c1b
              */
             keyPrefix: string;
-            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read")[];
+            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read" | "appointments:write")[];
             /** @enum {string} */
             status: "ACTIVE" | "REVOKED" | "EXPIRED";
             /** Format: date-time */
@@ -14303,8 +14307,8 @@ export interface components {
         CreateTenantApiKeyDto: {
             /** @description Label shown in the key list. */
             name: string;
-            /** @description Read scopes granted to the key. Write scopes are not available in v1. */
-            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read")[];
+            /** @description Scopes granted to the key. A write scope needs the public_api_write flag and a creator who holds its permissions at every active site. */
+            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read" | "appointments:write")[];
             /**
              * Format: date-time
              * @description Optional expiry. Must be in the future.
@@ -14320,7 +14324,7 @@ export interface components {
              * @example acp_live_3f9a2c1b
              */
             keyPrefix: string;
-            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read")[];
+            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read" | "appointments:write")[];
             /** @enum {string} */
             status: "ACTIVE" | "REVOKED" | "EXPIRED";
             /** Format: date-time */
