@@ -1,0 +1,144 @@
+import { InvoiceStatus, InvoiceTaxMode } from '@prisma/client';
+import { z } from 'zod';
+import {
+  idString,
+  nonEmptyString,
+  nullableString,
+  count,
+  decimalString,
+  nullableDecimalString,
+  isoDateTime,
+  nullableIsoDateTime,
+  isoDateOnly,
+  keysetPageShape,
+  resultOf,
+} from './mcp-tool-output-schemas.shared.js';
+
+const invoiceCustomer = z.object({ id: idString, name: nonEmptyString });
+
+const invoiceListRow = z.object({
+  id: idString,
+  number: nullableString,
+  status: z.enum(InvoiceStatus),
+  customer: invoiceCustomer,
+  issued_at: isoDateTime,
+  total_gross: decimalString,
+  currency: nonEmptyString,
+});
+
+const orderLink = z
+  .object({ id: idString, order_number: nullableString })
+  .nullable();
+
+const invoiceDetailShape = {
+  id: idString,
+  number: nullableString,
+  status: z.enum(InvoiceStatus),
+  tax_mode: z.enum(InvoiceTaxMode),
+  currency: nonEmptyString,
+  issued_at: isoDateTime,
+  due_date: isoDateTime,
+  amount_source: z.enum(['snapshot', 'stored']),
+  customer: invoiceCustomer,
+  workshop_order: orderLink,
+  sales_order: orderLink,
+  seller: z
+    .looseObject({})
+    .nullable()
+    .describe(
+      'Seller block as the invoice PDF prints it; null for drafts and for legacy snapshots',
+    ),
+  totals: z.object({
+    net: decimalString,
+    tax: decimalString,
+    gross: decimalString,
+  }),
+  credit_notes: z.array(
+    z.object({
+      id: idString,
+      number: nullableString,
+      status: nonEmptyString,
+      total_gross: decimalString,
+      issued_at: nullableIsoDateTime,
+    }),
+  ),
+  lines: z.array(
+    z.object({
+      description: z.string(),
+      quantity: decimalString,
+      unit_net: decimalString,
+      tax_rate: decimalString,
+      net: nullableDecimalString,
+      gross: nullableDecimalString,
+    }),
+  ),
+  lines_total: count,
+  lines_truncated: z.boolean(),
+};
+
+export const mcpFinanceOutputSchemas = {
+  list_invoices: resultOf(keysetPageShape(invoiceListRow)),
+  get_invoice: resultOf(invoiceDetailShape),
+  get_revenue_report: resultOf({
+    period: z.object({
+      from: isoDateOnly,
+      to: isoDateOnly,
+      timezone: nonEmptyString,
+    }),
+    site_id: idString,
+    totals: z.object({
+      net: decimalString,
+      vat: decimalString,
+      gross: decimalString,
+    }),
+    by_source: z.array(
+      z.object({
+        source: z.enum(['workshop', 'vehicle_sales', 'other']),
+        net: decimalString,
+        vat: decimalString,
+        gross: decimalString,
+      }),
+    ),
+    by_revenue_group: z.array(
+      z.object({
+        name: nonEmptyString,
+        net: decimalString,
+        vat: decimalString,
+        gross: decimalString,
+      }),
+    ),
+    invoice_count: count,
+    previous: z
+      .object({
+        period: z.object({
+          from: isoDateOnly,
+          to: isoDateOnly,
+          timezone: nonEmptyString,
+        }),
+        site_id: idString,
+        totals: z.object({
+          net: decimalString,
+          vat: decimalString,
+          gross: decimalString,
+        }),
+        by_source: z.array(
+          z.object({
+            source: z.enum(['workshop', 'vehicle_sales', 'other']),
+            net: decimalString,
+            vat: decimalString,
+            gross: decimalString,
+          }),
+        ),
+        by_revenue_group: z.array(
+          z.object({
+            name: nonEmptyString,
+            net: decimalString,
+            vat: decimalString,
+            gross: decimalString,
+          }),
+        ),
+        invoice_count: count,
+      })
+      .optional(),
+  }),
+};
