@@ -19,7 +19,7 @@ tags:
 
 ## Status
 
-**Accepted — 2026-10-09**, revised before merge on 2026-10-10: the digest changed from HMAC-SHA256 to scrypt (section 3). Implements [AUT-411](https://linear.app/auto-core-platform/issue/AUT-411). Amends nothing. It builds on [ADR-0013](2026-04-15-row-level-multi-tenancy.md) (tenant isolation), [ADR-0022](2026-08-31-site-operational-scope.md) (site scope), [ADR-0010](2026-04-12-openapi-contract-first.md) (OpenAPI contract) and [ADR-0015](2026-05-26-audit-tracing-and-operational-logging.md) (audit tracing).
+**Accepted — 2026-10-09**, revised before merge on 2026-10-10: the digest changed from HMAC-SHA256 to scrypt (section 3). Implements [AUT-411](https://linear.app/auto-core-platform/issue/AUT-411). Amends nothing. **Amended by [ADR-0042](2026-12-04-public-api-write-scopes-and-webhooks.md)** (write scopes, creator-bounded scopes, webhooks). It builds on [ADR-0013](2026-04-15-row-level-multi-tenancy.md) (tenant isolation), [ADR-0022](2026-08-31-site-operational-scope.md) (site scope), [ADR-0010](2026-04-12-openapi-contract-first.md) (OpenAPI contract) and [ADR-0015](2026-05-26-audit-tracing-and-operational-logging.md) (audit tracing).
 
 ## Context
 
