@@ -50,15 +50,33 @@ function withFilterParam(prev: URLSearchParams, key: string, value: string | und
   return next
 }
 
+// Suites that automock the customers API make useCustomer return undefined.
+const NO_CUSTOMER_QUERY: { isError?: boolean; data?: Customer } = {}
+
 /** Resolves the customer filter; a linked customer that cannot be loaded is dropped so no invisible filter stays active. */
 function useCustomerFilter(linkedId: string, selectedCustomer: Customer | null) {
-  const lookupId = selectedCustomer?.id === linkedId ? '' : linkedId
-  // Optional chaining: suites that automock the customers API return undefined here.
-  const query = useCustomer<Customer>(lookupId)
-  const customerId = query?.isError ? '' : linkedId
-  const fromSelection = selectedCustomer?.id === customerId ? selectedCustomer : null
-  const customerFilter = customerId ? (fromSelection ?? query?.data ?? null) : null
+  const matchesSelection = selectedCustomer?.id === linkedId
+  const query = useCustomer<Customer>(matchesSelection ? '' : linkedId) ?? NO_CUSTOMER_QUERY
+  const customerId = query.isError ? '' : linkedId
+  const customerFilter = matchesSelection ? selectedCustomer : (query.data ?? null)
   return { customerId, customerFilter }
+}
+
+type UpdateParam = (key: string, value: string | undefined, replace?: boolean) => void
+
+// A view change is held until it reaches the URL: a `?action=` dispatch changes it in the same tick that the
+// action param is removed, and two URL writes in one tick would drop the first.
+function useViewModeParam(urlView: TyreStorageListViewMode, updateParam: UpdateParam) {
+  const [pendingView, setPendingView] = useState<TyreStorageListViewMode | null>(null)
+  useEffect(() => {
+    if (pendingView === null) return
+    if (pendingView === urlView) {
+      setPendingView(null)
+      return
+    }
+    updateParam('view', pendingView === 'due' ? 'due' : undefined)
+  }, [pendingView, urlView, updateParam])
+  return [pendingView ?? urlView, setPendingView] as const
 }
 
 export function useTyreStorageListFilterState() {
@@ -77,19 +95,7 @@ export function useTyreStorageListFilterState() {
   )
 
   const setSearch = useCallback((value: string) => updateParam('plate', value, true), [updateParam])
-  // A view change is held until it reaches the URL: a `?action=` dispatch changes it in the same tick that the
-  // action param is removed, and two URL writes in one tick would drop the first.
-  const [pendingView, setPendingView] = useState<TyreStorageListViewMode | null>(null)
-  const viewMode = pendingView ?? parsed.viewMode
-  useEffect(() => {
-    if (pendingView === null) return
-    if (pendingView === parsed.viewMode) {
-      setPendingView(null)
-      return
-    }
-    updateParam('view', pendingView === 'due' ? 'due' : undefined)
-  }, [pendingView, parsed.viewMode, updateParam])
-  const setViewMode = setPendingView
+  const [viewMode, setViewMode] = useViewModeParam(parsed.viewMode, updateParam)
   const setSeason = useCallback((value: string) => updateParam('season', value), [updateParam])
   const setStatus = useCallback((value: string) => updateParam('status', value), [updateParam])
   const setLocationId = useCallback((value: string) => updateParam('locationId', value), [updateParam])
