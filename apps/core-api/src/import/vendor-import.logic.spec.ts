@@ -73,6 +73,11 @@ describe('vendor-import.logic', () => {
     );
     expect(planned.action).toBe(ImportRowAction.CREATE);
     expect(planned.errors).toEqual([]);
+    expect(planned.warnings).toEqual([
+      expect.objectContaining({
+        code: IMPORT_ERROR_CODES.VENDOR_ADDRESS_NOT_STORED,
+      }),
+    ]);
     expect(planned.normalized).toMatchObject({
       external_id: 'V-001',
       name: 'Autoteile Süd GmbH',

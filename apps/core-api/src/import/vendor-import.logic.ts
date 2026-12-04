@@ -203,6 +203,14 @@ export function normalizeVendorRow(
     );
   }
 
+  if (addressStreet || addressZip || addressCity || addressCountry) {
+    warnings.push({
+      code: IMPORT_ERROR_CODES.VENDOR_ADDRESS_NOT_STORED,
+      message: 'Vendor address is not stored on the supplier',
+      field: 'address_street',
+    });
+  }
+
   const { brandIds, brandNames } = parseSupportedBrands(
     cell(record, mapping, 'supported_brands'),
     context.brandByName,
