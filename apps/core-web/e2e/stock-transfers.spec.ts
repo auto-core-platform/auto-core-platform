@@ -1112,13 +1112,18 @@ test.describe('Stock Transfers — Cmd+K action registry parity (AUT-706)', () =
     await page.keyboard.press('ControlOrMeta+k')
     const palette = page.getByRole('dialog')
     await expect(palette.getByText(deNav.globalSearch.contextActions.heading)).toBeVisible()
-    await expect(palette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.ship) })).toBeDisabled()
+    const shipOption = palette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.ship) })
     const cancelOption = palette.getByRole('option', { name: new RegExp(DE_COMMON_ACTIONS.cancel) })
-    await expect(cancelOption).toBeVisible()
+    await expect(shipOption).toBeDisabled()
+    await expect(cancelOption).toBeEnabled()
+    await testInfo.attach('stock-transfer-cmdk-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
     await cancelOption.click()
     const cancelDialog = page.getByRole('alertdialog')
     await expect(cancelDialog).toBeVisible()
-    await testInfo.attach('stock-transfer-cmdk-de-1280', {
+    await testInfo.attach('stock-transfer-cancel-dialog-de-1280', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
@@ -1129,9 +1134,16 @@ test.describe('Stock Transfers — Cmd+K action registry parity (AUT-706)', () =
     await page.keyboard.press('ControlOrMeta+k')
     const narrowPalette = page.getByRole('dialog')
     await expect(narrowPalette.getByText(deNav.globalSearch.contextActions.heading)).toBeVisible()
-    await narrowPalette.getByRole('option', { name: new RegExp(DE_COMMON_ACTIONS.cancel) }).click()
-    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await expect(narrowPalette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.ship) })).toBeDisabled()
+    const narrowCancel = narrowPalette.getByRole('option', { name: new RegExp(DE_COMMON_ACTIONS.cancel) })
+    await expect(narrowCancel).toBeEnabled()
     await testInfo.attach('stock-transfer-cmdk-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await narrowCancel.click()
+    await expect(page.getByRole('alertdialog')).toBeVisible()
+    await testInfo.attach('stock-transfer-cancel-dialog-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

@@ -33,6 +33,9 @@ export type StockTransferDetailActionRecord = StockTransfer & {
   access: TransferAccess
   shipReady: boolean
   shipPending: boolean
+  approvePending: boolean
+  receivePending: boolean
+  returnPending: boolean
 }
 
 export type StockTransferDetailActionContext = {
@@ -59,7 +62,8 @@ export function createStockTransferDetailActions(
       label: t('inventory:actions.approve'),
       icon: Check,
       isAllowedForRole: canApproveOrRejectStockTransferRole,
-      isEnabled: (record) => record.access.canApprove,
+      isEnabled: (record) => record.access.canApprove && !record.approvePending,
+      whenUnavailable: (record) => (record.access.canApprove ? 'disable' : 'hide'),
       run: (record, context) => context.approve(record),
     },
     {
@@ -100,7 +104,8 @@ export function createStockTransferDetailActions(
       label: t('inventory:actions.receiveStock'),
       icon: PackageCheck,
       isAllowedForRole: (role) => role !== '',
-      isEnabled: (record) => record.access.canReceive,
+      isEnabled: (record) => record.access.canReceive && !record.receivePending,
+      whenUnavailable: (record) => (record.access.canReceive ? 'disable' : 'hide'),
       run: (record, context) => context.receive(record),
     },
     {
@@ -109,7 +114,8 @@ export function createStockTransferDetailActions(
       label: t('inventory:actions.returnUnreceived'),
       icon: RotateCcw,
       isAllowedForRole: (role) => role !== '',
-      isEnabled: (record) => record.access.canReturn,
+      isEnabled: (record) => record.access.canReturn && !record.returnPending,
+      whenUnavailable: (record) => (record.access.canReturn ? 'disable' : 'hide'),
       run: (record, context) => context.returnUnreceived(record),
     },
   ]

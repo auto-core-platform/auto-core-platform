@@ -104,8 +104,24 @@ function TransferActionButtons({
     useMemo(() => createStockTransferDetailActions(t), [t])
 
   const record: StockTransferDetailActionRecord = useMemo(
-    () => ({ ...transfer, access, shipReady, shipPending: fulfilmentActions.shipPending }),
-    [access, fulfilmentActions.shipPending, shipReady, transfer],
+    () => ({
+      ...transfer,
+      access,
+      shipReady,
+      shipPending: fulfilmentActions.shipPending,
+      approvePending: requestActions.approvePending,
+      receivePending: fulfilmentActions.receivePending,
+      returnPending: fulfilmentActions.returnPending,
+    }),
+    [
+      access,
+      fulfilmentActions.receivePending,
+      fulfilmentActions.returnPending,
+      fulfilmentActions.shipPending,
+      requestActions.approvePending,
+      shipReady,
+      transfer,
+    ],
   )
 
   const runContext: StockTransferDetailActionContext = useMemo(
@@ -141,6 +157,7 @@ function TransferActionButtons({
         className="max-sm:min-h-11"
         aria-busy={requestActions.approvePending}
         loading={requestActions.approvePending}
+        whenUnavailable={access.canApprove ? 'disable' : 'hide'}
       />
 
       <RegistryActionButton
@@ -216,6 +233,7 @@ function TransferActionButtons({
         className="max-sm:min-h-11"
         aria-busy={fulfilmentActions.receivePending}
         loading={fulfilmentActions.receivePending}
+        whenUnavailable={access.canReceive ? 'disable' : 'hide'}
       />
 
       <RegistryActionButton
@@ -228,6 +246,7 @@ function TransferActionButtons({
         className="max-sm:min-h-11"
         aria-busy={fulfilmentActions.returnPending}
         loading={fulfilmentActions.returnPending}
+        whenUnavailable={access.canReturn ? 'disable' : 'hide'}
       />
     </div>
   )

@@ -1023,6 +1023,38 @@ describe('StockTransferDetail', () => {
       expect(paletteShip).toBeDisabled()
     })
 
+    it('disables approve in the header and in Cmd+K while the request is in flight', async () => {
+      const mutations = setup({ transfer: { status: 'REQUESTED' } })
+      mutations.approve.isPending = true
+      const { container } = renderWithPalette()
+
+      const header = container.querySelector('[data-action-id="stockTransfer.approve"]')
+      expect(header).toBeDisabled()
+      const paletteApprove = await waitFor(() => {
+        const button = screen.getByTestId('palette-probe').querySelector('[data-palette-id="stockTransfer.approve"]')
+        expect(button).toBeDisabled()
+        return button!
+      })
+      fireEvent.click(header!)
+      fireEvent.click(paletteApprove)
+      expect(mutations.approve.mutateAsync).not.toHaveBeenCalled()
+    })
+
+    it('disables receive and return in Cmd+K while those requests are in flight', async () => {
+      const mutations = setup({ transfer: { status: 'SHIPPED' }, activeSiteId: TO_SITE })
+      mutations.receive.isPending = true
+      mutations.return.isPending = true
+      const { container } = renderWithPalette()
+
+      await waitFor(() => {
+        const palette = screen.getByTestId('palette-probe')
+        expect(palette.querySelector('[data-palette-id="stockTransfer.receive"]')).toBeDisabled()
+        expect(palette.querySelector('[data-palette-id="stockTransfer.return"]')).toBeDisabled()
+      })
+      fireEvent.click(container.querySelector('[data-action-id="stockTransfer.return"]')!)
+      expect(mutations.return.mutateAsync).not.toHaveBeenCalled()
+    })
+
     it('enables ship in the header and in Cmd+K once every line has a source bin', async () => {
       setup({
         transfer: { status: 'APPROVED' },
