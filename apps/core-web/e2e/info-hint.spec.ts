@@ -1,57 +1,21 @@
 import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockAgentProposal, createMockMarginRule } from './utils/mock-factories'
+import { mockCommonSettingsApi } from './utils/settings-api-mocks'
 import { DE_AGENT } from './helpers/de-agent'
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 
 const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
-const list = { data: [], meta: { total: 0, page: 1, limit: 20, pageCount: 1 } }
+
+const rules = [1, 2, 3].map((priority) => createMockMarginRule({ id: `rule-${priority}`, name: `Regel ${priority}`, priority }))
+const proposals = [1, 2, 3].map((n) => createMockAgentProposal({ id: `prop-${n}` }))
 
 async function mockSettings(page: Page) {
-  for (const path of ['/api/finance/revenue-groups', '/api/me/sites', '/api/sites', '/api/workshop/resources']) {
-    await page.route(AutoCorePage.apiRouteMatcher(path), (route) => route.fulfill(json([])))
-  }
-  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), (route) =>
-    route.fulfill(json({ lock_date: null, invoice_prefix: 'RE-', next_invoice_number: 1000 })),
-  )
-  await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), (route) => route.fulfill(json(list)))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), (route) => route.fulfill(json(list)))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) => route.fulfill(json({ timezone: 'Europe/Vienna' })))
-  const rules = [1, 2, 3].map((priority) => ({
-    id: `rule-${priority}`,
-    name: `Regel ${priority}`,
-    priority,
-    brand_id: null,
-    revenue_group_id: null,
-    brand: null,
-    revenue_group: null,
-    cost_min: null,
-    cost_max: null,
-    markup_percent: '15',
-    use_supplier_rrp: false,
-    rounding: 'NONE',
-    is_active: true,
-  }))
+  await mockCommonSettingsApi(page)
   await page.route(/\/api\/margin-rules(\/threshold)?(\?.*)?$/, (route) =>
     route.fulfill(json(route.request().url().includes('threshold') ? { thresholdPercent: 10 } : rules)),
   )
 }
-
-const proposals = [1, 2, 3].map((n) => ({
-  id: `prop-${n}`,
-  tenant_id: 'test-tenant',
-  trace_id: `${n}${n}${n}${n}${n}${n}${n}${n}-1111-1111-1111-111111111111`,
-  action_type: 'sales_order.apply_discount',
-  tier: 'PROPOSE',
-  status: 'PENDING',
-  payload_json: { agent_id: 'sales-agent', entity_type: 'SalesOrder', entity_id: `so-${n}`, amount_cents: 15000 },
-  preview_json: { diff: '- 150.00 EUR discount' },
-  decided_by: null,
-  decided_at: null,
-  reason: null,
-  expires_at: '2030-10-11T12:00:00.000Z',
-  created_at: '2030-10-04T12:00:00.000Z',
-  updated_at: '2030-10-04T12:00:00.000Z',
-}))
 
 async function mockAgent(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))

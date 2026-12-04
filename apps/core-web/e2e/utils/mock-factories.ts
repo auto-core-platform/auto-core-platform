@@ -1027,3 +1027,38 @@ export const createMockAccountingExportRun = (
   createdByUserId: 'user-admin-1',
   ...overrides,
 });
+
+export const createMockMarginRule = (overrides: Record<string, unknown> = {}) => ({
+  id: 'rule-1',
+  name: 'Regel 1',
+  priority: 1,
+  brand_id: null,
+  revenue_group_id: null,
+  brand: null,
+  revenue_group: null,
+  cost_min: null,
+  cost_max: null,
+  markup_percent: '15',
+  use_supplier_rrp: false,
+  rounding: 'NONE',
+  is_active: true,
+  ...overrides,
+});
+
+export const createMockAgentProposal = (overrides: Record<string, unknown> = {}) => ({
+  id: 'prop-1',
+  tenant_id: 'test-tenant',
+  trace_id: '11111111-1111-1111-1111-111111111111',
+  action_type: 'sales_order.apply_discount',
+  tier: 'PROPOSE',
+  status: 'PENDING',
+  payload_json: { agent_id: 'sales-agent', entity_type: 'SalesOrder', entity_id: 'so-123', amount_cents: 15000 },
+  preview_json: { diff: '- 150.00 EUR discount' },
+  decided_by: null,
+  decided_at: null,
+  reason: null,
+  expires_at: '2030-10-11T12:00:00.000Z',
+  created_at: '2030-10-04T12:00:00.000Z',
+  updated_at: '2030-10-04T12:00:00.000Z',
+  ...overrides,
+});
