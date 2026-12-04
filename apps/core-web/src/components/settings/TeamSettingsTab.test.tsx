@@ -70,15 +70,15 @@ describe('TeamSettingsTab', () => {
     inviteMutateAsync.mockReset()
   })
 
-  it('renders title and top-right invite action', () => {
+  it('keeps the invite action and renders no heading of its own (AUT-1165)', () => {
     render(
       <MemoryRouter>
         <TeamSettingsTab />
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(deSettings.team.title)).toBeInTheDocument()
-    expect(screen.queryByText(deSettings.team.description)).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: deSettings.tabs.team })).not.toBeInTheDocument()
+    expect(screen.queryByText('Mandantenbenutzer einladen und ihre Mitgliedsrollen verwalten.')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'owner@autocore.test' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: deSettings.team.inviteButton })).toBeInTheDocument()
     expect(vi.mocked(useTenantMembers)).toHaveBeenCalledWith({

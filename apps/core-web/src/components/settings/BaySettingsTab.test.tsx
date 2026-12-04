@@ -19,14 +19,15 @@ vi.mock('@/api/bays', () => ({
 }))
 
 describe('BaySettingsTab', () => {
-  it('renders title and top-right create action', () => {
+  it('keeps the create action and renders no heading of its own (AUT-1165)', () => {
     render(
       <MemoryRouter>
         <BaySettingsTab />
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(deSettings.bays.title)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: deSettings.tabs.bays })).not.toBeInTheDocument()
+    expect(screen.queryByText('Werkstatt-Arbeitsplätze und ihre Reihenfolge verwalten.')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: deSettings.bays.createButton })).toBeInTheDocument()
     expect(vi.mocked(useBays)).toHaveBeenCalledWith({
       includeInactive: true,
