@@ -445,8 +445,8 @@ function isOtherMakeOperation(
   const desiredBrandId = payload.make_brand_id;
   return (
     mappingEntityId === null &&
-    typeof desiredBrandId === 'number' &&
     existing.make_brand_id != null &&
+    // A make without a brand yet can never equal an existing brand.
     existing.make_brand_id !== desiredBrandId
   );
 }

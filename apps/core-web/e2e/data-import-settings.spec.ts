@@ -963,7 +963,13 @@ test('AUT-637: WHEN labor rows carry a make THEN the dry-run shows the prefixed 
   const laborJob = createMockImportJob({
     id: 'import-job-labor-1',
     file_name: 'labor_operations.csv',
-    mapping: { external_id: 'external_id', code: 'code', description: 'description' },
+    mapping: {
+      external_id: 'external_id',
+      code: 'code',
+      description: 'description',
+      standard_aw: 'standard_aw',
+      hourly_rate: 'hourly_rate',
+    },
     totals: { rows: 2, create: 2, update: 0, skip: 0, error: 0 },
   })
   await installImportMocks(page, {
@@ -1034,6 +1040,7 @@ test('AUT-637: WHEN labor rows carry a make THEN the dry-run shows the prefixed 
   await page.getByRole('button', { name: DE_SETTINGS.dataImport.upload.continue }).click()
   await page.getByRole('button', { name: DE_SETTINGS.dataImport.mapping.runDryRun }).click()
 
+  await expect(page.getByText(DE_SETTINGS.dataImport.dryRun.stale.title)).toHaveCount(0)
   const firstCode = page.getByTestId('dry-run-code-1')
   await expect(firstCode).toHaveText('EX-A123')
   await expect(page.getByTestId('dry-run-code-2')).toHaveText('SA-A123')

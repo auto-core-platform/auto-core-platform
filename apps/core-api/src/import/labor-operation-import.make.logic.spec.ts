@@ -170,6 +170,55 @@ describe('labor-operation-import make-scoped codes', () => {
     expect(result.action).toBe(ImportRowAction.ERROR);
   });
 
+  it('flags an unmapped code of another make when the make has no brand yet', () => {
+    const ctx = context({
+      operationByCode: new Map([['ex-a123', 'op-1']]),
+      operationById: new Map([
+        [
+          'op-1',
+          {
+            code: 'EX-A123',
+            description: 'Oil change',
+            standard_aw: 1.5,
+            hourly_rate: 85,
+            internal_cost: null,
+            category_id: null,
+            fitments: [],
+            make_brand_id: 7,
+          },
+        ],
+      ]),
+    });
+    const result = plan(ctx, 1, record('9', 'Exotic Make', 'A123'));
+    expect(result.action).toBe(ImportRowAction.ERROR);
+    expect(result.errors[0].code).toBe('IMPORT_LABOR_CODE_CONFLICT');
+  });
+
+  it('skips the same file imported again', () => {
+    const ctx = context({
+      mappingByExternalId: new Map([['1', 'op-1']]),
+      brandIdByMake: new Map([['EXAMPLEMAKE', 7]]),
+      operationById: new Map([
+        [
+          'op-1',
+          {
+            code: 'EX-A123',
+            description: 'Oil change',
+            standard_aw: 1.5,
+            hourly_rate: 85,
+            internal_cost: null,
+            category_id: null,
+            fitments: [],
+            make_brand_id: 7,
+          },
+        ],
+      ]),
+    });
+    expect(plan(ctx, 1, record('1', 'Example Make', 'A123')).action).toBe(
+      ImportRowAction.SKIP,
+    );
+  });
+
   it('derives default and configured prefixes', () => {
     expect(resolveLaborMakePrefix('Citroën', undefined)).toBe('CI-');
     expect(
