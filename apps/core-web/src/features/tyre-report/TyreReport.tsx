@@ -200,6 +200,12 @@ function TyreWheelCard({
           )}
         </span>
       </header>
+      <p className="text-center text-sm">
+        <span className="text-muted-foreground">{t('tyreReport.minimumTread')}</span>{' '}
+        <span data-testid="tyre-minimum-tread" className="font-semibold tabular-nums">
+          {`${formatNumber(evaluation.minimumTreadMm)} mm`}
+        </span>
+      </p>
       <dl className="grid grid-cols-3 gap-2 text-center">
         {POINTS.map((point) => {
           const isWorst = wheel[point] === evaluation.minimumTreadMm

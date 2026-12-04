@@ -30,7 +30,9 @@ describe('TyreReport', () => {
   it('highlights the minimum supplied by the server and translates reasons and DOT age', () => {
     render(<TyreReport measurement={measurement} />)
     const wheel = screen.getByRole('article', { name: 'Vorne links' })
-    expect(within(wheel).getByText('3,5 mm')).toHaveAttribute('data-worst-point', 'true')
+    expect(within(wheel).getByText('3,5 mm', { selector: '[data-worst-point="true"]' })).toBeVisible()
+    expect(within(wheel).getByText('Geringste Profiltiefe')).toBeVisible()
+    expect(within(wheel).getByTestId('tyre-minimum-tread')).toHaveTextContent('3,5 mm')
     expect(within(screen.getByTestId('tyre-report-set-summary')).getByText('79 Monate')).toBeVisible()
     expect(within(wheel).getByText('Empfehlung: Austausch (Profil)')).toBeVisible()
     expect(within(wheel).queryByText(/keine gesetzliche Grenze/)).not.toBeInTheDocument()

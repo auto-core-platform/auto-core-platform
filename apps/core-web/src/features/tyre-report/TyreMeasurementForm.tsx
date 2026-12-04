@@ -165,11 +165,17 @@ function isTreadValue(value: unknown): value is number {
 }
 
 function hasCompleteTreads(wheels: TyreMeasurementValues['wheels']): wheels is Wheel[] {
-  return wheels.every((wheel) =>
-    isTreadValue(wheel.treadInnerMm) &&
-    isTreadValue(wheel.treadMiddleMm) &&
-    isTreadValue(wheel.treadOuterMm),
-  )
+  return wheels.every((wheel) => {
+    if (!isTreadValue(wheel.treadMiddleMm)) return false
+    return isTreadValue(wheel.treadInnerMm) === isTreadValue(wheel.treadOuterMm)
+  })
+}
+
+function toCaptureWheel(wheel: TyreMeasurementValues['wheels'][number]): Wheel {
+  const captured: Wheel = { ...wheel, treadMiddleMm: wheel.treadMiddleMm as number }
+  if (!isTreadValue(captured.treadInnerMm)) delete captured.treadInnerMm
+  if (!isTreadValue(captured.treadOuterMm)) delete captured.treadOuterMm
+  return captured
 }
 
 function applyServerErrors(
@@ -272,7 +278,7 @@ export function TyreMeasurementForm({ onSave, onStateChange, initial, disabled =
   const isBusy = disabled || uploading || pending
   const save = form.handleSubmit(async (body) => {
     if (isBusy || !hasCompleteTreads(body.wheels)) return
-    const payload: Payload = { ...body, wheels: body.wheels }
+    const payload: Payload = { ...body, wheels: body.wheels.map(toCaptureWheel) }
     form.clearErrors()
     pendingFocus.current = null
     try {
