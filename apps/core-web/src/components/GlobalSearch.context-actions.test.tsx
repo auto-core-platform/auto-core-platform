@@ -16,6 +16,7 @@ import * as vehiclesApi from '@/api/vehicles'
 import * as estimatesApi from '@/api/workshop-estimates'
 import * as salesOrdersApi from '@/api/sales-orders'
 import * as purchaseOrdersApi from '@/api/purchase-orders'
+import * as purchaseInvoicesApi from '@/api/usePurchaseInvoices'
 import * as vendorsApi from '@/api/vendors'
 
 const mockNavigate = vi.fn()
@@ -98,7 +99,7 @@ vi.mock('@/api/usePurchaseInvoices', async () => {
   const actual = await vi.importActual<typeof import('@/api/usePurchaseInvoices')>('@/api/usePurchaseInvoices')
   return {
     ...actual,
-    useUnbilledReceipts: () => ({ data: [] }),
+    useUnbilledReceipts: vi.fn(() => ({ data: [] })),
   }
 })
 vi.mock('@/api/vendors', async () => {
@@ -260,6 +261,9 @@ describe('GlobalSearch context actions', () => {
       data: undefined,
       isLoading: false,
     } as unknown as ReturnType<typeof salesOrdersApi.useSalesOrder>)
+    vi.mocked(purchaseInvoicesApi.useUnbilledReceipts).mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof purchaseInvoicesApi.useUnbilledReceipts>)
   })
 
   afterEach(() => {
@@ -679,6 +683,26 @@ describe('GlobalSearch context actions', () => {
       expect(within(dialog).getByText('Delete purchase order')).toBeInTheDocument()
       fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
       expect(mockDeletePurchaseOrder).toHaveBeenCalledWith('po-1')
+    })
+
+    it('shows createBill with live unbilledCount in Cmd+K when unbilledCount > 0', () => {
+      vi.mocked(purchaseOrdersApi.usePurchaseOrder).mockReturnValue({
+        data: { ...draftPO, status: 'PARTIAL' as const },
+        isLoading: false,
+      } as unknown as ReturnType<typeof purchaseOrdersApi.usePurchaseOrder>)
+      vi.mocked(purchaseInvoicesApi.useUnbilledReceipts).mockReturnValue({
+        data: [
+          { purchaseOrderNumber: 'PO-2026-0001' },
+          { purchaseOrderNumber: 'PO-2026-0001' },
+          { purchaseOrderNumber: 'PO-2026-9999' },
+        ],
+      } as unknown as ReturnType<typeof purchaseInvoicesApi.useUnbilledReceipts>)
+
+      renderOnRoute('/purchase-orders/po-1')
+      expect(screen.getByText('Create bill (2 items)')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('Create bill (2 items)'))
+      expect(mockNavigate).toHaveBeenCalledWith('/purchase-invoices/new?vendorId=vendor-1&poId=po-1')
     })
 
     it('hides PO actions from Cmd+K when role is TECH', () => {

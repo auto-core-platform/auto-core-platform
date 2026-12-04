@@ -405,7 +405,7 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   const purchaseOrder = input.records.purchaseOrder
   const runContext = input.runContexts.purchaseOrder
   if (!purchaseOrder || !runContext) return []
-  const actions = createPurchaseOrderDetailActions(input.translations.finance)
+  const actions = createPurchaseOrderDetailActions(input.translations.finance, purchaseOrder.unbilledCount)
   return mapRegistryActionsToPalette(
     [actions.markAsSent, actions.createBill, actions.receive, actions.quickAdd, actions.deleteItem, actions.remove],
     input.role,

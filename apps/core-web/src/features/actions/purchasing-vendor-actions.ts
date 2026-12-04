@@ -80,7 +80,7 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
   return { create, remove }
 }
 
-export function createPurchaseOrderDetailActions(t: TFunction<'finance'>) {
+export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbilledCount = 0) {
   const markAsSent: EntityActionDefinition<
     PurchaseOrderDetailActionRecord,
     PurchaseOrderActionContext
@@ -100,7 +100,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>) {
   > = {
     id: ENTITY_ACTION_IDS.purchaseOrderCreateBill,
     kind: 'navigate',
-    label: t('purchaseOrders.detail.createBill', { count: 0 }),
+    label: t('purchaseOrders.detail.createBill', { count: unbilledCount }),
     icon: Receipt,
     isAllowedForRole: canManagePurchaseOrders,
     isEnabled: (po) => po.unbilledCount > 0,

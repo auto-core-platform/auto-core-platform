@@ -28,7 +28,7 @@ export function PurchaseOrderHeader({
   const { t } = useTranslation("finance");
   const navigate = useNavigate();
   const role = useAuthSession().data?.activeRole;
-  const actions = useMemo(() => createPurchaseOrderDetailActions(t), [t]);
+  const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount), [t, unbilledCount]);
   const record = useMemo(() => ({ ...po, unbilledCount }), [po, unbilledCount]);
   const runContext = useMemo(
     () => ({

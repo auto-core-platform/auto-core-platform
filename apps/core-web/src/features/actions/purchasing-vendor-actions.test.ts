@@ -155,4 +155,11 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
     expect(children[0]?.destructive).toBe(true)
     expect(children[0]?.confirm).toBeDefined()
   })
+
+  it('formats createBill.label with the live unbilledCount', () => {
+    const countingT = (key: string, opts?: { count?: number }) =>
+      opts?.count !== undefined ? `${key}:${opts.count}` : key
+    const detail = createPurchaseOrderDetailActions(countingT as unknown as TFunction<'finance'>, 3)
+    expect(detail.createBill.label).toBe('purchaseOrders.detail.createBill:3')
+  })
 })
