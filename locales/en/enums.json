@@ -236,7 +236,7 @@
     },
     "vendor": {
       "external_id": "Vendor number",
-      "name": "Name",
+      "name": "Supplier name",
       "account_number": "Account number",
       "email": "Email",
       "address_street": "Street",

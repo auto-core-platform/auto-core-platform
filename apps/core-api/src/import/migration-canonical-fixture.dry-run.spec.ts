@@ -150,7 +150,7 @@ describe('migration-csv-v1 fixture dry-run totals', () => {
 
     expect(results).toHaveLength(2);
     expect(results.filter((r) => r.action === 'CREATE')).toHaveLength(2);
-    expect(results.filter((r) => r.warnings.length > 0)).toHaveLength(1);
+    expect(results.filter((r) => r.warnings.length > 0)).toHaveLength(2);
   });
 
   it('matches expected part CREATE and warning counts', () => {

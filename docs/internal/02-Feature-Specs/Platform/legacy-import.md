@@ -77,7 +77,7 @@ Before a dry-run, optional `options.migration_manifest` validates the uploaded C
 ### Vendors (`VENDOR`)
 
 - Canonical `vendors.csv` columns (`external_id`, `name`, `account_number`, `email`, address fields, `supported_brands`).
-- Missing `email` generates the deterministic placeholder `migration-<sha256(source_system + LF + external_id)>@example.invalid` with a warning; unknown brands in `supported_brands` fail row validation.
+- Missing `email` generates the deterministic placeholder `migration-<sha256(source_system + LF + external_id)>@example.invalid` with a warning; unknown brands in `supported_brands` fail row validation. A filled address is kept on the import row and warned, because `Vendor` has no address columns.
 - Apply writes `Vendor` rows with `supportedBrands` and `external_id_mappings` (`VENDOR`); vendors are offered before parts in the wizard.
 
 ### Parts (`PART`)
