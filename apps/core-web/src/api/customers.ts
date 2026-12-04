@@ -27,8 +27,9 @@ export const customerKeys = {
     cursorLists: () => [...customerKeys.all, 'cursor'] as const,
     cursorList: (params: CursorListQueryParams) =>
         [...customerKeys.cursorLists(), params] as const,
+    cappedCounts: () => [...customerKeys.all, 'capped-count'] as const,
     cappedCount: (filters: CursorListQueryParams) =>
-        [...customerKeys.all, 'capped-count', filters] as const,
+        [...customerKeys.cappedCounts(), filters] as const,
     detail: (id: string) => [...customerKeys.all, 'detail', id] as const,
     notes: (id: string) => [...customerKeys.detail(id), 'notes'] as const,
     activity: (id: string, types?: readonly string[]) =>
@@ -415,7 +416,7 @@ export function useLiftCustomerLegacyRestriction() {
             void queryClient.invalidateQueries({ queryKey: customerKeys.detail(id) })
             void queryClient.invalidateQueries({ queryKey: customerKeys.lists() })
             void queryClient.invalidateQueries({ queryKey: customerKeys.cursorLists() })
-            void queryClient.invalidateQueries({ queryKey: [...customerKeys.all, 'capped-count'] })
+            void queryClient.invalidateQueries({ queryKey: customerKeys.cappedCounts() })
         },
     })
 }

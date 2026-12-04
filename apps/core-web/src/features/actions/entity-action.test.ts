@@ -1,6 +1,7 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
-import { createElement } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import deCommon from '../../../../../locales/de/common.json'
@@ -11,6 +12,7 @@ import {
   createVehiclePageActions,
   createVehicleInspectionActions,
   createVehiclePartyEndAction,
+  useLiftCustomerLegacyRestrictionAction,
 } from './customer-vehicle-page-actions'
 import { createCustomerNoteActions } from './customer-note-actions'
 import { createCustomerRowActions } from './customer-row-actions'
@@ -112,8 +114,14 @@ describe('entity action registry helpers', () => {
 
     const note = { id: 'note1', pinned: false } as Parameters<ReturnType<typeof createCustomerNoteActions>['pin']>[0]
     const notes = createCustomerNoteActions(passthroughT as TFunction<'customers'>, 'customer1')
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { result: liftRestriction } = renderHook(() => useLiftCustomerLegacyRestrictionAction(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: queryClient }, children),
+    })
     const allRegistered = [
       notes.create, notes.edit(note), notes.pin(note), notes.remove,
+      liftRestriction.current,
       ...Object.values(createCustomerPageActions(passthroughT as TFunction<'customers'>)),
       ...Object.values(createVehiclePageActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createVehicleInspectionActions(passthroughT as TFunction<'vehicles'>)),
