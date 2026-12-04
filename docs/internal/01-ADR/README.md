@@ -48,5 +48,6 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 | ADR-0038 | Authoritative Scope Context for Cursor Lists                           | Accepted | 2026-11-08 (amended 2026-11-09) | [2026-11-08-authoritative-scope-context-for-cursor-lists.md](2026-11-08-authoritative-scope-context-for-cursor-lists.md) |
 | ADR-0039 | Server-Side Saved Views                                                | Accepted | 2026-11-09                      | [2026-11-09-server-side-saved-views.md](2026-11-09-server-side-saved-views.md)                                     |
 | ADR-0040 | Bank Reconciliation for ACP Invoices                                   | Accepted | 2026-11-18                      | [2026-11-18-bank-reconciliation.md](2026-11-18-bank-reconciliation.md)                                             |
+| ADR-0041 | Online Appointment Booking for End Customers                           | Proposed | 2026-12-04                      | [2026-12-04-online-appointment-booking.md](2026-12-04-online-appointment-booking.md)                               |
 
-Next free number: **ADR-0041**.
+Next free number: **ADR-0042**.
