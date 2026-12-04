@@ -60,7 +60,7 @@ function PickerlWarningsInfo({
   const { t } = useTranslation('vehicles')
 
   return (
-    <InfoHint label={t('pickerlSection.warningsInfoAria')}>
+    <InfoHint label={t('pickerlSection.warningsInfoAria')} className="text-warning hover:text-warning">
         <ul className="text-warning list-disc pl-4 space-y-1">
           {warnings.map((warning) => (
             <li key={warning.code}>{formatWarning(warning)}</li>

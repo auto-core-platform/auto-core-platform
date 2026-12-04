@@ -108,11 +108,12 @@ function MarginRulesPlaceholder({ loading }: { loading: boolean }) {
   )
 }
 
-function EvaluationRuleInfo({ ariaLabel, description }: { ariaLabel: string; description: string }) {
+function EvaluationRuleInfo() {
+  const { t } = useTranslation('settings')
   return (
-    <InfoHint label={ariaLabel}>
-        {description}
-      </InfoHint>
+    <InfoHint label={t('marginRules.activeRules.infoAria')}>
+      {t('marginRules.activeRules.description')}
+    </InfoHint>
   )
 }
 
@@ -317,10 +318,7 @@ export function MarginRulesTab() {
         <CardHeader>
           <div className="flex items-center gap-1.5">
             <CardTitle className="text-base font-medium">{t('marginRules.activeRules.title')}</CardTitle>
-            <EvaluationRuleInfo
-              ariaLabel={t('marginRules.activeRules.infoAria')}
-              description={t('marginRules.activeRules.description')}
-            />
+            <EvaluationRuleInfo />
           </div>
         </CardHeader>
         <CardContent className="p-0">

@@ -49,7 +49,25 @@ describe('InfoHint guard', () => {
 
   it('every migrated hint (AUT-843/AUT-844) is still rendered inside an InfoHint', () => {
     const required: Record<string, string[]> = {
-            'components/settings/VoiceTranslationSettingsTab.tsx': ['voiceTranslation.credentialInfoAria', 'voiceTranslation.credentialInfo'],
+      'components/settings/MarginRulesTab.tsx': ['marginRules.activeRules.infoAria', 'marginRules.activeRules.description'],
+      'components/settings/accounting-export-settings-panel.tsx': [
+        'accountingExport.header.info',
+        'accountingExport.preview.blockersNote',
+        'accountingExport.history.info',
+      ],
+      'components/settings/data-import/data-import-source-step.tsx': [
+        'dataImport.consent.infoAria',
+        'dataImport.consent.description',
+        'dataImport.source.templateFieldsInfo',
+        'dataImport.source.templateFields',
+      ],
+      'components/settings/legal-entities-settings-tab.tsx': [
+        'legalEntities.profile.mappings.description',
+        'legalEntities.seller.countryInfo',
+        'legalEntities.create.countryInfo',
+      ],
+      'pages/agent/AgentSupervisionPage.tsx': ['banner.infoAria', 'banner.description'],
+      'components/settings/VoiceTranslationSettingsTab.tsx': ['voiceTranslation.credentialInfoAria', 'voiceTranslation.credentialInfo'],
       'components/vehicles/VehicleGewaehrleistungSection.tsx': ['gewaehrleistungSection.repairsNoteAria', 'gewaehrleistungSection.repairsNote'],
       'components/vehicles/VehiclePickerlSection.tsx': ['pickerlSection.warningsInfoAria'],
       'components/workshop/WorkshopEstimateCard.tsx': ['estimateCard.sendDisabledLegalInfoAria', 'estimateCard.sendDisabledLegalReason'],
