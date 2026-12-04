@@ -29,6 +29,7 @@ import type { WorkshopIntakeServices } from './workshop-intake-update.helpers.js
 import {
   assertCustomerNotBlocked,
   isCustomerBlockedForAction,
+  type CustomerBlockSubject,
 } from '../customer/customer-block.helpers.js';
 
 export function validateCreateOrderInput(
@@ -162,6 +163,37 @@ export async function authorizeAndResolveCreateSite(
   return resolveCreateSiteId(activeSiteId, expectedSiteId);
 }
 
+async function recordBlockedOrderOverride(
+  services: { auditService?: WorkshopIntakeServices['auditService'] },
+  customer: CustomerBlockSubject | null,
+  dto: CreateWorkshopOrderDto,
+  authUser: { role?: string | null; userId?: string | null } | undefined,
+  orderId: string,
+  tx?: Prisma.TransactionClient,
+): Promise<void> {
+  if (
+    !customer ||
+    !isCustomerBlockedForAction(customer.block_level, 'ORDERS')
+  ) {
+    return;
+  }
+  await assertCustomerNotBlocked({
+    customer,
+    action: 'ORDERS',
+    override: {
+      overrideCustomerBlock: dto.overrideCustomerBlock,
+      blockOverrideReason: dto.blockOverrideReason,
+    },
+    userRole: authUser?.role,
+    userId: authUser?.userId,
+    auditService: services.auditService,
+    tx,
+    targetEntityType: 'WorkshopOrder',
+    targetEntityId: orderId,
+    auditAction: tx ? AuditLogAction.CREATE : AuditLogAction.UPDATE,
+  });
+}
+
 export async function executeCreateWorkshopOrder(
   services: Pick<
     WorkshopIntakeServices,
@@ -225,6 +257,13 @@ export async function executeCreateWorkshopOrder(
     dto,
   );
   if (existingPickerlOrder) {
+    await recordBlockedOrderOverride(
+      services,
+      customer,
+      dto,
+      authUser,
+      existingPickerlOrder.id,
+    );
     return existingPickerlOrder;
   }
 
@@ -256,27 +295,14 @@ export async function executeCreateWorkshopOrder(
           : undefined,
       });
 
-      if (
-        customer &&
-        isCustomerBlockedForAction(customer.block_level, 'ORDERS')
-      ) {
-        await assertCustomerNotBlocked({
-          customer,
-          action: 'ORDERS',
-          override: {
-            overrideCustomerBlock: dto.overrideCustomerBlock,
-            blockOverrideReason: dto.blockOverrideReason,
-          },
-          userRole: authUser?.role,
-          userId: authUser?.userId,
-          auditService: services.auditService,
-          tx,
-          targetEntityType: 'WorkshopOrder',
-          targetEntityId: created.id,
-          auditAction: AuditLogAction.CREATE,
-        });
-      }
-
+      await recordBlockedOrderOverride(
+        services,
+        customer,
+        dto,
+        authUser,
+        created.id,
+        tx,
+      );
       return created;
     });
   } catch (error) {
@@ -288,6 +314,13 @@ export async function executeCreateWorkshopOrder(
       error,
     );
     if (duplicate) {
+      await recordBlockedOrderOverride(
+        services,
+        customer,
+        dto,
+        authUser,
+        duplicate.id,
+      );
       return duplicate;
     }
     throw error;

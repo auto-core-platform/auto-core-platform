@@ -244,7 +244,16 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
       block_level: 'ALL',
       block_reason: 'Zahlungsverzug',
     });
-    services.prisma.$transaction.mockResolvedValueOnce({ id: 'wo-99' });
+    services.prisma.$queryRaw = jest
+      .fn()
+      .mockResolvedValue([{ id: 'site-1', is_active: true }]);
+    services.prisma.workshopOrder.findMany = jest.fn().mockResolvedValue([]);
+    services.prisma.workshopOrder.create = jest
+      .fn()
+      .mockResolvedValue({ id: 'wo-99' });
+    services.prisma.$transaction.mockImplementation(
+      async (fn: (tx: unknown) => Promise<unknown>) => fn(services.prisma),
+    );
 
     await expect(
       executeCreateWorkshopOrder(
@@ -254,8 +263,107 @@ describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
           overrideCustomerBlock: true,
           blockOverrideReason: 'Barzahlung vereinbart',
         },
+        jest.fn().mockResolvedValue('WO-99'),
+      ),
+    ).resolves.toMatchObject({ id: 'wo-99' });
+    expect(services.auditService.recordTenantMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: 'WorkshopOrder',
+        entityId: 'wo-99',
+        action: 'CREATE',
+        actorUserId: 'owner-1',
+        source: 'customer_block_override',
+        after: expect.objectContaining({
+          customer_id: 'c-1',
+          block_level: 'ALL',
+          override_reason: 'Barzahlung vereinbart',
+        }),
+      }),
+      services.prisma,
+    );
+  });
+
+  it('audits an OWNER override that returns the existing §57a order', async () => {
+    const services = buildServices('OWNER');
+    services.tenantContext.getAuthenticatedUser.mockReturnValue({
+      userId: 'owner-1',
+      role: 'OWNER',
+    });
+    services.auditService = {
+      recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    };
+    services.prisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      block_level: 'ALL',
+      block_reason: 'Zahlungsverzug',
+    });
+    services.prisma.workshopOrder.findFirst.mockResolvedValueOnce(existingOrder);
+
+    await expect(
+      executeCreateWorkshopOrder(
+        services,
+        {
+          ...pickerlDto,
+          overrideCustomerBlock: true,
+          blockOverrideReason: 'Barzahlung vereinbart',
+        },
         jest.fn(),
       ),
-    ).resolves.toEqual({ id: 'wo-99' });
+    ).resolves.toBe(existingOrder);
+    expect(services.prisma.$transaction).not.toHaveBeenCalled();
+    expect(services.auditService.recordTenantMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityType: 'WorkshopOrder',
+        entityId: 'wo-7',
+        actorUserId: 'owner-1',
+        source: 'customer_block_override',
+        after: expect.objectContaining({
+          override_reason: 'Barzahlung vereinbart',
+        }),
+      }),
+      undefined,
+    );
+  });
+
+  it('audits an OWNER override when a conflicting §57a create returns the existing order', async () => {
+    const services = buildServices('OWNER');
+    services.tenantContext.getAuthenticatedUser.mockReturnValue({
+      userId: 'owner-1',
+      role: 'OWNER',
+    });
+    services.auditService = {
+      recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    };
+    services.prisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      block_level: 'ALL',
+      block_reason: 'Zahlungsverzug',
+    });
+    services.prisma.workshopOrder.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(existingOrder);
+    services.prisma.$transaction.mockRejectedValueOnce(
+      new ConflictException('Vehicle already has active order'),
+    );
+
+    await expect(
+      executeCreateWorkshopOrder(
+        services,
+        {
+          ...pickerlDto,
+          overrideCustomerBlock: true,
+          blockOverrideReason: 'Barzahlung vereinbart',
+        },
+        jest.fn(),
+      ),
+    ).resolves.toBe(existingOrder);
+    expect(services.auditService.recordTenantMutation).toHaveBeenCalledWith(
+      expect.objectContaining({
+        entityId: 'wo-7',
+        actorUserId: 'owner-1',
+        source: 'customer_block_override',
+      }),
+      undefined,
+    );
   });
 });
