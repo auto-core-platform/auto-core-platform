@@ -47,16 +47,6 @@ export function resolveInvoicePaymentTermsDays(
   return days;
 }
 
-/** The bill-to customer's terms win over the invoice customer's; no bill-to keeps today's behaviour. */
-export function resolvePayerTermsSource(
-  customer: Pick<Customer, 'payment_terms_days'>,
-  billToPaymentTermsDays: number | null | undefined,
-): Pick<Customer, 'payment_terms_days'> {
-  return billToPaymentTermsDays === null || billToPaymentTermsDays === undefined
-    ? customer
-    : { payment_terms_days: billToPaymentTermsDays };
-}
-
 export const INVOICE_SNAPSHOT_SCHEMA_VERSION = 2;
 export const INVOICE_SNAPSHOT_TEMPLATE_VERSION = 'invoice-pdf-v1';
 export const INVOICE_BRANDED_TEMPLATE_VERSION = 'invoice-brand-v1';
@@ -214,8 +204,6 @@ type BuildInvoiceSnapshotV2Input = {
   documentLocale?: DisplayLanguage;
   legalTextVersion?: string | null;
   timeZone?: string;
-  /** Payer terms (bill-to customer on the workshop order). Wins over the invoice customer and the legal entity. */
-  billToPaymentTermsDays?: number | null;
 };
 
 const toMoney = (value: DecimalLike): Prisma.Decimal =>
@@ -675,10 +663,7 @@ export function buildInvoiceSnapshotV2(
 
   const supplyFrom = invoice.supply_date_from ?? invoice.date;
   const supplyTo = invoice.supply_date_to ?? supplyFrom;
-  const paymentDays = resolveInvoicePaymentTermsDays(
-    resolvePayerTermsSource(invoice.customer, input.billToPaymentTermsDays),
-    seller,
-  );
+  const paymentDays = resolveInvoicePaymentTermsDays(invoice.customer, seller);
   const timeZone = input.timeZone ?? DEFAULT_INVOICE_TIME_ZONE;
 
   const documentLocale = input.documentLocale ?? DEFAULT_DISPLAY_LANGUAGE;

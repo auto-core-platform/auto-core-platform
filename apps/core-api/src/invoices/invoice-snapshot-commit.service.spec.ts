@@ -321,57 +321,6 @@ describe('InvoiceSnapshotCommitService', () => {
     ).toBeLessThan(tx.documentBrandProfile.findFirst.mock.invocationCallOrder[0]);
   });
 
-  it.each([
-    { label: 'bill-to 30 wins over legal entity 14', billTo: 30, days: 30 },
-    { label: 'no bill-to terms keeps the customer or legal entity', billTo: null, days: null },
-  ])('due date follows the payer terms: $label (AUT-638)', async ({ billTo, days }) => {
-    tx.workshopOrder.findFirst.mockResolvedValue({
-      site_id: 'site-1',
-      bill_to_customer: billTo === null ? null : { payment_terms_days: billTo },
-    });
-    const invoiceDate = new Date('2026-04-01T10:00:00.000Z');
-
-    const prepared = await service.prepareV2Snapshot({
-      tx: tx as never,
-      tenantId: 'tenant-1',
-      invoice: {
-        id: 'inv-1',
-        tenant_id: 'tenant-1',
-        customer_id: customer.id,
-        vehicle_id: null,
-        sales_order_id: null,
-        workshop_order_id: 'wo-1',
-        vehicle_sale_id: null,
-        site_id: 'site-1',
-        legal_entity_id: 'le-1',
-        currency: 'EUR',
-        status: InvoiceStatus.DRAFT,
-        tax_mode: InvoiceTaxMode.STANDARD,
-        invoice_number: null,
-        date: invoiceDate,
-        supply_date_from: null,
-        supply_date_to: null,
-        total_net: new Prisma.Decimal(0),
-        total_tax: new Prisma.Decimal(0),
-        total_gross: new Prisma.Decimal(0),
-        global_discount_type: null,
-        global_discount_value: null,
-        customer,
-        vehicle: null,
-        items: [],
-      } as never,
-      invoiceNumber: 'RE-2026-0002',
-    });
-
-    const expectedDays = days ?? customer.payment_terms_days ?? seller.payment_terms_days;
-    const expectedDue = new Date(invoiceDate);
-    expectedDue.setUTCDate(expectedDue.getUTCDate() + (expectedDays as number));
-    expect(prepared.dueDate.toISOString().slice(0, 10)).toBe(
-      expectedDue.toISOString().slice(0, 10),
-    );
-    expect(prepared.snapshot.payment_terms).toMatchObject({ days: expectedDays });
-  });
-
   it('freezes the confirmed theme and exact READY logo generation', async () => {
     const logoAssetId = '3b825bc1-dcc9-4f2e-91fc-1b9905e6ba2e';
     const profile = {

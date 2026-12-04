@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import enWorkshop from '../../../../../../locales/en/workshop.json'
 import { deWorkshop } from '@/test/de-workshop'
 import { i18n } from '@/lib/i18n'
@@ -10,7 +11,8 @@ import { OrderBillToField, OrderPartiesSummary } from './OrderParties'
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/customers')
-vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: 'ADMIN' } }) }))
+const authState = vi.hoisted(() => ({ role: 'ADMIN' as string }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: authState.role } }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const LEASING = {
@@ -50,6 +52,7 @@ describe('order parties (AUT-638)', () => {
   })
 
   afterEach(async () => {
+    authState.role = 'ADMIN'
     cleanup()
     await i18n.changeLanguage('de')
   })
@@ -140,5 +143,19 @@ describe('order parties (AUT-638)', () => {
       const { container } = render(<OrderBillToField order={order({ customer_id: null })} />)
       expect(container).toBeEmptyDOMElement()
     })
+  })
+
+  it('publishes the bill-to edit action to Cmd+K, except for TECH (AUT-638)', () => {
+    function PaletteProbe() {
+      const items = useCurrentRecordActions({ entity: 'workshop_order', id: 'wo-1' })
+      return <output data-testid='palette-ids'>{items.map((item) => item.id).join(',')}</output>
+    }
+    const { unmount } = render(<><OrderBillToField order={order(withBillTo)} /><PaletteProbe /></>)
+    expect(screen.getByTestId('palette-ids')).toHaveTextContent('workOrder.editBillTo')
+    unmount()
+
+    authState.role = 'TECH'
+    render(<><OrderBillToField order={order(withBillTo)} /><PaletteProbe /></>)
+    expect(screen.getByTestId('palette-ids')).toBeEmptyDOMElement()
   })
 })

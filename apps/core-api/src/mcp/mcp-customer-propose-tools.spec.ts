@@ -119,17 +119,6 @@ describe('MCP customer proposal tools (AUT-613)', () => {
     );
   });
 
-  it('includes the bill-to on the customer and workshop order reads (AUT-638)', () => {
-    const orderJson = JSON.stringify(
-      mcpToolOutputSchemas.get_workshop_order.toJSONSchema(),
-    );
-    const customerJson = JSON.stringify(
-      mcpToolOutputSchemas.get_customer.toJSONSchema(),
-    );
-    expect(orderJson).toContain('bill_to_customer_id');
-    expect(customerJson).toContain('default_bill_to_customer_id');
-  });
-
   it('publishes an output schema with the diff and the duplicate candidates', () => {
     const result = {
       tool: 'propose_customer_update',

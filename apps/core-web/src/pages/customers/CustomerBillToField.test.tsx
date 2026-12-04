@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import enCustomers from '../../../../../locales/en/customers.json'
 import { deCustomers } from '@/test/de-customers'
 import { i18n } from '@/lib/i18n'
@@ -8,7 +9,8 @@ import * as customersApi from '@/api/customers'
 import { CustomerBillToField } from './CustomerBillToField'
 
 vi.mock('@/api/customers')
-vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: 'ADMIN' } }) }))
+const authState = vi.hoisted(() => ({ role: 'ADMIN' as string }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: authState.role } }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const LEASING = {
@@ -39,6 +41,7 @@ describe('CustomerBillToField (AUT-638)', () => {
   })
 
   afterEach(async () => {
+    authState.role = 'ADMIN'
     cleanup()
     await i18n.changeLanguage('de')
   })
@@ -93,5 +96,19 @@ describe('CustomerBillToField (AUT-638)', () => {
     fireEvent.click(screen.getByRole('button', { name: deCustomers.billTo.clear }))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deCustomers.billTo.saveFailed))
+  })
+
+  it('publishes the bill-to edit action to Cmd+K, except for TECH (AUT-638)', () => {
+    function PaletteProbe() {
+      const items = useCurrentRecordActions({ entity: 'customer', id: 'cust-1' })
+      return <output data-testid='palette-ids'>{items.map((item) => item.id).join(',')}</output>
+    }
+    const { unmount } = render(<><CustomerBillToField customer={customer()} /><PaletteProbe /></>)
+    expect(screen.getByTestId('palette-ids')).toHaveTextContent('customer.editBillTo')
+    unmount()
+
+    authState.role = 'TECH'
+    render(<><CustomerBillToField customer={customer()} /><PaletteProbe /></>)
+    expect(screen.getByTestId('palette-ids')).toBeEmptyDOMElement()
   })
 })

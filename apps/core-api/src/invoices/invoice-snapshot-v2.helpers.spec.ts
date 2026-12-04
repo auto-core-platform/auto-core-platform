@@ -15,10 +15,7 @@ import {
   resolveInvoicePaymentTermsDays,
 } from './invoice-snapshot-v2.helpers.js';
 import { CustomerType, DiscountType, InvoiceTaxMode, Prisma } from '@prisma/client';
-import {
-  INVOICE_BRANDED_TEMPLATE_VERSION,
-  resolvePayerTermsSource,
-} from './invoice-snapshot-v2.js';
+import { INVOICE_BRANDED_TEMPLATE_VERSION } from './invoice-snapshot-v2.js';
 import { FIXED_SOURCE_CATEGORY_KEYS } from '../finance/accounting-profile/accounting-profile.types.js';
 
 describe('invoice-snapshot-v2.helpers', () => {
@@ -735,59 +732,6 @@ describe('invoice-snapshot-v2.helpers', () => {
       expect((caught as UnprocessableEntityException).getResponse()).toMatchObject({
         code: 'INVOICE_PAYMENT_TERMS_MISSING',
       });
-    });
-  });
-  describe('bill-to payment terms (AUT-638)', () => {
-    it('due date is invoice day + 30 when the bill-to has 30 and the legal entity 14', () => {
-      const invoice = {
-        date: new Date('2026-09-01T10:00:00.000Z'),
-        supply_date_from: null,
-        supply_date_to: null,
-      };
-      const paymentDays = resolveInvoicePaymentTermsDays(
-        resolvePayerTermsSource({ payment_terms_days: null }, 30),
-        { payment_terms_days: 14 },
-      );
-      const { dueDate } = computeInvoiceDates(
-        invoice,
-        paymentDays,
-        'Europe/Vienna',
-      );
-      expect(paymentDays).toBe(30);
-      expect(dueDate.toISOString()).toBe('2026-10-01T12:00:00.000Z');
-    });
-
-    it('the bill-to terms win over the invoice customer terms', () => {
-      expect(
-        resolveInvoicePaymentTermsDays(
-          resolvePayerTermsSource({ payment_terms_days: 7 }, 30),
-          { payment_terms_days: 14 },
-        ),
-      ).toBe(30);
-    });
-
-    it('without bill-to terms the customer, then the legal entity, still apply', () => {
-      expect(
-        resolveInvoicePaymentTermsDays(
-          resolvePayerTermsSource({ payment_terms_days: 7 }, null),
-          { payment_terms_days: 14 },
-        ),
-      ).toBe(7);
-      expect(
-        resolveInvoicePaymentTermsDays(
-          resolvePayerTermsSource({ payment_terms_days: null }, undefined),
-          { payment_terms_days: 14 },
-        ),
-      ).toBe(14);
-    });
-
-    it('an explicit 0 on the bill-to is honoured', () => {
-      expect(
-        resolveInvoicePaymentTermsDays(
-          resolvePayerTermsSource({ payment_terms_days: 7 }, 0),
-          { payment_terms_days: 14 },
-        ),
-      ).toBe(0);
     });
   });
 });

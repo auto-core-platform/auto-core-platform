@@ -2,8 +2,7 @@ import { Pencil } from "lucide-react";
 import type { TFunction } from "i18next";
 
 import {
-  canOpenCustomer,
-  canOpenWorkshopOrder,
+  canEditBillTo,
 } from "./action-role-predicates";
 import {
   ENTITY_ACTION_IDS as ids,
@@ -11,7 +10,7 @@ import {
 } from "./entity-action";
 
 export type BillToEditContext = { startEditing: () => void };
-type BillToEditAction = EntityActionDefinition<undefined, BillToEditContext>;
+type BillToEditAction = EntityActionDefinition<{ id: string }, BillToEditContext>;
 
 /** Opens the bill-to picker on the customer detail ("Rechnungsempfänger (abweichend)"). */
 export function createCustomerBillToAction(
@@ -22,7 +21,7 @@ export function createCustomerBillToAction(
     kind: "run",
     label: t("billTo.change"),
     icon: Pencil,
-    isAllowedForRole: canOpenCustomer,
+    isAllowedForRole: canEditBillTo,
     isEnabled: () => true,
     run: (_record, { startEditing }) => {
       startEditing();
@@ -39,7 +38,7 @@ export function createOrderBillToAction(
     kind: "run",
     label: t("orderParties.change"),
     icon: Pencil,
-    isAllowedForRole: canOpenWorkshopOrder,
+    isAllowedForRole: canEditBillTo,
     isEnabled: () => true,
     run: (_record, { startEditing }) => {
       startEditing();

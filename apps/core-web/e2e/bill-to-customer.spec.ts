@@ -1,4 +1,4 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomer, createMockCustomerDetailResponse, createMockWorkshopOrder } from './utils/mock-factories'
@@ -18,7 +18,9 @@ const VIEWPORTS = [
   { width: 1280, height: 800 },
 ] as const
 
-async function attach(page: Page, testInfo: TestInfo, name: string) {
+/** Scrolls the proof element into view first, so the attachment shows the state under test and not the page top. */
+async function attach(page: Page, testInfo: TestInfo, name: string, proof?: Locator) {
+  await proof?.scrollIntoViewIfNeeded()
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
@@ -53,9 +55,11 @@ function orderWith(overrides: Record<string, unknown> = {}) {
 
 async function openOrder(page: Page, order: Record<string, unknown>) {
   await mockJson(page, `/api/workshop/orders/${ORDER_ID}`, order)
-  await mockJson(page, `/api/workshop/orders/${ORDER_ID}/estimates`, [])
+  await mockJson(page, `/api/workshop/orders/${ORDER_ID}/estimates`, { data: [] })
+  await mockJson(page, `/api/workshop/orders/${ORDER_ID}/communications`, { data: [] })
   await mockJson(page, '/api/workshop/resources', { mechanics: [], bays: [] })
   await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, /\/api\/tyre-sets\/by-(vehicle|customer)\/.*/, [])
   await new AutoCorePage(page, 'Order').navigate(`/workshop/orders/${ORDER_ID}`)
 }
 
@@ -77,7 +81,9 @@ test.describe('Bill-to customer on the workshop order (AUT-638)', () => {
         expect(await controlsShorterThan44(billTo)).toEqual([])
         await expectNoPageScroll(page)
       }
-      await attach(page, testInfo, `order-bill-to-shown-de-${viewport.width}`)
+      await expect(page.getByText(/geladen/i)).toHaveCount(0)
+      await attach(page, testInfo, `order-bill-to-shown-de-${viewport.width}`, summary)
+      await attach(page, testInfo, `order-bill-to-card-de-${viewport.width}`, billTo)
     })
 
     test(`${viewport.width}px: order and estimate show both parties in English`, async ({ page }, testInfo) => {
@@ -89,7 +95,9 @@ test.describe('Bill-to customer on the workshop order (AUT-638)', () => {
       await expect(summary.getByText(enWorkshop.orderParties.orderingCustomer)).toBeVisible()
       await expect(summary.getByText(enWorkshop.orderParties.billTo)).toBeVisible()
       await expect(page.getByTestId('order-bill-to').getByRole('button', { name: enWorkshop.orderParties.change })).toBeVisible()
-      await attach(page, testInfo, `order-bill-to-shown-en-${viewport.width}`)
+      await expect(page.getByText(/loading/i)).toHaveCount(0)
+      await attach(page, testInfo, `order-bill-to-shown-en-${viewport.width}`, summary)
+      await attach(page, testInfo, `order-bill-to-card-en-${viewport.width}`, page.getByTestId('order-bill-to'))
     })
   }
 
@@ -100,7 +108,7 @@ test.describe('Bill-to customer on the workshop order (AUT-638)', () => {
     await expect(page.getByTestId('order-parties-summary')).toHaveCount(0)
     await expect(page.getByTestId('order-bill-to-value')).toHaveCount(0)
     await expect(page.getByRole('button', { name: deWorkshop.orderParties.set })).toBeVisible()
-    await attach(page, testInfo, 'order-no-bill-to-de-1280')
+    await attach(page, testInfo, 'order-no-bill-to-de-1280', page.getByTestId('order-bill-to'))
   })
 
   test('1280px: an invoiced order shows the bill-to read-only', async ({ page }, testInfo) => {
@@ -109,7 +117,7 @@ test.describe('Bill-to customer on the workshop order (AUT-638)', () => {
 
     await expect(page.getByTestId('order-bill-to-value')).toHaveText('Leasing Beispiel GmbH')
     await expect(page.getByTestId('order-bill-to').getByRole('button')).toHaveCount(0)
-    await attach(page, testInfo, 'order-bill-to-invoiced-readonly-de-1280')
+    await attach(page, testInfo, 'order-bill-to-invoiced-readonly-de-1280', page.getByTestId('order-bill-to'))
   })
 
   test('375px: changing the bill-to sends billToCustomerId and the picker never offers the ordering customer', async ({ page }, testInfo) => {
@@ -140,7 +148,7 @@ test.describe('Bill-to customer on the workshop order (AUT-638)', () => {
     await expect.poll(() => bodies.length).toBe(1)
     expect(bodies[0]).toMatchObject({ billToCustomerId: PAYER.id })
     await expect(page.getByTestId('order-bill-to-value')).toHaveText('Leasing Beispiel GmbH')
-    await attach(page, testInfo, 'order-bill-to-saved-de-375')
+    await attach(page, testInfo, 'order-bill-to-saved-de-375', page.getByTestId('order-bill-to'))
   })
 })
 
@@ -166,9 +174,14 @@ test.describe('Default bill-to customer on the customer (AUT-638)', () => {
     test(`${viewport.width}px: the customer detail sets the default bill-to (DE)`, async ({ page }, testInfo) => {
       await page.setViewportSize(viewport)
       const bodies: Array<Record<string, unknown>> = []
-      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), (route) => {
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/customers/${CUSTOMER_ID}`), async (route) => {
         if (route.request().method() !== 'PATCH') return route.fallback()
         bodies.push(route.request().postDataJSON() as Record<string, unknown>)
+        await mockJson(page, `/api/customers/${CUSTOMER_ID}`, {
+          ...createMockCustomerDetailResponse({ id: CUSTOMER_ID, first_name: 'Max', last_name: 'Muster' }),
+          default_bill_to_customer: PAYER,
+          default_bill_to_customer_id: PAYER.id,
+        })
         return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: CUSTOMER_ID }) })
       })
       await openCustomer(page)
@@ -180,12 +193,13 @@ test.describe('Default bill-to customer on the customer (AUT-638)', () => {
       await field.getByRole('button', { name: deCustomers.billTo.change }).click()
       await field.getByRole('combobox').click()
       await expect(page.getByRole('option', { name: 'Max Muster' })).toHaveCount(0)
-      await attach(page, testInfo, `customer-bill-to-picker-de-${viewport.width}`)
+      await attach(page, testInfo, `customer-bill-to-picker-de-${viewport.width}`, field)
       await page.getByRole('option', { name: 'Leasing Beispiel GmbH' }).click()
 
       await expect.poll(() => bodies.length).toBe(1)
       expect(bodies[0]).toEqual({ default_bill_to_customer_id: PAYER.id })
-      await attach(page, testInfo, `customer-bill-to-saved-de-${viewport.width}`)
+      await expect(page.getByTestId('customer-bill-to-value')).toHaveText('Leasing Beispiel GmbH')
+      await attach(page, testInfo, `customer-bill-to-saved-de-${viewport.width}`, field)
     })
   }
 
@@ -196,7 +210,7 @@ test.describe('Default bill-to customer on the customer (AUT-638)', () => {
 
     await expect(page.getByTestId('customer-bill-to').getByText(enCustomers.billTo.label)).toBeVisible()
     await expect(page.getByTestId('customer-bill-to-value')).toHaveText('Leasing Beispiel GmbH')
-    await attach(page, testInfo, 'customer-bill-to-shown-en-1280')
+    await attach(page, testInfo, 'customer-bill-to-shown-en-1280', page.getByTestId('customer-bill-to'))
   })
 
   test('1280px: the API refusal of a chain shows the German error', async ({ page }, testInfo) => {
@@ -209,13 +223,16 @@ test.describe('Default bill-to customer on the customer (AUT-638)', () => {
         body: JSON.stringify({ statusCode: 400, code: 'CUSTOMER_BILL_TO_CHAIN', message: 'The bill-to customer already has its own bill-to customer.' }),
       })
     })
-    await openCustomer(page, { default_bill_to_customer: PAYER, default_bill_to_customer_id: PAYER.id })
+    await openCustomer(page)
 
     const field = page.getByTestId('customer-bill-to')
     await field.getByRole('button', { name: deCustomers.billTo.change }).click()
-    await field.getByRole('button', { name: deCustomers.billTo.clear }).click()
+    await field.getByRole('combobox').click()
+    await page.getByRole('option', { name: 'Leasing Beispiel GmbH' }).click()
 
-    await expect(page.getByText(deErrors.codes.CUSTOMER_BILL_TO_CHAIN)).toBeVisible()
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: deErrors.codes.CUSTOMER_BILL_TO_CHAIN })
+    await expect(toast).toBeVisible()
+    await expect(toast).toHaveCSS('opacity', '1')
     await attach(page, testInfo, 'customer-bill-to-chain-error-de-1280')
   })
 })
