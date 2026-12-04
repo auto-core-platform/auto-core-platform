@@ -13,11 +13,9 @@ on:
       - opened
       - synchronize
       - reopened
-      # No `edited`: a PR body edit does not change the code. The body checks (Risk line, screenshots) run in
-      # pr-body.yaml; a second full build here would cancel the running one (concurrency) and report failure.
-      # labeled/unlabeled stay for the `gate-override` label of Code Health (Fallow).
-      - labeled
-      - unlabeled
+      # No `edited` and no `labeled`/`unlabeled`: neither changes the code, and a second full build here would
+      # cancel the running one (concurrency) and report failure. The body checks (Risk line, screenshots) run
+      # in pr-body.yaml; the `gate-override` label re-runs only Code Health (Fallow) via gate-override.yaml.
   # Push on main gives every squash-merge its own CI result. No paths-ignore: the PR trigger has none.
   push:
     branches:
@@ -695,7 +693,7 @@ jobs:
   code-health:
     # Fallow audit: fails only on findings this PR introduces (dead code, complexity, duplication,
     # new suppressions, weakened tests). No continue-on-error: the check status is the result.
-    # Human override: allowlisted actor adds `gate-override` (CI runs on label/unlabeled).
+    # Human override: allowlisted actor adds `gate-override`; gate-override.yaml re-runs this job on that label.
     name: Code Health (Fallow)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
