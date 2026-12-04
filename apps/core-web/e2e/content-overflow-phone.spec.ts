@@ -230,6 +230,7 @@ test.describe('Page content on a phone (AUT-752)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockApi(page)
     await new AutoCorePage(page, '').navigate('/workshop/tyre-storage')
+    await page.getByTestId('tyre-filters-toggle').click()
     const season = page.locator('label', { hasText: /^Saison$/ })
     const status = page.locator('label', { hasText: /^Status$/ })
     await expect(season).toBeVisible()

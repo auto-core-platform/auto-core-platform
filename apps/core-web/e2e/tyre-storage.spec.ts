@@ -113,11 +113,34 @@ async function documentTop(locator: Locator): Promise<number> {
   return locator.evaluate((element) => element.getBoundingClientRect().top + window.scrollY)
 }
 
+/** Filter control after an unlinked label in the tyre list filter row. */
+function filterControlAfterLabel(page: Page, label: string): Locator {
+  return page.locator(`label:text-is("${label}")`).locator('xpath=following-sibling::*[1]')
+}
+
 /** Status select trigger in the filter row; the Label element is not linked, so target its sibling. */
 function statusFilterTrigger(page: Page): Locator {
-  return page
-    .locator(`label:text-is("${DE_INVENTORY.tyreStorage.list.filters.status}")`)
-    .locator('xpath=following-sibling::*[1]')
+  return filterControlAfterLabel(page, DE_INVENTORY.tyreStorage.list.filters.status)
+}
+
+/** True when the empty input's placeholder fits inside its padding box. */
+async function placeholderFits(input: Locator): Promise<boolean> {
+  return input.evaluate((el) => {
+    const field = el as HTMLInputElement
+    const style = getComputedStyle(field)
+    const probe = document.createElement('span')
+    probe.textContent = field.placeholder
+    probe.style.font = style.font
+    probe.style.letterSpacing = style.letterSpacing
+    probe.style.position = 'absolute'
+    probe.style.visibility = 'hidden'
+    probe.style.whiteSpace = 'nowrap'
+    document.body.appendChild(probe)
+    const textWidth = probe.getBoundingClientRect().width
+    probe.remove()
+    const padding = Number.parseFloat(style.paddingLeft) + Number.parseFloat(style.paddingRight)
+    return textWidth <= field.clientWidth - padding + 0.5
+  })
 }
 
 async function mockTyreSetListRoutes(
@@ -1169,3 +1192,154 @@ test.describe('AUT-1162: Kompakte Texte on tyre-set detail', () => {
     })
   })
 })
+
+test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and URL state', () => {
+  test('WHEN the list is shown at 390x844 THEN the first card is in viewport with plate, status, Regal / Platz and date, no 375px overflow, and no Filter button at 1280px', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const storedWithRack = {
+      ...mockTyreSet,
+      locationCode: 'QA1130R-R01',
+      binLabel: 'QA1130R-R01-A3',
+      plannedSwapOn: '2026-03-01',
+    }
+    const rackNoBin = {
+      ...mockTyreSet,
+      id: 'tyre-set-2',
+      label: 'Ganzjahres 17"',
+      locationCode: 'QA1130R-R02',
+      binLabel: null,
+      vehiclePlate: 'T-1130QA',
+      plannedSwapOn: '2026-04-15',
+    }
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          { id: 'loc-1', code: 'QA1130R-R01', name: 'QA1130R Regal 01', type: 'customer_storage' },
+        ]),
+      }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([storedWithRack, rackNoBin])),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+
+    await page.setViewportSize({ width: 390, height: 844 })
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await waitForDeNamespace(page, 'inventory')
+
+    const firstCard = page.locator('[data-table-row="true"]').first()
+    await expect(firstCard).toBeVisible({ timeout: 20_000 })
+    await expect(firstCard).toBeInViewport()
+    await expect(firstCard).toContainText('Winter 18"')
+    await expect(firstCard).toContainText(DE_STATUS.IN_STORAGE)
+    await expect(firstCard).toContainText('Demo Kunde · W-TEST-1')
+    await expect(firstCard).toContainText('QA1130R-R01 · QA1130R-R01-A3 · 01.03.2026')
+    await expectNoPageScroll(page)
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-1122-list-mobile-390-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    const plateSearch = page.getByPlaceholder(DE_INVENTORY.tyreStorage.list.filters.searchPlateVin)
+    await expect(plateSearch).toBeVisible()
+    await expect(firstCard).toBeVisible()
+    expect(await placeholderFits(plateSearch), 'plate placeholder fits at 375px').toBe(true)
+    const plateBox = await plateSearch.boundingBox()
+    expect(plateBox!.height, 'plate search touch target at 375px').toBeGreaterThanOrEqual(44)
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1122-list-mobile-375-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await expect(page.getByRole('button', { name: /^Filter/ })).toBeHidden()
+    await expect(page.getByText('QA1130R-R01 · QA1130R-R01-A3')).toBeVisible()
+    await expect(page.getByText('QA1130R-R02')).toBeVisible()
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1122-list-desktop-1280-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    const location = filterControlAfterLabel(page, DE_INVENTORY.tyreStorage.list.filters.location)
+    await location.click()
+    const lagerortOption = page.getByRole('option', { name: 'QA1130R-R01 · QA1130R Regal 01' })
+    await expect(lagerortOption).toBeVisible()
+    await testInfo.attach('aut-1122-lagerort-option-1280-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('WHEN status Eingelagert and plate W-1130QA are in the URL THEN reload keeps both', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), (route) => {
+      if (route.request().method() !== 'GET') return route.continue()
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([mockTyreSet])),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+    )
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await new AutoCorePage(page, 'Reifenlager').navigate(
+      '/workshop/tyre-storage?status=IN_STORAGE&plate=W-1130QA',
+    )
+    await waitForDeNamespace(page, 'inventory')
+
+    const plate = page.getByPlaceholder(DE_INVENTORY.tyreStorage.list.filters.searchPlateVin)
+    const status = statusFilterTrigger(page)
+    const inStorage = DE_INVENTORY.tyreStorage.list.filters.inStorage
+    await expect(plate).toHaveValue('W-1130QA')
+    await expect(status).toContainText(inStorage)
+
+    await page.reload()
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page).toHaveURL(/status=IN_STORAGE/)
+    await expect(page).toHaveURL(/plate=W-1130QA/)
+    await expect(plate).toHaveValue('W-1130QA')
+    await expect(status).toBeVisible()
+    await expect(status).toContainText(inStorage)
+    await expectNoPageScroll(page)
+    await waitForRouteFade(page)
+    await testInfo.attach('aut-1122-list-filters-reload-1280-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(plate).toHaveValue('W-1130QA')
+    await page.getByTestId('tyre-filters-toggle').click()
+    await expect(status).toBeVisible()
+    await expect(status).toContainText(inStorage)
+    const plateBox = await plate.boundingBox()
+    const statusBox = await status.boundingBox()
+    expect(plateBox!.height, 'plate field touch target at 375px').toBeGreaterThanOrEqual(44)
+    expect(statusBox!.height, 'status control touch target at 375px').toBeGreaterThanOrEqual(44)
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1122-list-filters-reload-375-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})
+

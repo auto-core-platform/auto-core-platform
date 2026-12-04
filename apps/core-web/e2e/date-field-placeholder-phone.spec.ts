@@ -44,7 +44,7 @@ test.describe('Date filter placeholders on a phone (AUT-791)', () => {
       test(`${name} at ${width}px: every date placeholder fits`, async ({ page }) => {
         await page.setViewportSize({ width, height: 812 })
         await new AutoCorePage(page, '').navigate(path)
-        const filterToggle = page.getByTestId('estimate-filters-toggle')
+        const filterToggle = page.locator('[data-testid="estimate-filters-toggle"], [data-testid="tyre-filters-toggle"]')
         if (await filterToggle.isVisible()) {
           await filterToggle.click()
         }

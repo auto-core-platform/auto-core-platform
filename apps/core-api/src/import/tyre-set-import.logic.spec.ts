@@ -207,7 +207,7 @@ describe('planTyreSetRows', () => {
       'a tread depth given as a JSON number',
       `{"FL":${fullPosition({ tread_depth_mm: 6.5 })}}`,
     ],
-  ])('rejects positions_json with %s', (_case, positionsJson, overrides) => {
+  ])('rejects positions_json with %s', (_case, positionsJson, overrides = {}) => {
     const [result] = planTyreSetRows(
       [
         {

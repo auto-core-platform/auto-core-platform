@@ -82,3 +82,33 @@ export function tyreStoragePageSizeOptions(viewMode: TyreStorageListViewMode): n
 export function filtersLockedForDueView(viewMode: TyreStorageListViewMode): boolean {
   return viewMode === 'due'
 }
+
+/** Formats "<locationCode> · <binLabel>" when IN_STORAGE, rack only when no bin, or emDash when not stored. */
+export function formatTyreSetRackAndBin(
+  tyreSet: Pick<TyreSet, 'status' | 'locationCode' | 'binLabel'>,
+  emDash: string,
+): string {
+  if (tyreSet.status !== 'IN_STORAGE') return emDash
+  return [tyreSet.locationCode, tyreSet.binLabel].filter(Boolean).join(' · ') || emDash
+}
+
+export function formatStorageLocationOption(location: Pick<StorageLocation, 'code' | 'name'>): string {
+  return location.name ? `${location.code} · ${location.name}` : location.code
+}
+
+export function countActiveTyreStorageFilters(
+  filters: Pick<
+    TyreStorageListFilterState,
+    'customerId' | 'season' | 'status' | 'locationId' | 'dueFrom' | 'dueTo'
+  >,
+): number {
+  return [
+    Boolean(filters.customerId),
+    filters.season !== TYRE_STORAGE_FILTER_ALL,
+    filters.status !== TYRE_STORAGE_FILTER_ALL,
+    filters.locationId !== TYRE_STORAGE_FILTER_ALL,
+    Boolean(filters.dueFrom),
+    Boolean(filters.dueTo),
+  ].filter(Boolean).length
+}
+

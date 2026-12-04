@@ -1,6 +1,21 @@
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
+import type { TyreSet } from '@/api/tyre-storage'
 import { createTyreStorageListColumns } from './tyre-storage-list-columns'
+
+function renderCell(
+  columns: ReturnType<typeof createTyreStorageListColumns>,
+  accessorKey: string,
+  row: Partial<TyreSet>,
+) {
+  const column = columns.find((col) => 'accessorKey' in col && col.accessorKey === accessorKey)
+  if (!column || typeof column.cell !== 'function') {
+    throw new Error(`Column ${accessorKey} not found`)
+  }
+  const element = column.cell({ row: { original: row as TyreSet } } as never)
+  return render(<>{element}</>)
+}
 
 describe('createTyreStorageListColumns', () => {
   const t = ((key: string) => key) as never
@@ -16,4 +31,55 @@ describe('createTyreStorageListColumns', () => {
     expect(keys(dueColumns)).toEqual(expect.arrayContaining(['customerPhone', 'customerEmail']))
     expect(dueColumns.length).toBe(allColumns.length + 2)
   })
+
+  // AUT-1122 scenario 1
+  it('shows locationCode · binLabel when a stored set has both', () => {
+    const columns = createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all' })
+    renderCell(columns, 'binLabel', {
+      status: 'IN_STORAGE',
+      locationCode: 'QA1130R-R01',
+      binLabel: 'QA1130R-R01-A3',
+      plannedSwapOn: null,
+    })
+    expect(screen.getByText('QA1130R-R01 · QA1130R-R01-A3')).toBeInTheDocument()
+  })
+
+  // AUT-1122 scenario 2
+  it('shows locationCode instead of em-dash when a stored set has no bin', () => {
+    const columns = createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all' })
+    renderCell(columns, 'binLabel', {
+      status: 'IN_STORAGE',
+      locationCode: 'QA1130R-R02',
+      binLabel: null,
+      plannedSwapOn: null,
+    })
+    expect(screen.getByText('QA1130R-R02')).toBeInTheDocument()
+    expect(screen.queryByText('—')).not.toBeInTheDocument()
+  })
+
+  it('shows em-dash when a set is not IN_STORAGE even if locationCode and binLabel exist', () => {
+    const columns = createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all' })
+    renderCell(columns, 'binLabel', {
+      status: 'ON_VEHICLE',
+      locationCode: 'QA1130R-R01',
+      binLabel: 'QA1130R-R01-A3',
+      plannedSwapOn: null,
+    })
+    expect(screen.getByText('—')).toBeInTheDocument()
+    expect(screen.queryByText(/QA1130R-R01/)).not.toBeInTheDocument()
+  })
+
+  it('assigns mobile card slots for label, status, customer · plate, and Regal / Platz · swap date', () => {
+    const columns = createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all' })
+    const metaByKey = Object.fromEntries(
+      columns
+        .filter((col): col is typeof col & { accessorKey: string } => 'accessorKey' in col)
+        .map((col) => [col.accessorKey, (col.meta as { mobile?: string } | undefined)?.mobile]),
+    )
+    expect(metaByKey.label).toBe('title')
+    expect(metaByKey.status).toBe('status')
+    expect(metaByKey.customerName).toBe('subtitle')
+    expect(metaByKey.binLabel).toBe('details')
+  })
 })
+
