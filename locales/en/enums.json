@@ -1,6 +1,7 @@
 {
   "status": {
     "DRAFT": "Draft",
+    "RESTRICTED": "Restricted",
     "SUBMITTED_EXTERNALLY": "Submitted Externally",
     "CLOSED": "Closed",
     "CLOCKED_IN": "Clocked In",

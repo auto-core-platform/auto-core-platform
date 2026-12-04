@@ -25,6 +25,7 @@ export const ENTITY_ACTION_IDS = {
   customerStartService: 'customer.startService',
   customerGrantConsent: 'customer.grantConsent',
   customerRevokeConsent: 'customer.revokeConsent',
+  customerLiftLegacyRestriction: 'customer.liftLegacyRestriction',
   vehicleCreate: 'vehicle.create',
   vehicleEdit: 'vehicle.edit',
   vehicleStartService: 'vehicle.startService',
@@ -156,6 +157,18 @@ export const ENTITY_ACTION_IDS = {
   vehicleSaleBack: 'vehicleSale.back',
   vehicleSaleDownloadKaufvertrag: 'vehicleSale.downloadKaufvertrag',
   vehicleSaleFinalize: 'vehicleSale.finalize',
+  purchaseOrderCreate: 'purchaseOrder.create',
+  purchaseOrderMarkAsSent: 'purchaseOrder.markAsSent',
+  purchaseOrderCreateBill: 'purchaseOrder.createBill',
+  purchaseOrderReceive: 'purchaseOrder.receive',
+  purchaseOrderQuickAdd: 'purchaseOrder.quickAdd',
+  purchaseOrderDeleteItem: 'purchaseOrder.deleteItem',
+  purchaseOrderDelete: 'purchaseOrder.delete',
+  vendorCreate: 'vendor.create',
+  vendorDelete: 'vendor.delete',
+  vendorImportPriceList: 'vendor.importPriceList',
+  vendorNewPurchaseOrder: 'vendor.newPurchaseOrder',
+  vendorNewPurchaseBill: 'vendor.newPurchaseBill',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)

@@ -6,6 +6,7 @@ import { createCustomerPageActions, createPickerlExportAction, createVehiclePage
 import { useDueTyreSets } from '@/api/tyre-storage'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
+import { createPurchaseOrderListActions, createVendorListActions } from '@/features/actions/purchasing-vendor-actions'
 import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
 import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
 import { createVehiclePurchaseActions, createVehicleSaleActions, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
@@ -80,6 +81,18 @@ function listPageActions(
       { navigate, onDownload: () => undefined, onFinalize: () => undefined },
       () => '',
     )
+  }
+  if (location.pathname === APP_ROUTE_PATHS.purchaseOrders) {
+    const action = createPurchaseOrderListActions(translations.finance).create
+    return mapRegistryActionsToPalette([action], role, {}, { navigate }, () => '')
+  }
+  if (location.pathname === APP_ROUTE_PATHS.vendors) {
+    const action = createVendorListActions(translations.finance).create
+    return mapRegistryActionsToPalette([action], role, {}, {
+      onOpenCreate: () => {
+        navigate(buildActionDialogHref(location.pathname, action.id, location.search), { replace: true })
+      },
+    }, () => '')
   }
   if (location.pathname === APP_ROUTE_PATHS.stockTransfers) {
     const action = createStockTransferCreateAction(inventoryT)

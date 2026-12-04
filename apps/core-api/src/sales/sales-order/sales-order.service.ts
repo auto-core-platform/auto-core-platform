@@ -115,6 +115,15 @@ export class SalesOrderService {
       });
       const orderNumber = `${settings.sales_order_prefix}${settings.next_sales_order_number - 1}`;
 
+      const { liftCustomerLegacyRestrictionIfPresent } =
+        await import('../../customer/customer-legacy-restriction.js');
+      await liftCustomerLegacyRestrictionIfPresent(tx, {
+        tenantId,
+        customerId: createDto.customer_id,
+        source: 'sales_order.create',
+        reason: 'NEW_INTERACTION',
+      });
+
       return tx.salesOrder.create({
         data: {
           tenant_id: tenantId,

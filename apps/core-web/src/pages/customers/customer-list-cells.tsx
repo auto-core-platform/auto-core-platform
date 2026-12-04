@@ -12,13 +12,19 @@ export function CustomerIconCell({ customer }: { customer: Customer }) {
   return <Icon className="h-4 w-4 text-muted-foreground" />
 }
 
+import { StatusBadge } from '@/components/status/StatusBadge'
+
 /** Name cell; a failed create keeps the entered name and shows the marker with Dismiss only. */
 export function CustomerNameCell({ customer, onDismiss }: { customer: Customer; onDismiss: (localId: string) => void }) {
   const failure = (customer as PendingCreateRow<Customer>).pendingFailure
   const isCompany = customer.type === 'COMPANY'
+  const isRestricted = customer.legacy_restricted_at != null
   return (
     <div>
-      <div className="font-medium">{isCompany ? customer.company_name : `${customer.first_name} ${customer.last_name}`}</div>
+      <div className="flex flex-wrap items-center gap-2 font-medium">
+        <span>{isCompany ? customer.company_name : `${customer.first_name} ${customer.last_name}`}</span>
+        {isRestricted ? <StatusBadge status="RESTRICTED" /> : null}
+      </div>
       {isCompany && (
         <div className="text-xs text-muted-foreground">
           {customer.first_name} {customer.last_name}

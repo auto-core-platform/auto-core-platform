@@ -1,6 +1,7 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
-import { createElement } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import deCommon from '../../../../../locales/de/common.json'
@@ -11,6 +12,7 @@ import {
   createVehiclePageActions,
   createVehicleInspectionActions,
   createVehiclePartyEndAction,
+  useLiftCustomerLegacyRestrictionAction,
 } from './customer-vehicle-page-actions'
 import { createCustomerNoteActions } from './customer-note-actions'
 import { createCustomerRowActions } from './customer-row-actions'
@@ -56,6 +58,12 @@ import {
   createHrLeaveCancelAction,
   createHrLeavePageActions,
 } from './hr-actions'
+import {
+  createPurchaseOrderDetailActions,
+  createPurchaseOrderListActions,
+  createVendorDetailActions,
+  createVendorListActions,
+} from './purchasing-vendor-actions'
 import {
   createVehiclePurchaseActions,
   createVehicleSaleActions,
@@ -125,8 +133,14 @@ describe('entity action registry helpers', () => {
 
     const note = { id: 'note1', pinned: false } as Parameters<ReturnType<typeof createCustomerNoteActions>['pin']>[0]
     const notes = createCustomerNoteActions(passthroughT as TFunction<'customers'>, 'customer1')
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { result: liftRestriction } = renderHook(() => useLiftCustomerLegacyRestrictionAction(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: queryClient }, children),
+    })
     const allRegistered = [
       notes.create, notes.edit(note), notes.pin(note), notes.remove,
+      liftRestriction.current,
       ...Object.values(createCustomerPageActions(passthroughT as TFunction<'customers'>)),
       ...Object.values(createVehiclePageActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createVehicleInspectionActions(passthroughT as TFunction<'vehicles'>)),
@@ -170,6 +184,15 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVehicleStockDetailActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehiclePurchaseActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehicleSaleActions(passthroughT as TFunction<'vehicleStock'>)),
+      createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).create,
+      createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).markAsSent,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).createBill,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).receive,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).quickAdd,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).deleteItem,
+      ...Object.values(createVendorListActions(passthroughT as TFunction<'finance'>)),
+      ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

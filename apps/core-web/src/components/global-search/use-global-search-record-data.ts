@@ -14,6 +14,9 @@ import {
   useWorkshopEstimateVersion,
   useWorkshopOrderEstimate,
 } from '@/api/workshop-estimates'
+import { usePurchaseOrder } from '@/api/purchase-orders'
+import { useUnbilledReceipts } from '@/api/usePurchaseInvoices'
+import { useVendor } from '@/api/vendors'
 import { useWarrantyClaims } from '@/api/warranty-claims'
 import { useLoanerBooking, useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
@@ -72,6 +75,22 @@ function listInvoiceId(recordRef: GlobalSearchRecordRef | null, enabled: boolean
   return enabled && recordRef?.entity === 'invoice' && recordRef.fromList ? recordRef.id : ''
 }
 
+function usePurchaseOrderPaletteData(purchaseOrderId: string) {
+  const purchaseOrderQuery = usePurchaseOrder(purchaseOrderId)
+  const unbilledReceiptsQuery = useUnbilledReceipts(purchaseOrderQuery.data?.vendor_id)
+  const unbilledCount = purchaseOrderQuery.data
+    ? (unbilledReceiptsQuery.data ?? []).filter(
+        (item) => item.purchaseOrderNumber === purchaseOrderQuery.data?.order_number,
+      ).length
+    : 0
+  return {
+    purchaseOrder: purchaseOrderQuery.data
+      ? { ...purchaseOrderQuery.data, unbilledCount }
+      : undefined,
+    isLoading: purchaseOrderQuery.isLoading,
+  }
+}
+
 export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean, role: string | undefined, inspectionEnabled: boolean) {
   const orderData = useOrderPaletteData(idOfEntity(recordRef, 'workshop_order', enabled))
   const { isLoadingLoaners, ...actionLists } = usePaletteActionLists(recordRef, enabled)
@@ -87,6 +106,8 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
   const invoiceQuery = useInvoice(listInvoiceId(recordRef, enabled))
   const salesOrderQuery = useSalesOrder(idOfEntity(recordRef, 'sales_order', enabled))
   const vehicleStockQuery = useVehicleStockDetail(idOfEntity(recordRef, 'vehicle_stock', enabled))
+  const purchaseOrderData = usePurchaseOrderPaletteData(idOfEntity(recordRef, 'purchase_order', enabled))
+  const vendorQuery = useVendor(idOfEntity(recordRef, 'vendor', enabled))
 
   const loadingByEntity: Record<GlobalSearchRecordRef['entity'], boolean> = {
     workshop_order: orderData.isLoading,
@@ -98,6 +119,8 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     loaner_booking: loanerBookingQuery.isLoading,
     credit_note: creditNoteQuery.isLoading,
     sales_order: salesOrderQuery.isLoading,
+    purchase_order: purchaseOrderData.isLoading,
+    vendor: vendorQuery.isLoading,
     invoice: invoiceQuery.isLoading,
     vehicle_stock: vehicleStockQuery.isLoading,
     vehicle_stock_list: false,
@@ -121,6 +144,8 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     tyreSet: tyreSetQuery.data,
     creditNote: creditNoteQuery.data,
     salesOrder: salesOrderQuery.data,
+    purchaseOrder: purchaseOrderData.purchaseOrder,
+    vendor: vendorQuery.data,
     invoice: invoiceQuery.data,
     vehicleStock: vehicleStockQuery.data,
     isLoadingContext: Boolean(enabled && recordRef && loadingByEntity[recordRef.entity]),

@@ -1,4 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -7,6 +8,8 @@ import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { toast } from 'sonner'
 import { formatDate } from '@/lib/format'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { runPurchaseOrderDetailMarkSent } from '@/features/actions/purchasing-vendor-actions'
 import PurchaseOrderDetail from './PurchaseOrderDetail'
 
 registerGermanUiForTests()
@@ -157,6 +160,20 @@ describe('PurchaseOrderDetail autosave', () => {
       markAsSent.mock.invocationCallOrder[0],
     )
   })
+
+  it('runs the page mark-as-sent handler when Cmd+K targets this order', () => {
+    renderPage()
+
+    expect(runPurchaseOrderDetailMarkSent('po-1')).toBe(true)
+    expect(markAsSent).toHaveBeenCalledWith('po-1')
+  })
+
+  it('leaves mark-as-sent to the palette when the order is not the open page', () => {
+    renderPage()
+
+    expect(runPurchaseOrderDetailMarkSent('po-other')).toBe(false)
+    expect(markAsSent).not.toHaveBeenCalled()
+  })
 })
 
 const detail = deFinance.purchaseOrders.detail
@@ -179,7 +196,6 @@ describe('PurchaseOrderDetail behavior', () => {
   let deleteMutate: ReturnType<typeof vi.fn>
   let receiveMutate: ReturnType<typeof vi.fn>
   let markAsSentAsync: ReturnType<typeof vi.fn>
-  let confirmMock: ReturnType<typeof vi.fn>
 
   const setPo = (po: unknown) =>
     asMock(purchaseOrderApi.usePurchaseOrder).mockReturnValue({
@@ -204,8 +220,6 @@ describe('PurchaseOrderDetail behavior', () => {
     deleteMutate = vi.fn()
     receiveMutate = vi.fn()
     markAsSentAsync = vi.fn().mockResolvedValue({})
-    confirmMock = vi.fn().mockReturnValue(true)
-    vi.stubGlobal('confirm', confirmMock)
 
     setPo(draftPurchaseOrder)
     setInventory([])
@@ -237,6 +251,7 @@ describe('PurchaseOrderDetail behavior', () => {
       <QueryClientProvider client={new QueryClient()}>
         <MemoryRouter>
           <PurchaseOrderDetail />
+          <EntityActionConfirmHost />
         </MemoryRouter>
       </QueryClientProvider>,
     )
@@ -386,10 +401,11 @@ describe('PurchaseOrderDetail behavior', () => {
     })
 
     it('does not delete when the confirm dialog is declined', () => {
-      confirmMock.mockReturnValue(false)
       renderPage()
       fireEvent.click(screen.getByRole('button', { name: /Position löschen/ }))
-      expect(confirmMock).toHaveBeenCalledWith(detail.deleteItemConfirm)
+      const dialog = screen.getByRole('alertdialog')
+      expect(within(dialog).getByText(detail.deleteItemConfirm)).toBeInTheDocument()
+      fireEvent.click(within(dialog).getByRole('button', { name: deCommon.actions.cancel }))
       expect(deleteMutate).not.toHaveBeenCalled()
     })
 
@@ -397,6 +413,8 @@ describe('PurchaseOrderDetail behavior', () => {
       succeedWith(deleteMutate)
       renderPage()
       fireEvent.click(screen.getByRole('button', { name: /Position löschen/ }))
+      const dialog = screen.getByRole('alertdialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: deFinance.actions.delete }))
       expect(deleteMutate).toHaveBeenCalledWith({ orderId: 'po-1', itemId: 'item-1' }, expect.any(Object))
       expect(toast.success).toHaveBeenCalledWith(detail.toast.itemDeleted)
     })
@@ -405,6 +423,8 @@ describe('PurchaseOrderDetail behavior', () => {
       failWith(deleteMutate)
       renderPage()
       fireEvent.click(screen.getByRole('button', { name: /Position löschen/ }))
+      const dialog = screen.getByRole('alertdialog')
+      fireEvent.click(within(dialog).getByRole('button', { name: deFinance.actions.delete }))
       expect(toast.error).toHaveBeenCalledWith(detail.toast.deleteItemFailed)
     })
   })
@@ -842,6 +862,61 @@ describe('PurchaseOrderDetail behavior', () => {
       const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
       expect(confirm).toBeDisabled()
       expect(confirm).toHaveAttribute('aria-busy', 'true')
+    })
+  })
+
+  describe('palette ?action= handoff (Scenario 4)', () => {
+    const renderAt = (entry: string) =>
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={[entry]}>
+            <PurchaseOrderDetail />
+            <EntityActionConfirmHost />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+
+    it('opens the receive goods dialog when ?action=purchaseOrder.receive is present', () => {
+      renderAt('/purchase-orders/po-1?action=purchaseOrder.receive')
+      expect(
+        screen.getByRole('heading', {
+          name: detail.receiveDialog.title.replace('{{orderNumber}}', draftPurchaseOrder.order_number),
+        }),
+      ).toBeInTheDocument()
+    })
+
+    it('focuses the quick-add part search input when ?action=purchaseOrder.quickAdd is present', () => {
+      renderAt('/purchase-orders/po-1?action=purchaseOrder.quickAdd')
+      expect(searchInput()).toHaveFocus()
+    })
+
+    it('keeps ?action=purchaseOrder.quickAdd until the order has loaded, then focuses the search', () => {
+      function Harness() {
+        const [loaded, setLoaded] = useState(false)
+        asMock(purchaseOrderApi.usePurchaseOrder).mockReturnValue(
+          loaded
+            ? { data: draftPurchaseOrder, isLoading: false, error: null }
+            : { data: undefined, isLoading: true, error: null },
+        )
+        return (
+          <>
+            <button type="button" aria-label="load-order" onClick={() => setLoaded(true)} />
+            <PurchaseOrderDetail />
+          </>
+        )
+      }
+
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <MemoryRouter initialEntries={['/purchase-orders/po-1?action=purchaseOrder.quickAdd']}>
+            <Harness />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      )
+      expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: 'load-order' }))
+      expect(searchInput()).toHaveFocus()
     })
   })
 })

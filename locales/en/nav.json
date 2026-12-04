@@ -157,7 +157,9 @@
       "estimate": "Actions for estimate {{number}} v{{version}}",
       "creditNote": "Actions for credit note {{number}}",
       "salesOrder": "Actions for {{orderNo}}",
-      "vehicleStock": "Actions for {{vehicle}}"
+      "vehicleStock": "Actions for {{vehicle}}",
+      "purchaseOrder": "Actions for {{orderNo}}",
+      "vendor": "Actions for {{name}}"
     },
     "savedViews": {
       "heading": "Saved views",

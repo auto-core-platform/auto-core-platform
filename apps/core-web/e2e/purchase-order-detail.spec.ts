@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { DE_STATUS } from "./helpers/de-enums";
 import { DE_FINANCE } from "./helpers/de-finance";
+import deCommon from "../../../locales/de/common.json" with { type: "json" };
+import deWorkshop from "../../../locales/de/workshop.json" with { type: "json" };
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { expectNoPageScroll, PHONE_WIDTHS } from "./utils/phone-layout";
 import {
@@ -456,5 +458,184 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     const row = page.locator("tbody tr").first();
     await expect(row.locator("td").nth(3)).toHaveText("10");
     await expect(row.locator("td").nth(4)).toHaveText("0");
+  });
+
+  // AUT-707: Cmd+K parity, ?action= dialog handoff, and registry confirm dialog at 1280px and 375px.
+  test("AUT-707: purchase order Cmd+K actions, ?action= receive handoff, and delete confirm at 1280 and 375px", async ({
+    page,
+  }, testInfo) => {
+    const mockVendor = createMockVendor({
+      id: VENDOR_ID,
+      name: "Nordstern Ersatzteile GmbH",
+    });
+    const mockPO = createMockPurchaseOrder({
+      id: PO_ID,
+      order_number: "PO-2026-0707",
+      status: "DRAFT",
+      vendor_id: VENDOR_ID,
+      vendor: mockVendor,
+      items: [
+        {
+          id: "item-1",
+          catalog_item_id: "cat-1",
+          quantity: 4,
+          quantity_received: 0,
+          unit_cost: 15.0,
+          catalog_item: { sku: "TEST-SKU-1", name: "Test Part" },
+        },
+      ],
+    });
+
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) =>
+      route.fulfill({ json: [] }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher("/api/search/stream"), (route) =>
+      route.fulfill({ status: 200, contentType: "application/x-ndjson", body: "" }),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`),
+      async (route) => route.fulfill({ json: mockPO }),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher("/api/vendors"),
+      async (route) => route.fulfill({ json: createMockListResponse([mockVendor]) }),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher("/api/inventory"),
+      async (route) => route.fulfill({ json: createMockListResponse([]) }),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`),
+      async (route) => route.fulfill({ json: [] }),
+    );
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.goto(`/purchase-orders/${PO_ID}`);
+    await expect(page.getByRole("heading", { name: "PO-2026-0707", exact: true })).toBeVisible();
+
+    await page.keyboard.press("ControlOrMeta+k");
+    const palette = page.getByRole("dialog");
+    await expect(palette).toBeVisible();
+    await expect(palette.getByText(DE_FINANCE.actions.markAsSent)).toBeVisible();
+    await expect(palette.getByText(DE_FINANCE.actions.receiveGoods)).toBeVisible();
+    await expect(palette.getByText(DE_FINANCE.purchaseOrders.detail.quickAddLabel)).toBeVisible();
+    await expect(
+      palette.getByText(DE_FINANCE.purchaseOrders.detail.createBill_other.replace("{{count}}", "0")),
+    ).toBeVisible();
+    await testInfo.attach("po-detail-palette-de-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+
+    await palette.getByText(DE_FINANCE.actions.receiveGoods).click();
+    const receiveDialog = page.getByRole("dialog");
+    await expect(
+      receiveDialog.getByRole("heading", {
+        name: DE_FINANCE.purchaseOrders.detail.receiveDialog.title.replace("{{orderNumber}}", "PO-2026-0707"),
+      }),
+    ).toBeVisible();
+    await testInfo.attach("po-detail-receive-dialog-de-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+    await receiveDialog.getByRole("button", { name: DE_FINANCE.actions.cancel }).click();
+    await expect(receiveDialog).toBeHidden();
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await page.getByRole("button", { name: `${DE_FINANCE.purchaseOrders.detail.deleteItem} TEST-SKU-1 Test Part` }).click();
+    const confirmDialog = page.getByRole("alertdialog");
+    await expect(confirmDialog.getByText(DE_FINANCE.purchaseOrders.detail.deleteItemConfirm)).toBeVisible();
+    await testInfo.attach("po-detail-delete-confirm-de-375", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+  });
+
+  // AUT-707: TECH cannot run purchasing actions, and the mechanic shell still opens Cmd+K on these URLs.
+  test("AUT-707: TECH Cmd+K on a purchase order and a vendor hides the record actions", async ({
+    page,
+  }, testInfo) => {
+    const mockVendor = createMockVendor({
+      id: VENDOR_ID,
+      name: "Nordstern Ersatzteile GmbH",
+    });
+    const mockPO = createMockPurchaseOrder({
+      id: PO_ID,
+      order_number: "PO-2026-0707",
+      status: "DRAFT",
+      vendor_id: VENDOR_ID,
+      vendor: mockVendor,
+      items: [
+        {
+          id: "item-1",
+          catalog_item_id: "cat-1",
+          quantity: 4,
+          quantity_received: 0,
+          unit_cost: 15.0,
+          catalog_item: { sku: "TEST-SKU-1", name: "Test Part" },
+        },
+      ],
+    });
+
+    await page.addInitScript(() => {
+      window.localStorage.setItem("e2e-active-role", "TECH");
+    });
+    await page.route(AutoCorePage.apiRouteMatcher("/api/me/sites"), (route) =>
+      route.fulfill({ json: [] }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher("/api/search/stream"), (route) =>
+      route.fulfill({ status: 200, contentType: "application/x-ndjson", body: "" }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), (route) =>
+      route.fulfill({ json: mockPO }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), (route) =>
+      route.fulfill({ json: [] }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) =>
+      route.fulfill({ json: mockVendor }),
+    );
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+
+    const purchaseOrderLoaded = page.waitForResponse((response) => {
+      const pathname = new URL(response.url()).pathname
+      return pathname.endsWith(`/api/purchase-orders/${PO_ID}`) && response.ok()
+    });
+    await page.goto(`/purchase-orders/${PO_ID}`);
+    await expect(page.getByText(deWorkshop.mechanic.accessDenied.title)).toBeVisible();
+    await expect(page.getByText(deCommon.shell.mechanicBadge, { exact: true })).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+k");
+    const purchaseOrderPalette = page.getByRole("dialog");
+    await expect(purchaseOrderPalette).toBeVisible();
+    await purchaseOrderLoaded;
+    await expect(purchaseOrderPalette.getByText(DE_FINANCE.actions.markAsSent)).toHaveCount(0);
+    await expect(purchaseOrderPalette.getByText(DE_FINANCE.actions.receiveGoods)).toHaveCount(0);
+    await expect(purchaseOrderPalette.getByText(DE_FINANCE.purchaseOrders.detail.quickAddLabel)).toHaveCount(0);
+    await expect(purchaseOrderPalette.getByText(DE_FINANCE.vendors.detail.importPriceList)).toHaveCount(0);
+    await testInfo.attach("po-detail-palette-tech-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
+
+    await page.keyboard.press("Escape");
+    const vendorLoaded = page.waitForResponse((response) => {
+      const pathname = new URL(response.url()).pathname
+      return pathname.endsWith(`/api/vendors/${VENDOR_ID}`) && response.ok()
+    });
+    await page.goto(`/vendors/${VENDOR_ID}`);
+    await expect(page.getByText(deWorkshop.mechanic.accessDenied.title)).toBeVisible();
+    await page.keyboard.press("ControlOrMeta+k");
+    const vendorPalette = page.getByRole("dialog");
+    await expect(vendorPalette).toBeVisible();
+    await vendorLoaded;
+    await expect(vendorPalette.getByText(DE_FINANCE.vendors.detail.importPriceList, { exact: true })).toHaveCount(0);
+    await expect(vendorPalette.getByText(DE_FINANCE.vendors.detail.purchaseOrder, { exact: true })).toHaveCount(0);
+    await expect(vendorPalette.getByText(DE_FINANCE.vendors.detail.purchaseBill, { exact: true })).toHaveCount(0);
+    await expect(vendorPalette.getByText(DE_FINANCE.actions.markAsSent, { exact: true })).toHaveCount(0);
+    await testInfo.attach("vendor-detail-palette-tech-1280", {
+      body: await page.screenshot(),
+      contentType: "image/png",
+    });
   });
 });

@@ -41,6 +41,10 @@ export function canManageCustomerNotes(role: string | null | undefined): boolean
   return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
 }
 
+export function canLiftCustomerLegacyRestriction(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+}
+
 /** Mirrors list delete access: any signed-in role that can open the customer list. */
 export function canDeleteCustomerFromList(role: string | null | undefined): boolean {
   return role !== ''
@@ -160,6 +164,15 @@ export function canViewTeamLeave(role: string | null | undefined): boolean {
 /** Any signed-in member with an employee record can book leave. */
 export function canBookLeave(role: string | null | undefined): boolean {
   return typeof role === 'string' && role !== ''
+}
+
+/** Mechanics (TECH) stay on the mechanic shell; back-office roles manage purchase orders and vendors. */
+export function canManagePurchaseOrders(role: string | null | undefined): boolean {
+  return role !== '' && role !== 'TECH'
+}
+
+export function canManageVendors(role: string | null | undefined): boolean {
+  return role !== '' && role !== 'TECH'
 }
 
 /** Tyre storage hotel write actions (edit, check-in, check-out, move, dispose, create). */

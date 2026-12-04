@@ -34,7 +34,11 @@ const baseCustomerEmailInput: EnqueueNotificationInput = {
 };
 
 function makeTx(overrides: {
-  customer?: { contact_email_ok: boolean } | null;
+  customer?: {
+    contact_email_ok: boolean;
+    legacy_restricted_at?: Date | null;
+    custom_fields?: Record<string, unknown>;
+  } | null;
   events?: Array<Record<string, unknown>>;
   processingStatus?: 'ACTIVE' | 'RESTRICTED';
 }) {
@@ -100,6 +104,27 @@ describe('evaluateOutboxContactPermission', () => {
       baseCustomerEmailInput,
     );
     expect(result).toEqual({ action: 'allow' });
+  });
+
+  it('blocks marketing for a privacy objection and still allows confirmed order mail', async () => {
+    const tx = makeTx({
+      customer: {
+        contact_email_ok: true,
+        custom_fields: { privacy_objection: true },
+      },
+    });
+    const order = await evaluateOutboxContactPermission(tx as never, baseCustomerEmailInput);
+    expect(order).toEqual({ action: 'allow' });
+    const marketing = await evaluateOutboxContactPermission(tx as never, {
+      ...baseCustomerEmailInput,
+      consentPurpose: 'NEWSLETTER',
+      occurrenceId: 'occ-marketing',
+    });
+    expect(marketing).toEqual({
+      action: 'block',
+      reason: 'PROCESSING_RESTRICTED',
+      customerId: CUSTOMER,
+    });
   });
 
   it('blocks marketing without consent', async () => {

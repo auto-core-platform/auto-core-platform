@@ -53,6 +53,9 @@
     "delete": "Löschen",
     "actions": {
       "open": "Kunde öffnen"
+    },
+    "filters": {
+      "restricted": "Eingeschränkt"
     }
   },
   "peek": {
@@ -66,6 +69,12 @@
     "breadcrumbFallback": "Kunde",
     "backAria": "Zurück zur Kundenliste",
     "companyBadge": "Unternehmen",
+    "restrictedBadge": "Eingeschränkt",
+    "liftRestriction": "Einschränkung aufheben",
+    "liftRestrictionConfirmTitle": "Einschränkung aufheben",
+    "liftRestrictionConfirm": "Altbestand-Einschränkung für diesen Kunden aufheben?",
+    "liftRestrictionSuccess": "Einschränkung aufgehoben",
+    "liftRestrictionFailed": "Einschränkung konnte nicht aufgehoben werden",
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
     "noVehicleForService": "Kein Fahrzeug vorhanden. Legen Sie zuerst ein Fahrzeug an, um einen Werkstattauftrag zu erstellen.",

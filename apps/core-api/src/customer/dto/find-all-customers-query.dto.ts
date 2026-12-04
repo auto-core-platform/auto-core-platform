@@ -62,6 +62,15 @@ export class FindAllCustomersQueryDto {
   @IsOptional()
   @IsString()
   limit?: string;
+
+  @ApiPropertyOptional({
+    enum: ['true', 'false', 'all'],
+    description:
+      'Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers).',
+  })
+  @IsOptional()
+  @IsIn(['true', 'false', 'all'])
+  restricted?: 'true' | 'false' | 'all';
 }
 
 export class CustomersCappedCountQueryDto {
@@ -76,4 +85,13 @@ export class CustomersCappedCountQueryDto {
   @IsOptional()
   @IsIn(['PRIVATE', 'COMPANY'])
   type?: 'PRIVATE' | 'COMPANY';
+
+  @ApiPropertyOptional({
+    enum: ['true', 'false', 'all'],
+    description:
+      'Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers).',
+  })
+  @IsOptional()
+  @IsIn(['true', 'false', 'all'])
+  restricted?: 'true' | 'false' | 'all';
 }

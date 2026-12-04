@@ -116,6 +116,31 @@ describe('parseGlobalSearchRecordRef', () => {
     expect(parseGlobalSearchRecordRef('/vehicle-stock/veh-1/listing')).toBeNull()
   })
 
+  it('reads purchase order detail and focused list rows but not create or list-only paths', () => {
+    expect(parseGlobalSearchRecordRef('/purchase-orders/po-1')).toEqual({
+      entity: 'purchase_order',
+      id: 'po-1',
+    })
+    expect(parseGlobalSearchRecordRef('/purchase-orders', 'po-2')).toEqual({
+      entity: 'purchase_order',
+      id: 'po-2',
+    })
+    expect(parseGlobalSearchRecordRef('/purchase-orders/new')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/purchase-orders')).toBeNull()
+  })
+
+  it('reads vendor detail and focused list rows but not list-only path', () => {
+    expect(parseGlobalSearchRecordRef('/vendors/vendor-1')).toEqual({
+      entity: 'vendor',
+      id: 'vendor-1',
+    })
+    expect(parseGlobalSearchRecordRef('/vendors', 'vendor-2')).toEqual({
+      entity: 'vendor',
+      id: 'vendor-2',
+    })
+    expect(parseGlobalSearchRecordRef('/vendors')).toBeNull()
+  })
+
   it('ignores list routes and nested workshop paths', () => {
     expect(parseGlobalSearchRecordRef('/workshop/orders')).toBeNull()
     expect(parseGlobalSearchRecordRef('/workshop/orders/order-1/check-in')).toBeNull()

@@ -3,8 +3,9 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useVendors } from '@/api/vendors'
 import { useBrands } from '@/api/brands'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { DocumentSaveIndicator } from '@/components/document-save/DocumentSaveIndicator'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { cn } from '@/lib/utils'
 import type { Brand, Vendor } from '@/api/types'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -58,10 +59,13 @@ function BrandStep({
             ) : (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                     {brands?.map(brand => (
-                        <Button
+                        <button
+                            type="button"
                             key={brand.id}
-                            variant={selectedBrand?.id === brand.id ? "default" : "outline"}
-                            className="h-24 flex flex-col gap-2 p-4"
+                            className={cn(
+                                buttonVariants({ variant: selectedBrand?.id === brand.id ? "default" : "outline" }),
+                                "h-24 flex flex-col gap-2 p-4",
+                            )}
                             onClick={() => {
                                 setSelectedBrand(brand)
                                 setSelectedVendorId('')
@@ -70,7 +74,7 @@ function BrandStep({
                         >
                             {brand.logoUrl && <img src={brand.logoUrl} className="h-8 object-contain" alt="" />}
                             <span className={brand.logoUrl ? "text-xs" : "text-lg"}>{brand.name}</span>
-                        </Button>
+                        </button>
                     ))}
                 </div>
             )}
@@ -147,11 +151,18 @@ function VendorStep({
             </div>
 
             <div className="flex justify-between mt-8">
-                <Button variant="outline" onClick={() => {
-                    clearPendingSave()
-                    setStep(1)
-                }}>{t('actions.back')}</Button>
+                <button
+                    type="button"
+                    className={buttonVariants({ variant: "outline" })}
+                    onClick={() => {
+                        clearPendingSave()
+                        setStep(1)
+                    }}
+                >
+                    {t('actions.back')}
+                </button>
                 <Button
+                    data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}
                     className="max-sm:min-h-11"
                     onClick={handleCreatePO}
                     disabled={!selectedVendorId || isCreating}

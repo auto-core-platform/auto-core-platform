@@ -10,6 +10,8 @@ export type GlobalSearchRecordRef =
   | { entity: 'credit_note'; id: string }
   | { entity: 'invoice'; id: string; fromList?: boolean }
   | { entity: 'sales_order'; id: string }
+  | { entity: 'purchase_order'; id: string }
+  | { entity: 'vendor'; id: string }
   /** An estimate version of the estimates list, known only while its row has focus. */
   | { entity: 'estimate'; id: string }
   /** The loaner fleet page: the focused fleet row, or an empty id for the page-level actions. */
@@ -41,6 +43,10 @@ const RESERVED_VEHICLE_STOCK_DETAIL_SEGMENTS = new Set([
 const RESERVED_VEHICLE_PURCHASE_SEGMENTS = new Set(['new'])
 const RESERVED_VEHICLE_SALE_SEGMENTS = new Set(['new'])
 
+const RESERVED_PURCHASE_ORDER_DETAIL_SEGMENTS = new Set([
+  APP_ROUTE_PATHS.purchaseOrderNew.replace(`${APP_ROUTE_PATHS.purchaseOrders}/`, ''),
+])
+
 const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
   path: string
   entity: GlobalSearchRecordRef['entity']
@@ -57,11 +63,15 @@ const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
   { path: APP_ROUTE_PATHS.salesOrderDetail, entity: 'sales_order', reservedSegments: RESERVED_SALES_ORDER_DETAIL_SEGMENTS },
   { path: APP_ROUTE_PATHS.vehicleStockPurchaseDetail, entity: 'vehicle_purchase', reservedSegments: RESERVED_VEHICLE_PURCHASE_SEGMENTS },
   { path: APP_ROUTE_PATHS.vehicleStockSaleDetail, entity: 'vehicle_sale', reservedSegments: RESERVED_VEHICLE_SALE_SEGMENTS },
+  { path: APP_ROUTE_PATHS.purchaseOrderDetail, entity: 'purchase_order', reservedSegments: RESERVED_PURCHASE_ORDER_DETAIL_SEGMENTS },
+  { path: APP_ROUTE_PATHS.vendorDetail, entity: 'vendor' },
 ]
 
 const FOCUSED_LIST_ROUTES = [
   { path: APP_ROUTE_PATHS.workshopEstimates, entity: 'estimate' },
   { path: APP_ROUTE_PATHS.salesOrders, entity: 'sales_order' },
+  { path: APP_ROUTE_PATHS.purchaseOrders, entity: 'purchase_order' },
+  { path: APP_ROUTE_PATHS.vendors, entity: 'vendor' },
   { path: APP_ROUTE_PATHS.customers, entity: 'customer' },
   { path: APP_ROUTE_PATHS.vehicles, entity: 'vehicle' },
   { path: APP_ROUTE_PATHS.vehicleStock, entity: 'vehicle_stock_list' },
