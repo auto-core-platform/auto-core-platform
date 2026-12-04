@@ -5,6 +5,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsEnum,
   IsInt,
   IsISO8601,
@@ -15,8 +16,12 @@ import {
   Max,
   MaxLength,
   Min,
+  Validate,
   ValidateBy,
   ValidateNested,
+  ValidatorConstraint,
+  type ValidationArguments,
+  type ValidatorConstraintInterface,
 } from 'class-validator';
 import {
   TyreConstruction,
@@ -47,31 +52,52 @@ function IsHundredthPrecision() {
   });
 }
 
+/** Inner and outer are optional, but only together: middle alone, or all three points. */
+@ValidatorConstraint({ name: 'tyreTreadPointPair', async: false })
+class TyreTreadPointPairConstraint implements ValidatorConstraintInterface {
+  validate(_value: unknown, args?: ValidationArguments): boolean {
+    const wheel = args?.object as CreateTyreWheelDto;
+    return (wheel.treadInnerMm != null) === (wheel.treadOuterMm != null);
+  }
+
+  defaultMessage(): string {
+    return 'treadInnerMm and treadOuterMm must both be set or both be omitted';
+  }
+}
+
 export class CreateTyreWheelDto {
   @ApiProperty({ enum: TyreWheelPosition })
   @IsEnum(TyreWheelPosition)
   position!: TyreWheelPosition;
 
-  @ApiProperty({ minimum: 0, maximum: 20, multipleOf: 0.01 })
+  @ApiPropertyOptional({ minimum: 0, maximum: 20, multipleOf: 0.01 })
+  @IsOptional()
   @IsNumber()
   @IsHundredthPrecision()
   @Min(0)
   @Max(20)
-  treadInnerMm!: number;
+  treadInnerMm?: number;
 
   @ApiProperty({ minimum: 0, maximum: 20, multipleOf: 0.01 })
   @IsNumber()
   @IsHundredthPrecision()
   @Min(0)
   @Max(20)
+  @Validate(TyreTreadPointPairConstraint)
   treadMiddleMm!: number;
 
-  @ApiProperty({ minimum: 0, maximum: 20, multipleOf: 0.01 })
+  @ApiPropertyOptional({ minimum: 0, maximum: 20, multipleOf: 0.01 })
+  @IsOptional()
   @IsNumber()
   @IsHundredthPrecision()
   @Min(0)
   @Max(20)
-  treadOuterMm!: number;
+  treadOuterMm?: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  unevenWear?: boolean;
 
   @ApiProperty({ enum: TyreSeason })
   @IsEnum(TyreSeason)
@@ -232,6 +258,10 @@ export class TyreEvaluationResponseDto implements TyreEvaluation {
   reasonCodes!: TyreReasonCode[];
   @ApiProperty()
   minimumTreadMm!: number;
+  @ApiPropertyOptional({ enum: [1, 3] })
+  treadPointsMeasured?: number;
+  @ApiPropertyOptional()
+  unevenWear?: boolean;
   @ApiProperty({ type: TyreThresholdsResponseDto, nullable: true })
   thresholds!: TyreThresholdsResponseDto | null;
   @ApiPropertyOptional({ type: TyreAgeRecommendationsResponseDto })

@@ -22,9 +22,9 @@ export function captureTyreWheel(
   try {
     return {
       position: wheel.position,
-      tread_inner_mm: wheel.treadInnerMm,
+      tread_inner_mm: wheel.treadInnerMm ?? null,
       tread_middle_mm: wheel.treadMiddleMm,
-      tread_outer_mm: wheel.treadOuterMm,
+      tread_outer_mm: wheel.treadOuterMm ?? null,
       brand: wheel.brand ?? null,
       model: wheel.model ?? null,
       size: wheel.size ?? null,

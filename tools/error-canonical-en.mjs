@@ -46,7 +46,7 @@ export const CANONICAL_EN_MESSAGES = {
   TYRE_THRESHOLDS_INVALID:
     'The tire evaluation thresholds are invalid. Check the recommended thresholds; they must not be below the defaults or above 20 mm. Legal minimums cannot be changed.',
   TYRE_TREAD_INVALID:
-    'The tread depth is invalid. Enter a value between 0 and 20 mm with at most two decimal places at each measurement point.',
+    'The tread depth is invalid. Enter a value between 0 and 20 mm with at most two decimal places.',
   CHECK_IN_DAMAGE_TYPE_INVALID: 'This damage type is not valid for a check-in marker.',
   CHECK_IN_ZONE_INVALID: 'This vehicle zone is not valid for a check-in marker.',
   CHECK_IN_MEDIA_UPLOADER_REQUIRED:

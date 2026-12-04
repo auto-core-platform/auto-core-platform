@@ -1,3 +1,4 @@
+import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { EstimateScope } from './workshop-estimate-scope.js';
 import { effectiveEstimateStatus } from './workshop-estimate-version-expiry.js';
@@ -10,6 +11,68 @@ import {
   decodeEstimateKeysetCursor,
   encodeEstimateKeysetCursor,
 } from './workshop-estimate-version-site-list.read.support.js';
+
+export const ESTIMATE_VERSION_SITE_LIST_SELECT = {
+  id: true,
+  version: true,
+  status: true,
+  sent_at: true,
+  valid_until: true,
+  total_net: true,
+  total_gross: true,
+  approvals: {
+    orderBy: [{ decided_at: 'desc' }],
+    take: 1,
+    select: {
+      decided_at: true,
+      channel: true,
+    },
+  },
+  estimate: {
+    select: {
+      estimate_number: true,
+      workshop_order_id: true,
+      site_id: true,
+      workshop_order: {
+        select: {
+          customer_id: true,
+          order_number: true,
+          customer: {
+            select: {
+              company_name: true,
+              first_name: true,
+              last_name: true,
+            },
+          },
+          vehicle: { select: { plate: true } },
+        },
+      },
+    },
+  },
+} satisfies Prisma.WorkshopEstimateVersionSelect;
+
+export type SelectedEstimateVersionListRow =
+  Prisma.WorkshopEstimateVersionGetPayload<{
+    select: typeof ESTIMATE_VERSION_SITE_LIST_SELECT;
+  }>;
+
+export function mapEstimateVersionListRow(
+  row: SelectedEstimateVersionListRow,
+  now: Date,
+): SiteEstimateVersionListRow {
+  return {
+    id: row.id,
+    version: row.version,
+    valid_until: row.valid_until,
+    status: effectiveEstimateStatus(row, now),
+    sent_at: row.sent_at,
+    decided_at: row.approvals[0]?.decided_at ?? null,
+    channel: row.approvals[0]?.channel ?? null,
+    total_net: row.total_net,
+    total_gross: row.total_gross,
+    estimate: row.estimate,
+  };
+}
 
 export async function querySiteEstimateVersionsPage(
   prisma: PrismaService,
@@ -34,60 +97,14 @@ export async function querySiteEstimateVersionsPage(
     where,
     orderBy: [{ sent_at: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }],
     take,
-    select: {
-      id: true,
-      version: true,
-      status: true,
-      sent_at: true,
-      valid_until: true,
-      total_net: true,
-      total_gross: true,
-      approvals: {
-        orderBy: [{ decided_at: 'desc' }],
-        take: 1,
-        select: {
-          decided_at: true,
-          channel: true,
-        },
-      },
-      estimate: {
-        select: {
-          estimate_number: true,
-          workshop_order_id: true,
-          site_id: true,
-          workshop_order: {
-            select: {
-              customer_id: true,
-              order_number: true,
-              customer: {
-                select: {
-                  company_name: true,
-                  first_name: true,
-                  last_name: true,
-                },
-              },
-              vehicle: { select: { plate: true } },
-            },
-          },
-        },
-      },
-    },
+    select: ESTIMATE_VERSION_SITE_LIST_SELECT,
   });
 
   const hasMore = rows.length > request.pageSize;
   const pageRows = hasMore ? rows.slice(0, request.pageSize) : rows;
-  const mapped: SiteEstimateVersionListRow[] = pageRows.map((row) => ({
-    id: row.id,
-    version: row.version,
-    valid_until: row.valid_until,
-    status: effectiveEstimateStatus(row, now),
-    sent_at: row.sent_at,
-    decided_at: row.approvals[0]?.decided_at ?? null,
-    channel: row.approvals[0]?.channel ?? null,
-    total_net: row.total_net,
-    total_gross: row.total_gross,
-    estimate: row.estimate,
-  }));
+  const mapped: SiteEstimateVersionListRow[] = pageRows.map((row) =>
+    mapEstimateVersionListRow(row, now),
+  );
 
   const last = pageRows[pageRows.length - 1];
   return {

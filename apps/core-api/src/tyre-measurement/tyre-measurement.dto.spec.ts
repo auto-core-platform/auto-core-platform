@@ -1,5 +1,7 @@
+import { BadRequestException } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+import { createGlobalValidationPipe } from '../common/validation.pipe.js';
 import { CreateTyreMeasurementDto } from './tyre-measurement.dto.js';
 
 const wheel = {
@@ -36,5 +38,42 @@ describe('tyre capture validation', () => {
 
   it('rejects null wheel entries without throwing', async () => {
     await expect(validateWheels([null])).resolves.not.toHaveLength(0);
+  });
+
+  it('rejects two tread points with 400 and accepts the middle point alone', async () => {
+    const pipe = createGlobalValidationPipe();
+    const transform = (body: object) =>
+      pipe.transform(body, {
+        type: 'body',
+        metatype: CreateTyreMeasurementDto,
+      });
+    for (const partial of [
+      { treadOuterMm: undefined },
+      { treadInnerMm: undefined },
+    ]) {
+      await expect(
+        transform({ wheels: [{ ...wheel, ...partial }] }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+    }
+    await expect(
+      transform({
+        wheels: [
+          {
+            position: 'FL',
+            season: 'WINTER',
+            treadMiddleMm: 3.5,
+            unevenWear: true,
+          },
+        ],
+      }),
+    ).resolves.toMatchObject({
+      wheels: [
+        {
+          position: 'FL',
+          treadMiddleMm: 3.5,
+          unevenWear: true,
+        },
+      ],
+    });
   });
 });
