@@ -98,6 +98,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['site_membership'],
   ),
+  'CreditNotesController.cappedCount': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['site_membership'],
+  ),
   'CreditNotesController.getPdf': op(
     'credit_note.read',
     BACK_OFFICE_ACCOUNTING,

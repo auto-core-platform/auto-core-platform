@@ -557,6 +557,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-invoices/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the incoming bill list (ADR-0035) */
+        get: operations["PurchaseInvoiceController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-invoices/{id}": {
         parameters: {
             query?: never;
@@ -4039,6 +4056,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/credit-notes/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the credit note list (ADR-0035) */
+        get: operations["CreditNotesController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/credit-notes": {
         parameters: {
             query?: never;
@@ -4046,6 +4080,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** List credit notes. Offset page by default; `pagination=cursor` returns a keyset page (ADR-0035). */
         get: operations["CreditNotesController_list"];
         put?: never;
         post?: never;
@@ -6967,6 +7002,10 @@ export interface components {
         PurchaseInvoicePaginatedResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
+        };
+        PurchaseInvoiceCursorPageResponseDto: {
+            data: components["schemas"]["PurchaseInvoiceResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         UnbilledReceiptItemDto: {
             purchaseOrderItemId: string;
@@ -11101,6 +11140,10 @@ export interface components {
             remainingLines: components["schemas"]["CreditNoteRemainingLineDto"][];
             pdfGeneratedAt?: string | null;
             pdfGenerationError?: string | null;
+        };
+        CreditNoteCursorPageResponseDto: {
+            data: components["schemas"]["CreditNoteResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         CreditNotePartialLineDto: {
             originalItemId: string;
@@ -15280,14 +15323,26 @@ export interface operations {
     PurchaseInvoiceController_findAll: {
         parameters: {
             query: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: number;
                 order: string;
                 page: string;
                 pageSize: string;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
                 sortBy: string;
+                sortDirection?: "asc" | "desc";
+                /** @description Cursor mode only: `due_date` (default), `invoice_date`, `createdAt` or `vendor_invoice_number`. */
+                sortField?: string;
                 status: string;
                 vendorId: string;
             };
-            header?: never;
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -15298,7 +15353,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PurchaseInvoicePaginatedResponseDto"];
+                    "application/json": components["schemas"]["PurchaseInvoicePaginatedResponseDto"] | components["schemas"]["PurchaseInvoiceCursorPageResponseDto"];
                 };
             };
         };
@@ -15322,6 +15377,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_cappedCount: {
+        parameters: {
+            query?: {
+                status?: string;
+                vendorId?: string;
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
                 };
             };
         };
@@ -21990,15 +22069,15 @@ export interface operations {
             };
         };
     };
-    CreditNotesController_list: {
+    CreditNotesController_cappedCount: {
         parameters: {
             query?: {
-                limit?: number;
                 originalInvoiceId?: string;
-                page?: number;
                 search?: string;
             };
-            header?: never;
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -22009,9 +22088,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNotesController_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                limit?: number;
+                originalInvoiceId?: string;
+                page?: number;
+                /** @description Use `cursor` for ADR-0035 keyset paging (needs the Scope Context header). Omit keeps page/limit. */
+                pagination?: "offset" | "cursor";
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                /** @description Cursor mode only: `createdAt` (default) or `date`. */
+                sortField?: "createdAt" | "date";
+            };
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["PaginatedResponseDto"] & {
                         data?: components["schemas"]["CreditNoteResponseDto"][];
-                    };
+                    }) | components["schemas"]["CreditNoteCursorPageResponseDto"];
                 };
             };
         };

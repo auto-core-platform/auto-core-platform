@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import type { PurchaseInvoice } from '@/api/types'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
+import * as purchaseListApi from '@/api/purchase-invoice-list'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
 import deFinance from '../../../../../locales/de/finance.json'
@@ -14,6 +15,7 @@ import PurchaseBillsPage from './PurchaseBillsPage'
 registerGermanUiForTests()
 
 vi.mock('@/api/usePurchaseInvoices')
+vi.mock('@/api/purchase-invoice-list')
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
@@ -84,9 +86,9 @@ describe('PurchaseBillsPage row context Delete', () => {
   })
 
   it('exposes Delete for draft bills', () => {
-    asMock(purchaseApi.usePurchaseInvoices).mockReturnValue({
-      data: { data: [makeBill()], meta: { pageCount: 1, page: 1, pageSize: 10, total: 1 } },
-      isLoading: false,
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [makeBill()],
+      tableProps: { pageCount: 1, isLoading: false },
     })
 
     renderPage()
@@ -96,12 +98,9 @@ describe('PurchaseBillsPage row context Delete', () => {
   })
 
   it('hides Delete for posted bills', () => {
-    asMock(purchaseApi.usePurchaseInvoices).mockReturnValue({
-      data: {
-        data: [makeBill({ id: 'bill-posted', vendor_invoice_number: 'VB-002', status: 'POSTED' })],
-        meta: { pageCount: 1, page: 1, pageSize: 10, total: 1 },
-      },
-      isLoading: false,
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [makeBill({ id: 'bill-posted', vendor_invoice_number: 'VB-002', status: 'POSTED' })],
+      tableProps: { pageCount: 1, isLoading: false },
     })
 
     renderPage()
@@ -112,9 +111,9 @@ describe('PurchaseBillsPage row context Delete', () => {
 
   it('deletes a draft bill after confirmation', async () => {
     mutateAsync.mockResolvedValue('bill-draft')
-    asMock(purchaseApi.usePurchaseInvoices).mockReturnValue({
-      data: { data: [makeBill()], meta: { pageCount: 1, page: 1, pageSize: 10, total: 1 } },
-      isLoading: false,
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [makeBill()],
+      tableProps: { pageCount: 1, isLoading: false },
     })
 
     renderPage()
@@ -129,9 +128,9 @@ describe('PurchaseBillsPage row context Delete', () => {
 
   it('toasts the backend error when delete is rejected', async () => {
     mutateAsync.mockRejectedValue(new Error('Invoice not found or no longer in DRAFT status'))
-    asMock(purchaseApi.usePurchaseInvoices).mockReturnValue({
-      data: { data: [makeBill()], meta: { pageCount: 1, page: 1, pageSize: 10, total: 1 } },
-      isLoading: false,
+    asMock(purchaseListApi.usePurchaseInvoiceListState).mockReturnValue({
+      bills: [makeBill()],
+      tableProps: { pageCount: 1, isLoading: false },
     })
 
     renderPage()
