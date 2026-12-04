@@ -17,6 +17,24 @@ describe('buildWorkshopOrderReadyCustomerEmail', () => {
     }
   });
 
+  it('AUT-1168: greets by salutation and title, and letter_salutation overrides', () => {
+    const customer = {
+      ...BASE.customer,
+      type: 'PRIVATE' as const,
+      first_name: 'Max',
+      last_name: 'Muster',
+      salutation: 'MR' as const,
+      title: 'Dr.',
+    };
+    const generated = buildWorkshopOrderReadyCustomerEmail({ ...BASE, customer });
+    const overridden = buildWorkshopOrderReadyCustomerEmail({
+      ...BASE,
+      customer: { ...customer, letter_salutation: 'Lieber Max' },
+    });
+    expect(generated.ok && generated.draft.text.startsWith('Sehr geehrter Herr Dr. Muster,')).toBe(true);
+    expect(overridden.ok && overridden.draft.text.startsWith('Lieber Max,')).toBe(true);
+  });
+
   it('refuses when contact_email_ok is false', () => {
     const result = buildWorkshopOrderReadyCustomerEmail({
       ...BASE,

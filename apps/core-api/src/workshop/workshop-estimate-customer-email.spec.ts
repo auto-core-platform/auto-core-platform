@@ -31,6 +31,35 @@ function refusalCode(input: CustomerEstimateEmailInput): unknown {
   return (error as UnprocessableEntityException).getResponse();
 }
 
+describe('buildCustomerEstimateEmail greeting (AUT-1168)', () => {
+  const person = {
+    ...INPUT.customer,
+    type: 'PRIVATE' as const,
+    first_name: 'Max',
+    last_name: 'Muster',
+    salutation: 'MR' as const,
+    title: 'Dr.',
+  };
+
+  it('greets by salutation, title and last name', () => {
+    const { draft } = buildCustomerEstimateEmail({ ...INPUT, customer: person });
+    expect(draft.text.startsWith('Sehr geehrter Herr Dr. Muster,')).toBe(true);
+  });
+
+  it('lets letter_salutation override the generated greeting', () => {
+    const { draft } = buildCustomerEstimateEmail({
+      ...INPUT,
+      customer: { ...person, letter_salutation: 'Lieber Max' },
+    });
+    expect(draft.text.startsWith('Lieber Max,')).toBe(true);
+  });
+
+  it('keeps the default greeting for a customer record without name fields', () => {
+    const { draft } = buildCustomerEstimateEmail(INPUT);
+    expect(draft.text.startsWith('Sehr geehrte Damen und Herren,')).toBe(true);
+  });
+});
+
 describe('pinCustomerEstimateRecipientEmail', () => {
   it('is stable for tenant, customer, and normalized email', () => {
     const first = pinCustomerEstimateRecipientEmail(

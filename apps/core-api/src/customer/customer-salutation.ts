@@ -105,3 +105,25 @@ export function pickSalutationSnapshot(
     ...(customer.title_suffix ? { title_suffix: customer.title_suffix } : {}),
   };
 }
+
+/**
+ * The greeting for a customer email, or undefined when the customer record lacks the name fields (the template
+ * then falls back to its neutral greeting).
+ */
+export function buildEmailGreeting(
+  customer: Partial<SalutationCustomer>,
+  language: SalutationLanguage,
+): string | undefined {
+  if (!customer.type || customer.last_name === undefined) {
+    return undefined;
+  }
+  return buildLetterGreeting(
+    {
+      ...customer,
+      type: customer.type,
+      first_name: customer.first_name ?? '',
+      last_name: customer.last_name,
+    },
+    language,
+  );
+}

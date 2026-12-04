@@ -86,6 +86,21 @@ for (const viewport of VIEWPORTS) {
       expect((await titlePatch).postDataJSON()).toMatchObject({ title: 'Dr.' });
       await expect(page.getByRole('button', { name: 'Dr.', exact: true })).toBeVisible();
 
+      const suffixPatch = page.waitForRequest(
+        (req) => req.method() === 'PATCH' && req.url().includes(`/api/customers/${CUSTOMER_ID}`),
+      );
+      await page
+        .getByText(DE_CUSTOMERS.salutation.titleSuffix, { exact: true })
+        .locator('xpath=..')
+        .getByRole('button')
+        .click();
+      const suffixInput = page.getByRole('textbox', { name: DE_CUSTOMERS.salutation.aria.titleSuffix });
+      await expect(suffixInput).toBeFocused();
+      await suffixInput.fill('BSc');
+      await suffixInput.blur();
+      expect((await suffixPatch).postDataJSON()).toMatchObject({ title_suffix: 'BSc' });
+      await expect(page.getByRole('button', { name: 'BSc', exact: true })).toBeVisible();
+
       const salutationPatch = page.waitForRequest(
         (req) => req.method() === 'PATCH' && req.url().includes(`/api/customers/${CUSTOMER_ID}`),
       );

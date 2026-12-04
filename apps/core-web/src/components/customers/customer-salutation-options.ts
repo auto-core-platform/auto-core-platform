@@ -9,7 +9,7 @@ export const SALUTATION_OPTION_KEYS = {
   COMPANY: 'salutation.options.COMPANY',
 } as const satisfies Record<CustomerSalutationValue, string>
 
-export const CUSTOMER_SALUTATION_VALUES: readonly CustomerSalutationValue[] = ['MR', 'MS', 'NEUTRAL', 'COMPANY']
+export const CUSTOMER_SALUTATION_VALUES: readonly CustomerSalutationValue[] = ['MR', 'MS', 'NEUTRAL']
 
 /** Radix Select cannot hold an empty value, so "no salutation" gets its own item value. */
 export const NO_SALUTATION = '__none__'

@@ -1,5 +1,5 @@
-import { pickSalutationSnapshot } from '../customer/customer-salutation.js';
 import { UnprocessableEntityException } from '@nestjs/common';
+import { pickSalutationSnapshot } from '../customer/customer-salutation.js';
 import {
   CustomerType,
   type CustomerSalutation,

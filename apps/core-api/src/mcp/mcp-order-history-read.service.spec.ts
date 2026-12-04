@@ -106,13 +106,10 @@ describe('McpOrderHistoryReadService', () => {
   describe('getCustomer', () => {
     it('includes legacy customer numbers from every source in the compact read', async () => {
       const detail = await customerService.findOne();
-      customerService.findOne.mockResolvedValue({
-        ...detail,
-        legacy_ids: [
-          { source_system: 'legacy_system:company_a', external_id: '00123' },
-          { source_system: 'legacy_system:company_b', external_id: '00456' },
-        ],
-      });
+      customerService.findOne.mockResolvedValue({ ...detail, legacy_ids: [
+        { source_system: 'legacy_system:company_a', external_id: '00123' },
+        { source_system: 'legacy_system:company_b', external_id: '00456' },
+      ] });
 
       const result = await service.getCustomer({ customer_id: CUSTOMER_ID });
 
