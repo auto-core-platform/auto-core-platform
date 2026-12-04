@@ -34,6 +34,14 @@ Offset removal for invoices: **not yet.** The unpaged array is still the data so
 
 The offset contract (`page` / `pageSize`, `{ data, meta: { total, page, pageSize, pageCount } }`) stays the default and is unchanged. `order_number` and `status` stay offset (no plan evidence yet); the relation sorts `customer` and `vehicle` stay offset. In cursor mode `page` / `pageSize` return 400 `LIST_CURSOR_PARAM_FORBIDDEN`. Visibility is the offset resolver (`buildWorkshopOrderListWhere`): tenant, active site, search (order number, id, customer name, vehicle make / model / plate / VIN) and the `customerId` + live-status restriction. The cursor binds tenant, active site, sort, direction and the hash of search and `customerId`. Scope Context (ADR-0038) is required on list and count from the first release: missing header 428 `CONTEXT_REQUIRED`, stale or foreign context 412 `CONTEXT_MISMATCH`, checked in one REPEATABLE READ snapshot with the data read. Permission: `workshop.order.read` (TECH gets 403). `createdAt` is `timestamp(3)` on QA; the cursor carries UTC ISO with milliseconds. Index: migration `20261113120000_aut956_workshop_orders_cursor_index`. Plans: [aut956-workshop-orders-explain-evidence.md](./aut956-workshop-orders-explain-evidence.md).
 
+## Workshop estimates (AUT-959)
+
+| Endpoint | Sort field | ASC cursor | DESC cursor | Default / cap | Capped count |
+| --- | --- | --- | --- | --- | --- |
+| `GET /api/workshop/estimates?pagination=cursor` | `sent_at` (default, newest sent first, `NULLS LAST`; `id` tiebreaker in the same direction) | yes | yes | 50 / 100 | `GET /api/workshop/estimates/capped-count` |
+
+The legacy AUT-795 Load more contract (`pageSize`, legacy `cursor`, `{ data, meta: { page_size, next_cursor } }`) stays when `pagination=cursor` is omitted (used for relation/computed sorts `estimate_number`, `order_number`, `customer_name`, `vehicle_plate`, `status`, `valid_until`, `total_gross`). In cursor mode `page` / `pageSize` return 400 `LIST_CURSOR_PARAM_FORBIDDEN`. Visibility matches `buildSiteEstimateVersionsPageWhere`: tenant, active site (`estimate.site_id`), `customerId`, `orderId`, `status` (or `excludeSuperseded: true`), `sentFrom` / `sentTo` (site-local), plus `search` across estimate number, work order number, customer name, and vehicle plate. The cursor binds tenant, active site, sort, direction, and the filter hash. Scope Context (ADR-0038) is required on cursor list and count from day one (428 `CONTEXT_REQUIRED`, 412 `CONTEXT_MISMATCH`, REPEATABLE READ snapshot). Permission: `workshop.estimate.read` (TECH gets 403). Index: migration `20261203120000_aut959_workshop_estimate_versions_cursor_index`. Plans: [aut959-workshop-estimates-explain-evidence.md](./aut959-workshop-estimates-explain-evidence.md).
+
 ## Customers & customer vehicles (AUT-957)
 
 | Endpoint | Sort field | ASC cursor | DESC cursor | Default / cap | Capped count |
@@ -54,6 +62,7 @@ Offset contracts stay the default and are unchanged (`company_name`, `email`, `a
 | `GET /api/vehicle-stock` | `apps/core-web` `vehicleStockKeys` / Vehicle stock list | Infinite list (AUT-890, AUT-958) when a draft-free status is selected with any cursor sort (including `stock_status`); "all statuses" and `ON_ORDER` stay offset |
 | `GET /api/inventory` | `apps/core-web` inventory hooks / Item list | Infinite list (AUT-890) on `sku`, `name`, `price` or no sort; any other sort (`status`, `warehouse_location`) stays offset |
 | `GET /api/sales/invoices` | `apps/core-web` `invoiceKeys` / Invoice list | Infinite list (AUT-891) on `invoice_number`, `date` or no sort; customer, status and total sort stay unpaged |
+| `GET /api/workshop/estimates` | `apps/core-web` `workshopEstimateKeys` / Estimates (KVA) list | Infinite list (AUT-959) on `sent_at` or no sort; other sorts stay on legacy Load more |
 | `GET /api/workshop/orders` | `apps/core-web` `workshopKeys` / Workshop order list | Infinite list (AUT-956) on `createdAt` or no sort; `order_number`, `status`, `customer`, `vehicle` sorts stay offset |
 | `GET /api/customers` | `apps/core-web` `customerKeys` / Customer list | Infinite list (AUT-957) on `createdAt` or no sort; `company_name`, `email`, `address_city` sorts stay offset |
 | `GET /api/vehicles` | `apps/core-web` `vehicleKeys` / Customer vehicle list | Infinite list (AUT-957) on `createdAt` or no sort; `vehicle`, `year`, `vin`, `plate`, `customer` sorts stay offset |

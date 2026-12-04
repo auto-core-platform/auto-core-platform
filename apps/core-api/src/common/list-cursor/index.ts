@@ -8,6 +8,7 @@ export {
   cappedInvoiceListCount,
   cappedSalesOrderListCount,
   cappedVehicleListCount,
+  cappedWorkshopEstimateListCount,
   cappedWorkshopOrderListCount,
 } from './capped-list-count.js';
 export {

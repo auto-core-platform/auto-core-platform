@@ -42,6 +42,9 @@ describe('TyreStorageService', () => {
       customer: {
         findFirst: jest.fn().mockResolvedValue({ id: customerId }),
       },
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ locale: 'de' }),
+      },
       vehicle: {
         findFirst: jest.fn().mockResolvedValue(null),
       },
@@ -475,6 +478,109 @@ describe('TyreStorageService', () => {
         binLabel: 'Shelf B-99',
         plannedSwapOn: expectedSwapOn,
       });
+    });
+  });
+
+  describe('exportDueForSwapCsv (AUT-1121)', () => {
+    function mockDueRow(overrides: {
+      season?: 'WINTER' | 'SUMMER' | 'ALL_SEASON';
+      label?: string;
+      phone?: string | null;
+      firstName?: string;
+      email?: string | null;
+    } = {}) {
+      mockPrisma.tyreSet.findMany.mockResolvedValue([
+        {
+          id: setId,
+          tenant_id: tenantId,
+          site_id: siteId,
+          customer_id: customerId,
+          vehicle_id: null,
+          location_id: locationId,
+          label: overrides.label ?? 'Winterräder W-1130QA',
+          season: overrides.season ?? 'WINTER',
+          tyre_count: 4,
+          rim_type: 'NONE',
+          brand: null,
+          model: null,
+          dimension: null,
+          dot_codes: [],
+          tread_depth_mm_json: null,
+          condition_notes: null,
+          status: 'IN_STORAGE',
+          stored_since: clock.now(),
+          planned_swap_on: clock.now(),
+          bin_label: 'B-4',
+          customer: {
+            first_name: overrides.firstName ?? 'Max',
+            last_name: 'Muster',
+            phone: overrides.phone ?? '+43650113001',
+            email: overrides.email ?? 'max@example.com',
+          },
+          vehicle: { plate: 'W-1130QA' },
+          location: { code: 'RACK-A' },
+        },
+      ]);
+    }
+
+    function firstRowFields(csv: string): string[] {
+      return csv.split('\n')[1].split(',');
+    }
+
+    it('exports the German season label and the E.164 phone without a leading apostrophe', async () => {
+      mockDueRow();
+
+      const fields = firstRowFields(await service.exportDueForSwapCsv());
+
+      expect(fields[1]).toBe('Winter');
+      expect(fields[4]).toBe('+43650113001');
+    });
+
+    it('exports the English season label when the locale is en', async () => {
+      mockDueRow({ season: 'SUMMER' });
+
+      const fields = firstRowFields(await service.exportDueForSwapCsv('en'));
+
+      expect(fields[1]).toBe('Summer');
+    });
+
+    it('exports All-season for an ALL_SEASON set in English', async () => {
+      mockDueRow({ season: 'ALL_SEASON' });
+
+      const fields = firstRowFields(await service.exportDueForSwapCsv('en'));
+
+      expect(fields[1]).toBe('All-season');
+    });
+
+    it('falls back to the user locale when no explicit locale is given', async () => {
+      mockDueRow({ season: 'SUMMER' });
+      mockPrisma.user.findUnique.mockResolvedValueOnce({ locale: 'en' });
+
+      const fields = firstRowFields(await service.exportDueForSwapCsv());
+
+      expect(fields[1]).toBe('Summer');
+    });
+
+    it('keeps the formula guard for values starting with =, @ or +SUM(', async () => {
+      mockDueRow({
+        label: '+SUM(1)',
+        firstName: '=cmd',
+        email: '@SUM(1)',
+      });
+
+      const fields = firstRowFields(await service.exportDueForSwapCsv());
+
+      expect(fields[0]).toBe("'+SUM(1)");
+      expect(fields[3]).toBe("'=cmd Muster");
+      expect(fields[5]).toBe("'@SUM(1)");
+    });
+
+    it('does not treat a phone with an appended formula as a phone number', async () => {
+      mockDueRow({ phone: '+43650113001=HYPERLINK("x")' });
+
+      const csv = await service.exportDueForSwapCsv();
+
+      expect(csv).toContain(`"'+43650113001=HYPERLINK(""x"")"`);
     });
   });
 });

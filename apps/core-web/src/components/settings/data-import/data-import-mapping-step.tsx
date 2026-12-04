@@ -87,9 +87,9 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
 
   return (
     <section className="space-y-4" aria-labelledby="import-step-mapping">
-      <h4 id="import-step-mapping" className="font-medium">
+      <h2 id="import-step-mapping" className="font-medium">
         {t('dataImport.mapping.title')}
-      </h4>
+      </h2>
 
       <div className="flex flex-col gap-3 md:flex-row md:items-end">
         <div className="space-y-2 flex-1 max-w-xs">
@@ -210,7 +210,7 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
 
       {props.previewRows.length > 0 ? (
         <div className="space-y-2">
-          <h5 className="text-sm font-medium">{t('dataImport.mapping.previewTitle')}</h5>
+          <h3 className="text-sm font-medium">{t('dataImport.mapping.previewTitle')}</h3>
           <div className="overflow-x-auto border rounded-md max-h-64">
             <Table>
               <TableHeader>

@@ -60,8 +60,6 @@
     "customFields": "Custom fields"
   },
   "employees": {
-    "title": "Employees",
-    "description": "Manage workshop personnel available for assignments.",
     "createButton": "+ Employee"
   },
   "finance": {
@@ -92,8 +90,6 @@
     }
   },
   "revenueGroups": {
-    "title": "Revenue Groups",
-    "description": "Categorize your revenue for accounting and tax reporting.",
     "addDialog": {
       "trigger": "Group",
       "title": "Add Revenue Group",
@@ -119,8 +115,6 @@
     }
   },
   "brands": {
-    "title": "Brands",
-    "description": "Centralized vehicle makes and part manufacturers.",
     "addDialog": {
       "trigger": "Brand",
       "editTitle": "Edit Brand",
@@ -170,8 +164,6 @@
     }
   },
   "storageLocations": {
-    "title": "Storage Locations",
-    "description": "Manage hierarchical bin locations for your warehouse.",
     "loading": "Loading hierarchy...",
     "empty": "No locations found. Create your first warehouse.",
     "add": {
@@ -209,7 +201,6 @@
     }
   },
   "marginRules": {
-    "title": "Margin rules",
     "createButton": "Margin rule",
     "priceJump": {
       "title": "Price jump threshold",
@@ -304,7 +295,6 @@
     }
   },
   "apiKeys": {
-    "title": "API keys",
     "createButton": "+ API key",
     "loadFailed": "Failed to load API keys",
     "searchPlaceholder": "Search API keys...",
@@ -376,7 +366,6 @@
     "retry": "Retry"
   },
   "auditLogs": {
-    "title": "Audit Logs",
     "filters": {
       "action": "Action",
       "allActions": "All Actions",
@@ -669,7 +658,6 @@
     }
   },
   "voiceTranslation": {
-    "title": "Voice Translation",
     "loading": "Loading voice translation settings...",
     "targetLanguage": "Target Language",
     "projectId": "Google Project ID",
@@ -691,7 +679,6 @@
     }
   },
   "sites": {
-    "title": "Sites",
     "columns": {
       "code": "Code",
       "name": "Name",
@@ -720,8 +707,6 @@
     }
   },
   "bays": {
-    "title": "Bays",
-    "description": "Manage workshop service bays and their ordering.",
     "createButton": "+ Bay",
     "searchPlaceholder": "Search bays...",
     "columns": {
@@ -762,8 +747,6 @@
     }
   },
   "team": {
-    "title": "Team",
-    "description": "Invite tenant users and manage their membership roles.",
     "inviteButton": "+ Member",
     "loadFailed": "Failed to load team members",
     "retry": "Retry",
@@ -805,7 +788,6 @@
     }
   },
   "legalEntities": {
-    "title": "Legal entities",
     "create": {
       "nameLabel": "Name",
       "namePlaceholder": "Example GmbH",
@@ -1057,7 +1039,6 @@
     }
   },
   "dataImport": {
-    "title": "Data import",
     "stepsNavAria": "Import wizard steps",
     "steps": {
       "source": "Source",
@@ -1516,8 +1497,6 @@
     }
   },
   "notifications": {
-    "title": "Notifications",
-    "description": "Push messages on this device and the events that trigger them.",
     "device": {
       "title": "This device",
       "active": "Push is active on this device.",
@@ -1579,7 +1558,6 @@
     }
   },
   "customFields": {
-    "title": "Custom fields",
     "legalNotice": "GDPR notice: Your workshop is the data controller for these fields, requires a lawful basis, must keep its record of processing activities up to date, and must not collect data just in case.",
     "loadFailed": "Failed to load custom fields.",
     "saveFailed": "Failed to save custom field.",
