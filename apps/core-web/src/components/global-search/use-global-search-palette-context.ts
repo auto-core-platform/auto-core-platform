@@ -5,6 +5,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { createCustomerPageActions, createPickerlExportAction, createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useDueTyreSets } from '@/api/tyre-storage'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { createPurchaseOrderListActions, createVendorListActions } from '@/features/actions/purchasing-vendor-actions'
 import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
 import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
@@ -33,6 +34,18 @@ function listPageActions(
     const action = createPickerlExportAction(translations.vehicles)
     return mapRegistryActionsToPalette([action], role, {}, {
       exportCsv: async () => {
+        navigate(buildActionDialogHref(location.pathname, action.id, location.search), { replace: true })
+      },
+    }, () => '')
+  }
+  if (location.pathname === APP_ROUTE_PATHS.purchaseOrders) {
+    const action = createPurchaseOrderListActions(translations.finance).create
+    return mapRegistryActionsToPalette([action], role, {}, { navigate }, () => '')
+  }
+  if (location.pathname === APP_ROUTE_PATHS.vendors) {
+    const action = createVendorListActions(translations.finance).create
+    return mapRegistryActionsToPalette([action], role, {}, {
+      onOpenCreate: () => {
         navigate(buildActionDialogHref(location.pathname, action.id, location.search), { replace: true })
       },
     }, () => '')

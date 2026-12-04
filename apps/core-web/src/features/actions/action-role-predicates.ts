@@ -151,6 +151,15 @@ export function canManageCustomerConsent(role: string | null | undefined): boole
   return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
 }
 
+/** Mechanics (TECH) stay on the mechanic shell; back-office roles manage purchase orders and vendors. */
+export function canManagePurchaseOrders(role: string | null | undefined): boolean {
+  return role !== '' && role !== 'TECH'
+}
+
+export function canManageVendors(role: string | null | undefined): boolean {
+  return role !== '' && role !== 'TECH'
+}
+
 /** Tyre storage hotel write actions (edit, check-in, check-out, move, dispose, create). */
 export function canWriteTyreSet(role: string | null | undefined): boolean {
   return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
