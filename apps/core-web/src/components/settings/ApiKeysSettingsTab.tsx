@@ -249,10 +249,7 @@ export function ApiKeysSettingsTab() {
 
   return (
     <div className='space-y-6'>
-      <div className='flex items-start justify-between gap-4'>
-        <div>
-          <h3 className='text-lg font-medium'>{t('apiKeys.title')}</h3>
-        </div>
+      <div className='flex justify-end'>
         <Button
           onClick={() => {
             resetCreateForm()

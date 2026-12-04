@@ -3,6 +3,7 @@ import { WorkshopEstimateStatus } from '@prisma/client';
 import { Type } from 'class-transformer';
 import {
   IsEnum,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -100,9 +101,102 @@ export class ListWorkshopEstimatesQueryDto {
   @Max(WORKSHOP_ESTIMATE_LIST_MAX_PAGE_SIZE)
   pageSize?: number;
 
-  /** Opaque cursor: the `next_cursor` of the previous page. */
+  /** Opaque cursor: the `next_cursor` of the previous page (or `meta.nextCursor` in cursor mode). */
   @ApiPropertyOptional()
   @IsOptional()
   @IsString()
   cursor?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'Cursor mode only: free-text search across estimate number, work order number, customer name, and vehicle plate.',
+  })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cursor mode only: field name to sort by',
+  })
+  @IsOptional()
+  @IsString()
+  sortField?: string;
+
+  @ApiPropertyOptional({
+    enum: ['asc', 'desc'],
+    description: 'Cursor mode only: sort direction',
+  })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sortDirection?: 'asc' | 'desc';
+
+  @ApiPropertyOptional({
+    enum: ['offset', 'cursor'],
+    description:
+      'Use `cursor` for ADR-0035 keyset paging. Omit or `offset` keeps the legacy Load more contract.',
+  })
+  @IsOptional()
+  @IsIn(['offset', 'cursor'])
+  pagination?: 'offset' | 'cursor';
+
+  @ApiPropertyOptional({
+    type: String,
+    description: 'Cursor mode only. Default 50, maximum 100.',
+  })
+  @IsOptional()
+  @IsString()
+  limit?: string;
+
+  @ApiPropertyOptional({
+    type: String,
+    description:
+      'Rejected in cursor mode with 400 LIST_CURSOR_PARAM_FORBIDDEN.',
+  })
+  @IsOptional()
+  @IsString()
+  page?: string;
+}
+
+/** Query of the estimates capped-count endpoint (ADR-0035 §5). */
+export class WorkshopEstimatesCappedCountQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  search?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  orderId?: string;
+
+  @ApiPropertyOptional({
+    enum: WorkshopEstimateStatus,
+    enumName: 'WorkshopEstimateStatus',
+  })
+  @IsOptional()
+  @IsEnum(WorkshopEstimateStatus)
+  status?: WorkshopEstimateStatus;
+
+  @ApiPropertyOptional({ example: '2026-10-01' })
+  @ValidateIf(
+    (dto: WorkshopEstimatesCappedCountQueryDto) =>
+      dto.sentTo !== undefined || dto.sentFrom !== undefined,
+  )
+  @Matches(ISO_DATE, { message: 'sentFrom must be a date as YYYY-MM-DD' })
+  @Validate(SentRangeConstraint)
+  sentFrom?: string;
+
+  @ApiPropertyOptional({ example: '2026-10-31' })
+  @ValidateIf(
+    (dto: WorkshopEstimatesCappedCountQueryDto) =>
+      dto.sentTo !== undefined || dto.sentFrom !== undefined,
+  )
+  @Matches(ISO_DATE, { message: 'sentTo must be a date as YYYY-MM-DD' })
+  @Validate(SentRangeConstraint)
+  sentTo?: string;
 }

@@ -14,7 +14,7 @@ export function DataImportHistoryView({ onOpenJob }: { onOpenJob: (jobId: string
   return (
     <div className="space-y-4">
       <div>
-        <h3 className="text-base font-medium">{t('dataImport.history.title')}</h3>
+        <h2 className="text-base font-medium">{t('dataImport.history.title')}</h2>
       </div>
 
       {history.isError ? (

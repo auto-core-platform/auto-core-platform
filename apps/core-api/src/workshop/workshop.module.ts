@@ -28,6 +28,7 @@ import { WorkshopEstimateController } from './workshop-estimate.controller.js';
 import { WorkshopEstimatePdfRenderer } from './workshop-estimate-pdf.renderer.js';
 import { WorkshopEstimatePdfService } from './workshop-estimate-pdf.service.js';
 import { WorkshopEstimateService } from './workshop-estimate.service.js';
+import { WorkshopEstimateListService } from './workshop-estimate-list.service.js';
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
 import { WorkshopMechanicFindingService } from './workshop-mechanic-finding.service.js';
 import { WorkshopCheckInController } from './workshop-check-in.controller.js';
@@ -120,6 +121,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     PublicEstimateApprovalLookup,
     PublicEstimateApprovalRateLimiter,
     WorkshopEstimateService,
+    WorkshopEstimateListService,
     WorkshopEstimateSiteVersionListService,
     WorkshopMechanicFindingService,
     WorkshopCheckInService,
@@ -176,6 +178,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     MechanicMcpModule,
     McpWorkshopOrderDetailReadService,
     WorkshopEstimateService,
+    WorkshopEstimateListService,
     WorkshopEstimateSiteVersionListService,
     WorkshopCheckInService,
     WorkshopCheckInMediaService,

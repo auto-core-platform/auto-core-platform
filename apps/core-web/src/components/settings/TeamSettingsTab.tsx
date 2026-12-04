@@ -218,10 +218,7 @@ export function TeamSettingsTab() {
 
   return (
     <div className='space-y-6'>
-      <div className='flex items-center justify-between'>
-        <div>
-          <h3 className='text-lg font-medium'>{t('team.title')}</h3>
-        </div>
+      <div className='flex justify-end'>
         <Button onClick={() => setInviteOpen(true)}>
           {t('team.inviteButton')}
         </Button>

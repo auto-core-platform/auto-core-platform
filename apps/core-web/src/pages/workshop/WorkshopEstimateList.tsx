@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useSearchParams } from 'react-router-dom'
 
+import { useWorkshopEstimateListState } from '@/api/workshop-estimate-list'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTablePaginationHidden } from '@/components/data-table/data-table-pagination'
 import { PageHeader } from '@/components/layout/PageHeader'
@@ -14,7 +15,6 @@ import {
 } from '@/features/workshop/workshop-estimate-list-filters'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { createEstimateListColumns } from './estimate-list-columns'
-import { useEstimateListData } from './useEstimateListData'
 import { useEstimateListRowBehaviour } from './useEstimateListRowBehaviour'
 
 export default function WorkshopEstimateList() {
@@ -30,39 +30,75 @@ export default function WorkshopEstimateList() {
   )
 
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
-  const { query, rows } = useEstimateListData(view, queryParams)
-  const rowBehaviour = useEstimateListRowBehaviour(rows)
+  const list = useWorkshopEstimateListState(view, queryParams)
+  const rowBehaviour = useEstimateListRowBehaviour(list.rows)
   const hideStatusColumn = view.showOlder || view.status !== 'ALL'
   const columns = useMemo(() => createEstimateListColumns(t, { hideStatusColumn }), [hideStatusColumn, t])
-  // Search and sort only see the loaded pages, which matters while there are more.
-  const isPartialView = Boolean(queryParams.search || queryParams.sortField)
 
   return (
     <>
       <PageHeader title={t('estimateList.title')} />
       <div className="space-y-4">
         <WorkshopEstimateListFilters view={view} onChange={updateView} />
-        {query.isError ? <EstimateListLoadError error={query.error} /> : null}
-        <DataTablePaginationHidden>
-          <DataTable
-            columns={columns}
-            data={rows}
-            isLoading={query.isLoading}
-            enableCsvExport={false}
-            searchPlaceholder={t('estimateList.searchPlaceholder')}
-            emptyState={query.isError ? undefined : { message: t('estimateList.empty') }}
-            rowBehaviour={rowBehaviour}
-            {...tableState}
-          />
-        </DataTablePaginationHidden>
-        {query.hasNextPage ? (
-          <EstimateListLoadMore
-            isLoading={query.isFetchingNextPage}
-            isPartialView={isPartialView}
-            onLoadMore={() => void query.fetchNextPage()}
-          />
-        ) : null}
+        <EstimateListBody
+          list={list}
+          columns={columns}
+          searchPlaceholder={t('estimateList.searchPlaceholder')}
+          emptyMessage={t('estimateList.empty')}
+          hasPartialFilter={Boolean(queryParams.search || queryParams.sortField)}
+          rowBehaviour={rowBehaviour}
+          tableState={tableState}
+        />
       </div>
+    </>
+  )
+}
+
+function EstimateListBody({
+  list,
+  columns,
+  searchPlaceholder,
+  emptyMessage,
+  hasPartialFilter,
+  rowBehaviour,
+  tableState,
+}: {
+  list: ReturnType<typeof useWorkshopEstimateListState>
+  columns: ReturnType<typeof createEstimateListColumns>
+  searchPlaceholder: string
+  emptyMessage: string
+  hasPartialFilter: boolean
+  rowBehaviour: ReturnType<typeof useEstimateListRowBehaviour>
+  tableState: Omit<ReturnType<typeof useDataTableQuery>, 'queryParams'>
+}) {
+  const table = (
+    <DataTable
+      columns={columns}
+      data={list.rows}
+      {...(list.infinite ? list.tableProps : { isLoading: list.isLoading })}
+      enableCsvExport={false}
+      searchPlaceholder={searchPlaceholder}
+      emptyState={list.isError ? undefined : { message: emptyMessage }}
+      rowBehaviour={rowBehaviour}
+      {...tableState}
+    />
+  )
+
+  if (list.infinite) {
+    return table
+  }
+
+  return (
+    <>
+      {list.isError ? <EstimateListLoadError error={list.error} /> : null}
+      <DataTablePaginationHidden>{table}</DataTablePaginationHidden>
+      {list.hasNextPage ? (
+        <EstimateListLoadMore
+          isLoading={list.isFetchingNextPage}
+          isPartialView={hasPartialFilter}
+          onLoadMore={() => void list.fetchNextPage()}
+        />
+      ) : null}
     </>
   )
 }
