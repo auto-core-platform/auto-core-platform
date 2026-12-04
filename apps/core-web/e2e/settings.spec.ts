@@ -412,6 +412,50 @@ test.describe('AUT-1165: settings sections show their title once', () => {
           value: language,
         });
 
+        const copy = language === 'de' ? DE_SETTINGS : enSettings;
+        const cases = singleTitleCases(language);
+        // The review stages the first 40 screenshots. These four pages are attached
+        // before the per-route shots so hours, Lagerorte, labor, and vehicle data fit.
+        if (width === 1280) {
+          const sectionShots: { path: string; ready: () => Promise<void> }[] = [
+            {
+              path: 'hours',
+              ready: async () => {
+                await expect(page.getByRole('heading', { level: 2, name: copy.workshopHours.title, exact: true })).toBeVisible();
+                await expect(page.getByRole('heading', { level: 2, name: copy.workshopHours.holidays.title, exact: true })).toBeVisible();
+              },
+            },
+            {
+              path: 'locations',
+              ready: async () => {
+                await expect(page.getByRole('heading', { level: 2, name: copy.storageLocations.add.title, exact: true })).toBeVisible();
+              },
+            },
+            {
+              path: 'labor',
+              ready: async () => {
+                await expect(page.getByRole('heading', { level: 3, name: copy.labor.categories.title, exact: true })).toBeVisible();
+              },
+            },
+            {
+              path: 'vehicle-data',
+              ready: async () => {
+                await expect(page.getByRole('heading', { level: 2, name: copy.vehicleData.catalog.title, exact: true })).toBeVisible();
+              },
+            },
+          ];
+          for (const section of sectionShots) {
+            const testCase = cases.find((item) => item.path === section.path);
+            if (!testCase) continue;
+            await expectSingleSectionTitle(page, testCase);
+            await section.ready();
+            await testInfo.attach(`aut1165-${section.path}-${language}`, {
+              body: await page.screenshot({ fullPage: true }),
+              contentType: 'image/png',
+            });
+          }
+        }
+
         const shotPaths = new Set([
           'bays',
           'team',
@@ -424,7 +468,7 @@ test.describe('AUT-1165: settings sections show their title once', () => {
           'legal-entities',
           'finance',
         ]);
-        for (const testCase of singleTitleCases(language)) {
+        for (const testCase of cases) {
           await expectSingleSectionTitle(page, testCase);
           if (shotPaths.has(testCase.path)) {
             await testInfo.attach(`aut1165-${testCase.path}-${language}-${width}px`, {
@@ -444,7 +488,7 @@ test.describe('AUT-1165: settings sections show their title once', () => {
  */
 test.describe('AUT-1165: settings section headings that carry content stay', () => {
   for (const language of ['de', 'en'] as const) {
-    test(`multi-section settings pages keep their own headings in ${language.toUpperCase()}`, async ({ page }, testInfo) => {
+    test(`multi-section settings pages keep their own headings in ${language.toUpperCase()}`, async ({ page }) => {
       await page.addInitScript(() => window.localStorage.setItem('e2e-custom-fields-enabled', 'true'));
       await page.addInitScript(({ key, value }) => window.localStorage.setItem(key, value), {
         key: UI_LANGUAGE_STORAGE_KEY,
@@ -456,29 +500,18 @@ test.describe('AUT-1165: settings section headings that carry content stay', () 
       const copy = language === 'de' ? DE_SETTINGS : enSettings;
       const corePage = new AutoCorePage(page, '');
 
-      const shot = async (name: string) => {
-        await testInfo.attach(`aut1165-${name}-${language}`, {
-          body: await page.screenshot({ fullPage: true }),
-          contentType: 'image/png',
-        });
-      };
-
       await corePage.navigate('/settings/hours');
       await expect(page.getByRole('heading', { level: 2, name: copy.workshopHours.title, exact: true })).toBeVisible();
       await expect(page.getByRole('heading', { level: 2, name: copy.workshopHours.holidays.title, exact: true })).toBeVisible();
-      await shot('hours');
 
       await corePage.navigate('/settings/locations');
       await expect(page.getByRole('heading', { level: 2, name: copy.storageLocations.add.title, exact: true })).toBeVisible();
-      await shot('locations');
 
       await corePage.navigate('/settings/labor');
       await expect(page.getByRole('heading', { level: 3, name: copy.labor.categories.title, exact: true })).toBeVisible();
-      await shot('labor');
 
       await corePage.navigate('/settings/vehicle-data');
       await expect(page.getByRole('heading', { level: 2, name: copy.vehicleData.catalog.title, exact: true })).toBeVisible();
-      await shot('vehicle-data');
 
       await corePage.navigate('/settings/notifications');
       await expect(page.getByText(copy.notifications.device.title, { exact: true })).toBeVisible();
