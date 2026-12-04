@@ -135,6 +135,39 @@ export class CreateTyreSetDto {
   @IsOptional()
   @IsDateString()
   plannedSwapOn?: string;
+
+  @ApiPropertyOptional({
+    type: [CreateTyreWheelDto],
+    description:
+      'Measurement recorded with the CHECK_IN; requires vehicleId and locationId.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(5)
+  @ArrayUnique((wheel: CreateTyreWheelDto) => wheel.position)
+  @ValidateNested({ each: true })
+  @Type(() => CreateTyreWheelDto)
+  wheels?: CreateTyreWheelDto[];
+
+  @ApiPropertyOptional({
+    enum: TyreVehicleWeightClass,
+    description: 'Weight class for the readings; defaults to UP_TO_3500_KG.',
+  })
+  @IsOptional()
+  @IsEnum(TyreVehicleWeightClass)
+  weightClass?: TyreVehicleWeightClass;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsUUID()
+  workshopOrderId?: string;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  odometer?: number;
 }
 
 export class UpdateTyreSetDto {
