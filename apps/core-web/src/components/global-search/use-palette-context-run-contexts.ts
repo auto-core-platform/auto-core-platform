@@ -8,6 +8,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useInvoicePdfActionContext } from '@/features/actions/invoice-actions'
 import {
   openPurchaseOrderDialogParam,
+  runPurchaseOrderDetailMarkSent,
   type PurchaseOrderDetailActionRecord,
 } from '@/features/actions/purchasing-vendor-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -51,6 +52,7 @@ export function usePaletteContextRunContexts(
     purchaseOrder: {
       navigate,
       onMarkAsSent: (po: PurchaseOrderDetailActionRecord) => {
+        if (runPurchaseOrderDetailMarkSent(po.id)) return
         toast.promise(markAsSent.mutateAsync(po.id), {
           loading: tFinance('purchaseOrders.detail.toast.markingSent'),
           success: tFinance('purchaseOrders.detail.toast.markedSent'),

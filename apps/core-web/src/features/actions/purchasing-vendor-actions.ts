@@ -261,6 +261,21 @@ export function createVendorDetailActions(t: TFunction<'finance'>) {
   return { importPriceList, newPurchaseOrder, newPurchaseBill }
 }
 
+type DetailMarkSent = { orderId: string; run: () => void | Promise<void> }
+
+let detailMarkSent: DetailMarkSent | null = null
+
+/** The open purchase-order page owns mark-as-sent (it flushes the line editor first). */
+export function setPurchaseOrderDetailMarkSent(next: DetailMarkSent | null): void {
+  detailMarkSent = next
+}
+
+export function runPurchaseOrderDetailMarkSent(orderId: string): boolean {
+  if (detailMarkSent?.orderId !== orderId) return false
+  void detailMarkSent.run()
+  return true
+}
+
 export function openPurchaseOrderDialogParam(
   navigate: NavigateFunction,
   orderId: string,

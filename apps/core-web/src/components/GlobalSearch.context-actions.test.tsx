@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { setPurchaseOrderDetailMarkSent } from '@/features/actions/purchasing-vendor-actions'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import * as workOrderRowActions from '@/features/actions/work-order-row-actions'
 import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
@@ -25,6 +26,7 @@ const mockSalesOrderDelete = vi.fn()
 const mockCancelLoanerBooking = vi.fn()
 const mockDeletePurchaseOrder = vi.fn()
 const mockDeleteVendor = vi.fn()
+const mockMarkPOSent = vi.fn().mockResolvedValue({})
 const authState = vi.hoisted(() => ({ role: 'ADMIN' }))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
@@ -90,7 +92,7 @@ vi.mock('@/api/purchase-orders', async () => {
   return {
     ...actual,
     usePurchaseOrder: vi.fn(() => ({ data: undefined, isLoading: false })),
-    useMarkPOSent: () => ({ mutateAsync: vi.fn().mockResolvedValue({}) }),
+    useMarkPOSent: () => ({ mutateAsync: mockMarkPOSent, isPending: false }),
     useDeletePurchaseOrder: () => ({ mutateAsync: mockDeletePurchaseOrder.mockResolvedValue({}) }),
     useDeletePOItem: () => ({ mutateAsync: vi.fn().mockResolvedValue({}) }),
   }
@@ -233,6 +235,7 @@ describe('GlobalSearch context actions', () => {
     await ensureNamespaceLoaded('customers')
     await ensureNamespaceLoaded('sales')
     vi.clearAllMocks()
+    mockMarkPOSent.mockResolvedValue({})
     authState.role = 'ADMIN'
     mockSession()
     vi.mocked(searchHook.useGlobalSearch).mockReturnValue({
@@ -267,6 +270,7 @@ describe('GlobalSearch context actions', () => {
   })
 
   afterEach(() => {
+    setPurchaseOrderDetailMarkSent(null)
     vi.restoreAllMocks()
     cleanup()
   })
@@ -683,6 +687,33 @@ describe('GlobalSearch context actions', () => {
       expect(within(dialog).getByText('Delete purchase order')).toBeInTheDocument()
       fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
       expect(mockDeletePurchaseOrder).toHaveBeenCalledWith('po-1')
+    })
+
+    it('marks the open purchase order sent through the page handler', () => {
+      const pageHandler = vi.fn()
+      setPurchaseOrderDetailMarkSent({ orderId: 'po-1', run: pageHandler })
+      vi.mocked(purchaseOrdersApi.usePurchaseOrder).mockReturnValue({
+        data: draftPO,
+        isLoading: false,
+      } as unknown as ReturnType<typeof purchaseOrdersApi.usePurchaseOrder>)
+
+      renderOnRoute('/purchase-orders/po-1')
+      fireEvent.click(screen.getByText('Mark as sent'))
+
+      expect(pageHandler).toHaveBeenCalledTimes(1)
+      expect(mockMarkPOSent).not.toHaveBeenCalled()
+    })
+
+    it('marks a purchase order sent from the palette when no detail page is open', () => {
+      vi.mocked(purchaseOrdersApi.usePurchaseOrder).mockReturnValue({
+        data: draftPO,
+        isLoading: false,
+      } as unknown as ReturnType<typeof purchaseOrdersApi.usePurchaseOrder>)
+
+      renderOnRoute('/purchase-orders/po-1')
+      fireEvent.click(screen.getByText('Mark as sent'))
+
+      expect(mockMarkPOSent).toHaveBeenCalledWith('po-1')
     })
 
     it('shows createBill with live unbilledCount in Cmd+K when unbilledCount > 0', () => {

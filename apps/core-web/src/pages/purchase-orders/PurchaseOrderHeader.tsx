@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { useAuthSession } from "@/api/auth-session";
@@ -8,7 +8,10 @@ import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIn
 import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
-import { createPurchaseOrderDetailActions } from "@/features/actions/purchasing-vendor-actions";
+import {
+  createPurchaseOrderDetailActions,
+  setPurchaseOrderDetailMarkSent,
+} from "@/features/actions/purchasing-vendor-actions";
 
 export function PurchaseOrderHeader({
   po,
@@ -41,6 +44,11 @@ export function PurchaseOrderHeader({
     }),
     [navigate, onMarkAsSent, onReceive],
   );
+
+  useEffect(() => {
+    setPurchaseOrderDetailMarkSent({ orderId: po.id, run: onMarkAsSent });
+    return () => setPurchaseOrderDetailMarkSent(null);
+  }, [po.id, onMarkAsSent]);
 
   return (
     <PageHeader

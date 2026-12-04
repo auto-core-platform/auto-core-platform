@@ -8,6 +8,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { toast } from 'sonner'
 import { formatDate } from '@/lib/format'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { runPurchaseOrderDetailMarkSent } from '@/features/actions/purchasing-vendor-actions'
 import PurchaseOrderDetail from './PurchaseOrderDetail'
 
 registerGermanUiForTests()
@@ -157,6 +158,20 @@ describe('PurchaseOrderDetail autosave', () => {
     expect(updateItem.mock.invocationCallOrder[0]).toBeLessThan(
       markAsSent.mock.invocationCallOrder[0],
     )
+  })
+
+  it('runs the page mark-as-sent handler when Cmd+K targets this order', () => {
+    renderPage()
+
+    expect(runPurchaseOrderDetailMarkSent('po-1')).toBe(true)
+    expect(markAsSent).toHaveBeenCalledWith('po-1')
+  })
+
+  it('leaves mark-as-sent to the palette when the order is not the open page', () => {
+    renderPage()
+
+    expect(runPurchaseOrderDetailMarkSent('po-other')).toBe(false)
+    expect(markAsSent).not.toHaveBeenCalled()
   })
 })
 
