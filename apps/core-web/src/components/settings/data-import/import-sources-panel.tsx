@@ -108,9 +108,9 @@ export function ImportSourcesPanel() {
   return (
     <section className="space-y-4" aria-labelledby="import-sources-heading">
       <div>
-        <h3 id="import-sources-heading" className="text-base font-medium">
+        <h2 id="import-sources-heading" className="text-base font-medium">
           {t('dataImport.sources.title')}
-        </h3>
+        </h2>
       </div>
 
       <form onSubmit={handleCreate} className="grid gap-3 md:grid-cols-[1fr_1fr_auto] md:items-end">

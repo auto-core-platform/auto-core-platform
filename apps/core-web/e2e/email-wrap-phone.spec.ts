@@ -188,7 +188,7 @@ test.describe('E-mail stays whole on customer surfaces at phone widths (AUT-1107
       })
       await new AutoCorePage(page, DE_SETTINGS.sites.memberships.addButton).navigate('/settings/sites')
 
-      await expect(page.getByRole('heading', { level: 2, name: DE_SETTINGS.sites.title })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: DE_SETTINGS.tabs.sites })).toBeVisible()
       for (const email of [qaEmail, longEmail]) {
         const cells = page.getByRole('cell').filter({ hasText: email })
         await expect(cells, 'the member is listed once').toHaveCount(1)

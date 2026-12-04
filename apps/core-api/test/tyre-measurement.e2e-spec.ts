@@ -194,6 +194,44 @@ describe('Tyre measurements (e2e)', () => {
           : { recommendationOverrides: overrides }),
       });
 
+  it('stores one winter tread value as the wheel minimum', async () => {
+    const created = await post(
+      `workshop-orders/${a.order.id}/tyre-measurements`,
+      {
+        wheels: [
+          {
+            position: 'FL',
+            treadMiddleMm: 3.5,
+            season: 'WINTER',
+            unevenWear: true,
+          },
+        ],
+      },
+    ).expect(201);
+    expect(created.body.wheels).toEqual([
+      expect.objectContaining({
+        position: 'FL',
+        treadInnerMm: null,
+        treadMiddleMm: 3.5,
+        treadOuterMm: null,
+        evaluation: expect.objectContaining({
+          minimumTreadMm: 3.5,
+          treadPointsMeasured: 1,
+          unevenWear: true,
+          status: 'URGENT',
+          reasonCodes: ['AT_WINTER_TREAD_INSUFFICIENT'],
+        }),
+      }),
+    ]);
+    const stored = await a.db.tyreWheelReading.findFirstOrThrow({
+      where: { measurement_id: created.body.id },
+    });
+    expect(stored.tread_inner_mm).toBeNull();
+    expect(stored.tread_outer_mm).toBeNull();
+    expect(Number(stored.tread_middle_mm)).toBe(3.5);
+    expect(Object.keys(stored)).not.toContain('minimum_tread_mm');
+  });
+
   it('captures mixed wheels with raw facts and immutable evaluations', async () => {
     const created = await post(
       `workshop-orders/${a.order.id}/tyre-measurements`,

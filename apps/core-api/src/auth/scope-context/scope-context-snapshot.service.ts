@@ -35,6 +35,7 @@ type CursorListTable =
   | 'invoice'
   | 'salesOrder'
   | 'vehicle'
+  | 'workshopEstimateVersion'
   | 'workshopOrder';
 type CursorListReader = {
   [Table in CursorListTable]: Pick<Prisma.TransactionClient[Table], 'findMany'>;

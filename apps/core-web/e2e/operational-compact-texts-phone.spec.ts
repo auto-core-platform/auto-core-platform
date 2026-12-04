@@ -37,6 +37,12 @@ const json = (body: unknown) => ({
   body: JSON.stringify(body),
 })
 
+/** AUT-1165 deleted the team section's own heading and helper sentence, so the sentence is asserted by literal copy. */
+const removedTeamDescription: Record<'de' | 'en', string> = {
+  de: 'Mandantenbenutzer einladen und ihre Mitgliedsrollen verwalten.',
+  en: 'Invite tenant users and manage their membership roles.',
+}
+
 test.describe('AUT-844: Operational compact texts on phone (375px)', () => {
   test.use({ viewport: { width: 375, height: 667 } })
 
@@ -1099,7 +1105,7 @@ test.describe('AUT-1036: Kompakte Texte follow-up (leftover subtitles and helper
         await page.goto('/settings/team')
         await page.waitForLoadState('networkidle')
         await ensureUiLanguage(page, language)
-        await expect(page.getByText(s.team.description)).toHaveCount(0)
+        await expect(page.getByText(removedTeamDescription[language])).toHaveCount(0)
         await expect(page.getByText('owner@autocore.test')).toBeVisible()
         if (attachForAllSurfaces) {
           await testInfo.attach(`aut-1036-settings-team-${language}-${viewport.name}`, {
@@ -1447,7 +1453,7 @@ test.describe('AUT-1063: Kompakte Texte third leftover set (1280px and 375px)', 
       await page.goto('/settings')
       await page.waitForLoadState('networkidle')
       await expect(page.getByRole('heading', { level: 1, name: deSettings.page.title })).toBeVisible()
-      await expect(page.getByText(deSettings.bays.description)).toHaveCount(0)
+      await expect(page.getByText('Werkstatt-Arbeitsplätze und ihre Reihenfolge verwalten.')).toHaveCount(0)
       await testInfo.attach(`aut-1063-settings-overview-de-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -1725,7 +1731,10 @@ test.describe('AUT-1111: Kompakte Texte leftovers (non-settings pages)', () => {
         })
 
         await page.goto('/settings/custom-fields')
-        const customFieldsHeading = page.getByRole('heading', { level: 2, name: settingsLocale.customFields.title })
+        const customFieldsHeading = page.getByRole('heading', {
+          level: 1,
+          name: settingsLocale.tabs.customFields,
+        })
         await expect(customFieldsHeading).toBeVisible()
         await expect(page.getByRole('button', { name: settingsLocale.customFields.newField })).toBeVisible()
         await expect(page.getByText(settingsLocale.customFields.empty)).toBeVisible()

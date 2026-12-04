@@ -5,8 +5,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as tyreStorageApi from '@/api/tyre-storage'
 import * as locationsApi from '@/api/locations'
+import { fetchWithAuth } from '@/api/client'
+import { changeUiLanguage } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import deInventory from '../../../../../locales/de/inventory.json'
+import enInventory from '../../../../../locales/en/inventory.json'
 import TyreStorageListPage from './TyreStorageListPage'
 
 registerGermanUiForTests()
@@ -17,6 +20,7 @@ vi.mock('@/api/client', async (importOriginal) => ({
   fetchWithAuth: vi.fn(),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
+vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 vi.mock('@/components/sales/CustomerSearch', () => ({
   CustomerSearch: () => <div data-testid="customer-search" />,
 }))
@@ -46,6 +50,7 @@ describe('TyreStorageListPage', () => {
       isLoading: false,
     } as never)
     vi.mocked(locationsApi.useLocations).mockReturnValue({ data: [] } as never)
+    vi.mocked(fetchWithAuth).mockReset()
   })
 
   it('renders the inventory list title without raw i18n keys', () => {
@@ -82,6 +87,22 @@ describe('TyreStorageListPage', () => {
     await waitFor(() => {
       const params = vi.mocked(tyreStorageApi.useTyreSets).mock.calls.at(-1)?.[0]
       expect(params).toMatchObject({ status: 'ON_VEHICLE' })
+    })
+  })
+
+  it.each(['de', 'en'] as const)('requests the due CSV export in the UI language %s (AUT-1121)', async (language) => {
+    await changeUiLanguage(language)
+    vi.mocked(fetchWithAuth).mockResolvedValue({ ok: true, text: async () => 'csv' } as unknown as Response)
+    renderPage()
+
+    fireEvent.click(screen.getByRole('button', {
+      name: (language === 'en' ? enInventory : deInventory).actions.exportDueCsv,
+    }))
+
+    await waitFor(() => {
+      expect(fetchWithAuth).toHaveBeenCalledWith('/api/tyre-sets/due-for-swap/export', {
+        headers: { 'Accept-Language': language },
+      })
     })
   })
 })

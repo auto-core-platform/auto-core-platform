@@ -43,6 +43,8 @@ const body: CreateTyreMeasurement = {
 }
 const measuredWheel: TyreWheel = {
   ...wheel,
+  treadInnerMm: wheel.treadInnerMm ?? null,
+  treadOuterMm: wheel.treadOuterMm ?? null,
   id: 'wheel-1',
   brand: null,
   model: null,

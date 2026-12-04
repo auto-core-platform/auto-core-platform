@@ -72,14 +72,14 @@ describe('AuditLogsTab', () => {
     vi.clearAllMocks()
   })
 
-  it('renders header, subtitle, action filter and audit logs table', () => {
+  it('renders action filter and audit logs table without a title of its own (AUT-1165)', () => {
     render(
       <MemoryRouter>
         <AuditLogsTab />
       </MemoryRouter>,
     )
 
-    expect(screen.getByText(deSettings.auditLogs.title)).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: deSettings.tabs.auditLogs })).not.toBeInTheDocument()
     expect(screen.getByTestId('mock-data-table')).toBeInTheDocument()
     expect(screen.getByText('Customer - cust-uuid-1')).toBeInTheDocument()
   })
