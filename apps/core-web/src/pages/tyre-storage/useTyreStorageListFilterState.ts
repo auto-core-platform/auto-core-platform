@@ -50,14 +50,14 @@ function withFilterParam(prev: URLSearchParams, key: string, value: string | und
   return next
 }
 
-function resolveCustomerFilter(
-  customerId: string,
-  selectedCustomer: Customer | null,
-  fetchedCustomer: Customer | undefined,
-): Customer | null {
-  if (!customerId) return null
-  if (selectedCustomer?.id === customerId) return selectedCustomer
-  return fetchedCustomer ?? null
+/** Resolves the customer filter; a linked customer that cannot be loaded is dropped so no invisible filter stays active. */
+function useCustomerFilter(linkedId: string, selectedCustomer: Customer | null) {
+  const lookupId = selectedCustomer?.id === linkedId ? '' : linkedId
+  const query = useCustomer<Customer>(lookupId)
+  const customerId = query.isError ? '' : linkedId
+  const fromSelection = selectedCustomer?.id === customerId ? selectedCustomer : null
+  const customerFilter = customerId ? (fromSelection ?? query.data ?? null) : null
+  return { customerId, customerFilter }
 }
 
 export function useTyreStorageListFilterState() {
@@ -66,11 +66,7 @@ export function useTyreStorageListFilterState() {
   const [createOpen, setCreateOpen] = useState(false)
 
   const parsed = readFiltersFromSearchParams(searchParams)
-  const customerLookupId = selectedCustomer?.id === parsed.customerId ? '' : parsed.customerId
-  const customerQuery = useCustomer<Customer>(customerLookupId)
-  // A linked customer that cannot be loaded would filter the list by an id the customer field cannot show or clear.
-  const customerId = customerQuery.isError ? '' : parsed.customerId
-  const customerFilter = resolveCustomerFilter(customerId, selectedCustomer, customerQuery.data)
+  const { customerId, customerFilter } = useCustomerFilter(parsed.customerId, selectedCustomer)
 
   const updateParam = useCallback(
     (key: string, value: string | undefined, replace = false) => {
