@@ -1,13 +1,7 @@
-import type { WorkshopOrderStatus } from '@prisma/client';
+import { OPEN_WORKSHOP_ORDER_STATUSES } from '../parts-requisition/parts-requisition-lifecycle.types.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { calendarDateInTimeZone } from '../sales/helpers/invoice-number.helpers.js';
 import type { TyreSetNextWorkshopOrderDto } from './dto/tyre-set.dto.js';
-
-const OPEN_ORDER_STATUSES: WorkshopOrderStatus[] = [
-  'SCHEDULED',
-  'INTAKE',
-  'IN_PROGRESS',
-];
 
 function wallClockAsUtcMs(instant: Date, timeZone: string): number {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -65,7 +59,7 @@ export async function loadNextWorkshopOrders(
       tenant_id: scope.tenantId,
       site_id: scope.siteId,
       vehicle_id: { in: ids },
-      status: { in: OPEN_ORDER_STATUSES },
+      status: { in: [...OPEN_WORKSHOP_ORDER_STATUSES] },
       scheduled_start_at: { gte: scope.notBefore },
     },
     select: {

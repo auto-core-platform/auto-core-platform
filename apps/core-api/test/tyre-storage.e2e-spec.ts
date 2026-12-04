@@ -991,16 +991,20 @@ describe('Tyre storage (e2e)', () => {
     }
   });
 
-  it.each(['ACCOUNTING', 'TECH'] as const)(
-    'returns 403 when %s exports the due CSV',
-    async (role) => {
+  it.each([
+    ['/api/tyre-sets/due-for-swap/export', 'ACCOUNTING'],
+    ['/api/tyre-sets/due-for-swap/export', 'TECH'],
+    ['/api/tyre-sets/due-for-swap', 'ACCOUNTING'],
+  ] as const)(
+    'returns 403 for GET %s as %s',
+    async (path, role) => {
       await tenantPrisma.tenantMember.updateMany({
         where: { tenant_id: tenantId, user_id: userId },
         data: { role },
       });
       try {
         await request(app.getHttpServer())
-          .get('/api/tyre-sets/due-for-swap/export')
+          .get(path)
           .set('Authorization', `Bearer ${authToken}`)
           .expect(403);
       } finally {

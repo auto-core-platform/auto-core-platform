@@ -349,7 +349,7 @@ test.describe('Reifenlager', () => {
       await expect(phone).toHaveAttribute('href', 'tel:+43123456789')
       expect((await phone.boundingBox())?.height).toBeGreaterThanOrEqual(44)
       await testInfo.attach(`tyre-due-grouped-de-${width}`, {
-        body: await page.screenshot(),
+        body: await page.screenshot({ fullPage: true }),
         contentType: 'image/png',
       })
     }
