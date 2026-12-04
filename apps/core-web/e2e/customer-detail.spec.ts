@@ -1121,10 +1121,10 @@ test.describe('Customer notes DSGVO hint behind an info icon (AUT-1113)', () => 
   test.describe('375px touch', () => {
     test.use({ hasTouch: true, isMobile: true, viewport: { width: 375, height: 812 } });
 
-    test('WHEN the user taps the info icon THEN the tooltip is unclipped on a >=44px target and tap-outside closes it', async ({ page }, testInfo) => {
+    test('WHEN the user taps the info icon THEN the popover is unclipped on a >=44px target and tap-outside closes it', async ({ page }, testInfo) => {
       const notesCard = await openNotesCard(page);
       const icon = page.getByTestId('customer-note-privacy-info');
-      const tooltip = page.getByRole('tooltip');
+      const tooltip = page.getByRole('dialog');
 
       const iconBox = (await icon.boundingBox())!;
       expect(iconBox.width, 'info icon touch width at 375px').toBeGreaterThanOrEqual(44);
@@ -1134,10 +1134,10 @@ test.describe('Customer notes DSGVO hint behind an info icon (AUT-1113)', () => 
       await expect(tooltip).toHaveText(DE_CUSTOMERS.notes.legalHint);
 
       const tipBox = (await tooltip.boundingBox())!;
-      expect(tipBox.x, 'tooltip left edge').toBeGreaterThanOrEqual(0);
-      expect(tipBox.y, 'tooltip top edge').toBeGreaterThanOrEqual(0);
-      expect(tipBox.x + tipBox.width, 'tooltip right edge past 375px').toBeLessThanOrEqual(375);
-      expect(tipBox.y + tipBox.height, 'tooltip bottom edge').toBeLessThanOrEqual(812);
+      expect(tipBox.x, 'popover left edge').toBeGreaterThanOrEqual(0);
+      expect(tipBox.y, 'popover top edge').toBeGreaterThanOrEqual(0);
+      expect(tipBox.x + tipBox.width, 'popover right edge past 375px').toBeLessThanOrEqual(375);
+      expect(tipBox.y + tipBox.height, 'popover bottom edge').toBeLessThanOrEqual(812);
       expect(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), 'horizontal overflow').toBe(false);
       await testInfo.attach('customer-notes-dsgvo-tooltip-tap-de-375', {
         body: await page.screenshot(),

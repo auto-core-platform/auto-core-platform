@@ -1,14 +1,14 @@
 import * as React from 'react'
+import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
-import { ChevronLeft, ChevronRight, Info } from 'lucide-react'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuthSession } from '@/api/auth-session'
 import { useWorkshopCapacityWeek } from '@/api/workshop'
 import { useMySites, useSetActiveSite } from '@/api/sites'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription } from '@/components/ui/empty'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -23,23 +23,9 @@ import { addLocalDays, formatDateLabel } from '@/features/workshop/planner/plann
 function CapacityOverbookedInfoPopover() {
   const { t } = useTranslation('workshop')
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="min-h-11 min-w-11 text-muted-foreground"
-          aria-label={t('capacity.page.overbookedHint')}
-          data-testid="capacity-overbooked-info"
-        >
-          <Info className="h-4 w-4" aria-hidden />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-72 text-sm text-muted-foreground" align="end">
+    <InfoHint label={t('capacity.page.overbookedHint')} data-testid="capacity-overbooked-info" align="end">
         {t('capacity.page.overbookedHint')}
-      </PopoverContent>
-    </Popover>
+      </InfoHint>
   )
 }
 

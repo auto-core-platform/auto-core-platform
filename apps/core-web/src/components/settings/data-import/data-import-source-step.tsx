@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { Download, Info } from 'lucide-react'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { InfoHint } from '@/components/ui/info-hint'
+import { Download } from 'lucide-react'
 
 import type { ImportSource } from '@/api/imports'
 import { formatImportEntityTypeLabel } from '@/lib/i18n/enum-labels'
@@ -47,21 +47,10 @@ export function DataImportSourceStep(props: DataImportSourceStepProps) {
         <h2 id="import-step-source" className="font-medium">
           {t('dataImport.source.title')}
         </h2>
-        <Popover>
-          <PopoverTrigger asChild>
-            <button
-              type="button"
-              className="text-muted-foreground hover:text-foreground inline-flex items-center justify-center h-11 w-11 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              aria-label={t('dataImport.consent.infoAria')}
-            >
-              <Info className="h-4 w-4" />
-            </button>
-          </PopoverTrigger>
-          <PopoverContent className="w-80 text-xs space-y-1">
+        <InfoHint label={t('dataImport.consent.infoAria')}>
             <p className="font-medium">{t('dataImport.consent.title')}</p>
             <p>{t('dataImport.consent.description')}</p>
-          </PopoverContent>
-        </Popover>
+          </InfoHint>
       </div>
       <div className="grid gap-4 md:grid-cols-2 max-w-2xl">
         <div className="space-y-2">
@@ -165,26 +154,13 @@ export function DataImportSourceStep(props: DataImportSourceStepProps) {
             {t('dataImport.source.downloadTemplate')}
           </Button>
           {props.templateFields.length > 0 ? (
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-11 w-11 text-muted-foreground hover:text-foreground"
-                  aria-label={t('dataImport.source.templateFieldsInfo')}
-                >
-                  <Info className="h-4 w-4" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-80 text-xs">
+            <InfoHint label={t('dataImport.source.templateFieldsInfo')}>
                 <p>
                   {t('dataImport.source.templateFields', {
                     fields: props.templateFields.join(', '),
                   })}
                 </p>
-              </PopoverContent>
-            </Popover>
+              </InfoHint>
           ) : null}
         </div>
         <Button

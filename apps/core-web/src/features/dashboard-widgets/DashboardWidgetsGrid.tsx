@@ -1,12 +1,12 @@
 import { useCallback, useMemo } from 'react'
+import { InfoHint } from '@/components/ui/info-hint'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
-import { Info, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
 import {
   fetchWidgetRows,
@@ -116,22 +116,9 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
         <CardContent className="pt-6">
           <div className="flex items-center gap-1.5">
             <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
-            <Popover>
-              <PopoverTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="h-11 w-11 sm:h-5 sm:w-5 text-muted-foreground hover:text-foreground"
-                  aria-label={t('dashboard.emptyWidgetsInfoAria')}
-                >
-                  <Info className="h-3.5 w-3.5" />
-                </Button>
-              </PopoverTrigger>
-              <PopoverContent className="w-80 text-xs text-muted-foreground" aria-label={t('dashboard.emptyWidgetsInfoAria')}>
+            <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>
                 {t('dashboard.emptyWidgetsHint')}
-              </PopoverContent>
-            </Popover>
+              </InfoHint>
           </div>
         </CardContent>
       </Card>

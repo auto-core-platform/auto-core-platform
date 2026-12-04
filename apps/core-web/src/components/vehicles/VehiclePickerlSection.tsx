@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { InfoHint } from '@/components/ui/info-hint'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createVehicleInspectionActions } from '@/features/actions/customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -11,9 +12,7 @@ import { useAuthSession } from '@/api/auth-session'
 import { useVehicleInspectionRecords } from '@/api/vehicle-inspection-records'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { StatusBadge } from '@/components/status/StatusBadge'
-import { Info } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Table,
   TableBody,
@@ -61,26 +60,13 @@ function PickerlWarningsInfo({
   const { t } = useTranslation('vehicles')
 
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-11 w-11 sm:h-5 sm:w-5 text-warning hover:text-warning"
-          aria-label={t('pickerlSection.warningsInfoAria')}
-        >
-          <Info className="h-3.5 w-3.5" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-80 text-xs" aria-label={t('pickerlSection.warningsInfoAria')}>
+    <InfoHint label={t('pickerlSection.warningsInfoAria')}>
         <ul className="text-warning list-disc pl-4 space-y-1">
           {warnings.map((warning) => (
             <li key={warning.code}>{formatWarning(warning)}</li>
           ))}
         </ul>
-      </PopoverContent>
-    </Popover>
+      </InfoHint>
   )
 }
 
