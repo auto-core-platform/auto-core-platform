@@ -100,8 +100,10 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     sales_order: salesOrderQuery.isLoading,
     invoice: invoiceQuery.isLoading,
     vehicle_stock: vehicleStockQuery.isLoading,
+    vehicle_stock_list: false,
     vehicle_purchase: false,
     vehicle_sale: false,
+    hr_leave: false,
   }
 
   return {

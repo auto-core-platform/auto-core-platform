@@ -105,10 +105,6 @@ function sortLeaveRows(rows: LeaveTableRow[], field?: string, descending = false
   })
 }
 
-function isFutureOrToday(date: string, today: string): boolean {
-  return date >= today
-}
-
 function MissingEmployeeState({ t }: { t: TFunction<'hr'> }) {
   return (
     <Alert>
@@ -231,19 +227,19 @@ export default function HrLeavePage() {
   const role = activeRole ?? undefined
   const handleBookLeave = useCallback(() => openCreateSheet(), [openCreateSheet])
   const shiftMonthBy = useCallback((offset: number) => setMonth((current) => shiftMonth(current, offset)), [])
-  const { leaveActions, leaveRunContext } = useHrLeaveRegistryActions({
+  const { leaveActions, leaveRunContext, leaveCancelActions } = useHrLeaveRegistryActions({
     t,
     isMissingEmployee,
     showsTeamLeave,
     openCreateSheet: handleBookLeave,
     shiftMonthBy,
+    role,
+    bookings: pagedBookings,
+    isManager,
+    employeeId: hrMeQuery.data?.employee.id,
+    today: tenantToday,
+    cancelLeave: cancelLeave.mutate,
   })
-
-  const canCancelBooking = (booking: LeaveRequest): boolean => {
-    if (booking.status !== 'BOOKED') return false
-    if (isManager) return true
-    return booking.employeeId === hrMeQuery.data?.employee.id && isFutureOrToday(booking.startOn, tenantToday)
-  }
 
   if (isMissingEmployee) {
     return (
@@ -300,21 +296,7 @@ export default function HrLeavePage() {
               setSelectedBooking(booking)
               setSheetOpen(true)
             },
-            getRowContextActions: (row) =>
-              canCancelBooking(row)
-                ? [
-                    {
-                      label: t('leave.cancel'),
-                      destructive: true,
-                      onClick: () =>
-                        cancelLeave.mutate(row.id, {
-                          onError: (error) => {
-                            toast.error(getErrorMessage(error, t('leave.toast.cancelFailed')))
-                          },
-                        }),
-                    },
-                  ]
-                : [],
+            getRowContextActions: leaveCancelActions,
           }}
         />
       </section>

@@ -165,4 +165,99 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       contentType: 'image/png',
     })
   })
+
+  test('AUT-708: WHEN Cmd+K cancels a leave booking THEN the registry confirm opens at 1280px and 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockHr(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/leave'), (route) =>
+      route.fulfill(
+        json({
+          year: 2026,
+          allowanceMinutes: 12875,
+          carryoverMinutes: 0,
+          remainingMinutes: 12875,
+          bookings: [
+            {
+              id: 'leave-1',
+              employeeId: EMPLOYEE_ID,
+              startOn: '2026-12-20',
+              endOn: '2026-12-21',
+              status: 'BOOKED',
+              minutesCharged: 1030,
+              note: 'Trip',
+              createdAt: '2026-08-01T00:00:00.000Z',
+              updatedAt: '2026-08-01T00:00:00.000Z',
+            },
+          ],
+        }),
+      ),
+    )
+    await new AutoCorePage(page, '').navigate('/hr/leave')
+    await page.locator('[data-row-id="leave-1"]').focus()
+    await page.keyboard.press('Control+k')
+    const palette = page.getByRole('dialog')
+    await palette.getByText('Stornieren', { exact: true }).click()
+    const confirm = page.getByRole('alertdialog')
+    await expect(confirm.getByText('Urlaub stornieren')).toBeVisible()
+    await expect(confirm.getByText('Diese Urlaubsbuchung wirklich stornieren?')).toBeVisible()
+    await testInfo.attach('hr-leave-cancel-confirm-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(confirm.getByText('Urlaub stornieren')).toBeVisible()
+    await testInfo.attach('hr-leave-cancel-confirm-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-708: WHEN a member has no employee record THEN Cmd+K omits leave actions', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    await mockHr(page)
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me'), (route) =>
+      route.fulfill({
+        status: 403,
+        contentType: 'application/json',
+        body: JSON.stringify({ statusCode: 403, code: 'HTTP_403', message: 'Forbidden' }),
+      }),
+    )
+    await new AutoCorePage(page, '').navigate('/hr/leave')
+    await expect(page.getByText('Kein Mitarbeiterdatensatz verknüpft')).toBeVisible()
+    await page.keyboard.press('Control+k')
+    const palette = page.getByRole('dialog')
+    await expect(palette).toBeVisible()
+    await expect(palette.getByText('+ Urlaub')).toHaveCount(0)
+    await expect(palette.getByText('Weiter')).toHaveCount(0)
+    await testInfo.attach('hr-leave-missing-employee-palette-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  test('AUT-708: WHEN the role cannot create employees THEN Cmd+K hides Mitarbeiter anlegen', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'SALES'))
+    await mockHr(page)
+    await new AutoCorePage(page, '').navigate('/hr/employees')
+    await expect(page.getByRole('heading', { name: 'Mitarbeiter', level: 2 })).toBeVisible()
+    await expect(page.getByRole('button', { name: '+ Mitarbeiter' })).toHaveCount(0)
+    await page.keyboard.press('Control+k')
+    const palette = page.getByRole('dialog')
+    await expect(palette).toBeVisible()
+    await expect(palette.getByText('+ Mitarbeiter')).toHaveCount(0)
+    await testInfo.attach('hr-employees-sales-palette-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(palette.getByText('+ Mitarbeiter')).toHaveCount(0)
+    await testInfo.attach('hr-employees-sales-palette-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
 })

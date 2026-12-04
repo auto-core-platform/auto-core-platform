@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -18,14 +18,43 @@ import {
   type VehicleStockRow,
 } from '@/api/vehicle-stock'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
+import { toDataTableContextActions } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { useAuthRole } from '@/features/actions/use-auth-role'
-import { createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
+import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
+import { createVehicleStockDeleteDraftAction, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
+
+function useVehicleStockDraftActions(rows: VehicleStockRow[], role: string | undefined) {
+  const { t } = useTranslation('vehicleStock')
+  const deletePurchase = useDeleteVehiclePurchase()
+  const deleteDraft = useMemo(() => createVehicleStockDeleteDraftAction(t), [t])
+  const onDeleteDraft = useCallback(async (purchaseId: string) => {
+    try {
+      await deletePurchase.mutateAsync(purchaseId)
+      toast.success(t('stockList.draftDeleted'))
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('stockList.deleteDraftFailed')))
+    }
+  }, [deletePurchase, t])
+  const deleteContext = useMemo(() => ({ onDeleteDraft }), [onDeleteDraft])
+  const draftRows = rows.flatMap((row) =>
+    row.draft_purchase_id ? [{ id: row.id, draft_purchase_id: row.draft_purchase_id }] : [],
+  )
+  usePublishMountedRecordActions(
+    'vehicle_stock_list',
+    draftRows,
+    [deleteDraft],
+    deleteContext,
+    role,
+    t('stockList.deleteDraftTitle'),
+  )
+  return (row: VehicleStockRow) => toDataTableContextActions([deleteDraft], role, row, deleteContext)
+}
 
 function stockRowPath(row: VehicleStockRow) {
   return row.draft_purchase_id
@@ -39,12 +68,12 @@ export default function VehicleStockList() {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
   const navigate = useNavigate()
-  const role = useAuthRole()
+  const role = useActiveSessionRole()
   const queryClient = useQueryClient()
   const { queryParams, columnFilters, setColumnFilters, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const statusFilter = queryParams.filters.find((filter) => filter.field === 'stock_status')?.value
   const { rows, tableProps } = useVehicleStockListState(queryParams)
-  const deletePurchase = useDeleteVehiclePurchase()
+  const draftRowActions = useVehicleStockDraftActions(rows, role)
 
   const handleStatusFilter = (value: string) => {
     setColumnFilters((previous) => {
@@ -54,16 +83,6 @@ export default function VehicleStockList() {
   }
   const na = t('shared.notAvailable')
   const emDash = t('shared.emDash')
-
-  const handleDeleteDraft = async (purchaseId: string) => {
-    if (!confirm(t('stockList.deleteDraftConfirm'))) return
-    try {
-      await deletePurchase.mutateAsync(purchaseId)
-      toast.success(t('stockList.draftDeleted'))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('stockList.deleteDraftFailed')))
-    }
-  }
 
   const columns = useMemo<ColumnDef<VehicleStockRow>[]>(
     () => [
@@ -204,17 +223,7 @@ export default function VehicleStockList() {
             }
             scheduleDetailPrefetch(queryClient, vehicleStockDetailQueryOptions(row.id))
           },
-          getRowContextActions: (row) => {
-            const draftPurchaseId = row.draft_purchase_id
-            if (!draftPurchaseId) return []
-            return [
-              {
-                label: t('shared.delete'),
-                onClick: () => void handleDeleteDraft(draftPurchaseId),
-                destructive: true,
-              },
-            ]
-          },
+          getRowContextActions: draftRowActions,
         }}
         {...tableState}
       />

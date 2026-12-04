@@ -435,8 +435,10 @@ const PALETTE_ITEMS: Record<
     )
   },
   vehicle_stock: vehicleStockItems,
+  vehicle_stock_list: () => [],
   vehicle_purchase: () => [],
   vehicle_sale: () => [],
+  hr_leave: () => [],
 }
 
 function paletteItems(input: PaletteSectionInput): PaletteContextAction[] {

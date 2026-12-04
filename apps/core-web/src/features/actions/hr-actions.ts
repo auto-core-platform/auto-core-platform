@@ -1,13 +1,27 @@
-import { useCallback, useMemo } from 'react'
+import { useCallback, useEffect, useMemo } from 'react'
 import type { TFunction } from 'i18next'
 import { useNavigate } from 'react-router-dom'
 import { CalendarPlus, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
+import { toast } from 'sonner'
 
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { getErrorMessage } from '@/lib/error-utils'
 import { canBookLeave, canManageHr, canViewTeamLeave } from './action-role-predicates'
 import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
-import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
+import { ENTITY_ACTION_IDS, toDataTableContextActions, type EntityActionDefinition } from './entity-action'
+import { usePublishMountedRecordActions } from './use-current-record-actions'
 import { useActionParamDispatch } from './use-action-dialog-param'
+
+let hrLeavePageActionsHidden = false
+
+/** The leave page hides book and month moves when the member has no employee record. */
+export function setHrLeavePageActionsHidden(hidden: boolean): void {
+  hrLeavePageActionsHidden = hidden
+}
+
+export function areHrLeavePageActionsHidden(): boolean {
+  return hrLeavePageActionsHidden
+}
 
 export type HrPageActionContext = RecordActionNavigation & {
   onOpenCreate?: () => void
@@ -18,6 +32,24 @@ export type HrPageActionContext = RecordActionNavigation & {
 export type HrLeaveCancelRecord = {
   id: string
   canCancel: boolean
+}
+
+type CancelableLeaveBooking = {
+  id: string
+  status: string
+  employeeId: string
+  startOn: string
+}
+
+function canCancelLeaveBooking(
+  booking: CancelableLeaveBooking,
+  isManager: boolean,
+  employeeId: string | undefined,
+  today: string,
+): boolean {
+  return booking.status === 'BOOKED' && (
+    isManager || (booking.employeeId === employeeId && booking.startOn >= today)
+  )
 }
 
 export type HrLeaveCancelContext = {
@@ -121,12 +153,24 @@ export function useHrLeaveRegistryActions({
   showsTeamLeave,
   openCreateSheet,
   shiftMonthBy,
+  role,
+  bookings,
+  isManager,
+  employeeId,
+  today,
+  cancelLeave,
 }: {
   t: TFunction<'hr'>
   isMissingEmployee: boolean
   showsTeamLeave: boolean
   openCreateSheet: () => void
   shiftMonthBy: (offset: number) => void
+  role: string | undefined
+  bookings: readonly CancelableLeaveBooking[]
+  isManager: boolean
+  employeeId: string | undefined
+  today: string
+  cancelLeave: (bookingId: string, options: { onError: (error: unknown) => void }) => void
 }) {
   const navigate = useNavigate()
   const leaveActions = useMemo(() => createHrLeavePageActions(t), [t])
@@ -161,6 +205,34 @@ export function useHrLeaveRegistryActions({
     [isMissingEmployee, onNextMonth, onPreviousMonth, openCreateSheet, showsTeamLeave],
   )
   useActionParamDispatch(dispatchLeaveAction)
+  useEffect(() => {
+    setHrLeavePageActionsHidden(isMissingEmployee)
+    return () => setHrLeavePageActionsHidden(false)
+  }, [isMissingEmployee])
 
-  return { leaveActions, leaveRunContext }
+  const onCancel = useCallback((bookingId: string) => {
+    cancelLeave(bookingId, {
+      onError: (error) => {
+        toast.error(getErrorMessage(error, t('leave.toast.cancelFailed')))
+      },
+    })
+  }, [cancelLeave, t])
+  const cancelAction = useMemo(() => createHrLeaveCancelAction(t), [t])
+  const cancelContext = useMemo(() => ({ onCancel }), [onCancel])
+  const cancelRecords = (isMissingEmployee ? [] : bookings).map((booking) => ({
+    id: booking.id,
+    canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
+  }))
+  usePublishMountedRecordActions('hr_leave', cancelRecords, [cancelAction], cancelContext, role, t('leave.cancel'))
+  const leaveCancelActions = (row: { id: string }) => {
+    const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false }
+    return toDataTableContextActions([cancelAction], role, record, cancelContext).map((action) => ({
+      id: action.id,
+      label: action.label,
+      destructive: action.destructive,
+      onClick: () => action.onClick(record),
+    }))
+  }
+
+  return { leaveActions, leaveRunContext, leaveCancelActions }
 }

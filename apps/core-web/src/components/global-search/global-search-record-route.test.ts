@@ -93,6 +93,15 @@ describe('parseGlobalSearchRecordRef', () => {
       id: 'sale-1',
     })
     expect(parseGlobalSearchRecordRef('/vehicle-stock')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/vehicle-stock', 'draft-1')).toEqual({
+      entity: 'vehicle_stock_list',
+      id: 'draft-1',
+    })
+    expect(parseGlobalSearchRecordRef('/hr/leave')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/hr/leave', 'leave-1')).toEqual({
+      entity: 'hr_leave',
+      id: 'leave-1',
+    })
     expect(parseGlobalSearchRecordRef('/vehicle-stock/reports')).toBeNull()
     expect(parseGlobalSearchRecordRef('/vehicle-stock/purchases/new')).toBeNull()
     expect(parseGlobalSearchRecordRef('/vehicle-stock/sales/new')).toBeNull()

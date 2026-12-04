@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
@@ -7,6 +7,8 @@ import { formatLocalDateInZone } from '@/lib/format'
 import deHr from '../../../../../locales/de/hr.json'
 import { approxLeaveDays } from '@/lib/hr-leave-minutes'
 import { formatNumber } from '@/lib/format'
+import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { areHrLeavePageActionsHidden } from '@/features/actions/hr-actions'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import HrLeavePage from './HrLeavePage'
 
@@ -203,6 +205,7 @@ describe('HrLeavePage', () => {
     render(
       <MemoryRouter>
         <HrLeavePage />
+        <EntityActionConfirmHost />
       </MemoryRouter>,
     )
 
@@ -215,6 +218,8 @@ describe('HrLeavePage', () => {
     expect(screen.getByTestId('leave-booking-sheet')).toHaveAttribute('data-timezone', 'Europe/Vienna')
 
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.cancel }))
+    expect(cancelLeave).not.toHaveBeenCalled()
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deHr.leave.cancel }))
 
     expect(cancelLeave).toHaveBeenCalledWith('leave-1', expect.objectContaining({
       onError: expect.any(Function),
@@ -312,6 +317,7 @@ describe('HrLeavePage', () => {
 
     expect(screen.getByText(deHr.leave.missingEmployee.title)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: deHr.leave.bookLeave })).not.toBeInTheDocument()
+    expect(areHrLeavePageActionsHidden()).toBe(true)
   })
 
   it('shows a toast when leave cancellation fails', () => {
@@ -326,10 +332,12 @@ describe('HrLeavePage', () => {
     render(
       <MemoryRouter>
         <HrLeavePage />
+        <EntityActionConfirmHost />
       </MemoryRouter>,
     )
 
     fireEvent.click(screen.getByRole('button', { name: deHr.leave.cancel }))
+    fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: deHr.leave.cancel }))
 
     expect(toast.error).toHaveBeenCalledWith(deHr.leave.toast.cancelFailed)
   })

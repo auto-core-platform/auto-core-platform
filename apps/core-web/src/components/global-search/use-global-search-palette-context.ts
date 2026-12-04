@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { createCustomerPageActions, createPickerlExportAction, createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
-import { createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
+import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
 import { createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextActionSection } from './global-search-context-actions'
@@ -37,6 +37,7 @@ function listPageActions(
     return mapRegistryActionsToPalette([create], role, {}, { navigate, location }, () => '')
   }
   if (location.pathname === APP_ROUTE_PATHS.hrLeave) {
+    if (areHrLeavePageActionsHidden()) return []
     const actions = Object.values(createHrLeavePageActions(translations.hr))
     return mapRegistryActionsToPalette(actions, role, {}, { navigate, location }, () => '')
   }
