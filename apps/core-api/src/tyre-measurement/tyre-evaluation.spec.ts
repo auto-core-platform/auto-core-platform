@@ -198,4 +198,42 @@ describe('evaluateTyreWheel', () => {
       evaluateTyreWheel({ ...wheel, treadInnerMm: depth }, context),
     ).toThrow('TYRE_TREAD_INVALID');
   });
+
+  it('uses the minimum of three points rather than their average or the middle value', () => {
+    const result = evaluateTyreWheel(
+      { ...wheel, treadInnerMm: 6, treadMiddleMm: 5, treadOuterMm: 1.4 },
+      context,
+    );
+    expect(result).toMatchObject({
+      minimumTreadMm: 1.4,
+      treadPointsMeasured: 3,
+      status: 'URGENT',
+      reasonCodes: ['TREAD_BELOW_LEGAL_MINIMUM'],
+    });
+    expect(result.minimumTreadMm).not.toBe((6 + 5 + 1.4) / 3);
+  });
+
+  it('evaluates an existing 3-point wheel from its minimum and leaves the stored points unchanged', () => {
+    const stored = {
+      treadInnerMm: 4,
+      treadMiddleMm: 3.5,
+      treadOuterMm: 4.5,
+      season: 'SUMMER' as const,
+    };
+    const snapshot = { ...stored };
+    const result = evaluateTyreWheel(stored, context);
+    expect(stored).toEqual(snapshot);
+    expect(result).toMatchObject({
+      minimumTreadMm: 3.5,
+      treadPointsMeasured: 3,
+      status: 'GOOD',
+    });
+  });
+
+  it('keeps an optional uneven-wear flag on the evaluation', () => {
+    expect(
+      evaluateTyreWheel({ ...wheel, unevenWear: true }, context).unevenWear,
+    ).toBe(true);
+    expect(evaluateTyreWheel(wheel, context)).not.toHaveProperty('unevenWear');
+  });
 });

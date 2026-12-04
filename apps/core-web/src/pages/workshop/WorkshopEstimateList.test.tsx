@@ -3,8 +3,11 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import * as cursorListApi from '@/api/cursor-list'
 import * as estimateApi from '@/api/workshop-estimates'
 import type { WorkshopEstimateListRow } from '@/api/workshop-estimates'
+import { mockListLayout } from '@/components/data-table/data-table-infinite-test-utils'
+import { toEstimateListRow } from '@/features/actions/estimate-row-actions'
 import { deWorkshop } from '@/test/de-workshop'
 import WorkshopEstimateList from './WorkshopEstimateList'
 
@@ -15,6 +18,10 @@ const authState = vi.hoisted(() => ({ role: 'SALES' }))
 vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => ({ claims: { role: authState.role } }),
 }))
+vi.mock('@/api/cursor-list', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/cursor-list')>()
+  return { ...actual, useCursorList: vi.fn() }
+})
 vi.mock('@/api/workshop-estimates', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/workshop-estimates')>()
   return { ...actual, useWorkshopEstimateList: vi.fn() }
@@ -43,6 +50,31 @@ function row(overrides: Partial<WorkshopEstimateListRow>): WorkshopEstimateListR
 const fetchNextPage = vi.fn()
 
 function mockList(rows: WorkshopEstimateListRow[], overrides: Record<string, unknown> = {}) {
+  vi.mocked(cursorListApi.useCursorList).mockReturnValue({
+    rows: rows.map(toEstimateListRow),
+    dataUpdatedAt: 0,
+    tableProps: {
+      isLoading: false,
+      isFetching: false,
+      isPlaceholderData: false,
+      isError: false,
+      onRetry: vi.fn(),
+      fetchErrorMessage: undefined,
+      hasUsableData: rows.length > 0,
+      scopeOffsetLatch: false,
+      infinite: {
+        queryKey: ['workshop', 'estimates', 'list', 'cursor'],
+        hasNextPage: Boolean(overrides.hasNextPage),
+        isFetchingNextPage: false,
+        isFetchNextPageError: false,
+        fetchNextPage,
+        totalCount: { count: rows.length, isCapped: false },
+        isCountError: false,
+        retryCount: vi.fn(),
+      },
+    },
+  } as unknown as ReturnType<typeof cursorListApi.useCursorList>)
+
   vi.mocked(estimateApi.useWorkshopEstimateList).mockReturnValue({
     data: { pages: [{ data: rows, meta: { page_size: 25, next_cursor: null } }] },
     isLoading: false,
@@ -75,17 +107,28 @@ function renderList(path = '/workshop/estimates') {
 }
 
 describe('WorkshopEstimateList', () => {
+  let restoreLayout: () => void
+
   beforeEach(() => {
     vi.clearAllMocks()
+    restoreLayout = mockListLayout()
     authState.role = 'SALES'
   })
-  afterEach(cleanup)
+  afterEach(() => {
+    restoreLayout()
+    cleanup()
+  })
 
   it('asks for SENT by default and omits the repeated row status badge', () => {
     mockList([row({})])
     renderList()
 
-    expect(vi.mocked(estimateApi.useWorkshopEstimateList)).toHaveBeenCalledWith({ status: 'SENT' })
+    expect(vi.mocked(cursorListApi.useCursorList)).toHaveBeenCalledWith(
+      expect.objectContaining({
+        enabled: true,
+        params: expect.objectContaining({ status: 'SENT', pagination: 'cursor' }),
+      }),
+    )
     expect(screen.getByText('KV-2026-0001')).toBeInTheDocument()
     expect(screen.getByText('WO-2026-0007')).toBeInTheDocument()
     expect(screen.getByText('Muster GmbH')).toBeInTheDocument()
@@ -138,11 +181,19 @@ describe('WorkshopEstimateList', () => {
     renderList()
 
     fireEvent.click(screen.getByTestId('estimate-status-chip-APPROVED'))
-    expect(vi.mocked(estimateApi.useWorkshopEstimateList)).toHaveBeenLastCalledWith({ status: 'APPROVED' })
+    expect(vi.mocked(cursorListApi.useCursorList)).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({ status: 'APPROVED', pagination: 'cursor' }),
+      }),
+    )
 
     fireEvent.click(screen.getByTestId('estimate-filters-toggle'))
     fireEvent.click(screen.getByRole('checkbox', { name: text.filters.showOlder }))
-    expect(vi.mocked(estimateApi.useWorkshopEstimateList)).toHaveBeenLastCalledWith({ status: 'SUPERSEDED' })
+    expect(vi.mocked(cursorListApi.useCursorList)).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        params: expect.objectContaining({ status: 'SUPERSEDED', pagination: 'cursor' }),
+      }),
+    )
     expect(screen.getByTestId('estimate-status-chip-ALL')).toBeDisabled()
   })
 
@@ -153,24 +204,24 @@ describe('WorkshopEstimateList', () => {
     expect(screen.getByText(text.empty)).toBeInTheDocument()
   })
 
-  it('loads the next page only when asked', () => {
+  it('loads the next page only when asked on an ineligible sort (legacy Load more)', () => {
     mockList([row({})], { hasNextPage: true })
-    renderList()
+    renderList('/workshop/estimates?sortField=estimate_number&sortDirection=asc')
 
     fireEvent.click(screen.getByRole('button', { name: text.loadMore }))
 
     expect(fetchNextPage).toHaveBeenCalledTimes(1)
   })
 
-  it('says that search and sort cover the loaded entries while more can be loaded', () => {
+  it('says that search and sort cover the loaded entries while more can be loaded on an ineligible sort', () => {
     mockList([row({})], { hasNextPage: true })
-    renderList('/workshop/estimates?search=KV')
+    renderList('/workshop/estimates?sortField=estimate_number&sortDirection=asc&search=KV')
     expect(screen.getByText(text.partialHint)).toBeInTheDocument()
     cleanup()
 
     mockList([row({})], { hasNextPage: true })
-    renderList()
-    expect(screen.queryByText(text.partialHint)).toBeNull()
+    renderList('/workshop/estimates?sortField=estimate_number&sortDirection=asc')
+    expect(screen.getByText(text.partialHint)).toBeInTheDocument()
   })
 
   it('hides the load-more button on the last page and marks an expired validity', () => {

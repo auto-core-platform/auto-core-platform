@@ -79,7 +79,7 @@ test.describe('Settings compact texts on 375px mobile (AUT-843)', () => {
     })
 
     await new AutoCorePage(page, '').navigate('/settings/data-import')
-    await expect(page.getByRole('heading', { level: 2, name: deSettings.dataImport.title })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: deSettings.tabs.dataImport })).toBeVisible()
 
     // Intro and consent alert must not be present
     await expect(page.getByText('Marketing-Einwilligungsspalten werden vom Importmodul ignoriert')).toBeHidden()
@@ -108,7 +108,7 @@ test.describe('Settings compact texts on 375px mobile (AUT-843)', () => {
     )
 
     await new AutoCorePage(page, '').navigate('/settings/margin-rules')
-    await expect(page.getByRole('heading', { level: 1, name: deSettings.marginRules.title })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: deSettings.tabs.marginRules })).toBeVisible()
 
     // Evaluation rule info button is visible
     const infoBtn = page.getByRole('button', { name: deSettings.marginRules.activeRules.infoAria })
@@ -189,7 +189,7 @@ test.describe('Settings compact texts on 375px mobile (AUT-843)', () => {
     })
 
     await new AutoCorePage(page, '').navigate('/settings/legal-entities')
-    await expect(page.getByRole('heading', { level: 2, name: deSettings.legalEntities.title })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: deSettings.tabs.legalEntities })).toBeVisible()
 
     // Country info icon in create form
     const countryInfoBtn = page.getByRole('button', { name: deSettings.legalEntities.create.countryInfoAria })
@@ -336,11 +336,11 @@ test.describe('Settings compact texts on 375px mobile (AUT-843)', () => {
     })
 
     await new AutoCorePage(page, '').navigate('/settings/api-keys')
-    await expect(page.getByRole('heading', { level: 1, name: deSettings.apiKeys.title })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: deSettings.tabs.apiKeys })).toBeVisible()
     await expect(page.getByText('Nur-Lese-Schlüssel für Integrationen')).toBeHidden()
 
     await new AutoCorePage(page, '').navigate('/settings/audit-logs')
-    await expect(page.getByRole('heading', { level: 1, name: deSettings.auditLogs.title })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: deSettings.tabs.auditLogs })).toBeVisible()
     await expect(page.getByText('Unveränderliches, nur ergänzbares Audit-Protokoll')).toBeHidden()
 
     await expectNoPageScroll(page)

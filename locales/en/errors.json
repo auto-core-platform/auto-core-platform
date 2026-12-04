@@ -484,7 +484,7 @@
     "TYRE_SET_IDEMPOTENCY_CONFLICT": "This tire set was already saved with different data. Reload the page.",
     "TYRE_SET_STATE_CHANGED": "The tire set status has changed in the meantime. Reload the page.",
     "TYRE_THRESHOLDS_INVALID": "The tire evaluation thresholds are invalid. Check the recommended thresholds; they must not be below the defaults or above 20 mm. Legal minimums cannot be changed.",
-    "TYRE_TREAD_INVALID": "The tread depth is invalid. Enter a value between 0 and 20 mm with at most two decimal places at each measurement point.",
+    "TYRE_TREAD_INVALID": "The tread depth is invalid. Enter a value between 0 and 20 mm with at most two decimal places.",
     "UNEXPECTED_ERROR": "Unexpected sender error",
     "UNKNOWN_CODE": "The selected catalogue code is unknown.",
     "UNSUPPORTED_CHANNEL": "This channel has no sender",

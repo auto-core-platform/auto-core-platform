@@ -461,7 +461,7 @@ export function LegalEntityAccountingProfileForm({
     <div className="space-y-6 rounded-lg border bg-card p-6 shadow-sm">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h3 className="font-medium">{t('legalEntities.profile.title')}</h3>
+          <h2 className="font-medium">{t('legalEntities.profile.title')}</h2>
         </div>
         <DocumentSaveIndicator status={saveStatus} />
       </div>
@@ -708,7 +708,7 @@ export function LegalEntityAccountingProfileForm({
 
       <div className="space-y-3">
         <div className="flex items-center gap-1.5">
-          <h4 className="font-medium">{t('legalEntities.profile.mappings.title')}</h4>
+          <h3 className="font-medium">{t('legalEntities.profile.mappings.title')}</h3>
           <Popover>
             <PopoverTrigger asChild>
               <button
@@ -983,7 +983,7 @@ function LegalEntitySellerForm({
     <div className="space-y-6 rounded-lg border bg-card p-6 shadow-sm">
       <div className="flex items-start justify-between gap-4">
         <div className="flex items-center gap-1.5">
-          <h3 className="font-medium">{entity.name}</h3>
+          <h2 className="font-medium">{entity.name}</h2>
           <Popover>
             <PopoverTrigger asChild>
               <button
@@ -1278,10 +1278,6 @@ export function LegalEntitiesSettingsTab() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h2 className="text-lg font-medium">{t('legalEntities.title')}</h2>
-      </div>
-
       <div className="rounded-lg border bg-card p-6 shadow-sm">
         <form onSubmit={handleCreate} className="grid gap-4 md:grid-cols-[1fr_160px_auto] md:items-end">
           <div className="grid gap-2">

@@ -9,7 +9,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { triggerBlobDownload } from '@/lib/download'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { toast } from 'sonner'
-import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
 import { createTyreStorageListColumns } from '@/features/tyre-storage/tyre-storage-list-columns'
 import {
   exportDueTyreSetsCsv,
@@ -62,7 +62,12 @@ export default function TyreStorageListPage() {
   const exportDueCsv = useCallback(async () => {
     await exportDueTyreSetsCsv(
       {
-        fetchExport: () => fetchWithAuth('/api/tyre-sets/due-for-swap/export'),
+        fetchExport: () =>
+          fetchWithAuth('/api/tyre-sets/due-for-swap/export', {
+            headers: {
+              'Accept-Language': i18n.language.split('-')[0] === 'en' ? 'en' : 'de',
+            },
+          }),
         downloadBlob: triggerBlobDownload,
         showExportFailed: (message) => toast.error(message),
       },

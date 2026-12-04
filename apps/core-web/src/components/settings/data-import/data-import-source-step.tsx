@@ -44,9 +44,9 @@ export function DataImportSourceStep(props: DataImportSourceStepProps) {
   return (
     <section className="space-y-4" aria-labelledby="import-step-source">
       <div className="flex items-center gap-1.5">
-        <h4 id="import-step-source" className="font-medium">
+        <h2 id="import-step-source" className="font-medium">
           {t('dataImport.source.title')}
-        </h4>
+        </h2>
         <Popover>
           <PopoverTrigger asChild>
             <button

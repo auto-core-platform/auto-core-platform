@@ -4253,6 +4253,7 @@ model WorkshopEstimateVersion {
   @@unique([tenant_id, estimate_id, version])
   @@index([tenant_id])
   @@index([tenant_id, estimate_id, status])
+  @@index([tenant_id, sent_at, id])
   @@index([tenant_id, legal_entity_id, sent_at], map: "wev_entity_sent_idx")
   @@map("workshop_estimate_versions")
 }

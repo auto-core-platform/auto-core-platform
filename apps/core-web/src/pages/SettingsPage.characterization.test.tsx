@@ -235,17 +235,19 @@ describe('SettingsPage characterization: section resolution and redirects', () =
     renderSettings('/locations')
 
     expect(screen.getByRole('heading', { level: 1, name: tabNames.locations })).toBeVisible()
-    expect(screen.getByRole('heading', { level: 2, name: deSettings.storageLocations.title })).toBeVisible()
+    expect(screen.queryByRole('heading', { level: 2, name: tabNames.locations })).not.toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: deSettings.storageLocations.add.title })).toBeVisible()
   })
 })
 
 describe('SettingsPage characterization: revenue groups and brands tabs', () => {
-  it('shows the revenue groups heading, the add dialog trigger and the table with the loaded groups', () => {
+  it('shows the revenue groups add dialog trigger and the table with the loaded groups', () => {
     revenueGroupsResult.data = [{ id: 'g1' }, { id: 'g2' }] as never
     renderSettings('/revenue-groups')
 
-    expect(screen.getByRole('heading', { level: 2, name: deSettings.revenueGroups.title })).toBeVisible()
-    expect(screen.getByText(deSettings.revenueGroups.description)).toBeVisible()
+    expect(screen.getByRole('heading', { level: 1, name: tabNames.revenueGroups })).toBeVisible()
+    expect(screen.queryByRole('heading', { level: 2, name: tabNames.revenueGroups })).not.toBeInTheDocument()
+    expect(screen.queryByText('Erlöse für Buchhaltung und Steuerbericht kategorisieren.')).not.toBeInTheDocument()
     expect(screen.getByRole('button', { name: '+ Group' })).toBeVisible()
     expect(screen.getByText('Revenue groups table (2)')).toBeVisible()
   })
@@ -268,12 +270,13 @@ describe('SettingsPage characterization: revenue groups and brands tabs', () => 
     expect(screen.getByText('Revenue groups table (0)')).toBeVisible()
   })
 
-  it('shows the brands heading and the table with the loaded brands', () => {
+  it('shows the brands table with the loaded brands under the single shell heading', () => {
     brandsResult.data = [{ name: 'Audi' }] as never
     renderSettings('/brands')
 
-    expect(screen.getByRole('heading', { level: 2, name: deSettings.brands.title })).toBeVisible()
-    expect(screen.getByText(deSettings.brands.description)).toBeVisible()
+    expect(screen.getByRole('heading', { level: 1, name: tabNames.brands })).toBeVisible()
+    expect(screen.queryByRole('heading', { level: 2, name: tabNames.brands })).not.toBeInTheDocument()
+    expect(screen.queryByText('Zentral verwaltete Fahrzeugmarken und Teilehersteller.')).not.toBeInTheDocument()
     expect(screen.getByText('Brands table (1)')).toBeVisible()
   })
 

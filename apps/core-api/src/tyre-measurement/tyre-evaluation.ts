@@ -20,13 +20,14 @@ export type TyreReasonCode =
   | 'DOT_LEGACY_OVER_20_YEARS'
   | 'UNSUPPORTED_COUNTRY';
 export type TyreWheelInput = {
-  treadInnerMm: number;
+  treadInnerMm?: number | null;
   treadMiddleMm: number;
-  treadOuterMm: number;
+  treadOuterMm?: number | null;
   season: 'SUMMER' | 'WINTER' | 'ALL_SEASON';
   construction?: 'RADIAL' | 'DIAGONAL';
   winterMarking?: 'NONE' | 'M_S' | 'ALPINE';
   dot?: string | null;
+  unevenWear?: boolean;
 };
 export type TyreEvaluationContext = {
   country: string;
@@ -44,6 +45,8 @@ export type TyreEvaluation = {
   status: TyreStatus | null;
   reasonCodes: TyreReasonCode[];
   minimumTreadMm: number;
+  treadPointsMeasured?: number;
+  unevenWear?: boolean;
   thresholds: TyreThresholds | null;
   ageRecommendations?: {
     conditionCheckFromMonths: number;
@@ -128,15 +131,26 @@ function evaluateAge(
   return { status: 'GOOD', reasonCodes };
 }
 
+function measuredTreadPoints(wheel: TyreWheelInput): number[] {
+  const entered = [
+    wheel.treadInnerMm,
+    wheel.treadMiddleMm,
+    wheel.treadOuterMm,
+  ].filter((point): point is number => point != null);
+  if (
+    entered.length === 0 ||
+    entered.some((point) => !Number.isFinite(point) || point < 0 || point > 20)
+  ) {
+    throw new Error('TYRE_TREAD_INVALID');
+  }
+  return entered;
+}
+
 export function evaluateTyreWheel(
   wheel: TyreWheelInput,
   context: TyreEvaluationContext,
 ): TyreEvaluation {
-  const points = [wheel.treadInnerMm, wheel.treadMiddleMm, wheel.treadOuterMm];
-  if (
-    points.some((point) => !Number.isFinite(point) || point < 0 || point > 20)
-  )
-    throw new Error('TYRE_TREAD_INVALID');
+  const points = measuredTreadPoints(wheel);
   if (!Number.isFinite(context.asOf.getTime()))
     throw new Error('TYRE_EVALUATION_DATE_INVALID');
   const base = {
@@ -146,6 +160,10 @@ export function evaluateTyreWheel(
     evaluatedAt: context.asOf.toISOString(),
     weightClass: context.weightClass,
     minimumTreadMm: Math.min(...points),
+    treadPointsMeasured: points.length,
+    ...(typeof wheel.unevenWear === 'boolean'
+      ? { unevenWear: wheel.unevenWear }
+      : {}),
     dot: wheel.dot ? parseTyreDot(wheel.dot, context.asOf) : null,
   } as const;
   if (context.country !== 'AT' && context.country !== 'DE') {
