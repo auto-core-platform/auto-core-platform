@@ -36,6 +36,13 @@ export function normalizeImportOptions(
       options.price_jump_threshold_percent,
     ),
     vendor_id: trimmedStringOrUndefined(options.vendor_id),
+    ...(options.include_returned_history === true
+      ? { include_returned_history: true }
+      : {}),
+    // Omitted stays omitted: false rejects an unmatched bin_label.
+    ...(typeof options.allow_bin_label_only === 'boolean'
+      ? { allow_bin_label_only: options.allow_bin_label_only }
+      : {}),
   };
 }
 

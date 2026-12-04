@@ -129,17 +129,17 @@ describe('Tyre set import (e2e)', () => {
     }
 
     const site = await suite.prisma.site.findFirstOrThrow({
-      where: { tenant_id: suite.tenant.tenantId, id: suite.tenant.siteId },
+      where: { tenant_id: suite.tenant.tenantId, code: 'MAIN' },
     });
     siteCode = site.code;
 
     const location = await suite.prisma.storageLocation.create({
       data: {
         tenant_id: suite.tenant.tenantId,
-        site_id: suite.tenant.siteId,
+        site_id: site.id,
         code: 'TYRES-A1',
         name: 'Tyre Rack A1',
-        type: 'TYRE_RACK',
+        type: 'customer_storage',
       },
     });
     locationId = location.id;
@@ -179,7 +179,9 @@ describe('Tyre set import (e2e)', () => {
       orderBy: { label: 'asc' },
     });
     expect(sets).toHaveLength(2);
-    expect(sets[0]).toMatchObject({
+    const linked = sets.find((set) => set.location_id === locationId);
+    const unmatched = sets.find((set) => set.bin_label === 'Shelf B-99');
+    expect(linked).toMatchObject({
       location_id: locationId,
       bin_label: 'A1',
       status: 'IN_STORAGE',
@@ -187,8 +189,13 @@ describe('Tyre set import (e2e)', () => {
       stored_since: new Date(`${storedSince}T00:00:00.000Z`),
       planned_swap_on: new Date(`${plannedSwapOn}T00:00:00.000Z`),
     });
-    expect(sets[0].events).toHaveLength(1);
-    expect(sets[0].events[0]).toMatchObject({
+    expect(unmatched).toMatchObject({
+      location_id: null,
+      bin_label: 'Shelf B-99',
+      status: 'IN_STORAGE',
+    });
+    expect(linked?.events).toHaveLength(1);
+    expect(linked?.events[0]).toMatchObject({
       event_type: 'CHECK_IN',
       occurred_at: new Date(`${storedSince}T00:00:00.000Z`),
       to_location_id: locationId,
