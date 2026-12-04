@@ -53,10 +53,11 @@ function withFilterParam(prev: URLSearchParams, key: string, value: string | und
 /** Resolves the customer filter; a linked customer that cannot be loaded is dropped so no invisible filter stays active. */
 function useCustomerFilter(linkedId: string, selectedCustomer: Customer | null) {
   const lookupId = selectedCustomer?.id === linkedId ? '' : linkedId
+  // Optional chaining: suites that automock the customers API return undefined here.
   const query = useCustomer<Customer>(lookupId)
-  const customerId = query.isError ? '' : linkedId
+  const customerId = query?.isError ? '' : linkedId
   const fromSelection = selectedCustomer?.id === customerId ? selectedCustomer : null
-  const customerFilter = customerId ? (fromSelection ?? query.data ?? null) : null
+  const customerFilter = customerId ? (fromSelection ?? query?.data ?? null) : null
   return { customerId, customerFilter }
 }
 

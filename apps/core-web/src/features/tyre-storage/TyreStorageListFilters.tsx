@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { SlidersHorizontal } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
@@ -6,7 +6,7 @@ import type { Customer } from '@/api/types'
 import type { StorageLocation } from '@/api/locations'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { Button } from '@/components/ui/button'
-import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
+import { Collapsible, CollapsibleTrigger } from '@/components/ui/collapsible'
 import { DateField } from '@/components/ui/date-field'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -47,13 +47,15 @@ export type TyreStorageListFiltersProps = {
 function MobileFilterToggleButton({
   activeCount,
   label,
+  panelId,
 }: {
   activeCount: number
   label: string
+  panelId: string
 }) {
   return (
     <CollapsibleTrigger asChild>
-      <Button type="button" variant="outline" data-testid="tyre-filters-toggle" className="min-h-11 shrink-0 gap-2 md:hidden">
+      <Button type="button" variant="outline" data-testid="tyre-filters-toggle" aria-controls={panelId} className="min-h-11 shrink-0 gap-2 md:hidden">
         <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
         <span>{label}</span>
         {activeCount > 0 ? (
@@ -67,6 +69,7 @@ function MobileFilterToggleButton({
 }
 
 function CollapsibleFilterFields({
+  panelId,
   filtersOpen,
   filtersLocked,
   season,
@@ -83,6 +86,7 @@ function CollapsibleFilterFields({
   onDueToChange,
   storageLocations,
 }: Omit<TyreStorageListFiltersProps, 'viewMode' | 'search' | 'onSearchChange'> & {
+  panelId: string
   filtersOpen: boolean
   filtersLocked: boolean
 }) {
@@ -90,9 +94,8 @@ function CollapsibleFilterFields({
   const containerClass = filtersOpen ? 'col-span-2 grid grid-cols-2 gap-3 md:contents' : 'hidden md:contents'
   const customerLockClass = filtersLocked ? 'pointer-events-none opacity-50' : ''
 
-  // forceMount keeps the fields on the desktop bar; the classes hide them only below md while collapsed.
   return (
-    <CollapsibleContent forceMount className={containerClass}>
+    <div id={panelId} className={containerClass}>
       <div className={`col-span-2 min-w-0 space-y-1 md:col-span-1 md:min-w-[16rem] ${customerLockClass}`}>
         <Label>{t('tyreStorage.list.filters.customer')}</Label>
         <CustomerSearch value={customerFilter} onChange={onCustomerFilterChange} />
@@ -162,13 +165,15 @@ function CollapsibleFilterFields({
           disabled={filtersLocked}
         />
       </div>
-    </CollapsibleContent>
+    </div>
   )
 }
 
 export function TyreStorageListFilters(props: TyreStorageListFiltersProps) {
   const { t } = useTranslation('inventory')
   const [filtersOpen, setFiltersOpen] = useState(false)
+  // Radix only mounts closed content when it is hidden for good, so the panel id is wired by hand.
+  const panelId = useId()
   const filtersLocked = filtersLockedForDueView(props.viewMode)
   const activeFilterCount = countActiveTyreStorageFilters({
     customerId: props.customerFilter?.id,
@@ -196,9 +201,10 @@ export function TyreStorageListFilters(props: TyreStorageListFiltersProps) {
             disabled={filtersLocked}
           />
         </div>
-        <MobileFilterToggleButton activeCount={activeFilterCount} label={t('tyreStorage.list.filters.toggle')} />
+        <MobileFilterToggleButton activeCount={activeFilterCount} label={t('tyreStorage.list.filters.toggle')} panelId={panelId} />
       </div>
       <CollapsibleFilterFields
+        panelId={panelId}
         filtersOpen={filtersOpen}
         filtersLocked={filtersLocked}
         season={props.season}
