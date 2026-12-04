@@ -1,13 +1,14 @@
+import { TyreSeason } from '@prisma/client';
 import { summarizeTyreSetWheels } from './tyre-set-wheel-summary.js';
 import type { CreateTyreWheelDto } from '../tyre-measurement/tyre-measurement.dto.js';
 
 const wheel = (
   position: CreateTyreWheelDto['position'],
   extra: Partial<CreateTyreWheelDto>,
-) => ({
+): CreateTyreWheelDto => ({
   position,
   treadMiddleMm: 6,
-  season: 'WINTER',
+  season: TyreSeason.WINTER,
   ...extra,
 });
 
