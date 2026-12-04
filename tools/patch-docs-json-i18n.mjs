@@ -33,7 +33,7 @@ docs.navigation = {
         links: [
           {
             type: 'github',
-            href: 'https://github.com/vandean25/auto-core-platform',
+            href: 'https://github.com/auto-core-platform/auto-core-platform',
           },
         ],
         primary: {
@@ -44,13 +44,13 @@ docs.navigation = {
       },
       banner: {
         content:
-          'Testen Sie die [Live-Demo](https://auto-core-platform-vande.web.app/) oder den [Quellcode auf GitHub](https://github.com/vandean25/auto-core-platform).',
+          'Testen Sie die [Live-Demo](https://auto-core-platform-vande.web.app/) oder den [Quellcode auf GitHub](https://github.com/auto-core-platform/auto-core-platform).',
         dismissible: true,
         type: 'info',
       },
       footer: {
         socials: {
-          github: 'https://github.com/vandean25/auto-core-platform',
+          github: 'https://github.com/auto-core-platform/auto-core-platform',
         },
         links: [
           {
@@ -62,7 +62,7 @@ docs.navigation = {
               },
               {
                 label: 'GitHub',
-                href: 'https://github.com/vandean25/auto-core-platform',
+                href: 'https://github.com/auto-core-platform/auto-core-platform',
               },
             ],
           },
@@ -76,7 +76,7 @@ docs.navigation = {
         links: [
           {
             type: 'github',
-            href: 'https://github.com/vandean25/auto-core-platform',
+            href: 'https://github.com/auto-core-platform/auto-core-platform',
           },
         ],
         primary: {
@@ -87,13 +87,13 @@ docs.navigation = {
       },
       banner: {
         content:
-          'Try the [live demo](https://auto-core-platform-vande.web.app/) or browse the [source on GitHub](https://github.com/vandean25/auto-core-platform).',
+          'Try the [live demo](https://auto-core-platform-vande.web.app/) or browse the [source on GitHub](https://github.com/auto-core-platform/auto-core-platform).',
         dismissible: true,
         type: 'info',
       },
       footer: {
         socials: {
-          github: 'https://github.com/vandean25/auto-core-platform',
+          github: 'https://github.com/auto-core-platform/auto-core-platform',
         },
         links: [
           {
@@ -105,7 +105,7 @@ docs.navigation = {
               },
               {
                 label: 'GitHub',
-                href: 'https://github.com/vandean25/auto-core-platform',
+                href: 'https://github.com/auto-core-platform/auto-core-platform',
               },
             ],
           },
