@@ -128,7 +128,7 @@ describe('Tyre set import (e2e)', () => {
       });
     }
 
-    const site = await suite.basePrisma.site.findFirstOrThrow({
+    const site = await suite.prisma.site.findFirstOrThrow({
       where: { tenant_id: suite.tenant.tenantId, id: suite.tenant.siteId },
     });
     siteCode = site.code;

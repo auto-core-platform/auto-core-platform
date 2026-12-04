@@ -246,10 +246,10 @@
       "rim_type": "Felgentyp",
       "brand": "Marke",
       "model": "Modell",
-      "dimension": "Dimension",
+      "dimension": "Reifendimension",
       "positions_json": "Positionen (JSON)",
       "condition_notes": "Zustandshinweise",
-      "status": "Status",
+      "status": "Lagerstatus",
       "stored_since": "Eingelagert seit",
       "last_change_on": "Letzte Änderung",
       "planned_swap_on": "Geplanter Wechsel"
