@@ -104,6 +104,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     icon: Receipt,
     isAllowedForRole: canManagePurchaseOrders,
     isEnabled: (po) => po.unbilledCount > 0,
+    whenUnavailable: 'disable',
     run: (po, { navigate }) => {
       navigate(`/purchase-invoices/new?vendorId=${po.vendor_id}&poId=${po.id}`)
     },

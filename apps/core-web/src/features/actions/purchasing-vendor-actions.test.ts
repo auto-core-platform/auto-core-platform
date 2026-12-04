@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 
 import { canManagePurchaseOrders, canManageVendors } from './action-role-predicates'
+import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import { filterEntityActions, isRegisteredEntityActionId } from './entity-action'
 import {
   createPurchaseOrderDetailActions,
@@ -75,6 +76,23 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
       'purchaseOrder.receive',
       'purchaseOrder.quickAdd',
       'purchaseOrder.delete',
+    ])
+    const palette = mapRegistryActionsToPalette(
+      [detail.createBill],
+      'ADMIN',
+      draftNoUnbilled,
+      {
+        navigate: vi.fn(),
+        onMarkAsSent: vi.fn(),
+        onReceive: vi.fn(),
+        onQuickAdd: vi.fn(),
+        onDeleteOrder: vi.fn(),
+        onDeleteItem: vi.fn(),
+      },
+      () => 'record',
+    )
+    expect(palette.map((item) => ({ id: item.id, disabled: item.disabled }))).toEqual([
+      { id: 'purchaseOrder.createBill', disabled: true },
     ])
 
     const partialWithUnbilled = poRecord({ status: 'PARTIAL', unbilledCount: 2 })

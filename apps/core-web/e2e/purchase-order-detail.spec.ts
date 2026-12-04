@@ -519,6 +519,9 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await expect(palette.getByText(DE_FINANCE.actions.markAsSent)).toBeVisible();
     await expect(palette.getByText(DE_FINANCE.actions.receiveGoods)).toBeVisible();
     await expect(palette.getByText(DE_FINANCE.purchaseOrders.detail.quickAddLabel)).toBeVisible();
+    await expect(
+      palette.getByText(DE_FINANCE.purchaseOrders.detail.createBill_other.replace("{{count}}", "0")),
+    ).toBeVisible();
     await testInfo.attach("po-detail-palette-de-1280", {
       body: await page.screenshot(),
       contentType: "image/png",
