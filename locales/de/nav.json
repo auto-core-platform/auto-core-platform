@@ -157,6 +157,7 @@
       "estimate": "Aktionen für Kostenvoranschlag {{number}} v{{version}}",
       "creditNote": "Aktionen für Gutschrift {{number}}",
       "salesOrder": "Aktionen für {{orderNo}}",
+      "vehicleStock": "Aktionen für {{vehicle}}",
       "purchaseOrder": "Aktionen für {{orderNo}}",
       "vendor": "Aktionen für {{name}}"
     },

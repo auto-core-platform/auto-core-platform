@@ -3,6 +3,8 @@ import { describe, expect, it } from 'vitest'
 import {
   canApplyWorkshopCommand,
   canAssignWorkshopOrderMechanic,
+  canBookLeave,
+  canManageHr,
   canManageImportJobs,
   canManageWorkshopTasks,
   canCheckInWorkshopOrder,
@@ -20,6 +22,7 @@ import {
   canApproveOrRejectStockTransferRole,
   canCreateStockTransfer,
   canUseWorkshopCommand,
+  canViewTeamLeave,
   canWriteTyreSet,
   isWorkshopCheckInOpenStatus,
   isWorkshopOrderLockedStatus,
@@ -129,6 +132,15 @@ describe('action-role-predicates', () => {
   })
 
   it.each([
+    ['OWNER', true], ['ADMIN', true],
+    ['SALES', false], ['TECH', false], ['ACCOUNTANT', false],
+    ['SERVICE_ADVISOR', false], ['MECHANIC', false], ['DEMO', false],
+    ['owner', false], ['', false], [null, false], [undefined, false],
+  ] as const)('gates HR management actions to OWNER/ADMIN (%s: %s)', (role, expected) => {
+    expect(canManageHr(role)).toBe(expected)
+  })
+
+  it.each([
     ['OWNER', true], ['ADMIN', true], ['SALES', true],
     ['TECH', false], ['VIEWER', false], ['ACCOUNTANT', false], ['', false], [undefined, false],
   ] as const)('gates tyre-set write actions to OWNER/ADMIN/SALES (%s: %s)', (role, expected) => {
@@ -140,6 +152,21 @@ describe('action-role-predicates', () => {
     expect(canPrintTyreSetTag('TECH')).toBe(true)
     expect(canPrintTyreSetTag(undefined)).toBe(true)
     expect(canPrintTyreSetTag('')).toBe(false)
+  })
+
+  it.each([
+    ['OWNER', true], ['ADMIN', true], ['SALES', true],
+    ['TECH', false], ['ACCOUNTANT', false], ['DEMO', false],
+    ['', false], [null, false], [undefined, false],
+  ] as const)('gates team leave viewing to OWNER/ADMIN/SALES (%s: %s)', (role, expected) => {
+    expect(canViewTeamLeave(role)).toBe(expected)
+  })
+
+  it.each([
+    ['OWNER', true], ['ADMIN', true], ['SALES', true], ['TECH', true],
+    ['', false], [null, false], [undefined, false],
+  ] as const)('allows leave booking for any signed-in role (%s: %s)', (role, expected) => {
+    expect(canBookLeave(role)).toBe(expected)
   })
 
   it.each([

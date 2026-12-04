@@ -56,6 +56,8 @@ const translations = {
   vehicles: i18n.getFixedT('de', 'vehicles') as TFunction<'vehicles'>,
   finance: i18n.getFixedT('de', 'finance') as TFunction<'finance'>,
   sales: i18n.getFixedT('de', 'sales') as TFunction<'sales'>,
+  hr: i18n.getFixedT('de', 'hr') as TFunction<'hr'>,
+  vehicleStock: i18n.getFixedT('de', 'vehicleStock') as TFunction<'vehicleStock'>,
 }
 
 function buildSection(role: string | undefined, record: TyreSet = tyreSet, query = '') {

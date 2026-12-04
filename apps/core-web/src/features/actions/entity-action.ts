@@ -140,6 +140,23 @@ export const ENTITY_ACTION_IDS = {
   bankTransactionConfirm: 'bankTransaction.confirm',
   bankTransactionIgnore: 'bankTransaction.ignore',
   bankTransactionUndo: 'bankTransaction.undo',
+  hrEmployeeCreate: 'hrEmployee.create',
+  hrLeaveBook: 'hrLeave.book',
+  hrLeavePreviousMonth: 'hrLeave.previousMonth',
+  hrLeaveNextMonth: 'hrLeave.nextMonth',
+  hrLeaveCancel: 'hrLeave.cancel',
+  vehicleStockReports: 'vehicleStock.reports',
+  vehicleStockCreatePurchase: 'vehicleStock.createPurchase',
+  vehicleStockDeleteDraft: 'vehicleStock.deleteDraft',
+  vehicleStockBack: 'vehicleStock.back',
+  vehicleStockListing: 'vehicleStock.listing',
+  vehicleStockPrep: 'vehicleStock.stockPrep',
+  vehicleStockSell: 'vehicleStock.sell',
+  vehiclePurchaseBack: 'vehiclePurchase.back',
+  vehiclePurchaseReceive: 'vehiclePurchase.receive',
+  vehicleSaleBack: 'vehicleSale.back',
+  vehicleSaleDownloadKaufvertrag: 'vehicleSale.downloadKaufvertrag',
+  vehicleSaleFinalize: 'vehicleSale.finalize',
   purchaseOrderCreate: 'purchaseOrder.create',
   purchaseOrderMarkAsSent: 'purchaseOrder.markAsSent',
   purchaseOrderCreateBill: 'purchaseOrder.createBill',
@@ -205,6 +222,8 @@ export type EntityActionChildren<TRecord, TRunContext> =
 export type EntityActionDefinition<TRecord, TRunContext> = {
   id: string
   label: string
+  /** Palette label when it depends on the record. The page button should use the same text. */
+  labelFor?: (record: TRecord) => string
   kind?: EntityActionKind
   icon?: LucideIcon
   /** Single-letter shortcut when a list row is focused (AUT-694). */

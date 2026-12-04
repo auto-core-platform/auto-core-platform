@@ -20,6 +20,7 @@ import {
 } from './data-table-body-row-presentation'
 import { DataTableRowDetailLink, isDataTableRowLinkColumn } from './data-table-row-link'
 import type { DataTableRowBehaviour } from './data-table-row-behaviour'
+import { noteDataTableRowFromElement } from '@/features/shortcuts/shortcut-guard'
 
 function isInteractiveTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) {
@@ -299,6 +300,7 @@ export function DataTableBodyRow<TData extends object>({
       }}
       onFocus={(event) => {
         if (event.target === event.currentTarget) {
+          noteDataTableRowFromElement(event.currentTarget)
           onRowFocus()
           if (onRowPrefetch) {
             scheduleIntentPrefetch(focusIntentKey, () => onRowPrefetch(rowData))
@@ -313,6 +315,7 @@ export function DataTableBodyRow<TData extends object>({
       onContextMenu={(event) => {
         if (!canOpenContextMenu) return
         event.preventDefault()
+        noteDataTableRowFromElement(event.currentTarget)
         openRowContextMenu(resolveRowFromElement(event.currentTarget, data, rowData), event.clientX, event.clientY)
       }}
       onKeyDown={(event) =>

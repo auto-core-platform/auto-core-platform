@@ -17,6 +17,7 @@
     "searchPlaceholder": "FIN, Kennzeichen, Fahrzeug, Farbe",
     "statusFilterAria": "Status filtern",
     "allStatuses": "Alle Status",
+    "deleteDraftTitle": "Einkaufsentwurf löschen",
     "deleteDraftConfirm": "Diesen Einkaufsentwurf wirklich löschen?",
     "draftDeleted": "Einkaufsentwurf gelöscht",
     "deleteDraftFailed": "Einkaufsentwurf konnte nicht gelöscht werden",

@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/layout/PageHeader'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -18,6 +18,11 @@ import {
   type CreateVehiclePurchaseInput,
 } from '@/api/vehicle-stock'
 import type { Customer } from '@/api/types'
+import { executeEntityAction } from '@/features/actions/entity-action'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-actions'
 import { getErrorMessage } from '@/lib/error-utils'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
@@ -73,6 +78,36 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
   }
 }
 
+type ExistingVehiclePurchase = NonNullable<ReturnType<typeof useVehiclePurchase>['data']>
+
+function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): PurchaseForm {
+  return {
+    seller_type: existing.seller_type,
+    vendor_id: existing.vendor_id ?? '',
+    customer_id: existing.customer_id ?? '',
+    vin: existing.vin,
+    make: existing.make,
+    model: existing.model,
+    year: String(existing.year),
+    plate: existing.plate ?? '',
+    color: existing.color ?? '',
+    mileage: existing.mileage != null ? String(existing.mileage) : '',
+    purchase_price: String(existing.purchase_price),
+  }
+}
+
+function buildCustomerFromExisting(existing: ExistingVehiclePurchase): Customer | null {
+  if (!existing.customer) return null
+  return {
+    id: existing.customer.id,
+    type: existing.customer.type,
+    first_name: existing.customer.first_name,
+    last_name: existing.customer.last_name,
+    company_name: existing.customer.company_name ?? undefined,
+    email: existing.customer.email ?? '',
+  }
+}
+
 export default function VehiclePurchasePage() {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
@@ -94,31 +129,13 @@ export default function VehiclePurchasePage() {
 
   useEffect(() => {
     if (!existing) return
-    const nextForm: PurchaseForm = {
-      seller_type: existing.seller_type,
-      vendor_id: existing.vendor_id ?? '',
-      customer_id: existing.customer_id ?? '',
-      vin: existing.vin,
-      make: existing.make,
-      model: existing.model,
-      year: String(existing.year),
-      plate: existing.plate ?? '',
-      color: existing.color ?? '',
-      mileage: existing.mileage != null ? String(existing.mileage) : '',
-      purchase_price: String(existing.purchase_price),
-    }
+    const nextForm = buildPurchaseFormFromExisting(existing)
     setPurchaseId(existing.id)
     setForm(nextForm)
     lastSavedSerialized.current = JSON.stringify(toPayload(nextForm))
-    if (existing.customer) {
-      setCustomer({
-        id: existing.customer.id,
-        type: existing.customer.type,
-        first_name: existing.customer.first_name,
-        last_name: existing.customer.last_name,
-        company_name: existing.customer.company_name ?? undefined,
-        email: existing.customer.email ?? '',
-      })
+    const nextCustomer = buildCustomerFromExisting(existing)
+    if (nextCustomer) {
+      setCustomer(nextCustomer)
     }
   }, [existing])
 
@@ -152,10 +169,13 @@ export default function VehiclePurchasePage() {
     return () => window.clearTimeout(handle)
   }, [payload, isDraft, purchaseId, navigate, createPurchase, updatePurchase])
 
-  const receive = async () => {
-    if (!purchaseId) return
+  const role = useActiveSessionRole()
+  const purchaseActions = useMemo(() => createVehiclePurchaseActions(t), [t])
+
+  const receive = useCallback(async (targetId = purchaseId) => {
+    if (!targetId) return
     try {
-      const received = await receivePurchase.mutateAsync(purchaseId)
+      const received = await receivePurchase.mutateAsync(targetId)
       toast.success(t('purchase.receivedSuccess'))
       if (received.vehicle_id) {
         navigate(`/vehicle-stock/${received.vehicle_id}`)
@@ -163,7 +183,22 @@ export default function VehiclePurchasePage() {
     } catch (error) {
       toast.error(getErrorMessage(error, t('purchase.receiveFailed')))
     }
-  }
+  }, [navigate, purchaseId, receivePurchase, t])
+
+  const purchaseRecord = useMemo(() => ({ id: purchaseId, isDraft }), [isDraft, purchaseId])
+  const purchaseRunContext = useMemo(() => ({ navigate, receive }), [navigate, receive])
+  const publishedActions = useMemo(
+    () => (purchaseId ? [purchaseActions.back, purchaseActions.receive] : []),
+    [purchaseActions.back, purchaseActions.receive, purchaseId],
+  )
+  usePublishCurrentRecordActions(
+    'vehicle_purchase',
+    purchaseRecord,
+    publishedActions,
+    purchaseRunContext,
+    role,
+    t('purchase.title'),
+  )
 
   const vendors = vendorsResponse?.data ?? []
 
@@ -172,7 +207,14 @@ export default function VehiclePurchasePage() {
       <PageHeader
         className="mb-0"
         leading={
-          <Button variant="ghost" size="icon" className="max-sm:min-h-11 max-sm:min-w-11" aria-label={t('purchase.backAria')} onClick={() => navigate('/vehicle-stock')}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="max-sm:min-h-11 max-sm:min-w-11"
+            aria-label={t('purchase.backAria')}
+            data-action-id={purchaseActions.back.id}
+            onClick={() => executeEntityAction(purchaseActions.back, purchaseRecord, purchaseRunContext)}
+          >
             <ArrowLeft className="h-4 w-4" />
           </Button>
         }
@@ -189,9 +231,16 @@ export default function VehiclePurchasePage() {
             {saveStatus === 'saving' && <span className="text-sm text-muted-foreground">{t('shared.saving')}</span>}
             {saveStatus === 'saved' && <span className="text-sm text-success">{t('shared.saved')}</span>}
             {saveStatus === 'error' && <span className="text-sm text-destructive">{t('shared.saveFailed')}</span>}
-            <Button className="max-sm:min-h-11" disabled={!purchaseId || !isDraft} onClick={() => void receive()}>
-              {t('purchase.receive')}
-            </Button>
+            <RegistryActionButton
+              action={purchaseActions.receive}
+              record={purchaseRecord}
+              runContext={purchaseRunContext}
+              role={role}
+              variant="default"
+              showIcon={false}
+              whenUnavailable="disable"
+              className="max-sm:min-h-11"
+            />
           </>
         }
       />

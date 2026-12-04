@@ -117,7 +117,7 @@ export function mapRegistryActionsToPalette<TRecord extends object, TRunContext>
     return [
       {
         id: definition.id,
-        label: definition.label,
+        label: definition.labelFor?.(record) ?? definition.label,
         icon: definition.icon,
         description,
         destructive: definition.destructive,

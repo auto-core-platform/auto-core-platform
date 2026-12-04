@@ -1,29 +1,39 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ArrowLeft } from 'lucide-react'
-import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { useVehicleStockDetail } from '@/api/vehicle-stock'
-import { useCreateWorkshopOrder } from '@/api/workshop'
-import { getErrorMessage } from '@/lib/error-utils'
+import { executeEntityAction } from '@/features/actions/entity-action'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import {
+  createVehicleStockDetailActions,
+  useStartVehicleStockPrep,
+} from '@/features/actions/vehicle-stock-actions'
 import { StockDetailsPanel, StockLedgerPanel } from './stock-detail-panels'
 
 export default function VehicleStockDetail() {
   const { vehicleId = '' } = useParams()
   const navigate = useNavigate()
   const { t } = useTranslation('vehicleStock')
+  const role = useActiveSessionRole()
 
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
   const { data: vehicle, isLoading, error } = useVehicleStockDetail(vehicleId)
-  const createPrep = useCreateWorkshopOrder()
+  const detailActions = useMemo(() => createVehicleStockDetailActions(t), [t])
+  const startPrep = useStartVehicleStockPrep(t)
+
+  const runContext = useMemo(
+    () => ({ navigate, startPrep }),
+    [navigate, startPrep],
+  )
 
   // A refused or failed load is an error, not a loading state (ADR-0036 R2).
   if (error && !vehicle) {
@@ -38,30 +48,19 @@ export default function VehicleStockDetail() {
     return <DetailSkeleton label={t('stockDetail.loading')} />
   }
 
-  const canSell =
-    vehicle.stock_status === 'IN_STOCK' || vehicle.stock_status === 'RESERVED'
-  const canPrep = canSell
-
-  const startPrep = async () => {
-    try {
-      const order = await createPrep.mutateAsync({
-        vehicleId,
-        purpose: 'STOCK_PREP',
-        odometer: vehicle.mileage ?? 0,
-        fuelLevel: 50,
-      })
-      navigate(`/workshop/orders/${order.id}`)
-    } catch (error) {
-      toast.error(getErrorMessage(error, t('stockDetail.prepFailed')))
-    }
-  }
-
   return (
     <div className="space-y-6">
       <PageHeader
         className="mb-0"
         leading={
-          <Button variant="ghost" size="icon" className="max-sm:min-h-11 max-sm:min-w-11" aria-label={t('stockDetail.backAria')} onClick={() => navigate('/vehicle-stock')}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="max-sm:min-h-11 max-sm:min-w-11"
+            aria-label={t('stockDetail.backAria')}
+            data-action-id={detailActions.back.id}
+            onClick={() => executeEntityAction(detailActions.back, vehicle, runContext)}
+          >
             <ArrowLeft className="h-4 w-4" />
           </Button>
         }
@@ -75,25 +74,35 @@ export default function VehicleStockDetail() {
         }
         actions={
           <>
-            <Button
+            <RegistryActionButton
+              action={detailActions.listing}
+              record={vehicle}
+              runContext={runContext}
+              role={role}
               variant="outline"
+              showIcon={false}
               className="max-sm:min-h-11"
-              onClick={() =>
-                navigate(APP_ROUTE_PATHS.vehicleStockListing.replace(':vehicleId', vehicleId))
-              }
-            >
-              {t('listing.title')}
-            </Button>
-            <Button variant="outline" className="max-sm:min-h-11" disabled={!canPrep} onClick={() => void startPrep()}>
-              {t('stockDetail.stockPrep')}
-            </Button>
-            <Button
+            />
+            <RegistryActionButton
+              action={detailActions.stockPrep}
+              record={vehicle}
+              runContext={runContext}
+              role={role}
+              variant="outline"
+              showIcon={false}
+              whenUnavailable="disable"
               className="max-sm:min-h-11"
-              disabled={!canSell}
-              onClick={() => navigate(`/vehicle-stock/sales/new?vehicleId=${vehicleId}`)}
-            >
-              {t('stockDetail.sell')}
-            </Button>
+            />
+            <RegistryActionButton
+              action={detailActions.sell}
+              record={vehicle}
+              runContext={runContext}
+              role={role}
+              variant="default"
+              showIcon={false}
+              whenUnavailable="disable"
+              className="max-sm:min-h-11"
+            />
           </>
         }
       />
