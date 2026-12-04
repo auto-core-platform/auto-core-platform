@@ -66,6 +66,8 @@ export const statusClassMap: Record<string, string> = {
   // Accounting export readiness
   EXPORTABLE: SUCCESS,
   BLOCKED: DESTRUCTIVE,
+  BLOCKED_INVOICING: DESTRUCTIVE,
+  BLOCKED_ALL: DESTRUCTIVE,
   // Parts status
   READY: SUCCESS,
   SHORTAGE: DESTRUCTIVE,

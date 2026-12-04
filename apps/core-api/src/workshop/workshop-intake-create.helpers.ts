@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import {
+  AuditLogAction,
   Prisma,
   WorkshopOrderPurpose,
   WorkshopOrderStatus,
@@ -25,6 +26,10 @@ import {
   PICKERL_TASK_TITLE,
 } from './workshop-pickerl.helpers.js';
 import type { WorkshopIntakeServices } from './workshop-intake-update.helpers.js';
+import {
+  assertCustomerNotBlocked,
+  isCustomerBlockedForAction,
+} from '../customer/customer-block.helpers.js';
 
 export function validateCreateOrderInput(
   dto: CreateWorkshopOrderDto,
@@ -42,7 +47,7 @@ async function validateCustomerPrerequisite(
   prisma: PrismaService | Prisma.TransactionClient,
   tenantId: string,
   customerId?: string,
-): Promise<void> {
+) {
   if (!customerId) {
     throw new BadRequestException('customerId is required');
   }
@@ -52,6 +57,7 @@ async function validateCustomerPrerequisite(
   if (!customer) {
     throw new NotFoundException(`Customer ${customerId} not found`);
   }
+  return customer;
 }
 
 export async function validateCreatePrerequisites(
@@ -67,13 +73,18 @@ export async function validateCreatePrerequisites(
     throw new NotFoundException(`Vehicle ${dto.vehicleId} not found`);
   }
 
+  let customer = null;
   if (purpose === WorkshopOrderPurpose.CUSTOMER_REPAIR) {
-    await validateCustomerPrerequisite(prisma, tenantId, dto.customerId);
+    customer = await validateCustomerPrerequisite(
+      prisma,
+      tenantId,
+      dto.customerId,
+    );
   } else {
     validateStockPrepVehicle(vehicle);
   }
 
-  return vehicle;
+  return { vehicle, customer };
 }
 
 /**
@@ -161,6 +172,7 @@ export async function executeCreateWorkshopOrder(
     | 'domainEventStore'
     | 'requestContext'
     | 'positionPlan'
+    | 'auditService'
   >,
   dto: CreateWorkshopOrderDto,
   generateOrderNumber: (tx: Prisma.TransactionClient) => Promise<string>,
@@ -176,12 +188,35 @@ export async function executeCreateWorkshopOrder(
   const isScheduled = dto.status === WorkshopOrderStatus.SCHEDULED;
 
   validateCreateOrderInput(dto, isScheduled);
-  const vehicle = await validateCreatePrerequisites(
+  const { vehicle, customer } = await validateCreatePrerequisites(
     services.prisma,
     tenantId,
     dto,
     purpose,
   );
+
+  const authUser =
+    customer &&
+    (isCustomerBlockedForAction(customer.block_level, 'ORDERS') ||
+      dto.overrideCustomerBlock ||
+      dto.blockOverrideReason !== undefined)
+      ? services.tenantContext.getAuthenticatedUser()
+      : undefined;
+
+  if (customer) {
+    await assertCustomerNotBlocked({
+      customer,
+      action: 'ORDERS',
+      override: {
+        overrideCustomerBlock: dto.overrideCustomerBlock,
+        blockOverrideReason: dto.blockOverrideReason,
+      },
+      userRole: authUser?.role,
+      userId: authUser?.userId,
+      targetEntityType: 'WorkshopOrder',
+      targetEntityId: customer.id,
+    });
+  }
 
   const existingPickerlOrder = await findPickerlDuplicate(
     services.prisma,
@@ -196,8 +231,8 @@ export async function executeCreateWorkshopOrder(
   try {
     const traceId = services.requestContext.getTraceId();
     const positionPlan = services.positionPlan;
-    return await services.prisma.$transaction((tx) =>
-      executeCreateOrder({
+    return await services.prisma.$transaction(async (tx) => {
+      const created = await executeCreateOrder({
         tx,
         tenantId,
         siteId,
@@ -219,8 +254,31 @@ export async function executeCreateWorkshopOrder(
               );
             }
           : undefined,
-      }),
-    );
+      });
+
+      if (
+        customer &&
+        isCustomerBlockedForAction(customer.block_level, 'ORDERS')
+      ) {
+        await assertCustomerNotBlocked({
+          customer,
+          action: 'ORDERS',
+          override: {
+            overrideCustomerBlock: dto.overrideCustomerBlock,
+            blockOverrideReason: dto.blockOverrideReason,
+          },
+          userRole: authUser?.role,
+          userId: authUser?.userId,
+          auditService: services.auditService,
+          tx,
+          targetEntityType: 'WorkshopOrder',
+          targetEntityId: created.id,
+          auditAction: AuditLogAction.CREATE,
+        });
+      }
+
+      return created;
+    });
   } catch (error) {
     const duplicate = await findPickerlDuplicateAfterConflict(
       services.prisma,

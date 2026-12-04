@@ -24,7 +24,12 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
 import type { Customer } from '@/api/types'
+import { useAuthSession } from '@/api/auth-session'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import {
+  canEditCustomerBlock,
+  CustomerDialogBlockFields,
+} from './CustomerBlockEditorSection'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'
 
 interface CustomerDialogProps {
@@ -95,7 +100,10 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
         }
     }
 
+    const role = useAuthSession().data?.activeRole
+    const canEditBlock = canEditCustomerBlock(role)
     const type = form.watch('type')
+    const blockLevel = form.watch('block_level')
 
     return (
         <Dialog open={isOpen} onOpenChange={handleOpenChange}>
@@ -298,6 +306,12 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                 )}
                             />
                         </div>
+                        {canEditBlock ? (
+                            <CustomerDialogBlockFields
+                                control={form.control}
+                                blockLevel={blockLevel}
+                            />
+                        ) : null}
                     </form>
                 </Form>
                 <DialogFooter className="max-sm:gap-2">

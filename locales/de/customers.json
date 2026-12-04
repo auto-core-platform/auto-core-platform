@@ -32,6 +32,22 @@
     "searchPlaceholder": "Kunden suchen…",
     "empty": "Kein Kunde gefunden."
   },
+  "block": {
+    "label": "Sperrstatus",
+    "reasonLabel": "Sperrgrund",
+    "reasonPlaceholder": "Grund eingeben…",
+    "levels": {
+      "NONE": "Keine Sperre",
+      "INVOICING": "Rechnungssperre",
+      "ALL": "Vollsperre"
+    },
+    "save": "Sperre speichern",
+    "overrideTitle": "Kundensperre aufheben",
+    "overrideCheckbox": "Sperre als Inhaber übersteuern",
+    "overrideReasonLabel": "Grund für Aufhebung",
+    "overrideReasonPlaceholder": "Begründung eingeben…",
+    "overrideOwnerOnly": "Nur Inhaber dürfen eine Sperre aufheben."
+  },
   "list": {
     "title": "Kunden",
     "description": "Kundenstamm und CRM verwalten.",

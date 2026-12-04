@@ -1,4 +1,5 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import type { CreateWorkshopOrderDto } from './dto/create-workshop-order.dto.js';
@@ -38,6 +39,7 @@ export class WorkshopIntakeService {
   private readonly requestContext: RequestContextService;
   private readonly readyEmail: WorkshopOrderReadyEmailService;
   private readonly positionPlan: WorkshopPositionPlanService;
+  private readonly auditService?: AuditService;
 
   constructor(
     @Inject(PrismaService) prisma: PrismaService,
@@ -49,6 +51,7 @@ export class WorkshopIntakeService {
     requestContext: RequestContextService,
     readyEmail: WorkshopOrderReadyEmailService,
     positionPlan: WorkshopPositionPlanService,
+    @Optional() auditService?: AuditService,
   ) {
     this.prisma = prisma;
     this.tenantContext = tenantContext;
@@ -59,6 +62,7 @@ export class WorkshopIntakeService {
     this.requestContext = requestContext;
     this.readyEmail = readyEmail;
     this.positionPlan = positionPlan;
+    this.auditService = auditService;
   }
 
   private getServices(): WorkshopIntakeServices {
@@ -71,6 +75,7 @@ export class WorkshopIntakeService {
       domainEventStore: this.domainEventStore,
       requestContext: this.requestContext,
       positionPlan: this.positionPlan,
+      auditService: this.auditService,
     };
   }
 

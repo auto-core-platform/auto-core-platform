@@ -371,6 +371,26 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_BLOCKED_INVOICING": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_BLOCKED_ORDERS": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_BLOCK_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_BLOCK_OVERRIDE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []

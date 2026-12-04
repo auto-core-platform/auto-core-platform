@@ -3260,6 +3260,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerBlockOverrideDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -3400,6 +3410,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerBlockOverrideDto"
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "",
@@ -7870,6 +7890,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerBlockOverrideDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": "",
@@ -23835,6 +23865,14 @@
           "external_id"
         ]
       },
+      "CustomerBlockLevel": {
+        "type": "string",
+        "enum": [
+          "NONE",
+          "INVOICING",
+          "ALL"
+        ]
+      },
       "CustomerResponseDto": {
         "type": "object",
         "properties": {
@@ -23915,6 +23953,17 @@
                 "$ref": "#/components/schemas/DisplayLanguage"
               }
             ]
+          },
+          "block_level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerBlockLevel"
+              }
+            ]
+          },
+          "block_reason": {
+            "type": "string",
+            "nullable": true
           },
           "custom_fields": {
             "type": "object",
@@ -24656,6 +24705,18 @@
           "total_gross",
           "items"
         ]
+      },
+      "CustomerBlockOverrideDto": {
+        "type": "object",
+        "properties": {
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        }
       },
       "InvoiceCursorPageResponseDto": {
         "type": "object",
@@ -25634,6 +25695,18 @@
               }
             ]
           },
+          "block_level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerBlockLevel"
+              }
+            ]
+          },
+          "block_reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true,
@@ -26240,6 +26313,18 @@
                 "$ref": "#/components/schemas/DisplayLanguage"
               }
             ]
+          },
+          "block_level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerBlockLevel"
+              }
+            ]
+          },
+          "block_reason": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 500
           },
           "custom_fields": {
             "type": "object",
@@ -29338,6 +29423,17 @@
               }
             ]
           },
+          "block_level": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerBlockLevel"
+              }
+            ]
+          },
+          "block_reason": {
+            "type": "string",
+            "nullable": true
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true
@@ -29825,6 +29921,13 @@
           },
           "notes": {
             "type": "string"
+          },
+          "overrideCustomerBlock": {
+            "type": "boolean"
+          },
+          "blockOverrideReason": {
+            "type": "string",
+            "maxLength": 500
           }
         },
         "required": [

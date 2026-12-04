@@ -588,4 +588,110 @@ describe('CustomerService', () => {
       data: expect.objectContaining({ vat_id: 'ATU12345678' }),
     });
   });
+
+  describe('customer block_level and block_reason (AUT-639)', () => {
+    it.each(['SALES', 'TECH', 'ACCOUNTANT', 'DEMO', undefined])(
+      'rejects block_level edit with 403 for role %s',
+      async (role) => {
+        const tenantContext = (
+          service as unknown as {
+            tenantContext: { getAuthenticatedUser?: jest.Mock };
+          }
+        ).tenantContext;
+        tenantContext.getAuthenticatedUser = jest
+          .fn()
+          .mockReturnValue(role ? { userId: 'u-1', role } : undefined);
+        mockPrisma.customer.findFirst.mockResolvedValue({
+          id: 'c-1',
+          address_country: 'AT',
+          vat_id: null,
+          block_level: 'NONE',
+          block_reason: null,
+        });
+
+        await expect(
+          service.update('c-1', {
+            block_level: 'INVOICING',
+            block_reason: 'Offene Rechnung',
+          }),
+        ).rejects.toMatchObject({
+          status: 403,
+          response: { code: 'CUSTOMER_BLOCK_FORBIDDEN' },
+        });
+        expect(mockPrisma.customer.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['OWNER', 'ADMIN'])(
+      'allows %s to set block_level and block_reason',
+      async (role) => {
+        const tenantContext = (
+          service as unknown as {
+            tenantContext: { getAuthenticatedUser?: jest.Mock };
+          }
+        ).tenantContext;
+        tenantContext.getAuthenticatedUser = jest
+          .fn()
+          .mockReturnValue({ userId: 'u-1', role });
+        mockPrisma.customer.findFirst.mockResolvedValue({
+          id: 'c-1',
+          address_country: 'AT',
+          vat_id: null,
+          block_level: 'NONE',
+          block_reason: null,
+        });
+        mockPrisma.customer.update.mockResolvedValue({
+          id: 'c-1',
+          block_level: 'ALL',
+          block_reason: 'Zahlungsverzug',
+        });
+
+        await service.update('c-1', {
+          block_level: 'ALL',
+          block_reason: 'Zahlungsverzug',
+        });
+
+        expect(mockPrisma.customer.update).toHaveBeenCalledWith({
+          where: { id: 'c-1' },
+          data: expect.objectContaining({
+            block_level: 'ALL',
+            block_reason: 'Zahlungsverzug',
+          }),
+        });
+      },
+    );
+
+    it('clears block_reason when OWNER resets block_level to NONE', async () => {
+      const tenantContext = (
+        service as unknown as {
+          tenantContext: { getAuthenticatedUser?: jest.Mock };
+        }
+      ).tenantContext;
+      tenantContext.getAuthenticatedUser = jest
+        .fn()
+        .mockReturnValue({ userId: 'u-1', role: 'OWNER' });
+      mockPrisma.customer.findFirst.mockResolvedValue({
+        id: 'c-1',
+        address_country: 'AT',
+        vat_id: null,
+        block_level: 'INVOICING',
+        block_reason: 'Offene Rechnung',
+      });
+      mockPrisma.customer.update.mockResolvedValue({
+        id: 'c-1',
+        block_level: 'NONE',
+        block_reason: null,
+      });
+
+      await service.update('c-1', { block_level: 'NONE' });
+
+      expect(mockPrisma.customer.update).toHaveBeenCalledWith({
+        where: { id: 'c-1' },
+        data: expect.objectContaining({
+          block_level: 'NONE',
+          block_reason: null,
+        }),
+      });
+    });
+  });
 });

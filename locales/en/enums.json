@@ -58,6 +58,8 @@
     "DELETE": "Delete",
     "EXPORTABLE": "Exportable",
     "BLOCKED": "Blocked",
+    "BLOCKED_INVOICING": "Invoicing blocked",
+    "BLOCKED_ALL": "All blocked",
     "READY": "Ready",
     "SHORTAGE": "Shortage",
     "WAITING": "Waiting",

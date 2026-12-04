@@ -5,7 +5,11 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import { CustomFieldEntity, ImportEntityType } from '@prisma/client';
+import {
+  CustomerBlockLevel,
+  CustomFieldEntity,
+  ImportEntityType,
+} from '@prisma/client';
 import type { Prisma } from '@prisma/client';
 import { CustomFieldsService } from '../custom-fields/custom-fields.service.js';
 import { omitCustomFields } from '../custom-fields/custom-fields.validation.js';
@@ -27,6 +31,10 @@ import {
   normalizeCustomerVatId,
 } from './customer-vat-id.validation.js';
 import { withPhoneDigits } from './customer-phone.util.js';
+import {
+  assertCanEditCustomerBlock,
+  resolveCustomerBlockUpdate,
+} from './customer-block.helpers.js';
 
 const CUSTOMER_HAS_ACTIVE_REFERENCES_CODE = 'CUSTOMER_HAS_ACTIVE_REFERENCES';
 const CUSTOMER_HAS_VEHICLES_CODE = 'CUSTOMER_HAS_VEHICLES';
@@ -191,6 +199,15 @@ export class CustomerService {
 
   async create(createCustomerDto: CreateCustomerDto) {
     const tenantId = await this.tenantContext.getTenantId();
+    if (
+      (createCustomerDto.block_level !== undefined &&
+        createCustomerDto.block_level !== CustomerBlockLevel.NONE) ||
+      createCustomerDto.block_reason !== undefined
+    ) {
+      assertCanEditCustomerBlock(
+        this.tenantContext.getAuthenticatedUser()?.role,
+      );
+    }
     assertCustomerVatIdFormat(
       createCustomerDto.address_country,
       createCustomerDto.vat_id,
@@ -328,6 +345,11 @@ export class CustomerService {
       assertCustomerVatIdFormat(mergedCountry, mergedVatId);
     }
 
+    const blockUpdate = resolveCustomerBlockUpdate(
+      updateCustomerDto,
+      this.tenantContext.getAuthenticatedUser?.()?.role,
+    );
+
     const validatedCustomFields =
       updateCustomerDto.custom_fields !== undefined && this.customFields
         ? await this.customFields.prepareEntityCustomFieldsWrite(
@@ -340,6 +362,7 @@ export class CustomerService {
     const restUpdateDto = omitCustomFields(updateCustomerDto);
     const data: Prisma.CustomerUpdateInput = {
       ...restUpdateDto,
+      ...blockUpdate,
       ...(validatedCustomFields !== undefined
         ? { custom_fields: validatedCustomFields }
         : {}),

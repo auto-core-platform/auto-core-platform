@@ -173,3 +173,89 @@ describe('executeCreateWorkshopOrder §57a handling', () => {
     expect(services.tenantContext.getAuthenticatedUser).not.toHaveBeenCalled();
   });
 });
+
+describe('executeCreateWorkshopOrder customer block_level (AUT-639)', () => {
+  it('rejects order creation when customer has block_level = ALL without override', async () => {
+    const services = buildServices('ADMIN');
+    services.prisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      block_level: 'ALL',
+      block_reason: 'Zahlungsverzug',
+    });
+
+    await expect(
+      executeCreateWorkshopOrder(services, plainDto, jest.fn()),
+    ).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'CUSTOMER_BLOCKED_ORDERS' },
+    });
+    expect(services.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('allows order creation when customer has block_level = INVOICING', async () => {
+    const services = buildServices('ADMIN');
+    services.prisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      block_level: 'INVOICING',
+      block_reason: 'Offene Rechnung',
+    });
+    services.prisma.$transaction.mockResolvedValueOnce({ id: 'wo-1' });
+
+    await expect(
+      executeCreateWorkshopOrder(services, plainDto, jest.fn()),
+    ).resolves.toEqual({ id: 'wo-1' });
+  });
+
+  it('rejects override with 403 for non-OWNER role', async () => {
+    const services = buildServices('ADMIN');
+    services.prisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      block_level: 'ALL',
+      block_reason: 'Zahlungsverzug',
+    });
+
+    await expect(
+      executeCreateWorkshopOrder(
+        services,
+        {
+          ...plainDto,
+          overrideCustomerBlock: true,
+          blockOverrideReason: 'Ausnahme',
+        },
+        jest.fn(),
+      ),
+    ).rejects.toMatchObject({
+      status: 403,
+      response: { code: 'CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN' },
+    });
+  });
+
+  it('allows OWNER override with reason and writes an audit entry', async () => {
+    const services = buildServices('OWNER');
+    services.tenantContext.getAuthenticatedUser.mockReturnValue({
+      userId: 'owner-1',
+      role: 'OWNER',
+    });
+    services.auditService = {
+      recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+    };
+    services.prisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      block_level: 'ALL',
+      block_reason: 'Zahlungsverzug',
+    });
+    services.prisma.$transaction.mockResolvedValueOnce({ id: 'wo-99' });
+
+    await expect(
+      executeCreateWorkshopOrder(
+        services,
+        {
+          ...plainDto,
+          overrideCustomerBlock: true,
+          blockOverrideReason: 'Barzahlung vereinbart',
+        },
+        jest.fn(),
+      ),
+    ).resolves.toEqual({ id: 'wo-99' });
+  });
+});

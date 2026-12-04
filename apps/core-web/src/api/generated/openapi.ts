@@ -7384,6 +7384,8 @@ export interface components {
             source_system: string;
             external_id: string;
         };
+        /** @enum {string} */
+        CustomerBlockLevel: "NONE" | "INVOICING" | "ALL";
         CustomerResponseDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -7408,6 +7410,8 @@ export interface components {
             address_zip?: string | null;
             address_country?: string | null;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            block_level?: components["schemas"]["CustomerBlockLevel"];
+            block_reason?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -7622,6 +7626,10 @@ export interface components {
             items: components["schemas"]["InvoiceItemResponseDto"][];
             /** @description Country-specific margin-scheme legal notice for on-screen invoice display. */
             margin_scheme_legal_note?: string | null;
+        };
+        CustomerBlockOverrideDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
         };
         InvoiceCursorPageResponseDto: {
             data: components["schemas"]["InvoiceResponseDto"][];
@@ -7863,6 +7871,8 @@ export interface components {
             address_zip?: string;
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            block_level?: components["schemas"]["CustomerBlockLevel"];
+            block_reason?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -8013,6 +8023,8 @@ export interface components {
             address_zip?: string;
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            block_level?: components["schemas"]["CustomerBlockLevel"];
+            block_reason?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -8873,6 +8885,8 @@ export interface components {
             address_zip?: string | null;
             address_country?: string | null;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            block_level?: components["schemas"]["CustomerBlockLevel"];
+            block_reason?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -9000,6 +9014,8 @@ export interface components {
             fuelLevel?: number;
             reportedIssue?: string;
             notes?: string;
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
         };
         WorkshopCustomerSummaryDto: {
             id: string;
@@ -16132,7 +16148,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerBlockOverrideDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -16224,7 +16244,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerBlockOverrideDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -18902,7 +18926,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerBlockOverrideDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {

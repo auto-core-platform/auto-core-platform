@@ -379,4 +379,151 @@ describe('InvoiceFinalizationService', () => {
       data: { status: SalesOrderStatus.INVOICED },
     });
   });
+
+  describe('customer block_level enforcement (AUT-639)', () => {
+    it.each(['INVOICING', 'ALL'] as const)(
+      'rejects finalisation when customer has block_level = %s without override',
+      async (blockLevel) => {
+        tx.invoice.findFirst.mockResolvedValueOnce({
+          id: 'inv-1',
+          status: InvoiceStatus.DRAFT,
+          items: [],
+          customer: {
+            id: 'customer-1',
+            block_level: blockLevel,
+            block_reason: 'Offene Mahnung',
+          },
+          vehicle: null,
+        });
+
+        await expect(
+          service.finalizeInTransaction(tx as never, 'tenant-1', {
+            id: 'inv-1',
+            sales_order_id: 'so-1',
+            status: InvoiceStatus.DRAFT,
+            items: [],
+          } as never),
+        ).rejects.toMatchObject({
+          status: 400,
+          response: {
+            code: 'CUSTOMER_BLOCKED_INVOICING',
+          },
+        });
+        expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['ADMIN', 'SALES', 'TECH', 'ACCOUNTANT'] as const)(
+      'rejects override with 403 for non-OWNER role %s',
+      async (role) => {
+        tx.invoice.findFirst.mockResolvedValueOnce({
+          id: 'inv-1',
+          status: InvoiceStatus.DRAFT,
+          items: [],
+          customer: {
+            id: 'customer-1',
+            block_level: 'INVOICING',
+            block_reason: 'Offene Mahnung',
+          },
+          vehicle: null,
+        });
+
+        await expect(
+          service.finalizeInTransaction(
+            tx as never,
+            'tenant-1',
+            {
+              id: 'inv-1',
+              sales_order_id: 'so-1',
+              status: InvoiceStatus.DRAFT,
+              items: [],
+            } as never,
+            {
+              override: {
+                overrideCustomerBlock: true,
+                blockOverrideReason: 'Freigabe durch GF',
+              },
+              userRole: role,
+              userId: 'user-1',
+            },
+          ),
+        ).rejects.toMatchObject({
+          status: 403,
+          response: {
+            code: 'CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN',
+          },
+        });
+      },
+    );
+
+    it('allows OWNER override with reason and writes an audit entry', async () => {
+      tx.invoice.updateMany.mockResolvedValue({ count: 1 });
+      tx.invoice.findFirst
+        .mockResolvedValueOnce({
+          id: 'inv-1',
+          status: InvoiceStatus.DRAFT,
+          items: [],
+          customer: {
+            id: 'customer-1',
+            block_level: 'INVOICING',
+            block_reason: 'Offene Mahnung',
+          },
+          vehicle: null,
+        })
+        .mockResolvedValueOnce({
+          id: 'inv-1',
+          status: InvoiceStatus.FINALIZED,
+          items: [],
+          customer: { id: 'customer-1' },
+        });
+      tx.salesOrder.findFirst.mockResolvedValue({
+        status: SalesOrderStatus.COMPLETED,
+      });
+      tx.salesOrder.updateMany.mockResolvedValue({ count: 1 });
+      const auditService = {
+        recordTenantMutation: jest.fn().mockResolvedValue(undefined),
+      };
+      const serviceWithAudit = new InvoiceFinalizationService(
+        atpService,
+        snapshotCommit,
+        inventoryValuationService,
+        auditService as never,
+      );
+
+      const result = await serviceWithAudit.finalizeInTransaction(
+        tx as never,
+        'tenant-1',
+        {
+          id: 'inv-1',
+          sales_order_id: 'so-1',
+          status: InvoiceStatus.DRAFT,
+          items: [],
+        } as never,
+        {
+          override: {
+            overrideCustomerBlock: true,
+            blockOverrideReason: 'Anzahlung eingegangen',
+          },
+          userRole: 'OWNER',
+          userId: 'owner-1',
+        },
+      );
+
+      expect(result.status).toBe(InvoiceStatus.FINALIZED);
+      expect(auditService.recordTenantMutation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          entityType: 'Invoice',
+          entityId: 'inv-1',
+          actorUserId: 'owner-1',
+          source: 'customer_block_override',
+          after: expect.objectContaining({
+            customer_id: 'customer-1',
+            block_level: 'INVOICING',
+            override_reason: 'Anzahlung eingegangen',
+          }),
+        }),
+        tx,
+      );
+    });
+  });
 });

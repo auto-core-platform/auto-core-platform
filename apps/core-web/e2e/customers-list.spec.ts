@@ -456,4 +456,43 @@ test.describe('Customers list row navigation (AUT-220)', () => {
       contentType: 'image/png',
     });
   });
+
+  test('shows red block badge with reason at 1280 and 375 px (AUT-639)', async ({ page }, testInfo) => {
+    const blockedCustomer = createMockCustomer({
+      id: 'cust-blocked',
+      first_name: 'Berta',
+      last_name: 'Blockiert',
+      email: 'berta@example.at',
+      block_level: 'ALL',
+      block_reason: 'Zahlungsverzug',
+    });
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([blockedCustomer])),
+      });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+    await corePage.navigate('/customers');
+
+    const badge = page.getByText('Vollsperre').first();
+    await expect(badge).toBeVisible();
+    await expect(page.getByText('Zahlungsverzug').first()).toBeVisible();
+    await testInfo.attach('customer-block-badge-list-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(badge).toBeVisible();
+    await expectNoPageScroll(page);
+    await testInfo.attach('customer-block-badge-list-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });

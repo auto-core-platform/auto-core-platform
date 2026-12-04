@@ -238,4 +238,24 @@ describe('InvoicesService', () => {
       data: { status: WorkshopOrderStatus.INVOICED },
     });
   });
+
+  it('rejects issuing a workshop invoice when customer has block_level = INVOICING without override', async () => {
+    const blockedInvoice = {
+      ...draftInvoice,
+      customer: {
+        id: 'cust-1',
+        block_level: 'INVOICING',
+        block_reason: 'Offene Rechnung',
+      },
+    };
+    tx.invoice.findFirst
+      .mockResolvedValueOnce(blockedInvoice)
+      .mockResolvedValueOnce(blockedInvoice);
+
+    await expect(service.issueInvoice('inv-1')).rejects.toMatchObject({
+      status: 400,
+      response: { code: 'CUSTOMER_BLOCKED_INVOICING' },
+    });
+    expect(tx.invoice.updateMany).not.toHaveBeenCalled();
+  });
 });

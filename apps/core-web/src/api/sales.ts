@@ -140,13 +140,30 @@ export function useUpdateInvoice() {
     })
 }
 
+export type FinalizeInvoiceInput =
+    | string
+    | {
+          invoiceId: string
+          overrideCustomerBlock?: boolean
+          blockOverrideReason?: string
+      }
+
 export function useFinalizeInvoice() {
     const queryClient = useQueryClient()
     return useMutation({
         mutationKey: [...invoiceKeys.all, 'finalize'],
-        mutationFn: async (invoiceId: string) => {
+        mutationFn: async (input: FinalizeInvoiceInput) => {
+            const invoiceId = typeof input === 'string' ? input : input.invoiceId
+            const body =
+                typeof input === 'string' || !input.overrideCustomerBlock
+                    ? undefined
+                    : JSON.stringify({
+                          overrideCustomerBlock: input.overrideCustomerBlock,
+                          blockOverrideReason: input.blockOverrideReason,
+                      })
             const response = await fetchWithAuth(`/api/sales/invoices/${invoiceId}/finalize`, {
                 method: 'PUT',
+                ...(body ? { body } : {}),
             })
             await throwIfSalesResponseNotOk(response, 'Failed to finalize invoice')
             return response.json() as Promise<Invoice>

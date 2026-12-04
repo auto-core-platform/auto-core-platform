@@ -7,9 +7,16 @@ import { InventoryModule } from '../inventory/inventory.module.js';
 import { InvoiceListService } from './invoice-list.service.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
 import { InvoicesModule } from '../invoices/invoices.module.js';
+import { AuditModule } from '../audit/audit.module.js';
 
 @Module({
-  imports: [ScopeContextModule, InventoryModule, PrismaModule, InvoicesModule],
+  imports: [
+    ScopeContextModule,
+    InventoryModule,
+    PrismaModule,
+    InvoicesModule,
+    AuditModule,
+  ],
   controllers: [SalesController],
   providers: [SalesService, InvoiceFinalizationService, InvoiceListService],
 })

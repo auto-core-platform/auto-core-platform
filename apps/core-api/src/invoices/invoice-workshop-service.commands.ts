@@ -15,6 +15,8 @@ import {
   runInvoiceTenantTransaction,
 } from './invoice-service-scope.helpers.js';
 
+import type { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
+
 export type InvoicesServiceDeps = {
   tenantContext: TenantContextService;
   siteContext: SiteContextService;
@@ -38,8 +40,10 @@ export async function createWorkshopDraftInvoice(
 export async function issueTenantInvoice(
   deps: InvoicesServiceDeps,
   targetInvoiceId: string,
+  override?: CustomerBlockOverrideDto,
 ) {
   assertRequiredStringId(targetInvoiceId, 'Invoice ID');
+  const authUser = deps.tenantContext.getAuthenticatedUser?.();
   return runInvoiceTenantTransaction(
     deps.prisma,
     deps.tenantContext,
@@ -48,6 +52,10 @@ export async function issueTenantInvoice(
         tenantId: scopedTenantId,
         invoiceId: targetInvoiceId,
         snapshotCommit: deps.snapshotCommitService,
+        override,
+        userRole: authUser?.role,
+        userId: authUser?.userId,
+        auditService: deps.auditService,
       }),
   );
 }
@@ -89,8 +97,8 @@ export class InvoicesService {
     return createWorkshopDraftInvoice(this.deps(), orderId);
   }
 
-  issueInvoice(targetInvoiceId: string) {
-    return issueTenantInvoice(this.deps(), targetInvoiceId);
+  issueInvoice(targetInvoiceId: string, override?: CustomerBlockOverrideDto) {
+    return issueTenantInvoice(this.deps(), targetInvoiceId, override);
   }
 
   updateDiscounts(targetInvoiceId: string, dto: UpdateInvoiceDiscountsDto) {
