@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deEnums from '../../../../../locales/de/enums.json'
 import deInventory from '../../../../../locales/de/inventory.json'
 import type { StockTransfer } from '@/api/stock-transfers'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { formatDateTime, formatNumber } from '@/lib/format'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import StockTransferDetail from './StockTransferDetail'
@@ -972,6 +973,72 @@ describe('StockTransferDetail', () => {
         expect(control.closest('.truncate, .shrink-0')).toBeNull()
         expect(control).toHaveClass('h-11')
       }
+    })
+  })
+
+  describe('action registry and Cmd+K parity (AUT-706)', () => {
+    function PaletteProbe() {
+      const items = useCurrentRecordActions({ entity: 'stock_transfer', id: 'transfer-1' })
+      return (
+        <div data-testid="palette-probe">
+          {items.map((item) => (
+            <button key={item.id} type="button" data-palette-id={item.id} onClick={item.onSelect}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )
+    }
+
+    function renderWithPalette() {
+      return render(
+        <MemoryRouter initialEntries={['/stock-transfers/transfer-1']}>
+          <Routes>
+            <Route path="/stock-transfers/:id" element={<><StockTransferDetail /><PaletteProbe /></>} />
+          </Routes>
+        </MemoryRouter>,
+      )
+    }
+
+    it('publishes every header action to Cmd+K with matching data-action-id on APPROVED transfer', async () => {
+      setup({ transfer: { status: 'APPROVED' } })
+      const { container } = renderWithPalette()
+
+      await waitFor(() => {
+        const paletteIds = Array.from(
+          screen.getByTestId('palette-probe').querySelectorAll('button'),
+        ).map((b) => b.getAttribute('data-palette-id'))
+        expect(paletteIds).toEqual(['stockTransfer.cancel', 'stockTransfer.ship'])
+      })
+      expect(container.querySelector('[data-action-id="stockTransfer.cancel"]')).toBeInTheDocument()
+      expect(container.querySelector('[data-action-id="stockTransfer.ship"]')).toBeInTheDocument()
+    })
+
+    it('opens the same cancel reason dialog when triggered from Cmd+K', async () => {
+      setup({ transfer: { status: 'REQUESTED' } })
+      renderWithPalette()
+
+      const paletteCancel = await waitFor(() => {
+        const btn = screen.getByTestId('palette-probe').querySelector('[data-palette-id="stockTransfer.cancel"]')
+        expect(btn).not.toBeNull()
+        return btn!
+      })
+      fireEvent.click(paletteCancel)
+      expect(screen.getByRole('alertdialog')).toHaveTextContent(detail.cancelDialog.title)
+    })
+
+    it('omits approve and reject from both page and Cmd+K when role is SALES', async () => {
+      setup({ transfer: { status: 'REQUESTED' }, role: 'SALES', userId: 'requester-1' })
+      const { container } = renderWithPalette()
+
+      await waitFor(() => {
+        const paletteIds = Array.from(
+          screen.getByTestId('palette-probe').querySelectorAll('button'),
+        ).map((b) => b.getAttribute('data-palette-id'))
+        expect(paletteIds).toEqual(['stockTransfer.cancel'])
+      })
+      expect(container.querySelector('[data-action-id="stockTransfer.approve"]')).not.toBeInTheDocument()
+      expect(container.querySelector('[data-action-id="stockTransfer.reject"]')).not.toBeInTheDocument()
     })
   })
 })

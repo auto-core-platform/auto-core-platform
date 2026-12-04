@@ -1053,3 +1053,86 @@ test.describe('Stock Transfer receive settlement (AUT-964)', () => {
     expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
   })
 })
+
+test.describe('Stock Transfers — Cmd+K action registry parity (AUT-706)', () => {
+  test('WHEN Cmd+K opens on stock transfer detail at 1280 and 375 px THEN header actions appear and cancel opens the dialog', async ({ page }, testInfo) => {
+    const id = 'transfer-cmdk-1'
+    const transfer = createMockStockTransfer({
+      id,
+      transferNumber: 'TR-2026-0706',
+      fromSiteId: FROM_SITE_ID,
+      fromSiteName: 'Wien',
+      toSiteId: TO_SITE_ID,
+      toSiteName: 'München',
+      status: 'APPROVED',
+      version: 1,
+      requestedByUserId: 'e2e-test-user',
+      lines: [
+        {
+          id: 'line-1',
+          catalogItemId: CATALOG_ITEM_ID,
+          requestedQty: '2.000',
+          approvedQty: '2.000',
+          shippedQty: '0.000',
+          receivedQty: '0.000',
+          returnedQty: '0.000',
+          sourceLocationId: null,
+          destLocationId: null,
+        },
+      ],
+    })
+
+    await page.addInitScript(
+      (siteId) => window.localStorage.setItem('e2e-active-site-id', siteId),
+      FROM_SITE_ID,
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: FROM_SITE_ID, code: 'VIE', name: 'Wien', legalEntityId: 'e1', legalEntityName: 'GmbH' }]),
+      })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/stock-transfers/${id}`), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(transfer) })
+    })
+
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await page.goto(`/stock-transfers/${id}`)
+    await expect(page.getByRole('heading', { name: /TR-2026-0706/ })).toBeVisible()
+    await expect(page.locator('[data-action-id="stockTransfer.ship"]')).toBeVisible()
+    await expect(page.locator('[data-action-id="stockTransfer.cancel"]')).toBeVisible()
+
+    await page.keyboard.press('ControlOrMeta+k')
+    const palette = page.getByRole('dialog')
+    await expect(palette.getByText(deNav.globalSearch.contextActions.heading)).toBeVisible()
+    await expect(palette.getByRole('option', { name: new RegExp(DE_INVENTORY.actions.ship) })).toBeVisible()
+    const cancelOption = palette.getByRole('option', { name: new RegExp(DE_COMMON_ACTIONS.cancel) })
+    await expect(cancelOption).toBeVisible()
+
+    await testInfo.attach('stock-transfer-cmdk-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+
+    await cancelOption.click()
+    const cancelDialog = page.getByRole('alertdialog')
+    await expect(cancelDialog).toBeVisible()
+    await cancelDialog.getByRole('button', { name: DE_INVENTORY.actions.keepTransfer }).click()
+    await expect(cancelDialog).toBeHidden()
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.getByRole('dialog').getByText(deNav.globalSearch.contextActions.heading)).toBeVisible()
+    await testInfo.attach('stock-transfer-cmdk-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+})

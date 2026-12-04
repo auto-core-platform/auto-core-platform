@@ -402,6 +402,7 @@ const PALETTE_ITEMS: Record<
   loaner_booking: loanerBookingItems,
   credit_note: creditNoteItems,
   sales_order: salesOrderItems,
+  stock_transfer: () => [],
   invoice: ({ records, role, translations, runContexts }) => {
     if (!records.invoice || !runContexts.invoice) return []
     return mapRegistryActionsToPalette(

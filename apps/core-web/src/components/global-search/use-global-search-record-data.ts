@@ -97,6 +97,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     credit_note: creditNoteQuery.isLoading,
     sales_order: salesOrderQuery.isLoading,
     invoice: invoiceQuery.isLoading,
+    stock_transfer: false,
   }
 
   return {

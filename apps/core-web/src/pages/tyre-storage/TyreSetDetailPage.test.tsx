@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { TyreSet } from '@/api/tyre-storage'
 import { measurement } from '@/features/tyre-report/tyre-report.test-fixtures'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import deInventory from '../../../../../locales/de/inventory.json'
 import deEnums from '../../../../../locales/de/enums.json'
@@ -266,5 +267,60 @@ describe('TyreSetDetailPage', () => {
     await screen.findByRole('heading', { name: 'Winter' })
     expect(screen.queryByRole('button', { name: 'Reifenmessung erfassen' })).not.toBeInTheDocument()
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+  })
+
+  it('renders header buttons from the registry with data-action-id and publishes them to Cmd+K (AUT-706)', async () => {
+    function PaletteProbe() {
+      const items = useCurrentRecordActions({ entity: 'tyre_set', id: 'set-1' })
+      return (
+        <div data-testid="tyre-palette-probe">
+          {items.map((item) => (
+            <button key={item.id} type="button" data-palette-id={item.id} onClick={item.onSelect}>
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )
+    }
+    const { container } = render(
+      <MemoryRouter initialEntries={['/workshop/tyre-storage/set-1']}>
+        <Routes>
+          <Route path="/workshop/tyre-storage/:id" element={<><TyreSetDetailPage /><PaletteProbe /></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { name: 'Winter' })
+    for (const id of ['tyreSet.edit', 'tyreSet.printTag', 'tyreSet.checkOut', 'tyreSet.move', 'tyreSet.dispose']) {
+      expect(container.querySelector(`[data-action-id="${id}"]`)).toBeInTheDocument()
+    }
+    await waitFor(() => {
+      const paletteIds = Array.from(
+        screen.getByTestId('tyre-palette-probe').querySelectorAll('button'),
+      ).map((b) => b.getAttribute('data-palette-id'))
+      expect(paletteIds).toEqual(['tyreSet.edit', 'tyreSet.printTag', 'tyreSet.checkOut', 'tyreSet.move', 'tyreSet.dispose'])
+    })
+
+    fireEvent.click(screen.getByTestId('tyre-palette-probe').querySelector('[data-palette-id="tyreSet.dispose"]')!)
+    expect(await screen.findByRole('dialog', { name: deInventory.tyreStorage.actionDialog.dispose })).toBeVisible()
+  })
+
+  it('omits hotel write actions from Cmd+K for TECH (AUT-706)', async () => {
+    state.role = 'TECH'
+    function PaletteProbe() {
+      const items = useCurrentRecordActions({ entity: 'tyre_set', id: 'set-1' })
+      return <output data-testid="tyre-palette-ids">{items.map((i) => i.id).join(',')}</output>
+    }
+    render(
+      <MemoryRouter initialEntries={['/workshop/tyre-storage/set-1']}>
+        <Routes>
+          <Route path="/workshop/tyre-storage/:id" element={<><TyreSetDetailPage /><PaletteProbe /></>} />
+        </Routes>
+      </MemoryRouter>,
+    )
+    await screen.findByRole('heading', { name: 'Winter' })
+    await waitFor(() => {
+      expect(screen.getByTestId('tyre-palette-ids')).toHaveTextContent('tyreSet.printTag')
+    })
+    expect(screen.getByTestId('tyre-palette-ids')).not.toHaveTextContent('tyreSet.dispose')
   })
 })

@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, LogIn, LogOut, MoveRight, Pencil, Printer, Trash2 } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
 import { Button } from '@/components/ui/button'
@@ -9,62 +9,31 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTyreSet, type TyreSet } from '@/api/tyre-storage'
 import { useAuthSession } from '@/api/auth-session'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { createTyreSetTyreMeasurementAction, type TyreSetRowActionContext } from '@/features/actions/tyre-set-row-actions'
+import {
+  createTyreSetDetailActions,
+  createTyreSetTyreMeasurementAction,
+  type TyreSetDetailActionContext,
+  type TyreSetRowActionContext,
+} from '@/features/actions/tyre-set-row-actions'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { TyreReport } from '@/features/tyre-report/TyreReport'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateTime, formatIsoDateOnly } from '@/lib/format'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
-import { canRecordTyreMeasurement } from '@/features/actions/action-role-predicates'
+import { canRecordTyreMeasurement, canWriteTyreSet } from '@/features/actions/action-role-predicates'
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 
 type ActionKind = 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
 
-type StorageMovementActionsProps = {
+type TyreSetHeaderProps = {
   tyreSet: TyreSet
-  canWrite: boolean
-  setAction: (action: ActionKind) => void
-}
-
-function StorageMovementActions({ tyreSet, canWrite, setAction }: StorageMovementActionsProps) {
-  const { t } = useTranslation('inventory')
-  if (!canWrite || tyreSet.status === 'DISPOSED') return null
-
-  if (tyreSet.status !== 'IN_STORAGE') {
-    return (
-      <Button className="min-h-11" onClick={() => setAction('check-in')}>
-        <LogIn className="mr-2 h-4 w-4" />
-        {t('actions.checkIn')}
-      </Button>
-    )
-  }
-
-  return (
-    <>
-      <Button className="min-h-11" onClick={() => setAction('check-out')}>
-        <LogOut className="mr-2 h-4 w-4" />
-        {t('actions.checkOut')}
-      </Button>
-      {tyreSet.locationId ? (
-        <Button variant="secondary" className="min-h-11" onClick={() => setAction('move')}>
-          <MoveRight className="mr-2 h-4 w-4" />
-          {t('actions.move')}
-        </Button>
-      ) : null}
-      <Button variant="destructive" className="min-h-11" onClick={() => setAction('dispose')}>
-        <Trash2 className="mr-2 h-4 w-4" />
-        {t('actions.dispose')}
-      </Button>
-    </>
-  )
-}
-
-type TyreSetHeaderProps = StorageMovementActionsProps & {
   role: string | undefined
   runContext: TyreSetRowActionContext
   setEditOpen: (open: boolean) => void
+  setAction: (action: ActionKind) => void
 }
 
 function TyreSetInspectionAction({
@@ -91,9 +60,22 @@ function TyreSetInspectionAction({
   )
 }
 
-function TyreSetHeader({ tyreSet, canWrite, role, runContext, setEditOpen, setAction }: TyreSetHeaderProps) {
+function TyreSetHeader({ tyreSet, role, runContext, setEditOpen, setAction }: TyreSetHeaderProps) {
   const { t } = useTranslation('inventory')
-  const printLabel = () => window.print()
+  const detailActions = useMemo(() => createTyreSetDetailActions(t), [t])
+  const [editAction, printTagAction, checkInAction, checkOutAction, moveAction, disposeAction] =
+    detailActions
+
+  const detailContext: TyreSetDetailActionContext = useMemo(
+    () => ({
+      openEdit: () => setEditOpen(true),
+      printTag: () => window.print(),
+      openAction: (kind) => setAction(kind),
+    }),
+    [setAction, setEditOpen],
+  )
+
+  usePublishCurrentRecordActions('tyre_set', tyreSet, detailActions, detailContext, role, tyreSet.label)
 
   return (
     <div className="no-print flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -115,20 +97,57 @@ function TyreSetHeader({ tyreSet, canWrite, role, runContext, setEditOpen, setAc
         </div>
       </div>
       <div className="flex flex-wrap gap-2">
-        {canWrite ? (
-          <Button variant="outline" className="min-h-11" onClick={() => setEditOpen(true)}>
-            <Pencil className="mr-2 h-4 w-4" />
-            {t('actions.edit')}
-          </Button>
-        ) : null}
+        <RegistryActionButton
+          action={editAction}
+          record={tyreSet}
+          runContext={detailContext}
+          role={role}
+          variant="outline"
+          className="min-h-11"
+        />
         <LazyNamespaceContentGate namespaces={['workshop']}>
           <TyreSetInspectionAction tyreSet={tyreSet} role={role} runContext={runContext} />
         </LazyNamespaceContentGate>
-        <Button variant="outline" className="min-h-11" onClick={printLabel}>
-          <Printer className="mr-2 h-4 w-4" />
-          {t('actions.printTag')}
-        </Button>
-        <StorageMovementActions tyreSet={tyreSet} canWrite={canWrite} setAction={setAction} />
+        <RegistryActionButton
+          action={printTagAction}
+          record={tyreSet}
+          runContext={detailContext}
+          role={role}
+          variant="outline"
+          className="min-h-11"
+        />
+        <RegistryActionButton
+          action={checkInAction}
+          record={tyreSet}
+          runContext={detailContext}
+          role={role}
+          variant="default"
+          className="min-h-11"
+        />
+        <RegistryActionButton
+          action={checkOutAction}
+          record={tyreSet}
+          runContext={detailContext}
+          role={role}
+          variant="default"
+          className="min-h-11"
+        />
+        <RegistryActionButton
+          action={moveAction}
+          record={tyreSet}
+          runContext={detailContext}
+          role={role}
+          variant="secondary"
+          className="min-h-11"
+        />
+        <RegistryActionButton
+          action={disposeAction}
+          record={tyreSet}
+          runContext={detailContext}
+          role={role}
+          variant="destructive"
+          className="min-h-11"
+        />
       </div>
     </div>
   )
@@ -289,10 +308,6 @@ function TyreSetActionDialogHost({
   return dialog
 }
 
-function canWriteTyreSet(role: string | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
-}
-
 function canInspectTyreSet(
   action: ReturnType<typeof createTyreSetTyreMeasurementAction>,
   role: string | undefined,
@@ -376,7 +391,6 @@ function TyreSetDetailView({
 
       <TyreSetHeader
         tyreSet={tyreSet}
-        canWrite={canWrite}
         role={role}
         runContext={{ navigate, currentSearch }}
         setEditOpen={setEditOpen}

@@ -84,4 +84,11 @@ describe('TyreStorageListPage', () => {
       expect(params).toMatchObject({ status: 'ON_VEHICLE' })
     })
   })
+
+  it('renders list action buttons from the registry with data-action-id (AUT-706)', () => {
+    const { container } = renderPage()
+    for (const id of ['tyreSet.exportDueCsv', 'tyreSet.create', 'tyreSet.showAll', 'tyreSet.showDue']) {
+      expect(container.querySelector(`[data-action-id="${id}"]`)).toBeInTheDocument()
+    }
+  })
 })

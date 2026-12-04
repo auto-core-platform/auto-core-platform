@@ -1,7 +1,9 @@
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { createCustomerPageActions, createPickerlExportAction, createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
+import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextActionSection } from './global-search-context-actions'
 
@@ -21,11 +23,20 @@ function listPageActions(
   navigate: ReturnType<typeof useNavigate>,
   role: string | undefined,
   translations: ReturnType<typeof usePaletteContextTranslations>,
+  inventoryT: ReturnType<typeof useTranslation<'inventory'>>['t'],
 ) {
   if (location.pathname === APP_ROUTE_PATHS.vehiclePickerlDue) {
     const action = createPickerlExportAction(translations.vehicles)
     return mapRegistryActionsToPalette([action], role, {}, {
       exportCsv: async () => {
+        navigate(buildActionDialogHref(location.pathname, action.id, location.search), { replace: true })
+      },
+    }, () => '')
+  }
+  if (location.pathname === APP_ROUTE_PATHS.stockTransfers) {
+    const action = createStockTransferCreateAction(inventoryT)
+    return mapRegistryActionsToPalette([action], role, { id: '' }, {
+      openCreate: () => {
         navigate(buildActionDialogHref(location.pathname, action.id, location.search), { replace: true })
       },
     }, () => '')
@@ -83,6 +94,7 @@ function usePaletteRecordActions(
 
 export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const translations = usePaletteContextTranslations()
+  const { t: inventoryT } = useTranslation('inventory')
   const session = useAuthSession().data
   const role = session?.activeRole
   const location = useLocation()
@@ -100,7 +112,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   )
   const pageItems = open && !entityPrefixFilter
     ? filterPaletteContextActions(
-        listPageActions(location, navigate, role, translations),
+        listPageActions(location, navigate, role, translations, inventoryT),
         query,
       )
     : []

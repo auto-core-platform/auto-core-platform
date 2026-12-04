@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Download, Plus } from 'lucide-react'
 import { DataTable } from '@/components/data-table/DataTable'
-import { Button } from '@/components/ui/button'
 import { fetchWithAuth } from '@/api/client'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { triggerBlobDownload } from '@/lib/download'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
@@ -70,6 +70,27 @@ export default function TyreStorageListPage() {
     )
   }, [t])
 
+  const [exportAction, createAction, showAllAction, showDueAction] = useMemo(
+    () => createTyreStorageListActions(t, dueCount),
+    [dueCount, t],
+  )
+
+  const actionRecord = useMemo(() => ({ dueCount }), [dueCount])
+  const actionContext = useMemo(
+    () => ({
+      exportDueCsv,
+      openCreate: () => {
+        if (!customerFilter?.id) {
+          toast.error(t('tyreStorage.list.selectCustomerToCreate'))
+          return
+        }
+        setCreateOpen(true)
+      },
+      setViewMode,
+    }),
+    [customerFilter?.id, exportDueCsv, setCreateOpen, setViewMode, t],
+  )
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -77,24 +98,24 @@ export default function TyreStorageListPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{t('tyreStorage.list.title')}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button variant="outline" size="lg" className="min-h-11" onClick={() => void exportDueCsv()}>
-            <Download className="mr-2 h-4 w-4" />
-            {t('actions.exportDueCsv')}
-          </Button>
-          <Button
+          <RegistryActionButton
+            action={exportAction}
+            record={actionRecord}
+            runContext={actionContext}
+            role={undefined}
+            variant="outline"
             size="lg"
             className="min-h-11"
-            onClick={() => {
-              if (!customerFilter?.id) {
-                toast.error(t('tyreStorage.list.selectCustomerToCreate'))
-                return
-              }
-              setCreateOpen(true)
-            }}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t('actions.tyreSet')}
-          </Button>
+          />
+          <RegistryActionButton
+            action={createAction}
+            record={actionRecord}
+            runContext={actionContext}
+            role={undefined}
+            variant="default"
+            size="lg"
+            className="min-h-11"
+          />
         </div>
       </div>
 
@@ -118,20 +139,24 @@ export default function TyreStorageListPage() {
       />
 
       <div className="flex flex-wrap gap-2">
-        <Button
+        <RegistryActionButton
+          action={showAllAction}
+          record={actionRecord}
+          runContext={actionContext}
+          role={undefined}
           variant={viewMode === 'all' ? 'default' : 'outline'}
+          showIcon={false}
           className="min-h-11"
-          onClick={() => setViewMode('all')}
-        >
-          {t('actions.allSets')}
-        </Button>
-        <Button
+        />
+        <RegistryActionButton
+          action={showDueAction}
+          record={actionRecord}
+          runContext={actionContext}
+          role={undefined}
           variant={viewMode === 'due' ? 'default' : 'outline'}
+          showIcon={false}
           className="min-h-11"
-          onClick={() => setViewMode('due')}
-        >
-          {t('tyreStorage.list.dueCount', { count: dueCount })}
-        </Button>
+        />
       </div>
 
       <DataTable
