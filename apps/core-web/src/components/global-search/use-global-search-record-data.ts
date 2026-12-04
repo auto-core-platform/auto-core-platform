@@ -91,6 +91,14 @@ function usePurchaseOrderPaletteData(purchaseOrderId: string) {
   }
 }
 
+function isRecordContextLoading(
+  recordRef: GlobalSearchRecordRef | null,
+  enabled: boolean,
+  loadingByEntity: Record<GlobalSearchRecordRef['entity'], boolean>,
+) {
+  return recordRef ? enabled && loadingByEntity[recordRef.entity] : false
+}
+
 export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean, role: string | undefined, inspectionEnabled: boolean) {
   const orderData = useOrderPaletteData(idOfEntity(recordRef, 'workshop_order', enabled))
   const { isLoadingLoaners, ...actionLists } = usePaletteActionLists(recordRef, enabled)
@@ -148,6 +156,6 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     vendor: vendorQuery.data,
     invoice: invoiceQuery.data,
     vehicleStock: vehicleStockQuery.data,
-    isLoadingContext: Boolean(enabled && recordRef && loadingByEntity[recordRef.entity]),
+    isLoadingContext: isRecordContextLoading(recordRef, enabled, loadingByEntity),
   }
 }
