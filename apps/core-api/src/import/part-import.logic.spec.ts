@@ -184,6 +184,63 @@ describe('part-import.logic', () => {
     );
   });
 
+  it('errors when a file edge closes a supersession cycle that already exists', () => {
+    const context = emptyPartContext();
+    context.mappingByExternalId.set('P-A', 'item-a');
+    context.mappingByExternalId.set('P-B', 'item-b');
+    context.supersededByIdInDb.set('item-a', 'item-b');
+    const results = planPartDryRunRows(
+      [
+        makePartRecord({
+          external_id: 'P-B',
+          sku: 'SKU-B',
+          ean: '',
+          superseded_by_external_id: 'P-A',
+        }),
+      ],
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      {},
+      context,
+    );
+    expect(results[0]?.action).toBe(ImportRowAction.ERROR);
+    expect(results[0]?.errors[0]?.code).toBe(
+      IMPORT_ERROR_CODES.SUPERSESSION_CYCLE,
+    );
+  });
+
+  it('plans UPDATE when fill_empty_only and the file supplies a missing core charge', () => {
+    const context = emptyPartContext();
+    context.mappingByExternalId.set('P-001', 'item-1');
+    context.itemById.set('item-1', {
+      id: 'item-1',
+      sku: '0451103316',
+      name: 'Ölfilter',
+      unit: 'pcs',
+      cost_price: 5.5,
+      retail_price: 12.9,
+      ean: null,
+      brand_id: 10,
+      revenue_group_id: 20,
+      source_system: 'incadea:pilot',
+      external_article_id: 'P-001',
+      superseded_by_id: null,
+      specs: null,
+    });
+    const results = planPartDryRunRows(
+      [makePartRecord({ ean: '', core_charge_net: '35.00', is_core_part: 'ja' })],
+      IDENTITY_MAPPING,
+      'incadea:pilot',
+      { update_existing: true, fill_empty_only: true },
+      context,
+    );
+    expect(results[0]?.action).toBe(ImportRowAction.UPDATE);
+    expect(results[0]?.normalized).toMatchObject({
+      is_core_part: true,
+      core_charge_net: 35,
+    });
+  });
+
   it('rejects duplicate SKU in the same file without corrupting valid rows', () => {
     const context = emptyPartContext();
     const results = planPartDryRunRows(

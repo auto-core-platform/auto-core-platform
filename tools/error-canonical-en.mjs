@@ -217,7 +217,7 @@ export const CANONICAL_EN_MESSAGES = {
   IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED:
     'The supplier account number is missing. Enter it for this row.',
   IMPORT_VENDOR_ADDRESS_NOT_STORED:
-    'The supplier address is not imported. Add the address on the supplier later.',
+    'The supplier address is not imported.',
   IMPORT_VENDOR_NAME_REQUIRED:
     'The supplier name is missing. Enter a name for this row.',
   IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR:

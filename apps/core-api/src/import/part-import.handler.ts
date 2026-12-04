@@ -1,5 +1,11 @@
-import { ImportEntityType, ImportJobStatus, type Prisma } from '@prisma/client';
+import {
+  ImportEntityType,
+  ImportJobStatus,
+  ImportRowAction,
+  type Prisma,
+} from '@prisma/client';
 import type { ParsedCsv } from './csv-parse.util.js';
+import { toImportApplyRow } from './import-job.store.js';
 import type { SerializedImportJob } from './import-job.serializer.js';
 import type {
   ImportApplyInput,
@@ -44,14 +50,23 @@ export class PartImportHandler extends RowByRowImportHandler {
 
   override async apply(input: ImportApplyInput): Promise<SerializedImportJob> {
     const result = await super.apply(input);
-    if (result.status === ImportJobStatus.APPLIED) {
-      await resolvePartSupersessions(
-        this.prisma,
-        input.tenantId,
-        input.job.source_system,
-        input.rows,
-      );
+    if (result.status !== ImportJobStatus.APPLIED) {
+      return result;
     }
+    const persisted = await this.prisma.importJobRow.findMany({
+      where: {
+        tenant_id: input.tenantId,
+        import_job_id: input.job.id,
+        action: { in: [ImportRowAction.CREATE, ImportRowAction.UPDATE] },
+      },
+      orderBy: { row_no: 'asc' },
+    });
+    await resolvePartSupersessions(
+      this.prisma,
+      input.tenantId,
+      input.job.source_system,
+      persisted.map(toImportApplyRow),
+    );
     return result;
   }
 }

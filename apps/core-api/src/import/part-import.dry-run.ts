@@ -1,6 +1,12 @@
-import { ImportEntityType } from '@prisma/client';
+import { ImportEntityType, ImportRowAction } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
-import { rowToRecord, type ParsedCsv } from './csv-parse.util.js';
+import { cell } from './canonical-csv-cell.util.js';
+import type { ParsedCsv } from './csv-parse.util.js';
+import {
+  dryRunImportGroupTooLargeRow,
+  oversizedRowNosFromParsedCsv,
+} from './import-dry-run-group-limit.js';
+import { planParsedCsvRowsWithBudget } from './import-dry-run-plan-budget.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
 import type { DryRunRowResult } from './import.types.js';
 import {
@@ -140,7 +146,7 @@ async function loadPartMatchContext(
   };
 }
 
-/** Plans every row of a canonical parts.csv against the tenant's catalog, brands, and vendors. */
+/** Plans a parts.csv slice. Row numbers and the deadline come from the shared budget walker; duplicate SKU and supersession need the whole slice, so planning runs after the walk. */
 export async function planPartDryRun(
   prisma: PrismaService,
   input: ImportDryRunInput,
@@ -151,14 +157,46 @@ export async function planPartDryRun(
     input.tenantId,
     input.sourceSystem,
   );
-  const records = parsed.rows.map((cells) =>
-    rowToRecord(parsed.headers, cells),
+  const oversized = oversizedRowNosFromParsedCsv(
+    parsed,
+    input.mapping,
+    ImportEntityType.PART,
+    input.planBudget,
   );
-  return planPartDryRunRows(
+  const records: Record<string, string>[] = [];
+  const rowNos: number[] = [];
+  const blocked = new Map<number, DryRunRowResult>();
+  planParsedCsvRowsWithBudget(parsed, input.planBudget, (rowNo, record) => {
+    const externalId = cell(record, input.mapping, 'external_id') || null;
+    if (oversized.has(rowNo)) {
+      const blockedRow = dryRunImportGroupTooLargeRow(rowNo, externalId);
+      blocked.set(rowNo, blockedRow);
+      return blockedRow;
+    }
+    records.push(record);
+    rowNos.push(rowNo);
+    return {
+      row_no: rowNo,
+      external_id: externalId,
+      action: ImportRowAction.SKIP,
+      entity_id: null,
+      errors: [],
+      warnings: [],
+      normalized: null,
+    };
+  });
+  const planned = planPartDryRunRows(
     records,
     input.mapping,
     input.sourceSystem,
     input.options,
     context,
+    rowNos,
+  );
+  if (blocked.size === 0) {
+    return planned;
+  }
+  return [...planned, ...blocked.values()].sort(
+    (left, right) => left.row_no - right.row_no,
   );
 }

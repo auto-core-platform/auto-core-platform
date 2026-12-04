@@ -292,7 +292,7 @@
     "IMPORT_VALUE_INVALID": "Ein Wert ist ungültig. Bitte prüfen Sie die Angaben und das Format in dieser Zeile.",
     "IMPORT_VALUE_REQUIRED": "Ein Pflichtwert fehlt. Bitte ergänzen Sie die fehlende Angabe in dieser Zeile.",
     "IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED": "Die Kontonummer des Lieferanten fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
-    "IMPORT_VENDOR_ADDRESS_NOT_STORED": "Die Lieferantenadresse wird nicht übernommen. Bitte tragen Sie die Adresse später am Lieferanten nach.",
+    "IMPORT_VENDOR_ADDRESS_NOT_STORED": "Die Lieferantenadresse wird nicht übernommen.",
     "IMPORT_VENDOR_NAME_REQUIRED": "Der Name des Lieferanten fehlt. Bitte ergänzen Sie ihn in dieser Zeile.",
     "IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR": "Die Lieferanten-Artikelnummer braucht einen Lieferanten. Bitte ergänzen Sie den Lieferanten oder entfernen Sie die Nummer.",
     "IMPORT_VENDOR_PLACEHOLDER_EMAIL": "Die E-Mail-Adresse fehlt. Es wurde eine Platzhalteradresse eingesetzt.",

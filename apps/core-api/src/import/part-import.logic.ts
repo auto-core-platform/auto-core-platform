@@ -110,10 +110,11 @@ function parseOptionalBoolean(
   if (!raw) {
     return defaultValue;
   }
-  if (raw === 'true') {
+  const token = raw.trim().toLowerCase();
+  if (token === 'true' || token === 'yes' || token === 'ja') {
     return true;
   }
-  if (raw === 'false') {
+  if (token === 'false' || token === 'no' || token === 'nein') {
     return false;
   }
   issues.push({
@@ -465,15 +466,39 @@ function isPartRecordEqual(
     typeof existingSpecs.core_charge_net === 'number'
       ? existingSpecs.core_charge_net
       : 0;
-  if (!fillEmptyOnly) {
-    if (
-      existingCore !== row.is_core_part ||
-      existingCharge !== row.core_charge_net
-    ) {
-      return false;
-    }
+  if (fillEmptyOnly) {
+    const specs = existing.specs;
+    const coreAbsent = specs == null || !('is_core_part' in specs);
+    const chargeAbsent =
+      specs == null ||
+      !('core_charge_net' in specs) ||
+      specs.core_charge_net == null;
+    return !(
+      (coreAbsent && row.is_core_part) ||
+      (chargeAbsent && row.core_charge_net > 0)
+    );
   }
-  return true;
+  return (
+    existingCore === row.is_core_part && existingCharge === row.core_charge_net
+  );
+}
+
+function addExistingSupersessionEdges(
+  nextByExtId: Map<string, string>,
+  context: PartMatchContext,
+): void {
+  const extByEntityId = new Map<string, string>();
+  for (const [externalId, entityId] of context.mappingByExternalId) {
+    extByEntityId.set(entityId, externalId);
+  }
+  for (const [sourceId, targetId] of context.supersededByIdInDb) {
+    const sourceExt = extByEntityId.get(sourceId);
+    const targetExt = extByEntityId.get(targetId);
+    if (!sourceExt || !targetExt || nextByExtId.has(sourceExt)) {
+      continue;
+    }
+    nextByExtId.set(sourceExt, targetExt);
+  }
 }
 
 function hasSupersessionCycle(
@@ -521,6 +546,7 @@ function detectSupersessionIssues(
     }
     nextByExtId.set(row.external_id, target);
   }
+  addExistingSupersessionEdges(nextByExtId, context);
 
   for (const { rowNo, row } of validRows) {
     if (
@@ -545,6 +571,7 @@ export function planPartDryRunRows(
   sourceSystem: string,
   options: ImportJobOptions,
   context: PartMatchContext,
+  rowNos?: number[],
 ): DryRunRowResult[] {
   const extSeen = new Map<string, number>();
   const skuSeen = new Map<string, number>();
@@ -556,7 +583,7 @@ export function planPartDryRunRows(
   }> = [];
 
   for (let i = 0; i < records.length; i += 1) {
-    const rowNo = i + 1;
+    const rowNo = rowNos?.[i] ?? i + 1;
     const record = records[i];
     const normalized = normalizePartRow(record, mapping, sourceSystem, context);
     if (!normalized.row) {
