@@ -130,6 +130,69 @@ export const SUPPLIER_PRICE_LIST_TEMPLATE: ImportTemplateDefinition = {
     'Lieferanten-Artikelnummer;EAN;Beschreibung;Marke;Einkaufspreis;UVP;Einheit',
 };
 
+export const VENDOR_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.VENDOR,
+  fields: [
+    { key: 'external_id', label_de: 'Lieferanten-Nr', required: true },
+    { key: 'name', label_de: 'Name', required: true },
+    { key: 'account_number', label_de: 'Kontonummer', required: true },
+    { key: 'email', label_de: 'E-Mail', required: false },
+    { key: 'address_street', label_de: 'Straße', required: false },
+    { key: 'address_zip', label_de: 'PLZ', required: false },
+    { key: 'address_city', label_de: 'Ort', required: false },
+    { key: 'address_country', label_de: 'Land', required: false },
+    {
+      key: 'supported_brands',
+      label_de: 'Unterstützte Marken',
+      required: false,
+    },
+  ],
+  csv_header:
+    'external_id;name;account_number;email;address_street;address_zip;address_city;address_country;supported_brands',
+};
+
+export const PART_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.PART,
+  fields: [
+    { key: 'external_id', label_de: 'Teile-Nr', required: true },
+    { key: 'sku', label_de: 'Artikelnummer', required: true },
+    { key: 'name', label_de: 'Bezeichnung', required: true },
+    { key: 'unit', label_de: 'Einheit', required: true },
+    { key: 'cost_price', label_de: 'Einkaufspreis', required: false },
+    { key: 'retail_price', label_de: 'Verkaufspreis', required: true },
+    { key: 'ean', label_de: 'EAN', required: false },
+    { key: 'make', label_de: 'Marke', required: false },
+    {
+      key: 'revenue_group_code',
+      label_de: 'Erlösgruppe',
+      required: false,
+    },
+    {
+      key: 'vendor_external_id',
+      label_de: 'Lieferanten-Nr',
+      required: false,
+    },
+    {
+      key: 'vendor_part_no',
+      label_de: 'Lieferanten-Artikelnummer',
+      required: false,
+    },
+    {
+      key: 'superseded_by_external_id',
+      label_de: 'Ersetzt durch (Teile-Nr)',
+      required: false,
+    },
+    {
+      key: 'core_charge_net',
+      label_de: 'Altteilpfand (netto)',
+      required: false,
+    },
+    { key: 'is_core_part', label_de: 'Pfandteil', required: false },
+  ],
+  csv_header:
+    'external_id;sku;name;unit;cost_price;retail_price;ean;make;revenue_group_code;vendor_external_id;vendor_part_no;superseded_by_external_id;core_charge_net;is_core_part',
+};
+
 export function buildTemplateCsv(template: ImportTemplateDefinition): string {
   const headers = template.csv_header.split(';');
   return serializeCsv(headers, [], ';');

@@ -79,6 +79,26 @@ function trackLaborCodeGroup(
   }
 }
 
+function trackPartGroup(
+  groups: Map<string, number[]>,
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  rowNo: number,
+) {
+  const sku = cell(record, mapping, 'sku');
+  if (sku) {
+    trackKey(groups, `sku:${sku}`, rowNo);
+  }
+  const externalId = cell(record, mapping, 'external_id');
+  if (externalId) {
+    trackKey(groups, `super:${externalId}`, rowNo);
+  }
+  const successor = cell(record, mapping, 'superseded_by_external_id');
+  if (successor) {
+    trackKey(groups, `super:${successor}`, rowNo);
+  }
+}
+
 function trackSupplierArticleGroup(
   groups: Map<string, number[]>,
   record: Record<string, string>,
@@ -109,6 +129,7 @@ const PARSED_ROW_TRACKERS: Partial<Record<ImportEntityType, ParsedRowTracker>> =
     [ImportEntityType.VEHICLE]: trackVehicleVinGroup,
     [ImportEntityType.LABOR_OPERATION]: trackLaborCodeGroup,
     [ImportEntityType.SUPPLIER_PRICE_LIST]: trackSupplierArticleGroup,
+    [ImportEntityType.PART]: trackPartGroup,
     [ImportEntityType.VEHICLE_PARTY]: trackVehicleExternalGroup,
     [ImportEntityType.VEHICLE_DUE_DATE]: trackVehicleExternalGroup,
   };

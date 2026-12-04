@@ -273,6 +273,11 @@ export const SALES_OPERATIONS: OperationTable = {
     BACK_OFFICE_DEMO,
     'tenant',
   ),
+  'CustomerController.liftLegacyRestriction': op(
+    'customer.update',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'CustomerController.remove': op('customer.delete', BACK_OFFICE, 'tenant', [
     'business_state',
   ]),

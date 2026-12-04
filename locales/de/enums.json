@@ -1,6 +1,7 @@
 {
   "status": {
     "DRAFT": "Entwurf",
+    "RESTRICTED": "Eingeschränkt",
     "SUBMITTED_EXTERNALLY": "Extern eingereicht",
     "CLOSED": "Geschlossen",
     "CLOCKED_IN": "Eingestempelt",
@@ -181,7 +182,9 @@
     "SUPPLIER_PRICE_LIST": "Lieferantenpreisliste",
     "LABOR_OPERATION": "Arbeitswerte",
     "VEHICLE_PARTY": "Fahrzeugbeteiligte",
-    "VEHICLE_DUE_DATE": "Fahrzeugfälligkeiten"
+    "VEHICLE_DUE_DATE": "Fahrzeugfälligkeiten",
+    "VENDOR": "Lieferant",
+    "PART": "Teile"
   },
   "importField": {
     "customer": {
@@ -233,6 +236,33 @@
       "fitment_year_from": "Baujahr von",
       "fitment_year_to": "Baujahr bis",
       "fitment_engine_code": "Motorcode"
+    },
+    "vendor": {
+      "external_id": "Lieferanten-Nr",
+      "name": "Name",
+      "account_number": "Kontonummer",
+      "email": "E-Mail",
+      "address_street": "Straße",
+      "address_zip": "PLZ",
+      "address_city": "Ort",
+      "address_country": "Land",
+      "supported_brands": "Unterstützte Marken"
+    },
+    "part": {
+      "external_id": "Teile-Nr",
+      "sku": "Artikelnummer",
+      "name": "Bezeichnung",
+      "unit": "Einheit",
+      "cost_price": "Einkaufspreis",
+      "retail_price": "Verkaufspreis",
+      "ean": "EAN",
+      "make": "Marke",
+      "revenue_group_code": "Erlösgruppe",
+      "vendor_external_id": "Lieferanten-Nr",
+      "vendor_part_no": "Lieferanten-Artikelnummer",
+      "superseded_by_external_id": "Ersetzt durch",
+      "core_charge_net": "Altteilpfand (netto)",
+      "is_core_part": "Pfandteil"
     }
   },
   "documentBrandAssetState": {

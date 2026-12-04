@@ -35,6 +35,12 @@ import {
   assertCanEditCustomerBlock,
   resolveCustomerBlockUpdate,
 } from './customer-block.helpers.js';
+import {
+  assertCanLiftLegacyRestriction,
+  buildRestrictedWhere,
+  liftCustomerLegacyRestrictionIfPresent,
+  type CustomerRestrictedFilter,
+} from './customer-legacy-restriction.js';
 
 const CUSTOMER_HAS_ACTIVE_REFERENCES_CODE = 'CUSTOMER_HAS_ACTIVE_REFERENCES';
 const CUSTOMER_HAS_VEHICLES_CODE = 'CUSTOMER_HAS_VEHICLES';
@@ -58,9 +64,11 @@ function buildCustomerSearchWhere(
   tenantId: string,
   search: string | undefined,
   legacyEntityIds: string[],
+  restricted?: CustomerRestrictedFilter,
 ): Prisma.CustomerWhereInput {
+  const restrictedWhere = buildRestrictedWhere(restricted);
   if (!search) {
-    return { tenant_id: tenantId };
+    return { tenant_id: tenantId, ...restrictedWhere };
   }
   const searchFields = [
     'first_name',
@@ -70,6 +78,7 @@ function buildCustomerSearchWhere(
   ] as const;
   return {
     tenant_id: tenantId,
+    ...restrictedWhere,
     OR: [
       ...searchFields.map((field) => ({
         [field]: { contains: search, mode: 'insensitive' as const },
@@ -244,6 +253,7 @@ export class CustomerService {
   async findAll(
     params?: string | Prisma.CustomerFindManyArgs,
     search?: string,
+    restricted?: CustomerRestrictedFilter,
   ) {
     const tenantId = await this.tenantContext.getTenantId();
     const searchText = typeof params === 'string' ? params : search;
@@ -258,6 +268,7 @@ export class CustomerService {
       tenantId,
       searchText,
       legacyEntityIds,
+      restricted,
     );
     const query: Prisma.CustomerFindManyArgs = isPrismaCustomerQuery(params)
       ? { ...params, where: { AND: [params.where ?? {}, searchWhere] } }
@@ -383,6 +394,34 @@ export class CustomerService {
       where: { id },
       data: withPhoneDigits(data),
     });
+    return this.maskCustomerCustomFields(updated);
+  }
+
+  async liftLegacyRestriction(id: string) {
+    const actorId = assertCanLiftLegacyRestriction(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const existing = await tx.customer.findFirst({
+        where: { id, tenant_id: tenantId },
+        select: { id: true },
+      });
+      if (!existing) {
+        throw new NotFoundException(`Customer with ID ${id} not found`);
+      }
+      await liftCustomerLegacyRestrictionIfPresent(tx, {
+        tenantId,
+        customerId: id,
+        actorId,
+        source: 'customer.lift_legacy_restriction',
+        reason: 'ADVISOR_ACTION',
+      });
+      return tx.customer.findFirst({
+        where: { id, tenant_id: tenantId },
+      });
+    });
+    if (!updated) {
+      throw new NotFoundException(`Customer with ID ${id} not found`);
+    }
     return this.maskCustomerCustomFields(updated);
   }
 

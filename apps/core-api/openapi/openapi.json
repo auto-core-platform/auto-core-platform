@@ -4406,6 +4406,20 @@
             }
           },
           {
+            "name": "restricted",
+            "required": false,
+            "in": "query",
+            "description": "Filter by legacy restriction status. Defaults to \"false\" (hides legacy-restricted customers).",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false",
+                "all"
+              ]
+            }
+          },
+          {
             "name": "search",
             "required": false,
             "in": "query",
@@ -4493,6 +4507,20 @@
         "description": "Cursor lists and their capped counts accept tenant-defined `cf.<key>` parameters. Use `cf.<key>` or `cf.<key>[eq]` for equality, `[contains]` for text, `[gte]` and `[lte]` for inclusive numeric or YYYY-MM-DD bounds, repeated `[in]` for SELECT options, and `[is]=true|false` for booleans. Unknown or archived fields fail closed with HTTP 422 `CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED`. All custom filters are ignored when custom fields are disabled. Invalid filters for active fields return HTTP 422 with `CUSTOM_FIELD_FILTER_INVALID`.",
         "operationId": "CustomerController_cappedCount",
         "parameters": [
+          {
+            "description": "Filter by legacy restriction status. Defaults to \"false\" (hides legacy-restricted customers).",
+            "required": false,
+            "name": "restricted",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "true",
+                "false",
+                "all"
+              ]
+            }
+          },
           {
             "description": "Same search as the customer list",
             "required": false,
@@ -4704,6 +4732,37 @@
             "description": ""
           }
         },
+        "tags": [
+          "Customer"
+        ]
+      }
+    },
+    "/api/customers/{id}/lift-legacy-restriction": {
+      "post": {
+        "operationId": "CustomerController_liftLegacyRestriction",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Lift legacy GDPR restriction on a customer (audited)",
         "tags": [
           "Customer"
         ]
@@ -17152,7 +17211,9 @@
                       "SUPPLIER_PRICE_LIST",
                       "LABOR_OPERATION",
                       "VEHICLE_PARTY",
-                      "VEHICLE_DUE_DATE"
+                      "VEHICLE_DUE_DATE",
+                      "VENDOR",
+                      "PART"
                     ]
                   },
                   "sourceSystem": {
@@ -17203,7 +17264,9 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "VEHICLE_PARTY",
-                "VEHICLE_DUE_DATE"
+                "VEHICLE_DUE_DATE",
+                "VENDOR",
+                "PART"
               ],
               "type": "string"
             }
@@ -17357,7 +17420,9 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "VEHICLE_PARTY",
-                "VEHICLE_DUE_DATE"
+                "VEHICLE_DUE_DATE",
+                "VENDOR",
+                "PART"
               ],
               "type": "string"
             }
@@ -24133,6 +24198,14 @@
             "type": "object",
             "additionalProperties": true
           },
+          "legacy_restricted_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "legacy_restricted_reason": {
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"
@@ -29601,6 +29674,14 @@
           "custom_fields": {
             "type": "object",
             "additionalProperties": true
+          },
+          "legacy_restricted_at": {
+            "type": "string",
+            "nullable": true
+          },
+          "legacy_restricted_reason": {
+            "type": "string",
+            "nullable": true
           },
           "createdAt": {
             "format": "date-time",
@@ -43022,7 +43103,9 @@
           "SUPPLIER_PRICE_LIST",
           "LABOR_OPERATION",
           "VEHICLE_PARTY",
-          "VEHICLE_DUE_DATE"
+          "VEHICLE_DUE_DATE",
+          "VENDOR",
+          "PART"
         ]
       },
       "ImportEntityTypeResponseDto": {
@@ -43112,6 +43195,26 @@
                   "external_id",
                   "vehicle_external_id",
                   "kind"
+                ]
+              },
+              {
+                "entity_type": "VENDOR",
+                "wizard": true,
+                "required_fields": [
+                  "external_id",
+                  "name",
+                  "account_number"
+                ]
+              },
+              {
+                "entity_type": "PART",
+                "wizard": true,
+                "required_fields": [
+                  "external_id",
+                  "sku",
+                  "name",
+                  "unit",
+                  "retail_price"
                 ]
               }
             ],

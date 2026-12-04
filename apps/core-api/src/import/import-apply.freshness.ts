@@ -36,6 +36,12 @@ const TARGET_LOOKUPS: Partial<Record<ImportEntityType, TargetLookup>> = {
     ]);
     return found(record) || found(notice);
   },
+  [ImportEntityType.VENDOR]: async (tx, tenantId, id) =>
+    found(await tx.vendor.findFirst({ where: { tenant_id: tenantId, id } })),
+  [ImportEntityType.PART]: async (tx, tenantId, id) =>
+    found(
+      await tx.catalogItem.findFirst({ where: { tenant_id: tenantId, id } }),
+    ),
 };
 
 async function assertTargetExists(

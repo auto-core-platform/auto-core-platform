@@ -1,10 +1,14 @@
 import type { TFunction } from 'i18next'
-import { Ruler } from 'lucide-react'
+import { Download, LogIn, LogOut, MoveRight, Pencil, Plus, Printer, Ruler, Trash2 } from 'lucide-react'
 import type { NavigateFunction } from 'react-router-dom'
 
 import type { TyreSet } from '@/api/tyre-storage'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canRecordTyreMeasurement } from './action-role-predicates'
+import {
+  canPrintTyreSetTag,
+  canRecordTyreMeasurement,
+  canWriteTyreSet,
+} from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type TyreSetRowActionContext = {
@@ -28,4 +32,146 @@ export function createTyreSetTyreMeasurementAction(
       navigate(`${APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', record.id)}?${search}`)
     },
   }
+}
+
+export type TyreSetDetailActionContext = {
+  openEdit: () => void
+  printTag: () => void
+  openAction: (action: 'check-in' | 'check-out' | 'move' | 'dispose') => void
+}
+
+export type TyreSetDetailActionDefinition = EntityActionDefinition<
+  TyreSet,
+  TyreSetDetailActionContext
+>
+
+export function createTyreSetDetailActions(
+  t: TFunction<'inventory'>,
+): TyreSetDetailActionDefinition[] {
+  return [
+    {
+      id: ENTITY_ACTION_IDS.tyreSetEdit,
+      kind: 'dialog',
+      label: t('actions.edit'),
+      icon: Pencil,
+      isAllowedForRole: canWriteTyreSet,
+      isEnabled: () => true,
+      run: (_record, context) => {
+        context.openEdit()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.tyreSetPrintTag,
+      kind: 'run',
+      label: t('actions.printTag'),
+      icon: Printer,
+      isAllowedForRole: canPrintTyreSetTag,
+      isEnabled: () => true,
+      run: (_record, context) => {
+        context.printTag()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.tyreSetCheckIn,
+      kind: 'dialog',
+      label: t('actions.checkIn'),
+      icon: LogIn,
+      isAllowedForRole: canWriteTyreSet,
+      isEnabled: (record) => record.status !== 'DISPOSED' && record.status !== 'IN_STORAGE',
+      run: (_record, context) => {
+        context.openAction('check-in')
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.tyreSetCheckOut,
+      kind: 'dialog',
+      label: t('actions.checkOut'),
+      icon: LogOut,
+      isAllowedForRole: canWriteTyreSet,
+      isEnabled: (record) => record.status === 'IN_STORAGE',
+      run: (_record, context) => {
+        context.openAction('check-out')
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.tyreSetMove,
+      kind: 'dialog',
+      label: t('actions.move'),
+      icon: MoveRight,
+      isAllowedForRole: canWriteTyreSet,
+      isEnabled: (record) => record.status === 'IN_STORAGE' && Boolean(record.locationId),
+      run: (_record, context) => {
+        context.openAction('move')
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.tyreSetDispose,
+      kind: 'dialog',
+      label: t('actions.dispose'),
+      icon: Trash2,
+      isAllowedForRole: canWriteTyreSet,
+      isEnabled: (record) => record.status === 'IN_STORAGE',
+      run: (_record, context) => {
+        context.openAction('dispose')
+      },
+    },
+  ]
+}
+
+export type TyreStorageListActionContext = {
+  exportDueCsv: () => void | Promise<void>
+  openCreate: () => void
+  setViewMode: (mode: 'all' | 'due') => void
+}
+
+export type TyreStorageListActionRecord = {
+  dueCount: number
+}
+
+export function createTyreStorageListActions(
+  t: TFunction<'inventory'>,
+  dueCount = 0,
+): EntityActionDefinition<TyreStorageListActionRecord, TyreStorageListActionContext>[] {
+  return [
+    {
+      id: ENTITY_ACTION_IDS.tyreSetExportDueCsv,
+      kind: 'run',
+      label: t('actions.exportDueCsv'),
+      icon: Download,
+      isAllowedForRole: () => true,
+      isEnabled: () => true,
+      run: (_record, context) => context.exportDueCsv(),
+    },
+    {
+      id: ENTITY_ACTION_IDS.tyreSetCreate,
+      kind: 'dialog',
+      label: t('actions.tyreSet'),
+      icon: Plus,
+      isAllowedForRole: () => true,
+      isEnabled: () => true,
+      run: (_record, context) => {
+        context.openCreate()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.tyreSetShowAll,
+      kind: 'run',
+      label: t('actions.allSets'),
+      isAllowedForRole: () => true,
+      isEnabled: () => true,
+      run: (_record, context) => {
+        context.setViewMode('all')
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.tyreSetShowDue,
+      kind: 'run',
+      label: t('tyreStorage.list.dueCount', { count: dueCount }),
+      isAllowedForRole: () => true,
+      isEnabled: () => true,
+      run: (_record, context) => {
+        context.setViewMode('due')
+      },
+    },
+  ]
 }

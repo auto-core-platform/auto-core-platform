@@ -961,3 +961,112 @@ describe('customer import and the estimate email confirmation', () => {
     expect(data).not.toHaveProperty('contact_email_ok');
   });
 });
+
+describe('customer import GDPR apply & incadea option default (AUT-632)', () => {
+  const h = setupImportHarness();
+
+  it('defaults gdpr_activity_filter to true for incadea sources and allows explicit off', async () => {
+    const csv = csvOf(
+      withCells({
+        [COL.externalId]: 'K-1',
+        [COL.type]: 'PRIVATE',
+        [COL.firstName]: 'Max',
+        [COL.lastName]: 'Muster',
+      }),
+    );
+    h.prisma.externalIdMapping.findMany.mockResolvedValue([]);
+    h.prisma.customer.findMany.mockResolvedValue([]);
+    h.prisma.importJob.create.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) =>
+        importJobRecord({
+          entity_type: ImportEntityType.CUSTOMER,
+          source_system: String(data.source_system),
+          options_json: data.options_json,
+        }),
+    );
+
+    const incadeaDefault = await h.service.createDryRunFromUpload(
+      dryRunParams(ImportEntityType.CUSTOMER, csv, {
+        sourceSystem: 'incadea',
+        mappingJson: MAPPING,
+        optionsJson: {},
+      }),
+    );
+    expect(incadeaDefault.options).toMatchObject({
+      gdpr_activity_filter: true,
+    });
+
+    const incadeaOff = await h.service.createDryRunFromUpload(
+      dryRunParams(ImportEntityType.CUSTOMER, csv, {
+        sourceSystem: 'incadea',
+        mappingJson: MAPPING,
+        optionsJson: { gdpr_activity_filter: false },
+      }),
+    );
+    expect(incadeaOff.options).toMatchObject({
+      gdpr_activity_filter: false,
+    });
+  });
+
+  it('applies legacy_restricted_at and marketing-only flags without creating consent rows', async () => {
+    h.prisma.externalIdMapping.findFirst.mockResolvedValue(null);
+    h.prisma.externalIdMapping.create.mockResolvedValue({});
+    h.prisma.customer.create.mockImplementation(
+      async ({ data }: { data: Record<string, unknown> }) => ({
+        id: 'cust-restricted-1',
+        ...data,
+      }),
+    );
+    h.prisma.legalEntity.findMany.mockResolvedValue([{ id: 'le-1' }]);
+    h.prisma.customerCommunicationState.upsert.mockResolvedValue({});
+
+    arrangeApply(
+      h,
+      importJobRecord({
+        entity_type: ImportEntityType.CUSTOMER,
+        source_system: 'incadea',
+        options_json: { gdpr_activity_filter: true },
+      }),
+      [
+        jobRowRecord({
+          row_no: 1,
+          action: ImportRowAction.CREATE,
+          external_id: 'K-RESTR',
+          normalized_json: {
+            external_id: 'K-RESTR',
+            type: 'PRIVATE',
+            company_name: null,
+            first_name: 'Old',
+            last_name: 'Customer',
+            email: 'old@example.invalid',
+            phone: null,
+            vat_id: null,
+            address_street: null,
+            address_zip: null,
+            address_city: null,
+            address_country: 'AT',
+            legacy_restricted: true,
+            legacy_restricted_reason: 'GDPR_INACTIVE_3Y',
+            privacy_objection: true,
+            mail_stop: true,
+          },
+        }),
+      ],
+    );
+
+    await h.service.applyJob(JOB_ID);
+
+    expect(h.prisma.customer.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        legacy_restricted_at: expect.any(Date),
+        legacy_restricted_reason: 'GDPR_INACTIVE_3Y',
+        custom_fields: {
+          privacy_objection: true,
+          mail_stop: true,
+        },
+      }),
+    });
+    expect(h.prisma.customerCommunicationState.upsert).not.toHaveBeenCalled();
+    expect(h.prisma.customerConsent.create).not.toHaveBeenCalled();
+  });
+});
