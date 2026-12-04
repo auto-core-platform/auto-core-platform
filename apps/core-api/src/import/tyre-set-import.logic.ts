@@ -537,9 +537,18 @@ function resolveLocation(
   }
 
   if (row.bin_label) {
-    const matched = siteLocations.find(
+    const matches = siteLocations.filter(
       (loc) => loc.code === row.bin_label || loc.name === row.bin_label,
     );
+    if (matches.length > 1) {
+      prepared.issues.push({
+        code: TYRE_SET_ISSUE_CODES.UNKNOWN_BIN,
+        message: `StorageLocation "${row.bin_label}" matches more than one location on site "${row.site_code}"`,
+        field: 'bin_label',
+      });
+      return;
+    }
+    const matched = matches[0];
     if (matched) {
       prepared.locationId = matched.id;
       prepared.resolvedBinLabel = row.bin_label;
@@ -592,13 +601,14 @@ function resolveStatusScope(
     });
     return false;
   }
-  const effectiveDate = row.last_change_on ?? row.stored_since;
   const minDay = subtractTwelveCalendarMonths(cutoff);
-  if (!effectiveDate || effectiveDate < minDay) {
+  const changedOn = row.last_change_on;
+  if (!changedOn || changedOn < minDay || changedOn > cutoff) {
     prepared.action = ImportRowAction.SKIP;
     prepared.warnings.push({
       code: TYRE_SET_ISSUE_CODES.RETURNED_OLDER_THAN_12_MONTHS,
-      message: 'RETURNED set is older than 12 months and was not imported',
+      message:
+        'RETURNED set is imported only when last_change_on is within the last 12 months',
       field: 'last_change_on',
     });
     return false;

@@ -206,6 +206,44 @@ describe('planTyreSetRows', () => {
     );
   });
 
+  it('rejects a bin_label that matches more than one storage location', () => {
+    const [result] = planTyreSetRows(
+      [
+        {
+          rowNo: 1,
+          record: makeRecord({ bin_code: '', bin_label: 'Rack A1' }),
+        },
+      ],
+      IDENTITY_MAPPING,
+      makeCtx({
+        locationsBySiteId: new Map([
+          [
+            'site-uuid-1',
+            [
+              {
+                id: 'loc-uuid-1',
+                site_id: 'site-uuid-1',
+                code: 'TYRES-A1',
+                name: 'Rack A1',
+              },
+              {
+                id: 'loc-uuid-2',
+                site_id: 'site-uuid-1',
+                code: 'TYRES-A2',
+                name: 'Rack A1',
+              },
+            ],
+          ],
+        ]),
+      }),
+    );
+
+    expect(result.action).toBe(ImportRowAction.ERROR);
+    expect(result.errors.map((e) => e.code)).toContain(
+      TYRE_SET_ISSUE_CODES.UNKNOWN_BIN,
+    );
+  });
+
   it('rejects an invalid explicit bin_code instead of falling back to bin_label', () => {
     const [result] = planTyreSetRows(
       [
@@ -305,6 +343,30 @@ describe('planTyreSetRows', () => {
     expect(onResults[0].action).toBe(ImportRowAction.CREATE);
     expect(onResults[1].action).toBe(ImportRowAction.SKIP);
     expect(onResults[1].warnings.map((w) => w.code)).toContain(
+      TYRE_SET_ISSUE_CODES.RETURNED_OLDER_THAN_12_MONTHS,
+    );
+
+    const [blankChange] = planTyreSetRows(
+      [
+        {
+          rowNo: 1,
+          record: makeRecord({
+            external_id: 'TYRE-RET-BLANK',
+            status: 'RETURNED',
+            bin_code: '',
+            bin_label: '',
+            stored_since: '2026-10-01',
+            last_change_on: '',
+          }),
+        },
+      ],
+      IDENTITY_MAPPING,
+      makeCtx({
+        options: { cutover_date: '2026-11-01', include_returned_history: true },
+      }),
+    );
+    expect(blankChange.action).toBe(ImportRowAction.SKIP);
+    expect(blankChange.warnings.map((w) => w.code)).toContain(
       TYRE_SET_ISSUE_CODES.RETURNED_OLDER_THAN_12_MONTHS,
     );
   });
