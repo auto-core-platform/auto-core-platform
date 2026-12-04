@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { useCustomer } from '@/api/customers'
@@ -77,10 +77,19 @@ export function useTyreStorageListFilterState() {
   )
 
   const setSearch = useCallback((value: string) => updateParam('plate', value, true), [updateParam])
-  const setViewMode = useCallback(
-    (mode: TyreStorageListViewMode) => updateParam('view', mode === 'due' ? 'due' : undefined),
-    [updateParam],
-  )
+  // A view change is held until it reaches the URL: a `?action=` dispatch changes it in the same tick that the
+  // action param is removed, and two URL writes in one tick would drop the first.
+  const [pendingView, setPendingView] = useState<TyreStorageListViewMode | null>(null)
+  const viewMode = pendingView ?? parsed.viewMode
+  useEffect(() => {
+    if (pendingView === null) return
+    if (pendingView === parsed.viewMode) {
+      setPendingView(null)
+      return
+    }
+    updateParam('view', pendingView === 'due' ? 'due' : undefined)
+  }, [pendingView, parsed.viewMode, updateParam])
+  const setViewMode = setPendingView
   const setSeason = useCallback((value: string) => updateParam('season', value), [updateParam])
   const setStatus = useCallback((value: string) => updateParam('status', value), [updateParam])
   const setLocationId = useCallback((value: string) => updateParam('locationId', value), [updateParam])
@@ -96,6 +105,7 @@ export function useTyreStorageListFilterState() {
 
   return {
     ...parsed,
+    viewMode,
     customerId: customerId || undefined,
     customerFilter,
     setSearch,
