@@ -64,12 +64,16 @@ describe('validateMigrationBundle', () => {
   it('accepts the synthetic migration-csv-v1 fixture bundle', () => {
     const customers = loadFixture('customers.csv');
     const vehicles = loadFixture('vehicles.csv');
+    const vendors = loadFixture('vendors.csv');
+    const parts = loadFixture('parts.csv');
     const manifest = parseMigrationManifestJson(loadFixture('manifest.json'));
     const issues = validateMigrationBundle({
       manifest,
       files: {
         'customers.csv': customers,
         'vehicles.csv': vehicles,
+        'vendors.csv': vendors,
+        'parts.csv': parts,
       },
     });
     expect(issues).toEqual([]);

@@ -89,6 +89,26 @@ function trackVehicleBoundKeys(
   }
 }
 
+function trackPartKeys(
+  groups: Map<string, number[]>,
+  row: ImportJobRowReconcileKeySource,
+): void {
+  const sku = normalizedString(row.normalized_json, 'sku');
+  if (sku) {
+    trackKey(groups, `sku:${sku}`, row.row_no);
+  }
+  const successor = normalizedString(
+    row.normalized_json,
+    'superseded_by_external_id',
+  );
+  if (successor) {
+    trackKey(groups, `super:${successor}`, row.row_no);
+  }
+  if (row.external_id) {
+    trackKey(groups, `super:${row.external_id}`, row.row_no);
+  }
+}
+
 function trackSupplierKeys(
   groups: Map<string, number[]>,
   row: ImportJobRowReconcileKeySource,
@@ -104,6 +124,7 @@ const ENTITY_ROW_TRACKERS: Partial<Record<ImportEntityType, RowKeyTracker[]>> =
     [ImportEntityType.VEHICLE]: [trackVehicleKeys],
     [ImportEntityType.LABOR_OPERATION]: [trackLaborKeys],
     [ImportEntityType.SUPPLIER_PRICE_LIST]: [trackSupplierKeys],
+    [ImportEntityType.PART]: [trackPartKeys],
     [ImportEntityType.VEHICLE_PARTY]: [trackVehicleBoundKeys],
     [ImportEntityType.VEHICLE_DUE_DATE]: [trackVehicleBoundKeys],
   };
