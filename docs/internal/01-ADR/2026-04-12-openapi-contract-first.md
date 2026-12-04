@@ -33,64 +33,7 @@ We needed a single source of truth for the API contract that both backend and fr
 
 We adopt **OpenAPI as the authoritative API contract**, with generated frontend types and CI enforcement of contract synchronization.
 
-### Architecture
-
-```
-┌─────────────────────┐
-│  NestJS Controllers  │  Swagger decorators (@ApiProperty, @ApiResponse, etc.)
-│  + DTOs with         │  define the contract at the source.
-│  class-validator     │
-└────────┬────────────┘
-         │  npm run openapi:generate
-         ▼
-┌─────────────────────┐
-│  openapi.json        │  apps/core-api/openapi/openapi.json
-│  (Generated artifact)│  Committed to version control.
-└────────┬────────────┘
-         │  npm run api:types:generate
-         ▼
-┌─────────────────────┐
-│  openapi.ts          │  apps/core-web/src/api/generated/openapi.ts
-│  (Generated types)   │  Committed to version control.
-└─────────────────────┘
-```
-
-### Contract Flow
-
-1. **Backend is the source:** NestJS controllers and DTOs decorated with `@nestjs/swagger` decorators define the API shape. `class-validator` decorators provide both runtime validation and schema metadata.
-2. **OpenAPI spec is generated:** Running `npm --prefix apps/core-api run openapi:generate` produces `apps/core-api/openapi/openapi.json` from the live NestJS application.
-3. **Frontend types are generated:** Running `npm --prefix apps/core-web run api:types:generate` reads `openapi.json` and produces TypeScript types in `apps/core-web/src/api/generated/openapi.ts`.
-4. **Both artifacts are committed:** `openapi.json` and `openapi.ts` are checked into version control so that any drift is visible in pull request diffs.
-
-### Mandatory Regeneration Workflow
-
-Whenever a developer modifies any of the following, they **must** regenerate both artifacts before committing:
-
-| Change Type | Examples |
-|-------------|----------|
-| Controller route | New endpoint, changed path, changed HTTP method |
-| Request DTO | New field, removed field, changed type, changed validation |
-| Response DTO | New field, removed field, changed shape |
-| Swagger decorator | `@ApiProperty`, `@ApiResponse`, `@ApiTags`, `@ApiQuery` |
-| Enum used in API | New enum value, renamed value |
-
-**Regeneration commands (in order):**
-
-```bash
-npm --prefix apps/core-api run openapi:generate
-npm --prefix apps/core-web run api:types:generate
-```
-
-### CI Enforcement
-
-The PR workflow includes a contract drift check that:
-
-1. Regenerates `openapi.json` from the PR's backend code.
-2. Regenerates `openapi.ts` from the regenerated `openapi.json`.
-3. Compares both against the committed versions.
-4. **Fails the build** if any difference is detected.
-
-This ensures that no PR can merge with stale contract artifacts, even if the developer forgot to regenerate locally.
+The [API Contract and Schema Guards job](../../../.github/workflows/build.yaml) checks both generated artifacts. Use types from the generated contract at API boundaries. If the contract omits a field, update the backend Swagger metadata that describes it.
 
 ### Frontend Usage Rules
 
@@ -105,16 +48,6 @@ This ensures that no PR can merge with stale contract artifacts, even if the dev
   ```
 - **TanStack Query hooks** in `src/api/` consume these generated types for request/response typing.
 - **If a type doesn't exist in the generated file,** the backend DTO is missing Swagger decorators — fix the backend, don't create a manual type.
-
-### Feature Spec Integration
-
-Every Feature Spec that introduces or modifies API endpoints must include an **OpenAPI Regeneration** checklist (per the Feature Spec template):
-
-```markdown
-### OpenAPI Regeneration
-- [ ] `npm --prefix apps/core-api run openapi:generate`
-- [ ] `npm --prefix apps/core-web run api:types:generate`
-```
 
 ## Consequences
 
@@ -149,7 +82,6 @@ Every Feature Spec that introduces or modifies API endpoints must include an **O
 ## References
 
 - ADR-0008: Automated Architectural Governance — CI enforcement of contract drift is one governance check
-- Feature Spec template: `docs/internal/templates/Feature Spec.md` — includes OpenAPI Regeneration checklist
 - NestJS Swagger documentation: `@nestjs/swagger` module
 - `apps/core-api/openapi/openapi.json` — the generated contract artifact
 - `apps/core-web/src/api/generated/openapi.ts` — the generated frontend types

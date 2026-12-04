@@ -5,7 +5,6 @@ import { fileURLToPath } from 'node:url'
 import { test } from 'node:test'
 
 import {
-  hasScreenshotOrNa,
   isUiComponentPath,
   runUiScreenshotsCheckCli,
   verifyUiScreenshots,
@@ -13,7 +12,7 @@ import {
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 
-test('Scenario 1: fails and lists Foo.tsx when UI tsx changes without image or n/a line', () => {
+test('Scenario 1: fails and lists Foo.tsx when UI tsx changes without attachment names or n/a line', () => {
   const result = verifyUiScreenshots({
     changedPaths: ['apps/core-web/src/pages/x/Foo.tsx'],
     prBody: '## Summary\nUpdated Foo page\n\n## Screenshots\n<!-- paste here -->\n',
@@ -38,7 +37,7 @@ test('Scenario 1: fails and lists Foo.tsx when UI tsx changes without image or n
   assert.match(errors[0], /image|screenshot/i)
 })
 
-test('Scenario 2: passes when PR body contains markdown image, img tag, or GitHub attachment URL', () => {
+test('Scenario 2: pasted PR images do not satisfy the Playwright evidence requirement', () => {
   const changedPaths = ['apps/core-web/src/pages/x/Foo.tsx']
 
   for (const prBody of [
@@ -47,7 +46,7 @@ test('Scenario 2: passes when PR body contains markdown image, img tag, or GitHu
     'https://github.com/user-attachments/assets/abc-123',
   ]) {
     const result = verifyUiScreenshots({ changedPaths, prBody })
-    assert.equal(result.ok, true, `Expected pass for body: ${prBody}`)
+    assert.equal(result.missingPrBodyEvidence, true, `Expected missing evidence for body: ${prBody}`)
   }
 })
 
@@ -87,7 +86,7 @@ test('Scenario 3: passes with Screenshots: n/a – <reason> and fails without re
   )
 
   assert.equal(
-    hasScreenshotOrNa('<!-- Screenshots: n/a – <reason> -->'),
+    verifyUiScreenshots({ changedPaths, prBody: '<!-- Screenshots: n/a – <reason> -->' }).ok,
     false,
   )
 })
@@ -319,8 +318,8 @@ test('Anti-criterion: build.yaml passes PR_BODY only via env and never interpola
   assert.match(workflow, /npm run ui-screenshots-check:test/)
 
   // Verify no run: block interpolates pull_request.body directly into shell
-  const runBlocks = [...workflow.matchAll(/^\s*run:\s*\|?\s*\n((?:\s{10,}.*\n?)*)/gm)]
+  const runBlocks = workflow.matchAll(/^([ ]*)(?:- )?run:[^\r\n]*(?:\r?\n(?:\1 +[^\r\n]*| *(?=\r?$)))*/gm)
   for (const match of runBlocks) {
-    assert.doesNotMatch(match[1], /github\.event\.pull_request\.body/)
+    assert.doesNotMatch(match[0], /github\.event\.pull_request\.body/)
   }
 })

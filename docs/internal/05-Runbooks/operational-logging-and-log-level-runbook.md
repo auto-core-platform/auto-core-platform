@@ -113,6 +113,12 @@ Content-Type: application/json
 
 ## 5. Structured Log Formats
 
+When investigating a failed `core-api` request, search the Cloud Logging project `auto-core-platform` for the `x-request-id`. A text search also finds JSON carried in a text payload. Compare the `http_request` route and duration with the `http_error` message, then look up the same `requestId` in the audit log. A Sentry `eventId` and a Cloud Tasks `taskId` identify different records.
+
+```powershell
+gcloud logging read 'SEARCH("550e8400-e29b-41d4-a716-446655440000")' --project=auto-core-platform --limit=20 --freshness=14d --format=json
+```
+
 All operational logs are emitted as structured JSON objects for indexing in platform sinks (GCP Cloud Logging / Datadog / Elasticsearch):
 
 ### HTTP Request Completion

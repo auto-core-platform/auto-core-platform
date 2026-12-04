@@ -475,7 +475,7 @@ None. Attendance, schedules, and leave are not invoices and do not touch `lock_d
 
 ### Phase 1 (shipped)
 
-See [2026-08-22-hr-time-and-leave-implementation-plan.md](2026-08-22-hr-time-and-leave-implementation-plan.md). AUT-180–AUT-185.
+Delivery is tracked in AUT-180–AUT-185.
 
 ### Phase 2 (this amendment)
 

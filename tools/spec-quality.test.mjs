@@ -84,6 +84,23 @@ function offendersFromFixtures(files) {
 }
 
 describe('spec quality guard', () => {
+  it('rejects focused test and suite declarations before they can hide failures', () => {
+    const file = 'focused.spec.ts'
+    const source = `
+      // test.only('example', () => {})
+      const help = "Run describe.only to focus locally"
+      describe.only('invoices', () => {})
+      test . only.each([1])('row %d', () => {})
+      it['only']('a refund', () => {})
+      fit('an invoice', () => {})
+      fdescribe('sales', () => {})
+    `
+    assert.deepEqual(offendersFromFixtures({ [file]: source }),
+      ['describe.only', 'test.only', 'it.only', 'fit', 'fdescribe'].map((key) => ({
+        file, rule: 'focused-test', key,
+      })))
+  })
+
   for (const [fileName, { content, expected }] of Object.entries(FIXTURES)) {
     it(`WHEN a PR adds a spec with a deliberate offender THEN the check names file, test and rule (${expected.rule} in ${fileName})`, () => {
       assert.deepEqual(offendersFromFixtures({ [fileName]: content }), [expected])

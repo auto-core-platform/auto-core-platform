@@ -624,7 +624,7 @@ SALES already uses the full sidebar (sign-in docs). Planner is an advisor tool; 
 
 ## Implementation sequence (after spec approval)
 
-Task-level plan: [2026-08-21-workshop-planner-calendar-implementation-plan.md](2026-08-21-workshop-planner-calendar-implementation-plan.md).
+Delivery is tracked in AUT-174–AUT-178.
 
 With Product Owner approval recorded above, execute the plan in this order:
 

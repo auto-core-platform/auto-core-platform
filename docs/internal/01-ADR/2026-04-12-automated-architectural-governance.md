@@ -25,27 +25,15 @@ We needed a way to shift governance left, directly into the IDE and the PR flow,
 
 ## Decision
 
-We instituted **Automated Architectural Governance** by scaffolding a custom GitHub Copilot Extension (a stateless NestJS agent) inside the monorepo.
-
-1. **The Vault as Ground Truth:** This Obsidian vault (`docs/internal`) serves as the single source of truth for all architectural invariants (ADRs) and component behaviors.
-2. **Agent Rules (`agents.md`):** We developed a centralized ruleset instructing the AI on the explicit frontend and backend logic.
-3. **Automated Enforcement:** The Copilot Agent analyzes proposed PRs against the Vault and `agents.md`. If a developer attempts an N+1 query loop or mutates `InventoryStock` instead of posting to the ledger, the agent rejects it.
+Enforce verifiable rules in CI. The original proposal described a Copilot extension that would review changes against prose. The repository enforces contracts through the [build workflow](../../../.github/workflows/build.yaml), including generated API drift, tenant queries, interaction wiring and shrinking baselines. ADRs record the product decisions and tradeoffs those checks implement.
 
 ## Consequences
 
-### Positive
-- **Instant Feedback:** Developers are corrected on framework usage (e.g., using TanStack Query key factories instead of hardcoded arrays) before the code ever hits human review.
-- **Strict Compliance:** The core architectural constraints (ADR-0002 through ADR-0006) are mathematically enforced.
-- **Living Documentation:** Because the agent reads directly from the vault, the documentation is guaranteed never to go stale. If an ADR rots, the agent gives bad advice, forcing developers to update the docs.
-
-### Negative
-- **Maintenance Overhead:** Building and maintaining a custom stateless NestJS agent for Copilot adds infrastructure overhead to the monorepo.
-- **False Positives:** The agent requires constant "tuning" to prevent it from blocking valid exceptions to the rules.
+CI reports violations of observable contracts consistently. Reviewers still assess business correctness, authorization and concurrency in cases the checks cannot prove.
 
 ## References
 
 - `docs/internal/README.md`
-- `agents.md` (Repository Root)
 
 ---
 

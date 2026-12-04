@@ -6,7 +6,6 @@ import os from 'node:os'
 import path from 'node:path'
 import {
   CLOSED_FIXTURE_ALLOWLIST,
-  SKILL_DOC,
   analyzeFiles,
   compareWithBaseline,
   formatFindings,
@@ -122,11 +121,11 @@ describe('e2e hard-coded date guard', () => {
     assert.equal(findings[0].count, 1)
   })
 
-  it('names file, line and literal and points to the testing skill', () => {
+  it('names file, line and literal and suggests an isolated fixture clock', () => {
     const message = formatFindings(findingsFromFixtures({ 'new-flow.e2e-spec.ts': HARD_CODED_SPEC }))
     assert.match(message, /new-flow\.e2e-spec\.ts:3/)
     assert.match(message, /'2026-11-14'/)
-    assert.match(message, new RegExp(SKILL_DOC.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))
+    assert.match(message, /^fixture clock\.$/m)
   })
 
   it('scans nested spec files under apps/core-api/test', () => {

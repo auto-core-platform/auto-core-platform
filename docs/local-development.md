@@ -1,6 +1,6 @@
 # Local development
 
-How to set up, run and log in to ACP locally. Agent rules live in [agents.md](../agents.md); Cursor Cloud Agents also follow `.cursor/rules/cursor-cloud.mdc`.
+How to set up, run and log in to ACP locally. For the hosted environment, see [Cursor Cloud setup](../.cursor/rules/cursor-cloud.mdc).
 
 ## Prerequisites
 - Node.js 26 (exact version in `.nvmrc`)
