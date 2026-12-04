@@ -18271,7 +18271,17 @@
       },
       "post": {
         "operationId": "TyreStorageController_create",
-        "parameters": [],
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "Repeats with the same key and payload return the first set (200).",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -18283,6 +18293,16 @@
           }
         },
         "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResponseDto"
+                }
+              }
+            }
+          },
           "201": {
             "description": "",
             "content": {
@@ -44372,131 +44392,6 @@
           }
         }
       },
-      "CreateTyreSetDto": {
-        "type": "object",
-        "properties": {
-          "customerId": {
-            "type": "string"
-          },
-          "vehicleId": {
-            "type": "string"
-          },
-          "locationId": {
-            "type": "string"
-          },
-          "label": {
-            "type": "string"
-          },
-          "season": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TyreSeason"
-              }
-            ]
-          },
-          "tyreCount": {
-            "type": "number",
-            "default": 4
-          },
-          "rimType": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TyreRimType"
-              }
-            ]
-          },
-          "brand": {
-            "type": "string"
-          },
-          "model": {
-            "type": "string"
-          },
-          "dimension": {
-            "type": "string",
-            "example": "245/45 R18"
-          },
-          "dotCodes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "treadDepthMm": {
-            "$ref": "#/components/schemas/TreadDepthDto"
-          },
-          "conditionNotes": {
-            "type": "string"
-          },
-          "binLabel": {
-            "type": "string"
-          },
-          "plannedSwapOn": {
-            "type": "string",
-            "format": "date"
-          }
-        },
-        "required": [
-          "customerId",
-          "label",
-          "season"
-        ]
-      },
-      "UpdateTyreSetDto": {
-        "type": "object",
-        "properties": {
-          "vehicleId": {
-            "type": "object"
-          },
-          "label": {
-            "type": "string"
-          },
-          "season": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TyreSeason"
-              }
-            ]
-          },
-          "tyreCount": {
-            "type": "number"
-          },
-          "rimType": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TyreRimType"
-              }
-            ]
-          },
-          "brand": {
-            "type": "object"
-          },
-          "model": {
-            "type": "object"
-          },
-          "dimension": {
-            "type": "object"
-          },
-          "dotCodes": {
-            "type": "array",
-            "items": {
-              "type": "string"
-            }
-          },
-          "treadDepthMm": {
-            "$ref": "#/components/schemas/TreadDepthDto"
-          },
-          "conditionNotes": {
-            "type": "object"
-          },
-          "binLabel": {
-            "type": "object"
-          },
-          "plannedSwapOn": {
-            "type": "string",
-            "format": "date"
-          }
-        }
-      },
       "CreateTyreWheelDto": {
         "type": "object",
         "properties": {
@@ -44587,6 +44482,152 @@
           "treadMiddleMm",
           "season"
         ]
+      },
+      "CreateTyreSetDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string"
+          },
+          "vehicleId": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "season": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSeason"
+              }
+            ]
+          },
+          "tyreCount": {
+            "type": "number",
+            "default": 4
+          },
+          "rimType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreRimType"
+              }
+            ]
+          },
+          "brand": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "dimension": {
+            "type": "string",
+            "example": "245/45 R18"
+          },
+          "dotCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "treadDepthMm": {
+            "$ref": "#/components/schemas/TreadDepthDto"
+          },
+          "conditionNotes": {
+            "type": "string"
+          },
+          "binLabel": {
+            "type": "string"
+          },
+          "plannedSwapOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "wheels": {
+            "description": "Measurement recorded with the CHECK_IN; requires vehicleId and locationId.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/CreateTyreWheelDto"
+            }
+          },
+          "weightClass": {
+            "type": "string",
+            "enum": [
+              "UP_TO_3500_KG",
+              "OVER_3500_KG"
+            ],
+            "description": "Weight class for the readings; defaults to UP_TO_3500_KG."
+          },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "odometer": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "customerId",
+          "label",
+          "season"
+        ]
+      },
+      "UpdateTyreSetDto": {
+        "type": "object",
+        "properties": {
+          "vehicleId": {
+            "type": "object"
+          },
+          "label": {
+            "type": "string"
+          },
+          "season": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSeason"
+              }
+            ]
+          },
+          "tyreCount": {
+            "type": "number"
+          },
+          "rimType": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreRimType"
+              }
+            ]
+          },
+          "brand": {
+            "type": "object"
+          },
+          "model": {
+            "type": "object"
+          },
+          "dimension": {
+            "type": "object"
+          },
+          "dotCodes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "treadDepthMm": {
+            "$ref": "#/components/schemas/TreadDepthDto"
+          },
+          "conditionNotes": {
+            "type": "object"
+          },
+          "binLabel": {
+            "type": "object"
+          },
+          "plannedSwapOn": {
+            "type": "string",
+            "format": "date"
+          }
+        }
       },
       "TyreSetLocationActionDto": {
         "type": "object",

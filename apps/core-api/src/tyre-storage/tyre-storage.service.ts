@@ -19,6 +19,13 @@ import {
   isDueForSwap,
 } from './tyre-storage-season.helpers.js';
 import { applyTyreSetEvent } from './tyre-set-event.helpers.js';
+import {
+  hashTyreSetCreateRequest,
+  normalizeIdempotencyKey,
+  tyreSetIdempotencyConflict,
+  type TyreSetCreateIdempotency,
+} from './tyre-set-idempotency.js';
+import { summarizeTyreSetWheels } from './tyre-set-wheel-summary.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { validateTyreThresholdOverrides } from '../tyre-measurement/tyre-thresholds.js';
 import { createTyreMeasurementRow } from '../tyre-measurement/tyre-measurement-create.js';
@@ -299,12 +306,81 @@ export class TyreStorageService {
     return this.toResponse(row, latest.get(id));
   }
 
-  async create(dto: CreateTyreSetDto) {
+  async create(dto: CreateTyreSetDto, idempotencyKey?: string) {
+    return (await this.createIdempotent(dto, idempotencyKey)).response;
+  }
+
+  async createIdempotent(
+    dto: CreateTyreSetDto,
+    rawIdempotencyKey?: string,
+  ): Promise<{ response: TyreSetResponseDto; replayed: boolean }> {
     assertTyreStorageWrite(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const userId = this.tenantContext.getAuthenticatedUser()?.userId ?? null;
+    const key = normalizeIdempotencyKey(rawIdempotencyKey);
+    const idempotency =
+      key && userId
+        ? { key, hash: hashTyreSetCreateRequest(dto, userId, siteId) }
+        : null;
+
+    const replay = await this.findCreateReplay(tenantId, userId, idempotency);
+    if (replay) return { response: replay, replayed: true };
+
+    try {
+      const created = await this.createSet(
+        dto,
+        { tenantId, siteId, userId },
+        idempotency,
+      );
+      return { response: await this.findOne(created.id), replayed: false };
+    } catch (error) {
+      if (
+        idempotency &&
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        const raced = await this.findCreateReplay(
+          tenantId,
+          userId,
+          idempotency,
+        );
+        if (raced) return { response: raced, replayed: true };
+      }
+      throw error;
+    }
+  }
+
+  private async findCreateReplay(
+    tenantId: string,
+    userId: string | null,
+    idempotency: TyreSetCreateIdempotency | null,
+  ): Promise<TyreSetResponseDto | null> {
+    if (!idempotency || !userId) return null;
+    const existing = await this.prisma.tyreSet.findFirst({
+      where: {
+        tenant_id: tenantId,
+        created_by_user_id: userId,
+        idempotency_key: idempotency.key,
+      },
+      select: { id: true, request_hash: true },
+    });
+    if (!existing) return null;
+    if (existing.request_hash !== idempotency.hash) {
+      throw tyreSetIdempotencyConflict();
+    }
+    return this.findOne(existing.id);
+  }
+
+  private async createSet(
+    dto: CreateTyreSetDto,
+    ctx: { tenantId: string; siteId: string; userId: string | null },
+    idempotency: TyreSetCreateIdempotency | null,
+  ): Promise<TyreSet> {
+    const { tenantId, siteId, userId } = ctx;
     const settings = await this.ensureSettings(tenantId);
+    const wheels = dto.wheels ?? [];
+    const measured = wheels.length > 0;
 
     await this.assertCustomer(tenantId, dto.customerId);
     if (dto.vehicleId) {
@@ -313,41 +389,43 @@ export class TyreStorageService {
     if (dto.locationId) {
       await this.assertLocationOnSite(tenantId, siteId, dto.locationId);
     }
+    const actor = measured ? await this.assertMeasuredCreate(dto, ctx) : null;
+    if (!measured && dto.workshopOrderId) {
+      await this.assertWorkshopOrder(tenantId, siteId, dto.workshopOrderId);
+    }
 
     const now = this.clock.now();
     const planned =
       dto.plannedSwapOn != null
         ? new Date(dto.plannedSwapOn)
         : derivePlannedSwapOn(dto.season, settings, now);
+    const setData = buildTyreSetCreateData(dto, ctx, planned, idempotency);
 
-    const created = await this.prisma.$transaction(async (tx) => {
+    return this.prisma.$transaction(async (tx) => {
       const set = await tx.tyreSet.create({
-        data: {
-          tenant_id: tenantId,
-          customer_id: dto.customerId,
-          vehicle_id: dto.vehicleId ?? null,
-          site_id: siteId,
-          location_id: dto.locationId ?? null,
-          label: dto.label,
-          season: dto.season,
-          tyre_count: dto.tyreCount ?? 4,
-          rim_type: dto.rimType ?? 'NONE',
-          brand: dto.brand ?? null,
-          model: dto.model ?? null,
-          dimension: dto.dimension ?? null,
-          dot_codes: dto.dotCodes ?? [],
-          tread_depth_mm_json: (dto.treadDepthMm ??
-            undefined) as Prisma.InputJsonValue,
-          condition_notes: dto.conditionNotes ?? null,
-          status: dto.locationId ? 'IN_STORAGE' : 'NEW',
-          stored_since: dto.locationId ? now : null,
-          planned_swap_on: planned,
-          bin_label: normalizeBinLabel(dto.binLabel),
-          created_by_user_id: userId,
-        },
+        data: measured
+          ? {
+              ...setData,
+              status: 'NEW',
+              location_id: null,
+              stored_since: null,
+            }
+          : { ...setData, ...(dto.locationId ? { stored_since: now } : {}) },
       });
-
-      if (dto.locationId) {
+      if (measured) {
+        await this.writeLocationEvent(tx, {
+          tenantId,
+          siteId,
+          set,
+          eventType: 'CHECK_IN',
+          occurredAt: now,
+          toLocationId: dto.locationId ?? null,
+          wheels,
+          dto: toCheckInDto(dto),
+          userId,
+          actorId: actor?.id ?? null,
+        });
+      } else if (dto.locationId) {
         await tx.tyreSetEvent.create({
           data: {
             tenant_id: tenantId,
@@ -355,17 +433,49 @@ export class TyreStorageService {
             event_type: 'CHECK_IN',
             occurred_at: now,
             to_location_id: dto.locationId,
+            workshop_order_id: dto.workshopOrderId,
+            odometer: dto.odometer,
             tread_depth_mm_json: (dto.treadDepthMm ??
               undefined) as Prisma.InputJsonValue,
             created_by_user_id: userId,
           },
         });
       }
-
       return set;
     });
+  }
 
-    return this.findOne(created.id);
+  /** Preconditions for a create that records a measurement with the CHECK_IN. */
+  private async assertMeasuredCreate(
+    dto: CreateTyreSetDto,
+    ctx: { tenantId: string; siteId: string },
+  ) {
+    assertLocationEventPayload('CHECK_IN', dto.wheels ?? []);
+    if (!dto.vehicleId) {
+      throw new UnprocessableEntityException({
+        code: 'TYRE_MEASUREMENT_VEHICLE_REQUIRED',
+      });
+    }
+    if (!dto.locationId) {
+      throw new UnprocessableEntityException('locationId is required');
+    }
+    if (dto.workshopOrderId) {
+      const order = await this.assertWorkshopOrder(
+        ctx.tenantId,
+        ctx.siteId,
+        dto.workshopOrderId,
+      );
+      if (order.vehicle_id !== dto.vehicleId) {
+        throw new UnprocessableEntityException({
+          code: 'TYRE_MEASUREMENT_ORDER_MISMATCH',
+        });
+      }
+    }
+    return requireActiveCurrentUser(
+      this.prisma,
+      this.tenantContext,
+      ctx.tenantId,
+    );
   }
 
   async update(id: string, dto: UpdateTyreSetDto) {
@@ -627,6 +737,9 @@ export class TyreStorageService {
         location_id: patch.location_id,
         stored_since: patch.stored_since,
         ...(nextBinLabel !== undefined ? { bin_label: nextBinLabel } : {}),
+        ...(draft.eventType === 'CHECK_IN'
+          ? summarizeTyreSetWheels(draft.wheels)
+          : {}),
         tread_depth_mm_json: dto.treadDepthMm as Prisma.InputJsonValue,
       },
     });
@@ -876,6 +989,51 @@ function assertLocationEventPayload(
       code: 'TYRE_MEASUREMENT_MEDIA_INVALID',
     });
   }
+}
+
+function toCheckInDto(dto: CreateTyreSetDto): TyreSetLocationActionDto {
+  return {
+    locationId: dto.locationId,
+    binLabel: dto.binLabel,
+    odometer: dto.odometer,
+    treadDepthMm: dto.treadDepthMm,
+    wheels: dto.wheels,
+    weightClass: dto.weightClass,
+    workshopOrderId: dto.workshopOrderId,
+  };
+}
+
+function buildTyreSetCreateData(
+  dto: CreateTyreSetDto,
+  ctx: { tenantId: string; siteId: string; userId: string | null },
+  planned: Date | null,
+  idempotency: TyreSetCreateIdempotency | null,
+): Prisma.TyreSetUncheckedCreateInput {
+  return {
+    tenant_id: ctx.tenantId,
+    customer_id: dto.customerId,
+    vehicle_id: dto.vehicleId ?? null,
+    site_id: ctx.siteId,
+    location_id: dto.locationId ?? null,
+    label: dto.label,
+    season: dto.season,
+    tyre_count: dto.tyreCount ?? 4,
+    rim_type: dto.rimType ?? 'NONE',
+    brand: dto.brand ?? null,
+    model: dto.model ?? null,
+    dimension: dto.dimension ?? null,
+    dot_codes: dto.dotCodes ?? [],
+    tread_depth_mm_json: (dto.treadDepthMm ??
+      undefined) as Prisma.InputJsonValue,
+    condition_notes: dto.conditionNotes ?? null,
+    status: dto.locationId ? 'IN_STORAGE' : 'NEW',
+    stored_since: null,
+    planned_swap_on: planned,
+    bin_label: normalizeBinLabel(dto.binLabel),
+    created_by_user_id: ctx.userId,
+    idempotency_key: idempotency?.key ?? null,
+    request_hash: idempotency?.hash ?? null,
+  };
 }
 
 function normalizeBinLabel(value: string | null | undefined): string | null {

@@ -13236,42 +13236,6 @@ export interface components {
             RL?: number;
             RR?: number;
         };
-        CreateTyreSetDto: {
-            customerId: string;
-            vehicleId?: string;
-            locationId?: string;
-            label: string;
-            season: components["schemas"]["TyreSeason"];
-            /** @default 4 */
-            tyreCount: number;
-            rimType?: components["schemas"]["TyreRimType"];
-            brand?: string;
-            model?: string;
-            /** @example 245/45 R18 */
-            dimension?: string;
-            dotCodes?: string[];
-            treadDepthMm?: components["schemas"]["TreadDepthDto"];
-            conditionNotes?: string;
-            binLabel?: string;
-            /** Format: date */
-            plannedSwapOn?: string;
-        };
-        UpdateTyreSetDto: {
-            vehicleId?: Record<string, never>;
-            label?: string;
-            season?: components["schemas"]["TyreSeason"];
-            tyreCount?: number;
-            rimType?: components["schemas"]["TyreRimType"];
-            brand?: Record<string, never>;
-            model?: Record<string, never>;
-            dimension?: Record<string, never>;
-            dotCodes?: string[];
-            treadDepthMm?: components["schemas"]["TreadDepthDto"];
-            conditionNotes?: Record<string, never>;
-            binLabel?: Record<string, never>;
-            /** Format: date */
-            plannedSwapOn?: string;
-        };
         CreateTyreWheelDto: {
             /** @enum {string} */
             position: "FL" | "FR" | "RL" | "RR" | "SPARE";
@@ -13297,6 +13261,51 @@ export interface components {
             dot?: string | null;
             /** Format: uuid */
             mediaId?: string | null;
+        };
+        CreateTyreSetDto: {
+            customerId: string;
+            vehicleId?: string;
+            locationId?: string;
+            label: string;
+            season: components["schemas"]["TyreSeason"];
+            /** @default 4 */
+            tyreCount: number;
+            rimType?: components["schemas"]["TyreRimType"];
+            brand?: string;
+            model?: string;
+            /** @example 245/45 R18 */
+            dimension?: string;
+            dotCodes?: string[];
+            treadDepthMm?: components["schemas"]["TreadDepthDto"];
+            conditionNotes?: string;
+            binLabel?: string;
+            /** Format: date */
+            plannedSwapOn?: string;
+            /** @description Measurement recorded with the CHECK_IN; requires vehicleId and locationId. */
+            wheels?: components["schemas"]["CreateTyreWheelDto"][];
+            /**
+             * @description Weight class for the readings; defaults to UP_TO_3500_KG.
+             * @enum {string}
+             */
+            weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
+            workshopOrderId?: string;
+            odometer?: number;
+        };
+        UpdateTyreSetDto: {
+            vehicleId?: Record<string, never>;
+            label?: string;
+            season?: components["schemas"]["TyreSeason"];
+            tyreCount?: number;
+            rimType?: components["schemas"]["TyreRimType"];
+            brand?: Record<string, never>;
+            model?: Record<string, never>;
+            dimension?: Record<string, never>;
+            dotCodes?: string[];
+            treadDepthMm?: components["schemas"]["TreadDepthDto"];
+            conditionNotes?: Record<string, never>;
+            binLabel?: Record<string, never>;
+            /** Format: date */
+            plannedSwapOn?: string;
         };
         TyreSetLocationActionDto: {
             locationId?: string;
@@ -25344,7 +25353,10 @@ export interface operations {
     TyreStorageController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Repeats with the same key and payload return the first set (200). */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -25354,6 +25366,14 @@ export interface operations {
             };
         };
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
             201: {
                 headers: {
                     [name: string]: unknown;
