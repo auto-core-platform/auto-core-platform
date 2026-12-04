@@ -6,7 +6,6 @@ import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import type { Customer, SalesOrder, Vehicle, WorkshopOrder } from '@/api/types'
 import {
   executeEntityAction,
-  filterEntityActions,
   resolveEntityActionChildren,
   type EntityActionChild,
   type EntityActionDefinition,
@@ -34,6 +33,7 @@ export type PaletteContextAction = {
   icon?: LucideIcon
   description: string
   destructive?: boolean
+  disabled?: boolean
   children?: PaletteContextAction[]
   onSelect: () => void
 }
@@ -89,6 +89,14 @@ function mapRegistryChildren<TRecord extends object, TRunContext>(
     })
 }
 
+function showDisabled<TRecord, TRunContext>(
+  definition: EntityActionDefinition<TRecord, TRunContext>,
+  record: TRecord,
+) {
+  const mode = definition.whenUnavailable
+  return (typeof mode === 'function' ? mode(record) : mode) === 'disable'
+}
+
 export function mapRegistryActionsToPalette<TRecord extends object, TRunContext>(
   definitions: EntityActionDefinition<TRecord, TRunContext>[],
   role: string | undefined,
@@ -96,7 +104,11 @@ export function mapRegistryActionsToPalette<TRecord extends object, TRunContext>
   runContext: TRunContext,
   describe: (definition: EntityActionDefinition<TRecord, TRunContext>) => string,
 ): PaletteContextAction[] {
-  return filterEntityActions(definitions, role, record).flatMap((definition) => {
+  return definitions.flatMap((definition) => {
+    if (!definition.isAllowedForRole(role)) return []
+    const enabled = definition.isEnabled(record)
+    if (!enabled && !showDisabled(definition, record)) return []
+
     const description = describe(definition)
     const rawChildren = resolveEntityActionChildren(definition.children, record, runContext)
     const children = mapRegistryChildren(rawChildren, role, record, runContext, description)
@@ -109,8 +121,10 @@ export function mapRegistryActionsToPalette<TRecord extends object, TRunContext>
         icon: definition.icon,
         description,
         destructive: definition.destructive,
+        disabled: !enabled,
         children,
         onSelect: () => {
+          if (!definition.isEnabled(record)) return
           executeEntityAction(definition, record, runContext)
         },
       },

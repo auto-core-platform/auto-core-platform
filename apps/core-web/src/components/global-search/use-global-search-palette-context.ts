@@ -1,8 +1,13 @@
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { createCustomerPageActions, createPickerlExportAction, createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
+import { useDueTyreSets } from '@/api/tyre-storage'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { createPurchaseOrderListActions, createVendorListActions } from '@/features/actions/purchasing-vendor-actions'
+import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
+import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextActionSection } from './global-search-context-actions'
 
@@ -22,6 +27,8 @@ function listPageActions(
   navigate: ReturnType<typeof useNavigate>,
   role: string | undefined,
   translations: ReturnType<typeof usePaletteContextTranslations>,
+  inventoryT: ReturnType<typeof useTranslation<'inventory'>>['t'],
+  dueCount: number,
 ) {
   if (location.pathname === APP_ROUTE_PATHS.vehiclePickerlDue) {
     const action = createPickerlExportAction(translations.vehicles)
@@ -40,6 +47,27 @@ function listPageActions(
     return mapRegistryActionsToPalette([action], role, {}, {
       onOpenCreate: () => {
         navigate(buildActionDialogHref(location.pathname, action.id, location.search), { replace: true })
+      },
+    }, () => '')
+  }
+  if (location.pathname === APP_ROUTE_PATHS.stockTransfers) {
+    const action = createStockTransferCreateAction(inventoryT)
+    return mapRegistryActionsToPalette([action], role, { id: '' }, {
+      openCreate: () => {
+        navigate(buildActionDialogHref(location.pathname, action.id, location.search), { replace: true })
+      },
+    }, () => '')
+  }
+  if (location.pathname === APP_ROUTE_PATHS.tyreStorage) {
+    const actions = createTyreStorageListActions(inventoryT, dueCount)
+    const open = (actionId: string) => {
+      navigate(buildActionDialogHref(location.pathname, actionId, location.search), { replace: true })
+    }
+    return mapRegistryActionsToPalette(actions, role, { dueCount }, {
+      exportDueCsv: () => open(ENTITY_ACTION_IDS.tyreSetExportDueCsv),
+      openCreate: () => open(ENTITY_ACTION_IDS.tyreSetCreate),
+      setViewMode: (mode) => {
+        open(mode === 'due' ? ENTITY_ACTION_IDS.tyreSetShowDue : ENTITY_ACTION_IDS.tyreSetShowAll)
       },
     }, () => '')
   }
@@ -96,11 +124,14 @@ function usePaletteRecordActions(
 
 export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const translations = usePaletteContextTranslations()
+  const { t: inventoryT } = useTranslation('inventory')
   const session = useAuthSession().data
   const role = session?.activeRole
   const location = useLocation()
   const navigate = useNavigate()
 
+  const onTyreList = location.pathname === APP_ROUTE_PATHS.tyreStorage
+  const dueCount = useDueTyreSets(open && onTyreList).data?.data.length ?? 0
   const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)
   const { recordData, recordSection } = usePaletteRecordActions(
@@ -113,7 +144,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   )
   const pageItems = open && !entityPrefixFilter
     ? filterPaletteContextActions(
-        listPageActions(location, navigate, role, translations),
+        listPageActions(location, navigate, role, translations, inventoryT, dueCount),
         query,
       )
     : []

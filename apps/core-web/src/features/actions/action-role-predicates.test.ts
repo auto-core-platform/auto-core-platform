@@ -15,8 +15,12 @@ import {
   canOpenEstimate,
   canOpenVehicle,
   canOpenWorkshopOrder,
+  canPrintTyreSetTag,
   canRecordTyreMeasurement,
+  canApproveOrRejectStockTransferRole,
+  canCreateStockTransfer,
   canUseWorkshopCommand,
+  canWriteTyreSet,
   isWorkshopCheckInOpenStatus,
   isWorkshopOrderLockedStatus,
   isWorkshopTechAssignableStatus,
@@ -122,5 +126,33 @@ describe('action-role-predicates', () => {
 
     expect(isWorkshopOrderLockedStatus('INVOICED')).toBe(true)
     expect(isWorkshopOrderLockedStatus('IN_PROGRESS')).toBe(false)
+  })
+
+  it.each([
+    ['OWNER', true], ['ADMIN', true], ['SALES', true],
+    ['TECH', false], ['VIEWER', false], ['ACCOUNTANT', false], ['', false], [undefined, false],
+  ] as const)('gates tyre-set write actions to OWNER/ADMIN/SALES (%s: %s)', (role, expected) => {
+    expect(canWriteTyreSet(role)).toBe(expected)
+  })
+
+  it('allows printing tyre-set tags for any active role except empty string', () => {
+    expect(canPrintTyreSetTag('ADMIN')).toBe(true)
+    expect(canPrintTyreSetTag('TECH')).toBe(true)
+    expect(canPrintTyreSetTag(undefined)).toBe(true)
+    expect(canPrintTyreSetTag('')).toBe(false)
+  })
+
+  it.each([
+    ['OWNER', true], ['ADMIN', true], ['SALES', true],
+    ['TECH', false], ['', false],
+  ] as const)('gates stock transfer creation to back-office roles (%s: %s)', (role, expected) => {
+    expect(canCreateStockTransfer(role)).toBe(expected)
+  })
+
+  it.each([
+    ['OWNER', true], ['ADMIN', true],
+    ['SALES', false], ['TECH', false], ['', false], [undefined, false],
+  ] as const)('gates stock transfer approval/rejection to OWNER/ADMIN (%s: %s)', (role, expected) => {
+    expect(canApproveOrRejectStockTransferRole(role)).toBe(expected)
   })
 })

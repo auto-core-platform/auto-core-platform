@@ -451,6 +451,7 @@ const PALETTE_ITEMS: Record<
   sales_order: salesOrderItems,
   purchase_order: purchaseOrderItems,
   vendor: vendorItems,
+  stock_transfer: () => [],
   invoice: ({ records, role, translations, runContexts }) => {
     if (!records.invoice || !runContexts.invoice) return []
     return mapRegistryActionsToPalette(

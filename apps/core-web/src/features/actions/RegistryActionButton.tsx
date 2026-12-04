@@ -57,6 +57,16 @@ export type RegistryActionButtonProps<TRecord, TRunContext> = Omit<
   whenUnavailable?: 'hide' | 'disable'
 }
 
+function unavailableMode<TRecord, TRunContext>(
+  action: EntityActionDefinition<TRecord, TRunContext>,
+  record: TRecord,
+  override: 'hide' | 'disable' | undefined,
+) {
+  if (override) return override
+  const mode = action.whenUnavailable
+  return (typeof mode === 'function' ? mode(record) : mode) ?? 'hide'
+}
+
 export function RegistryActionButton<TRecord, TRunContext>({
   action,
   record,
@@ -67,7 +77,7 @@ export function RegistryActionButton<TRecord, TRunContext>({
   iconClassName,
   showIcon = true,
   loading = false,
-  whenUnavailable = 'hide',
+  whenUnavailable,
   variant,
   disabled,
   ...buttonProps
@@ -76,7 +86,7 @@ export function RegistryActionButton<TRecord, TRunContext>({
     return null
   }
   const available = action.isEnabled(record)
-  if (!available && whenUnavailable === 'hide') {
+  if (!available && unavailableMode(action, record, whenUnavailable) === 'hide') {
     return null
   }
 

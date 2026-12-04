@@ -17,6 +17,7 @@ export type GlobalSearchRecordRef =
   /** The loaner fleet page: the focused fleet row, or an empty id for the page-level actions. */
   | { entity: 'loaner_vehicle'; id: string }
   | { entity: 'loaner_booking'; id: string }
+  | { entity: 'stock_transfer'; id: string }
 
 const RESERVED_VEHICLE_DETAIL_SEGMENTS = new Set([
   APP_ROUTE_PATHS.vehiclePickerlDue.replace('/vehicles/', ''),
@@ -41,6 +42,7 @@ const DETAIL_ROUTE_ENTITIES: ReadonlyArray<{
   { path: APP_ROUTE_PATHS.workshopOrderDetail, entity: 'workshop_order' },
   { path: APP_ROUTE_PATHS.workshopOrderWarrantyClaims, entity: 'workshop_order' },
   { path: APP_ROUTE_PATHS.tyreStorageDetail, entity: 'tyre_set' },
+  { path: APP_ROUTE_PATHS.stockTransferDetail, entity: 'stock_transfer' },
   { path: APP_ROUTE_PATHS.customerDetail, entity: 'customer' },
   { path: APP_ROUTE_PATHS.vehicleDetail, entity: 'vehicle', reservedSegments: RESERVED_VEHICLE_DETAIL_SEGMENTS },
   { path: APP_ROUTE_PATHS.creditNoteDetail, entity: 'credit_note' },

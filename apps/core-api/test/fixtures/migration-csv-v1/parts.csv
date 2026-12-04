@@ -1,0 +1,4 @@
+external_id,sku,name,unit,cost_price,retail_price,ean,make,revenue_group_code,vendor_external_id,vendor_part_no,superseded_by_external_id,core_charge_net,is_core_part
+part-001,EX-1001,"Ölfilter, Standard",pcs,4.50,12.90,4006381333931,,,vend-001,VN-1001,part-002,0.00,false
+part-002,EX-1002,"Ölfilter, Neu",pcs,,14.90,,,,vend-001,VN-1002,,0.00,false
+part-003,EX-2001,Austausch-Anlasser,pcs,85.00,199.00,,,,vend-unknown,VN-9999,,35.00,true

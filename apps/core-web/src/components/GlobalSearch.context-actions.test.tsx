@@ -67,6 +67,7 @@ vi.mock('@/api/workshop-estimates', async () => {
 })
 vi.mock('@/api/tyre-storage', () => ({
   useTyreSet: () => ({ data: undefined, isLoading: false }),
+  useDueTyreSets: () => ({ data: { data: [{ id: 'due-1' }, { id: 'due-2' }] }, isLoading: false }),
 }))
 vi.mock('@/api/useCreditNotes', async () => {
   const actual = await vi.importActual<typeof import('@/api/useCreditNotes')>('@/api/useCreditNotes')
@@ -191,6 +192,15 @@ function renderOnRoute(path: string, onOpenChange = vi.fn()) {
         />
         <Route
           path="/vehicles/:id"
+          element={
+            <>
+              <GlobalSearch open={true} onOpenChange={onOpenChange} />
+              <EntityActionConfirmHost />
+            </>
+          }
+        />
+        <Route
+          path="/workshop/tyre-storage"
           element={
             <>
               <GlobalSearch open={true} onOpenChange={onOpenChange} />
@@ -768,5 +778,14 @@ describe('GlobalSearch context actions', () => {
       expect(screen.queryByText('+ Import price list')).toBeNull()
       expect(screen.queryByText('Purchase order')).toBeNull()
     })
+  })
+
+  it('lists tyre storage actions with the live due count and opens create from Cmd+K (AUT-706)', () => {
+    renderOnRoute('/workshop/tyre-storage')
+    expect(screen.getByRole('option', { name: /Export due CSV/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /All sets/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Due for swap \(2\)/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('option', { name: /^Tyre set/ }))
+    expect(mockNavigate).toHaveBeenCalledWith('/workshop/tyre-storage?action=tyreSet.create', { replace: true })
   })
 })

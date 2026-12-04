@@ -120,6 +120,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     purchase_order: purchaseOrderData.isLoading,
     vendor: vendorQuery.isLoading,
     invoice: invoiceQuery.isLoading,
+    stock_transfer: false,
   }
 
   return {

@@ -17122,7 +17122,9 @@
                       "SUPPLIER_PRICE_LIST",
                       "LABOR_OPERATION",
                       "VEHICLE_PARTY",
-                      "VEHICLE_DUE_DATE"
+                      "VEHICLE_DUE_DATE",
+                      "VENDOR",
+                      "PART"
                     ]
                   },
                   "sourceSystem": {
@@ -17173,7 +17175,9 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "VEHICLE_PARTY",
-                "VEHICLE_DUE_DATE"
+                "VEHICLE_DUE_DATE",
+                "VENDOR",
+                "PART"
               ],
               "type": "string"
             }
@@ -17327,7 +17331,9 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "VEHICLE_PARTY",
-                "VEHICLE_DUE_DATE"
+                "VEHICLE_DUE_DATE",
+                "VENDOR",
+                "PART"
               ],
               "type": "string"
             }
@@ -42919,7 +42925,9 @@
           "SUPPLIER_PRICE_LIST",
           "LABOR_OPERATION",
           "VEHICLE_PARTY",
-          "VEHICLE_DUE_DATE"
+          "VEHICLE_DUE_DATE",
+          "VENDOR",
+          "PART"
         ]
       },
       "ImportEntityTypeResponseDto": {
@@ -43009,6 +43017,26 @@
                   "external_id",
                   "vehicle_external_id",
                   "kind"
+                ]
+              },
+              {
+                "entity_type": "VENDOR",
+                "wizard": true,
+                "required_fields": [
+                  "external_id",
+                  "name",
+                  "account_number"
+                ]
+              },
+              {
+                "entity_type": "PART",
+                "wizard": true,
+                "required_fields": [
+                  "external_id",
+                  "sku",
+                  "name",
+                  "unit",
+                  "retail_price"
                 ]
               }
             ],

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as tyreStorageApi from '@/api/tyre-storage'
@@ -28,11 +29,11 @@ vi.mock('@/features/tyre-storage/TyreSetFormDialog', () => ({
   TyreSetFormDialog: () => null,
 }))
 
-function renderPage() {
+function renderPage(path = '/workshop/tyre-storage') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter>
+      <MemoryRouter initialEntries={[path]}>
         <TyreStorageListPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -88,6 +89,29 @@ describe('TyreStorageListPage', () => {
       const params = vi.mocked(tyreStorageApi.useTyreSets).mock.calls.at(-1)?.[0]
       expect(params).toMatchObject({ status: 'ON_VEHICLE' })
     })
+  })
+
+  it('renders list action buttons from the registry with data-action-id (AUT-706)', () => {
+    const { container } = renderPage()
+    for (const id of ['tyreSet.exportDueCsv', 'tyreSet.create', 'tyreSet.showAll', 'tyreSet.showDue']) {
+      expect(container.querySelector(`[data-action-id="${id}"]`)).toBeInTheDocument()
+    }
+  })
+
+  it('toasts to select a customer when Cmd+K create arrives without one (AUT-706)', async () => {
+    renderPage('/workshop/tyre-storage?action=tyreSet.create')
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(deInventory.tyreStorage.list.selectCustomerToCreate)
+    })
+  })
+
+  it('switches to the due list when Cmd+K show-due arrives (AUT-706)', async () => {
+    vi.mocked(tyreStorageApi.useDueTyreSets).mockReturnValue({
+      data: { data: [{ id: 'due-1', vehiclePlate: 'W-706', season: 'WINTER', status: 'IN_STORAGE' }] },
+      isLoading: false,
+    } as never)
+    renderPage('/workshop/tyre-storage?action=tyreSet.showDue')
+    expect(await screen.findByText('W-706')).toBeInTheDocument()
   })
 
   it.each(['de', 'en'] as const)('requests the due CSV export in the UI language %s (AUT-1121)', async (language) => {
