@@ -39,6 +39,10 @@ describe('CustomerService', () => {
     count: jest.fn(),
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
+  const tenantContext = {
+    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: jest.fn().mockReturnValue(undefined),
+  };
   const mockPrisma = {
     registrationDocumentIntake,
     customer,
@@ -85,7 +89,7 @@ describe('CustomerService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+          useValue: tenantContext,
         },
         {
           provide: SiteContextService,
@@ -98,6 +102,8 @@ describe('CustomerService', () => {
 
     service = module.get<CustomerService>(CustomerService);
     jest.clearAllMocks();
+    tenantContext.getTenantId.mockResolvedValue('tenant-1');
+    tenantContext.getAuthenticatedUser.mockReturnValue(undefined);
     mockPrisma.customerContactPoint.count.mockResolvedValue(0);
     mockPrisma.vehicleParty.count.mockResolvedValue(0);
     mockPrisma.customerConsent.count.mockResolvedValue(0);
@@ -593,14 +599,9 @@ describe('CustomerService', () => {
     it.each(['SALES', 'TECH', 'ACCOUNTANT', 'DEMO', undefined])(
       'rejects block_level edit with 403 for role %s',
       async (role) => {
-        const tenantContext = (
-          service as unknown as {
-            tenantContext: { getAuthenticatedUser?: jest.Mock };
-          }
-        ).tenantContext;
-        tenantContext.getAuthenticatedUser = jest
-          .fn()
-          .mockReturnValue(role ? { userId: 'u-1', role } : undefined);
+        tenantContext.getAuthenticatedUser.mockReturnValue(
+          role ? { userId: 'u-1', role } : undefined,
+        );
         mockPrisma.customer.findFirst.mockResolvedValue({
           id: 'c-1',
           address_country: 'AT',
@@ -625,14 +626,10 @@ describe('CustomerService', () => {
     it.each(['OWNER', 'ADMIN'])(
       'allows %s to set block_level and block_reason',
       async (role) => {
-        const tenantContext = (
-          service as unknown as {
-            tenantContext: { getAuthenticatedUser?: jest.Mock };
-          }
-        ).tenantContext;
-        tenantContext.getAuthenticatedUser = jest
-          .fn()
-          .mockReturnValue({ userId: 'u-1', role });
+        tenantContext.getAuthenticatedUser.mockReturnValue({
+          userId: 'u-1',
+          role,
+        });
         mockPrisma.customer.findFirst.mockResolvedValue({
           id: 'c-1',
           address_country: 'AT',
@@ -661,15 +658,33 @@ describe('CustomerService', () => {
       },
     );
 
+    it('clears a submitted block_reason when OWNER creates a customer with block_level NONE', async () => {
+      tenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'u-1',
+        role: 'OWNER',
+      });
+      mockPrisma.customer.create.mockResolvedValue({ id: 'c-1' });
+
+      await service.create({
+        first_name: 'Berta',
+        last_name: 'Blockiert',
+        block_level: 'NONE',
+        block_reason: 'Zahlungsverzug',
+      });
+
+      expect(mockPrisma.customer.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          block_level: 'NONE',
+          block_reason: null,
+        }),
+      });
+    });
+
     it('clears block_reason when OWNER resets block_level to NONE', async () => {
-      const tenantContext = (
-        service as unknown as {
-          tenantContext: { getAuthenticatedUser?: jest.Mock };
-        }
-      ).tenantContext;
-      tenantContext.getAuthenticatedUser = jest
-        .fn()
-        .mockReturnValue({ userId: 'u-1', role: 'OWNER' });
+      tenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'u-1',
+        role: 'OWNER',
+      });
       mockPrisma.customer.findFirst.mockResolvedValue({
         id: 'c-1',
         address_country: 'AT',
@@ -683,7 +698,10 @@ describe('CustomerService', () => {
         block_reason: null,
       });
 
-      await service.update('c-1', { block_level: 'NONE' });
+      await service.update('c-1', {
+        block_level: 'NONE',
+        block_reason: 'Offene Rechnung',
+      });
 
       expect(mockPrisma.customer.update).toHaveBeenCalledWith({
         where: { id: 'c-1' },

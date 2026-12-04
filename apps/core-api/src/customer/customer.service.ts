@@ -229,6 +229,9 @@ export class CustomerService {
         ...(createCustomerDto.vat_id !== undefined
           ? { vat_id: normalizedVatId }
           : {}),
+        ...(createCustomerDto.block_level === CustomerBlockLevel.NONE
+          ? { block_reason: null }
+          : {}),
         ...(validatedCustomFields !== undefined
           ? { custom_fields: validatedCustomFields }
           : {}),

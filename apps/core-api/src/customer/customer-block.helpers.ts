@@ -33,10 +33,7 @@ export function resolveCustomerBlockUpdate(
     return {};
   }
   assertCanEditCustomerBlock(role);
-  if (
-    dto.block_level === CustomerBlockLevel.NONE &&
-    dto.block_reason === undefined
-  ) {
+  if (dto.block_level === CustomerBlockLevel.NONE) {
     return { block_reason: null };
   }
   return {};
