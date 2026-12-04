@@ -177,6 +177,13 @@ export class CustomerController {
     schema: { type: 'string', enum: ['PRIVATE', 'COMPANY'] },
   })
   @ApiQuery({
+    name: 'restricted',
+    required: false,
+    description:
+      'Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers).',
+    schema: { type: 'string', enum: ['true', 'false', 'all'] },
+  })
+  @ApiQuery({
     name: 'limit',
     required: false,
     description: 'Cursor mode only. Default 50, maximum 100.',

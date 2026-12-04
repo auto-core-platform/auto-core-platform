@@ -16790,6 +16790,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
+                restricted?: "true" | "false" | "all";
                 /** @description Free-text search term for customer name, company name, email, or legacy ID */
                 search?: string;
                 sortDirection?: "asc" | "desc";
