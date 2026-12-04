@@ -50,7 +50,11 @@ export class WorkshopPOM extends AutoCorePage {
    * Mocks the workshop order detail endpoint with a minimal OpenAPI-aligned payload.
    * Must be called BEFORE navigating so the interceptor is registered first.
    */
-  async mockOrderDetails(id: string, vehicle: { make: string; model: string }) {
+  async mockOrderDetails(
+    id: string,
+    vehicle: { make: string; model: string },
+    lineItems: unknown[] = [],
+  ) {
     await this.page.route(
       AutoCorePage.apiRouteMatcher('/api/workshop/resources'),
       async (route) => {
@@ -68,34 +72,41 @@ export class WorkshopPOM extends AutoCorePage {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({
-            id,
-            order_number: `WS-TEST-${id}`,
-            status: 'OPEN',
-            reported_issue: 'Test maintenance',
-            customer: {
-              id: 'CUST-1',
-              type: 'PRIVATE',
-              first_name: 'Test',
-              last_name: 'User',
-              company_name: null,
-            },
-            vehicle: { id: 'VEH-1', ...vehicle, year: 2020, plate: 'TEST-1' },
-            tasks: [
-              {
-                id: 'TASK-1',
-                title: 'General Inspection',
-                status: 'NOT_STARTED',
-                done: false,
-                lineItems: [],
-                mechanicNotes: '',
-              },
-            ],
-            createdAt: new Date().toISOString(),
-            updatedAt: new Date().toISOString(),
-          }),
+          body: JSON.stringify(this.orderPayload(id, vehicle, lineItems)),
         });
       },
     );
+  }
+
+  /** Order detail payload shared by the GET mock and mutation responses. */
+  orderPayload(id: string, vehicle: { make: string; model: string }, lineItems: unknown[] = []) {
+    return {
+      id,
+      order_number: `WS-TEST-${id}`,
+      status: 'OPEN',
+      vehicle_id: 'VEH-1',
+      customer_id: 'CUST-1',
+      reported_issue: 'Test maintenance',
+      customer: {
+        id: 'CUST-1',
+        type: 'PRIVATE',
+        first_name: 'Test',
+        last_name: 'User',
+        company_name: null,
+      },
+      vehicle: { id: 'VEH-1', ...vehicle, year: 2020, plate: 'TEST-1' },
+      tasks: [
+        {
+          id: 'TASK-1',
+          title: 'General Inspection',
+          status: 'NOT_STARTED',
+          done: false,
+          lineItems,
+          mechanicNotes: '',
+        },
+      ],
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
   }
 }

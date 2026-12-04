@@ -39,6 +39,9 @@ export const DE_WORKSHOP = {
   taskLineEditor: {
     searchPlaceholder: deWorkshop.taskLineEditor.searchPlaceholder,
     suggestionsAria: deWorkshop.taskLineEditor.suggestionsAria,
+    qtyPlaceholder: deWorkshop.taskLineEditor.qtyPlaceholder,
+    add: deWorkshop.taskLineEditor.add,
+    resolvedHint: deWorkshop.taskLineEditor.resolvedHint,
   },
   taskList: {
     fitmentSearch: deWorkshop.taskList.fitmentSearch,

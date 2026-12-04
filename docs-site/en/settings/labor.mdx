@@ -44,3 +44,7 @@ The inline rate shows a baht sign in the UI today. Treat it as “this tenant’
 <Accordion title="Labor operations from a legacy system">
 Load individual AW codes and fitments through [Data import](/en/settings/data-import) (entity type **Labor operations**), not on this section.
 </Accordion>
+
+<Accordion title="Time and rate on order lines">
+When you add a labor operation to an order with a vehicle and customer, the line uses the fitment time for that vehicle's make, model and year, and the hourly rate of the customer's active price group. Otherwise the operation's own time and rate apply. A short hint shows when a fitment time or price group was used. Existing lines are never repriced.
+</Accordion>

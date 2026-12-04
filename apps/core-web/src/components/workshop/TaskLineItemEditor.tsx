@@ -6,6 +6,9 @@ import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { useLaborOperation } from '@/api/labor'
+import { isStagedLaborLoading, type LaborResolveContext, type LaborResolvedHint } from './labor-resolution'
+import { StagedLaborHint } from './StagedLaborHint'
+import { useStagedLaborResolution } from './useStagedLaborResolution'
 import { useCatalogSearch } from '@/api/workshop'
 import type {
   CatalogPartSearchItem,
@@ -48,6 +51,8 @@ export interface TaskLineItem {
 
 export interface TaskLineItemEditorProps {
   workshopOrderId: string
+  /** With a vehicle and customer, labor time and rate follow the fitment and price group. */
+  laborContext?: LaborResolveContext
   taskId: string
   lineItems: TaskLineItem[]
   readOnly: boolean
@@ -62,6 +67,8 @@ interface StagedLineItemDraft {
   label: string
   laborOperationId?: string
   standardAw?: number | null
+  hint?: LaborResolvedHint | null
+  isResolving?: boolean
 }
 
 const STABLE_EMPTY_LABOR: LaborOperationSearchItem[] = []
@@ -96,6 +103,7 @@ function getEfficiencyBadgeClass(ratio: number) {
 
 export function TaskLineItemEditor({
   workshopOrderId,
+  laborContext,
   taskId,
   lineItems,
   readOnly,
@@ -124,6 +132,7 @@ export function TaskLineItemEditor({
     workshopOrderId,
     true,
   )
+  const resolveStagedLabor = useStagedLaborResolution(laborContext, setStagedLineItem, setNewQty)
   const stagedLaborOperationId =
     stagedLineItem?.type === 'LABOR' ? stagedLineItem.laborOperationId ?? '' : ''
   const {
@@ -214,6 +223,7 @@ export function TaskLineItemEditor({
       laborOperationId: operation.id,
       standardAw: operation.standardAw,
     })
+    void resolveStagedLabor(operation)
     setSearchQuery(`${operation.code} · ${operation.description}`)
     setDebouncedSearchQuery('')
     setNewQty(String(operation.standardAw))
@@ -349,10 +359,10 @@ export function TaskLineItemEditor({
     debouncedSearchQuery === normalizedSearchQuery &&
     !isSearchingCatalog &&
     hasResults
-  const isStagedLaborMetadataLoading =
-    stagedLineItem?.type === 'LABOR' &&
-    !!stagedLineItem.laborOperationId &&
-    isFetchingStagedLaborOperation
+  const isStagedLaborMetadataLoading = isStagedLaborLoading(
+    stagedLineItem,
+    isFetchingStagedLaborOperation,
+  )
   const partsSubtotal = lineItems
     .filter((item) => item.type === 'PART')
     .reduce((acc, item) => acc + item.qty * item.unitPrice, 0)
@@ -473,6 +483,7 @@ export function TaskLineItemEditor({
               {stagedLineItem.label}
             </p>
           )}
+          <StagedLaborHint draft={stagedLineItem} />
         </div>
       )}
 
