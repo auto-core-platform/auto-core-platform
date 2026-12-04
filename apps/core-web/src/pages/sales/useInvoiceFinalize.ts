@@ -36,17 +36,25 @@ export function useInvoiceFinalize({
   const finalizeInvoiceMutation = useFinalizeInvoice()
   const [finalizeOpen, setFinalizeOpen] = React.useState(false)
   const [finalizeErrorMessage, setFinalizeErrorMessage] = React.useState<string | null>(null)
+  const [overrideEnabled, setOverrideEnabled] = React.useState(false)
+  const [overrideReason, setOverrideReason] = React.useState("")
   const [isFinalizing, setIsFinalizing] = React.useState(false)
   const isFinalizingRef = React.useRef(false)
 
   const openDialog = () => {
     setFinalizeErrorMessage(null)
+    setOverrideEnabled(false)
+    setOverrideReason("")
     setFinalizeOpen(true)
   }
 
   const handleOpenChange = (open: boolean) => {
     if (isFinalizing) return
-    if (!open) setFinalizeErrorMessage(null)
+    if (!open) {
+      setFinalizeErrorMessage(null)
+      setOverrideEnabled(false)
+      setOverrideReason("")
+    }
     setFinalizeOpen(open)
   }
 
@@ -88,7 +96,15 @@ export function useInvoiceFinalize({
         payload,
       })
 
-      const finalized = await finalizeInvoiceMutation.mutateAsync(invoiceId)
+      const finalized = await finalizeInvoiceMutation.mutateAsync(
+        overrideEnabled
+          ? {
+              invoiceId,
+              overrideCustomerBlock: true,
+              blockOverrideReason: overrideReason.trim(),
+            }
+          : invoiceId,
+      )
       assertFinalizedInvoice(finalized)
 
       queryClient.setQueryData(invoiceKeys.detail(invoiceId), finalized)
@@ -109,6 +125,10 @@ export function useInvoiceFinalize({
   return {
     open: finalizeOpen,
     errorMessage: finalizeErrorMessage,
+    overrideEnabled,
+    setOverrideEnabled,
+    overrideReason,
+    setOverrideReason,
     isFinalizing,
     isFinalizeBusy: isFinalizing || finalizeInvoiceMutation.isPending,
     openDialog,

@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
@@ -23,6 +24,7 @@ describe('CustomerService', () => {
     count: jest.fn().mockResolvedValue(0),
     create: jest.fn(),
     update: jest.fn(),
+    updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     delete: jest.fn(),
     deleteMany: jest.fn(),
   };
@@ -39,9 +41,21 @@ describe('CustomerService', () => {
     count: jest.fn(),
     deleteMany: jest.fn().mockResolvedValue({ count: 0 }),
   };
+  const auditLog = {
+    create: jest.fn().mockResolvedValue({ id: 'audit-1' }),
+  };
+  const mockGetAuthenticatedUser = jest.fn().mockReturnValue({
+    id: 'user-1',
+    role: 'SALES',
+  });
+  const tenantContext = {
+    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: mockGetAuthenticatedUser,
+  };
   const mockPrisma = {
     registrationDocumentIntake,
     customer,
+    auditLog,
     externalIdMapping: { findMany: jest.fn().mockResolvedValue([]) },
     customerConsentUnsubscribeToken,
     customerCommunicationState,
@@ -52,6 +66,7 @@ describe('CustomerService', () => {
         fn: (tx: {
           registrationDocumentIntake: typeof registrationDocumentIntake;
           customer: typeof customer;
+          auditLog: typeof auditLog;
           customerConsentUnsubscribeToken: typeof customerConsentUnsubscribeToken;
           customerCommunicationState: typeof customerCommunicationState;
           pickerlContactLog: typeof pickerlContactLog;
@@ -61,6 +76,7 @@ describe('CustomerService', () => {
         fn({
           registrationDocumentIntake,
           customer,
+          auditLog,
           customerConsentUnsubscribeToken,
           customerCommunicationState,
           pickerlContactLog,
@@ -85,7 +101,7 @@ describe('CustomerService', () => {
         { provide: PrismaService, useValue: mockPrisma },
         {
           provide: TenantContextService,
-          useValue: { getTenantId: jest.fn().mockResolvedValue('tenant-1') },
+          useValue: tenantContext,
         },
         {
           provide: SiteContextService,
@@ -98,6 +114,11 @@ describe('CustomerService', () => {
 
     service = module.get<CustomerService>(CustomerService);
     jest.clearAllMocks();
+    tenantContext.getTenantId.mockResolvedValue('tenant-1');
+    mockGetAuthenticatedUser.mockReturnValue({
+      id: 'user-1',
+      role: 'SALES',
+    });
     mockPrisma.customerContactPoint.count.mockResolvedValue(0);
     mockPrisma.vehicleParty.count.mockResolvedValue(0);
     mockPrisma.customerConsent.count.mockResolvedValue(0);
@@ -586,6 +607,221 @@ describe('CustomerService', () => {
     expect(mockPrisma.customer.update).toHaveBeenCalledWith({
       where: { id: 'c-1' },
       data: expect.objectContaining({ vat_id: 'ATU12345678' }),
+    });
+  });
+
+  describe('customer block_level and block_reason (AUT-639)', () => {
+    it.each(['SALES', 'TECH', 'ACCOUNTANT', 'DEMO', undefined])(
+      'rejects block_level edit with 403 for role %s',
+      async (role) => {
+        tenantContext.getAuthenticatedUser.mockReturnValue(
+          role ? { userId: 'u-1', role } : undefined,
+        );
+        mockPrisma.customer.findFirst.mockResolvedValue({
+          id: 'c-1',
+          address_country: 'AT',
+          vat_id: null,
+          block_level: 'NONE',
+          block_reason: null,
+        });
+
+        await expect(
+          service.update('c-1', {
+            block_level: 'INVOICING',
+            block_reason: 'Offene Rechnung',
+          }),
+        ).rejects.toMatchObject({
+          status: 403,
+          response: { code: 'CUSTOMER_BLOCK_FORBIDDEN' },
+        });
+        expect(mockPrisma.customer.update).not.toHaveBeenCalled();
+      },
+    );
+
+    it.each(['OWNER', 'ADMIN'])(
+      'allows %s to set block_level and block_reason',
+      async (role) => {
+        tenantContext.getAuthenticatedUser.mockReturnValue({
+          userId: 'u-1',
+          role,
+        });
+        mockPrisma.customer.findFirst.mockResolvedValue({
+          id: 'c-1',
+          address_country: 'AT',
+          vat_id: null,
+          block_level: 'NONE',
+          block_reason: null,
+        });
+        mockPrisma.customer.update.mockResolvedValue({
+          id: 'c-1',
+          block_level: 'ALL',
+          block_reason: 'Zahlungsverzug',
+        });
+
+        await service.update('c-1', {
+          block_level: 'ALL',
+          block_reason: 'Zahlungsverzug',
+        });
+
+        expect(mockPrisma.customer.update).toHaveBeenCalledWith({
+          where: { id: 'c-1' },
+          data: expect.objectContaining({
+            block_level: 'ALL',
+            block_reason: 'Zahlungsverzug',
+          }),
+        });
+      },
+    );
+
+    it('clears a submitted block_reason when OWNER creates a customer with block_level NONE', async () => {
+      tenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'u-1',
+        role: 'OWNER',
+      });
+      mockPrisma.customer.create.mockResolvedValue({ id: 'c-1' });
+
+      await service.create({
+        first_name: 'Berta',
+        last_name: 'Blockiert',
+        block_level: 'NONE',
+        block_reason: 'Zahlungsverzug',
+      });
+
+      expect(mockPrisma.customer.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          block_level: 'NONE',
+          block_reason: null,
+        }),
+      });
+    });
+
+    it('clears block_reason when OWNER resets block_level to NONE', async () => {
+      tenantContext.getAuthenticatedUser.mockReturnValue({
+        userId: 'u-1',
+        role: 'OWNER',
+      });
+      mockPrisma.customer.findFirst.mockResolvedValue({
+        id: 'c-1',
+        address_country: 'AT',
+        vat_id: null,
+        block_level: 'INVOICING',
+        block_reason: 'Offene Rechnung',
+      });
+      mockPrisma.customer.update.mockResolvedValue({
+        id: 'c-1',
+        block_level: 'NONE',
+        block_reason: null,
+      });
+
+      await service.update('c-1', {
+        block_level: 'NONE',
+        block_reason: 'Offene Rechnung',
+      });
+
+      expect(mockPrisma.customer.update).toHaveBeenCalledWith({
+        where: { id: 'c-1' },
+        data: expect.objectContaining({
+          block_level: 'NONE',
+          block_reason: null,
+        }),
+      });
+    });
+  });
+
+  describe('legacy restriction filter and lift (AUT-632)', () => {
+    it('hides legacy-restricted customers by default in findAll and shows them when restricted=true', async () => {
+      mockPrisma.customer.findMany.mockResolvedValue([]);
+      mockPrisma.customer.count.mockResolvedValue(0);
+
+      await service.findAll(undefined, undefined);
+      expect(mockPrisma.customer.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            legacy_restricted_at: null,
+          }),
+        }),
+      );
+
+      await service.findAll(undefined, undefined, 'true');
+      expect(mockPrisma.customer.findMany).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            legacy_restricted_at: { not: null },
+          }),
+        }),
+      );
+    });
+
+    it('lifts legacy_restricted_at and writes an AuditLog entry for advisor roles', async () => {
+      const restrictedAt = new Date('2026-11-01T00:00:00.000Z');
+      mockPrisma.customer.findFirst
+        .mockResolvedValueOnce({ id: 'c-restricted' })
+        .mockResolvedValueOnce({
+          id: 'c-restricted',
+          legacy_restricted_at: restrictedAt,
+          legacy_restricted_reason: 'GDPR_INACTIVE_3Y',
+        })
+        .mockResolvedValueOnce({
+          id: 'c-restricted',
+          legacy_restricted_at: null,
+          legacy_restricted_reason: null,
+        });
+      mockPrisma.customer.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.liftLegacyRestriction('c-restricted');
+      expect(result.legacy_restricted_at).toBeNull();
+      expect(mockPrisma.customer.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: 'c-restricted',
+          tenant_id: 'tenant-1',
+          legacy_restricted_at: { not: null },
+        },
+        data: {
+          legacy_restricted_at: null,
+          legacy_restricted_reason: null,
+        },
+      });
+      expect(mockPrisma.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          tenant_id: 'tenant-1',
+          entity_type: 'Customer',
+          entity_id: 'c-restricted',
+          after: expect.objectContaining({
+            legacy_restricted_at: null,
+            legacy_restricted_reason: null,
+          }),
+        }),
+      });
+    });
+
+    it.each(['ACCOUNTING', 'TECH', 'DEMO'])(
+      'forbids %s from lifting legacy restriction (403)',
+      async (role) => {
+        mockGetAuthenticatedUser.mockReturnValue({ id: 'user-2', role });
+        await expect(
+          service.liftLegacyRestriction('c-restricted'),
+        ).rejects.toThrow(ForbiddenException);
+      },
+    );
+
+    it('forbids API keys from lifting legacy restriction (403)', async () => {
+      mockGetAuthenticatedUser.mockReturnValue({
+        userId: 'key-1',
+        apiKeyId: 'key-1',
+        role: 'ADMIN',
+      });
+      await expect(
+        service.liftLegacyRestriction('c-restricted'),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('throws NotFoundException when lifting a customer outside the caller tenant', async () => {
+      mockPrisma.customer.findFirst.mockResolvedValue(null);
+      await expect(
+        service.liftLegacyRestriction('c-other-tenant'),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 });

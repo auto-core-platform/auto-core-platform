@@ -1,0 +1,288 @@
+import type { TFunction } from 'i18next'
+import type { NavigateFunction } from 'react-router-dom'
+import { FileUp, Package, PackageCheck, Plus, Receipt, ReceiptText, Send, Trash2 } from 'lucide-react'
+
+import type { PurchaseOrder, Vendor } from '@/api/types'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { canManagePurchaseOrders, canManageVendors } from './action-role-predicates'
+import { ENTITY_ACTION_IDS, type EntityActionChild, type EntityActionDefinition } from './entity-action'
+import { buildActionDialogHref } from './use-action-dialog-param'
+
+export type PurchaseOrderDetailActionRecord = Pick<
+  PurchaseOrder,
+  'id' | 'vendor_id' | 'order_number' | 'status' | 'createdAt' | 'items'
+> & {
+  unbilledCount: number
+}
+
+export type PurchaseOrderActionContext = {
+  navigate: NavigateFunction
+  onMarkAsSent: (po: PurchaseOrderDetailActionRecord) => void | Promise<void>
+  onReceive: (po: PurchaseOrderDetailActionRecord) => void
+  onQuickAdd: (po: PurchaseOrderDetailActionRecord) => void
+  onDeleteOrder: (orderId: string) => void | Promise<void>
+  onDeleteItem: (orderId: string, itemId: string) => void | Promise<void>
+}
+
+export type PurchaseOrderListActionContext = {
+  navigate: NavigateFunction
+  onDelete: (orderId: string) => void | Promise<void>
+}
+
+export type VendorActionRecord = Pick<Vendor, 'id' | 'name'>
+
+export type VendorListActionContext = {
+  navigate: NavigateFunction
+  onOpenCreate: () => void
+  onDelete: (vendorId: string) => void | Promise<void>
+}
+
+export type VendorDetailActionContext = {
+  navigate: NavigateFunction
+  onDelete: (vendorId: string) => void | Promise<void>
+}
+
+export function purchaseOrderItemDeleteActionId(itemId: string): string {
+  return `${ENTITY_ACTION_IDS.purchaseOrderDeleteItem}.${itemId.replaceAll('-', '')}`
+}
+
+export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
+  const create: EntityActionDefinition<Record<string, never>, Pick<PurchaseOrderListActionContext, 'navigate'>> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderCreate,
+    kind: 'navigate',
+    label: t('purchaseOrders.list.create'),
+    icon: Plus,
+    isAllowedForRole: canManagePurchaseOrders,
+    isEnabled: () => true,
+    run: (_record, { navigate }) => {
+      navigate(APP_ROUTE_PATHS.purchaseOrderNew)
+    },
+  }
+
+  const remove: EntityActionDefinition<Pick<PurchaseOrder, 'id' | 'status'>, Pick<PurchaseOrderListActionContext, 'onDelete'>> = {
+    id: ENTITY_ACTION_IDS.purchaseOrderDelete,
+    kind: 'run',
+    label: t('actions.delete'),
+    icon: Trash2,
+    destructive: true,
+    confirm: {
+      title: t('purchaseOrders.list.deleteConfirmTitle'),
+      description: t('purchaseOrders.list.deleteConfirm'),
+      confirmLabel: t('actions.delete'),
+    },
+    isAllowedForRole: canManagePurchaseOrders,
+    isEnabled: (order) => order.status === 'DRAFT',
+    run: (order, { onDelete }) => {
+      void onDelete(order.id)
+    },
+  }
+
+  return { create, remove }
+}
+
+export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbilledCount = 0) {
+  const markAsSent: EntityActionDefinition<
+    PurchaseOrderDetailActionRecord,
+    PurchaseOrderActionContext
+  > = {
+    id: ENTITY_ACTION_IDS.purchaseOrderMarkAsSent,
+    kind: 'run',
+    label: t('actions.markAsSent'),
+    icon: Send,
+    isAllowedForRole: canManagePurchaseOrders,
+    isEnabled: (po) => po.status === 'DRAFT',
+    run: (po, { onMarkAsSent }) => onMarkAsSent(po),
+  }
+
+  const createBill: EntityActionDefinition<
+    PurchaseOrderDetailActionRecord,
+    PurchaseOrderActionContext
+  > = {
+    id: ENTITY_ACTION_IDS.purchaseOrderCreateBill,
+    kind: 'navigate',
+    label: t('purchaseOrders.detail.createBill', { count: unbilledCount }),
+    icon: Receipt,
+    isAllowedForRole: canManagePurchaseOrders,
+    isEnabled: (po) => po.unbilledCount > 0,
+    whenUnavailable: 'disable',
+    run: (po, { navigate }) => {
+      navigate(`/purchase-invoices/new?vendorId=${po.vendor_id}&poId=${po.id}`)
+    },
+  }
+
+  const receive: EntityActionDefinition<
+    PurchaseOrderDetailActionRecord,
+    PurchaseOrderActionContext
+  > = {
+    id: ENTITY_ACTION_IDS.purchaseOrderReceive,
+    kind: 'dialog',
+    label: t('actions.receiveGoods'),
+    icon: PackageCheck,
+    isAllowedForRole: canManagePurchaseOrders,
+    isEnabled: (po) => po.status !== 'COMPLETED',
+    run: (po, { onReceive }) => onReceive(po),
+  }
+
+  const quickAdd: EntityActionDefinition<
+    PurchaseOrderDetailActionRecord,
+    PurchaseOrderActionContext
+  > = {
+    id: ENTITY_ACTION_IDS.purchaseOrderQuickAdd,
+    kind: 'dialog',
+    label: t('purchaseOrders.detail.quickAddLabel'),
+    icon: Plus,
+    isAllowedForRole: canManagePurchaseOrders,
+    isEnabled: (po) => po.status !== 'COMPLETED',
+    run: (po, { onQuickAdd }) => onQuickAdd(po),
+  }
+
+  const deleteItem: EntityActionDefinition<
+    PurchaseOrderDetailActionRecord,
+    PurchaseOrderActionContext
+  > = {
+    id: ENTITY_ACTION_IDS.purchaseOrderDeleteItem,
+    kind: 'run',
+    label: t('purchaseOrders.detail.deleteItem'),
+    icon: Trash2,
+    isAllowedForRole: canManagePurchaseOrders,
+    isEnabled: (po) => po.items.some((item) => item.quantity_received === 0),
+    children: (po): EntityActionChild<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext>[] =>
+      po.items
+        .filter((item) => item.quantity_received === 0)
+        .map((item) => {
+          const sku = item.catalog_item?.sku || t('shared.notAvailable')
+          const name = item.catalog_item?.name || t('shared.unknownItem')
+          return {
+            id: purchaseOrderItemDeleteActionId(item.id),
+            label: `${sku} — ${name}`,
+            icon: Trash2,
+            destructive: true,
+            confirm: {
+              title: t('purchaseOrders.detail.deleteItem'),
+              description: t('purchaseOrders.detail.deleteItemConfirm'),
+              confirmLabel: t('actions.delete'),
+            },
+            run: (record, { onDeleteItem }) => onDeleteItem(record.id, item.id),
+          }
+        }),
+    run: () => {},
+  }
+
+  const remove: EntityActionDefinition<
+    PurchaseOrderDetailActionRecord,
+    PurchaseOrderActionContext
+  > = {
+    id: ENTITY_ACTION_IDS.purchaseOrderDelete,
+    kind: 'run',
+    label: t('actions.delete'),
+    icon: Trash2,
+    destructive: true,
+    confirm: {
+      title: t('purchaseOrders.list.deleteConfirmTitle'),
+      description: t('purchaseOrders.list.deleteConfirm'),
+      confirmLabel: t('actions.delete'),
+    },
+    isAllowedForRole: canManagePurchaseOrders,
+    isEnabled: (po) => po.status === 'DRAFT',
+    run: (po, { onDeleteOrder }) => onDeleteOrder(po.id),
+  }
+
+  return { markAsSent, createBill, receive, quickAdd, deleteItem, remove }
+}
+
+export function createVendorListActions(t: TFunction<'finance'>) {
+  const create: EntityActionDefinition<Record<string, never>, Pick<VendorListActionContext, 'onOpenCreate'>> = {
+    id: ENTITY_ACTION_IDS.vendorCreate,
+    kind: 'dialog',
+    label: t('vendors.list.create'),
+    icon: Plus,
+    isAllowedForRole: canManageVendors,
+    isEnabled: () => true,
+    run: (_record, { onOpenCreate }) => onOpenCreate(),
+  }
+
+  const remove: EntityActionDefinition<VendorActionRecord, Pick<VendorListActionContext, 'onDelete'>> = {
+    id: ENTITY_ACTION_IDS.vendorDelete,
+    kind: 'run',
+    label: t('actions.delete'),
+    icon: Trash2,
+    destructive: true,
+    confirm: {
+      title: t('vendors.list.deleteConfirmTitle'),
+      description: t('vendors.list.deleteConfirm'),
+      confirmLabel: t('actions.delete'),
+    },
+    isAllowedForRole: canManageVendors,
+    isEnabled: () => true,
+    run: (vendor, { onDelete }) => {
+      void onDelete(vendor.id)
+    },
+  }
+
+  return { create, remove }
+}
+
+export function createVendorDetailActions(t: TFunction<'finance'>) {
+  const importPriceList: EntityActionDefinition<VendorActionRecord, Pick<VendorDetailActionContext, 'navigate'>> = {
+    id: ENTITY_ACTION_IDS.vendorImportPriceList,
+    kind: 'navigate',
+    label: t('vendors.detail.importPriceList'),
+    icon: FileUp,
+    isAllowedForRole: canManageVendors,
+    isEnabled: () => true,
+    run: (vendor, { navigate }) => {
+      navigate(`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendor.id}`)
+    },
+  }
+
+  const newPurchaseOrder: EntityActionDefinition<VendorActionRecord, Pick<VendorDetailActionContext, 'navigate'>> = {
+    id: ENTITY_ACTION_IDS.vendorNewPurchaseOrder,
+    kind: 'navigate',
+    label: t('vendors.detail.purchaseOrder'),
+    icon: Package,
+    isAllowedForRole: canManageVendors,
+    isEnabled: () => true,
+    run: (vendor, { navigate }) => {
+      navigate(`/purchase-orders/new?vendorId=${vendor.id}`)
+    },
+  }
+
+  const newPurchaseBill: EntityActionDefinition<VendorActionRecord, Pick<VendorDetailActionContext, 'navigate'>> = {
+    id: ENTITY_ACTION_IDS.vendorNewPurchaseBill,
+    kind: 'navigate',
+    label: t('vendors.detail.purchaseBill'),
+    icon: ReceiptText,
+    isAllowedForRole: canManageVendors,
+    isEnabled: () => true,
+    run: (vendor, { navigate }) => {
+      navigate(`/purchase-bills/new?vendorId=${vendor.id}`)
+    },
+  }
+
+  return { importPriceList, newPurchaseOrder, newPurchaseBill }
+}
+
+type DetailMarkSent = { orderId: string; run: () => void | Promise<void> }
+
+let detailMarkSent: DetailMarkSent | null = null
+
+/** The open purchase-order page owns mark-as-sent (it flushes the line editor first). */
+export function setPurchaseOrderDetailMarkSent(next: DetailMarkSent | null): void {
+  detailMarkSent = next
+}
+
+export function runPurchaseOrderDetailMarkSent(orderId: string): boolean {
+  if (detailMarkSent?.orderId !== orderId) return false
+  void detailMarkSent.run()
+  return true
+}
+
+export function openPurchaseOrderDialogParam(
+  navigate: NavigateFunction,
+  orderId: string,
+  actionId: string,
+  pathname: string,
+) {
+  const detailPath = APP_ROUTE_PATHS.purchaseOrderDetail.replace(':id', orderId)
+  navigate(buildActionDialogHref(detailPath, actionId), { replace: pathname === detailPath })
+}

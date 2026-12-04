@@ -1,10 +1,15 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Download, Loader2Icon } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
+import { executeEntityAction } from '@/features/actions/entity-action'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { createVehicleSaleActions, vehicleSaleBackLabel } from '@/features/actions/vehicle-stock-actions'
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -26,14 +31,30 @@ export function VehicleSaleTitle({
 }) {
   const { t } = useTranslation('vehicleStock')
   const navigate = useNavigate()
+  const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
   return (
     <div className="flex flex-wrap items-center gap-4">
       <Button
         variant="ghost"
         size="icon"
         className="shrink-0 max-sm:min-h-11 max-sm:min-w-11"
-        aria-label={vehicleId ? t('sale.backToVehicleAria') : t('sale.backAria')}
-        onClick={() => navigate(vehicleId ? `/vehicle-stock/${vehicleId}` : '/vehicle-stock')}
+        aria-label={vehicleSaleBackLabel(t, vehicleId)}
+        data-action-id={saleActions.back.id}
+        onClick={() =>
+          executeEntityAction(
+            saleActions.back,
+            {
+              id: sale?.id ?? '',
+              vehicleId,
+              isDraft: false,
+              isCancelled: false,
+              isFinalizing: false,
+              isDownloading: false,
+              isSaving: false,
+            },
+            { navigate, onDownload: () => {}, onFinalize: () => {} },
+          )
+        }
       >
         <ArrowLeft className="h-4 w-4" />
       </Button>
@@ -86,6 +107,25 @@ export function VehicleSaleActions({
   onFinalize: () => void
 }) {
   const { t } = useTranslation('vehicleStock')
+  const navigate = useNavigate()
+  const role = useActiveSessionRole()
+  const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
+  const record = useMemo(
+    () => ({
+      id: saleId,
+      vehicleId: '',
+      isDraft,
+      isCancelled,
+      isFinalizing,
+      isDownloading,
+      isSaving: saveStatus === 'saving',
+    }),
+    [isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus],
+  )
+  const runContext = useMemo(
+    () => ({ navigate, onDownload, onFinalize }),
+    [navigate, onDownload, onFinalize],
+  )
   const saveStatusLabel = {
     saving: t('sale.saveStatus.saving'),
     saved: t('sale.saveStatus.saved'),
@@ -97,26 +137,29 @@ export function VehicleSaleActions({
         <span className={`text-sm ${SAVE_STATUS_CLASS[saveStatus]}`}>{saveStatusLabel[saveStatus]}</span>
       )}
       <CapabilityGate capability="kaufvertragAt">
-        <Button
+        <RegistryActionButton
+          action={saleActions.downloadKaufvertrag}
+          record={record}
+          runContext={runContext}
+          role={role}
           variant="outline"
+          whenUnavailable="disable"
           className="max-sm:min-h-11"
-          disabled={!saleId || isFinalizing || isDownloading || saveStatus === 'saving' || isCancelled}
-          onClick={onDownload}
-        >
-          <Download className="mr-2 h-4 w-4" />
-          {t('sale.downloadKaufvertrag')}
-        </Button>
+        />
       </CapabilityGate>
       {/* Server-confirmed fiscal posting: only this button shows pending, the label stays (same look as SubmitButtonPending). */}
-      <Button
-        className="max-sm:min-h-11"
-        disabled={!saleId || !isDraft || isFinalizing || saveStatus === 'saving'}
+      <RegistryActionButton
+        action={saleActions.finalize}
+        record={record}
+        runContext={runContext}
+        role={role}
+        variant="default"
+        showIcon={false}
+        loading={isFinalizing}
+        whenUnavailable="disable"
         aria-busy={isFinalizing}
-        onClick={onFinalize}
-      >
-        {isFinalizing ? <Loader2Icon aria-hidden="true" className="mr-2 size-4 animate-spin motion-reduce:animate-none" /> : null}
-        {t('sale.finalizeInvoice')}
-      </Button>
+        className="max-sm:min-h-11"
+      />
     </div>
   )
 }

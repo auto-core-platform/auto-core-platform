@@ -5,6 +5,11 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { AlertTriangle, Info } from 'lucide-react'
 import { useAuthSession } from '@/api/auth-session'
+import {
+  CustomerBlockOverrideControl,
+  customerBlockOf,
+  useCustomerBlockOverrideDraft,
+} from '@/components/customers/CustomerBlockOverrideControl'
 import { EstimateSendDialog } from '@/components/workshop/EstimateSendDialog'
 import { RecordEstimateDecisionDialog } from '@/components/workshop/RecordEstimateDecisionDialog'
 import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNoticeDialog'
@@ -173,6 +178,7 @@ interface EstimateHeaderProps {
   actionRecord: WorkOrderEstimateActionRecord
   runContext: WorkOrderEstimateActionContext
   role: string | undefined
+  createDisabled?: boolean
 }
 
 function EstimateHeader({
@@ -183,6 +189,7 @@ function EstimateHeader({
   actionRecord,
   runContext,
   role,
+  createDisabled = false,
 }: EstimateHeaderProps) {
   const { t } = useTranslation('workshop')
   return (
@@ -205,7 +212,7 @@ function EstimateHeader({
         size='sm'
         variant='default'
         className={estimatePhoneButton}
-        disabled={busy}
+        disabled={busy || createDisabled}
       />
       <RegistryActionByIdButton
         definitions={actions}
@@ -786,18 +793,24 @@ function useEstimateDraftActions(
   orderId: string,
   t: TFunction<'workshop'>,
   setSendTarget: (version: WorkshopEstimateVersionSummary) => void,
+  customer: EstimateSendCustomer | null,
 ) {
   const createEstimate = useCreateWorkshopEstimate()
   const reviseEstimate = useReviseWorkshopEstimate()
+  const block = customerBlockOf(customer)
+  const blockedForOrders = block.blockLevel === 'ALL'
+  const override = useCustomerBlockOverrideDraft()
 
   const handleCreate = useCallback(async () => {
+    if (override.blocksSubmit(blockedForOrders)) return
+    const payload = override.payloadFor(blockedForOrders)
     try {
-      await createEstimate.mutateAsync(orderId)
+      await createEstimate.mutateAsync(payload ? { orderId, ...payload } : orderId)
       toast.success(t('estimateCard.toast.created'))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('estimateCard.toast.createFailed')))
     }
-  }, [createEstimate, orderId, t])
+  }, [blockedForOrders, createEstimate, orderId, override, t])
 
   const handleRevise = useCallback(async () => {
     try {
@@ -825,6 +838,10 @@ function useEstimateDraftActions(
     onCreateSync,
     onReviseSync,
     onReviseAndSendSync,
+    blockedForOrders,
+    block,
+    override,
+    createBlocked: override.blocksSubmit(blockedForOrders),
   }
 }
 
@@ -832,10 +849,12 @@ function useEstimateCardHandlers({
   orderId,
   estimate,
   t,
+  customer,
 }: {
   orderId: string
   estimate: WorkshopEstimate | null
   t: TFunction<'workshop'>
+  customer: EstimateSendCustomer | null
 }) {
   const sendVersion = useSendWorkshopEstimateVersion()
   const { downloadingVersionId, onDownloadSync } = useEstimatePdfDownload(estimate, t)
@@ -845,7 +864,7 @@ function useEstimateCardHandlers({
   const recordDecision = useRecordWorkshopEstimateDecision()
   const recordNotice = useRecordWorkshopOverrunNotice()
 
-  const draftActions = useEstimateDraftActions(orderId, t, setSendTarget)
+  const draftActions = useEstimateDraftActions(orderId, t, setSendTarget, customer)
   const busy = draftActions.isDraftPending || sendVersion.isPending
 
   const handleRecordDecision = async (body: RecordWorkshopEstimateDecisionBody) => {
@@ -887,6 +906,10 @@ function useEstimateCardHandlers({
     handleRecordNotice,
     handleSend,
     onCreateSync: draftActions.onCreateSync,
+    createBlocked: draftActions.createBlocked,
+    blockedForOrders: draftActions.blockedForOrders,
+    block: draftActions.block,
+    override: draftActions.override,
     onReviseSync: draftActions.onReviseSync,
     onNotifySync,
     onReviseAndSendSync: draftActions.onReviseAndSendSync,
@@ -944,11 +967,15 @@ export function WorkshopEstimateCard({
     handleRecordNotice,
     handleSend,
     onCreateSync,
+    createBlocked,
+    blockedForOrders,
+    block,
+    override,
     onReviseSync,
     onNotifySync,
     onReviseAndSendSync,
     onDownloadSync,
-  } = useEstimateCardHandlers({ orderId, estimate, t })
+  } = useEstimateCardHandlers({ orderId, estimate, t, customer })
 
   const { role, actions: estimateActions, actionRecord, runContext } = useEstimateCardActionBinding({
     orderId,
@@ -977,9 +1004,22 @@ export function WorkshopEstimateCard({
         actionRecord={actionRecord}
         runContext={runContext}
         role={role}
+        createDisabled={createBlocked}
       />
 
       <CardContent className='space-y-4'>
+        {blockedForOrders && estimate === null ? (
+          <CustomerBlockOverrideControl
+            idPrefix='estimate-create'
+            blockLevel={block.blockLevel}
+            blockReason={block.blockReason}
+            isOwner={override.isOwner}
+            overrideEnabled={override.overrideEnabled}
+            onOverrideEnabledChange={override.setOverrideEnabled}
+            overrideReason={override.overrideReason}
+            onOverrideReasonChange={override.setOverrideReason}
+          />
+        ) : null}
         <EstimateLoadState
           isLoading={estimateQuery.isLoading}
           isError={estimateQuery.isError}

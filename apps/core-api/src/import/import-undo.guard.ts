@@ -342,6 +342,9 @@ function customerRefChecks(
       UNDO_BLOCKED_REASONS.DOWNSTREAM_CUSTOMER_VEHICLE,
       (ids) => client.vehicle.findMany({ where: customerWhere(ids), select }),
     ),
+    byCustomer('tyreSet', UNDO_BLOCKED_REASONS.DOWNSTREAM_TYRE_RECORD, (ids) =>
+      client.tyreSet.findMany({ where: customerWhere(ids), select }),
+    ),
     byCustomerOrBillTo(
       'legacyDocument',
       UNDO_BLOCKED_REASONS.DOWNSTREAM_CUSTOMER_LEGACY_DOCUMENT,

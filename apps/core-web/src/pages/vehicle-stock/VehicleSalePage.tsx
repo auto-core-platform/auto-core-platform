@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef } from 'react'
+import { useCallback, useEffect, useId, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Input } from '@/components/ui/input'
 import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import {
@@ -10,7 +10,11 @@ import {
 } from '@/components/vehicle-stock/VehicleSaleTradeInSection'
 import { useVehicleSale, useVehicleStockDetail } from '@/api/vehicle-stock'
 import { CapabilityGate } from '@/components/CapabilityGate'
+import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { Customer } from '@/api/types'
+import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { createVehicleSaleActions } from '@/features/actions/vehicle-stock-actions'
 import { useVehicleSaleForm } from './useVehicleSaleForm'
 import { useVehicleSaleAutosave } from './useVehicleSaleAutosave'
 import { useVehicleSaleInvoicing } from './useVehicleSaleInvoicing'
@@ -33,6 +37,77 @@ function useVehicleSaleRecord() {
   return { id, existing, vehicleId, vehicle }
 }
 
+function getSaleStatusFlags(
+  existing: ReturnType<typeof useVehicleSale>['data'],
+  isFinalizing: boolean,
+) {
+  const isDraft = !existing || existing.status === 'DRAFT'
+  return {
+    isDraft,
+    isCancelled: existing?.status === 'CANCELLED',
+    locked: !isDraft || isFinalizing,
+    tradeInPurchase: existing?.trade_in_purchase ?? null,
+  }
+}
+
+function useVehicleSaleRegistryActions({
+  t,
+  saleId,
+  vehicleId,
+  isDraft,
+  isCancelled,
+  isFinalizing,
+  isDownloading,
+  saveStatus,
+  onDownload,
+  onFinalize,
+}: {
+  t: ReturnType<typeof useTranslation<'vehicleStock'>>['t']
+  saleId: string
+  vehicleId: string
+  isDraft: boolean
+  isCancelled: boolean
+  isFinalizing: boolean
+  isDownloading: boolean
+  saveStatus: string
+  onDownload: () => void
+  onFinalize: () => void
+}) {
+  const navigate = useNavigate()
+  const role = useActiveSessionRole()
+  const canDownloadKaufvertrag = selectEffectiveCapabilities(useAuthSession()?.data)?.kaufvertragAt === true
+  const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
+  const saleRecord = useMemo(
+    () => ({
+      id: saleId,
+      vehicleId,
+      isDraft,
+      isCancelled,
+      isFinalizing,
+      isDownloading,
+      isSaving: saveStatus === 'saving',
+    }),
+    [isCancelled, isDownloading, isDraft, isFinalizing, saleId, saveStatus, vehicleId],
+  )
+  const saleRunContext = useMemo(() => ({ navigate, onDownload, onFinalize }), [navigate, onDownload, onFinalize])
+  const publishedActions = useMemo(() => {
+    if (!saleId) return []
+    return [
+      saleActions.back,
+      ...(canDownloadKaufvertrag ? [saleActions.downloadKaufvertrag] : []),
+      saleActions.finalize,
+    ]
+  }, [canDownloadKaufvertrag, saleActions.back, saleActions.downloadKaufvertrag, saleActions.finalize, saleId])
+  usePublishCurrentRecordActions(
+    'vehicle_sale',
+    saleRecord,
+    publishedActions,
+    saleRunContext,
+    role,
+    t('sale.title'),
+  )
+}
+
 export default function VehicleSalePage() {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
@@ -41,8 +116,10 @@ export default function VehicleSalePage() {
   const { id, existing, vehicleId, vehicle } = useVehicleSaleRecord()
   const form = useVehicleSaleForm(existing, vehicleId)
   const invoicing = useVehicleSaleInvoicing()
-  const isDraft = !existing || existing.status === 'DRAFT'
-  const locked = !isDraft || invoicing.isFinalizing
+  const { isDraft, isCancelled, locked, tradeInPurchase } = getSaleStatusFlags(
+    existing,
+    invoicing.isFinalizing,
+  )
   const draft = useVehicleSaleAutosave({
     routeSaleId: id,
     existing,
@@ -52,6 +129,20 @@ export default function VehicleSalePage() {
   const kaufvertrag = useKaufvertragDownload({ sale: existing, draft, form, isDraft })
   const tradeInRef = useRef<VehicleSaleTradeInHandle>(null)
   const buyerLabelId = useId()
+  const onDownload = useCallback(() => void kaufvertrag.downloadKaufvertragPdf(), [kaufvertrag])
+  const onFinalize = useCallback(() => void invoicing.finalize(draft, tradeInRef), [draft, invoicing])
+  useVehicleSaleRegistryActions({
+    t,
+    saleId: draft.saleId,
+    vehicleId,
+    isDraft,
+    isCancelled,
+    isFinalizing: invoicing.isFinalizing,
+    isDownloading: kaufvertrag.isDownloadingKaufvertrag,
+    saveStatus: draft.saveStatus,
+    onDownload,
+    onFinalize,
+  })
 
   const handleCustomerChange = (nextCustomer: Customer | null) => {
     if (invoicing.finalizingRef.current) return
@@ -66,11 +157,11 @@ export default function VehicleSalePage() {
           saleId={draft.saleId}
           saveStatus={draft.saveStatus}
           isDraft={isDraft}
-          isCancelled={existing?.status === 'CANCELLED'}
+          isCancelled={isCancelled}
           isFinalizing={invoicing.isFinalizing}
           isDownloading={kaufvertrag.isDownloadingKaufvertrag}
-          onDownload={() => void kaufvertrag.downloadKaufvertragPdf()}
-          onFinalize={() => void invoicing.finalize(draft, tradeInRef)}
+          onDownload={onDownload}
+          onFinalize={onFinalize}
         />
       </div>
 
@@ -84,7 +175,7 @@ export default function VehicleSalePage() {
             ref={tradeInRef}
             saleId={draft.saleId}
             salePrice={form.priceNumber}
-            purchase={existing?.trade_in_purchase ?? null}
+            purchase={tradeInPurchase}
             editable={!locked}
           />
         </div>

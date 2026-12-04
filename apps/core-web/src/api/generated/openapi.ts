@@ -1434,6 +1434,23 @@ export interface paths {
         patch: operations["CustomerController_update"];
         trace?: never;
     };
+    "/api/customers/{id}/lift-legacy-restriction": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lift legacy GDPR restriction on a customer (audited) */
+        post: operations["CustomerController_liftLegacyRestriction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/customers/{id}/art15-export": {
         parameters: {
             query?: never;
@@ -2408,6 +2425,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopEstimateController_revise"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/estimates/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the workshop estimates list (ADR-0035) */
+        get: operations["WorkshopEstimateController_cappedCount"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7384,6 +7418,8 @@ export interface components {
             source_system: string;
             external_id: string;
         };
+        /** @enum {string} */
+        CustomerBlockLevel: "NONE" | "INVOICING" | "ALL";
         CustomerResponseDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -7408,9 +7444,13 @@ export interface components {
             address_zip?: string | null;
             address_country?: string | null;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            block_level?: components["schemas"]["CustomerBlockLevel"];
+            block_reason?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
+            legacy_restricted_at?: string | null;
+            legacy_restricted_reason?: string | null;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -7622,6 +7662,10 @@ export interface components {
             items: components["schemas"]["InvoiceItemResponseDto"][];
             /** @description Country-specific margin-scheme legal notice for on-screen invoice display. */
             margin_scheme_legal_note?: string | null;
+        };
+        CustomerBlockOverrideDto: {
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
         };
         InvoiceCursorPageResponseDto: {
             data: components["schemas"]["InvoiceResponseDto"][];
@@ -7863,6 +7907,8 @@ export interface components {
             address_zip?: string;
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            block_level?: components["schemas"]["CustomerBlockLevel"];
+            block_reason?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -8013,6 +8059,8 @@ export interface components {
             address_zip?: string;
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            block_level?: components["schemas"]["CustomerBlockLevel"];
+            block_reason?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -8873,9 +8921,13 @@ export interface components {
             address_zip?: string | null;
             address_country?: string | null;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            block_level?: components["schemas"]["CustomerBlockLevel"];
+            block_reason?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
+            legacy_restricted_at?: string | null;
+            legacy_restricted_reason?: string | null;
             /** Format: date-time */
             createdAt?: string;
             /** Format: date-time */
@@ -9000,6 +9052,8 @@ export interface components {
             fuelLevel?: number;
             reportedIssue?: string;
             notes?: string;
+            overrideCustomerBlock?: boolean;
+            blockOverrideReason?: string;
         };
         WorkshopCustomerSummaryDto: {
             id: string;
@@ -12791,7 +12845,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -12856,6 +12910,40 @@ export interface components {
              *           "external_id",
              *           "vehicle_external_id",
              *           "kind"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "VENDOR",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "external_id",
+             *           "name",
+             *           "account_number"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "PART",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "external_id",
+             *           "sku",
+             *           "name",
+             *           "unit",
+             *           "retail_price"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "TYRE_SET",
+             *         "wizard": true,
+             *         "required_fields": [
+             *           "external_id",
+             *           "customer_external_id",
+             *           "site_code",
+             *           "label",
+             *           "season",
+             *           "tyre_count",
+             *           "rim_type",
+             *           "status"
              *         ]
              *       }
              *     ]
@@ -12991,7 +13079,7 @@ export interface components {
         /** @enum {string} */
         TyreSetStatus: "NEW" | "IN_STORAGE" | "ON_VEHICLE" | "RETURNED" | "DISPOSED";
         /** @enum {string} */
-        TyreSetEventType: "CHECK_IN" | "CHECK_OUT" | "MOVED" | "INSPECTED" | "DISPOSED";
+        TyreSetEventType: "CHECK_IN" | "CHECK_OUT" | "MOVED" | "INSPECTED" | "DISPOSED" | "IMPORT_BASELINE";
         TyreSetEventResponseDto: {
             id: string;
             eventType: components["schemas"]["TyreSetEventType"];
@@ -13037,6 +13125,9 @@ export interface components {
             status: "GOOD" | "RECOMMENDED" | "URGENT" | null;
             reasonCodes: ("TREAD_BELOW_LEGAL_MINIMUM" | "AT_WINTER_TREAD_INSUFFICIENT" | "TREAD_REPLACEMENT_RECOMMENDED" | "DE_ALPINE_MISSING" | "AT_WINTER_RULE_NOTICE" | "DOT_CONDITION_CHECK_RECOMMENDED" | "DOT_REPLACEMENT_RECOMMENDED" | "DOT_LEGACY_OVER_20_YEARS" | "UNSUPPORTED_COUNTRY")[];
             minimumTreadMm: number;
+            /** @enum {number} */
+            treadPointsMeasured?: 1 | 3;
+            unevenWear?: boolean;
             thresholds: components["schemas"]["TyreThresholdsResponseDto"] | null;
             ageRecommendations?: components["schemas"]["TyreAgeRecommendationsResponseDto"];
             dot: components["schemas"]["TyreDotResponseDto"] | null;
@@ -13174,9 +13265,10 @@ export interface components {
         CreateTyreWheelDto: {
             /** @enum {string} */
             position: "FL" | "FR" | "RL" | "RR" | "SPARE";
-            treadInnerMm: number;
+            treadInnerMm?: number;
             treadMiddleMm: number;
-            treadOuterMm: number;
+            treadOuterMm?: number;
+            unevenWear?: boolean;
             /** @enum {string} */
             season: "SUMMER" | "WINTER" | "ALL_SEASON";
             /**
@@ -16132,7 +16224,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerBlockOverrideDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -16224,7 +16320,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerBlockOverrideDto"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -16748,6 +16848,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
+                restricted?: "true" | "false" | "all";
                 /** @description Free-text search term for customer name, company name, email, or legacy ID */
                 search?: string;
                 sortDirection?: "asc" | "desc";
@@ -16807,6 +16909,8 @@ export interface operations {
     CustomerController_cappedCount: {
         parameters: {
             query?: {
+                /** @description Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers). */
+                restricted?: "true" | "false" | "all";
                 /** @description Same search as the customer list */
                 search?: string;
                 type?: "PRIVATE" | "COMPANY";
@@ -16914,6 +17018,27 @@ export interface operations {
                 "application/json": components["schemas"]["UpdateCustomerDto"];
             };
         };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerResponseDto"];
+                };
+            };
+        };
+    };
+    CustomerController_liftLegacyRestriction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             200: {
                 headers: {
@@ -18902,7 +19027,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerBlockOverrideDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
@@ -18956,18 +19085,61 @@ export interface operations {
             };
         };
     };
+    WorkshopEstimateController_cappedCount: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                orderId?: string;
+                search?: string;
+                sentFrom?: string;
+                sentTo?: string;
+                status?: components["schemas"]["WorkshopEstimateStatus"];
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopEstimateController_listPage: {
         parameters: {
             query?: {
                 cursor?: string;
                 customerId?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
                 orderId?: string;
+                /** @description Rejected in cursor mode with 400 LIST_CURSOR_PARAM_FORBIDDEN. */
+                page?: string;
                 pageSize?: number;
+                /** @description Use `cursor` for ADR-0035 keyset paging. Omit or `offset` keeps the legacy Load more contract. */
+                pagination?: "offset" | "cursor";
+                /** @description Cursor mode only: free-text search across estimate number, work order number, customer name, and vehicle plate. */
+                search?: string;
                 sentFrom?: string;
                 sentTo?: string;
+                /** @description Cursor mode only: sort direction */
+                sortDirection?: "asc" | "desc";
+                /** @description Cursor mode only: field name to sort by */
+                sortField?: string;
                 status?: components["schemas"]["WorkshopEstimateStatus"];
             };
-            header?: never;
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -24529,7 +24701,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -24564,7 +24736,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -24636,7 +24808,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
                 sourceSystem: string;
             };
             header?: never;

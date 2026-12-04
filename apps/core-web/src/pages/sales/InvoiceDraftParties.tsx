@@ -2,6 +2,7 @@ import { format } from "date-fns"
 import { useTranslation } from "react-i18next"
 
 import { CustomerSearch } from "@/components/sales/CustomerSearch"
+import { CustomerBlockBadge } from "@/components/customers/CustomerBlockBadge"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import type { useInvoiceEditor } from "@/hooks/useInvoiceEditor"
@@ -21,7 +22,8 @@ export function InvoiceDraftParties({ editor }: { editor: InvoiceEditor }) {
         <CustomerSearch value={editor.customer} onChange={editor.setCustomer} />
 
         {editor.customer && (
-          <div className="text-sm text-muted-foreground mt-2 pl-1 border-l-2 border-border">
+          <div className="text-sm text-muted-foreground mt-2 pl-1 border-l-2 border-border space-y-1">
+            <CustomerBlockBadge blockLevel={editor.customer.block_level} blockReason={editor.customer.block_reason} />
             <p>{editor.customer.address_street || t("invoices.draft.noStreet")}</p>
             <p>{editor.customer.address_zip} {editor.customer.address_city}</p>
             <p>{editor.customer.address_country}</p>

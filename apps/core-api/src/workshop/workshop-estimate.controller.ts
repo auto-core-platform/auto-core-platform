@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -13,13 +14,18 @@ import {
 import {
   ApiBody,
   ApiCreatedResponse,
+  ApiHeader,
   ApiOkResponse,
+  ApiOperation,
   ApiProduces,
   ApiTags,
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { pipeline } from 'node:stream/promises';
+import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
+import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { PdfWorker } from '../common/pdf/index.js';
+import { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 import {
   WorkshopEstimateListResponseDto,
   WorkshopEstimateResponseDto,
@@ -27,10 +33,12 @@ import {
 } from './dto/workshop-estimate-response.dto.js';
 import {
   ListWorkshopEstimatesQueryDto,
+  WorkshopEstimatesCappedCountQueryDto,
   WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE,
 } from './dto/list-workshop-estimates-query.dto.js';
 import { WorkshopEstimateListPageResponseDto } from './dto/workshop-estimate-list-page.dto.js';
 import { toEstimateListRowDto } from './workshop-estimate-list-page.mapper.js';
+import { WorkshopEstimateListService } from './workshop-estimate-list.service.js';
 import { WorkshopEstimateSiteVersionListService } from './workshop-estimate-site-version-list.service.js';
 import { WorkshopOrderCommunicationsResponseDto } from './dto/workshop-order-communications.dto.js';
 import { RecordWorkshopEstimateDecisionDto } from './dto/record-workshop-estimate-decision.dto.js';
@@ -77,6 +85,7 @@ export class WorkshopEstimateController {
     private readonly overrunNotices: WorkshopOverrunNoticeService,
     private readonly mechanicFindings: WorkshopMechanicFindingService,
     private readonly siteVersionList: WorkshopEstimateSiteVersionListService,
+    private readonly estimateList: WorkshopEstimateListService,
   ) {}
 
   @Get('orders/:id/mechanic-findings')
@@ -87,8 +96,8 @@ export class WorkshopEstimateController {
 
   @Post('orders/:id/estimates')
   @ApiCreatedResponse({ type: WorkshopEstimateResponseDto })
-  create(@Param('id') id: string) {
-    return this.estimates.createForOrder(id);
+  create(@Param('id') id: string, @Body() body?: CustomerBlockOverrideDto) {
+    return this.estimates.createForOrder(id, body);
   }
 
   @Get('orders/:id/estimates')
@@ -109,15 +118,38 @@ export class WorkshopEstimateController {
     return this.estimates.createRevision(id);
   }
 
+  @Get('estimates/capped-count')
+  @ApiOperation({
+    operationId: 'WorkshopEstimateController_cappedCount',
+    summary: 'Bounded match count for the workshop estimates list (ADR-0035)',
+  })
+  @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
+  @ApiOkResponse({ type: CappedListCountResponseDto })
+  cappedCount(
+    @Query() query: WorkshopEstimatesCappedCountQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    return this.estimateList.cappedListCount(query, scopeContext);
+  }
+
   /**
-   * Estimate versions of the active site, newest sent first, with an opaque cursor (AUT-795). A thin wrapper of the
-   * read model the MCP tool `list_estimates` uses; roles are the same as for `GET estimates/:versionId`.
+   * Estimate versions of the active site, newest sent first. `pagination=cursor` uses ADR-0035 keyset
+   * paging behind Scope Context (ADR-0038); omitting it keeps the legacy Load more contract (AUT-795).
    */
   @Get('estimates')
+  @ApiHeader({
+    name: SCOPE_CONTEXT_HEADER,
+    required: false,
+    description: 'Required in cursor mode (ADR-0038).',
+  })
   @ApiOkResponse({ type: WorkshopEstimateListPageResponseDto })
   async listPage(
     @Query() query: ListWorkshopEstimatesQueryDto,
-  ): Promise<WorkshopEstimateListPageResponseDto> {
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    if (query.pagination === 'cursor') {
+      return this.estimateList.listWithCursor(query, scopeContext);
+    }
     const pageSize = query.pageSize ?? WORKSHOP_ESTIMATE_LIST_DEFAULT_PAGE_SIZE;
     const { rows, nextCursor } = await this.siteVersionList.listPage({
       customerId: query.customerId,

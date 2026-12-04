@@ -1,6 +1,8 @@
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowLeft, Loader2 } from 'lucide-react'
+import { ArrowLeft } from 'lucide-react'
+import { useAuthSession } from '@/api/auth-session'
 import type { StockTransfer } from '@/api/stock-transfers'
 import {
   AlertDialog,
@@ -11,18 +13,25 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { StatusBadge } from '@/components/status/StatusBadge'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import {
+  createStockTransferDetailActions,
+  type StockTransferDetailActionContext,
+  type StockTransferDetailActionRecord,
+} from '@/features/actions/stock-transfer-actions'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { formatDateTime } from '@/lib/format'
 import type { TransferAccess } from './stock-transfer-detail-logic'
 import type { useFulfilmentActions, useRequestActions } from './use-stock-transfer-detail'
 
 interface ReasonDialogProps {
-  triggerLabel: string
+  open: boolean
+  onOpenChange: (open: boolean) => void
   title: string
   description: string
   reasonLabel: string
@@ -35,7 +44,8 @@ interface ReasonDialogProps {
 }
 
 function ReasonDialog({
-  triggerLabel,
+  open,
+  onOpenChange,
   title,
   description,
   reasonLabel,
@@ -47,10 +57,7 @@ function ReasonDialog({
   onConfirm,
 }: ReasonDialogProps) {
   return (
-    <AlertDialog>
-      <AlertDialogTrigger asChild>
-        <Button variant="outline">{triggerLabel}</Button>
-      </AlertDialogTrigger>
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
@@ -81,11 +88,6 @@ interface TransferActionButtonsProps {
   fulfilmentActions: ReturnType<typeof useFulfilmentActions>
 }
 
-function PendingMark({ pending }: { pending: boolean }) {
-  if (!pending) return null
-  return <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" />
-}
-
 function TransferActionButtons({
   transfer,
   access,
@@ -94,38 +96,107 @@ function TransferActionButtons({
   fulfilmentActions,
 }: TransferActionButtonsProps) {
   const { t } = useTranslation(['inventory', 'common'])
+  const role = useAuthSession().data?.activeRole ?? undefined
+  const [rejectOpen, setRejectOpen] = useState(false)
+  const [cancelOpen, setCancelOpen] = useState(false)
+
+  const [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction] =
+    useMemo(() => createStockTransferDetailActions(t), [t])
+
+  const record: StockTransferDetailActionRecord = useMemo(
+    () => ({
+      ...transfer,
+      access,
+      shipReady,
+      shipPending: fulfilmentActions.shipPending,
+      approvePending: requestActions.approvePending,
+      receivePending: fulfilmentActions.receivePending,
+      returnPending: fulfilmentActions.returnPending,
+    }),
+    [
+      access,
+      fulfilmentActions.receivePending,
+      fulfilmentActions.returnPending,
+      fulfilmentActions.shipPending,
+      requestActions.approvePending,
+      shipReady,
+      transfer,
+    ],
+  )
+
+  const runContext: StockTransferDetailActionContext = useMemo(
+    () => ({
+      approve: (target) => requestActions.approve(target),
+      openRejectDialog: () => setRejectOpen(true),
+      openCancelDialog: () => setCancelOpen(true),
+      ship: (target) => fulfilmentActions.ship(target),
+      receive: (target) => fulfilmentActions.receive(target),
+      returnUnreceived: (target) => fulfilmentActions.returnUnreceived(target),
+    }),
+    [fulfilmentActions, requestActions],
+  )
+
+  usePublishCurrentRecordActions(
+    'stock_transfer',
+    record,
+    [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction],
+    runContext,
+    role,
+    transfer.transferNumber,
+  )
 
   return (
     <div className="flex flex-wrap justify-end gap-2">
+      <RegistryActionButton
+        action={approveAction}
+        record={record}
+        runContext={runContext}
+        role={role}
+        variant="default"
+        showIcon={false}
+        className="max-sm:min-h-11"
+        aria-busy={requestActions.approvePending}
+        loading={requestActions.approvePending}
+      />
+
+      <RegistryActionButton
+        action={rejectAction}
+        record={record}
+        runContext={runContext}
+        role={role}
+        variant="outline"
+        showIcon={false}
+      />
+
       {access.canApprove ? (
-        <>
-          <Button
-            className="max-sm:min-h-11"
-            aria-busy={requestActions.approvePending}
-            onClick={() => void requestActions.approve(transfer)}
-            disabled={requestActions.approvePending}
-          >
-            <PendingMark pending={requestActions.approvePending} />
-            {t('inventory:actions.approve')}
-          </Button>
-          <ReasonDialog
-            triggerLabel={t('inventory:actions.reject')}
-            title={t('inventory:stockTransfers.detail.rejectDialog.title')}
-            description={t('inventory:stockTransfers.detail.rejectDialog.description')}
-            reasonLabel={t('inventory:stockTransfers.detail.rejectDialog.reasonOptional')}
-            inputId="reject-reason"
-            reason={requestActions.rejectReason}
-            onReasonChange={requestActions.setRejectReason}
-            dismissLabel={t('inventory:actions.keepRequest')}
-            confirmLabel={t('inventory:actions.reject')}
-            onConfirm={() => void requestActions.reject(transfer)}
-          />
-        </>
+        <ReasonDialog
+          open={rejectOpen}
+          onOpenChange={setRejectOpen}
+          title={t('inventory:stockTransfers.detail.rejectDialog.title')}
+          description={t('inventory:stockTransfers.detail.rejectDialog.description')}
+          reasonLabel={t('inventory:stockTransfers.detail.rejectDialog.reasonOptional')}
+          inputId="reject-reason"
+          reason={requestActions.rejectReason}
+          onReasonChange={requestActions.setRejectReason}
+          dismissLabel={t('inventory:actions.keepRequest')}
+          confirmLabel={t('inventory:actions.reject')}
+          onConfirm={() => void requestActions.reject(transfer)}
+        />
       ) : null}
+
+      <RegistryActionButton
+        action={cancelAction}
+        record={record}
+        runContext={runContext}
+        role={role}
+        variant="outline"
+        showIcon={false}
+      />
 
       {access.canCancel ? (
         <ReasonDialog
-          triggerLabel={t('common:actions.cancel')}
+          open={cancelOpen}
+          onOpenChange={setCancelOpen}
           title={t('inventory:stockTransfers.detail.cancelDialog.title')}
           description={t('inventory:stockTransfers.detail.cancelDialog.description')}
           reasonLabel={t('inventory:stockTransfers.detail.cancelDialog.reasonOptional')}
@@ -138,42 +209,41 @@ function TransferActionButtons({
         />
       ) : null}
 
-      {access.canShip ? (
-        <Button
-          className="max-sm:min-h-11"
-          aria-busy={fulfilmentActions.shipPending}
-          onClick={() => void fulfilmentActions.ship(transfer)}
-          disabled={fulfilmentActions.shipPending || !shipReady}
-        >
-          <PendingMark pending={fulfilmentActions.shipPending} />
-          {t('inventory:actions.ship')}
-        </Button>
-      ) : null}
+      <RegistryActionButton
+        action={shipAction}
+        record={record}
+        runContext={runContext}
+        role={role}
+        variant="default"
+        showIcon={false}
+        className="max-sm:min-h-11"
+        aria-busy={fulfilmentActions.shipPending}
+        loading={fulfilmentActions.shipPending}
+      />
 
-      {access.canReceive ? (
-        <Button
-          className="max-sm:min-h-11"
-          aria-busy={fulfilmentActions.receivePending}
-          onClick={() => void fulfilmentActions.receive(transfer)}
-          disabled={fulfilmentActions.receivePending}
-        >
-          <PendingMark pending={fulfilmentActions.receivePending} />
-          {t('inventory:actions.receiveStock')}
-        </Button>
-      ) : null}
+      <RegistryActionButton
+        action={receiveAction}
+        record={record}
+        runContext={runContext}
+        role={role}
+        variant="default"
+        showIcon={false}
+        className="max-sm:min-h-11"
+        aria-busy={fulfilmentActions.receivePending}
+        loading={fulfilmentActions.receivePending}
+      />
 
-      {access.canReturn ? (
-        <Button
-          variant="outline"
-          className="max-sm:min-h-11"
-          aria-busy={fulfilmentActions.returnPending}
-          onClick={() => void fulfilmentActions.returnUnreceived(transfer)}
-          disabled={fulfilmentActions.returnPending}
-        >
-          <PendingMark pending={fulfilmentActions.returnPending} />
-          {t('inventory:actions.returnUnreceived')}
-        </Button>
-      ) : null}
+      <RegistryActionButton
+        action={returnAction}
+        record={record}
+        runContext={runContext}
+        role={role}
+        variant="outline"
+        showIcon={false}
+        className="max-sm:min-h-11"
+        aria-busy={fulfilmentActions.returnPending}
+        loading={fulfilmentActions.returnPending}
+      />
     </div>
   )
 }

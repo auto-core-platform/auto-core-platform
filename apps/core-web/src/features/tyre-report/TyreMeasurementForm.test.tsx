@@ -82,7 +82,11 @@ describe('TyreMeasurementForm', () => {
     fireEvent.click(screen.getByLabelText('Reserverad erfassen'))
     for (const input of screen.getAllByRole('spinbutton')) {
       expect(input).toHaveValue(null)
-      expect(input).toBeRequired()
+    }
+    for (const position of ['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts', 'Reserverad']) {
+      expect(screen.getByLabelText(`${position} Mitte`)).toBeRequired()
+      expect(screen.getByLabelText(`${position} Innen`)).not.toBeRequired()
+      expect(screen.getByLabelText(`${position} Außen`)).not.toBeRequired()
     }
     expect(valueSetter).not.toHaveBeenCalledWith(NaN)
     expect(consoleWarn).not.toHaveBeenCalled()
@@ -138,6 +142,25 @@ describe('TyreMeasurementForm', () => {
     expect(screen.getByLabelText('Front left Inner')).toHaveAttribute('aria-invalid', 'true')
     expect(screen.getByLabelText('Front left Middle')).toHaveAttribute('aria-invalid', 'true')
     expect(onSave).not.toHaveBeenCalled()
+  })
+
+  it('enables save when only the middle tread is filled and omits inner and outer', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<TyreMeasurementForm onSave={onSave} />)
+    for (const position of ['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts']) {
+      fireEvent.change(screen.getByLabelText(`${position} Mitte`), { target: { value: '3.5' } })
+    }
+    const save = screen.getByRole('button', { name: 'Messung speichern' })
+    expect(save).toBeEnabled()
+    fireEvent.click(save)
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    const wheels = onSave.mock.calls[0][0].wheels as Array<Record<string, unknown>>
+    expect(wheels).toHaveLength(4)
+    for (const wheel of wheels) {
+      expect(wheel.treadMiddleMm).toBe(3.5)
+      expect(wheel).not.toHaveProperty('treadInnerMm')
+      expect(wheel).not.toHaveProperty('treadOuterMm')
+    }
   })
 
   it('starts with empty tread fields, uses a decimal keypad and saves all three points per wheel', async () => {

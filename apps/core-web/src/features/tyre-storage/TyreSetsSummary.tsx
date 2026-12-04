@@ -48,6 +48,7 @@ function TyreSetChip({ set, readOnly, setEditSet }: { set: TyreSet; readOnly: bo
           type="button"
           variant="ghost"
           size="sm"
+          data-action-id="tyreSet.edit"
           className="h-7 px-2 text-xs min-h-11 sm:min-h-0"
           onClick={() => setEditSet(set)}
         >
@@ -87,6 +88,7 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
             type="button"
             variant="outline"
             size="sm"
+            data-action-id="tyreSet.create"
             className="min-h-9"
             onClick={() => setCreateOpen(true)}
           >

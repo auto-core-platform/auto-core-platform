@@ -17,6 +17,8 @@ export async function seedCanonicalMigrationImportPresets(
   const entityTypes: ImportEntityType[] = [
     ImportEntityType.CUSTOMER,
     ImportEntityType.VEHICLE,
+    ImportEntityType.VENDOR,
+    ImportEntityType.PART,
     ImportEntityType.LABOR_OPERATION,
   ];
 

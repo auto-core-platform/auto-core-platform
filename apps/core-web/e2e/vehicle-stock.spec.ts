@@ -3,6 +3,7 @@ import { AutoCorePage } from './pom/AutoCorePage';
 import { createMockListResponse, createMockVehicleStockRow } from './utils/mock-factories';
 import { DE_VEHICLE_STOCK } from './helpers/de-vehicle-stock';
 import { DE_COMMON } from './helpers/de-common';
+import { deVehicleStock } from '../src/test/de-vehicleStock';
 import { mockCursorList, requestedBlocks } from './utils/cursor-list-mock';
 import { pageOverflow } from './utils/phone-layout';
 
@@ -57,7 +58,6 @@ test.describe('Blueprint: Vehicle Stock Module', () => {
     await draftTableRow.click({ button: 'right' });
     await expect(page.getByRole('button', { name: DE_VEHICLE_STOCK.shared.delete })).toBeVisible();
 
-    page.once('dialog', (dialog) => dialog.accept());
     const deleteRequest = page.waitForRequest(
       (req) =>
         req.method() === 'DELETE' &&
@@ -73,6 +73,9 @@ test.describe('Blueprint: Vehicle Stock Module', () => {
       },
     );
     await page.getByRole('button', { name: DE_VEHICLE_STOCK.shared.delete }).click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm.getByText(deVehicleStock.stockList.deleteDraftTitle)).toBeVisible();
+    await confirm.getByRole('button', { name: DE_VEHICLE_STOCK.shared.delete }).click();
     await deleteRequest;
 
     const stockTableRow = page.locator('[data-table-row="true"]').filter({ hasText: 'Volkswagen Golf' }).first();
@@ -262,5 +265,97 @@ test.describe('Vehicle stock — infinite list (AUT-890)', () => {
     await expect(page.getByRole('button', { name: dataTable.loading.retry })).toHaveCount(0);
     expect(listCalls).toBe(1);
     await testInfo.attach('aut-1066-vehicle-stock-403-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+
+  test('AUT-708: WHEN Cmd+K is opened on vehicle stock detail THEN registry actions appear at 1280px and 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock/veh-1'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          id: 'veh-1',
+          make: 'Audi',
+          model: 'A4',
+          year: 2021,
+          vin: 'WAUZZZ8K9BA000001',
+          stock_status: 'IN_STOCK',
+          cost_basis: '15000.00',
+          mileage: 42000,
+          color: 'Schwarz',
+          key_number: null,
+          registration_certificate_no: null,
+          reserved_for_customer: null,
+          ledger_entries: [],
+        }),
+      });
+    });
+
+    await new AutoCorePage(page, deVehicleStock.stockDetail.sell).navigate('/vehicle-stock/veh-1');
+    await expect(page.getByRole('button', { name: deVehicleStock.stockDetail.sell })).toBeEnabled();
+
+    await page.keyboard.press('Control+k');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByText(deVehicleStock.stockDetail.sell)).toBeVisible();
+    await expect(dialog.getByText(deVehicleStock.stockDetail.stockPrep)).toBeVisible();
+    await testInfo.attach('vehicle-stock-detail-palette-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(dialog.getByText(deVehicleStock.stockDetail.sell)).toBeVisible();
+    await testInfo.attach('vehicle-stock-detail-palette-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('AUT-708: WHEN a focused draft row is deleted from Cmd+K THEN the registry confirm opens at 1280px and 375px', async ({
+    page,
+  }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const draftRow = createMockVehicleStockRow({
+      id: 'draft-purchase-123',
+      make: 'Audi',
+      model: 'A4',
+      vin: 'WAUZZZ8K8DA000002',
+      plate: null,
+      stock_status: 'ON_ORDER',
+      draft_purchase_id: 'draft-purchase-123',
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicle-stock'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([draftRow])),
+      });
+    });
+
+    await new AutoCorePage(page, DE_VEHICLE_STOCK.stockList.addVehicle).navigate('/vehicle-stock');
+    await page.locator('[data-row-id="draft-purchase-123"]').click({ button: 'right' });
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Control+k');
+    const palette = page.getByRole('dialog');
+    const deleteAction = palette.locator('[data-action-id="vehicleStock.deleteDraft"]');
+    await expect(deleteAction).toBeVisible();
+    await deleteAction.click();
+    const confirm = page.getByRole('alertdialog');
+    await expect(confirm.getByText(deVehicleStock.stockList.deleteDraftTitle)).toBeVisible();
+    await expect(confirm.getByText(deVehicleStock.stockList.deleteDraftConfirm)).toBeVisible();
+    await testInfo.attach('vehicle-stock-delete-draft-confirm-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(confirm.getByText(deVehicleStock.stockList.deleteDraftTitle)).toBeVisible();
+    await testInfo.attach('vehicle-stock-delete-draft-confirm-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 });

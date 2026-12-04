@@ -17,13 +17,28 @@ function trimmedStringOrUndefined(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() ? value.trim() : undefined;
 }
 
+export function isIncadeaSource(sourceSystem?: string): boolean {
+  return (
+    typeof sourceSystem === 'string' &&
+    sourceSystem.trim().toLowerCase().startsWith('incadea')
+  );
+}
+
 /** Keeps only known option keys, with flags as strict booleans and invalid numbers dropped. */
 export function normalizeImportOptions(
   options?: ImportJobOptions,
+  sourceSystem?: string,
 ): ImportJobOptions {
+  const defaultGdpr = isIncadeaSource(sourceSystem);
   if (!options) {
-    return {};
+    return defaultGdpr ? { gdpr_activity_filter: true } : {};
   }
+  const gdprFilter =
+    options.gdpr_activity_filter !== undefined
+      ? options.gdpr_activity_filter === true
+      : defaultGdpr
+        ? true
+        : undefined;
   return {
     update_existing: options.update_existing === true,
     fill_empty_only: options.fill_empty_only === true,
@@ -36,6 +51,14 @@ export function normalizeImportOptions(
       options.price_jump_threshold_percent,
     ),
     vendor_id: trimmedStringOrUndefined(options.vendor_id),
+    ...(options.include_returned_history === true
+      ? { include_returned_history: true }
+      : {}),
+    // Omitted stays omitted: false rejects an unmatched bin_label.
+    ...(typeof options.allow_bin_label_only === 'boolean'
+      ? { allow_bin_label_only: options.allow_bin_label_only }
+      : {}),
+    ...(gdprFilter !== undefined ? { gdpr_activity_filter: gdprFilter } : {}),
   };
 }
 

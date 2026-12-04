@@ -12,6 +12,9 @@ import { stripVehicleIdentityResolutionState } from '../vehicle/vehicle-identity
 import { omitInvoiceSnapshot } from './invoice-response.mapper.js';
 import { generateInvoiceNumber } from '../sales/helpers/invoice-number.helpers.js';
 import { extendEstimateRetentionForInvoicedOrder } from '../workshop/workshop-estimate-retention.helpers.js';
+import type { AuditService } from '../audit/audit.service.js';
+import type { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
+import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 
 export function assertInvoiceEligibleForIssue(invoice: {
   status: InvoiceStatus;
@@ -41,9 +44,21 @@ export async function executeIssueInvoice(
     tenantId: string;
     invoiceId: string;
     snapshotCommit: InvoiceSnapshotCommitService;
+    override?: CustomerBlockOverrideDto;
+    userRole?: string | null;
+    userId?: string | null;
+    auditService?: AuditService;
   },
 ) {
-  const { tenantId, invoiceId, snapshotCommit } = params;
+  const {
+    tenantId,
+    invoiceId,
+    snapshotCommit,
+    override,
+    userRole,
+    userId,
+    auditService,
+  } = params;
 
   const initialInvoice = await tx.invoice.findFirst({
     where: { id: invoiceId, tenant_id: tenantId },
@@ -84,6 +99,20 @@ export async function executeIssueInvoice(
   }
 
   assertInvoiceEligibleForIssue(invoice);
+
+  if (invoice.customer) {
+    await assertCustomerNotBlocked({
+      customer: invoice.customer,
+      action: 'INVOICING',
+      override,
+      userRole,
+      userId,
+      auditService,
+      tx,
+      targetEntityType: 'Invoice',
+      targetEntityId: invoiceId,
+    });
+  }
 
   const prepared = await snapshotCommit.prepareV2Snapshot({
     tx,

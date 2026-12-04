@@ -136,6 +136,8 @@ describe('McpOrderHistoryReadService', () => {
         address_city: null,
         address_zip: null,
         address_country: 'AT',
+        block_level: undefined,
+        block_reason: undefined,
         legacy_ids: [],
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
         updatedAt: new Date('2026-01-02T00:00:00.000Z'),

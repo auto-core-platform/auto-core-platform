@@ -371,6 +371,26 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_BLOCKED_INVOICING": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_BLOCKED_ORDERS": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_BLOCK_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_BLOCK_OVERRIDE_FORBIDDEN": {
+      "public": true,
+      "params": []
+    },
+    "CUSTOMER_BLOCK_OVERRIDE_REASON_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "CUSTOMER_HAS_ACTIVE_REFERENCES": {
       "public": true,
       "params": []
@@ -853,6 +873,18 @@
       "public": true,
       "params": []
     },
+    "IMPORT_CORE_PART_PENDING_TAX_REVIEW": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_ANONYMIZED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_GDPR_INACTIVE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []
@@ -877,6 +909,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_DUPLICATE_ACCOUNT_NUMBER_IN_FILE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_DUPLICATE_ARTICLE_NO_IN_FILE": {
       "public": true,
       "params": []
@@ -890,6 +926,10 @@
       "params": []
     },
     "IMPORT_DUPLICATE_EXTERNAL_ID_IN_FILE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_DUPLICATE_SKU_IN_FILE": {
       "public": true,
       "params": []
     },
@@ -925,7 +965,15 @@
       "public": true,
       "params": []
     },
+    "IMPORT_INVALID_BOOLEAN": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_INVALID_COST_PRICE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_INVALID_EAN": {
       "public": true,
       "params": []
     },
@@ -949,11 +997,19 @@
       "public": true,
       "params": []
     },
+    "IMPORT_INVALID_RETAIL_PRICE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_INVALID_SOURCE_KEY": {
       "public": true,
       "params": []
     },
     "IMPORT_INVALID_STANDARD_AW": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_INVALID_SUPPORTED_BRANDS": {
       "public": true,
       "params": []
     },
@@ -1035,6 +1091,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_PART_NAME_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_POSSIBLE_DUPLICATE": {
       "public": true,
       "params": []
@@ -1051,6 +1111,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_SKU_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_SOURCE_ALREADY_EXISTS": {
       "public": true,
       "params": []
@@ -1063,11 +1127,59 @@
       "public": true,
       "params": []
     },
+    "IMPORT_SUPERSESSION_CYCLE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_SUPPLIER_ARTICLE_NO_REQUIRED": {
       "public": true,
       "params": []
     },
     "IMPORT_SUPPLIER_VENDOR_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_AMBIGUOUS_BIN": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_BIN_LABEL_ONLY": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_INCOMPLETE_DATA": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_MIXED_SEASONS": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_RETURNED_HISTORY_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_RETURNED_OLDER_THAN_12_MONTHS": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_STATUS_NOT_IN_SCOPE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_UNKNOWN_BIN": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_TYRE_UNKNOWN_SITE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNIT_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNKNOWN_BRAND": {
       "public": true,
       "params": []
     },
@@ -1079,11 +1191,23 @@
       "public": true,
       "params": []
     },
+    "IMPORT_UNKNOWN_REVENUE_GROUP": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_UNKNOWN_SOURCE": {
       "public": true,
       "params": []
     },
+    "IMPORT_UNKNOWN_SUPERSESSION_TARGET": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_UNKNOWN_VEHICLE": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNKNOWN_VENDOR": {
       "public": true,
       "params": []
     },
@@ -1096,6 +1220,26 @@
       "params": []
     },
     "IMPORT_VALUE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VENDOR_ADDRESS_NOT_STORED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VENDOR_NAME_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_VENDOR_PLACEHOLDER_EMAIL": {
       "public": true,
       "params": []
     },

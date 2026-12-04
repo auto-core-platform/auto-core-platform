@@ -41,6 +41,10 @@ export function canManageCustomerNotes(role: string | null | undefined): boolean
   return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
 }
 
+export function canLiftCustomerLegacyRestriction(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+}
+
 /** Mirrors list delete access: any signed-in role that can open the customer list. */
 export function canDeleteCustomerFromList(role: string | null | undefined): boolean {
   return role !== ''
@@ -145,4 +149,48 @@ export function canManageVehicleParties(role: string | null | undefined): boolea
 /** Same roles as the customer consent ledger. */
 export function canManageCustomerConsent(role: string | null | undefined): boolean {
   return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+}
+
+/** HR management actions (employees, leave approvals/adjustments) are restricted to OWNER/ADMIN. */
+export function canManageHr(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN'
+}
+
+/** Team leave calendar and month navigation are visible to OWNER, ADMIN, and SALES. */
+export function canViewTeamLeave(role: string | null | undefined): boolean {
+  return canManageHr(role) || role === 'SALES'
+}
+
+/** Any signed-in member with an employee record can book leave. */
+export function canBookLeave(role: string | null | undefined): boolean {
+  return typeof role === 'string' && role !== ''
+}
+
+/** Mechanics (TECH) stay on the mechanic shell; back-office roles manage purchase orders and vendors. */
+export function canManagePurchaseOrders(role: string | null | undefined): boolean {
+  return role !== '' && role !== 'TECH'
+}
+
+export function canManageVendors(role: string | null | undefined): boolean {
+  return role !== '' && role !== 'TECH'
+}
+
+/** Tyre storage hotel write actions (edit, check-in, check-out, move, dispose, create). */
+export function canWriteTyreSet(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+}
+
+/** Printing a tyre-set tag is available to any viewer with an active session role. */
+export function canPrintTyreSetTag(role: string | null | undefined): boolean {
+  return role !== ''
+}
+
+/** Stock transfer creation is a back-office action (TECH stays in mechanic shell). */
+export function canCreateStockTransfer(role: string | null | undefined): boolean {
+  return canOpenBackOfficeDetail(role)
+}
+
+/** Approving or rejecting a stock transfer requires OWNER or ADMIN (plus source site membership). */
+export function canApproveOrRejectStockTransferRole(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN'
 }

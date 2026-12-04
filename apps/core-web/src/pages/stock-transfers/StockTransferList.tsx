@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Plus } from 'lucide-react'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useStockTransfers, type StockTransfer } from '@/api/stock-transfers'
 import { useAuthSession } from '@/api/auth-session'
-import { Button } from '@/components/ui/button'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { formatDate } from '@/lib/format'
@@ -95,7 +97,11 @@ export default function StockTransferList() {
     return rows
   }, [data, queryParams.filters, queryParams.search, queryParams.sortDirection, queryParams.sortField])
 
-  const activeSiteId = useAuthSession().data?.activeSiteId ?? null
+  const session = useAuthSession().data
+  const activeSiteId = session?.activeSiteId ?? null
+  const role = session?.activeRole ?? undefined
+  const createAction = useMemo(() => createStockTransferCreateAction(t), [t])
+  useActionParamOpen(ENTITY_ACTION_IDS.stockTransferCreate, () => setCreateOpen(true))
   const pending = useStockTransferPendingCreate(filteredData, dataUpdatedAt)
 
   const columns: ColumnDef<StockTransfer>[] = useMemo(
@@ -151,9 +157,14 @@ export default function StockTransferList() {
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('stockTransfers.list.title')}</h1>
         </div>
-        <Button className="max-sm:min-h-11" onClick={() => setCreateOpen(true)}>
-          <Plus className="mr-2 h-4 w-4" /> {t('stockTransfers.list.newTransfer')}
-        </Button>
+        <RegistryActionButton
+          action={createAction}
+          record={{ id: '' }}
+          runContext={{ openCreate: () => setCreateOpen(true) }}
+          role={role}
+          variant="default"
+          className="max-sm:min-h-11"
+        />
       </div>
 
       <DataTable

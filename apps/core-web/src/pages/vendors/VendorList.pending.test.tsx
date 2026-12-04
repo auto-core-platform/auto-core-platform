@@ -37,13 +37,13 @@ let listGate: { promise: Promise<Response>; resolve: (value: Response) => void }
 const pastSkeleton = () => act(() => new Promise((done) => setTimeout(done, 350)))
 const activatedSkeleton = () => document.querySelector('tbody .animate-pulse')
 
-function renderList() {
+function renderList(initialEntry = '/vendors') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <SavedViewsProvider userKey="test-user">
         <DashboardWidgetsProvider userKey="test-user">
-          <MemoryRouter initialEntries={['/vendors']}>
+          <MemoryRouter initialEntries={[initialEntry]}>
             <VendorList />
           </MemoryRouter>
         </DashboardWidgetsProvider>
@@ -170,5 +170,10 @@ describe('VendorList create behind a pending row (ADR-0036 R1)', () => {
     await pastSkeleton()
     expect(posts).toHaveLength(1)
     expect(screen.getAllByText('Nordteile')).toHaveLength(1)
+  })
+
+  it('opens VendorDialog when ?action=vendor.create is present', async () => {
+    renderList('/vendors?action=vendor.create')
+    expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 })

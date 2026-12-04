@@ -343,11 +343,65 @@ export const SUPPLIER_PRICE_LIST_IMPORT_FIELDS: ImportFieldDefinition[] = [
   },
 ]
 
+export const TYRE_SET_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  { key: 'external_id', required: true, headerAliases: ['external_id', 'reifensatz-nr', 'tyre set id'] },
+  { key: 'customer_external_id', required: true, headerAliases: ['customer_external_id', 'kunden-nr', 'customer id'] },
+  { key: 'vehicle_external_id', required: false, headerAliases: ['vehicle_external_id', 'fahrzeug-nr', 'vehicle id'] },
+  { key: 'site_code', required: true, headerAliases: ['site_code', 'standort-code', 'site code'] },
+  { key: 'bin_code', required: false, headerAliases: ['bin_code', 'lagerplatz-code', 'bin code'] },
+  { key: 'bin_label', required: false, headerAliases: ['bin_label', 'lagerplatz-bezeichnung', 'bin label'] },
+  { key: 'label', required: true, headerAliases: ['label', 'bezeichnung'] },
+  { key: 'season', required: true, headerAliases: ['season', 'saison'] },
+  { key: 'tyre_count', required: true, headerAliases: ['tyre_count', 'anzahl', 'tyre count'] },
+  { key: 'rim_type', required: true, headerAliases: ['rim_type', 'felgentyp', 'rim type'] },
+  { key: 'brand', required: false, headerAliases: ['brand', 'marke'] },
+  { key: 'model', required: false, headerAliases: ['model', 'modell'] },
+  { key: 'dimension', required: false, headerAliases: ['dimension'] },
+  { key: 'positions_json', required: false, headerAliases: ['positions_json', 'positionen (json)'] },
+  { key: 'condition_notes', required: false, headerAliases: ['condition_notes', 'zustandshinweise'] },
+  { key: 'status', required: true, headerAliases: ['status'] },
+  { key: 'stored_since', required: false, headerAliases: ['stored_since', 'eingelagert seit'] },
+  { key: 'last_change_on', required: false, headerAliases: ['last_change_on', 'letzte änderung'] },
+  { key: 'planned_swap_on', required: false, headerAliases: ['planned_swap_on', 'geplanter wechsel'] },
+]
+
+export const VENDOR_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  { key: 'external_id', required: true, headerAliases: ['external_id', 'lieferanten-nr'] },
+  { key: 'name', required: true, headerAliases: ['name', 'lieferantenname'] },
+  { key: 'account_number', required: true, headerAliases: ['account_number', 'kontonummer'] },
+  { key: 'email', required: false, headerAliases: ['email', 'e-mail'] },
+  { key: 'address_street', required: false, headerAliases: ['address_street', 'straße'] },
+  { key: 'address_zip', required: false, headerAliases: ['address_zip', 'plz'] },
+  { key: 'address_city', required: false, headerAliases: ['address_city', 'ort'] },
+  { key: 'address_country', required: false, headerAliases: ['address_country', 'land'] },
+  { key: 'supported_brands', required: false, headerAliases: ['supported_brands', 'marken'] },
+]
+
+export const PART_IMPORT_FIELDS: ImportFieldDefinition[] = [
+  { key: 'external_id', required: true, headerAliases: ['external_id', 'teile-nr'] },
+  { key: 'sku', required: true, headerAliases: ['sku', 'artikelnummer'] },
+  { key: 'name', required: true, headerAliases: ['name', 'bezeichnung'] },
+  { key: 'unit', required: true, headerAliases: ['unit', 'einheit'] },
+  { key: 'cost_price', required: false, headerAliases: ['cost_price', 'einkaufspreis'] },
+  { key: 'retail_price', required: true, headerAliases: ['retail_price', 'verkaufspreis'] },
+  { key: 'ean', required: false, headerAliases: ['ean'] },
+  { key: 'make', required: false, headerAliases: ['make', 'marke'] },
+  { key: 'revenue_group_code', required: false, headerAliases: ['revenue_group_code', 'erlösgruppe'] },
+  { key: 'vendor_external_id', required: false, headerAliases: ['vendor_external_id', 'lieferanten-nr'] },
+  { key: 'vendor_part_no', required: false, headerAliases: ['vendor_part_no', 'lieferanten-artikelnummer'] },
+  { key: 'superseded_by_external_id', required: false, headerAliases: ['superseded_by_external_id', 'ersetzt durch'] },
+  { key: 'core_charge_net', required: false, headerAliases: ['core_charge_net', 'altteilpfand'] },
+  { key: 'is_core_part', required: false, headerAliases: ['is_core_part', 'pfandteil'] },
+]
+
 const IMPORT_FIELDS_BY_ENTITY: Record<ImportEntityTypeUi, ImportFieldDefinition[]> = {
   CUSTOMER: CUSTOMER_IMPORT_FIELDS,
   VEHICLE: VEHICLE_IMPORT_FIELDS,
   SUPPLIER_PRICE_LIST: SUPPLIER_PRICE_LIST_IMPORT_FIELDS,
   LABOR_OPERATION: LABOR_OPERATION_IMPORT_FIELDS,
+  VENDOR: VENDOR_IMPORT_FIELDS,
+  PART: PART_IMPORT_FIELDS,
+  TYRE_SET: TYRE_SET_IMPORT_FIELDS,
 }
 
 export function getImportFieldsForEntity(entityType: ImportEntityTypeUi): ImportFieldDefinition[] {

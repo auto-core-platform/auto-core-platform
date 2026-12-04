@@ -10,7 +10,11 @@ import {
   ValidateIf,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
-import { CustomerType, DisplayLanguage } from '@prisma/client';
+import {
+  CustomerBlockLevel,
+  CustomerType,
+  DisplayLanguage,
+} from '@prisma/client';
 
 export class CreateCustomerDto {
   @ApiPropertyOptional({ enum: CustomerType, enumName: 'CustomerType' })
@@ -97,6 +101,23 @@ export class CreateCustomerDto {
   @IsEnum(DisplayLanguage)
   @IsOptional()
   preferred_language?: DisplayLanguage | null;
+
+  @ApiPropertyOptional({
+    enum: CustomerBlockLevel,
+    enumName: 'CustomerBlockLevel',
+  })
+  @IsEnum(CustomerBlockLevel)
+  @IsOptional()
+  block_level?: CustomerBlockLevel;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 500 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsString()
+  @MaxLength(500)
+  @IsOptional()
+  block_reason?: string | null;
 
   @ApiPropertyOptional({
     type: Object,

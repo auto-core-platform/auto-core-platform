@@ -11,6 +11,9 @@ const VEHICLE_FILE: MigrationCsvFileName = 'vehicles.csv';
 const LABOR_FILE: MigrationCsvFileName = 'labor_operations.csv';
 const PARTY_FILE: MigrationCsvFileName = 'vehicle_parties.csv';
 const DUE_DATE_FILE: MigrationCsvFileName = 'vehicle_due_dates.csv';
+const TYRE_SET_FILE: MigrationCsvFileName = 'tyre_sets.csv';
+const VENDOR_FILE: MigrationCsvFileName = 'vendors.csv';
+const PART_FILE: MigrationCsvFileName = 'parts.csv';
 
 export function buildCanonicalMigrationIdentityMapping(
   entityType: ImportEntityType,
@@ -30,6 +33,15 @@ export function buildCanonicalMigrationIdentityMapping(
   }
   if (entityType === ImportEntityType.VEHICLE_DUE_DATE) {
     return identityMapping(expectedHeadersForFile(DUE_DATE_FILE));
+  }
+  if (entityType === ImportEntityType.TYRE_SET) {
+    return identityMapping(expectedHeadersForFile(TYRE_SET_FILE));
+  }
+  if (entityType === ImportEntityType.VENDOR) {
+    return identityMapping(expectedHeadersForFile(VENDOR_FILE));
+  }
+  if (entityType === ImportEntityType.PART) {
+    return identityMapping(expectedHeadersForFile(PART_FILE));
   }
   return {};
 }

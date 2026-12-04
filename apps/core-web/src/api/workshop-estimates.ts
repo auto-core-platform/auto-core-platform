@@ -30,6 +30,11 @@ export const workshopEstimateKeys = {
   all: ['workshop', 'estimates'] as const,
   lists: () => [...workshopEstimateKeys.all, 'list'] as const,
   list: (filters: WorkshopEstimateListFilters) => [...workshopEstimateKeys.all, 'list', filters] as const,
+  cursorLists: () => [...workshopEstimateKeys.all, 'list', 'cursor'] as const,
+  cursorList: (params: Record<string, string | undefined>) =>
+    [...workshopEstimateKeys.cursorLists(), params] as const,
+  cappedCount: (filters: Record<string, string | undefined>) =>
+    [...workshopEstimateKeys.all, 'capped-count', filters] as const,
   order: (orderId: string) => [...workshopEstimateKeys.all, 'order', orderId] as const,
   version: (versionId: string) => [...workshopEstimateKeys.all, 'version', versionId] as const,
 }
@@ -94,12 +99,16 @@ export function useWorkshopOrderEstimate(orderId: string) {
 }
 
 /** Estimates of the active site, newest first, loaded page by page with the cursor of the previous page. */
-export function useWorkshopEstimateList(filters: WorkshopEstimateListFilters) {
+export function useWorkshopEstimateList(
+  filters: WorkshopEstimateListFilters,
+  options?: { enabled?: boolean },
+) {
   return useInfiniteQuery({
     queryKey: workshopEstimateKeys.list(filters),
     queryFn: ({ pageParam }) => fetchWorkshopEstimateListPage(filters, pageParam),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.meta.next_cursor ?? undefined,
+    enabled: options?.enabled ?? true,
   })
 }
 
@@ -121,14 +130,36 @@ function invalidateEstimate(queryClient: ReturnType<typeof useQueryClient>, orde
   ])
 }
 
+export type CreateWorkshopEstimateInput =
+  | string
+  | {
+      orderId: string
+      overrideCustomerBlock?: boolean
+      blockOverrideReason?: string
+    }
+
 export function useCreateWorkshopEstimate() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (orderId: string) => {
-      const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${orderId}/estimates`, { method: 'POST' })
+    mutationFn: async (input: CreateWorkshopEstimateInput) => {
+      const orderId = typeof input === 'string' ? input : input.orderId
+      const body =
+        typeof input === 'string' || !input.overrideCustomerBlock
+          ? undefined
+          : JSON.stringify({
+              overrideCustomerBlock: true,
+              blockOverrideReason: input.blockOverrideReason,
+            })
+      const response = await fetchWithAuth(
+        `${WORKSHOP_API}/orders/${orderId}/estimates`,
+        body
+          ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body }
+          : { method: 'POST' },
+      )
       return readJson<WorkshopEstimate>(response, 'Kostenvoranschlag konnte nicht erstellt werden.')
     },
-    onSuccess: (_estimate, orderId) => invalidateEstimate(queryClient, orderId),
+    onSuccess: (_estimate, input) =>
+      invalidateEstimate(queryClient, typeof input === 'string' ? input : input.orderId),
   })
 }
 

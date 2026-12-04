@@ -17,6 +17,7 @@
     "searchPlaceholder": "VIN, plate, vehicle, color",
     "statusFilterAria": "Filter by status",
     "allStatuses": "All statuses",
+    "deleteDraftTitle": "Delete draft purchase",
     "deleteDraftConfirm": "Delete this draft purchase?",
     "draftDeleted": "Draft purchase deleted",
     "deleteDraftFailed": "Failed to delete draft purchase",

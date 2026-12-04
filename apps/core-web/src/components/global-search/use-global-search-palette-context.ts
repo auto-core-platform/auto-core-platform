@@ -1,13 +1,21 @@
 import { useMemo } from 'react'
+import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { createCustomerPageActions, createPickerlExportAction, createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
+import { useDueTyreSets } from '@/api/tyre-storage'
+import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
+import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
+import { createPurchaseOrderListActions, createVendorListActions } from '@/features/actions/purchasing-vendor-actions'
+import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
+import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
+import { createVehiclePurchaseActions, createVehicleSaleActions, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
-import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextActionSection } from './global-search-context-actions'
+import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextAction, type PaletteContextActionSection } from './global-search-context-actions'
 
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
-import { getFocusedDataTableRowId } from '@/features/shortcuts/shortcut-guard'
+import { getPaletteDataTableRowId } from '@/features/shortcuts/shortcut-guard'
 import { buildPaletteContextSection } from './build-palette-context-section'
 import { intakePrefillForRecord } from './global-search-context-actions'
 import { parseGlobalSearchRecordRef } from './global-search-record-route'
@@ -16,33 +24,95 @@ import { useGlobalSearchRecordData } from './use-global-search-record-data'
 import { usePaletteContextRunContexts } from './use-palette-context-run-contexts'
 import { usePaletteContextTranslations } from './use-palette-context-translations'
 
-function listPageActions(
-  location: ReturnType<typeof useLocation>,
-  navigate: ReturnType<typeof useNavigate>,
-  role: string | undefined,
-  translations: ReturnType<typeof usePaletteContextTranslations>,
+type PageActionsCtx = {
+  location: ReturnType<typeof useLocation>
+  navigate: ReturnType<typeof useNavigate>
+  role: string | undefined
+  translations: ReturnType<typeof usePaletteContextTranslations>
+  inventoryT: ReturnType<typeof useTranslation<'inventory'>>['t']
+  dueCount: number
+}
+
+type PaletteItems = PaletteContextAction[]
+
+function openDialog(c: PageActionsCtx, actionId: string) {
+  c.navigate(buildActionDialogHref(c.location.pathname, actionId, c.location.search), { replace: true })
+}
+
+function mapNavigateActions<TRecord extends object>(
+  c: PageActionsCtx,
+  actions: EntityActionDefinition<TRecord, { navigate: PageActionsCtx['navigate']; location: PageActionsCtx['location'] }>[],
+  record: TRecord,
 ) {
-  if (location.pathname === APP_ROUTE_PATHS.vehiclePickerlDue) {
-    const action = createPickerlExportAction(translations.vehicles)
-    return mapRegistryActionsToPalette([action], role, {}, {
-      exportCsv: async () => {
-        navigate(buildActionDialogHref(location.pathname, action.id, location.search), { replace: true })
-      },
-    }, () => '')
-  }
-  const action = location.pathname === APP_ROUTE_PATHS.customers
-    ? createCustomerPageActions(translations.customers).create
-    : location.pathname === APP_ROUTE_PATHS.vehicles
-      ? createVehiclePageActions(translations.vehicles).create
-      : null
-  return action
-    ? mapRegistryActionsToPalette([action], role, { id: '' }, { navigate, location }, () => '')
-    : []
+  return mapRegistryActionsToPalette(actions, c.role, record, { navigate: c.navigate, location: c.location }, () => '')
+}
+
+function vehicleSaleNewActions(c: PageActionsCtx): PaletteItems {
+  const { back } = createVehicleSaleActions(c.translations.vehicleStock)
+  const vehicleId = new URLSearchParams(c.location.search).get('vehicleId') ?? ''
+  return mapRegistryActionsToPalette(
+    [back],
+    c.role,
+    { id: '', vehicleId, isDraft: true, isCancelled: false, isFinalizing: false, isDownloading: false, isSaving: false },
+    { navigate: c.navigate, onDownload: () => undefined, onFinalize: () => undefined },
+    () => '',
+  )
+}
+
+function tyreStorageActions(c: PageActionsCtx): PaletteItems {
+  const actions = createTyreStorageListActions(c.inventoryT, c.dueCount)
+  return mapRegistryActionsToPalette(actions, c.role, { dueCount: c.dueCount }, {
+    exportDueCsv: () => openDialog(c, ENTITY_ACTION_IDS.tyreSetExportDueCsv),
+    openCreate: () => openDialog(c, ENTITY_ACTION_IDS.tyreSetCreate),
+    setViewMode: (mode) => {
+      openDialog(c, mode === 'due' ? ENTITY_ACTION_IDS.tyreSetShowDue : ENTITY_ACTION_IDS.tyreSetShowAll)
+    },
+  }, () => '')
+}
+
+const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> = {
+  [APP_ROUTE_PATHS.vehiclePickerlDue]: (c) => {
+    const action = createPickerlExportAction(c.translations.vehicles)
+    return mapRegistryActionsToPalette([action], c.role, {}, { exportCsv: async () => openDialog(c, action.id) }, () => '')
+  },
+  [APP_ROUTE_PATHS.hrEmployees]: (c) => mapNavigateActions(c, [createHrEmployeeActions(c.translations.hr).create], {}),
+  [APP_ROUTE_PATHS.hrLeave]: (c) =>
+    areHrLeavePageActionsHidden() ? [] : mapNavigateActions(c, Object.values(createHrLeavePageActions(c.translations.hr)), {}),
+  [APP_ROUTE_PATHS.vehicleStock]: (c) =>
+    mapRegistryActionsToPalette(Object.values(createVehicleStockListActions(c.translations.vehicleStock)), c.role, {}, { navigate: c.navigate }, () => ''),
+  [APP_ROUTE_PATHS.vehicleStockPurchaseNew]: (c) =>
+    mapRegistryActionsToPalette(
+      [createVehiclePurchaseActions(c.translations.vehicleStock).back],
+      c.role,
+      { id: '', isDraft: true },
+      { navigate: c.navigate, receive: () => undefined },
+      () => '',
+    ),
+  [APP_ROUTE_PATHS.vehicleStockSaleNew]: vehicleSaleNewActions,
+  [APP_ROUTE_PATHS.purchaseOrders]: (c) =>
+    mapRegistryActionsToPalette([createPurchaseOrderListActions(c.translations.finance).create], c.role, {}, { navigate: c.navigate }, () => ''),
+  [APP_ROUTE_PATHS.vendors]: (c) => {
+    const action = createVendorListActions(c.translations.finance).create
+    return mapRegistryActionsToPalette([action], c.role, {}, { onOpenCreate: () => openDialog(c, action.id) }, () => '')
+  },
+  [APP_ROUTE_PATHS.stockTransfers]: (c) => {
+    const action = createStockTransferCreateAction(c.inventoryT)
+    return mapRegistryActionsToPalette([action], c.role, { id: '' }, { openCreate: () => openDialog(c, action.id) }, () => '')
+  },
+  [APP_ROUTE_PATHS.tyreStorage]: tyreStorageActions,
+  [APP_ROUTE_PATHS.customers]: (c) =>
+    mapNavigateActions(c, [createCustomerPageActions(c.translations.customers).create], { id: '' }),
+  [APP_ROUTE_PATHS.vehicles]: (c) =>
+    mapNavigateActions(c, [createVehiclePageActions(c.translations.vehicles).create], { id: '' }),
+}
+
+function listPageActions(ctx: PageActionsCtx): PaletteItems {
+  return PAGE_ACTION_BUILDERS[ctx.location.pathname]?.(ctx) ?? []
 }
 
 function usePaletteRecordRef(open: boolean, pathname: string) {
   // Capture the active row before the dialog takes focus.
-  const rowId = useMemo(() => (open ? getFocusedDataTableRowId() : null), [open])
+  const rowId = useMemo(() => (open ? getPaletteDataTableRowId(pathname) : null), [open, pathname])
   return useMemo(() => parseGlobalSearchRecordRef(pathname, rowId), [pathname, rowId])
 }
 
@@ -83,11 +153,14 @@ function usePaletteRecordActions(
 
 export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const translations = usePaletteContextTranslations()
+  const { t: inventoryT } = useTranslation('inventory')
   const session = useAuthSession().data
   const role = session?.activeRole
   const location = useLocation()
   const navigate = useNavigate()
 
+  const onTyreList = location.pathname === APP_ROUTE_PATHS.tyreStorage
+  const dueCount = useDueTyreSets(open && onTyreList).data?.data.length ?? 0
   const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)
   const { recordData, recordSection } = usePaletteRecordActions(
@@ -100,7 +173,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   )
   const pageItems = open && !entityPrefixFilter
     ? filterPaletteContextActions(
-        listPageActions(location, navigate, role, translations),
+        listPageActions({ location, navigate, role, translations, inventoryT, dueCount }),
         query,
       )
     : []

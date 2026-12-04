@@ -192,6 +192,9 @@ describe('DataImportSettingsTab characterization', () => {
         entityLabels.VEHICLE,
         entityLabels.SUPPLIER_PRICE_LIST,
         entityLabels.LABOR_OPERATION,
+        entityLabels.VENDOR,
+        entityLabels.PART,
+        entityLabels.TYRE_SET,
       ])
       expect(entityLabels.VEHICLE_PARTY).toBeTruthy()
       expect(entityLabels.VEHICLE_DUE_DATE).toBeTruthy()

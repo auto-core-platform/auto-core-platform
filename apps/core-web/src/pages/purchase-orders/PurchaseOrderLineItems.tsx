@@ -5,6 +5,7 @@ import { getErrorMessage } from "@/lib/error-utils";
 import { Trash2 } from "lucide-react";
 import { useDeletePOItem } from "@/api/purchase-orders";
 import type { PurchaseOrder, PurchaseOrderItem } from "@/api/types";
+import { ENTITY_ACTION_IDS, executeEntityAction, type EntityActionDefinition } from "@/features/actions/entity-action";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -119,6 +120,7 @@ function LineItemRow({
         <Button
           size="icon"
           variant="ghost"
+          data-action-id={ENTITY_ACTION_IDS.purchaseOrderDeleteItem}
           aria-label={`${t("purchaseOrders.detail.deleteItem")} ${sku} ${name}`}
           onClick={() => onDelete(item.id)}
           disabled={isReceived}
@@ -150,22 +152,36 @@ export function LineItemsTable({
   const deleteItem = useDeletePOItem();
 
   const handleDeleteItem = (itemId: string) => {
-    if (confirm(t("purchaseOrders.detail.deleteItemConfirm"))) {
-      deleteItem.mutate(
-        {
-          orderId: po.id,
-          itemId,
-        },
-        {
-          onSuccess: () => {
-            toast.success(t("purchaseOrders.detail.toast.itemDeleted"));
+    const deleteAction: EntityActionDefinition<{ orderId: string; itemId: string }, Record<string, never>> = {
+      id: ENTITY_ACTION_IDS.purchaseOrderDeleteItem,
+      kind: "run",
+      label: t("purchaseOrders.detail.deleteItem"),
+      destructive: true,
+      confirm: {
+        title: t("purchaseOrders.detail.deleteItem"),
+        description: t("purchaseOrders.detail.deleteItemConfirm"),
+        confirmLabel: t("actions.delete"),
+      },
+      isAllowedForRole: () => true,
+      isEnabled: () => true,
+      run: ({ orderId, itemId: targetItemId }) => {
+        deleteItem.mutate(
+          {
+            orderId,
+            itemId: targetItemId,
           },
-          onError: (error) => {
-            toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.deleteItemFailed")));
+          {
+            onSuccess: () => {
+              toast.success(t("purchaseOrders.detail.toast.itemDeleted"));
+            },
+            onError: (error) => {
+              toast.error(getErrorMessage(error, t("purchaseOrders.detail.toast.deleteItemFailed")));
+            },
           },
-        },
-      );
-    }
+        );
+      },
+    };
+    executeEntityAction(deleteAction, { orderId: po.id, itemId }, {});
   };
 
   return (

@@ -64,12 +64,16 @@ describe('validateMigrationBundle', () => {
   it('accepts the synthetic migration-csv-v1 fixture bundle', () => {
     const customers = loadFixture('customers.csv');
     const vehicles = loadFixture('vehicles.csv');
+    const vendors = loadFixture('vendors.csv');
+    const parts = loadFixture('parts.csv');
     const manifest = parseMigrationManifestJson(loadFixture('manifest.json'));
     const issues = validateMigrationBundle({
       manifest,
       files: {
         'customers.csv': customers,
         'vehicles.csv': vehicles,
+        'vendors.csv': vendors,
+        'parts.csv': parts,
       },
     });
     expect(issues).toEqual([]);
@@ -206,7 +210,7 @@ describe('validateMigrationBundle', () => {
     ).toBe(true);
   });
 
-  it('reports unsupported anonymized=true on customers', () => {
+  it('allows anonymized=true on customers (handled by customer import SKIP)', () => {
     const parsedHeader = parseCanonicalMigrationCsv(
       headerOnlyCanonicalCsvBytes('customers.csv'),
     );
@@ -244,7 +248,7 @@ describe('validateMigrationBundle', () => {
           i.code === MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_UNSUPPORTED_CAPABILITY &&
           i.field === 'anonymized',
       ),
-    ).toBe(true);
+    ).toBe(false);
   });
 
   it('reports unsupported inventory_role=USED on vehicles', () => {

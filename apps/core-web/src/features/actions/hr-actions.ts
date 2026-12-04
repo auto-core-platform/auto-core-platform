@@ -1,0 +1,242 @@
+import { useCallback, useEffect, useMemo } from 'react'
+import type { TFunction } from 'i18next'
+import { useNavigate } from 'react-router-dom'
+import { CalendarPlus, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
+import { toast } from 'sonner'
+
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { getErrorMessage } from '@/lib/error-utils'
+import { canBookLeave, canManageHr, canViewTeamLeave } from './action-role-predicates'
+import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
+import { ENTITY_ACTION_IDS, toDataTableContextActions, type EntityActionDefinition } from './entity-action'
+import { usePublishMountedRecordActions } from './use-current-record-actions'
+import { useActionParamDispatch } from './use-action-dialog-param'
+
+let hrLeavePageActionsHidden = false
+
+/** The leave page hides book and month moves when the member has no employee record. */
+export function setHrLeavePageActionsHidden(hidden: boolean): void {
+  hrLeavePageActionsHidden = hidden
+}
+
+export function areHrLeavePageActionsHidden(): boolean {
+  return hrLeavePageActionsHidden
+}
+
+export type HrPageActionContext = RecordActionNavigation & {
+  onOpenCreate?: () => void
+  onPreviousMonth?: () => void
+  onNextMonth?: () => void
+}
+
+export type HrLeaveCancelRecord = {
+  id: string
+  canCancel: boolean
+}
+
+type CancelableLeaveBooking = {
+  id: string
+  status: string
+  employeeId: string
+  startOn: string
+}
+
+function canCancelLeaveBooking(
+  booking: CancelableLeaveBooking,
+  isManager: boolean,
+  employeeId: string | undefined,
+  today: string,
+): boolean {
+  return booking.status === 'BOOKED' && (
+    isManager || (booking.employeeId === employeeId && booking.startOn >= today)
+  )
+}
+
+export type HrLeaveCancelContext = {
+  onCancel: (bookingId: string) => void | Promise<void>
+}
+
+export function createHrEmployeeActions(t: TFunction<'hr'>) {
+  const create: EntityActionDefinition<object, HrPageActionContext> = {
+    id: ENTITY_ACTION_IDS.hrEmployeeCreate,
+    kind: 'dialog',
+    label: t('employees.createButton'),
+    icon: UserPlus,
+    isAllowedForRole: canManageHr,
+    isEnabled: () => true,
+    run: (_record, context) => {
+      if (context.onOpenCreate) {
+        context.onOpenCreate()
+        return
+      }
+      openRecordActionDialog(APP_ROUTE_PATHS.hrEmployees, ENTITY_ACTION_IDS.hrEmployeeCreate, context)
+    },
+  }
+
+  return { create }
+}
+
+export function createHrLeavePageActions(t: TFunction<'hr'>) {
+  const book: EntityActionDefinition<object, HrPageActionContext> = {
+    id: ENTITY_ACTION_IDS.hrLeaveBook,
+    kind: 'dialog',
+    label: t('leave.bookLeave'),
+    icon: CalendarPlus,
+    isAllowedForRole: canBookLeave,
+    isEnabled: () => true,
+    run: (_record, context) => {
+      if (context.onOpenCreate) {
+        context.onOpenCreate()
+        return
+      }
+      openRecordActionDialog(APP_ROUTE_PATHS.hrLeave, ENTITY_ACTION_IDS.hrLeaveBook, context)
+    },
+  }
+
+  const previousMonth: EntityActionDefinition<object, HrPageActionContext> = {
+    id: ENTITY_ACTION_IDS.hrLeavePreviousMonth,
+    kind: 'run',
+    label: t('leave.previous'),
+    icon: ChevronLeft,
+    isAllowedForRole: canViewTeamLeave,
+    isEnabled: () => true,
+    run: (_record, context) => {
+      if (context.onPreviousMonth) {
+        context.onPreviousMonth()
+        return
+      }
+      openRecordActionDialog(APP_ROUTE_PATHS.hrLeave, ENTITY_ACTION_IDS.hrLeavePreviousMonth, context)
+    },
+  }
+
+  const nextMonth: EntityActionDefinition<object, HrPageActionContext> = {
+    id: ENTITY_ACTION_IDS.hrLeaveNextMonth,
+    kind: 'run',
+    label: t('leave.next'),
+    icon: ChevronRight,
+    isAllowedForRole: canViewTeamLeave,
+    isEnabled: () => true,
+    run: (_record, context) => {
+      if (context.onNextMonth) {
+        context.onNextMonth()
+        return
+      }
+      openRecordActionDialog(APP_ROUTE_PATHS.hrLeave, ENTITY_ACTION_IDS.hrLeaveNextMonth, context)
+    },
+  }
+
+  return { book, previousMonth, nextMonth }
+}
+
+export function createHrLeaveCancelAction(
+  t: TFunction<'hr'>,
+): EntityActionDefinition<HrLeaveCancelRecord, HrLeaveCancelContext> {
+  return {
+    id: ENTITY_ACTION_IDS.hrLeaveCancel,
+    kind: 'run',
+    label: t('leave.cancel'),
+    destructive: true,
+    confirm: {
+      title: t('leave.cancelConfirmTitle'),
+      description: t('leave.cancelConfirmDescription'),
+      confirmLabel: t('leave.cancel'),
+    },
+    isAllowedForRole: canBookLeave,
+    isEnabled: (record) => record.canCancel,
+    run: (record, { onCancel }) => onCancel(record.id),
+  }
+}
+
+export function useHrLeaveRegistryActions({
+  t,
+  isMissingEmployee,
+  showsTeamLeave,
+  openCreateSheet,
+  shiftMonthBy,
+  role,
+  bookings,
+  isManager,
+  employeeId,
+  today,
+  cancelLeave,
+}: {
+  t: TFunction<'hr'>
+  isMissingEmployee: boolean
+  showsTeamLeave: boolean
+  openCreateSheet: () => void
+  shiftMonthBy: (offset: number) => void
+  role: string | undefined
+  bookings: readonly CancelableLeaveBooking[]
+  isManager: boolean
+  employeeId: string | undefined
+  today: string
+  cancelLeave: (bookingId: string, options: { onError: (error: unknown) => void }) => void
+}) {
+  const navigate = useNavigate()
+  const leaveActions = useMemo(() => createHrLeavePageActions(t), [t])
+  const onPreviousMonth = useCallback(() => shiftMonthBy(-1), [shiftMonthBy])
+  const onNextMonth = useCallback(() => shiftMonthBy(1), [shiftMonthBy])
+  const leaveRunContext = useMemo<HrPageActionContext>(
+    () => ({
+      navigate,
+      onOpenCreate: openCreateSheet,
+      onPreviousMonth,
+      onNextMonth,
+    }),
+    [navigate, onNextMonth, onPreviousMonth, openCreateSheet],
+  )
+  const dispatchLeaveAction = useCallback(
+    (actionId: string) => {
+      if (isMissingEmployee) return true
+      if (actionId === ENTITY_ACTION_IDS.hrLeaveBook) {
+        openCreateSheet()
+        return true
+      }
+      if (actionId === ENTITY_ACTION_IDS.hrLeavePreviousMonth && showsTeamLeave) {
+        onPreviousMonth()
+        return true
+      }
+      if (actionId === ENTITY_ACTION_IDS.hrLeaveNextMonth && showsTeamLeave) {
+        onNextMonth()
+        return true
+      }
+      return false
+    },
+    [isMissingEmployee, onNextMonth, onPreviousMonth, openCreateSheet, showsTeamLeave],
+  )
+  useActionParamDispatch(dispatchLeaveAction)
+  useEffect(() => {
+    setHrLeavePageActionsHidden(isMissingEmployee)
+    return () => setHrLeavePageActionsHidden(false)
+  }, [isMissingEmployee])
+
+  const onCancel = useCallback((bookingId: string) => {
+    cancelLeave(bookingId, {
+      onError: (error) => {
+        toast.error(getErrorMessage(error, t('leave.toast.cancelFailed')))
+      },
+    })
+  }, [cancelLeave, t])
+  const cancelAction = useMemo(() => createHrLeaveCancelAction(t), [t])
+  const cancelDefinitions = useMemo(() => [cancelAction], [cancelAction])
+  const cancelContext = useMemo(() => ({ onCancel }), [onCancel])
+  const cancelRecords = useMemo(
+    () => (isMissingEmployee ? [] : bookings).map((booking) => ({
+      id: booking.id,
+      canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
+    })),
+    [bookings, employeeId, isManager, isMissingEmployee, today],
+  )
+  usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, role, t('leave.cancel'))
+  const leaveCancelActions = (row: { id: string }) => {
+    const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false }
+    return toDataTableContextActions([cancelAction], role, record, cancelContext).map((action) => ({
+      id: action.id,
+      label: action.label,
+      destructive: action.destructive,
+      onClick: () => action.onClick(record),
+    }))
+  }
+
+  return { leaveActions, leaveRunContext, leaveCancelActions }
+}

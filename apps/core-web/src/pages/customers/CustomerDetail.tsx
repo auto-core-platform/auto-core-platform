@@ -1,4 +1,6 @@
-import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
+import { createCustomerPageActions, useLiftCustomerLegacyRestrictionAction } from '@/features/actions/customer-vehicle-page-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { StatusBadge } from '@/components/status/StatusBadge'
 import { useEffect } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useCustomer } from '@/api/customers'
@@ -15,6 +17,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { CustomerContactCard } from './CustomerContactCard'
 import { CustomerDetailTabs } from './CustomerDetailTabs'
 import { CustomerNotesCard } from '@/components/customers/CustomerNotesCard'
+import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { CustomerStartService } from './CustomerStartService'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
 import { useAuthSession } from '@/api/auth-session'
@@ -57,6 +60,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
   const role = useAuthSession().data?.activeRole
   const showNotes = canReadCustomerNotes(role)
   const { salesOrder } = createCustomerPageActions(t)
+  const liftRestrictionAction = useLiftCustomerLegacyRestrictionAction()
   const newSalesOrder = salesOrder.isAllowedForRole(role) && (
     <Button asChild>
       <Link data-action-id={salesOrder.id} to={salesOrder.href(customer)}>
@@ -78,14 +82,26 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
           </Button>
         }
         description={
-          <div className='flex items-center gap-2'>
+          <div className='flex flex-wrap items-center gap-2'>
             {customer.type === 'COMPANY' && <Badge variant='outline'>{t('detail.companyBadge')}</Badge>}
+            <CustomerBlockBadge blockLevel={customer.block_level} blockReason={customer.block_reason} />
+            {customer.legacy_restricted_at != null && <StatusBadge status='RESTRICTED' />}
             <span>{t('detail.idLabel', { id: customer.id.substring(0, 8) })}</span>
           </div>
         }
         actions={
           <div className='flex w-full min-w-0 flex-col gap-2 sm:w-auto sm:items-end'>
             <div className='flex flex-wrap justify-start gap-2 sm:justify-end'>
+              {customer.legacy_restricted_at != null ? (
+                <RegistryActionButton
+                  variant='outline'
+                  className='max-sm:min-h-11'
+                  action={liftRestrictionAction}
+                  record={customer}
+                  runContext={undefined}
+                  role={role}
+                />
+              ) : null}
               {newSalesOrder}
               <CustomerStartService customerId={customer.id} vehicles={customer.vehicles ?? []} />
             </div>

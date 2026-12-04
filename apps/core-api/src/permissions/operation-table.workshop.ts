@@ -219,6 +219,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'site',
   ),
+  'WorkshopEstimateController.cappedCount': op(
+    'workshop.estimate.read',
+    BACK_OFFICE,
+    'site',
+  ),
   'WorkshopEstimateController.getVersion': op(
     'workshop.estimate.read',
     BACK_OFFICE,

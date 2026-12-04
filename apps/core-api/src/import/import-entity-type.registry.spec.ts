@@ -55,18 +55,22 @@ describe('import entity type registry', () => {
     );
   });
 
-  it('opens the wizard only for the four wizard types', () => {
-    expect(
-      listImportEntityTypes()
-        .filter((entry) => entry.wizard)
-        .map((entry) => entry.entity_type)
-        .sort(),
-    ).toEqual([
+  it('opens the wizard for the registered wizard types, with VENDOR before PART', () => {
+    const wizardTypes = listImportEntityTypes()
+      .filter((entry) => entry.wizard)
+      .map((entry) => entry.entity_type);
+    expect([...wizardTypes].sort()).toEqual([
       ImportEntityType.CUSTOMER,
       ImportEntityType.LABOR_OPERATION,
+      ImportEntityType.PART,
       ImportEntityType.SUPPLIER_PRICE_LIST,
+      ImportEntityType.TYRE_SET,
       ImportEntityType.VEHICLE,
+      ImportEntityType.VENDOR,
     ]);
+    expect(wizardTypes.indexOf(ImportEntityType.VENDOR)).toBeLessThan(
+      wizardTypes.indexOf(ImportEntityType.PART),
+    );
   });
 
   it('applies vehicle parties updates first and every other type by row number', () => {

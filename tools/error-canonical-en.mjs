@@ -46,7 +46,7 @@ export const CANONICAL_EN_MESSAGES = {
   TYRE_THRESHOLDS_INVALID:
     'The tire evaluation thresholds are invalid. Check the recommended thresholds; they must not be below the defaults or above 20 mm. Legal minimums cannot be changed.',
   TYRE_TREAD_INVALID:
-    'The tread depth is invalid. Enter a value between 0 and 20 mm with at most two decimal places at each measurement point.',
+    'The tread depth is invalid. Enter a value between 0 and 20 mm with at most two decimal places.',
   CHECK_IN_DAMAGE_TYPE_INVALID: 'This damage type is not valid for a check-in marker.',
   CHECK_IN_ZONE_INVALID: 'This vehicle zone is not valid for a check-in marker.',
   CHECK_IN_MEDIA_UPLOADER_REQUIRED:
@@ -75,18 +75,26 @@ export const CANONICAL_EN_MESSAGES = {
     'The item was not found. Check the item number or allow new items to be created.',
   IMPORT_CONSENT_COLUMN_IGNORED:
     'Consent and marketing columns are not imported.',
+  IMPORT_CORE_PART_PENDING_TAX_REVIEW:
+    'Core and deposit amounts are stored as an attribute only. Tax handling follows after review.',
   IMPORT_DESCRIPTION_REQUIRED:
     'The description is missing. Enter a description for this row.',
   IMPORT_DIRECT_UPLOAD_CONTENT_TYPE:
     'This file type is not supported. Upload a CSV file.',
   IMPORT_DIRECT_UPLOAD_INVALID:
     'The file could not be prepared for import. Upload it again.',
+  IMPORT_CUSTOMER_ANONYMIZED:
+    'Customer is anonymized and was skipped.',
+  IMPORT_CUSTOMER_GDPR_INACTIVE:
+    'Customer was skipped due to inactivity without open matters.',
   IMPORT_DIRECT_UPLOAD_NOT_FOUND:
     'The uploaded file is no longer available. Upload it again.',
   IMPORT_DIRECT_UPLOAD_TOO_LARGE:
     'The file is too large. Split it into smaller files.',
   IMPORT_DRY_RUN_IN_PROGRESS:
     'The dry-run is already running. Wait for the result.',
+  IMPORT_DUPLICATE_ACCOUNT_NUMBER_IN_FILE:
+    'The account number appears more than once in the file. Use each account number only once.',
   IMPORT_DUPLICATE_ARTICLE_NO_IN_FILE:
     'The item number appears more than once in the file. Use each item number only once.',
   IMPORT_DUPLICATE_CODE_IN_FILE:
@@ -95,6 +103,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The email address appears more than once in the file. Check the affected customer rows.',
   IMPORT_DUPLICATE_EXTERNAL_ID_IN_FILE:
     'The external ID appears more than once in the file. Use each external ID only once.',
+  IMPORT_DUPLICATE_SKU_IN_FILE:
+    'The item number appears more than once in the file. Use each item number only once.',
   IMPORT_DUPLICATE_VIN_IN_FILE:
     'The VIN appears more than once in the file. Check the affected vehicle rows.',
   IMPORT_EMPTY_FILE:
@@ -109,10 +119,12 @@ export const CANONICAL_EN_MESSAGES = {
     'The file is too large. Split it into smaller files.',
   IMPORT_GROUP_TOO_LARGE:
     'The import group contains too many rows. Split the file.',
+  IMPORT_INVALID_BOOLEAN: 'The yes/no value is invalid. Use yes or no.',
   IMPORT_IDENTITY_CHANGED:
     'This row would change the assignment of an existing record. Check the assignment or use a new external ID.',
   IMPORT_INVALID_COST_PRICE:
     'The purchase price is invalid. Enter an amount greater than zero.',
+  IMPORT_INVALID_EAN: 'The EAN is invalid. Check the digits.',
   IMPORT_INVALID_ENCODING:
     'The file could not be read as text. Save it as a UTF-8 CSV and upload it again.',
   IMPORT_INVALID_ENTITY_TYPE:
@@ -123,8 +135,12 @@ export const CANONICAL_EN_MESSAGES = {
     'The internal cost rate is invalid. Enter an amount of zero or more.',
   IMPORT_INVALID_MAPPING:
     'The column mapping is invalid. Map all required fields.',
+  IMPORT_INVALID_RETAIL_PRICE:
+    'The retail price is invalid. Enter an amount of zero or more.',
   IMPORT_INVALID_STANDARD_AW:
     'The labor value is invalid. Enter a number of zero or more.',
+  IMPORT_INVALID_SUPPORTED_BRANDS:
+    'The brand list is invalid. Check the values.',
   IMPORT_JOB_ALREADY_APPLIED:
     'This import has already been applied. Upload a new file to start another import.',
   IMPORT_JOB_ALREADY_UNDONE: 'This import has already been undone.',
@@ -159,6 +175,8 @@ export const CANONICAL_EN_MESSAGES = {
     'A record with the same details already exists. Check duplicate rows and existing vehicle data.',
   IMPORT_OWNER_CONTACT_CONFLICT:
     'The owner assignment conflicts with the vehicle main contact. Check the owner and validity period.',
+  IMPORT_PART_NAME_REQUIRED:
+    'The item name is missing. Enter a name for this row.',
   IMPORT_POSSIBLE_DUPLICATE:
     'A record with this name may already exist. Check for duplicates.',
   IMPORT_PRICE_JUMP_REQUIRES_ACCEPTANCE:
@@ -167,18 +185,49 @@ export const CANONICAL_EN_MESSAGES = {
     'The file contains too many rows. Split it into smaller files.',
   IMPORT_ROW_STALE:
     'The data for this row has changed. Run the dry-run again.',
+  IMPORT_SKU_REQUIRED:
+    'The item number is missing. Enter an item number for this row.',
   IMPORT_STORAGE_UNAVAILABLE:
     'The import file could not be saved. Try again.',
+  IMPORT_SUPERSESSION_CYCLE:
+    'The supersession chain forms a cycle. Check the successor items.',
   IMPORT_SUPPLIER_ARTICLE_NO_REQUIRED:
     'The supplier item number is missing. Enter it for this row.',
   IMPORT_SUPPLIER_VENDOR_REQUIRED:
     'This price list has no supplier. Select a supplier.',
+  IMPORT_TYRE_AMBIGUOUS_BIN:
+    'The label matches more than one storage location. Check the storage location.',
+  IMPORT_TYRE_BIN_LABEL_ONLY:
+    'No matching storage location found; keeping the bin label as free text.',
+  IMPORT_TYRE_INCOMPLETE_DATA:
+    'A detail is missing in the source data. Review it before cutover.',
+  IMPORT_TYRE_MIXED_SEASONS:
+    'Mixed seasons detected in the tyre set. Check the season.',
+  IMPORT_TYRE_RETURNED_HISTORY_DISABLED:
+    'Returned tyre set skipped because the returned history option is disabled.',
+  IMPORT_TYRE_RETURNED_OLDER_THAN_12_MONTHS:
+    'Returned tyre set is older than 12 months and will not be imported.',
+  IMPORT_TYRE_STATUS_NOT_IN_SCOPE:
+    'This tyre set status is not imported.',
+  IMPORT_TYRE_UNKNOWN_BIN:
+    'The specified storage location was not found at the site. Check the storage location.',
+  IMPORT_TYRE_UNKNOWN_SITE:
+    'The specified site was not found or is inactive. Check the site code.',
+  IMPORT_UNIT_REQUIRED: 'The unit is missing. Enter a unit for this row.',
+  IMPORT_UNKNOWN_BRAND:
+    'The brand was not found. Check the spelling or create the brand first.',
   IMPORT_UNKNOWN_CUSTOMER:
     'The customer was not found. Check the external customer ID or import the customer first.',
   IMPORT_UNKNOWN_OWNER:
     'The vehicle owner was not found. Check the external customer ID or import the customer first.',
+  IMPORT_UNKNOWN_REVENUE_GROUP:
+    'The revenue group was not found. Check the code or create the revenue group first.',
+  IMPORT_UNKNOWN_SUPERSESSION_TARGET:
+    'The successor item was not found. Check the item number or import the item first.',
   IMPORT_UNKNOWN_VEHICLE:
     'The vehicle was not found. Check the external vehicle ID or import the vehicle first.',
+  IMPORT_UNKNOWN_VENDOR:
+    'The supplier was not found. The item is created without a supplier link.',
   IMPORT_UPDATE_NOT_ENABLED:
     'The existing record was not changed. Enable “Update existing” to apply the changes.',
   IMPORT_VALUE_INVALID:
@@ -187,6 +236,16 @@ export const CANONICAL_EN_MESSAGES = {
     'Invalid source key. Use only lowercase letters, digits, hyphens and underscores.',
   IMPORT_VALUE_REQUIRED:
     'A required value is missing. Fill in the missing value for this row.',
+  IMPORT_VENDOR_ACCOUNT_NUMBER_REQUIRED:
+    'The supplier account number is missing. Enter it for this row.',
+  IMPORT_VENDOR_ADDRESS_NOT_STORED:
+    'The supplier address is not imported.',
+  IMPORT_VENDOR_NAME_REQUIRED:
+    'The supplier name is missing. Enter a name for this row.',
+  IMPORT_VENDOR_PART_NO_WITHOUT_VENDOR:
+    'The supplier item number needs a supplier. Enter the supplier or remove the number.',
+  IMPORT_VENDOR_PLACEHOLDER_EMAIL:
+    'The email address is missing. A placeholder address was used instead.',
   IMPORT_VIN_CHECK_DIGIT:
     'The VIN check digit is invalid. Check the VIN; import is possible with a warning.',
   IMPORT_VIN_INVALID:

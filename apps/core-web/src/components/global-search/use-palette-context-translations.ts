@@ -9,6 +9,8 @@ export type PaletteContextTranslations = {
   vehicles: TFunction<'vehicles'>
   finance: TFunction<'finance'>
   sales: TFunction<'sales'>
+  hr: TFunction<'hr'>
+  vehicleStock: TFunction<'vehicleStock'>
 }
 
 export function usePaletteContextTranslations(): PaletteContextTranslations {
@@ -18,9 +20,11 @@ export function usePaletteContextTranslations(): PaletteContextTranslations {
   const { t: vehicles } = useTranslation('vehicles')
   const { t: finance } = useTranslation('finance')
   const { t: sales } = useTranslation('sales')
+  const { t: hr } = useTranslation('hr')
+  const { t: vehicleStock } = useTranslation('vehicleStock')
 
   return useMemo(
-    () => ({ nav, workshop, customers, vehicles, finance, sales }),
-    [nav, workshop, customers, vehicles, finance, sales],
+    () => ({ nav, workshop, customers, vehicles, finance, sales, hr, vehicleStock }),
+    [nav, workshop, customers, vehicles, finance, sales, hr, vehicleStock],
   )
 }

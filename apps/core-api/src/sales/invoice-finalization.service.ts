@@ -3,6 +3,7 @@ import {
   HttpException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import {
   InvoiceStatus,
@@ -10,11 +11,14 @@ import {
   type Invoice,
   type InvoiceItem,
 } from '@prisma/client';
+import { AuditService } from '../audit/audit.service.js';
+import type { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 import { withSpan } from '../common/observability/trace.js';
 import {
   bindStatusUpdateMany,
   guardedStatusUpdate,
 } from '../common/utils/status-transition.js';
+import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 import { AtpService } from '../inventory/atp.service.js';
 import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import {
@@ -26,6 +30,12 @@ import { processSaleInventoryDeduction } from './helpers/invoice-inventory.helpe
 import { transitionLinkedSalesOrderToInvoiced } from './helpers/invoice-sales-order-transition.helpers.js';
 
 type InvoiceWithItems = Invoice & { items: InvoiceItem[] };
+
+export interface FinalizeBlockContext {
+  override?: CustomerBlockOverrideDto;
+  userRole?: string | null;
+  userId?: string | null;
+}
 
 /** A 4xx business rejection (missing source, not found) is not a failure of the system. */
 function finalizeOutcomeForError(error: unknown): 'rejected' | 'failed' {
@@ -40,6 +50,7 @@ export class InvoiceFinalizationService {
     private readonly atpService: AtpService,
     private readonly snapshotCommit: InvoiceSnapshotCommitService,
     private readonly inventoryValuationService: InventoryValuationService,
+    @Optional() private readonly auditService?: AuditService,
   ) {}
 
   /**
@@ -50,6 +61,7 @@ export class InvoiceFinalizationService {
     tx: Prisma.TransactionClient,
     tenantId: string,
     invoice: InvoiceWithItems,
+    blockContext?: FinalizeBlockContext,
   ) {
     return withSpan(
       'Finalize invoice',
@@ -79,6 +91,18 @@ export class InvoiceFinalizationService {
           if (!fullInvoice) {
             throw new NotFoundException('Invoice not found');
           }
+
+          await assertCustomerNotBlocked({
+            customer: fullInvoice.customer,
+            action: 'INVOICING',
+            override: blockContext?.override,
+            userRole: blockContext?.userRole,
+            userId: blockContext?.userId,
+            auditService: this.auditService,
+            tx,
+            targetEntityType: 'Invoice',
+            targetEntityId: invoice.id,
+          });
 
           span.setAttribute('step', 'prepare_snapshot');
           const prepared = await this.snapshotCommit.prepareV2Snapshot({

@@ -456,4 +456,104 @@ test.describe('Customers list row navigation (AUT-220)', () => {
       contentType: 'image/png',
     });
   });
+
+  test('shows red block badge with reason at 1280 and 375 px (AUT-639)', async ({ page }, testInfo) => {
+    const blockedCustomer = createMockCustomer({
+      id: 'cust-blocked',
+      first_name: 'Berta',
+      last_name: 'Blockiert',
+      email: 'berta@example.at',
+      block_level: 'ALL',
+      block_reason: 'Zahlungsverzug',
+    });
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([blockedCustomer])),
+      });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+    await corePage.navigate('/customers');
+
+    const badge = page.getByText('Vollsperre').first();
+    await expect(badge).toBeVisible();
+    await expect(page.getByText('Zahlungsverzug').first()).toBeVisible();
+    await testInfo.attach('customer-block-badge-list-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    await expect(badge).toBeVisible();
+    await expectNoPageScroll(page);
+    await testInfo.attach('customer-block-badge-list-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+});
+
+test.describe('Legacy-restricted customer filter (AUT-632)', () => {
+  test('WHEN default list loads THEN restricted customers are hidden; WHEN Eingeschränkt filter is toggled THEN restricted customers appear with badge at 1280 and 375 px', async ({ page }, testInfo) => {
+    const activeCustomer = createMockCustomer({
+      id: 'cust-active',
+      first_name: 'Aktiv',
+      last_name: 'Kunde',
+      email: 'aktiv@example.invalid',
+      legacy_restricted_at: null,
+    });
+    const restrictedCustomer = createMockCustomer({
+      id: 'cust-restricted',
+      first_name: 'Altbestand',
+      last_name: 'Gesperrt',
+      email: 'alt@example.invalid',
+      legacy_restricted_at: '2026-11-01T00:00:00.000Z',
+      legacy_restricted_reason: 'GDPR_INACTIVE_3Y',
+    });
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
+      const url = new URL(route.request().url());
+      const restricted = url.searchParams.get('restricted');
+      const data = restricted === 'true' ? [restrictedCustomer] : [activeCustomer];
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse(data)),
+      });
+    });
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const corePage = new AutoCorePage(page, DE_CUSTOMERS.list.addCustomer);
+    await corePage.navigate('/customers');
+
+    await expect(page.getByText('Aktiv Kunde')).toBeVisible();
+    await expect(page.getByText('Altbestand Gesperrt')).toBeHidden();
+
+    const filterBtn = page.getByTestId('customer-restricted-filter');
+    await expect(filterBtn).toBeVisible();
+    await filterBtn.click();
+
+    await expect(page).toHaveURL(/filter_restricted=true/);
+    await expect(page.getByText('Altbestand Gesperrt')).toBeVisible();
+    await expect(page.locator('[data-table-row="true"]').filter({ hasText: 'Altbestand Gesperrt' }).getByText('Eingeschränkt')).toBeVisible();
+    await expect(page.getByText('Aktiv Kunde')).toBeHidden();
+    await testInfo.attach('customer-list-restricted-filter-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.setViewportSize({ width: 375, height: 812 });
+    const mobileBox = (await filterBtn.boundingBox())!;
+    expect(mobileBox.height).toBeGreaterThanOrEqual(43.5);
+    await expect(page.getByText('Altbestand Gesperrt')).toBeVisible();
+    expect(await pageOverflow(page), 'page is wider than 375px').toBeLessThanOrEqual(0);
+    await testInfo.attach('customer-list-restricted-filter-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
 });

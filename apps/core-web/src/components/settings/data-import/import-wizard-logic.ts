@@ -1,16 +1,6 @@
-import type { ImportJob } from '@/api/imports'
+import type { ImportJob, ImportWizardOptions } from '@/api/imports'
 
-export type ImportWizardOptions = {
-  update_existing: boolean
-  fill_empty_only: boolean
-  allow_missing_vin: boolean
-  invalid_vat_as_error: boolean
-  create_new_catalog_items?: boolean
-  accept_all_price_jumps?: boolean
-  accepted_row_numbers?: number[]
-  price_jump_threshold_percent?: number
-  vendor_id?: string
-}
+export type { ImportWizardOptions }
 
 export const DEFAULT_IMPORT_OPTIONS: ImportWizardOptions = {
   update_existing: false,
@@ -18,6 +8,7 @@ export const DEFAULT_IMPORT_OPTIONS: ImportWizardOptions = {
   allow_missing_vin: false,
   invalid_vat_as_error: false,
   create_new_catalog_items: false,
+  include_returned_history: false,
 }
 
 export function isDryRunStale(params: {
@@ -45,6 +36,7 @@ export function isDryRunStale(params: {
     Boolean(jobOptions.allow_missing_vin) !== params.options.allow_missing_vin ||
     Boolean(jobOptions.invalid_vat_as_error) !== params.options.invalid_vat_as_error ||
     Boolean(jobOptions.create_new_catalog_items) !== Boolean(params.options.create_new_catalog_items) ||
+    Boolean(jobOptions.include_returned_history) !== Boolean(params.options.include_returned_history) ||
     (jobOptions.vendor_id ?? '') !== (params.options.vendor_id ?? '')
   )
 }

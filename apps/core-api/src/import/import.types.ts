@@ -6,12 +6,16 @@ export type ImportJobOptions = {
   allow_missing_vin?: boolean;
   invalid_vat_as_error?: boolean;
   create_new_catalog_items?: boolean;
+  include_returned_history?: boolean;
+  allow_bin_label_only?: boolean;
   accept_all_price_jumps?: boolean;
   accepted_row_numbers?: number[];
   price_jump_threshold_percent?: number;
   vendor_id?: string;
   /** Migration cutover day (`YYYY-MM-DD`), taken from the canonical manifest. */
   cutover_date?: string;
+  /** GDPR activity filter (on by default for incadea sources). */
+  gdpr_activity_filter?: boolean;
   apply_failure_reason?:
     'retry_exhausted' | 'poison_cap' | 'apply_error' | 'apply_seq_missing';
   /** Import error code of the request that failed the job, when it carried one. */
@@ -53,6 +57,11 @@ export type NormalizedCustomerRow = {
   address_city: string | null;
   address_country: string | null;
   custom_fields?: Record<string, unknown>;
+  legacy_restricted?: boolean;
+  legacy_restricted_reason?: string | null;
+  privacy_objection?: boolean;
+  mail_stop?: boolean;
+  gdpr_skip?: ImportRowIssue;
 };
 
 export type NormalizedLaborFitmentRow = {

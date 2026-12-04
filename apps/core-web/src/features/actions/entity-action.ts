@@ -25,6 +25,7 @@ export const ENTITY_ACTION_IDS = {
   customerStartService: 'customer.startService',
   customerGrantConsent: 'customer.grantConsent',
   customerRevokeConsent: 'customer.revokeConsent',
+  customerLiftLegacyRestriction: 'customer.liftLegacyRestriction',
   vehicleCreate: 'vehicle.create',
   vehicleEdit: 'vehicle.edit',
   vehicleStartService: 'vehicle.startService',
@@ -82,6 +83,23 @@ export const ENTITY_ACTION_IDS = {
   vehiclePickerlContact: 'vehicle.pickerl.contact',
   estimateOpen: 'estimate.open',
   tyreSetRecordTyreMeasurement: 'tyreSet.recordTyreMeasurement',
+  tyreSetCreate: 'tyreSet.create',
+  tyreSetEdit: 'tyreSet.edit',
+  tyreSetPrintTag: 'tyreSet.printTag',
+  tyreSetCheckIn: 'tyreSet.checkIn',
+  tyreSetCheckOut: 'tyreSet.checkOut',
+  tyreSetMove: 'tyreSet.move',
+  tyreSetDispose: 'tyreSet.dispose',
+  tyreSetExportDueCsv: 'tyreSet.exportDueCsv',
+  tyreSetShowAll: 'tyreSet.showAll',
+  tyreSetShowDue: 'tyreSet.showDue',
+  stockTransferCreate: 'stockTransfer.create',
+  stockTransferApprove: 'stockTransfer.approve',
+  stockTransferReject: 'stockTransfer.reject',
+  stockTransferCancel: 'stockTransfer.cancel',
+  stockTransferShip: 'stockTransfer.ship',
+  stockTransferReceive: 'stockTransfer.receive',
+  stockTransferReturn: 'stockTransfer.return',
   importJobResume: 'importJob.resume',
   importJobOpen: 'importJob.open',
   importJobUndo: 'importJob.undo',
@@ -122,6 +140,35 @@ export const ENTITY_ACTION_IDS = {
   bankTransactionConfirm: 'bankTransaction.confirm',
   bankTransactionIgnore: 'bankTransaction.ignore',
   bankTransactionUndo: 'bankTransaction.undo',
+  hrEmployeeCreate: 'hrEmployee.create',
+  hrLeaveBook: 'hrLeave.book',
+  hrLeavePreviousMonth: 'hrLeave.previousMonth',
+  hrLeaveNextMonth: 'hrLeave.nextMonth',
+  hrLeaveCancel: 'hrLeave.cancel',
+  vehicleStockReports: 'vehicleStock.reports',
+  vehicleStockCreatePurchase: 'vehicleStock.createPurchase',
+  vehicleStockDeleteDraft: 'vehicleStock.deleteDraft',
+  vehicleStockBack: 'vehicleStock.back',
+  vehicleStockListing: 'vehicleStock.listing',
+  vehicleStockPrep: 'vehicleStock.stockPrep',
+  vehicleStockSell: 'vehicleStock.sell',
+  vehiclePurchaseBack: 'vehiclePurchase.back',
+  vehiclePurchaseReceive: 'vehiclePurchase.receive',
+  vehicleSaleBack: 'vehicleSale.back',
+  vehicleSaleDownloadKaufvertrag: 'vehicleSale.downloadKaufvertrag',
+  vehicleSaleFinalize: 'vehicleSale.finalize',
+  purchaseOrderCreate: 'purchaseOrder.create',
+  purchaseOrderMarkAsSent: 'purchaseOrder.markAsSent',
+  purchaseOrderCreateBill: 'purchaseOrder.createBill',
+  purchaseOrderReceive: 'purchaseOrder.receive',
+  purchaseOrderQuickAdd: 'purchaseOrder.quickAdd',
+  purchaseOrderDeleteItem: 'purchaseOrder.deleteItem',
+  purchaseOrderDelete: 'purchaseOrder.delete',
+  vendorCreate: 'vendor.create',
+  vendorDelete: 'vendor.delete',
+  vendorImportPriceList: 'vendor.importPriceList',
+  vendorNewPurchaseOrder: 'vendor.newPurchaseOrder',
+  vendorNewPurchaseBill: 'vendor.newPurchaseBill',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)
@@ -175,12 +222,16 @@ export type EntityActionChildren<TRecord, TRunContext> =
 export type EntityActionDefinition<TRecord, TRunContext> = {
   id: string
   label: string
+  /** Palette label when it depends on the record. The page button should use the same text. */
+  labelFor?: (record: TRecord) => string
   kind?: EntityActionKind
   icon?: LucideIcon
   /** Single-letter shortcut when a list row is focused (AUT-694). */
   shortcutKey?: string
   isAllowedForRole: (role: string | undefined) => boolean
   isEnabled: (record: TRecord) => boolean
+  /** `disable` keeps a role-allowed action visible but not runnable (page button and Cmd+K). */
+  whenUnavailable?: 'hide' | 'disable' | ((record: TRecord) => 'hide' | 'disable')
   children?: EntityActionChildren<TRecord, TRunContext>
   run: (record: TRecord, context: TRunContext) => void | Promise<void>
 } & EntityActionConfirmationVariant<TRecord>

@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 
 import {
   mapRegistryActionsToPalette,
@@ -35,18 +35,31 @@ export function usePublishCurrentRecordActions<TRecord extends { id: string }, T
   role: string | undefined,
   description: string,
 ) {
+  const records = useMemo(() => [record], [record])
+  usePublishMountedRecordActions(entity, records, definitions, context, role, description)
+}
+
+/** Same store as `usePublishCurrentRecordActions`, for every visible row the palette can focus. */
+export function usePublishMountedRecordActions<TRecord extends { id: string }, TContext>(
+  entity: GlobalSearchRecordRef['entity'],
+  records: readonly TRecord[],
+  definitions: EntityActionDefinition<TRecord, TContext>[],
+  context: TContext,
+  role: string | undefined,
+  description: string,
+) {
   useEffect(() => {
-    const entry = {
-      record: { entity, id: record.id },
+    const entries = records.map((record) => ({
+      record: { entity, id: record.id } as GlobalSearchRecordRef,
       items: mapRegistryActionsToPalette(definitions, role, record, context, () => description),
-    }
-    mountedActions.add(entry)
+    }))
+    for (const entry of entries) mountedActions.add(entry)
     publish()
     return () => {
-      mountedActions.delete(entry)
+      for (const entry of entries) mountedActions.delete(entry)
       publish()
     }
-  })
+  }, [context, definitions, description, entity, records, role])
 }
 
 export function useCurrentRecordActions(record: GlobalSearchRecordRef | null): PaletteContextAction[] {

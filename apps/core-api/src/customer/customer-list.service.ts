@@ -27,6 +27,8 @@ import {
   type CustomerCursorQuery,
 } from './customer-list-cursor.js';
 
+import { buildRestrictedWhere } from './customer-legacy-restriction.js';
+
 const CUSTOMER_SEARCH_FIELDS = [
   'first_name',
   'last_name',
@@ -36,11 +38,12 @@ const CUSTOMER_SEARCH_FIELDS = [
 
 function buildCustomerListWhere(
   tenantId: string,
-  query: Pick<CustomerCursorQuery, 'search' | 'type'>,
+  query: Pick<CustomerCursorQuery, 'search' | 'type' | 'restricted'>,
   legacyEntityIds: string[],
 ): Prisma.CustomerWhereInput {
   const base: Prisma.CustomerWhereInput = {
     tenant_id: tenantId,
+    ...buildRestrictedWhere(query.restricted),
     ...(query.type ? { type: query.type } : {}),
   };
   if (!query.search) {
@@ -182,7 +185,7 @@ export class CustomerListService {
 
   /** Same resolver as the list, no keyset and no sort (ADR-0035 §5). */
   async cappedListCount(
-    query: Pick<CustomerCursorQuery, 'search' | 'type'>,
+    query: Pick<CustomerCursorQuery, 'search' | 'type' | 'restricted'>,
     scopeContextHeader: string | undefined,
     customFields?: URLSearchParams,
   ) {

@@ -39,6 +39,32 @@ describe('tyre-set-event.helpers', () => {
     ).toThrow('already checked in');
   });
 
+  it('projects an import baseline to the imported status and location', () => {
+    const appliedAt = new Date('2026-12-04T08:00:00.000Z');
+    const stored = projectTyreSetStateFromEvents([
+      {
+        event_type: 'IMPORT_BASELINE',
+        to_location_id: 'loc-a',
+        occurred_at: appliedAt,
+        note: 'migrated:IN_STORAGE',
+      },
+    ]);
+    expect(stored.status).toBe('IN_STORAGE');
+    expect(stored.location_id).toBe('loc-a');
+    expect(stored.stored_since).toBeNull();
+
+    const returned = projectTyreSetStateFromEvents([
+      {
+        event_type: 'IMPORT_BASELINE',
+        to_location_id: null,
+        occurred_at: appliedAt,
+        note: 'migrated:RETURNED',
+      },
+    ]);
+    expect(returned.status).toBe('RETURNED');
+    expect(returned.location_id).toBeNull();
+  });
+
   it('projects status NEW when no events exist', () => {
     const projected = projectTyreSetStateFromEvents([]);
     expect(projected.status).toBe('NEW');

@@ -1,4 +1,6 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
+import { AuditService } from '../audit/audit.service.js';
+import type { CustomerBlockOverrideDto } from '../common/dto/customer-block-override.dto.js';
 import { NotificationCloudTasksService } from '../notifications/notification-cloud-tasks.service.js';
 import { NotificationOutboxService } from '../notifications/notification-outbox.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -46,12 +48,26 @@ export class WorkshopEstimateService {
     private readonly wakeUps: NotificationCloudTasksService,
     @Inject(WorkshopEstimateOverrunService)
     private readonly overruns: WorkshopEstimateOverrunService,
+    @Optional()
+    @Inject(AuditService)
+    private readonly auditService?: AuditService,
   ) {}
 
-  async createForOrder(orderId: string): Promise<WorkshopEstimateResponseDto> {
+  async createForOrder(
+    orderId: string,
+    override?: CustomerBlockOverrideDto,
+  ): Promise<WorkshopEstimateResponseDto> {
     const scope = await this.resolveScope();
+    const authUser = this.tenantContext.getAuthenticatedUser();
     const estimateId = await this.prisma
-      .$transaction((tx) => createEstimateForOrderInTx(tx, scope, orderId))
+      .$transaction((tx) =>
+        createEstimateForOrderInTx(tx, scope, orderId, {
+          override,
+          userRole: authUser?.role,
+          userId: authUser?.userId,
+          auditService: this.auditService,
+        }),
+      )
       .catch(mapEstimateWriteError);
     return readWorkshopEstimate(this.prisma, this.overruns, scope, estimateId);
   }

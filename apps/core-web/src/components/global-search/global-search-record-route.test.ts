@@ -23,6 +23,14 @@ describe('parseGlobalSearchRecordRef', () => {
     expect(parseGlobalSearchRecordRef('/workshop/tyre-storage/set-1/events')).toBeNull()
   })
 
+  it('reads stock transfer detail routes but not the list', () => {
+    expect(parseGlobalSearchRecordRef('/stock-transfers/tr-1')).toEqual({
+      entity: 'stock_transfer',
+      id: 'tr-1',
+    })
+    expect(parseGlobalSearchRecordRef('/stock-transfers')).toBeNull()
+  })
+
   it.each([
     ['/customers', 'customer'],
     ['/vehicles', 'vehicle'],
@@ -77,6 +85,60 @@ describe('parseGlobalSearchRecordRef', () => {
     })
     expect(parseGlobalSearchRecordRef('/sales-orders/new')).toBeNull()
     expect(parseGlobalSearchRecordRef('/sales-orders')).toBeNull()
+  })
+
+  it('recognises vehicle stock detail, purchase detail, and sale detail routes', () => {
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/veh-1')).toEqual({
+      entity: 'vehicle_stock',
+      id: 'veh-1',
+    })
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/purchases/pur-1')).toEqual({
+      entity: 'vehicle_purchase',
+      id: 'pur-1',
+    })
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/sales/sale-1')).toEqual({
+      entity: 'vehicle_sale',
+      id: 'sale-1',
+    })
+    expect(parseGlobalSearchRecordRef('/vehicle-stock')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/vehicle-stock', 'draft-1')).toEqual({
+      entity: 'vehicle_stock_list',
+      id: 'draft-1',
+    })
+    expect(parseGlobalSearchRecordRef('/hr/leave')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/hr/leave', 'leave-1')).toEqual({
+      entity: 'hr_leave',
+      id: 'leave-1',
+    })
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/reports')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/purchases/new')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/sales/new')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/veh-1/listing')).toBeNull()
+  })
+
+  it('reads purchase order detail and focused list rows but not create or list-only paths', () => {
+    expect(parseGlobalSearchRecordRef('/purchase-orders/po-1')).toEqual({
+      entity: 'purchase_order',
+      id: 'po-1',
+    })
+    expect(parseGlobalSearchRecordRef('/purchase-orders', 'po-2')).toEqual({
+      entity: 'purchase_order',
+      id: 'po-2',
+    })
+    expect(parseGlobalSearchRecordRef('/purchase-orders/new')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/purchase-orders')).toBeNull()
+  })
+
+  it('reads vendor detail and focused list rows but not list-only path', () => {
+    expect(parseGlobalSearchRecordRef('/vendors/vendor-1')).toEqual({
+      entity: 'vendor',
+      id: 'vendor-1',
+    })
+    expect(parseGlobalSearchRecordRef('/vendors', 'vendor-2')).toEqual({
+      entity: 'vendor',
+      id: 'vendor-2',
+    })
+    expect(parseGlobalSearchRecordRef('/vendors')).toBeNull()
   })
 
   it('ignores list routes and nested workshop paths', () => {

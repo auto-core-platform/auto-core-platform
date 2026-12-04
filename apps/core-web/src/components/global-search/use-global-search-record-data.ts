@@ -5,6 +5,7 @@ import { useSalesOrder } from '@/api/sales-orders'
 import { useTyreSet } from '@/api/tyre-storage'
 import { useCreditNote } from '@/api/useCreditNotes'
 import { useOpenPickerlWorkshopOrder, useVehicle, useVehicleParties } from '@/api/vehicles'
+import { useVehicleStockDetail } from '@/api/vehicle-stock'
 import { useInspectionSourceConnections } from '@/api/vehicle-inspection-imports'
 import { canManageCustomerNotes, canManageVehicleParties } from '@/features/actions/action-role-predicates'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
@@ -13,6 +14,9 @@ import {
   useWorkshopEstimateVersion,
   useWorkshopOrderEstimate,
 } from '@/api/workshop-estimates'
+import { usePurchaseOrder } from '@/api/purchase-orders'
+import { useUnbilledReceipts } from '@/api/usePurchaseInvoices'
+import { useVendor } from '@/api/vendors'
 import { useWarrantyClaims } from '@/api/warranty-claims'
 import { useLoanerBooking, useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
@@ -71,6 +75,30 @@ function listInvoiceId(recordRef: GlobalSearchRecordRef | null, enabled: boolean
   return enabled && recordRef?.entity === 'invoice' && recordRef.fromList ? recordRef.id : ''
 }
 
+function usePurchaseOrderPaletteData(purchaseOrderId: string) {
+  const purchaseOrderQuery = usePurchaseOrder(purchaseOrderId)
+  const unbilledReceiptsQuery = useUnbilledReceipts(purchaseOrderQuery.data?.vendor_id)
+  const unbilledCount = purchaseOrderQuery.data
+    ? (unbilledReceiptsQuery.data ?? []).filter(
+        (item) => item.purchaseOrderNumber === purchaseOrderQuery.data?.order_number,
+      ).length
+    : 0
+  return {
+    purchaseOrder: purchaseOrderQuery.data
+      ? { ...purchaseOrderQuery.data, unbilledCount }
+      : undefined,
+    isLoading: purchaseOrderQuery.isLoading,
+  }
+}
+
+function isRecordContextLoading(
+  recordRef: GlobalSearchRecordRef | null,
+  enabled: boolean,
+  loadingByEntity: Record<GlobalSearchRecordRef['entity'], boolean>,
+) {
+  return recordRef ? enabled && loadingByEntity[recordRef.entity] : false
+}
+
 export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean, role: string | undefined, inspectionEnabled: boolean) {
   const orderData = useOrderPaletteData(idOfEntity(recordRef, 'workshop_order', enabled))
   const { isLoadingLoaners, ...actionLists } = usePaletteActionLists(recordRef, enabled)
@@ -85,6 +113,9 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
   const creditNoteQuery = useCreditNote(idOfEntity(recordRef, 'credit_note', enabled))
   const invoiceQuery = useInvoice(listInvoiceId(recordRef, enabled))
   const salesOrderQuery = useSalesOrder(idOfEntity(recordRef, 'sales_order', enabled))
+  const vehicleStockQuery = useVehicleStockDetail(idOfEntity(recordRef, 'vehicle_stock', enabled))
+  const purchaseOrderData = usePurchaseOrderPaletteData(idOfEntity(recordRef, 'purchase_order', enabled))
+  const vendorQuery = useVendor(idOfEntity(recordRef, 'vendor', enabled))
 
   const loadingByEntity: Record<GlobalSearchRecordRef['entity'], boolean> = {
     workshop_order: orderData.isLoading,
@@ -96,7 +127,15 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     loaner_booking: loanerBookingQuery.isLoading,
     credit_note: creditNoteQuery.isLoading,
     sales_order: salesOrderQuery.isLoading,
+    purchase_order: purchaseOrderData.isLoading,
+    vendor: vendorQuery.isLoading,
     invoice: invoiceQuery.isLoading,
+    vehicle_stock: vehicleStockQuery.isLoading,
+    vehicle_stock_list: false,
+    vehicle_purchase: false,
+    vehicle_sale: false,
+    hr_leave: false,
+    stock_transfer: false,
   }
 
   return {
@@ -113,7 +152,10 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     tyreSet: tyreSetQuery.data,
     creditNote: creditNoteQuery.data,
     salesOrder: salesOrderQuery.data,
+    purchaseOrder: purchaseOrderData.purchaseOrder,
+    vendor: vendorQuery.data,
     invoice: invoiceQuery.data,
-    isLoadingContext: Boolean(enabled && recordRef && loadingByEntity[recordRef.entity]),
+    vehicleStock: vehicleStockQuery.data,
+    isLoadingContext: isRecordContextLoading(recordRef, enabled, loadingByEntity),
   }
 }

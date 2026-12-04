@@ -13,6 +13,9 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import type { PurchaseOrder } from '@/api/types'
+import { useAuthSession } from '@/api/auth-session'
+import { ENTITY_ACTION_IDS, toDataTableContextActions } from '@/features/actions/entity-action'
+import { createPurchaseOrderListActions } from '@/features/actions/purchasing-vendor-actions'
 import { toast } from 'sonner'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_ORDERS } from '@/features/dashboard-widgets/sources'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -61,6 +64,8 @@ export default function PurchaseOrderList() {
     }, [])
 
     const navigate = useNavigate()
+    const role = useAuthSession().data?.activeRole
+    const listActions = useMemo(() => createPurchaseOrderListActions(t), [t])
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const { data: responseData, isLoading, dataUpdatedAt } = usePurchaseOrders(queryParams)
     const deleteMutation = useDeletePurchaseOrder()
@@ -77,7 +82,6 @@ export default function PurchaseOrderList() {
     )
 
     const handleDelete = async (id: string) => {
-        if (!confirm(t('purchaseOrders.list.deleteConfirm'))) return
         try {
             await deleteMutation.mutateAsync(id)
             toast.success(t('purchaseOrders.list.deleted'))
@@ -126,7 +130,7 @@ export default function PurchaseOrderList() {
                     <h1 className="text-2xl font-semibold tracking-tight">{t('purchaseOrders.list.title')}</h1>
                 </div>
                 <Button asChild className="max-sm:min-h-11">
-                    <Link to="/purchase-orders/new">
+                    <Link to="/purchase-orders/new" data-action-id={ENTITY_ACTION_IDS.purchaseOrderCreate}>
                         <Plus className="mr-2 h-4 w-4" /> {t('purchaseOrders.list.create')}
                     </Link>
                 </Button>
@@ -146,15 +150,9 @@ export default function PurchaseOrderList() {
                 rowBehaviour={{
                   onRowClick: (row) => navigate(`/purchase-orders/${row.id}`),
                   getRowContextActions: (row) =>
-                    row.status === 'DRAFT'
-                      ? [
-                          {
-                            label: t('actions.delete'),
-                            onClick: () => void handleDelete(row.id),
-                            destructive: true,
-                          },
-                        ]
-                      : [],
+                    toDataTableContextActions([listActions.remove], role, row, {
+                      onDelete: handleDelete,
+                    }),
                 }}
                 {...tableState}
             />

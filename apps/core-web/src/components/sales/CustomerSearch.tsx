@@ -19,6 +19,7 @@ import {
 } from "@/components/ui/popover"
 import { useCustomers } from "@/api/customers"
 import type { Customer } from "@/api/types"
+import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 
 interface CustomerSearchProps {
@@ -104,7 +105,10 @@ function CustomerSearchLoaded({ value, onChange, pending = false, labelledBy }: 
                       value?.id === customer.id ? "opacity-100" : "opacity-0"
                     )}
                   />
-                  {getCustomerName(customer)}
+                  <span className="flex flex-wrap items-center gap-1.5">
+                    <span>{getCustomerName(customer)}</span>
+                    <CustomerBlockBadge blockLevel={customer.block_level} blockReason={customer.block_reason} />
+                  </span>
                 </CommandItem>
               ))}
             </CommandGroup>

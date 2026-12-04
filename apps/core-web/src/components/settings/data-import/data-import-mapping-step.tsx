@@ -196,6 +196,16 @@ export function DataImportMappingStep(props: DataImportMappingStepProps) {
             }
           />
         ) : null}
+        {props.entityType === 'TYRE_SET' ? (
+          <ImportOptionCheckbox
+            id="import-opt-include-returned-history"
+            label={t('dataImport.mapping.options.includeReturnedHistory')}
+            checked={props.options.include_returned_history}
+            onCheckedChange={(checked) =>
+              props.onOptionsChange({ include_returned_history: checked })
+            }
+          />
+        ) : null}
       </div>
 
       {props.previewRows.length > 0 ? (

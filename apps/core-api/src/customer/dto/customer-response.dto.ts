@@ -1,5 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { CustomerType, DisplayLanguage } from '@prisma/client';
+import {
+  CustomerBlockLevel,
+  CustomerType,
+  DisplayLanguage,
+} from '@prisma/client';
 import { DryRunMetaDto } from '../../dry-run/dto/dry-run-response.dto.js';
 import { LegacyIdDto } from '../../common/dto/legacy-id.dto.js';
 
@@ -55,11 +59,27 @@ export class CustomerResponseDto extends DryRunMetaDto {
   preferred_language?: DisplayLanguage | null;
 
   @ApiProperty({
+    enum: CustomerBlockLevel,
+    enumName: 'CustomerBlockLevel',
+    required: false,
+  })
+  block_level?: CustomerBlockLevel;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  block_reason?: string | null;
+
+  @ApiProperty({
     type: Object,
     additionalProperties: true,
     required: false,
   })
   custom_fields?: Record<string, unknown>;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  legacy_restricted_at?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  legacy_restricted_reason?: string | null;
 
   @ApiProperty({ required: false })
   createdAt?: Date;

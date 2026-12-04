@@ -32,6 +32,22 @@
     "searchPlaceholder": "Search customers…",
     "empty": "No customer found."
   },
+  "block": {
+    "label": "Block level",
+    "reasonLabel": "Block reason",
+    "reasonPlaceholder": "Enter reason…",
+    "levels": {
+      "NONE": "No block",
+      "INVOICING": "Invoicing blocked",
+      "ALL": "All blocked"
+    },
+    "save": "Save block",
+    "overrideTitle": "Override customer block",
+    "overrideCheckbox": "Override block as owner",
+    "overrideReasonLabel": "Override reason",
+    "overrideReasonPlaceholder": "Enter override reason…",
+    "overrideOwnerOnly": "Only owners can override a block."
+  },
   "list": {
     "title": "Customers",
     "description": "Manage your customer database and CRM.",
@@ -53,6 +69,9 @@
     "delete": "Delete",
     "actions": {
       "open": "Open customer"
+    },
+    "filters": {
+      "restricted": "Restricted"
     }
   },
   "peek": {
@@ -66,6 +85,12 @@
     "breadcrumbFallback": "Customer",
     "backAria": "Back to customers",
     "companyBadge": "Company",
+    "restrictedBadge": "Restricted",
+    "liftRestriction": "Lift restriction",
+    "liftRestrictionConfirmTitle": "Lift restriction",
+    "liftRestrictionConfirm": "Lift the legacy restriction for this customer?",
+    "liftRestrictionSuccess": "Restriction lifted",
+    "liftRestrictionFailed": "Could not lift restriction",
     "updated": "Customer updated",
     "updateFailed": "Failed to update customer",
     "noVehicleForService": "No vehicle found. Add a vehicle first to create a workshop order.",

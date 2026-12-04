@@ -1,6 +1,7 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
-import { createElement } from 'react'
+import { createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import deCommon from '../../../../../locales/de/common.json'
@@ -11,6 +12,7 @@ import {
   createVehiclePageActions,
   createVehicleInspectionActions,
   createVehiclePartyEndAction,
+  useLiftCustomerLegacyRestrictionAction,
 } from './customer-vehicle-page-actions'
 import { createCustomerNoteActions } from './customer-note-actions'
 import { createCustomerRowActions } from './customer-row-actions'
@@ -34,7 +36,8 @@ import { createImportJobRowActions } from './import-job-row-actions'
 import { createVehiclePickerlContactAction, createVehicleRowActions } from './vehicle-row-actions'
 import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
-import { createTyreSetTyreMeasurementAction } from './tyre-set-row-actions'
+import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createTyreStorageListActions } from './tyre-set-row-actions'
+import { createStockTransferCreateAction, createStockTransferDetailActions } from './stock-transfer-actions'
 import { createWorkshopCommandActions } from './workshop-command-actions'
 import { invoiceDetailActions, invoiceFinalizeAction } from './invoice-actions'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
@@ -50,6 +53,24 @@ import {
   createLoanerBookingPrintAction,
   createLoanerFleetActions,
 } from './loaner-actions'
+import {
+  createHrEmployeeActions,
+  createHrLeaveCancelAction,
+  createHrLeavePageActions,
+} from './hr-actions'
+import {
+  createPurchaseOrderDetailActions,
+  createPurchaseOrderListActions,
+  createVendorDetailActions,
+  createVendorListActions,
+} from './purchasing-vendor-actions'
+import {
+  createVehiclePurchaseActions,
+  createVehicleSaleActions,
+  createVehicleStockDeleteDraftAction,
+  createVehicleStockDetailActions,
+  createVehicleStockListActions,
+} from './vehicle-stock-actions'
 
 type RecordItem = { id: string; status: string }
 type Context = { navigate: (path: string) => void }
@@ -112,8 +133,14 @@ describe('entity action registry helpers', () => {
 
     const note = { id: 'note1', pinned: false } as Parameters<ReturnType<typeof createCustomerNoteActions>['pin']>[0]
     const notes = createCustomerNoteActions(passthroughT as TFunction<'customers'>, 'customer1')
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const { result: liftRestriction } = renderHook(() => useLiftCustomerLegacyRestrictionAction(), {
+      wrapper: ({ children }: { children: ReactNode }) =>
+        createElement(QueryClientProvider, { client: queryClient }, children),
+    })
     const allRegistered = [
       notes.create, notes.edit(note), notes.pin(note), notes.remove,
+      liftRestriction.current,
       ...Object.values(createCustomerPageActions(passthroughT as TFunction<'customers'>)),
       ...Object.values(createVehiclePageActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createVehicleInspectionActions(passthroughT as TFunction<'vehicles'>)),
@@ -133,6 +160,10 @@ describe('entity action registry helpers', () => {
       createVehiclePickerlContactAction(passthroughT as TFunction<'vehicles'>),
       ...createEstimateRowActions(passthroughT as TFunction<'workshop'>),
       createTyreSetTyreMeasurementAction(passthroughT as TFunction<'workshop'>),
+      ...createTyreSetDetailActions(passthroughT as TFunction<'inventory'>),
+      ...createTyreStorageListActions(passthroughT as TFunction<'inventory'>),
+      createStockTransferCreateAction(passthroughT as TFunction<'inventory'>),
+      ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopCommandActions(passthroughT as TFunction<'workshop'>),
       createCreditNotePrintAction(passthroughT as TFunction<'finance'>),
@@ -145,6 +176,23 @@ describe('entity action registry helpers', () => {
       ...createInventoryLedgerActions(passthroughT as TFunction<'inventory'>),
       ...createSalesOrderRowActions(passthroughT as TFunction<'sales'>),
       ...createBankReconciliationActions(passthroughT as TFunction<'finance'>),
+      ...Object.values(createHrEmployeeActions(passthroughT as TFunction<'hr'>)),
+      ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),
+      createHrLeaveCancelAction(passthroughT as TFunction<'hr'>),
+      ...Object.values(createVehicleStockListActions(passthroughT as TFunction<'vehicleStock'>)),
+      createVehicleStockDeleteDraftAction(passthroughT as TFunction<'vehicleStock'>),
+      ...Object.values(createVehicleStockDetailActions(passthroughT as TFunction<'vehicleStock'>)),
+      ...Object.values(createVehiclePurchaseActions(passthroughT as TFunction<'vehicleStock'>)),
+      ...Object.values(createVehicleSaleActions(passthroughT as TFunction<'vehicleStock'>)),
+      createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).create,
+      createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).markAsSent,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).createBill,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).receive,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).quickAdd,
+      createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).deleteItem,
+      ...Object.values(createVendorListActions(passthroughT as TFunction<'finance'>)),
+      ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

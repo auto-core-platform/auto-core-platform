@@ -66,6 +66,8 @@ export const statusClassMap: Record<string, string> = {
   // Accounting export readiness
   EXPORTABLE: SUCCESS,
   BLOCKED: DESTRUCTIVE,
+  BLOCKED_INVOICING: DESTRUCTIVE,
+  BLOCKED_ALL: DESTRUCTIVE,
   // Parts status
   READY: SUCCESS,
   SHORTAGE: DESTRUCTIVE,
@@ -97,6 +99,7 @@ export const statusClassMap: Record<string, string> = {
   CHECK_IN: SUCCESS,
   CHECK_OUT: INFO,
   INSPECTED: NEUTRAL,
+  IMPORT_BASELINE: NEUTRAL,
   // Agent supervision statuses & tiers
   PENDING: WARNING,
   EXECUTED: SUCCESS,
@@ -135,4 +138,5 @@ export const statusClassMap: Record<string, string> = {
   FORBIDDEN: DESTRUCTIVE,
   NOT_FOUND: DESTRUCTIVE,
   INVALID: DESTRUCTIVE,
+  RESTRICTED: WARNING,
 }

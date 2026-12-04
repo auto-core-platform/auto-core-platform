@@ -1,12 +1,17 @@
+import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { Loader2, Receipt } from "lucide-react";
+import { useAuthSession } from "@/api/auth-session";
 import type { PurchaseOrder } from "@/api/types";
-import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/status/StatusBadge";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
 import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave";
-import { PageHeader } from '@/components/layout/PageHeader'
+import { PageHeader } from "@/components/layout/PageHeader";
+import { RegistryActionButton } from "@/features/actions/RegistryActionButton";
+import {
+  createPurchaseOrderDetailActions,
+  setPurchaseOrderDetailMarkSent,
+} from "@/features/actions/purchasing-vendor-actions";
 
 export function PurchaseOrderHeader({
   po,
@@ -25,6 +30,25 @@ export function PurchaseOrderHeader({
 }) {
   const { t } = useTranslation("finance");
   const navigate = useNavigate();
+  const role = useAuthSession().data?.activeRole;
+  const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount), [t, unbilledCount]);
+  const record = useMemo(() => ({ ...po, unbilledCount }), [po, unbilledCount]);
+  const runContext = useMemo(
+    () => ({
+      navigate,
+      onMarkAsSent,
+      onReceive,
+      onQuickAdd: () => {},
+      onDeleteOrder: () => {},
+      onDeleteItem: () => {},
+    }),
+    [navigate, onMarkAsSent, onReceive],
+  );
+
+  useEffect(() => {
+    setPurchaseOrderDetailMarkSent({ orderId: po.id, run: onMarkAsSent });
+    return () => setPurchaseOrderDetailMarkSent(null);
+  }, [po.id, onMarkAsSent]);
 
   return (
     <PageHeader
@@ -32,41 +56,41 @@ export function PurchaseOrderHeader({
       description={t("shared.vendorLabel", { name: po.vendor?.name ?? "" })}
       actions={
         <>
-        {po.status === "DRAFT" && <DocumentSaveIndicator status={saveStatus} />}
-        <StatusBadge status={po.status} />
+          {po.status === "DRAFT" && <DocumentSaveIndicator status={saveStatus} />}
+          <StatusBadge status={po.status} />
 
-        {po.status === "DRAFT" && (
-          <Button
+          <RegistryActionButton
+            action={actions.markAsSent}
+            record={record}
+            runContext={runContext}
+            role={role}
             variant="default"
             className="max-sm:min-h-11"
+            showIcon={false}
+            loading={isMarkingSent}
             aria-busy={isMarkingSent}
-            onClick={onMarkAsSent}
-            disabled={isMarkingSent}
-          >
-            {isMarkingSent ? <Loader2 className="animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
-            {t("actions.markAsSent")}
-          </Button>
-        )}
+          />
 
-        <Button
-          variant="outline"
-          className="max-sm:min-h-11"
-          disabled={unbilledCount === 0}
-          onClick={() =>
-            navigate(
-              `/purchase-invoices/new?vendorId=${po.vendor_id}&poId=${po.id}`,
-            )
-          }
-        >
-          <Receipt className="mr-2 h-4 w-4" />
-          {t("purchaseOrders.detail.createBill", { count: unbilledCount })}
-        </Button>
+          <RegistryActionButton
+            action={actions.createBill}
+            record={record}
+            runContext={runContext}
+            role={role}
+            label={t("purchaseOrders.detail.createBill", { count: unbilledCount })}
+            variant="outline"
+            whenUnavailable="disable"
+            className="max-sm:min-h-11"
+          />
 
-        {po.status !== "COMPLETED" && (
-          <Button className="max-sm:min-h-11" onClick={onReceive}>
-            {t("actions.receiveGoods")}
-          </Button>
-        )}
+          <RegistryActionButton
+            action={actions.receive}
+            record={record}
+            runContext={runContext}
+            role={role}
+            variant="default"
+            className="max-sm:min-h-11"
+            showIcon={false}
+          />
         </>
       }
     />

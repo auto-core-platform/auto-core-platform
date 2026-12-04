@@ -1,6 +1,7 @@
 {
   "status": {
     "DRAFT": "Entwurf",
+    "RESTRICTED": "Eingeschränkt",
     "SUBMITTED_EXTERNALLY": "Extern eingereicht",
     "CLOSED": "Geschlossen",
     "CLOCKED_IN": "Eingestempelt",
@@ -58,6 +59,8 @@
     "DELETE": "Gelöscht",
     "EXPORTABLE": "Exportierbar",
     "BLOCKED": "Blockiert",
+    "BLOCKED_INVOICING": "Rechnungssperre",
+    "BLOCKED_ALL": "Vollsperre",
     "READY": "Bereit",
     "SHORTAGE": "Fehlmenge",
     "WAITING": "Wartend",
@@ -89,6 +92,7 @@
     "CHECK_IN": "Einlagerung",
     "CHECK_OUT": "Auslagerung",
     "INSPECTED": "Geprüft",
+    "IMPORT_BASELINE": "Übernahme",
     "PENDING": "Ausstehend",
     "EXECUTED": "Ausgeführt",
     "FAILED": "Fehlgeschlagen",
@@ -179,7 +183,10 @@
     "SUPPLIER_PRICE_LIST": "Lieferantenpreisliste",
     "LABOR_OPERATION": "Arbeitswerte",
     "VEHICLE_PARTY": "Fahrzeugbeteiligte",
-    "VEHICLE_DUE_DATE": "Fahrzeugfälligkeiten"
+    "VEHICLE_DUE_DATE": "Fahrzeugfälligkeiten",
+    "TYRE_SET": "Reifensätze",
+    "VENDOR": "Lieferant",
+    "PART": "Teile"
   },
   "importField": {
     "customer": {
@@ -231,6 +238,54 @@
       "fitment_year_from": "Baujahr von",
       "fitment_year_to": "Baujahr bis",
       "fitment_engine_code": "Motorcode"
+    },
+    "tyreSet": {
+      "external_id": "Reifensatz-Nr",
+      "customer_external_id": "Kunden-Nr",
+      "vehicle_external_id": "Fahrzeug-Nr",
+      "site_code": "Standort-Code",
+      "bin_code": "Lagerplatz-Code",
+      "bin_label": "Lagerplatz-Bezeichnung",
+      "label": "Bezeichnung",
+      "season": "Saison",
+      "tyre_count": "Anzahl",
+      "rim_type": "Felgentyp",
+      "brand": "Marke",
+      "model": "Modell",
+      "dimension": "Reifendimension",
+      "positions_json": "Positionen (JSON)",
+      "condition_notes": "Zustandshinweise",
+      "status": "Lagerstatus",
+      "stored_since": "Eingelagert seit",
+      "last_change_on": "Letzte Änderung",
+      "planned_swap_on": "Geplanter Wechsel"
+    },
+    "vendor": {
+      "external_id": "Lieferanten-Nr",
+      "name": "Name",
+      "account_number": "Kontonummer",
+      "email": "E-Mail",
+      "address_street": "Straße",
+      "address_zip": "PLZ",
+      "address_city": "Ort",
+      "address_country": "Land",
+      "supported_brands": "Unterstützte Marken"
+    },
+    "part": {
+      "external_id": "Teile-Nr",
+      "sku": "Artikelnummer",
+      "name": "Bezeichnung",
+      "unit": "Einheit",
+      "cost_price": "Einkaufspreis",
+      "retail_price": "Verkaufspreis",
+      "ean": "EAN",
+      "make": "Marke",
+      "revenue_group_code": "Erlösgruppe",
+      "vendor_external_id": "Lieferanten-Nr",
+      "vendor_part_no": "Lieferanten-Artikelnummer",
+      "superseded_by_external_id": "Ersetzt durch",
+      "core_charge_net": "Altteilpfand (netto)",
+      "is_core_part": "Pfandteil"
     }
   },
   "documentBrandAssetState": {

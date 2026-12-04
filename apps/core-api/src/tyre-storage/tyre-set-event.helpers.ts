@@ -37,6 +37,12 @@ export function assertEventAllowed(
       'Moves are only allowed while the set is in storage.',
     );
   }
+  if (eventType === 'IMPORT_BASELINE' && currentStatus !== 'NEW') {
+    throw new ConflictException({
+      code: 'TYRE_SET_STATE_CHANGED',
+      message: 'Import baseline is only valid before other storage events.',
+    });
+  }
   if (eventType === 'DISPOSED' && currentStatus === 'DISPOSED') {
     throw new ConflictException({
       code: 'TYRE_SET_STATE_CHANGED',
@@ -45,11 +51,35 @@ export function assertEventAllowed(
   }
 }
 
+const IMPORT_BASELINE_STATUSES = new Set<TyreSetStatus>([
+  'IN_STORAGE',
+  'RETURNED',
+]);
+
+export function importBaselineNote(status: TyreSetStatus): string {
+  return `migrated:${status}`;
+}
+
+function statusFromImportBaseline(
+  note: string | null | undefined,
+): TyreSetStatus {
+  const status = note?.startsWith('migrated:')
+    ? note.slice('migrated:'.length)
+    : '';
+  if (IMPORT_BASELINE_STATUSES.has(status as TyreSetStatus)) {
+    return status as TyreSetStatus;
+  }
+  throw new UnprocessableEntityException(
+    'Import baseline is missing the imported status.',
+  );
+}
+
 export function applyTyreSetEvent(
   set: Pick<TyreSet, 'status' | 'location_id' | 'stored_since'>,
   eventType: TyreSetEventType,
   toLocationId: string | null,
   occurredAt: Date,
+  note?: string | null,
 ): TyreSetEventPatch {
   assertEventAllowed(set.status, eventType);
 
@@ -89,6 +119,12 @@ export function applyTyreSetEvent(
         location_id: set.location_id,
         stored_since: set.stored_since,
       };
+    case 'IMPORT_BASELINE':
+      return {
+        status: statusFromImportBaseline(note),
+        location_id: toLocationId,
+        stored_since: set.stored_since,
+      };
     default:
       throw new UnprocessableEntityException('Unsupported tyre set event type');
   }
@@ -99,6 +135,7 @@ export function projectTyreSetStateFromEvents(
     event_type: TyreSetEventType;
     to_location_id: string | null;
     occurred_at: Date;
+    note?: string | null;
   }>,
 ): TyreSetEventPatch {
   let status: TyreSetStatus = 'NEW';
@@ -115,6 +152,7 @@ export function projectTyreSetStateFromEvents(
       event.event_type,
       event.to_location_id,
       event.occurred_at,
+      event.note,
     );
     status = patch.status;
     location_id = patch.location_id;
@@ -130,6 +168,7 @@ export function assertSetMatchesEventLedger(
     event_type: TyreSetEventType;
     to_location_id: string | null;
     occurred_at: Date;
+    note?: string | null;
   }>,
 ): void {
   if (events.length === 0) {

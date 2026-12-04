@@ -25,7 +25,7 @@ Owners, administrators, and advisors can check sets in and out. Mechanics can vi
     Select **Record tyre measurement** in the dialog. Readings are optional for check-in, check-out, and inspection; leaving this option off keeps the existing workflow. The set must be linked to a vehicle.
   </Step>
   <Step title="Measure the wheels and save">
-    Enter **Inner**, **Middle**, and **Outer** readings for each wheel as numbers from 0 to 20 mm. Add **Brand**, **Model**, **Size**, **Season**, **DOT**, **Construction**, and **Winter marking**, plus the vehicle's **Weight class**. **Save measurement** saves the measurement together with the chosen action.
+    Enter **Middle** for each wheel as a number from 0 to 20 mm. **Inner** and **Outer** are optional and only valid together. The lowest entered reading is the wheel's tread depth. Add **Brand**, **Model**, **Size**, **Season**, **DOT**, **Construction**, and **Winter marking**, plus the vehicle's **Weight class**. **Save measurement** saves the measurement together with the chosen action.
   </Step>
 </Steps>
 
@@ -51,7 +51,7 @@ You cannot check in the same tyres twice without checking them out in between. M
 
 ## Read the tyre report
 
-The tyre report shows each wheel's status, the age derived from its DOT code, and highlights the lowest tread reading. The lowest of a wheel's three measurement points determines its evaluation. Missing details appear as a dash — they are neither 0 mm nor an estimated manufacturing date.
+The tyre report shows each wheel's status, the age derived from its DOT code, and the **lowest tread depth**. The lowest entered reading determines that wheel's evaluation. Missing details appear as a dash — they are neither 0 mm nor an estimated manufacturing date.
 
 For amber (**Recommendation**) or red (**Urgent action needed**) wheels, exactly **one** reason line appears below the wheel details; if several reasons were stored, the app shows the most important one. Green wheels (**Measured values within thresholds**) show no line underneath. Amber wheels start the line with **Recommendation:** (for example **Recommendation: Replace (tread)** or **Recommendation: Check age (DOT)**). Red wheels state the specific issue, often with a measurement (for example **Below 1.6 mm: legal minimum**).
 

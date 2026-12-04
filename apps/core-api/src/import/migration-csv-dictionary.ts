@@ -49,9 +49,12 @@ export const MIGRATION_CSV_V10_RESERVED_FILES: readonly MigrationCsvFileName[] =
 export const MIGRATION_CSV_HANDLED_FILES: readonly MigrationCsvFileName[] = [
   'customers.csv',
   'vehicles.csv',
+  'vendors.csv',
+  'parts.csv',
   'labor_operations.csv',
   'vehicle_parties.csv',
   'vehicle_due_dates.csv',
+  'tyre_sets.csv',
 ];
 
 export const MIGRATION_CSV_FILE_SPECS: Record<

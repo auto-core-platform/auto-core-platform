@@ -18,6 +18,8 @@ export const SCOPE_CONTEXT_ECHO_PATHS = [
   '/api/vehicles/capped-count',
   '/api/vehicle-stock',
   '/api/vehicle-stock/capped-count',
+  '/api/workshop/estimates',
+  '/api/workshop/estimates/capped-count',
   '/api/workshop/orders',
   '/api/workshop/orders/capped-count',
 ] as const;
@@ -30,6 +32,7 @@ export const SCOPE_CONTEXT_CURSOR_LIST_PATHS = [
   '/api/sales-orders',
   '/api/vehicles',
   '/api/vehicle-stock',
+  '/api/workshop/estimates',
   '/api/workshop/orders',
 ] as const;
 
@@ -46,6 +49,8 @@ export const SCOPE_CONTEXT_POLICY_OPERATION_IDS = [
   'VehicleController.cappedCount',
   'VehicleStockController.list',
   'VehicleStockController.cappedCount',
+  'WorkshopEstimateController.listPage',
+  'WorkshopEstimateController.cappedCount',
   'WorkshopOrdersController.findAll',
   'WorkshopOrdersController.cappedCount',
 ] as const;

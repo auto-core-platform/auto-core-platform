@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
+import { setPurchaseOrderDetailMarkSent } from '@/features/actions/purchasing-vendor-actions'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import * as workOrderRowActions from '@/features/actions/work-order-row-actions'
 import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
@@ -15,11 +16,17 @@ import * as customersApi from '@/api/customers'
 import * as vehiclesApi from '@/api/vehicles'
 import * as estimatesApi from '@/api/workshop-estimates'
 import * as salesOrdersApi from '@/api/sales-orders'
+import * as purchaseOrdersApi from '@/api/purchase-orders'
+import * as purchaseInvoicesApi from '@/api/usePurchaseInvoices'
+import * as vendorsApi from '@/api/vendors'
 
 const mockNavigate = vi.fn()
 const mockCustomerDelete = vi.fn()
 const mockSalesOrderDelete = vi.fn()
 const mockCancelLoanerBooking = vi.fn()
+const mockDeletePurchaseOrder = vi.fn()
+const mockDeleteVendor = vi.fn()
+const mockMarkPOSent = vi.fn().mockResolvedValue({})
 const authState = vi.hoisted(() => ({ role: 'ADMIN' }))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
@@ -60,6 +67,7 @@ vi.mock('@/api/workshop-estimates', async () => {
 })
 vi.mock('@/api/tyre-storage', () => ({
   useTyreSet: () => ({ data: undefined, isLoading: false }),
+  useDueTyreSets: () => ({ data: { data: [{ id: 'due-1' }, { id: 'due-2' }] }, isLoading: false }),
 }))
 vi.mock('@/api/useCreditNotes', async () => {
   const actual = await vi.importActual<typeof import('@/api/useCreditNotes')>('@/api/useCreditNotes')
@@ -79,6 +87,31 @@ vi.mock('@/pages/sales-orders/use-sales-order-delete-handler', () => ({
 vi.mock('@/api/sales-orders', async () => {
   const actual = await vi.importActual<typeof import('@/api/sales-orders')>('@/api/sales-orders')
   return { ...actual, useSalesOrder: vi.fn() }
+})
+vi.mock('@/api/purchase-orders', async () => {
+  const actual = await vi.importActual<typeof import('@/api/purchase-orders')>('@/api/purchase-orders')
+  return {
+    ...actual,
+    usePurchaseOrder: vi.fn(() => ({ data: undefined, isLoading: false })),
+    useMarkPOSent: () => ({ mutateAsync: mockMarkPOSent, isPending: false }),
+    useDeletePurchaseOrder: () => ({ mutateAsync: mockDeletePurchaseOrder.mockResolvedValue({}) }),
+    useDeletePOItem: () => ({ mutateAsync: vi.fn().mockResolvedValue({}) }),
+  }
+})
+vi.mock('@/api/usePurchaseInvoices', async () => {
+  const actual = await vi.importActual<typeof import('@/api/usePurchaseInvoices')>('@/api/usePurchaseInvoices')
+  return {
+    ...actual,
+    useUnbilledReceipts: vi.fn(() => ({ data: [] })),
+  }
+})
+vi.mock('@/api/vendors', async () => {
+  const actual = await vi.importActual<typeof import('@/api/vendors')>('@/api/vendors')
+  return {
+    ...actual,
+    useVendor: vi.fn(() => ({ data: undefined, isLoading: false })),
+    useDeleteVendor: () => ({ mutateAsync: mockDeleteVendor.mockResolvedValue({}) }),
+  }
 })
 vi.mock('@/api/loaner-vehicles', async () => {
   const actual = await vi.importActual<typeof import('@/api/loaner-vehicles')>('@/api/loaner-vehicles')
@@ -140,7 +173,34 @@ function renderOnRoute(path: string, onOpenChange = vi.fn()) {
           }
         />
         <Route
+          path="/purchase-orders/:id"
+          element={
+            <>
+              <GlobalSearch open={true} onOpenChange={onOpenChange} />
+              <EntityActionConfirmHost />
+            </>
+          }
+        />
+        <Route
+          path="/vendors/:id"
+          element={
+            <>
+              <GlobalSearch open={true} onOpenChange={onOpenChange} />
+              <EntityActionConfirmHost />
+            </>
+          }
+        />
+        <Route
           path="/vehicles/:id"
+          element={
+            <>
+              <GlobalSearch open={true} onOpenChange={onOpenChange} />
+              <EntityActionConfirmHost />
+            </>
+          }
+        />
+        <Route
+          path="/workshop/tyre-storage"
           element={
             <>
               <GlobalSearch open={true} onOpenChange={onOpenChange} />
@@ -185,6 +245,7 @@ describe('GlobalSearch context actions', () => {
     await ensureNamespaceLoaded('customers')
     await ensureNamespaceLoaded('sales')
     vi.clearAllMocks()
+    mockMarkPOSent.mockResolvedValue({})
     authState.role = 'ADMIN'
     mockSession()
     vi.mocked(searchHook.useGlobalSearch).mockReturnValue({
@@ -213,9 +274,13 @@ describe('GlobalSearch context actions', () => {
       data: undefined,
       isLoading: false,
     } as unknown as ReturnType<typeof salesOrdersApi.useSalesOrder>)
+    vi.mocked(purchaseInvoicesApi.useUnbilledReceipts).mockReturnValue({
+      data: [],
+    } as unknown as ReturnType<typeof purchaseInvoicesApi.useUnbilledReceipts>)
   })
 
   afterEach(() => {
+    setPurchaseOrderDetailMarkSent(null)
     vi.restoreAllMocks()
     cleanup()
   })
@@ -591,5 +656,136 @@ describe('GlobalSearch context actions', () => {
     renderOnRoute('/dashboard')
     expect(screen.queryByText('Current record')).not.toBeInTheDocument()
     expect(screen.getByText('Create Sales Order')).toBeInTheDocument()
+  })
+
+  describe('purchase order and vendor detail context actions', () => {
+    const draftPO = {
+      id: 'po-1',
+      vendor_id: 'vendor-1',
+      order_number: 'PO-2026-0001',
+      status: 'DRAFT' as const,
+      createdAt: '2026-08-18T00:00:00.000Z',
+      items: [
+        {
+          id: 'item-1',
+          catalog_item_id: 'cat-1',
+          quantity: 2,
+          quantity_received: 0,
+          unit_cost: 10,
+          catalog_item: { sku: 'SKU-1', name: 'Oil filter' },
+        },
+      ],
+    }
+
+    it('shows PO header/quick-add/delete actions on /purchase-orders/:id, opens ?action= for receive, and confirms delete via EntityActionConfirmHost', () => {
+      vi.mocked(purchaseOrdersApi.usePurchaseOrder).mockReturnValue({
+        data: draftPO,
+        isLoading: false,
+      } as unknown as ReturnType<typeof purchaseOrdersApi.usePurchaseOrder>)
+
+      renderOnRoute('/purchase-orders/po-1')
+      expect(screen.getByText('Current record')).toBeInTheDocument()
+      expect(screen.getByText('Mark as sent')).toBeInTheDocument()
+      expect(screen.getByText('Receive goods')).toBeInTheDocument()
+      expect(screen.getByText('Add item')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('Receive goods'))
+      expect(mockNavigate).toHaveBeenCalledWith('/purchase-orders/po-1?action=purchaseOrder.receive', { replace: true })
+
+      fireEvent.click(screen.getByText('Delete'))
+      const dialog = screen.getByRole('alertdialog')
+      expect(within(dialog).getByText('Delete purchase order')).toBeInTheDocument()
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Delete' }))
+      expect(mockDeletePurchaseOrder).toHaveBeenCalledWith('po-1')
+    })
+
+    it('marks the open purchase order sent through the page handler', () => {
+      const pageHandler = vi.fn()
+      setPurchaseOrderDetailMarkSent({ orderId: 'po-1', run: pageHandler })
+      vi.mocked(purchaseOrdersApi.usePurchaseOrder).mockReturnValue({
+        data: draftPO,
+        isLoading: false,
+      } as unknown as ReturnType<typeof purchaseOrdersApi.usePurchaseOrder>)
+
+      renderOnRoute('/purchase-orders/po-1')
+      fireEvent.click(screen.getByText('Mark as sent'))
+
+      expect(pageHandler).toHaveBeenCalledTimes(1)
+      expect(mockMarkPOSent).not.toHaveBeenCalled()
+    })
+
+    it('marks a purchase order sent from the palette when no detail page is open', () => {
+      vi.mocked(purchaseOrdersApi.usePurchaseOrder).mockReturnValue({
+        data: draftPO,
+        isLoading: false,
+      } as unknown as ReturnType<typeof purchaseOrdersApi.usePurchaseOrder>)
+
+      renderOnRoute('/purchase-orders/po-1')
+      fireEvent.click(screen.getByText('Mark as sent'))
+
+      expect(mockMarkPOSent).toHaveBeenCalledWith('po-1')
+    })
+
+    it('shows createBill with live unbilledCount in Cmd+K when unbilledCount > 0', () => {
+      vi.mocked(purchaseOrdersApi.usePurchaseOrder).mockReturnValue({
+        data: { ...draftPO, status: 'PARTIAL' as const },
+        isLoading: false,
+      } as unknown as ReturnType<typeof purchaseOrdersApi.usePurchaseOrder>)
+      vi.mocked(purchaseInvoicesApi.useUnbilledReceipts).mockReturnValue({
+        data: [
+          { purchaseOrderNumber: 'PO-2026-0001' },
+          { purchaseOrderNumber: 'PO-2026-0001' },
+          { purchaseOrderNumber: 'PO-2026-9999' },
+        ],
+      } as unknown as ReturnType<typeof purchaseInvoicesApi.useUnbilledReceipts>)
+
+      renderOnRoute('/purchase-orders/po-1')
+      expect(screen.getByText('Create bill (2 items)')).toBeInTheDocument()
+
+      fireEvent.click(screen.getByText('Create bill (2 items)'))
+      expect(mockNavigate).toHaveBeenCalledWith('/purchase-invoices/new?vendorId=vendor-1&poId=po-1')
+    })
+
+    it('hides PO actions from Cmd+K when role is TECH', () => {
+      authState.role = 'TECH'
+      mockSession('TECH')
+      vi.mocked(purchaseOrdersApi.usePurchaseOrder).mockReturnValue({
+        data: draftPO,
+        isLoading: false,
+      } as unknown as ReturnType<typeof purchaseOrdersApi.usePurchaseOrder>)
+
+      renderOnRoute('/purchase-orders/po-1')
+      expect(screen.queryByText('Mark as sent')).toBeNull()
+      expect(screen.queryByText('Receive goods')).toBeNull()
+    })
+
+    it('shows vendor actions on /vendors/:id and hides them for TECH', () => {
+      vi.mocked(vendorsApi.useVendor).mockReturnValue({
+        data: { id: 'vendor-1', name: 'Nordteile GmbH' },
+        isLoading: false,
+      } as unknown as ReturnType<typeof vendorsApi.useVendor>)
+
+      renderOnRoute('/vendors/vendor-1')
+      expect(screen.getByText('Current record')).toBeInTheDocument()
+      expect(screen.getByText('+ Import price list')).toBeInTheDocument()
+      expect(screen.getByText('Purchase order')).toBeInTheDocument()
+      expect(screen.getByText('Purchase bill')).toBeInTheDocument()
+
+      cleanup()
+      authState.role = 'TECH'
+      mockSession('TECH')
+      renderOnRoute('/vendors/vendor-1')
+      expect(screen.queryByText('+ Import price list')).toBeNull()
+      expect(screen.queryByText('Purchase order')).toBeNull()
+    })
+  })
+
+  it('lists tyre storage actions with the live due count and opens create from Cmd+K (AUT-706)', () => {
+    renderOnRoute('/workshop/tyre-storage')
+    expect(screen.getByRole('option', { name: /Export due CSV/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /All sets/ })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /Due for swap \(2\)/ })).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('option', { name: /^Tyre set/ }))
+    expect(mockNavigate).toHaveBeenCalledWith('/workshop/tyre-storage?action=tyreSet.create', { replace: true })
   })
 })
