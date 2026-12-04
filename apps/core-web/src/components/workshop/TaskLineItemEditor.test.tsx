@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as workshopApi from '@/api/workshop'
 import * as laborApi from '@/api/labor'
@@ -153,5 +153,128 @@ describe('TaskLineItemEditor labor metadata', () => {
 
     expect(screen.getByText('Fees')).toBeInTheDocument()
     expect(screen.getAllByText(/70[,.]00/).length).toBeGreaterThanOrEqual(2)
+  })
+
+  describe('resolved labor time and rate', () => {
+    const operation = {
+      id: 'labor-eng-001',
+      code: 'ENG-001',
+      description: 'Engine Oil & Filter Change',
+      standardAw: 0.5,
+      hourlyRate: 95,
+      categoryName: 'Engine',
+    }
+
+    function mockSuggestion() {
+      ;(workshopApi.useCatalogSearch as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+        (query: string) => ({
+          data:
+            query.length >= 2
+              ? {
+                  labor: [operation],
+                  parts: [],
+                  meta: { laborCount: 1, partCount: 0, limit: 20 },
+                }
+              : undefined,
+          isFetching: false,
+        }),
+      )
+    }
+
+    async function stageOperation(onLineItemsChange = vi.fn(), withContext = true) {
+      mockSuggestion()
+      render(
+        <TaskLineItemEditor
+          workshopOrderId='wo-1'
+          laborContext={withContext ? { vehicleId: 'veh-1', customerId: 'cus-1' } : undefined}
+          taskId='task-1'
+          lineItems={[]}
+          readOnly={false}
+          onLineItemsChange={onLineItemsChange}
+        />,
+      )
+      fireEvent.change(screen.getByPlaceholderText(tle.searchPlaceholder), {
+        target: { value: 'oil' },
+      })
+      fireEvent.click(await screen.findByText('ENG-001'))
+      return onLineItemsChange
+    }
+
+    it('adds the line with the resolved quantity and rate and shows one hint', async () => {
+      ;(laborApi.fetchResolvedLaborOperation as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+        standardAw: 0.75,
+        hourlyRate: 80,
+        timeSource: 'FITMENT',
+        rateSource: 'PRICE_GROUP',
+      })
+
+      const onLineItemsChange = await stageOperation()
+
+      expect(await screen.findByText(tle.resolvedHint.both)).toBeInTheDocument()
+      expect(laborApi.fetchResolvedLaborOperation).toHaveBeenCalledWith(
+        'labor-eng-001',
+        'veh-1',
+        'cus-1',
+      )
+      expect(screen.getByPlaceholderText(tle.qtyPlaceholder)).toHaveValue('0.75')
+
+      fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+      expect(onLineItemsChange).toHaveBeenCalledWith([
+        expect.objectContaining({
+          type: 'LABOR',
+          qty: 0.75,
+          unitPrice: 80,
+          standardAw: 0.75,
+          laborOperationId: 'labor-eng-001',
+        }),
+      ])
+    })
+
+    it('shows no hint and keeps the operation values when nothing resolved from fitment or group', async () => {
+      ;(laborApi.fetchResolvedLaborOperation as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+        standardAw: 0.5,
+        hourlyRate: 95,
+        timeSource: 'OPERATION',
+        rateSource: 'OPERATION',
+      })
+
+      const onLineItemsChange = await stageOperation()
+
+      await waitFor(() => expect(screen.getByRole('button', { name: tle.add })).toBeEnabled())
+      expect(screen.queryByText(tle.resolvedHint.both)).not.toBeInTheDocument()
+      expect(screen.queryByText(tle.resolvedHint.fitment)).not.toBeInTheDocument()
+      expect(screen.queryByText(tle.resolvedHint.priceGroup)).not.toBeInTheDocument()
+
+      fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+      expect(onLineItemsChange).toHaveBeenCalledWith([
+        expect.objectContaining({ qty: 0.5, unitPrice: 95 }),
+      ])
+    })
+
+    it('keeps the operation values when the resolver fails', async () => {
+      ;(laborApi.fetchResolvedLaborOperation as unknown as ReturnType<typeof vi.fn>).mockResolvedValue(null)
+
+      const onLineItemsChange = await stageOperation()
+
+      await waitFor(() => expect(screen.getByRole('button', { name: tle.add })).toBeEnabled())
+      fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+      expect(onLineItemsChange).toHaveBeenCalledWith([
+        expect.objectContaining({ qty: 0.5, unitPrice: 95 }),
+      ])
+    })
+
+    it('does not call the resolver without vehicle and customer', async () => {
+      const onLineItemsChange = await stageOperation(vi.fn(), false)
+
+      fireEvent.click(screen.getByRole('button', { name: tle.add }))
+
+      expect(laborApi.fetchResolvedLaborOperation).not.toHaveBeenCalled()
+      expect(onLineItemsChange).toHaveBeenCalledWith([
+        expect.objectContaining({ qty: 0.5, unitPrice: 95 }),
+      ])
+    })
   })
 })

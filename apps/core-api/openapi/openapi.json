@@ -13079,6 +13079,14 @@
         "operationId": "LaborController_search",
         "parameters": [
           {
+            "name": "makeBrandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
             "name": "q",
             "required": true,
             "in": "query",
@@ -13143,6 +13151,15 @@
             "schema": {
               "minimum": 1,
               "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "makeBrandId",
+            "required": false,
+            "in": "query",
+            "description": "Only operations of this make (and make-less ones)",
+            "schema": {
               "type": "number"
             }
           },
@@ -13337,6 +13354,54 @@
         ]
       }
     },
+    "/api/labor/operations/{id}/resolved": {
+      "get": {
+        "operationId": "LaborController_getResolvedOperation",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "description": "Customer whose price group selects the hourly rate",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": false,
+            "in": "query",
+            "description": "Vehicle that selects the fitment time",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedLaborOperationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
     "/api/labor/categories": {
       "get": {
         "operationId": "LaborController_getCategories",
@@ -13452,6 +13517,14 @@
       "get": {
         "operationId": "CatalogController_search",
         "parameters": [
+          {
+            "name": "makeBrandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
           {
             "name": "q",
             "required": true,
@@ -37800,6 +37873,37 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "ResolvedLaborOperationResponseDto": {
+        "type": "object",
+        "properties": {
+          "standardAw": {
+            "type": "number"
+          },
+          "hourlyRate": {
+            "type": "number"
+          },
+          "timeSource": {
+            "type": "string",
+            "enum": [
+              "FITMENT",
+              "OPERATION"
+            ]
+          },
+          "rateSource": {
+            "type": "string",
+            "enum": [
+              "PRICE_GROUP",
+              "OPERATION"
+            ]
+          }
+        },
+        "required": [
+          "standardAw",
+          "hourlyRate",
+          "timeSource",
+          "rateSource"
         ]
       },
       "LaborOperationFitmentDto": {

@@ -25,6 +25,7 @@ export type CreateLaborCategoryPayload = components['schemas']['CreateLaborCateg
 export type UpdateLaborCategoryPayload = components['schemas']['UpdateLaborCategoryDto']
 
 export type LaborOperation = components['schemas']['LaborOperationResponseDto']
+export type ResolvedLaborOperation = components['schemas']['ResolvedLaborOperationResponseDto']
 
 /**
  * Flattens hierarchical labor categories into a list for dropdowns.
@@ -120,4 +121,19 @@ export function useLaborOperation(id: string) {
     },
     enabled: !!id,
   })
+}
+
+/**
+ * Standard time and hourly rate that apply to this vehicle and customer.
+ * Returns null on any failure so the caller keeps the operation's own values.
+ */
+export async function fetchResolvedLaborOperation(
+  id: string,
+  vehicleId: string,
+  customerId: string,
+): Promise<ResolvedLaborOperation | null> {
+  const params = new URLSearchParams({ vehicleId, customerId })
+  const res = await fetchWithAuth(`${LABOR_API}/operations/${id}/resolved?${params.toString()}`)
+  if (!res.ok) return null
+  return res.json()
 }

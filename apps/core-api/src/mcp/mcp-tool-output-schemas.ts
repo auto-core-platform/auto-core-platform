@@ -558,6 +558,10 @@ const catalogListRow = z.object({
   type: z.enum(MCP_CATALOG_ITEM_TYPES),
   unit: nonEmptyString,
   price_net: decimalString,
+  make_brand_id: z.number().int().nullable().optional(),
+  standard_aw: decimalString.optional(),
+  time_source: z.enum(['FITMENT', 'OPERATION']).optional(),
+  rate_source: z.enum(['PRICE_GROUP', 'OPERATION']).optional(),
 });
 
 const brandLink = z.object({ id: z.number().int(), name: z.string() });

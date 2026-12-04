@@ -9,6 +9,13 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
+  buildMakeBrandWhere,
+  loadFitmentsByOperation,
+  loadLaborResolveContext,
+  resolveLaborValues,
+  type LaborResolveFitment,
+} from '../labor/labor-resolve.helpers.js';
+import {
   mapInventoryStocksToBinLevels,
   mcpStockBinStockSelect,
   pickPrimaryBin,
@@ -59,6 +66,8 @@ const LABOR_LIST_SELECT = {
   code: true,
   description: true,
   hourly_rate: true,
+  standard_aw: true,
+  make_brand_id: true,
 } as const;
 
 const CATALOG_ITEM_DETAIL_SELECT = {
@@ -207,6 +216,20 @@ export class McpCatalogReadService {
     pageSize: number,
     position: McpCatalogItemPosition | null,
   ) {
+    const makeWhere = buildMakeBrandWhere(input.make_brand_id);
+    const and: Prisma.LaborOperationWhereInput[] = [
+      ...(makeWhere ? [makeWhere] : []),
+      ...(position
+        ? [
+            {
+              OR: [
+                { code: { gt: position.key } },
+                { code: position.key, id: { gt: position.id } },
+              ],
+            },
+          ]
+        : []),
+    ];
     const where: Prisma.LaborOperationWhereInput = {
       tenant_id: tenantId,
       ...(input.query
@@ -218,18 +241,7 @@ export class McpCatalogReadService {
           }
         : {}),
       ...(input.active === undefined ? {} : { is_active: input.active }),
-      ...(position
-        ? {
-            AND: [
-              {
-                OR: [
-                  { code: { gt: position.key } },
-                  { code: position.key, id: { gt: position.id } },
-                ],
-              },
-            ],
-          }
-        : {}),
+      ...(and.length > 0 ? { AND: and } : {}),
     };
 
     const records = await this.prisma.laborOperation.findMany({
@@ -238,6 +250,7 @@ export class McpCatalogReadService {
       take: pageSize + 1,
       select: LABOR_LIST_SELECT,
     });
+    const resolveRow = await this.laborResolver(tenantId, input, records);
     return toMcpListPage(records, pageSize, {
       cursorOf: (record) =>
         encodeMcpPositionCursor({
@@ -245,8 +258,41 @@ export class McpCatalogReadService {
           key: record.code,
           id: record.id,
         }),
-      mapRow: toMcpLaborListRow,
+      mapRow: (record) => toMcpLaborListRow(record, resolveRow(record.id)),
     });
+  }
+
+  /** Resolved time and rate per operation when a vehicle or customer is given. */
+  private async laborResolver(
+    tenantId: string,
+    input: ListCatalogItemsInput,
+    records: Array<{
+      id: string;
+      standard_aw: Prisma.Decimal;
+      hourly_rate: Prisma.Decimal;
+    }>,
+  ) {
+    if (!input.vehicle_id && !input.customer_id) {
+      return () => undefined;
+    }
+    const context = await loadLaborResolveContext(this.prisma, tenantId, {
+      vehicleId: input.vehicle_id,
+      customerId: input.customer_id,
+    });
+    const fitments = context.vehicle
+      ? await loadFitmentsByOperation(
+          this.prisma,
+          tenantId,
+          records.map((record) => record.id),
+        )
+      : new Map<string, LaborResolveFitment[]>();
+    const byId = new Map(records.map((record) => [record.id, record]));
+    return (id: string) => {
+      const record = byId.get(id);
+      return record
+        ? resolveLaborValues(record, fitments.get(id) ?? [], context)
+        : undefined;
+    };
   }
 
   /**

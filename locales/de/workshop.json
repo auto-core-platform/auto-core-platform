@@ -1219,6 +1219,11 @@
     "searching": "Suche…",
     "qtyPlaceholder": "Menge",
     "add": "+ Hinzufügen",
+    "resolvedHint": {
+      "fitment": "Zeit nach Fahrzeug",
+      "priceGroup": "Preisgruppe",
+      "both": "Fahrzeugzeit · Preisgruppe"
+    },
     "loadingLaborMeta": "Arbeitsmetadaten werden geladen…",
     "colType": "Typ",
     "colItemNo": "Pos.-Nr.",

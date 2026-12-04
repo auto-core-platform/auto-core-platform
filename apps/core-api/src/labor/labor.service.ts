@@ -13,6 +13,12 @@ import {
   ListLaborOperationsQueryDto,
   UpdateLaborOperationDto,
 } from './dto/labor-operation.dto.js';
+import {
+  buildMakeBrandWhere,
+  loadFitmentsByOperation,
+  loadLaborResolveContext,
+  resolveLaborValues,
+} from './labor-resolve.helpers.js';
 import { rethrowAsConflict } from './labor-shared.helpers.js';
 
 const SEARCH_LIMIT = 20;
@@ -25,7 +31,7 @@ export class LaborService {
     private readonly siteContext: SiteContextService,
   ) {}
 
-  async search(query?: string, workshopOrderId?: string) {
+  async search(query?: string, workshopOrderId?: string, makeBrandId?: number) {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
     const trimmedQuery = typeof query === 'string' ? query.trim() : '';
@@ -52,6 +58,7 @@ export class LaborService {
             model: true,
             year: true,
             engine_code: true,
+            make_brand_id: true,
           },
         },
       },
@@ -69,10 +76,14 @@ export class LaborService {
     }
 
     const { make, model, year, engine_code } = workshopOrder.vehicle;
+    const makeWhere = buildMakeBrandWhere(
+      makeBrandId ?? workshopOrder.vehicle.make_brand_id,
+    );
 
     const laborWhere: Prisma.LaborOperationWhereInput = {
       tenant_id: tenantId,
       is_active: true,
+      ...(makeWhere ? { AND: [makeWhere] } : {}),
       OR: [
         {
           code: {
@@ -189,6 +200,7 @@ export class LaborService {
     const {
       search,
       categoryId,
+      makeBrandId,
       isActive = true,
       page = 1,
       limit = 25,
@@ -207,6 +219,11 @@ export class LaborService {
 
     if (categoryId !== undefined) {
       where.category_id = categoryId;
+    }
+
+    const makeWhere = buildMakeBrandWhere(makeBrandId);
+    if (makeWhere) {
+      where.AND = [makeWhere];
     }
 
     if (isActive !== undefined) {
@@ -271,6 +288,32 @@ export class LaborService {
     }
 
     return this.mapLaborOperation(operation);
+  }
+
+  /**
+   * Standard time and hourly rate that apply to this vehicle and customer:
+   * the best matching fitment time, else the operation's; the customer's
+   * active price-group rate, else the operation's. Read-only; stored lines
+   * are never repriced.
+   */
+  async resolve(id: string, vehicleId?: string, customerId?: string) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const operation = await this.prisma.laborOperation.findFirst({
+      where: { id, tenant_id: tenantId },
+      select: { id: true, standard_aw: true, hourly_rate: true },
+    });
+    if (!operation) {
+      throw new NotFoundException(`Labor operation with ID "${id}" not found`);
+    }
+    const context = await loadLaborResolveContext(this.prisma, tenantId, {
+      vehicleId,
+      customerId,
+    });
+    const fitments = context.vehicle
+      ? ((await loadFitmentsByOperation(this.prisma, tenantId, [id])).get(id) ??
+        [])
+      : [];
+    return resolveLaborValues(operation, fitments, context);
   }
 
   async create(dto: CreateLaborOperationDto) {

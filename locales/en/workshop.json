@@ -1219,6 +1219,11 @@
     "searching": "Searching...",
     "qtyPlaceholder": "Qty",
     "add": "+ Add",
+    "resolvedHint": {
+      "fitment": "Time by vehicle",
+      "priceGroup": "Price group",
+      "both": "Vehicle time · price group"
+    },
     "loadingLaborMeta": "Loading labor metadata...",
     "colType": "Type",
     "colItemNo": "Item No.",

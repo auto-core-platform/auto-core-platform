@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
 import {
   ApiExtraModels,
   ApiConflictResponse,
@@ -38,11 +38,28 @@ export class CatalogController {
     required: true,
     schema: { type: 'string' },
   })
+  @ApiQuery({
+    name: 'makeBrandId',
+    required: false,
+    schema: { type: 'integer' },
+  })
   search(
     @Query('q') query: string,
     @Query('workshopOrderId') workshopOrderId: string,
+    @Query('makeBrandId') makeBrandId?: string,
   ) {
-    return this.catalogService.search(query, workshopOrderId);
+    const parsedMakeBrandId = makeBrandId ? Number(makeBrandId) : undefined;
+    if (
+      parsedMakeBrandId !== undefined &&
+      !Number.isInteger(parsedMakeBrandId)
+    ) {
+      throw new BadRequestException('makeBrandId must be an integer');
+    }
+    return this.catalogService.search(
+      query,
+      workshopOrderId,
+      parsedMakeBrandId,
+    );
   }
 
   @Get('external/search')

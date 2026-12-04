@@ -4183,6 +4183,22 @@ export interface paths {
         patch: operations["LaborController_updateOperation"];
         trace?: never;
     };
+    "/api/labor/operations/{id}/resolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LaborController_getResolvedOperation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labor/categories": {
         parameters: {
             query?: never;
@@ -11193,6 +11209,14 @@ export interface components {
         PaginatedLaborOperationsResponseDto: {
             data: components["schemas"]["LaborOperationResponseDto"][];
             meta: components["schemas"]["PaginatedLaborOperationsMetaDto"];
+        };
+        ResolvedLaborOperationResponseDto: {
+            standardAw: number;
+            hourlyRate: number;
+            /** @enum {string} */
+            timeSource: "FITMENT" | "OPERATION";
+            /** @enum {string} */
+            rateSource: "PRICE_GROUP" | "OPERATION";
         };
         LaborOperationFitmentDto: {
             /** @description Vehicle make */
@@ -22184,6 +22208,7 @@ export interface operations {
     LaborController_search: {
         parameters: {
             query: {
+                makeBrandId?: number;
                 q: string;
                 workshopOrderId: string;
             };
@@ -22212,6 +22237,8 @@ export interface operations {
                 isActive?: boolean;
                 /** @description Items per page */
                 limit?: number;
+                /** @description Only operations of this make (and make-less ones) */
+                makeBrandId?: number;
                 /** @description Page number (1-based) */
                 page?: number;
                 /** @description Search term matching code or description */
@@ -22327,6 +22354,32 @@ export interface operations {
             };
         };
     };
+    LaborController_getResolvedOperation: {
+        parameters: {
+            query?: {
+                /** @description Customer whose price group selects the hourly rate */
+                customerId?: string;
+                /** @description Vehicle that selects the fitment time */
+                vehicleId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedLaborOperationResponseDto"];
+                };
+            };
+        };
+    };
     LaborController_getCategories: {
         parameters: {
             query?: never;
@@ -22416,6 +22469,7 @@ export interface operations {
     CatalogController_search: {
         parameters: {
             query: {
+                makeBrandId?: number;
                 q: string;
                 workshopOrderId: string;
             };

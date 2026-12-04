@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Controller,
   Get,
   Post,
@@ -29,6 +30,8 @@ import {
   SoftDeleteResponseDto,
   UpdateLaborOperationDto,
   LaborOperationSearchResponseDto,
+  ResolveLaborOperationQueryDto,
+  ResolvedLaborOperationResponseDto,
 } from './dto/labor-operation.dto.js';
 
 @ApiTags('labor')
@@ -47,11 +50,24 @@ export class LaborController {
     required: true,
     schema: { type: 'string' },
   })
+  @ApiQuery({
+    name: 'makeBrandId',
+    required: false,
+    schema: { type: 'integer' },
+  })
   search(
     @Query('q') query?: string,
     @Query('workshopOrderId') workshopOrderId?: string,
+    @Query('makeBrandId') makeBrandId?: string,
   ) {
-    return this.laborService.search(query, workshopOrderId);
+    const parsedMakeBrandId = makeBrandId ? Number(makeBrandId) : undefined;
+    if (
+      parsedMakeBrandId !== undefined &&
+      !Number.isInteger(parsedMakeBrandId)
+    ) {
+      throw new BadRequestException('makeBrandId must be an integer');
+    }
+    return this.laborService.search(query, workshopOrderId, parsedMakeBrandId);
   }
 
   // ── Labor Operations ──────────────────────────────────────────────────
@@ -66,6 +82,15 @@ export class LaborController {
   @ApiOkResponse({ type: LaborOperationResponseDto })
   getOperation(@Param('id') id: string) {
     return this.laborService.findOne(id);
+  }
+
+  @Get('operations/:id/resolved')
+  @ApiOkResponse({ type: ResolvedLaborOperationResponseDto })
+  getResolvedOperation(
+    @Param('id') id: string,
+    @Query() query: ResolveLaborOperationQueryDto,
+  ) {
+    return this.laborService.resolve(id, query.vehicleId, query.customerId);
   }
 
   @Post('operations')
