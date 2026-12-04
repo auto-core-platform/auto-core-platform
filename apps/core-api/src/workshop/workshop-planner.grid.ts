@@ -4,6 +4,7 @@ import type {
   PlannerEmployeeAwayDto,
   PlannerGridResponseDto,
   PlannerHolidayDto,
+  PlannerTyreSetDto,
 } from './dto/workshop-planner.dto.js';
 import type { WorkshopOpeningHourDto } from './dto/workshop-settings.dto.js';
 import {
@@ -41,6 +42,8 @@ export type PlannerGridInput = {
   leaveRequests: PlannerLeaveRow[];
   orders: PlannerBookableOrder[];
   todayWindow: TimeWindow;
+  /** Stored tyre sets by vehicle id; undefined when the caller may not read tyre sets. */
+  tyreSetsByVehicle?: ReadonlyMap<string, PlannerTyreSetDto[]>;
 };
 
 /** Assembles the planner grid from already-loaded rows. Pure: no I/O and no clock. */
@@ -63,7 +66,11 @@ export function buildPlannerGrid(
       settings.openingHours,
     ),
     employeesAway: input.leaveRequests.map(toEmployeeAway),
-    bookings: buildPlannerBookings(input.orders, unscheduledWindow),
+    bookings: buildPlannerBookings(
+      input.orders,
+      unscheduledWindow,
+      input.tyreSetsByVehicle,
+    ),
   };
 }
 

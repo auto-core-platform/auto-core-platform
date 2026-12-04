@@ -8729,6 +8729,17 @@ export interface components {
             year: number;
             plate?: string;
         };
+        /** @enum {string} */
+        TyreSeason: "SUMMER" | "WINTER" | "ALL_SEASON";
+        PlannerTyreSetDto: {
+            id: string;
+            label: string;
+            season: components["schemas"]["TyreSeason"];
+            locationCode?: string | null;
+            binLabel?: string | null;
+            /** @enum {string|null} */
+            worstStatus?: "GOOD" | "RECOMMENDED" | "URGENT" | null;
+        };
         PlannerBookingDto: {
             orderId: string;
             orderNumber: string;
@@ -8743,6 +8754,8 @@ export interface components {
             scheduledEndAt: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle: components["schemas"]["PlannerVehicleDto"];
+            /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
+            tyreSets?: components["schemas"]["PlannerTyreSetDto"][];
         };
         PlannerGridResponseDto: {
             timezone: string;
@@ -13125,8 +13138,6 @@ export interface components {
             winterSwapDay: number;
             dueForSwapDays: number;
         };
-        /** @enum {string} */
-        TyreSeason: "SUMMER" | "WINTER" | "ALL_SEASON";
         /** @enum {string} */
         TyreRimType: "NONE" | "STEEL" | "ALLOY";
         /** @enum {string} */

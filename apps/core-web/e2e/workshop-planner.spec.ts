@@ -179,6 +179,41 @@ test.describe('Blueprint: Workshop Planner', () => {
     })
   }
 
+  const tyreSet = {
+    id: 'set-qa',
+    label: 'Winter QA',
+    season: 'WINTER' as const,
+    locationCode: 'QA1130R-R02',
+    binLabel: 'QA1130R-R02-B1',
+    worstStatus: 'URGENT' as const,
+  }
+
+  for (const mode of ['day', 'week'] as const) {
+    for (const width of [1280, 390]) {
+      test(`AUT-1124: ${mode} block shows the stored set shelf and Dringend at ${width}px`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width, height: 812 })
+        await openLayout(page, mode, [
+          { ...layoutBooking('0075', monday, '05:30', '07:00'), tyreSets: [tyreSet] },
+          layoutBooking('0076', tuesday, '05:30', '07:00'),
+        ])
+
+        const chip = page.getByTestId('planner-tyre-chip-0075')
+        await chip.scrollIntoViewIfNeeded()
+        await expect(chip).toContainText('QA1130R-R02 · QA1130R-R02-B1')
+        await expect(chip).toContainText('Dringend')
+        const [chipBox, cardBox] = await Promise.all([
+          visibleBox(chip),
+          visibleBox(page.getByTestId('planner-booking-0075')),
+        ])
+        expect(chipBox.x + chipBox.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5)
+        expect(chipBox.y + chipBox.height).toBeLessThanOrEqual(cardBox.y + cardBox.height + 0.5)
+        await expect(page.getByTestId('planner-tyre-chip-0076')).toHaveCount(0)
+        await expectNoPageOverflow(page)
+        await testInfo.attach(`aut-1124-${mode}-tyre-chip-urgent-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      })
+    }
+  }
+
   for (const width of [1280, 375]) {
     test(`AUT-1117: a 90-minute week card fills its cell at ${width}px`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })

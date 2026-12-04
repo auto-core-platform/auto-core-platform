@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 import type { WorkshopHoliday, WorkshopOpeningHour } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
+import { legacyAccessOfRole } from '../permissions/permission-resolver.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type {
   PlannerGridResponseDto,
@@ -18,6 +19,7 @@ import {
   plannerLeaveFilter,
   plannerOrderFilter,
 } from './workshop-planner.queries.js';
+import { loadPlannerTyreSets } from './workshop-planner.tyre-sets.js';
 import { formatLocalDate } from './workshop-planner.time.js';
 import {
   findWorkshopSlots,
@@ -90,6 +92,10 @@ export class WorkshopPlannerService {
       this.effectiveHours(todayLocal, holidays, settings.openingHours),
     );
 
+    const tyreSetsByVehicle = this.canReadTyreSets()
+      ? await loadPlannerTyreSets(this.prisma, tenantId, siteId, orders)
+      : undefined;
+
     return buildPlannerGrid({
       settings,
       range,
@@ -98,7 +104,13 @@ export class WorkshopPlannerService {
       leaveRequests,
       orders,
       todayWindow,
+      tyreSetsByVehicle,
     });
+  }
+
+  private canReadTyreSets(): boolean {
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    return legacyAccessOfRole(role).permissions.has('tyre.set.read');
   }
 
   effectiveHours(

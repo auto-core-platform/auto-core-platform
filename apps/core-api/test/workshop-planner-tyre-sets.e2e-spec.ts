@@ -1,0 +1,180 @@
+import { createE2eApp } from './helpers/e2e-suite.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  cleanupTestTenantGraph,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  resolveTestMainSiteId,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+describe('Workshop planner tyre sets (e2e)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let prisma: PrismaService;
+  let tenantId: string;
+  let adminToken: string;
+  let demoToken: string;
+  let storedSetId: string;
+  const from = new Date(Date.now() + 86_400_000);
+  from.setUTCHours(0, 0, 0, 0);
+  const to = new Date(from.getTime() + 86_400_000);
+
+  beforeAll(async () => {
+    app = await createE2eApp();
+    basePrisma = app.get(PrismaService);
+    const tenant = await createTestTenant(basePrisma, 'planner-tyre-sets');
+    tenantId = tenant.tenantId;
+    prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    adminToken = createTestAuthToken(app.get(AuthService), tenant);
+    demoToken = createTestAuthToken(app.get(AuthService), tenant, {
+      role: 'DEMO',
+    });
+
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Planner',
+        last_name: 'Tyres',
+        email: `planner-tyres-${Date.now()}@test.com`,
+        type: 'PRIVATE',
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customer.id,
+        make: 'VW',
+        model: 'Golf',
+        year: 2021,
+        vin: `VIN-PLAN-TYRE-${Date.now()}`,
+      },
+    });
+    const bay = await prisma.bay.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        name: `Tyre Bay ${Date.now()}`,
+        is_active: true,
+        sort_order: 1,
+      },
+    });
+    const location = await prisma.storageLocation.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        code: 'QA-R01',
+        name: 'QA rack',
+        type: 'shelf',
+      },
+    });
+    const stored = await prisma.tyreSet.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        customer_id: customer.id,
+        vehicle_id: vehicle.id,
+        location_id: location.id,
+        bin_label: 'A3',
+        label: 'Winter QA',
+        season: 'WINTER',
+        status: 'IN_STORAGE',
+      },
+    });
+    storedSetId = stored.id;
+    await prisma.tyreSet.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        customer_id: customer.id,
+        vehicle_id: vehicle.id,
+        label: 'Summer on car',
+        season: 'SUMMER',
+        status: 'ON_VEHICLE',
+      },
+    });
+    const measurement = await prisma.tyreMeasurement.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        vehicle_id: vehicle.id,
+        tyre_set_id: stored.id,
+        measured_at: new Date(),
+        measured_by_name: 'QA',
+        country: 'AT',
+      },
+    });
+    await prisma.tyreWheelReading.create({
+      data: {
+        tenant_id: tenantId,
+        measurement_id: measurement.id,
+        position: 'FL',
+        tread_middle_mm: 1,
+        season: 'WINTER',
+        evaluation: { status: 'URGENT', reasonCodes: [] },
+      },
+    });
+
+    const start = new Date(from.getTime() + 8 * 3_600_000);
+    await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        order_number: `WO-TYRE-${Date.now()}`,
+        customer_id: customer.id,
+        vehicle_id: vehicle.id,
+        bay_id: bay.id,
+        odometer: 1000,
+        fuel_level: 40,
+        status: 'SCHEDULED',
+        scheduled_start_at: start,
+        scheduled_end_at: new Date(start.getTime() + 3_600_000),
+      },
+    });
+  });
+
+  afterAll(async () => {
+    if (tenantId) {
+      await cleanupTestTenantGraph(basePrisma, tenantId);
+    }
+    await teardownTestApp(app, basePrisma);
+  });
+
+  const getPlanner = (token: string) =>
+    request(app.getHttpServer())
+      .get('/api/workshop/planner')
+      .query({ from: from.toISOString(), to: to.toISOString() })
+      .set('Authorization', `Bearer ${token}`);
+
+  it('adds only the stored set with its bin and worst status', async () => {
+    const res = await getPlanner(adminToken).expect(200);
+
+    expect(res.body.bookings).toHaveLength(1);
+    expect(res.body.bookings[0].tyreSets).toEqual([
+      {
+        id: storedSetId,
+        label: 'Winter QA',
+        season: 'WINTER',
+        locationCode: 'QA-R01',
+        binLabel: 'A3',
+        worstStatus: 'URGENT',
+      },
+    ]);
+  });
+
+  it('omits tyreSets for a role without tyre.set.read', async () => {
+    await prisma.tenantMember.updateMany({
+      where: { tenant_id: tenantId },
+      data: { role: 'DEMO' },
+    });
+    const res = await getPlanner(demoToken).expect(200);
+
+    expect(res.body.bookings).toHaveLength(1);
+    expect(res.body.bookings[0]).not.toHaveProperty('tyreSets');
+  });
+});
