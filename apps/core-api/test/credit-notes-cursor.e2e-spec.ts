@@ -9,7 +9,6 @@ import { createE2eApp } from './helpers/e2e-suite.js';
 import { stubFirebaseAdminAuthForCustomClaimsE2e } from './helpers/firebase-auth-e2e-mocks.js';
 import {
   cleanupTestTenantGraph,
-  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -262,25 +261,69 @@ describe('Credit notes cursor list (AUT-960 e2e)', () => {
   });
 
   // Regression: the new count route or cursor mode bypassing `credit_note.read`.
-  it('403 list and count', async () => {
-    const techBearer = await createMemberBearer(
-      basePrisma,
-      app.get(AuthService),
-      tenant,
-      'TECH',
-    );
-    await request(app.getHttpServer())
-      .get(NOTES)
-      .query({ pagination: 'cursor' })
-      .set('Authorization', techBearer)
-      .set(SCOPE_CONTEXT_HEADER, scopeContext)
-      .expect(403);
-    await request(app.getHttpServer())
-      .get(COUNT)
-      .set('Authorization', techBearer)
-      .set(SCOPE_CONTEXT_HEADER, scopeContext)
-      .expect(403);
-  });
+  // Regression: the cursor path admitting a role the offset list refuses (ACCOUNTING), or bypassing `credit_note.read`.
+  it.each(['TECH', 'ACCOUNTING'] as const)(
+    '403 list and count for %s',
+    async (role) => {
+      // Members hold an active site, so the Scope Context snapshot passes and only the role gate can refuse.
+      const firebaseUid = `cn-${role.toLowerCase()}-${tenant.tenantId}`;
+      const user = await prisma.user.create({
+        data: {
+          firebaseUid,
+          email: `${firebaseUid}@example.com`,
+          active_site_id: siteId,
+          active_tenant_id: tenant.tenantId,
+        },
+      });
+      await prisma.tenantMember.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: user.id,
+          role,
+          is_active: true,
+        },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: user.id,
+          site_id: siteId,
+          is_active: true,
+        },
+      });
+      const memberBearer = `Bearer ${createTestAuthToken(
+        app.get(AuthService),
+        tenant,
+        {
+          sub: firebaseUid,
+          email: user.email,
+          role,
+          auth_time: 1_700_000_000,
+        },
+      )}`;
+      const memberContext = (
+        await request(app.getHttpServer())
+          .post('/api/auth/scope-context')
+          .set('Authorization', memberBearer)
+          .expect(200)
+      ).body.scopeContext as string;
+      await request(app.getHttpServer())
+        .get(NOTES)
+        .set('Authorization', memberBearer)
+        .expect(403);
+      await request(app.getHttpServer())
+        .get(NOTES)
+        .query({ pagination: 'cursor' })
+        .set('Authorization', memberBearer)
+        .set(SCOPE_CONTEXT_HEADER, memberContext)
+        .expect(403);
+      await request(app.getHttpServer())
+        .get(COUNT)
+        .set('Authorization', memberBearer)
+        .set(SCOPE_CONTEXT_HEADER, memberContext)
+        .expect(403);
+    },
+  );
 
   // Regression: another site's credit notes visible in list or count (visibility widened).
   it('never lists or counts another site', async () => {
