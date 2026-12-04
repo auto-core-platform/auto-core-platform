@@ -85,6 +85,10 @@ export class SystemPrismaService
     return this.prisma.financeSettings;
   }
 
+  get tyreStorageSettings(): PrismaClient['tyreStorageSettings'] {
+    return this.prisma.tyreStorageSettings;
+  }
+
   get inspectionTemplate(): PrismaClient['inspectionTemplate'] {
     return this.prisma.inspectionTemplate;
   }

@@ -233,6 +233,9 @@ function makeAuthSession(tenantId: string, userId = 'user-1'): AuthSession {
     formatLocale: 'de-AT',
     effectiveCapabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
     bankReconciliationEnabled: false,
+    tyreQrScanEnabled: false,
+    tyrePrepareListEnabled: false,
+    tyreStorageReceiptEnabled: false,
   }
 }
 

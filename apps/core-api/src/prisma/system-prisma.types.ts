@@ -8,6 +8,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  * - tenantMember: membership join table for auth / tenant-admin invites
  * - laborEntry: MechanicSchedulerService nightly cross-tenant close only
  * - financeSettings, inspectionTemplate, inspectionTemplateItem, vehicleEquipmentOption: PlatformAdminService tenant-provisioning bootstrap only; writes use the new tenant ID
+ * - tyreStorageSettings: AuthSessionService read-only flag lookup (AUT-1132), always filtered by the session tenant id
  * - attendanceEvent: HrAttendanceSchedulerService nightly close only
  * - agentPolicyRule: AgentPolicyService platform-default rows (tenant_id null)
  * - tenantApiKey: ApiKeyLookupService, one findUnique by key id before any tenant context exists (ADR-0026).
@@ -34,6 +35,7 @@ export const SYSTEM_PRISMA_MODEL_DELEGATES = [
   'inspectionTemplate',
   'inspectionTemplateItem',
   'vehicleEquipmentOption',
+  'tyreStorageSettings',
   'attendanceEvent',
   'agentPolicyRule',
   'tenantApiKey',
@@ -111,6 +113,7 @@ export function createSystemPrismaTransactionClient(
     inspectionTemplate: client.inspectionTemplate,
     inspectionTemplateItem: client.inspectionTemplateItem,
     vehicleEquipmentOption: client.vehicleEquipmentOption,
+    tyreStorageSettings: client.tyreStorageSettings,
     attendanceEvent: client.attendanceEvent,
     agentPolicyRule: client.agentPolicyRule,
     tenantApiKey: client.tenantApiKey,
