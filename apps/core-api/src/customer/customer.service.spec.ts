@@ -954,7 +954,11 @@ describe('CustomerService', () => {
       expect(error).toBeInstanceOf(ConflictException);
       expect(error).toMatchObject({ response: { code: 'CUSTOMER_IS_BILL_TO' } });
       expect(mockPrisma.workshopOrder.count).toHaveBeenCalledWith({
-        where: { tenant_id: 'tenant-1', bill_to_customer_id: 'c-1' },
+        where: {
+          tenant_id: 'tenant-1',
+          bill_to_customer_id: 'c-1',
+          site_id: { in: ['site-1'] },
+        },
       });
       expect(customer.deleteMany).not.toHaveBeenCalled();
       mockPrisma.workshopOrder.count.mockReset();

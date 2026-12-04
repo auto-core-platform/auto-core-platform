@@ -4,7 +4,9 @@ import { toast } from 'sonner'
 
 import { useUpdateWorkshopOrder } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
-import { Button } from '@/components/ui/button'
+import { useAuthSession } from '@/api/auth-session'
+import { createOrderBillToAction } from '@/features/actions/bill-to-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -69,10 +71,20 @@ function OrderBillToEditor({ order, value, onDone }: { order: WorkshopOrder; val
   )
 }
 
+/** Marks the ordering customer as "Auftraggeber" once the order has a different payer. */
+export function OrderingCustomerLabel({ order }: { order: WorkshopOrder }) {
+  const { t } = useTranslation('workshop')
+  if (!order.bill_to_customer_id) return null
+  return <div className='text-muted-foreground'>{t('orderParties.orderingCustomer')}</div>
+}
+
 /** The payer of the order: shown when set, editable until the order is invoiced. Without a payer nothing shows until asked. */
 export function OrderBillToField({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
   const [editing, setEditing] = useState(false)
+  const { data: session } = useAuthSession()
+  const role = session?.activeRole
+  const editAction = createOrderBillToAction(t)
   const billTo = getOrderBillTo(order)
   const editable = order.status !== 'INVOICED' && !!order.customer_id
 
@@ -95,9 +107,16 @@ export function OrderBillToField({ order }: { order: WorkshopOrder }) {
         </>
       )}
       {editable && (
-        <Button variant='outline' size='sm' className='mt-1 min-h-11 sm:min-h-8' onClick={() => setEditing(true)}>
-          {billTo ? t('orderParties.change') : t('orderParties.set')}
-        </Button>
+        <RegistryActionButton
+          action={editAction}
+          record={undefined}
+          runContext={{ startEditing: () => setEditing(true) }}
+          role={role}
+          size='sm'
+          showIcon={false}
+          label={billTo ? t('orderParties.change') : t('orderParties.set')}
+          className='mt-1 min-h-11 sm:min-h-8'
+        />
       )}
     </div>
   )

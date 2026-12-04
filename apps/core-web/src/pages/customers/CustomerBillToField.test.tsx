@@ -8,6 +8,7 @@ import * as customersApi from '@/api/customers'
 import { CustomerBillToField } from './CustomerBillToField'
 
 vi.mock('@/api/customers')
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: 'ADMIN' } }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const LEASING = {

@@ -81,13 +81,14 @@ export type PreparedInvoiceSnapshot = {
 async function loadBillToPaymentTermsDays(
   tx: Prisma.TransactionClient,
   tenantId: string,
+  siteId: string,
   workshopOrderId: string | null,
 ): Promise<number | null> {
   if (!workshopOrderId) {
     return null;
   }
   const order = await tx.workshopOrder.findFirst({
-    where: { id: workshopOrderId, tenant_id: tenantId },
+    where: { id: workshopOrderId, tenant_id: tenantId, site_id: siteId },
     select: { bill_to_customer: { select: { payment_terms_days: true } } },
   });
   return order?.bill_to_customer?.payment_terms_days ?? null;
@@ -215,6 +216,7 @@ export class InvoiceSnapshotCommitService {
     const billToPaymentTermsDays = await loadBillToPaymentTermsDays(
       tx,
       tenantId,
+      ownership.siteId,
       invoice.workshop_order_id,
     );
     const paymentDays = resolveInvoicePaymentTermsDays(

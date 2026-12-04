@@ -10,6 +10,7 @@ import { OrderBillToField, OrderPartiesSummary } from './OrderParties'
 
 vi.mock('@/api/workshop')
 vi.mock('@/api/customers')
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: 'ADMIN' } }) }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const LEASING = {

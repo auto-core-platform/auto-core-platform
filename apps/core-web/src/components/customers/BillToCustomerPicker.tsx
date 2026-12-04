@@ -1,15 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Check, ChevronsUpDown, X } from 'lucide-react'
 
-import { useCustomers } from '@/api/customers'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { getCustomerListRowLabel } from '@/features/actions/customer-row-actions'
 import { cn } from '@/lib/utils'
-
-const SEARCH_DEBOUNCE_MS = 300
-const PICKER_PAGE_SIZE = 10
+import { useCustomerPickerSearch } from './use-customer-picker-search'
 
 export type BillToCustomerPickerLabels = {
   none: string
@@ -33,19 +30,7 @@ export type BillToCustomerPickerProps = {
 /** Searches the tenant's customers while typing and picks one as payer; the pick can be cleared again. */
 export function BillToCustomerPicker({ value, labels, excludeId, disabled, testId, onChange }: BillToCustomerPickerProps) {
   const [open, setOpen] = useState(false)
-  const [input, setInput] = useState('')
-  const [search, setSearch] = useState('')
-
-  useEffect(() => {
-    const timeout = setTimeout(() => setSearch(input.trim()), SEARCH_DEBOUNCE_MS)
-    return () => clearTimeout(timeout)
-  }, [input])
-
-  const { data, isLoading } = useCustomers(
-    { page: 1, pageSize: PICKER_PAGE_SIZE, search: search || undefined, filters: [] },
-    { enabled: open },
-  )
-  const customers = (data?.data ?? []).filter((customer) => customer.id !== excludeId)
+  const { input, setInput, customers, isLoading } = useCustomerPickerSearch(open, excludeId)
 
   return (
     <div className="flex min-w-0 items-center gap-1" data-testid={testId}>

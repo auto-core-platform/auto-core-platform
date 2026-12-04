@@ -157,7 +157,11 @@ async function getCustomerReferenceCounts(
       },
     }),
     prisma.workshopOrder.count({
-      where: { tenant_id: tenantId, bill_to_customer_id: customerId },
+      where: {
+        tenant_id: tenantId,
+        bill_to_customer_id: customerId,
+        site_id: { in: authorizedSiteIds },
+      },
     }),
   ]);
   return {

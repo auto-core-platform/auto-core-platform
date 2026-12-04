@@ -4,7 +4,9 @@ import { toast } from 'sonner'
 
 import { useUpdateCustomer } from '@/api/customers'
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
-import { Button } from '@/components/ui/button'
+import { useAuthSession } from '@/api/auth-session'
+import { createCustomerBillToAction } from '@/features/actions/bill-to-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { getErrorMessage } from '@/lib/error-utils'
 import { getCustomerDisplayName, type CustomerDetailResponse } from './customer-detail-model'
 
@@ -46,6 +48,9 @@ function CustomerBillToEditor({ customer, value, onDone }: { customer: CustomerD
 export function CustomerBillToField({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
   const [editing, setEditing] = useState(false)
+  const { data: session } = useAuthSession()
+  const role = session?.activeRole
+  const editAction = createCustomerBillToAction(t)
   const billTo = customer.default_bill_to_customer
   const value: Payer = billTo ? { id: billTo.id, name: getCustomerDisplayName(billTo) ?? '' } : null
 
@@ -59,9 +64,15 @@ export function CustomerBillToField({ customer }: { customer: CustomerDetailResp
           <span className='min-w-0 truncate text-sm' data-testid='customer-bill-to-value'>
             {value ? value.name : t('billTo.none')}
           </span>
-          <Button variant='outline' size='sm' className='min-h-11 shrink-0 sm:min-h-8' onClick={() => setEditing(true)}>
-            {t('billTo.change')}
-          </Button>
+          <RegistryActionButton
+            action={editAction}
+            record={undefined}
+            runContext={{ startEditing: () => setEditing(true) }}
+            role={role}
+            size='sm'
+            showIcon={false}
+            className='min-h-11 shrink-0 sm:min-h-8'
+          />
         </div>
       )}
     </div>

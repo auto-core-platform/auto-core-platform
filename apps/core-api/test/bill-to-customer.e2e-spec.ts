@@ -90,22 +90,20 @@ describe('Bill-to customer (AUT-638, e2e)', () => {
 
     const seedRole = async (role: TenantMemberRole) => {
       const uid = `bill-to-${role.toLowerCase()}-${tenantId}`;
+      const email = `${role.toLowerCase()}-${tenantId}@test.local`;
       const user = await prisma.user.create({
         data: {
           firebaseUid: uid,
-          email: `${role.toLowerCase()}-${tenantId}@test.local`,
+          email,
           active_tenant_id: tenantId,
+          active_site_id: siteId,
         },
       });
       await seedTestTenantMember(basePrisma, { tenantId, userId: user.id, role });
       await prisma.siteMembership.create({
         data: { tenant_id: tenantId, user_id: user.id, site_id: siteId, is_active: true },
       });
-      await prisma.user.update({
-        where: { id: user.id },
-        data: { active_site_id: siteId },
-      });
-      return auth.createTestToken({ sub: uid, email: user.email, tenantId, role });
+      return auth.createTestToken({ sub: uid, email, tenantId, role });
     };
     salesToken = await seedRole('SALES');
     techToken = await seedRole('TECH');
