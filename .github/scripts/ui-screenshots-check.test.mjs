@@ -189,30 +189,6 @@ test('AUT-1057 Scenario 1: fails and names the test when a PR adds a UI WHEN/THE
   assert.match(errors[0], /WHEN user opens Foo THEN heading is visible/)
 })
 
-test('ignores a stale screenshot line above the agent description markers', () => {
-  const changedPaths = ['apps/core-web/src/pages/x/Foo.tsx', 'apps/core-web/e2e/foo.spec.ts']
-  const specSource = `
-    import { test } from '@playwright/test';
-    test('WHEN user opens Foo THEN heading is visible', async ({ page }, testInfo) => {
-      await testInfo.attach('actual-shot-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
-    });
-  `
-  const result = verifyUiScreenshots({
-    changedPaths,
-    prBody: [
-      'Screenshots: Playwright attachments – stale-{1280,375}',
-      '<!-- CURSOR_AGENT_PR_BODY_BEGIN -->',
-      'Screenshots: Playwright attachments – actual-shot-de-1280',
-      '<!-- CURSOR_AGENT_PR_BODY_END -->',
-    ].join('\n'),
-    readHeadFile: () => specSource,
-    readBaseFile: () => null,
-  })
-
-  assert.equal(result.ok, true)
-  assert.deepEqual(result.unmatchedAttachments, [])
-})
-
 test('AUT-1057 Scenario 2: fails when PR body names an attachment no changed test produces', () => {
   const changedPaths = ['apps/core-web/src/pages/x/Foo.tsx', 'apps/core-web/e2e/foo.spec.ts']
   const specSource = `

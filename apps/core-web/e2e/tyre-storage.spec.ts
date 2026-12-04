@@ -79,7 +79,8 @@ async function attachPrintLabel(page: Page, testInfo: TestInfo, tag: Locator, na
   for (const viewport of [{ width: 1280, height: 720 }, { width: 375, height: 812 }]) {
     await page.setViewportSize(viewport)
     await expect(tag).toBeInViewport()
-    await testInfo.attach(`${name}-${viewport.width}`, {
+    const labelShot = `${name}-${viewport.width}`
+    await testInfo.attach(`${labelShot}`, {
       body: await page.screenshot(),
       contentType: 'image/png',
     })

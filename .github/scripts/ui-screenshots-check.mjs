@@ -57,25 +57,6 @@ function stripHtmlComments(body) {
   return stripped
 }
 
-const AGENT_PR_BODY_BEGIN = '<!-- CURSOR_AGENT_PR_BODY_BEGIN -->'
-const AGENT_PR_BODY_END = '<!-- CURSOR_AGENT_PR_BODY_END -->'
-
-/**
- * Cloud agents keep an earlier description above the marker and write the current
- * description between the markers. Screenshot lines are read from that section so a
- * stale line above the marker cannot fail the check.
- *
- * @param {string} body
- * @returns {string}
- */
-function descriptionForScreenshotCheck(body) {
-  const start = body.indexOf(AGENT_PR_BODY_BEGIN)
-  if (start === -1) return body
-  const after = start + AGENT_PR_BODY_BEGIN.length
-  const end = body.indexOf(AGENT_PR_BODY_END, after)
-  return end === -1 ? body.slice(after) : body.slice(after, end)
-}
-
 /**
  * Returns true when the PR body contains a `Screenshots: n/a – <reason>` line with a non-empty reason.
  *
@@ -86,7 +67,7 @@ export function hasNaEscape(body) {
   if (!body || typeof body !== 'string') {
     return false
   }
-  const stripped = stripHtmlComments(descriptionForScreenshotCheck(body))
+  const stripped = stripHtmlComments(body)
   return stripped.split(/\r?\n/).some((rawLine) => {
     const match = NA_LINE_RE.exec(rawLine.trim())
     return Boolean(match && match[1].trim().length > 0)
@@ -112,7 +93,7 @@ export function extractPlaywrightAttachmentNames(body) {
     return null
   }
   const names = []
-  for (const rawLine of stripHtmlComments(descriptionForScreenshotCheck(body)).split(/\r?\n/)) {
+  for (const rawLine of stripHtmlComments(body).split(/\r?\n/)) {
     const match = PLAYWRIGHT_ATTACHMENTS_LINE_RE.exec(rawLine.trim())
     const rawNames = match?.[1]?.trim()
     if (rawNames) {
@@ -134,7 +115,7 @@ export function hasScreenshotOrNa(body) {
   if (!body || typeof body !== 'string') {
     return false
   }
-  const stripped = stripHtmlComments(descriptionForScreenshotCheck(body))
+  const stripped = stripHtmlComments(body)
   if (
     MARKDOWN_IMAGE_RE.test(stripped) ||
     HTML_IMAGE_RE.test(stripped) ||
