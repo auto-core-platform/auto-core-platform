@@ -93,10 +93,11 @@ function useVehicleSaleRegistryActions({
   const publishedActions = useMemo(() => {
     if (!saleId) return []
     return [
+      saleActions.back,
       ...(canDownloadKaufvertrag ? [saleActions.downloadKaufvertrag] : []),
       saleActions.finalize,
     ]
-  }, [canDownloadKaufvertrag, saleActions.downloadKaufvertrag, saleActions.finalize, saleId])
+  }, [canDownloadKaufvertrag, saleActions.back, saleActions.downloadKaufvertrag, saleActions.finalize, saleId])
   usePublishCurrentRecordActions(
     'vehicle_sale',
     saleRecord,

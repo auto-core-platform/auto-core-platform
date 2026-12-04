@@ -400,10 +400,10 @@ function vehicleStockItems(input: PaletteSectionInput): PaletteContextAction[] {
   const vehicleStock = input.records.vehicleStock
   const runContext = input.runContexts.vehicleStock
   if (!vehicleStock || !runContext) return []
-  const { listing, stockPrep, sell } = createVehicleStockDetailActions(input.translations.vehicleStock)
+  const { back, listing, stockPrep, sell } = createVehicleStockDetailActions(input.translations.vehicleStock)
   const label = `${vehicleStock.year} ${vehicleStock.make} ${vehicleStock.model}`
   return mapRegistryActionsToPalette(
-    [listing, stockPrep, sell],
+    [back, listing, stockPrep, sell],
     input.role,
     vehicleStock,
     runContext,

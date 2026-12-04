@@ -3,6 +3,7 @@ import type { TFunction } from 'i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { buildPaletteContextSection } from '@/components/global-search/build-palette-context-section'
+import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import type { PaletteContextTranslations } from '@/components/global-search/use-palette-context-translations'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import deVehicleStock from '../../../../../locales/de/vehicleStock.json'
@@ -68,10 +69,11 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       translations,
       runContexts,
     )
-    expect(inStockSection?.items.map((item) => item.id)).toEqual([
-      'vehicleStock.listing',
-      'vehicleStock.stockPrep',
-      'vehicleStock.sell',
+    expect(inStockSection?.items.map((item) => ({ id: item.id, disabled: item.disabled }))).toEqual([
+      { id: 'vehicleStock.back', disabled: false },
+      { id: 'vehicleStock.listing', disabled: false },
+      { id: 'vehicleStock.stockPrep', disabled: false },
+      { id: 'vehicleStock.sell', disabled: false },
     ])
 
     const reservedSection = buildPaletteContextSection(
@@ -83,6 +85,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       runContexts,
     )
     expect(reservedSection?.items.map((item) => item.id)).toEqual([
+      'vehicleStock.back',
       'vehicleStock.listing',
       'vehicleStock.stockPrep',
       'vehicleStock.sell',
@@ -96,7 +99,53 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       translations,
       runContexts,
     )
-    expect(soldSection?.items.map((item) => item.id)).toEqual(['vehicleStock.listing'])
+    expect(soldSection?.items.map((item) => ({ id: item.id, disabled: item.disabled }))).toEqual([
+      { id: 'vehicleStock.back', disabled: false },
+      { id: 'vehicleStock.listing', disabled: false },
+      { id: 'vehicleStock.stockPrep', disabled: true },
+      { id: 'vehicleStock.sell', disabled: true },
+    ])
+  })
+
+  it('keeps received purchase and unfinished sale actions visible but disabled in Cmd+K', () => {
+    const { back, receive } = createVehiclePurchaseActions(vehicleStockT)
+    const received = mapRegistryActionsToPalette(
+      [back, receive],
+      'ADMIN',
+      { id: 'pur-1', isDraft: false },
+      { navigate: vi.fn(), receive: vi.fn() },
+      () => '',
+    )
+    expect(received.map((item) => ({ id: item.id, disabled: item.disabled }))).toEqual([
+      { id: 'vehiclePurchase.back', disabled: false },
+      { id: 'vehiclePurchase.receive', disabled: true },
+    ])
+
+    const { back: saleBack, downloadKaufvertrag, finalize } = createVehicleSaleActions(vehicleStockT)
+    const notReady = {
+      id: 'sale-1',
+      vehicleId: 'veh-1',
+      isDraft: false,
+      isCancelled: false,
+      isFinalizing: true,
+      isDownloading: false,
+      isSaving: true,
+    }
+    const saleItems = mapRegistryActionsToPalette(
+      [saleBack, downloadKaufvertrag, finalize],
+      'ADMIN',
+      notReady,
+      { navigate: vi.fn(), onDownload: vi.fn(), onFinalize: vi.fn() },
+      () => '',
+    )
+    expect(saleItems.map((item) => ({ id: item.id, disabled: item.disabled }))).toEqual([
+      { id: 'vehicleSale.back', disabled: false },
+      { id: 'vehicleSale.downloadKaufvertrag', disabled: true },
+      { id: 'vehicleSale.finalize', disabled: true },
+    ])
+    const navigate = vi.fn()
+    saleBack.run(notReady, { navigate, onDownload: vi.fn(), onFinalize: vi.fn() })
+    expect(navigate).toHaveBeenCalledWith('/vehicle-stock/veh-1')
   })
 
   it.each([

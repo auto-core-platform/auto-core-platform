@@ -8,7 +8,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
 import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
 import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
-import { createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
+import { createVehiclePurchaseActions, createVehicleSaleActions, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextActionSection } from './global-search-context-actions'
 
@@ -51,6 +51,35 @@ function listPageActions(
   if (location.pathname === APP_ROUTE_PATHS.vehicleStock) {
     const actions = Object.values(createVehicleStockListActions(translations.vehicleStock))
     return mapRegistryActionsToPalette(actions, role, {}, { navigate }, () => '')
+  }
+  if (location.pathname === APP_ROUTE_PATHS.vehicleStockPurchaseNew) {
+    const { back } = createVehiclePurchaseActions(translations.vehicleStock)
+    return mapRegistryActionsToPalette(
+      [back],
+      role,
+      { id: '', isDraft: true },
+      { navigate, receive: () => undefined },
+      () => '',
+    )
+  }
+  if (location.pathname === APP_ROUTE_PATHS.vehicleStockSaleNew) {
+    const { back } = createVehicleSaleActions(translations.vehicleStock)
+    const vehicleId = new URLSearchParams(location.search).get('vehicleId') ?? ''
+    return mapRegistryActionsToPalette(
+      [back],
+      role,
+      {
+        id: '',
+        vehicleId,
+        isDraft: true,
+        isCancelled: false,
+        isFinalizing: false,
+        isDownloading: false,
+        isSaving: false,
+      },
+      { navigate, onDownload: () => undefined, onFinalize: () => undefined },
+      () => '',
+    )
   }
   if (location.pathname === APP_ROUTE_PATHS.stockTransfers) {
     const action = createStockTransferCreateAction(inventoryT)

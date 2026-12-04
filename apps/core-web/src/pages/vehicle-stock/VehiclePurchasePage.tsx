@@ -187,7 +187,10 @@ export default function VehiclePurchasePage() {
 
   const purchaseRecord = useMemo(() => ({ id: purchaseId, isDraft }), [isDraft, purchaseId])
   const purchaseRunContext = useMemo(() => ({ navigate, receive }), [navigate, receive])
-  const publishedActions = useMemo(() => (purchaseId ? [purchaseActions.receive] : []), [purchaseActions.receive, purchaseId])
+  const publishedActions = useMemo(
+    () => (purchaseId ? [purchaseActions.back, purchaseActions.receive] : []),
+    [purchaseActions.back, purchaseActions.receive, purchaseId],
+  )
   usePublishCurrentRecordActions(
     'vehicle_purchase',
     purchaseRecord,

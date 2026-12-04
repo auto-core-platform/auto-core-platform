@@ -156,6 +156,7 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     icon: Wrench,
     isAllowedForRole: canOpenBackOfficeDetail,
     isEnabled: (record) => isVehicleStockSellable(record),
+    whenUnavailable: 'disable',
     run: (record, { startPrep }) => startPrep(record),
   }
 
@@ -166,6 +167,7 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     icon: BadgeEuro,
     isAllowedForRole: canOpenBackOfficeDetail,
     isEnabled: (record) => isVehicleStockSellable(record),
+    whenUnavailable: 'disable',
     run: (record, { navigate }) => {
       navigate(`${APP_ROUTE_PATHS.vehicleStockSaleNew}?vehicleId=${record.id}`)
     },
@@ -194,6 +196,7 @@ export function createVehiclePurchaseActions(t: TFunction<'vehicleStock'>) {
     icon: PackageCheck,
     isAllowedForRole: canOpenBackOfficeDetail,
     isEnabled: (record) => Boolean(record.id) && record.isDraft,
+    whenUnavailable: 'disable',
     run: (record, { receive: receiveFn }) => receiveFn(record.id),
   }
 
@@ -225,6 +228,7 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
       !record.isDownloading &&
       !record.isSaving &&
       !record.isCancelled,
+    whenUnavailable: 'disable',
     run: (_record, { onDownload }) => onDownload(),
   }
 
@@ -236,6 +240,7 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     isAllowedForRole: canOpenBackOfficeDetail,
     isEnabled: (record) =>
       Boolean(record.id) && record.isDraft && !record.isFinalizing && !record.isSaving,
+    whenUnavailable: 'disable',
     run: (_record, { onFinalize }) => onFinalize(),
   }
 

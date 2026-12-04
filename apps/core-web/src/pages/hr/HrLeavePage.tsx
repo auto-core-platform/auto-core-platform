@@ -5,7 +5,6 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import type { components } from '@/api/generated/openapi'
 import { useAuthSession } from '@/api/auth-session'
 import type { Employee } from '@/api/employees'
 import { useEmployees } from '@/api/employees'
@@ -23,6 +22,7 @@ import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
+import { canManageHr, canViewTeamLeave } from '@/features/actions/action-role-predicates'
 import { useHrLeaveRegistryActions } from '@/features/actions/hr-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
@@ -33,19 +33,10 @@ import { formatLocalDateInZone, formatMonthYear } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { RemainingLeaveBadge } from './RemainingLeaveBadge'
 
-type TenantMemberRole = components['schemas']['TenantMemberRole']
 type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'>
 type LeaveTableRow = LeaveRequest
 
 const DEFAULT_TIMEZONE = 'UTC'
-
-function canManageLeave(activeRole?: TenantMemberRole | null): boolean {
-  return activeRole === 'OWNER' || activeRole === 'ADMIN'
-}
-
-function canViewTeamLeave(activeRole?: TenantMemberRole | null): boolean {
-  return canManageLeave(activeRole) || activeRole === 'SALES'
-}
 
 function getTenantDate(timezone: string, date = new Date()): string {
   return formatLocalDateInZone(date, timezone)
@@ -128,7 +119,7 @@ export default function HrLeavePage() {
   const meScheduleQuery = useEmployeeWorkSchedule(hrMeQuery.data?.employee.id ?? null)
   const timezone = hrMeQuery.data?.timezone ?? DEFAULT_TIMEZONE
   const activeRole = sessionQuery.data?.activeRole
-  const isManager = canManageLeave(activeRole)
+  const isManager = canManageHr(activeRole)
   const showsTeamLeave = canViewTeamLeave(activeRole)
   const tenantToday = getTenantDate(timezone)
   const [month, setMonth] = useState(() => getTenantMonth(DEFAULT_TIMEZONE))
