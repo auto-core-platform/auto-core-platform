@@ -47,7 +47,7 @@
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "date-fns": "^4.3.0",
-    "firebase": "^12.18.0",
+    "firebase": "^13.0.0",
     "framer-motion": "^13.1.0",
     "i18next": "^26.5.2",
     "lucide-react": "^1.83.0",

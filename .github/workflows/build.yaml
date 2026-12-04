@@ -108,6 +108,11 @@ jobs:
           node .github/scripts/check-codeowners-coverage.mjs
           node --test .github/scripts/codeowners-match-lib.test.mjs .github/scripts/check-codeowners-coverage.test.mjs
 
+      - name: Verify single @firebase/* version in package-lock (AUT-714)
+        run: |
+          node --test .github/scripts/check-firebase-duplicates.test.mjs
+          node .github/scripts/check-firebase-duplicates.mjs
+
       - name: Verify PR risk class script (unit tests)
         run: npm run risk-from-paths:test
 
