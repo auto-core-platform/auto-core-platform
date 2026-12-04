@@ -133,7 +133,11 @@ export async function fetchResolvedLaborOperation(
   customerId: string,
 ): Promise<ResolvedLaborOperation | null> {
   const params = new URLSearchParams({ vehicleId, customerId })
-  const res = await fetchWithAuth(`${LABOR_API}/operations/${id}/resolved?${params.toString()}`)
-  if (!res.ok) return null
-  return res.json()
+  try {
+    const res = await fetchWithAuth(`${LABOR_API}/operations/${id}/resolved?${params.toString()}`)
+    if (!res.ok) return null
+    return await res.json()
+  } catch {
+    return null
+  }
 }

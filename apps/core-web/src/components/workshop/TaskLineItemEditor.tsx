@@ -132,7 +132,12 @@ export function TaskLineItemEditor({
     workshopOrderId,
     true,
   )
-  const resolveStagedLabor = useStagedLaborResolution(laborContext, setStagedLineItem, setNewQty)
+  const resolveStagedLabor = useStagedLaborResolution(
+    laborContext,
+    stagedLineItem?.type === 'LABOR' ? stagedLineItem.laborOperationId : undefined,
+    setStagedLineItem,
+    setNewQty,
+  )
   const stagedLaborOperationId =
     stagedLineItem?.type === 'LABOR' ? stagedLineItem.laborOperationId ?? '' : ''
   const {
@@ -263,7 +268,7 @@ export function TaskLineItemEditor({
   }
 
   function confirmStagedItem() {
-    if (readOnly || !stagedLineItem) return
+    if (readOnly || !stagedLineItem || isStagedLaborMetadataLoading) return
     const qty = Number(newQty)
     const safeQty = Number.isFinite(qty) && qty > 0 ? qty : 1
     const stagedLaborMetadata =

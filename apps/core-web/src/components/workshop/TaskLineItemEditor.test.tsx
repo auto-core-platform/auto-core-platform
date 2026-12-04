@@ -231,6 +231,18 @@ describe('TaskLineItemEditor labor metadata', () => {
       ])
     })
 
+    it('does not add the line on Enter while the resolver is still pending', async () => {
+      ;(laborApi.fetchResolvedLaborOperation as unknown as ReturnType<typeof vi.fn>).mockReturnValue(
+        new Promise(() => {}),
+      )
+
+      const onLineItemsChange = await stageOperation()
+      const qtyInput = screen.getByPlaceholderText(tle.qtyPlaceholder)
+      fireEvent.keyDown(qtyInput, { key: 'Enter' })
+
+      expect(onLineItemsChange).not.toHaveBeenCalled()
+    })
+
     it('shows no hint and keeps the operation values when nothing resolved from fitment or group', async () => {
       ;(laborApi.fetchResolvedLaborOperation as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
         standardAw: 0.5,
