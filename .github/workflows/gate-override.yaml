@@ -1,0 +1,56 @@
+# Adding or removing the `gate-override` label re-runs only the Code Health (Fallow) job of the latest
+# PR Build Check run for the head, which reads the label itself (verify-gate-override.mjs checks who set it).
+# PR Build Check no longer runs on label changes: any label (e.g. "Needs Human Merge" set by the agent
+# orchestrator) started a second full build that cancelled the running one, which then reported failure.
+name: Gate Override
+
+on:
+  pull_request:
+    # Same bases as build.yaml.
+    branches:
+      - main
+      - 'feat/*'
+      - 'feature/*'
+    types:
+      - labeled
+      - unlabeled
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: gate-override-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  rerun-code-health:
+    name: Re-run Code Health on gate-override
+    if: github.event.label.name == 'gate-override'
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Re-run Code Health (Fallow) of the latest build
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          run_id=$(gh run list -R "$REPO" --workflow build.yaml --commit "$HEAD_SHA" --event pull_request \
+            --limit 1 --json databaseId --jq '.[0].databaseId // empty')
+          if [ -z "$run_id" ]; then
+            echo "No PR Build Check run for $HEAD_SHA yet; its Code Health job reads the label when it runs."
+            exit 0
+          fi
+          # A job can only be re-run once its run has completed.
+          while [ "$(gh run view "$run_id" -R "$REPO" --json status --jq .status)" != "completed" ]; do
+            sleep 30
+          done
+          job_id=$(gh run view "$run_id" -R "$REPO" --json jobs \
+            --jq '.jobs[] | select(.name == "Code Health (Fallow)") | .databaseId')
+          if [ -z "$job_id" ]; then
+            echo "Run $run_id has no Code Health (Fallow) job."
+            exit 0
+          fi
+          echo "Re-running Code Health (Fallow) job $job_id of run $run_id"
+          gh run rerun --job "$job_id" -R "$REPO"
