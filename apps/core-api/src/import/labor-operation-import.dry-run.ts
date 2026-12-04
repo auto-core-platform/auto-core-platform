@@ -67,11 +67,17 @@ async function loadLaborMatchContext(
   );
 
   const brandIdByMake = new Map<string, number>();
+  const canonicalMakeByKey = new Map<string, string>();
   for (const brand of brands) {
     brandIdByMake.set(brand.normalized_name, brand.id);
+    canonicalMakeByKey.set(brand.normalized_name, brand.normalized_name);
   }
+  const nameById = new Map(brands.map((b) => [b.id, b.normalized_name]));
   for (const alias of aliases) {
-    brandIdByMake.set(alias.alias_normalized, alias.brand_id);
+    const brandName = nameById.get(alias.brand_id);
+    if (brandName) {
+      canonicalMakeByKey.set(alias.alias_normalized, brandName);
+    }
   }
 
   const operationByCode = new Map<string, string>();
@@ -109,6 +115,7 @@ async function loadLaborMatchContext(
     codeSeenInFile: new Map<string, number>(),
     makePrefixes: normalizeLaborMakePrefixes(options.labor_make_prefixes),
     brandIdByMake,
+    canonicalMakeByKey,
   };
 }
 

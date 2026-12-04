@@ -33,6 +33,20 @@ function context(
   };
 }
 
+function existingOperation(overrides: Record<string, unknown> = {}) {
+  return {
+    code: 'EX-A123',
+    description: 'Oil change',
+    standard_aw: 1.5,
+    hourly_rate: 85,
+    internal_cost: null,
+    category_id: null,
+    fitments: [],
+    make_brand_id: 7,
+    ...overrides,
+  };
+}
+
 function record(externalId: string, make: string, code: string) {
   return {
     external_id: externalId,
@@ -96,26 +110,12 @@ describe('labor-operation-import make-scoped codes', () => {
     expect(second.action).toBe(ImportRowAction.ERROR);
   });
 
-  it('skips unchanged rows and keeps the stored code when the prefix changes', () => {
+  it('skips the same file imported again, even when the prefix option changed', () => {
     const ctx = context({
       makePrefixes: { EXAMPLEMAKE: 'ZZ-' },
       mappingByExternalId: new Map([['1', 'op-1']]),
       brandIdByMake: new Map([['EXAMPLEMAKE', 7]]),
-      operationById: new Map([
-        [
-          'op-1',
-          {
-            code: 'EX-A123',
-            description: 'Oil change',
-            standard_aw: 1.5,
-            hourly_rate: 85,
-            internal_cost: null,
-            category_id: null,
-            fitments: [],
-            make_brand_id: 7,
-          },
-        ],
-      ]),
+      operationById: new Map([['op-1', existingOperation()]]),
     });
     const result = plan(ctx, 1, record('1', 'Example Make', 'A123'));
     expect(result.action).toBe(ImportRowAction.SKIP);
@@ -127,100 +127,61 @@ describe('labor-operation-import make-scoped codes', () => {
       mappingByExternalId: new Map([['1', 'op-1']]),
       brandIdByMake: new Map([['EXAMPLEMAKE', 7]]),
       operationById: new Map([
-        [
-          'op-1',
-          {
-            code: 'EX-A123',
-            description: 'Old text',
-            standard_aw: 1.5,
-            hourly_rate: 85,
-            internal_cost: null,
-            category_id: null,
-            fitments: [],
-            make_brand_id: 7,
-          },
-        ],
+        ['op-1', existingOperation({ description: 'Old text' })],
       ]),
     });
-    const result = plan(ctx, 1, record('1', 'Example Make', 'A123'));
-    expect(result.action).toBe(ImportRowAction.UPDATE);
+    expect(plan(ctx, 1, record('1', 'Example Make', 'A123')).action).toBe(
+      ImportRowAction.UPDATE,
+    );
   });
 
-  it('flags an unmapped code that belongs to another make', () => {
+  it.each([
+    ['the make has a different brand', new Map([['EXAMPLEMAKE', 8]])],
+    ['the make has no brand yet', new Map<string, number>()],
+  ])('flags an unmapped code of another make when %s', (_name, brands) => {
     const ctx = context({
       operationByCode: new Map([['ex-a123', 'op-1']]),
-      brandIdByMake: new Map([['EXAMPLEMAKE', 8]]),
-      operationById: new Map([
-        [
-          'op-1',
-          {
-            code: 'EX-A123',
-            description: 'Oil change',
-            standard_aw: 1.5,
-            hourly_rate: 85,
-            internal_cost: null,
-            category_id: null,
-            fitments: [],
-            make_brand_id: 7,
-          },
-        ],
-      ]),
+      brandIdByMake: brands,
+      operationById: new Map([['op-1', existingOperation()]]),
     });
-    const result = plan(ctx, 1, record('9', 'Example Make', 'A123'));
-    expect(result.action).toBe(ImportRowAction.ERROR);
-  });
-
-  it('flags an unmapped code of another make when the make has no brand yet', () => {
-    const ctx = context({
-      operationByCode: new Map([['ex-a123', 'op-1']]),
-      operationById: new Map([
-        [
-          'op-1',
-          {
-            code: 'EX-A123',
-            description: 'Oil change',
-            standard_aw: 1.5,
-            hourly_rate: 85,
-            internal_cost: null,
-            category_id: null,
-            fitments: [],
-            make_brand_id: 7,
-          },
-        ],
-      ]),
-    });
-    const result = plan(ctx, 1, record('9', 'Exotic Make', 'A123'));
+    const make = brands.size ? 'Example Make' : 'Exotic Make';
+    const result = plan(ctx, 1, record('9', make, 'A123'));
     expect(result.action).toBe(ImportRowAction.ERROR);
     expect(result.errors[0].code).toBe('IMPORT_LABOR_CODE_CONFLICT');
   });
 
-  it('skips the same file imported again', () => {
+  it('reports a row error when an alias and the brand name spell the same make', () => {
     const ctx = context({
-      mappingByExternalId: new Map([['1', 'op-1']]),
-      brandIdByMake: new Map([['EXAMPLEMAKE', 7]]),
-      operationById: new Map([
-        [
-          'op-1',
-          {
-            code: 'EX-A123',
-            description: 'Oil change',
-            standard_aw: 1.5,
-            hourly_rate: 85,
-            internal_cost: null,
-            category_id: null,
-            fitments: [],
-            make_brand_id: 7,
-          },
-        ],
+      canonicalMakeByKey: new Map([
+        ['VW', 'VOLKSWAGEN'],
+        ['VOLKSWAGEN', 'VOLKSWAGEN'],
       ]),
+      brandIdByMake: new Map([['VOLKSWAGEN', 3]]),
     });
-    expect(plan(ctx, 1, record('1', 'Example Make', 'A123')).action).toBe(
-      ImportRowAction.SKIP,
-    );
+    const first = plan(ctx, 1, record('1', 'VW', 'A1'));
+    const second = plan(ctx, 2, record('2', 'Volkswagen', 'A1'));
+    expect(first.normalized).toMatchObject({ code: 'VO-A1', make_brand_id: 3 });
+    expect(second.action).toBe(ImportRowAction.ERROR);
+    expect(second.errors[0].code).toBe('IMPORT_DUPLICATE_CODE_IN_FILE');
+  });
+
+  it('uses the prefix configured for the brand name on an alias spelling', () => {
+    const ctx = context({
+      makePrefixes: { VOLKSWAGEN: 'VAG-' },
+      canonicalMakeByKey: new Map([['VW', 'VOLKSWAGEN']]),
+    });
+    expect(plan(ctx, 1, record('1', 'VW', 'A1')).normalized).toMatchObject({
+      code: 'VAG-A1',
+    });
   });
 
   it('derives default and configured prefixes', () => {
-    expect(resolveLaborMakePrefix('Citroën', undefined)).toBe('CI-');
+    expect(
+      resolveLaborMakePrefix(
+        { canonical: 'CITROEN', raw: 'CITROEN' },
+        undefined,
+      ),
+    ).toBe('CI-');
     expect(
       normalizeLaborMakePrefixes({ 'Example Make': ' ex- ', X: '' }),
     ).toEqual({

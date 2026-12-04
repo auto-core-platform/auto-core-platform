@@ -3,7 +3,7 @@ import { recordsEqual } from './customer-import.logic.js';
 import { IMPORT_ERROR_CODES } from './import.constants.js';
 import { parseGermanNumber } from './number-parse.util.js';
 import {
-  laborMakeKey,
+  canonicalLaborMakeKey,
   resolveLaborMakePrefix,
 } from './labor-operation-make.js';
 import type {
@@ -36,6 +36,8 @@ export type LaborMatchContext = {
   makePrefixes?: Record<string, string>;
   /** Existing vehicle make brands by normalised make. */
   brandIdByMake?: Map<string, number>;
+  /** Normalised make or alias to the normalised name of its brand. */
+  canonicalMakeByKey?: Map<string, string>;
 };
 
 function cellValue(
@@ -340,7 +342,10 @@ export function normalizeLaborOperationRow(
 
   const make = cellValue(record, mapping, 'make') || null;
   const prefixedCode = make
-    ? `${resolveLaborMakePrefix(make, context.makePrefixes)}${code}`
+    ? `${resolveLaborMakePrefix(
+        canonicalLaborMakeKey(make, context.canonicalMakeByKey),
+        context.makePrefixes,
+      )}${code}`
     : code;
 
   const description = cellValue(record, mapping, 'description');
@@ -420,7 +425,10 @@ function buildNormalizedPayload(
         make: row.make,
         source_code: row.source_code,
         make_brand_id:
-          context.brandIdByMake?.get(laborMakeKey(row.make)) ?? null,
+          context.brandIdByMake?.get(
+            canonicalLaborMakeKey(row.make, context.canonicalMakeByKey)
+              .canonical,
+          ) ?? null,
       }
     : {};
   return {

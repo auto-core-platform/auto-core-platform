@@ -27,11 +27,23 @@ export function normalizeLaborMakePrefixes(
 
 /** Configured prefix of a make, else its first two letters, uppercase, plus a dash. */
 export function resolveLaborMakePrefix(
-  make: string,
+  keys: { canonical: string; raw: string },
   prefixes: Record<string, string> | undefined,
 ): string {
-  const key = laborMakeKey(make);
-  return prefixes?.[key] ?? `${key.slice(0, PREFIX_LETTERS)}-`;
+  return (
+    prefixes?.[keys.canonical] ??
+    prefixes?.[keys.raw] ??
+    `${keys.canonical.slice(0, PREFIX_LETTERS)}-`
+  );
+}
+
+/** Key of the make's brand when its name or an alias resolves to one, else its own key. */
+export function canonicalLaborMakeKey(
+  make: string,
+  canonicalByKey: Map<string, string> | undefined,
+): { canonical: string; raw: string } {
+  const raw = laborMakeKey(make);
+  return { canonical: canonicalByKey?.get(raw) ?? raw, raw };
 }
 
 /** Finds or creates the vehicle make brand of a labor operation (tenant-scoped). */
