@@ -87,7 +87,11 @@ async function findAllCustomersOffset(
       'createdAt',
     ];
     const prismaQuery = QueryBuilder.buildPrismaQuery(queryParams, whitelist);
-    const result = await customerService.findAll(prismaQuery, search);
+    const result = await customerService.findAll(
+      prismaQuery,
+      search,
+      query.restricted,
+    );
 
     return {
       data: result.data,
@@ -100,7 +104,11 @@ async function findAllCustomersOffset(
     };
   }
 
-  const result = await customerService.findAll(search);
+  const result = await customerService.findAll(
+    search,
+    undefined,
+    query.restricted,
+  );
   return {
     data: result.data,
     meta: {
@@ -167,6 +175,13 @@ export class CustomerController {
     name: 'type',
     required: false,
     schema: { type: 'string', enum: ['PRIVATE', 'COMPANY'] },
+  })
+  @ApiQuery({
+    name: 'restricted',
+    required: false,
+    description:
+      'Filter by legacy restriction status. Defaults to "false" (hides legacy-restricted customers).',
+    schema: { type: 'string', enum: ['true', 'false', 'all'] },
   })
   @ApiQuery({
     name: 'limit',
@@ -242,6 +257,16 @@ export class CustomerController {
     @Body() updateCustomerDto: UpdateCustomerDto,
   ) {
     return this.customerService.update(id, updateCustomerDto);
+  }
+
+  @Post(':id/lift-legacy-restriction')
+  @ApiOperation({
+    operationId: 'CustomerController_liftLegacyRestriction',
+    summary: 'Lift legacy GDPR restriction on a customer (audited)',
+  })
+  @ApiOkResponse({ type: CustomerResponseDto })
+  liftLegacyRestriction(@Param('id') id: string) {
+    return this.customerService.liftLegacyRestriction(id);
   }
 
   @Get(':id/art15-export')

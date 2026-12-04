@@ -25,6 +25,7 @@ export const ENTITY_ACTION_IDS = {
   customerStartService: 'customer.startService',
   customerGrantConsent: 'customer.grantConsent',
   customerRevokeConsent: 'customer.revokeConsent',
+  customerLiftLegacyRestriction: 'customer.liftLegacyRestriction',
   vehicleCreate: 'vehicle.create',
   vehicleEdit: 'vehicle.edit',
   vehicleStartService: 'vehicle.startService',

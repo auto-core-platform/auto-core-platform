@@ -61,6 +61,12 @@ export class CustomerResponseDto extends DryRunMetaDto {
   })
   custom_fields?: Record<string, unknown>;
 
+  @ApiProperty({ type: String, required: false, nullable: true })
+  legacy_restricted_at?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  legacy_restricted_reason?: string | null;
+
   @ApiProperty({ required: false })
   createdAt?: Date;
 

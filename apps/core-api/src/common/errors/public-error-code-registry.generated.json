@@ -857,6 +857,14 @@
       "public": true,
       "params": []
     },
+    "IMPORT_CUSTOMER_ANONYMIZED": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_CUSTOMER_GDPR_INACTIVE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_DESCRIPTION_REQUIRED": {
       "public": true,
       "params": []

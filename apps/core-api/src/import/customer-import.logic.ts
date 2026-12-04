@@ -18,6 +18,11 @@ import {
   extractDryRunCustomFields,
   type MappedCustomField,
 } from './import-custom-fields.util.js';
+import {
+  buildGdprSkippedCustomerRow,
+  evaluateCustomerGdprRow,
+  gdprNormalizedFields,
+} from './customer-import.gdpr.js';
 
 export type CustomFieldsDryRunContext = {
   mappedFields: readonly MappedCustomField[];
@@ -161,6 +166,15 @@ export function normalizeCustomerRow(
   }
 
   const externalId = cellValue(record, mapping, 'external_id');
+  const gdpr = evaluateCustomerGdprRow(record, mapping, options);
+  if (gdpr.skip) {
+    return {
+      row: buildGdprSkippedCustomerRow(externalId, gdpr.skip),
+      issues,
+      warnings,
+    };
+  }
+
   if (!externalId) {
     issues.push({
       code: 'IMPORT_EXTERNAL_ID_REQUIRED',
@@ -217,6 +231,7 @@ export function normalizeCustomerRow(
     address_city: cellValue(record, mapping, 'address_city') || null,
     address_country: country || null,
     custom_fields: customFields,
+    ...gdprNormalizedFields(gdpr),
   };
 
   if (issues.length > 0) {
@@ -226,12 +241,20 @@ export function normalizeCustomerRow(
   return { row, issues, warnings };
 }
 
+const NON_PROFILE_PAYLOAD_KEYS = new Set([
+  'legacy_restricted',
+  'legacy_restricted_reason',
+  'privacy_objection',
+  'mail_stop',
+]);
+
 export function customerComparableForUpdate(
   payload: Record<string, unknown>,
 ): Record<string, unknown> {
   return Object.fromEntries(
     Object.entries(payload).filter(
-      ([, value]) => value !== null && value !== '',
+      ([key, value]) =>
+        !NON_PROFILE_PAYLOAD_KEYS.has(key) && value !== null && value !== '',
     ),
   );
 }
@@ -250,6 +273,14 @@ function buildCustomerPayload(row: NormalizedCustomerRow) {
     address_city: row.address_city,
     address_country: row.address_country,
     ...(row.custom_fields ? { custom_fields: row.custom_fields } : {}),
+    ...(row.legacy_restricted !== undefined
+      ? { legacy_restricted: row.legacy_restricted }
+      : {}),
+    ...(row.legacy_restricted_reason !== undefined
+      ? { legacy_restricted_reason: row.legacy_restricted_reason }
+      : {}),
+    ...(row.privacy_objection ? { privacy_objection: true } : {}),
+    ...(row.mail_stop ? { mail_stop: true } : {}),
   };
 }
 
@@ -291,6 +322,21 @@ export function planCustomerDryRunRow(
   options: ImportJobOptions,
   warnings: ImportRowIssue[],
 ): DryRunRowResult {
+  if (row.gdpr_skip) {
+    return {
+      row_no: rowNo,
+      external_id: row.external_id || null,
+      action: ImportRowAction.SKIP,
+      entity_id: null,
+      errors: [],
+      warnings: [...warnings, row.gdpr_skip],
+      normalized: {
+        external_id: row.external_id || null,
+        skip_reason: row.gdpr_skip.code,
+      },
+    };
+  }
+
   const priorExternalRow = context.externalIdSeenInFile.get(row.external_id);
   if (priorExternalRow !== undefined && priorExternalRow !== rowNo) {
     return {

@@ -490,6 +490,7 @@ describe('workshop-intake.helpers', () => {
             .fn()
             .mockResolvedValue({ id: 'wo-1', order_number: 'WO-1' }),
         },
+        customer: { findFirst: jest.fn().mockResolvedValue(null) },
       } as any;
 
       const result = await insertWorkshopOrder({
@@ -527,6 +528,7 @@ describe('workshop-intake.helpers', () => {
         $queryRaw: jest
           .fn()
           .mockResolvedValue([{ id: 'site-1', is_active: true }]),
+        customer: { findFirst: jest.fn().mockResolvedValue(null) },
         workshopOrder: {
           findFirst: jest.fn().mockResolvedValue(null),
           findMany: jest.fn().mockResolvedValue([]),

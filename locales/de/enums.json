@@ -1,6 +1,7 @@
 {
   "status": {
     "DRAFT": "Entwurf",
+    "RESTRICTED": "Eingeschränkt",
     "SUBMITTED_EXTERNALLY": "Extern eingereicht",
     "CLOSED": "Geschlossen",
     "CLOCKED_IN": "Eingestempelt",

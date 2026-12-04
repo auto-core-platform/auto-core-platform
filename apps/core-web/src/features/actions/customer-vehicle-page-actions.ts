@@ -1,15 +1,16 @@
+import { useLiftCustomerLegacyRestriction } from '@/api/customers'
 import { useEndVehicleParty, type VehiclePartyResponse } from '@/api/vehicles'
 import { getErrorMessage } from '@/lib/error-utils'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ArrowLeft, Download, Package, Plus, Wrench } from 'lucide-react'
+import { ArrowLeft, Download, Package, Plus, ShieldCheck, Wrench } from 'lucide-react'
 import type { Vehicle } from '@/api/types'
 import type { TFunction } from 'i18next'
 import type { NavigateFunction, SetURLSearchParams } from 'react-router-dom'
 
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent } from './action-role-predicates'
+import { canOpenCustomer, canOpenVehicle, canManageVehicleParties, canManageCustomerConsent, canLiftCustomerLegacyRestriction } from './action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, buildActionDialogHref } from './use-action-dialog-param'
 
@@ -100,6 +101,35 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     startService: dialogAction(ids.customerStartService, t('detail.startService'), customerPath, canOpenCustomer, Wrench),
     grant: dialogAction(ids.customerGrantConsent, t('consent.recordGrant'), customerPath, canManageCustomerConsent, undefined, 'consent'),
     revoke: dialogAction(ids.customerRevokeConsent, t('consent.recordRevoke'), customerPath, canManageCustomerConsent, undefined, 'consent'),
+  }
+}
+
+export function useLiftCustomerLegacyRestrictionAction(): EntityActionDefinition<
+  { id: string; legacy_restricted_at?: string | null },
+  void
+> {
+  const { t } = useTranslation('customers')
+  const liftRestriction = useLiftCustomerLegacyRestriction()
+  return {
+    id: ids.customerLiftLegacyRestriction,
+    kind: 'run',
+    label: t('detail.liftRestriction'),
+    icon: ShieldCheck,
+    isAllowedForRole: canLiftCustomerLegacyRestriction,
+    isEnabled: (record) => record.legacy_restricted_at != null && !liftRestriction.isPending,
+    confirm: {
+      title: t('detail.liftRestrictionConfirmTitle'),
+      description: t('detail.liftRestrictionConfirm'),
+      confirmLabel: t('detail.liftRestriction'),
+    },
+    run: async (record) => {
+      try {
+        await liftRestriction.mutateAsync(record.id)
+        toast.success(t('detail.liftRestrictionSuccess'))
+      } catch (err) {
+        toast.error(getErrorMessage(err, t('detail.liftRestrictionFailed')))
+      }
+    },
   }
 }
 

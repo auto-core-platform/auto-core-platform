@@ -41,6 +41,10 @@ export function canManageCustomerNotes(role: string | null | undefined): boolean
   return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
 }
 
+export function canLiftCustomerLegacyRestriction(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+}
+
 /** Mirrors list delete access: any signed-in role that can open the customer list. */
 export function canDeleteCustomerFromList(role: string | null | undefined): boolean {
   return role !== ''

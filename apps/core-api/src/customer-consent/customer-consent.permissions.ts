@@ -108,15 +108,41 @@ function transactionalAllowedWithoutLedger(
   return false;
 }
 
+function checkRestrictionBlock(params: {
+  purpose: CustomerConsentPurpose;
+  processingRestricted?: boolean;
+  legacyRestricted?: boolean;
+  privacyObjection?: boolean;
+  mailStop?: boolean;
+}): ContactPermissionResult | null {
+  if (params.processingRestricted || params.legacyRestricted) {
+    return { allowed: false, reason: 'PROCESSING_RESTRICTED' };
+  }
+  if (!isMarketingPurpose(params.purpose)) {
+    return null;
+  }
+  if (params.privacyObjection) {
+    return { allowed: false, reason: 'PROCESSING_RESTRICTED' };
+  }
+  if (params.mailStop) {
+    return { allowed: false, reason: 'CONTACT_WITHDRAWN' };
+  }
+  return null;
+}
+
 export function canContact(params: {
   purpose: CustomerConsentPurpose;
   channel: CustomerConsentChannel;
   events: LedgerEventSlice[];
   processingRestricted?: boolean;
+  legacyRestricted?: boolean;
+  privacyObjection?: boolean;
+  mailStop?: boolean;
   transactionalProjection?: TransactionalContactProjection;
 }): ContactPermissionResult {
-  if (params.processingRestricted) {
-    return { allowed: false, reason: 'PROCESSING_RESTRICTED' };
+  const blocked = checkRestrictionBlock(params);
+  if (blocked) {
+    return blocked;
   }
 
   const latest = pickLatestLedgerEvent(
