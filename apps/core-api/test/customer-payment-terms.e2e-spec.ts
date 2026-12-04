@@ -27,6 +27,8 @@ describe('Customer payment terms (e2e)', () => {
   let tokenA: string;
   let tokenB: string;
   let salesBearerA: string;
+  let tenantA: Awaited<ReturnType<typeof createTestTenant>>;
+  let authService: AuthService;
 
   beforeAll(async () => {
     process.env.SECRET_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
@@ -39,8 +41,8 @@ describe('Customer payment terms (e2e)', () => {
     await app.init();
 
     basePrisma = app.get<PrismaService>(PrismaService);
-    const authService = app.get<AuthService>(AuthService);
-    const tenantA = await createTestTenant(basePrisma, 'aut1170a');
+    authService = app.get<AuthService>(AuthService);
+    tenantA = await createTestTenant(basePrisma, 'aut1170a');
     const tenantB = await createTestTenant(basePrisma, 'aut1170b');
     tenantAId = tenantA.tenantId;
     tenantBId = tenantB.tenantId;
@@ -124,8 +126,32 @@ describe('Customer payment terms (e2e)', () => {
     expect(response.body.payment_terms_days).toBe(7);
   });
 
+  it.each(['ACCOUNTING', 'TECH'] as const)(
+    'refuses %s editing the terms with 403 and keeps the stored value',
+    async (role) => {
+      const created = await create(tokenA, { payment_terms_days: 21 }).expect(
+        201,
+      );
+      const id = created.body.id as string;
+      const bearer = await createMemberBearer(
+        basePrisma,
+        authService,
+        tenantA,
+        role,
+      );
+      await patch(bearer, id, { payment_terms_days: 7 }).expect(403);
+      const stored = await prismaA.customer.findFirst({
+        where: { id, tenant_id: tenantAId },
+        select: { payment_terms_days: true },
+      });
+      expect(stored?.payment_terms_days).toBe(21);
+    },
+  );
+
   it('never exposes or edits the terms of another tenant customer', async () => {
-    const created = await create(tokenA, { payment_terms_days: 21 }).expect(201);
+    const created = await create(tokenA, { payment_terms_days: 21 }).expect(
+      201,
+    );
     const id = created.body.id as string;
 
     await request(app.getHttpServer())
