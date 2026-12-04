@@ -42,13 +42,17 @@ function useVehicleStockDraftActions(rows: VehicleStockRow[], role: string | und
     }
   }, [deletePurchase, t])
   const deleteContext = useMemo(() => ({ onDeleteDraft }), [onDeleteDraft])
-  const draftRows = rows.flatMap((row) =>
-    row.draft_purchase_id ? [{ id: row.id, draft_purchase_id: row.draft_purchase_id }] : [],
+  const draftRows = useMemo(
+    () => rows.flatMap((row) => (
+      row.draft_purchase_id ? [{ id: row.id, draft_purchase_id: row.draft_purchase_id }] : []
+    )),
+    [rows],
   )
+  const deleteDefinitions = useMemo(() => [deleteDraft], [deleteDraft])
   usePublishMountedRecordActions(
     'vehicle_stock_list',
     draftRows,
-    [deleteDraft],
+    deleteDefinitions,
     deleteContext,
     role,
     t('stockList.deleteDraftTitle'),

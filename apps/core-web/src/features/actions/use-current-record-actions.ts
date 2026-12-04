@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useSyncExternalStore } from 'react'
 
 import {
   mapRegistryActionsToPalette,
@@ -35,7 +35,8 @@ export function usePublishCurrentRecordActions<TRecord extends { id: string }, T
   role: string | undefined,
   description: string,
 ) {
-  usePublishMountedRecordActions(entity, [record], definitions, context, role, description)
+  const records = useMemo(() => [record], [record])
+  usePublishMountedRecordActions(entity, records, definitions, context, role, description)
 }
 
 /** Same store as `usePublishCurrentRecordActions`, for every visible row the palette can focus. */
@@ -58,7 +59,7 @@ export function usePublishMountedRecordActions<TRecord extends { id: string }, T
       for (const entry of entries) mountedActions.delete(entry)
       publish()
     }
-  })
+  }, [context, definitions, description, entity, records, role])
 }
 
 export function useCurrentRecordActions(record: GlobalSearchRecordRef | null): PaletteContextAction[] {

@@ -114,7 +114,7 @@ function listPageActions(
 
 function usePaletteRecordRef(open: boolean, pathname: string) {
   // Capture the active row before the dialog takes focus.
-  const rowId = useMemo(() => (open ? getPaletteDataTableRowId() : null), [open])
+  const rowId = useMemo(() => (open ? getPaletteDataTableRowId(pathname) : null), [open, pathname])
   return useMemo(() => parseGlobalSearchRecordRef(pathname, rowId), [pathname, rowId])
 }
 

@@ -218,12 +218,16 @@ export function useHrLeaveRegistryActions({
     })
   }, [cancelLeave, t])
   const cancelAction = useMemo(() => createHrLeaveCancelAction(t), [t])
+  const cancelDefinitions = useMemo(() => [cancelAction], [cancelAction])
   const cancelContext = useMemo(() => ({ onCancel }), [onCancel])
-  const cancelRecords = (isMissingEmployee ? [] : bookings).map((booking) => ({
-    id: booking.id,
-    canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
-  }))
-  usePublishMountedRecordActions('hr_leave', cancelRecords, [cancelAction], cancelContext, role, t('leave.cancel'))
+  const cancelRecords = useMemo(
+    () => (isMissingEmployee ? [] : bookings).map((booking) => ({
+      id: booking.id,
+      canCancel: canCancelLeaveBooking(booking, isManager, employeeId, today),
+    })),
+    [bookings, employeeId, isManager, isMissingEmployee, today],
+  )
+  usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, role, t('leave.cancel'))
   const leaveCancelActions = (row: { id: string }) => {
     const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false }
     return toDataTableContextActions([cancelAction], role, record, cancelContext).map((action) => ({

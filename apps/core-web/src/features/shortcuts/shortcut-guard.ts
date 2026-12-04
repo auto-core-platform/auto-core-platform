@@ -2,16 +2,19 @@ const OVERLAY_SELECTOR = '[role="dialog"], [role="alertdialog"]'
 const DATA_TABLE_ROW_SELECTOR = 'tr[data-table-row="true"]'
 const NOTED_ROW_SELECTOR = '[data-table-row="true"]'
 
-let notedDataTableRowId: string | null = null
+let notedDataTableRow: { pathname: string; id: string } | null = null
 
-/** The row the user last focused or right-clicked, so Cmd+K still sees it after the menu takes focus. */
+/** The row the user last focused or right-clicked on this path, so Cmd+K still sees it after the menu takes focus. */
 export function noteDataTableRowFromElement(element: Element | null): void {
   const id = element?.closest(NOTED_ROW_SELECTOR)?.getAttribute('data-row-id')
-  if (id) notedDataTableRowId = id
+  if (!id || typeof window === 'undefined') return
+  notedDataTableRow = { pathname: window.location.pathname, id }
 }
 
-export function getPaletteDataTableRowId(): string | null {
-  return getFocusedDataTableRowId() ?? notedDataTableRowId
+export function getPaletteDataTableRowId(pathname: string): string | null {
+  const focused = getFocusedDataTableRowId()
+  if (focused) return focused
+  return notedDataTableRow?.pathname === pathname ? notedDataTableRow.id : null
 }
 
 export function hasShortcutModifier(event: KeyboardEvent): boolean {

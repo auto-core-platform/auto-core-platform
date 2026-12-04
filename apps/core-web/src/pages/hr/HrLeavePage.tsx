@@ -165,9 +165,12 @@ export default function HrLeavePage() {
     [filteredBookings, sorting],
   )
   const pageCount = Math.max(1, Math.ceil(sortedBookings.length / pagination.pageSize))
-  const pagedBookings = sortedBookings.slice(
-    pagination.pageIndex * pagination.pageSize,
-    (pagination.pageIndex + 1) * pagination.pageSize,
+  const pagedBookings = useMemo(
+    () => sortedBookings.slice(
+      pagination.pageIndex * pagination.pageSize,
+      (pagination.pageIndex + 1) * pagination.pageSize,
+    ),
+    [pagination.pageIndex, pagination.pageSize, sortedBookings],
   )
 
   const tableColumns = useMemo<ColumnDef<LeaveTableRow>[]>(
