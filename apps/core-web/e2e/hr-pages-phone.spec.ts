@@ -197,7 +197,7 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     await page.keyboard.press('Escape')
     await page.keyboard.press('Control+k')
     const palette = page.getByRole('dialog')
-    await palette.getByText('Stornieren', { exact: true }).click()
+    await palette.locator('[data-action-id="hrLeave.cancel"]').click()
     const confirm = page.getByRole('alertdialog')
     await expect(confirm.getByText('Urlaub stornieren')).toBeVisible()
     await expect(confirm.getByText('Diese Urlaubsbuchung wirklich stornieren?')).toBeVisible()

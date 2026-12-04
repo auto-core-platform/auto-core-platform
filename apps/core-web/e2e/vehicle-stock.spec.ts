@@ -340,8 +340,9 @@ test.describe('Vehicle stock — infinite list (AUT-890)', () => {
     await page.keyboard.press('Escape');
     await page.keyboard.press('Control+k');
     const palette = page.getByRole('dialog');
-    await expect(palette.getByText(DE_VEHICLE_STOCK.shared.delete)).toBeVisible();
-    await palette.getByText(DE_VEHICLE_STOCK.shared.delete).click();
+    const deleteAction = palette.locator('[data-action-id="vehicleStock.deleteDraft"]');
+    await expect(deleteAction).toBeVisible();
+    await deleteAction.click();
     const confirm = page.getByRole('alertdialog');
     await expect(confirm.getByText(deVehicleStock.stockList.deleteDraftTitle)).toBeVisible();
     await expect(confirm.getByText(deVehicleStock.stockList.deleteDraftConfirm)).toBeVisible();
