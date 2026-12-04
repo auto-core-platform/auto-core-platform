@@ -310,7 +310,7 @@ describe('Canonical migration CSV import (e2e)', () => {
   it('imports vendors then parts with supersession, core attribute, and idempotent re-run', async () => {
     const vendorCsv = readFileSync(join(migrationFixtureDir, 'vendors.csv'));
     const vendorDryRun = await request(app.getHttpServer())
-      .post('/imports/dry-run')
+      .post('/imports')
       .set('Authorization', authHeader)
       .field('entityType', 'VENDOR')
       .field('sourceSystem', CANONICAL_MIGRATION_FIXTURE_SOURCE_SYSTEM)
@@ -327,15 +327,16 @@ describe('Canonical migration CSV import (e2e)', () => {
       error: 0,
     });
 
-    await request(app.getHttpServer())
+    const vendorApply = await request(app.getHttpServer())
       .post(`/imports/${vendorDryRun.body.id}/apply`)
       .set('Authorization', authHeader)
       .send({})
-      .expect(201);
+      .expect(202);
+    expect(vendorApply.body.status).toBe('APPLIED');
 
     const partCsv = readFileSync(join(migrationFixtureDir, 'parts.csv'));
     const partDryRun = await request(app.getHttpServer())
-      .post('/imports/dry-run')
+      .post('/imports')
       .set('Authorization', authHeader)
       .field('entityType', 'PART')
       .field('sourceSystem', CANONICAL_MIGRATION_FIXTURE_SOURCE_SYSTEM)
@@ -352,21 +353,23 @@ describe('Canonical migration CSV import (e2e)', () => {
       error: 0,
     });
 
-    await request(app.getHttpServer())
+    const partApply = await request(app.getHttpServer())
       .post(`/imports/${partDryRun.body.id}/apply`)
       .set('Authorization', authHeader)
       .send({})
-      .expect(201);
+      .expect(202);
+    expect(partApply.body.status).toBe('APPLIED');
 
-    const oldPart = await prisma.catalogItem.findFirst({
-      where: { tenant_id: tenant.tenantId, sku: 'EX-1001' },
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenant.tenantId);
+    const oldPart = await tenantPrisma.catalogItem.findFirst({
+      where: { sku: 'EX-1001' },
       include: { vendorArticles: true },
     });
-    const newPart = await prisma.catalogItem.findFirst({
-      where: { tenant_id: tenant.tenantId, sku: 'EX-1002' },
+    const newPart = await tenantPrisma.catalogItem.findFirst({
+      where: { sku: 'EX-1002' },
     });
-    const corePart = await prisma.catalogItem.findFirst({
-      where: { tenant_id: tenant.tenantId, sku: 'EX-2001' },
+    const corePart = await tenantPrisma.catalogItem.findFirst({
+      where: { sku: 'EX-2001' },
     });
 
     expect(oldPart?.superseded_by_id).toBe(newPart?.id);
@@ -377,7 +380,7 @@ describe('Canonical migration CSV import (e2e)', () => {
     });
 
     const rerunParts = await request(app.getHttpServer())
-      .post('/imports/dry-run')
+      .post('/imports')
       .set('Authorization', authHeader)
       .field('entityType', 'PART')
       .field('sourceSystem', CANONICAL_MIGRATION_FIXTURE_SOURCE_SYSTEM)
@@ -414,7 +417,7 @@ describe('Canonical migration CSV import (e2e)', () => {
       const otherHeader = `Bearer ${createTestAuthToken(authService, otherTenant)}`;
       const partCsv = readFileSync(join(migrationFixtureDir, 'parts.csv'));
       const otherDryRun = await request(app.getHttpServer())
-        .post('/imports/dry-run')
+        .post('/imports')
         .set('Authorization', otherHeader)
         .field('entityType', 'PART')
         .field('sourceSystem', CANONICAL_MIGRATION_FIXTURE_SOURCE_SYSTEM)
