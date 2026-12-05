@@ -43,7 +43,7 @@ describe('buildCustomerEstimateEmail greeting (AUT-1168)', () => {
 
   it('greets by salutation, title and last name', () => {
     const { draft } = buildCustomerEstimateEmail({ ...INPUT, customer: person });
-    expect(draft.text.startsWith('Sehr geehrter Herr Dr. Muster,')).toBe(true);
+    expect(draft.text).toMatch(/^Sehr geehrter Herr Dr\. Muster,/);
   });
 
   it('lets letter_salutation override the generated greeting', () => {
@@ -51,12 +51,20 @@ describe('buildCustomerEstimateEmail greeting (AUT-1168)', () => {
       ...INPUT,
       customer: { ...person, letter_salutation: 'Lieber Max' },
     });
-    expect(draft.text.startsWith('Lieber Max,')).toBe(true);
+    expect(draft.text).toMatch(/^Lieber Max,/);
+  });
+
+  it('keeps the neutral greeting when letter_salutation has a line break', () => {
+    const { draft } = buildCustomerEstimateEmail({
+      ...INPUT,
+      customer: { ...person, letter_salutation: 'Sehr geehrter Herr\nDr. Muster' },
+    });
+    expect(draft.text).toMatch(/^Sehr geehrte Damen und Herren,/);
   });
 
   it('keeps the default greeting for a customer record without name fields', () => {
     const { draft } = buildCustomerEstimateEmail(INPUT);
-    expect(draft.text.startsWith('Sehr geehrte Damen und Herren,')).toBe(true);
+    expect(draft.text).toMatch(/^Sehr geehrte Damen und Herren,/);
   });
 });
 

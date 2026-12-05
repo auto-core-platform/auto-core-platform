@@ -1,4 +1,5 @@
 import {
+  buildEmailGreeting,
   buildLetterGreeting,
   buildRecipientName,
   pickSalutationSnapshot,
@@ -97,4 +98,25 @@ describe('pickSalutationSnapshot', () => {
     ).toEqual({ salutation: 'MR', title_suffix: 'BSc' });
     expect(pickSalutationSnapshot({})).toEqual({});
   });
+});
+
+describe('buildEmailGreeting', () => {
+  it('returns the generated greeting', () => {
+    expect(
+      buildEmailGreeting({ ...person({ salutation: 'MR' }) }, 'de'),
+    ).toBe('Sehr geehrter Herr Muster');
+  });
+
+  it('returns undefined without name fields so the template keeps its neutral greeting', () => {
+    expect(buildEmailGreeting({}, 'de')).toBeUndefined();
+  });
+
+  it.each(['Sehr geehrter Herr\nDr. Muster', 'Lieber\tMax', 'Lieber\u200BMax'])(
+    'returns undefined when letter_salutation is not single-line text (%j)',
+    (letter_salutation) => {
+      expect(
+        buildEmailGreeting(person({ salutation: 'MR', letter_salutation }), 'de'),
+      ).toBeUndefined();
+    },
+  );
 });

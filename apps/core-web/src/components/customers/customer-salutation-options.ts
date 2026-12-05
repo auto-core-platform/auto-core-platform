@@ -15,7 +15,8 @@ export const CUSTOMER_SALUTATION_VALUES: readonly CustomerSalutationValue[] = ['
 export const NO_SALUTATION = '__none__'
 
 export function toSalutationSelectValue(value?: CustomerSalutationValue | null): string {
-  return value ?? NO_SALUTATION
+  // A stored COMPANY salutation (e.g. from an import) is not offered for people, so it reads as none.
+  return value && value !== 'COMPANY' ? value : NO_SALUTATION
 }
 
 export function fromSalutationSelectValue(value: string): CustomerSalutationValue | null {

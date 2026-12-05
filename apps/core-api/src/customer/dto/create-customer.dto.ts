@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   IsUUID,
+  Matches,
   MaxLength,
   ValidateIf,
 } from 'class-validator';
@@ -17,6 +18,9 @@ import {
   CustomerType,
   DisplayLanguage,
 } from '@prisma/client';
+
+// Salutation text ends up in documents and emails, so line breaks and invisible characters are refused.
+const SINGLE_LINE_TEXT = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u;
 
 export class CreateCustomerDto {
   @ApiPropertyOptional({ enum: CustomerType, enumName: 'CustomerType' })
@@ -120,6 +124,9 @@ export class CreateCustomerDto {
   )
   @IsString()
   @MaxLength(60)
+  @Matches(SINGLE_LINE_TEXT, {
+    message: '$property must be a single line without control characters',
+  })
   @IsOptional()
   title?: string | null;
 
@@ -129,6 +136,9 @@ export class CreateCustomerDto {
   )
   @IsString()
   @MaxLength(60)
+  @Matches(SINGLE_LINE_TEXT, {
+    message: '$property must be a single line without control characters',
+  })
   @IsOptional()
   title_suffix?: string | null;
 
@@ -138,6 +148,9 @@ export class CreateCustomerDto {
   )
   @IsString()
   @MaxLength(200)
+  @Matches(SINGLE_LINE_TEXT, {
+    message: '$property must be a single line without control characters',
+  })
   @IsOptional()
   letter_salutation?: string | null;
 

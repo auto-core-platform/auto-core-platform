@@ -133,6 +133,21 @@ describe('Customer salutation fields (e2e)', () => {
     });
   });
 
+  it.each(['title', 'title_suffix', 'letter_salutation'])(
+    'refuses a line break in %s',
+    async (field) => {
+      await http()
+        .post('/api/customers')
+        .set('Authorization', `Bearer ${ownerToken}`)
+        .send({
+          first_name: 'Max',
+          last_name: 'Muster',
+          [field]: 'Dr.\nMuster',
+        })
+        .expect(400);
+    },
+  );
+
   it('refuses an unknown salutation value', async () => {
     await http()
       .post('/api/customers')

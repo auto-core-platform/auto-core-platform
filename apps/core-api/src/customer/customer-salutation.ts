@@ -1,3 +1,4 @@
+import { isSingleLineText } from '../notifications/email/header-text.js';
 import type { CustomerSalutation, CustomerType } from '@prisma/client';
 
 export type SalutationLanguage = 'de' | 'en';
@@ -117,7 +118,7 @@ export function buildEmailGreeting(
   if (!customer.type || customer.last_name === undefined) {
     return undefined;
   }
-  return buildLetterGreeting(
+  const greeting = buildLetterGreeting(
     {
       ...customer,
       type: customer.type,
@@ -126,4 +127,6 @@ export function buildEmailGreeting(
     },
     language,
   );
+  // A stored value with a line break or control character would make the email renderer refuse the whole message.
+  return isSingleLineText(greeting) ? greeting : undefined;
 }

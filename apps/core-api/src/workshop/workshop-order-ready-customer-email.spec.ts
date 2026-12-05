@@ -31,8 +31,12 @@ describe('buildWorkshopOrderReadyCustomerEmail', () => {
       ...BASE,
       customer: { ...customer, letter_salutation: 'Lieber Max' },
     });
-    expect(generated.ok && generated.draft.text.startsWith('Sehr geehrter Herr Dr. Muster,')).toBe(true);
-    expect(overridden.ok && overridden.draft.text.startsWith('Lieber Max,')).toBe(true);
+    expect(generated).toMatchObject({ ok: true });
+    expect(overridden).toMatchObject({ ok: true });
+    if (generated.ok && overridden.ok) {
+      expect(generated.draft.text).toMatch(/^Sehr geehrter Herr Dr\. Muster,/);
+      expect(overridden.draft.text).toMatch(/^Lieber Max,/);
+    }
   });
 
   it('refuses when contact_email_ok is false', () => {
