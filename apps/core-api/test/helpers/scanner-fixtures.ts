@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
-import type { Role } from '@prisma/client';
+import type { TenantMemberRole } from '@prisma/client';
 import { XMLParser } from 'fast-xml-parser';
 import request from 'supertest';
 import {
@@ -100,7 +100,7 @@ export async function linkScannerUser(
   prisma: PrismaService,
   tenant: TestTenantResult,
   scanner: SeededScanner,
-  options: { role: Role; siteId: string },
+  options: { role: TenantMemberRole; siteId: string },
 ): Promise<string> {
   const tp = createTenantAwarePrisma(prisma, tenant.tenantId);
   const scannerUserId = randomUUID();
