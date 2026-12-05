@@ -43,32 +43,12 @@ export class TyreScannerReadingService {
     if (!set) {
       throw new NotFoundException(`Tyre set ${id} not found`);
     }
-    const lastChange = await this.prisma.tyreSetEvent.findFirst({
-      where: {
-        tenant_id: tenantId,
-        tyre_set_id: id,
-        event_type: { not: 'INSPECTED' },
-      },
-      orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
-      select: { id: true },
-    });
-    const latest = await this.prisma.tyreMeasurement.findFirst({
-      where: { tenant_id: tenantId, site_id: siteId, tyre_set_id: id },
-      orderBy: [{ measured_at: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
-      select: { id: true, source_ref: true },
-    });
-    const sourceRef = scannerReadingRef({
-      tyreSetId: id,
-      lastChangeEventId: lastChange?.id ?? null,
-      latestMeasurementId: latest?.id ?? null,
-      wheels: reading.wheels,
-      note: reading.note ?? null,
-    });
+    const { sourceRef, latestRef } = await this.referenceFor(
+      { tenantId, siteId, id },
+      reading,
+    );
     // Only the set's latest measurement counts: A, B, A again is a correction and records a new reading.
-    if (
-      latest?.source_ref &&
-      isSameScannerReading(latest.source_ref, sourceRef)
-    ) {
+    if (latestRef && isSameScannerReading(latestRef, sourceRef)) {
       return false;
     }
     try {
@@ -85,6 +65,37 @@ export class TyreScannerReadingService {
       throw error;
     }
     return true;
+  }
+  /** The reference of this reading and the reference of the set's latest measurement. */
+  private async referenceFor(
+    scope: { tenantId: string; siteId: string; id: string },
+    reading: ScannerReading,
+  ): Promise<{ sourceRef: string; latestRef: string | null }> {
+    const { tenantId, siteId, id } = scope;
+    const lastChange = await this.prisma.tyreSetEvent.findFirst({
+      where: {
+        tenant_id: tenantId,
+        tyre_set_id: id,
+        event_type: { not: 'INSPECTED' },
+      },
+      orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
+      select: { id: true },
+    });
+    const latest = await this.prisma.tyreMeasurement.findFirst({
+      where: { tenant_id: tenantId, site_id: siteId, tyre_set_id: id },
+      orderBy: [{ measured_at: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, source_ref: true },
+    });
+    return {
+      sourceRef: scannerReadingRef({
+        tyreSetId: id,
+        lastChangeEventId: lastChange?.id ?? null,
+        latestMeasurementId: latest?.id ?? null,
+        wheels: reading.wheels,
+        note: reading.note ?? null,
+      }),
+      latestRef: latest?.source_ref ?? null,
+    };
   }
 }
 
