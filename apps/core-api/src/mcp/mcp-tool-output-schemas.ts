@@ -305,6 +305,7 @@ const vehicleDetailShape = {
   workshop_orders: z.array(z.looseObject({ id: idString })),
   parties: z.array(z.looseObject({ id: idString })).optional(),
   open_due_dates: z.array(z.looseObject({ id: idString })).optional(),
+  open_notices: z.array(z.looseObject({ id: idString })).optional(),
 };
 
 const workshopOrderShape = {
@@ -1206,6 +1207,26 @@ export const mcpToolOutputSchemas = {
           }),
         })
         .optional(),
+      notices: z
+        .object({
+          state: z.literal('ok'),
+          data: z.object({
+            open_notices_total: count,
+            notices: z.array(
+              z.object({
+                id: idString,
+                type: z.string(),
+                title: z.string(),
+                body: nullableString,
+                external_ref: nullableString,
+                due_date: isoDateOnly.nullable(),
+                source: z.string(),
+                workshop_order_id: idString.nullable(),
+              }),
+            ),
+          }),
+        })
+        .optional(),
       open_workshop: z
         .union([
           z.object({
@@ -1643,6 +1664,10 @@ export const mcpToolOutputSchemas = {
       diff: z.array(vehicleProposalDiffItem),
       duplicate_candidates: z.array(vehicleDuplicateCandidate),
     }),
+  ),
+  propose_vehicle_notice_create: publishedWriteToolOutput(
+    'propose_vehicle_notice_create',
+    writeResultOf('propose_vehicle_notice_create'),
   ),
   generate_weekly_report_pdf: publishedWriteToolOutput(
     'generate_weekly_report_pdf',

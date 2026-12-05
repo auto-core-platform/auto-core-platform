@@ -219,7 +219,6 @@ describe('VehiclePersistenceService', () => {
     expect(include.parties.where.AND).toHaveLength(2);
     expect(include.notices.where).toEqual({
       tenant_id: tenantId,
-      type: 'SERVICE_DUE',
       status: 'OPEN',
     });
   });

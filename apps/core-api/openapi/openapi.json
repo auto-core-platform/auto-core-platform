@@ -7527,6 +7527,50 @@
         ]
       }
     },
+    "/api/workshop/orders/{id}/notice-tasks": {
+      "post": {
+        "operationId": "WorkshopController_addNoticeTask",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWorkshopNoticeTaskDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopTaskResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Notice resolved or already planned"
+          }
+        },
+        "summary": "Add the task of an open campaign or recall notice to the order",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/workshop/orders/{id}/tasks/{taskId}/lines/from-catalog": {
       "post": {
         "operationId": "WorkshopController_addTaskLineFromCatalog",
@@ -14925,6 +14969,273 @@
         ]
       }
     },
+    "/api/vehicle-notices/open": {
+      "get": {
+        "operationId": "VehicleNoticeController_listOpen",
+        "parameters": [
+          {
+            "name": "external_ref",
+            "required": false,
+            "in": "query",
+            "description": "Campaign code, case-insensitive part.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "make",
+            "required": false,
+            "in": "query",
+            "description": "Vehicle make, case-insensitive.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VehicleActionNoticeType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenVehicleNoticesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List open campaigns and recalls across vehicles for planning",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/notices": {
+      "get": {
+        "operationId": "VehicleNoticeController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VehicleNoticeStatus"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNoticesResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Vehicle was not found"
+          }
+        },
+        "summary": "List vehicle notices, open ones first",
+        "tags": [
+          "Vehicles"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleNoticeController_create",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNoticeResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role may not modify notices"
+          }
+        },
+        "summary": "Add a remark or warning to a vehicle",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/notices/{noticeId}": {
+      "patch": {
+        "operationId": "VehicleNoticeController_update",
+        "parameters": [
+          {
+            "name": "noticeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNoticeResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role may not modify notices"
+          },
+          "422": {
+            "description": "Notice is not editable"
+          }
+        },
+        "summary": "Edit an open remark or warning",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/notices/{noticeId}/resolve": {
+      "post": {
+        "operationId": "VehicleNoticeController_resolve",
+        "parameters": [
+          {
+            "name": "noticeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveVehicleNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNoticeResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role may not modify notices"
+          },
+          "409": {
+            "description": "The notice is already resolved"
+          },
+          "422": {
+            "description": "Order belongs to another vehicle"
+          }
+        },
+        "summary": "Mark a notice done or dismissed, linking the workshop order",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
     "/api/inspection-source-connections": {
       "get": {
         "operationId": "InspectionExchangeController_listConnections",
@@ -17440,6 +17751,7 @@
                       "LABOR_PRICE_GROUP",
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
+                      "VEHICLE_NOTICE",
                       "VENDOR",
                       "PART",
                       "TYRE_SET"
@@ -17495,6 +17807,7 @@
                 "LABOR_PRICE_GROUP",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
+                "VEHICLE_NOTICE",
                 "VENDOR",
                 "PART",
                 "TYRE_SET"
@@ -17653,6 +17966,7 @@
                 "LABOR_PRICE_GROUP",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
+                "VEHICLE_NOTICE",
                 "VENDOR",
                 "PART",
                 "TYRE_SET"
@@ -24746,6 +25060,69 @@
           "source"
         ]
       },
+      "VehicleNoticeType": {
+        "type": "string",
+        "enum": [
+          "CAMPAIGN",
+          "RECALL",
+          "REMARK",
+          "WARNING",
+          "SERVICE_DUE"
+        ]
+      },
+      "VehicleOpenNoticeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeType"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "nullable": true
+          },
+          "external_ref": {
+            "type": "string",
+            "nullable": true
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleRecordSource"
+              }
+            ]
+          },
+          "workshop_order_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order that already carries the campaign task."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "body",
+          "external_ref",
+          "due_date",
+          "source",
+          "workshop_order_id"
+        ]
+      },
       "VehicleResponseDto": {
         "type": "object",
         "properties": {
@@ -24888,6 +25265,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VehicleOpenDueDateDto"
+            }
+          },
+          "open_notices": {
+            "description": "Detail only: open campaigns, recalls, remarks and warnings for the intake banner.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenNoticeDto"
             }
           },
           "last_contacted_at": {
@@ -29671,6 +30055,13 @@
               "$ref": "#/components/schemas/VehicleOpenDueDateDto"
             }
           },
+          "open_notices": {
+            "description": "Detail only: open campaigns, recalls, remarks and warnings for the intake banner.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenNoticeDto"
+            }
+          },
           "last_contacted_at": {
             "type": "string",
             "format": "date-time",
@@ -29858,6 +30249,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VehicleOpenDueDateDto"
+            }
+          },
+          "open_notices": {
+            "description": "Detail only: open campaigns, recalls, remarks and warnings for the intake banner.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenNoticeDto"
             }
           },
           "last_contacted_at": {
@@ -31150,6 +31548,19 @@
         },
         "required": [
           "title"
+        ]
+      },
+      "AddWorkshopNoticeTaskDto": {
+        "type": "object",
+        "properties": {
+          "notice_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Open campaign or recall notice of the order vehicle."
+          }
+        },
+        "required": [
+          "notice_id"
         ]
       },
       "AddWorkshopTaskLineFromCatalogDto": {
@@ -39846,6 +40257,356 @@
           }
         }
       },
+      "VehicleActionNoticeType": {
+        "type": "string",
+        "enum": [
+          "CAMPAIGN",
+          "RECALL"
+        ]
+      },
+      "VehicleNoticeStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "DONE",
+          "DISMISSED"
+        ]
+      },
+      "OpenVehicleNoticeVehicleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "make",
+          "model",
+          "plate",
+          "vin"
+        ]
+      },
+      "OpenVehicleNoticeItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeType"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeStatus"
+              }
+            ]
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "due_mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "external_ref": {
+            "type": "string",
+            "nullable": true,
+            "description": "Campaign code for CAMPAIGN and RECALL."
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleRecordSource"
+              }
+            ]
+          },
+          "resolved_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "workshop_order_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work."
+          },
+          "workshop_order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/OpenVehicleNoticeVehicleDto"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "type",
+          "title",
+          "body",
+          "status",
+          "due_date",
+          "due_mileage",
+          "external_ref",
+          "source",
+          "resolved_at",
+          "workshop_order_id",
+          "workshop_order_number",
+          "createdAt",
+          "updatedAt",
+          "vehicle"
+        ]
+      },
+      "OpenVehicleNoticesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeItemDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "limit"
+        ]
+      },
+      "VehicleNoticeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeType"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeStatus"
+              }
+            ]
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "due_mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "external_ref": {
+            "type": "string",
+            "nullable": true,
+            "description": "Campaign code for CAMPAIGN and RECALL."
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleRecordSource"
+              }
+            ]
+          },
+          "resolved_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "workshop_order_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work."
+          },
+          "workshop_order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "type",
+          "title",
+          "body",
+          "status",
+          "due_date",
+          "due_mileage",
+          "external_ref",
+          "source",
+          "resolved_at",
+          "workshop_order_id",
+          "workshop_order_number",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "VehicleNoticesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Open notices first, then resolved ones, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleNoticeResponseDto"
+            }
+          },
+          "open_count": {
+            "type": "number",
+            "description": "Number of OPEN notices."
+          }
+        },
+        "required": [
+          "data",
+          "open_count"
+        ]
+      },
+      "VehicleNoticeManualType": {
+        "type": "string",
+        "enum": [
+          "REMARK",
+          "WARNING"
+        ]
+      },
+      "CreateVehicleNoticeDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeManualType"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "body": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ]
+      },
+      "UpdateVehicleNoticeDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "body": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4000
+          }
+        }
+      },
+      "VehicleNoticeResolution": {
+        "type": "string",
+        "enum": [
+          "DONE",
+          "DISMISSED"
+        ],
+        "description": "DONE by default. DISMISSED never links an order."
+      },
+      "ResolveVehicleNoticeDto": {
+        "type": "object",
+        "properties": {
+          "workshop_order_id": {
+            "type": "string",
+            "description": "Workshop order that did the work. Same vehicle only.",
+            "format": "uuid"
+          },
+          "status": {
+            "description": "DONE by default. DISMISSED never links an order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeResolution"
+              }
+            ]
+          }
+        }
+      },
       "PreviewInspectionImportDto": {
         "type": "object",
         "properties": {
@@ -43476,6 +44237,7 @@
           "LABOR_PRICE_GROUP",
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
+          "VEHICLE_NOTICE",
           "VENDOR",
           "PART",
           "TYRE_SET"
@@ -43578,6 +44340,17 @@
                   "external_id",
                   "vehicle_external_id",
                   "kind"
+                ]
+              },
+              {
+                "entity_type": "VEHICLE_NOTICE",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "vehicle_external_id",
+                  "type",
+                  "title",
+                  "status"
                 ]
               },
               {

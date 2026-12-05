@@ -7,6 +7,7 @@ import { Label } from '../ui/label'
 import { useCreateWorkshopOrder } from '../../api/workshop'
 import type { CreateWorkshopOrderPayload } from '../../api/types'
 import { toast } from 'sonner'
+import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { LocaleBundleLoadFailed, useLazyNamespaceBundleReady } from '@/lib/i18n'
 
 interface StartServiceDialogProps {
@@ -98,6 +99,7 @@ function StartServiceDialogForm({
                 <DialogTitle>{t('startService.title')}</DialogTitle>
                 <p className="text-sm text-muted-foreground">{t('startService.forVehicle', { vehicle: vehicleDescription })}</p>
             </DialogHeader>
+            <VehicleNoticeBanner vehicleId={vehicleId} />
             <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                 <div className="space-y-2">
                     <Label htmlFor="odometer">{t('startService.odometer')}</Label>

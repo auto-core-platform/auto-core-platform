@@ -1,0 +1,310 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  AuditLogAction,
+  Prisma,
+  VehicleNoticeStatus,
+  VehicleNoticeType,
+  VehicleRecordSource,
+} from '@prisma/client';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type {
+  CreateVehicleNoticeDto,
+  ListOpenVehicleNoticesQueryDto,
+  ResolveVehicleNoticeDto,
+  UpdateVehicleNoticeDto,
+} from './dto/vehicle-notice.dto.js';
+import { writeNoticeAudit } from './vehicle-notice-audit.js';
+import {
+  NOTICE_ORDER_SELECT,
+  toNoticeResponse,
+} from './vehicle-notice.mapper.js';
+
+export const VEHICLE_NOTICE_ERROR_CODES = {
+  WRITE_FORBIDDEN: 'VEHICLE_NOTICE_WRITE_FORBIDDEN',
+  NOT_EDITABLE: 'VEHICLE_NOTICE_NOT_EDITABLE',
+  NOT_OPEN: 'VEHICLE_NOTICE_NOT_OPEN',
+  ORDER_VEHICLE_MISMATCH: 'VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH',
+  DISMISS_WITH_ORDER: 'VEHICLE_NOTICE_DISMISS_WITH_ORDER',
+} as const;
+
+const NOTICE_WRITE_ROLES = new Set(['OWNER', 'ADMIN', 'SALES']);
+const MANUAL_TYPES: VehicleNoticeType[] = [
+  VehicleNoticeType.REMARK,
+  VehicleNoticeType.WARNING,
+];
+const DEFAULT_PAGE_SIZE = 50;
+
+@Injectable()
+export class VehicleNoticeService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantContextService)
+    private readonly tenantContext: TenantContextService,
+  ) {}
+
+  async list(vehicleId: string, status?: VehicleNoticeStatus) {
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.assertVehicleExists(tenantId, vehicleId);
+    const rows = await this.prisma.vehicleNotice.findMany({
+      where: {
+        tenant_id: tenantId,
+        vehicle_id: vehicleId,
+        ...(status ? { status } : {}),
+      },
+      include: NOTICE_ORDER_SELECT,
+      // The status enum is declared OPEN first, so ascending puts open notices on top.
+      orderBy: [{ status: 'asc' }, { createdAt: 'desc' }, { id: 'asc' }],
+    });
+    return {
+      data: rows.map(toNoticeResponse),
+      open_count: rows.filter((row) => row.status === VehicleNoticeStatus.OPEN)
+        .length,
+    };
+  }
+
+  async listOpen(query: ListOpenVehicleNoticesQueryDto) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const page = query.page ?? 1;
+    const limit = query.limit ?? DEFAULT_PAGE_SIZE;
+    const where: Prisma.VehicleNoticeWhereInput = {
+      tenant_id: tenantId,
+      status: VehicleNoticeStatus.OPEN,
+      type: query.type
+        ? VehicleNoticeType[query.type]
+        : { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
+      ...(query.external_ref
+        ? {
+            external_ref: { contains: query.external_ref, mode: 'insensitive' },
+          }
+        : {}),
+      ...(query.make
+        ? { vehicle: { make: { equals: query.make, mode: 'insensitive' } } }
+        : {}),
+    };
+    const [rows, total] = await Promise.all([
+      this.prisma.vehicleNotice.findMany({
+        where,
+        include: {
+          ...NOTICE_ORDER_SELECT,
+          vehicle: {
+            select: {
+              id: true,
+              make: true,
+              model: true,
+              plate: true,
+              vin: true,
+            },
+          },
+        },
+        orderBy: [{ external_ref: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * limit,
+        take: limit,
+      }),
+      this.prisma.vehicleNotice.count({ where }),
+    ]);
+    return {
+      data: rows.map((row) => ({
+        ...toNoticeResponse(row),
+        vehicle: row.vehicle,
+      })),
+      total,
+      page,
+      limit,
+    };
+  }
+
+  async create(vehicleId: string, dto: CreateVehicleNoticeDto) {
+    const userId = this.assertWriteAccess();
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.assertVehicleExists(tenantId, vehicleId);
+    const created = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.vehicleNotice.create({
+        data: {
+          tenant_id: tenantId,
+          vehicle_id: vehicleId,
+          type: dto.type,
+          title: dto.title.trim(),
+          body: dto.body?.trim() || null,
+          source: VehicleRecordSource.MANUAL,
+          created_by_user_id: userId,
+        },
+        include: NOTICE_ORDER_SELECT,
+      });
+      await writeNoticeAudit(tx, {
+        tenantId,
+        noticeId: row.id,
+        action: AuditLogAction.CREATE,
+        after: row,
+      });
+      return row;
+    });
+    return toNoticeResponse(created);
+  }
+
+  async update(
+    vehicleId: string,
+    noticeId: string,
+    dto: UpdateVehicleNoticeDto,
+  ) {
+    this.assertWriteAccess();
+    const tenantId = await this.tenantContext.getTenantId();
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const before = await this.findNotice(tx, tenantId, vehicleId, noticeId);
+      if (
+        !MANUAL_TYPES.includes(before.type) ||
+        before.status !== VehicleNoticeStatus.OPEN
+      ) {
+        throw new UnprocessableEntityException({
+          code: VEHICLE_NOTICE_ERROR_CODES.NOT_EDITABLE,
+          message: 'Only open remarks and warnings can be edited.',
+        });
+      }
+      const row = await tx.vehicleNotice.update({
+        where: { tenant_id_id: { tenant_id: tenantId, id: noticeId } },
+        data: {
+          ...(dto.title !== undefined ? { title: dto.title.trim() } : {}),
+          ...(dto.body !== undefined ? { body: dto.body?.trim() || null } : {}),
+        },
+        include: NOTICE_ORDER_SELECT,
+      });
+      await writeNoticeAudit(tx, {
+        tenantId,
+        noticeId: row.id,
+        action: AuditLogAction.UPDATE,
+        before,
+        after: row,
+      });
+      return row;
+    });
+    return toNoticeResponse(updated);
+  }
+
+  async resolve(
+    vehicleId: string,
+    noticeId: string,
+    dto: ResolveVehicleNoticeDto,
+  ) {
+    const userId = this.assertWriteAccess();
+    const tenantId = await this.tenantContext.getTenantId();
+    const status =
+      dto.status === 'DISMISSED'
+        ? VehicleNoticeStatus.DISMISSED
+        : VehicleNoticeStatus.DONE;
+    if (status === VehicleNoticeStatus.DISMISSED && dto.workshop_order_id) {
+      throw new UnprocessableEntityException({
+        code: VEHICLE_NOTICE_ERROR_CODES.DISMISS_WITH_ORDER,
+        message: 'A dismissed notice cannot link a workshop order.',
+      });
+    }
+    const resolved = await this.prisma.$transaction(async (tx) => {
+      const before = await this.findNotice(tx, tenantId, vehicleId, noticeId);
+      if (before.status !== VehicleNoticeStatus.OPEN) {
+        throw new ConflictException({
+          code: VEHICLE_NOTICE_ERROR_CODES.NOT_OPEN,
+          message: 'The notice is already resolved.',
+        });
+      }
+      const orderId =
+        dto.workshop_order_id ?? before.resolved_workshop_order_id;
+      if (orderId && status === VehicleNoticeStatus.DONE) {
+        await this.assertOrderOnVehicle(tx, tenantId, vehicleId, orderId);
+      }
+      const { count } = await tx.vehicleNotice.updateMany({
+        where: {
+          id: noticeId,
+          tenant_id: tenantId,
+          status: VehicleNoticeStatus.OPEN,
+        },
+        data: {
+          status,
+          resolved_at: new Date(),
+          resolved_by_user_id: userId,
+          resolved_workshop_order_id:
+            status === VehicleNoticeStatus.DONE ? orderId : null,
+        },
+      });
+      if (count === 0) {
+        throw new ConflictException({
+          code: VEHICLE_NOTICE_ERROR_CODES.NOT_OPEN,
+          message: 'The notice is already resolved.',
+        });
+      }
+      const row = await this.findNotice(tx, tenantId, vehicleId, noticeId);
+      await writeNoticeAudit(tx, {
+        tenantId,
+        noticeId: row.id,
+        action: AuditLogAction.UPDATE,
+        before,
+        after: row,
+      });
+      return row;
+    });
+    return toNoticeResponse(resolved);
+  }
+
+  private assertWriteAccess(): string {
+    const user = this.tenantContext.getAuthenticatedUser();
+    if (!user?.role || !NOTICE_WRITE_ROLES.has(user.role)) {
+      throw new ForbiddenException({
+        code: VEHICLE_NOTICE_ERROR_CODES.WRITE_FORBIDDEN,
+        message: 'Only OWNER, ADMIN, or SALES may modify vehicle notices.',
+      });
+    }
+    return user.userId;
+  }
+
+  private async assertVehicleExists(tenantId: string, vehicleId: string) {
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where: { id: vehicleId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!vehicle) {
+      throw new NotFoundException(`Vehicle with ID ${vehicleId} not found`);
+    }
+  }
+
+  private async findNotice(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    vehicleId: string,
+    noticeId: string,
+  ) {
+    const row = await tx.vehicleNotice.findFirst({
+      where: { id: noticeId, tenant_id: tenantId, vehicle_id: vehicleId },
+      include: NOTICE_ORDER_SELECT,
+    });
+    if (!row) {
+      throw new NotFoundException(`Vehicle notice ${noticeId} not found`);
+    }
+    return row;
+  }
+
+  private async assertOrderOnVehicle(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    vehicleId: string,
+    orderId: string,
+  ) {
+    const order = await tx.workshopOrder.findFirst({
+      where: { id: orderId, tenant_id: tenantId },
+      select: { vehicle_id: true },
+    });
+    if (!order) {
+      throw new NotFoundException(`Workshop order ${orderId} not found`);
+    }
+    if (order.vehicle_id !== vehicleId) {
+      throw new UnprocessableEntityException({
+        code: VEHICLE_NOTICE_ERROR_CODES.ORDER_VEHICLE_MISMATCH,
+        message: 'The workshop order belongs to another vehicle.',
+      });
+    }
+  }
+}

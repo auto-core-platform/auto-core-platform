@@ -17,6 +17,7 @@ import { buildMcpKeysetPage, keysetCursorOf } from './mcp-audit-read.mapper.js';
 import { McpDocumentReadService } from './mcp-document-read.service.js';
 import {
   loadMcpActiveParties,
+  loadMcpOpenNotices,
   loadMcpOpenServiceDue,
 } from './mcp-vehicle-party-context.js';
 import {
@@ -260,7 +261,7 @@ export class McpVehicleContextReadService {
     });
   }
 
-  /** Tenant-wide `parties` and `due_dates` sections; needs no active site. Read only. */
+  /** Tenant-wide `parties`, `due_dates`, and `notices` sections; needs no active site. Read only. */
   private async loadPartyAndDueSections(
     wanted: McpVehicleContextSection[],
     tenantId: string,
@@ -294,6 +295,17 @@ export class McpVehicleContextReadService {
           open_service_due_total: openServiceDue.total,
           open_service_due: openServiceDue.rows,
         },
+      };
+    }
+    if (wanted.includes('notices')) {
+      const notices = await loadMcpOpenNotices(
+        this.prisma,
+        tenantId,
+        vehicle.id,
+      );
+      sections.notices = {
+        state: 'ok',
+        data: { open_notices_total: notices.total, notices: notices.rows },
       };
     }
     return sections;

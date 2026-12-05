@@ -187,7 +187,8 @@
     "TYRE_SET": "Reifensätze",
     "VENDOR": "Lieferant",
     "PART": "Teile",
-    "LABOR_PRICE_GROUP": "Arbeitspreisgruppen"
+    "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
+    "VEHICLE_NOTICE": "Fahrzeughinweise"
   },
   "importField": {
     "customer": {
@@ -502,5 +503,17 @@
     },
     "workshop_order_ready": "Auftrag abholbereit",
     "generic": "E-Mail-Vorlage"
+  },
+  "vehicleNoticeType": {
+    "CAMPAIGN": "Kampagne",
+    "RECALL": "Rückruf",
+    "REMARK": "Hinweis",
+    "WARNING": "Warnung",
+    "SERVICE_DUE": "Service fällig"
+  },
+  "vehicleNoticeStatus": {
+    "OPEN": "Offen",
+    "DONE": "Erledigt",
+    "DISMISSED": "Verworfen"
   }
 }

@@ -25,3 +25,4 @@ Example vehicle master-data questions:
 
 - “Lege ein neues Fahrzeug an.” → `propose_vehicle_create` with make, model, and optional VIN/plate/owner. Exact VIN duplicates are refused with `DUPLICATE_VEHICLE`; normalized plate or same owner make/model/first-registration matches return warnings and `duplicate_candidates`.
 - “Korrigiere den Kilometerstand von Fahrzeug X.” → `propose_vehicle_update` with `vehicle_id`, `changes`, and `reason` (required when decreasing mileage). Stock, sales, listing, valuation, and inspection fields are rejected by the schema.
+- “Merk dir am Fahrzeug X, dass …” / “Warne vor …” → `propose_vehicle_notice_create` with `vehicle_id`, `type` (`REMARK` or `WARNING`), `title`, and optional `body`. Campaigns and recalls cannot be proposed.

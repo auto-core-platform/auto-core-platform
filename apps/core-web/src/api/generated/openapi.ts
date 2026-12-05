@@ -2271,6 +2271,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/notice-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add the task of an open campaign or recall notice to the order */
+        post: operations["WorkshopController_addNoticeTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/tasks/{taskId}/lines/from-catalog": {
         parameters: {
             query?: never;
@@ -4534,6 +4551,75 @@ export interface paths {
         head?: never;
         /** End an open-ended vehicle party */
         patch: operations["VehiclePartyController_end"];
+        trace?: never;
+    };
+    "/api/vehicle-notices/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List open campaigns and recalls across vehicles for planning */
+        get: operations["VehicleNoticeController_listOpen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List vehicle notices, open ones first */
+        get: operations["VehicleNoticeController_list"];
+        put?: never;
+        /** Add a remark or warning to a vehicle */
+        post: operations["VehicleNoticeController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/notices/{noticeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit an open remark or warning */
+        patch: operations["VehicleNoticeController_update"];
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/notices/{noticeId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a notice done or dismissed, linking the workshop order */
+        post: operations["VehicleNoticeController_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/inspection-source-connections": {
@@ -7562,6 +7648,20 @@ export interface components {
             external_ref: string | null;
             source: components["schemas"]["VehicleRecordSource"];
         };
+        /** @enum {string} */
+        VehicleNoticeType: "CAMPAIGN" | "RECALL" | "REMARK" | "WARNING" | "SERVICE_DUE";
+        VehicleOpenNoticeDto: {
+            id: string;
+            type: components["schemas"]["VehicleNoticeType"];
+            title: string;
+            body: string | null;
+            external_ref: string | null;
+            /** Format: date */
+            due_date: string | null;
+            source: components["schemas"]["VehicleRecordSource"];
+            /** @description Workshop order that already carries the campaign task. */
+            workshop_order_id: string | null;
+        };
         VehicleResponseDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -7604,6 +7704,8 @@ export interface components {
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
+            /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
+            open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -8890,6 +8992,8 @@ export interface components {
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
+            /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
+            open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -8944,6 +9048,8 @@ export interface components {
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
+            /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
+            open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -9288,6 +9394,13 @@ export interface components {
         };
         CreateWorkshopTaskDto: {
             title: string;
+        };
+        AddWorkshopNoticeTaskDto: {
+            /**
+             * Format: uuid
+             * @description Open campaign or recall notice of the order vehicle.
+             */
+            notice_id: string;
         };
         AddWorkshopTaskLineFromCatalogDto: {
             hitToken: string;
@@ -11782,6 +11895,101 @@ export interface components {
              */
             valid_to?: string;
         };
+        /** @enum {string} */
+        VehicleActionNoticeType: "CAMPAIGN" | "RECALL";
+        /** @enum {string} */
+        VehicleNoticeStatus: "OPEN" | "DONE" | "DISMISSED";
+        OpenVehicleNoticeVehicleDto: {
+            id: string;
+            make: string;
+            model: string;
+            plate: string | null;
+            vin: string | null;
+        };
+        OpenVehicleNoticeItemDto: {
+            id: string;
+            vehicle_id: string;
+            type: components["schemas"]["VehicleNoticeType"];
+            title: string;
+            body: string | null;
+            status: components["schemas"]["VehicleNoticeStatus"];
+            /** Format: date */
+            due_date: string | null;
+            due_mileage: number | null;
+            /** @description Campaign code for CAMPAIGN and RECALL. */
+            external_ref: string | null;
+            source: components["schemas"]["VehicleRecordSource"];
+            /** Format: date-time */
+            resolved_at: string | null;
+            /** @description Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work. */
+            workshop_order_id: string | null;
+            workshop_order_number: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            vehicle: components["schemas"]["OpenVehicleNoticeVehicleDto"];
+        };
+        OpenVehicleNoticesResponseDto: {
+            data: components["schemas"]["OpenVehicleNoticeItemDto"][];
+            total: number;
+            page: number;
+            limit: number;
+        };
+        VehicleNoticeResponseDto: {
+            id: string;
+            vehicle_id: string;
+            type: components["schemas"]["VehicleNoticeType"];
+            title: string;
+            body: string | null;
+            status: components["schemas"]["VehicleNoticeStatus"];
+            /** Format: date */
+            due_date: string | null;
+            due_mileage: number | null;
+            /** @description Campaign code for CAMPAIGN and RECALL. */
+            external_ref: string | null;
+            source: components["schemas"]["VehicleRecordSource"];
+            /** Format: date-time */
+            resolved_at: string | null;
+            /** @description Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work. */
+            workshop_order_id: string | null;
+            workshop_order_number: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        VehicleNoticesResponseDto: {
+            /** @description Open notices first, then resolved ones, newest first. */
+            data: components["schemas"]["VehicleNoticeResponseDto"][];
+            /** @description Number of OPEN notices. */
+            open_count: number;
+        };
+        /** @enum {string} */
+        VehicleNoticeManualType: "REMARK" | "WARNING";
+        CreateVehicleNoticeDto: {
+            type: components["schemas"]["VehicleNoticeManualType"];
+            title: string;
+            body?: string | null;
+        };
+        UpdateVehicleNoticeDto: {
+            title?: string;
+            body?: string | null;
+        };
+        /**
+         * @description DONE by default. DISMISSED never links an order.
+         * @enum {string}
+         */
+        VehicleNoticeResolution: "DONE" | "DISMISSED";
+        ResolveVehicleNoticeDto: {
+            /**
+             * Format: uuid
+             * @description Workshop order that did the work. Same vehicle only.
+             */
+            workshop_order_id?: string;
+            /** @description DONE by default. DISMISSED never links an order. */
+            status?: components["schemas"]["VehicleNoticeResolution"];
+        };
         PreviewInspectionImportDto: {
             connection_id: string;
             native_result_reference: string;
@@ -12921,7 +13129,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "TYRE_SET";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -12996,6 +13204,17 @@ export interface components {
              *           "external_id",
              *           "vehicle_external_id",
              *           "kind"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "VEHICLE_NOTICE",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "vehicle_external_id",
+             *           "type",
+             *           "title",
+             *           "status"
              *         ]
              *       },
              *       {
@@ -18826,6 +19045,38 @@ export interface operations {
             };
         };
     };
+    WorkshopController_addNoticeTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddWorkshopNoticeTaskDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopTaskResponseDto"];
+                };
+            };
+            /** @description Notice resolved or already planned */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopController_addTaskLineFromCatalog: {
         parameters: {
             query?: never;
@@ -23265,6 +23516,182 @@ export interface operations {
             };
         };
     };
+    VehicleNoticeController_listOpen: {
+        parameters: {
+            query?: {
+                /** @description Campaign code, case-insensitive part. */
+                external_ref?: string;
+                limit?: number;
+                /** @description Vehicle make, case-insensitive. */
+                make?: string;
+                page?: number;
+                type?: components["schemas"]["VehicleActionNoticeType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenVehicleNoticesResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleNoticeController_list: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["VehicleNoticeStatus"];
+            };
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNoticesResponseDto"];
+                };
+            };
+            /** @description Vehicle was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleNoticeController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleNoticeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNoticeResponseDto"];
+                };
+            };
+            /** @description Role may not modify notices */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleNoticeController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVehicleNoticeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNoticeResponseDto"];
+                };
+            };
+            /** @description Role may not modify notices */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Notice is not editable */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleNoticeController_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveVehicleNoticeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNoticeResponseDto"];
+                };
+            };
+            /** @description Role may not modify notices */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The notice is already resolved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order belongs to another vehicle */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     InspectionExchangeController_listConnections: {
         parameters: {
             query?: never;
@@ -24874,7 +25301,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "TYRE_SET";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -24909,7 +25336,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "TYRE_SET";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -24981,7 +25408,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "VENDOR" | "PART" | "TYRE_SET";
                 sourceSystem: string;
             };
             header?: never;

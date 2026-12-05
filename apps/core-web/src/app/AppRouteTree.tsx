@@ -69,6 +69,14 @@ export function AppRoutes() {
                   }
                 />
                 <Route
+                  path={APP_ROUTE_PATHS.vehicleOpenCampaigns}
+                  element={
+                    <React.Suspense fallback={<PageLoader />}>
+                      <Lazy.OpenCampaignsList />
+                    </React.Suspense>
+                  }
+                />
+                <Route
                   path={APP_ROUTE_PATHS.vehicleGewaehrleistungDue}
                   element={
                     <React.Suspense fallback={<PageLoader />}>

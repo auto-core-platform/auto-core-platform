@@ -72,7 +72,7 @@ function invalidatePartyDependents(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: customerKeys.all })
 }
 
-async function requestVehicleParty<T>(url: string, init: RequestInit, fallback: string): Promise<T> {
+export async function requestVehicleJson<T>(url: string, init: RequestInit, fallback: string): Promise<T> {
   const response = await fetchWithAuth(url, {
     ...init,
     headers: init.body ? { 'Content-Type': 'application/json' } : undefined,
@@ -87,7 +87,7 @@ export function useVehicleParties(vehicleId: string) {
   return useQuery<VehiclePartiesResponse>({
     queryKey: vehicleKeys.parties(vehicleId),
     queryFn: () =>
-      requestVehicleParty<VehiclePartiesResponse>(
+      requestVehicleJson<VehiclePartiesResponse>(
         `/api/vehicles/${encodeURIComponent(vehicleId)}/parties`,
         {},
         'Failed to fetch vehicle parties',
@@ -102,7 +102,7 @@ export function useAddVehicleParty(vehicleId: string) {
   return useMutation({
     mutationKey: [...vehicleKeys.all, 'party', 'add'],
     mutationFn: (data: CreateVehiclePartyDto) =>
-      requestVehicleParty<VehiclePartyResponse>(
+      requestVehicleJson<VehiclePartyResponse>(
         `/api/vehicles/${encodeURIComponent(vehicleId)}/parties`,
         { method: 'POST', body: JSON.stringify(data) },
         'Failed to add vehicle party',
@@ -117,7 +117,7 @@ export function useEndVehicleParty(vehicleId: string) {
   return useMutation({
     mutationKey: [...vehicleKeys.all, 'party', 'end'],
     mutationFn: (partyId: string) =>
-      requestVehicleParty<VehiclePartyResponse>(
+      requestVehicleJson<VehiclePartyResponse>(
         `/api/vehicles/${encodeURIComponent(vehicleId)}/parties/${encodeURIComponent(partyId)}`,
         { method: 'PATCH', body: JSON.stringify({}) },
         'Failed to end vehicle party',

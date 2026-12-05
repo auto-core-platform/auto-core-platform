@@ -379,5 +379,43 @@
     "empty": "Keine offenen Fälligkeiten.",
     "dueOn": "Fällig am {{date}}",
     "dueMileage": "Fällig bei {{mileage}}"
+  },
+  "notices": {
+    "title": "Hinweise",
+    "add": "Hinweis anlegen",
+    "edit": "Bearbeiten",
+    "markDone": "Erledigt",
+    "dismiss": "Verwerfen",
+    "empty": "Keine Hinweise.",
+    "loadFailed": "Hinweise konnten nicht geladen werden.",
+    "resolved": "Hinweis abgeschlossen.",
+    "resolveFailed": "Hinweis konnte nicht abgeschlossen werden.",
+    "saved": "Hinweis gespeichert.",
+    "saveFailed": "Hinweis konnte nicht gespeichert werden.",
+    "dueOn": "Fällig am {{date}}",
+    "orderLink": "Auftrag {{number}}",
+    "planned": "Geplant: Auftrag {{number}}",
+    "dialog": {
+      "addTitle": "Hinweis anlegen",
+      "editTitle": "Hinweis bearbeiten",
+      "type": "Art",
+      "noticeTitle": "Titel",
+      "body": "Text",
+      "titleRequired": "Titel fehlt.",
+      "save": "Speichern",
+      "cancel": "Abbrechen"
+    }
+  },
+  "openCampaigns": {
+    "title": "Offene Aktionen",
+    "filters": {
+      "code": "Aktionscode",
+      "make": "Marke"
+    },
+    "loadFailed": "Aktionen konnten nicht geladen werden.",
+    "empty": "Keine offenen Aktionen.",
+    "previous": "Zurück",
+    "next": "Weiter",
+    "pageOf": "Seite {{page}} von {{pageCount}}"
   }
 }

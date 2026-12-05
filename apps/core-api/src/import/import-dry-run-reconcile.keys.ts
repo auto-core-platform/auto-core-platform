@@ -127,6 +127,7 @@ const ENTITY_ROW_TRACKERS: Partial<Record<ImportEntityType, RowKeyTracker[]>> =
     [ImportEntityType.PART]: [trackPartKeys],
     [ImportEntityType.VEHICLE_PARTY]: [trackVehicleBoundKeys],
     [ImportEntityType.VEHICLE_DUE_DATE]: [trackVehicleBoundKeys],
+    [ImportEntityType.VEHICLE_NOTICE]: [trackVehicleBoundKeys],
     [ImportEntityType.TYRE_SET]: [trackVehicleBoundKeys],
   };
 

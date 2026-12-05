@@ -1,3 +1,4 @@
+import { completeNoticesForOrder } from '../vehicle/vehicle-notice-order-completion.js';
 import {
   BadRequestException,
   ConflictException,
@@ -631,6 +632,7 @@ export async function executeApplyDerivedOrderStatus(params: {
     if (onOrderCompleted) {
       await onOrderCompleted(tx, tenantId, siteId, orderId);
     }
+    await completeNoticesForOrder(tx, tenantId, orderId);
   }
   return true;
 }

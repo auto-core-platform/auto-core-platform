@@ -1755,5 +1755,14 @@
     "saveFailed": "Bill-to customer not saved",
     "change": "Change",
     "set": "Set bill-to customer"
+  },
+  "vehicleNotices": {
+    "title_one": "{{count}} open notice on this vehicle",
+    "title_other": "{{count}} open notices on this vehicle",
+    "addTask": "Add campaign task",
+    "taskAdded": "Task on this order",
+    "plannedElsewhere": "Planned on another order",
+    "taskAddedToast": "Task added.",
+    "taskFailed": "The task could not be added."
   }
 }

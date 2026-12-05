@@ -25,6 +25,9 @@ vi.mock('@/features/tyre-storage/TyreSetsSummary', () => ({
     <div data-testid='tyre-sets'>{`${vehicleId}|${customerId}`}</div>
   ),
 }))
+vi.mock('./VehicleNoticesSection', () => ({
+  VehicleNoticesSection: ({ vehicleId }: { vehicleId: string }) => <div data-testid='notices-section'>{vehicleId}</div>,
+}))
 vi.mock('./VehiclePartiesSection', () => ({
   VehiclePartiesSection: () => <div data-testid='vehicle-parties' />,
 }))

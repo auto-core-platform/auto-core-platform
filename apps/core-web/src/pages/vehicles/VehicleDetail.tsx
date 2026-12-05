@@ -22,6 +22,7 @@ import { cn } from '@/lib/utils'
 import { ChangeCustomerDialog } from './ChangeCustomerDialog'
 import { VehicleInfoCard } from './VehicleInfoCard'
 import { VehicleOpenDueDates } from './VehicleOpenDueDates'
+import { VehicleNoticesSection } from './VehicleNoticesSection'
 import { VehicleOrderTabs } from './VehicleOrderTabs'
 import { VehiclePartiesSection } from './VehiclePartiesSection'
 import { useChangeCustomer } from './useVehicleDetailMutations'
@@ -103,6 +104,8 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
         <VehiclePartiesSection vehicleId={vehicle.id} vehicleCustomer={vehicle.customer ?? null} />
         <VehicleOpenDueDates dueDates={vehicle.open_due_dates ?? []} />
       </div>
+
+      <VehicleNoticesSection vehicleId={vehicle.id} />
 
       <ChangeCustomerDialog {...customerDialogProps} />
 

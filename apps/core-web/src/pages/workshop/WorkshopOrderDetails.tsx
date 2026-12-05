@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { motion } from "framer-motion";
 import { FitmentSearchModal } from "@/components/workshop/FitmentSearchModal";
+import { VehicleNoticeBanner } from "@/components/vehicles/VehicleNoticeBanner";
 import { VehicleIdentityBanner } from "@/components/workshop/VehicleIdentityBanner";
 import { InvoiceOverrunWarning } from "@/components/workshop/InvoiceOverrunWarning";
 import { LazyNamespaceContentGate } from "@/features/i18n/LazyNamespaceContentGate";
@@ -116,6 +117,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
         />
 
         <VehicleIdentityBanner vehicleId={order.vehicle.id} />
+        <VehicleNoticeBanner vehicleId={order.vehicle.id} orderId={order.id} />
         <WorkshopOrderTyreSetsEmbed vehicleId={order.vehicle.id} />
         <TyreMeasurementSection parent={{ kind: 'order', id: order.id }} orderId={order.id} />
         <div className="min-w-0">

@@ -48,6 +48,7 @@ describe('import entity types from the core-api registry', () => {
     expect(apiOnlyEntries.map((entry) => entry.entity_type).sort()).toEqual([
       'LABOR_PRICE_GROUP',
       'VEHICLE_DUE_DATE',
+      'VEHICLE_NOTICE',
       'VEHICLE_PARTY',
     ])
   })

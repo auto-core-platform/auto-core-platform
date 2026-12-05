@@ -19,6 +19,7 @@ import {
 } from '@nestjs/swagger';
 import { DryRunSupported } from '../dry-run/dry-run.decorators.js';
 import {
+  AddWorkshopNoticeTaskDto,
   AddWorkshopTaskLineFromCatalogDto,
   AddWorkshopTaskLineFromCatalogResponseDto,
   CreateWorkshopTaskDto,
@@ -33,6 +34,7 @@ import {
 import * as line from './workshop-catalog-line.service.js';
 import * as pick from './workshop-pick-parts.service.js';
 import * as task from './workshop-task.service.js';
+import { WorkshopNoticeTaskService } from './workshop-notice-task.service.js';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
 import {
   ApiWorkshopDeleteTaskResponses,
@@ -49,6 +51,7 @@ export class WorkshopOrderTasksController {
     private readonly inspectionService: WorkshopInspectionService,
     private readonly pickPartsService: pick.WorkshopPickPartsService,
     private readonly taskService: task.WorkshopTaskService,
+    private readonly noticeTasks: WorkshopNoticeTaskService,
   ) {}
 
   private logAction(action: string) {
@@ -61,6 +64,21 @@ export class WorkshopOrderTasksController {
   createTask(@Param('id') id: string, @Body() dto: CreateWorkshopTaskDto) {
     this.logAction('createTask');
     return this.taskService.createTask(id, dto);
+  }
+
+  @Post('orders/:id/notice-tasks')
+  @ApiOperation({
+    operationId: 'WorkshopController_addNoticeTask',
+    summary: 'Add the task of an open campaign or recall notice to the order',
+  })
+  @ApiCreatedResponse({ type: WorkshopTaskResponseDto })
+  @ApiConflictResponse({ description: 'Notice resolved or already planned' })
+  addNoticeTask(
+    @Param('id') orderId: string,
+    @Body() dto: AddWorkshopNoticeTaskDto,
+  ) {
+    this.logAction('addNoticeTask');
+    return this.noticeTasks.addTask(orderId, dto.notice_id);
   }
 
   @Post('orders/:id/tasks/:taskId/lines/from-catalog')

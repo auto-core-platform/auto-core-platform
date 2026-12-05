@@ -243,6 +243,18 @@
       "serverConfirmedReason": "Ending a party changes the main contact and period records; the server validates and computes the result."
     },
     {
+      "operationId": "vehicle.notice.write",
+      "owningHook": "useNoticeMutation",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating, editing and resolving a notice are audited in the same transaction; the server checks type, status and the linked order."
+    },
+    {
+      "operationId": "vehicle.notice.add-task",
+      "owningHook": "useAddNoticeTask",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server creates the workshop task and links the notice to the order; it validates vehicle, type and that the notice is still open."
+    },
+    {
       "operationId": "vehicle.create",
       "owningHook": "useCreateVehicle",
       "classification": "server-confirmed",

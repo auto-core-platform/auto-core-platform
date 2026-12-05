@@ -14,6 +14,7 @@ export const MCP_VEHICLE_CONTEXT_SECTIONS = [
   'identity',
   'parties',
   'due_dates',
+  'notices',
   'open_workshop',
   'inspections',
   'documents',

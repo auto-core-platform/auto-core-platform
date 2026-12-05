@@ -132,6 +132,7 @@ const PARSED_ROW_TRACKERS: Partial<Record<ImportEntityType, ParsedRowTracker>> =
     [ImportEntityType.PART]: trackPartGroup,
     [ImportEntityType.VEHICLE_PARTY]: trackVehicleExternalGroup,
     [ImportEntityType.VEHICLE_DUE_DATE]: trackVehicleExternalGroup,
+    [ImportEntityType.VEHICLE_NOTICE]: trackVehicleExternalGroup,
     [ImportEntityType.TYRE_SET]: trackVehicleExternalGroup,
   };
 

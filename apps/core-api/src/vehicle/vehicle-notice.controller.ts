@@ -1,0 +1,101 @@
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiConflictResponse,
+  ApiCreatedResponse,
+  ApiForbiddenResponse,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  ApiUnprocessableEntityResponse,
+} from '@nestjs/swagger';
+import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
+import {
+  CreateVehicleNoticeDto,
+  ListOpenVehicleNoticesQueryDto,
+  ListVehicleNoticesQueryDto,
+  OpenVehicleNoticesResponseDto,
+  ResolveVehicleNoticeDto,
+  UpdateVehicleNoticeDto,
+  VehicleNoticeResponseDto,
+  VehicleNoticesResponseDto,
+} from './dto/vehicle-notice.dto.js';
+import { VehicleNoticeService } from './vehicle-notice.service.js';
+
+@ApiTags('Vehicles')
+@Controller()
+export class VehicleNoticeController {
+  constructor(private readonly notices: VehicleNoticeService) {}
+
+  @Get('vehicle-notices/open')
+  @ApiOperation({
+    summary: 'List open campaigns and recalls across vehicles for planning',
+  })
+  @ApiOkResponse({ type: OpenVehicleNoticesResponseDto })
+  listOpen(@Query() query: ListOpenVehicleNoticesQueryDto) {
+    return this.notices.listOpen(query);
+  }
+
+  @Get('vehicles/:vehicleId/notices')
+  @MechanicAccessible()
+  @ApiOperation({ summary: 'List vehicle notices, open ones first' })
+  @ApiOkResponse({ type: VehicleNoticesResponseDto })
+  @ApiNotFoundResponse({ description: 'Vehicle was not found' })
+  list(
+    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Query() query: ListVehicleNoticesQueryDto,
+  ) {
+    return this.notices.list(vehicleId, query.status);
+  }
+
+  @Post('vehicles/:vehicleId/notices')
+  @ApiOperation({ summary: 'Add a remark or warning to a vehicle' })
+  @ApiCreatedResponse({ type: VehicleNoticeResponseDto })
+  @ApiForbiddenResponse({ description: 'Role may not modify notices' })
+  create(
+    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Body() dto: CreateVehicleNoticeDto,
+  ) {
+    return this.notices.create(vehicleId, dto);
+  }
+
+  @Patch('vehicles/:vehicleId/notices/:noticeId')
+  @ApiOperation({ summary: 'Edit an open remark or warning' })
+  @ApiOkResponse({ type: VehicleNoticeResponseDto })
+  @ApiForbiddenResponse({ description: 'Role may not modify notices' })
+  @ApiUnprocessableEntityResponse({ description: 'Notice is not editable' })
+  update(
+    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('noticeId', ParseUUIDPipe) noticeId: string,
+    @Body() dto: UpdateVehicleNoticeDto,
+  ) {
+    return this.notices.update(vehicleId, noticeId, dto);
+  }
+
+  @Post('vehicles/:vehicleId/notices/:noticeId/resolve')
+  @ApiOperation({
+    summary: 'Mark a notice done or dismissed, linking the workshop order',
+  })
+  @ApiOkResponse({ type: VehicleNoticeResponseDto })
+  @ApiForbiddenResponse({ description: 'Role may not modify notices' })
+  @ApiConflictResponse({ description: 'The notice is already resolved' })
+  @ApiUnprocessableEntityResponse({
+    description: 'Order belongs to another vehicle',
+  })
+  resolve(
+    @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
+    @Param('noticeId', ParseUUIDPipe) noticeId: string,
+    @Body() dto: ResolveVehicleNoticeDto,
+  ) {
+    return this.notices.resolve(vehicleId, noticeId, dto);
+  }
+}

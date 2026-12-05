@@ -1,0 +1,34 @@
+import { translateEnum } from '@/lib/i18n/enum-labels'
+import type { VehicleNotice } from '@/api/vehicle-notices'
+
+export { canManageVehicleParties as canManageVehicleNotices } from '@/features/actions/action-role-predicates'
+
+export type VehicleNoticeType = VehicleNotice['type']
+
+/** Notices a user writes by hand; campaigns and recalls arrive by import or the manufacturer. */
+export const MANUAL_NOTICE_TYPES = ['REMARK', 'WARNING'] as const
+export type ManualNoticeType = (typeof MANUAL_NOTICE_TYPES)[number]
+
+const INTAKE_WARNING_TYPES: readonly VehicleNoticeType[] = ['CAMPAIGN', 'RECALL', 'WARNING']
+
+export function formatVehicleNoticeType(type: VehicleNoticeType): string {
+  return translateEnum('vehicleNoticeType', type)
+}
+
+export function isOpenNotice(notice: Pick<VehicleNotice, 'status'>): boolean {
+  return notice.status === 'OPEN'
+}
+
+/** The notices the intake banner shows: open campaigns, recalls and warnings. */
+export function selectIntakeNotices<T extends Pick<VehicleNotice, 'type' | 'status'>>(notices: readonly T[]): T[] {
+  return notices.filter((notice) => isOpenNotice(notice) && INTAKE_WARNING_TYPES.includes(notice.type))
+}
+
+/** Campaigns and recalls can become a task on the order. */
+export function canAddNoticeTask(notice: Pick<VehicleNotice, 'type' | 'status'>): boolean {
+  return isOpenNotice(notice) && (notice.type === 'CAMPAIGN' || notice.type === 'RECALL')
+}
+
+export function isEditableNotice(notice: Pick<VehicleNotice, 'type' | 'status'>): boolean {
+  return isOpenNotice(notice) && (notice.type === 'REMARK' || notice.type === 'WARNING')
+}
