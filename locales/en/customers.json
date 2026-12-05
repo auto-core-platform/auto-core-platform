@@ -220,9 +220,12 @@
       "address_zip": "ZIP",
       "address_city": "City",
       "address_country": "Country",
-      "vat_id": "VAT ID"
+      "vat_id": "VAT ID",
+      "title": "Title",
+      "title_suffix": "Title suffix",
+      "letter_salutation": "Letter greeting"
     },
-    "legacyOpenItems": "Legacy open: {{amount}}"
+    "legacyOpenItems": "Legacy open items: {{amount}}"
   },
   "dialog": {
     "editTitle": "Edit Customer",
@@ -258,7 +261,18 @@
     "zip": "ZIP",
     "country": "Country",
     "cancel": "Cancel",
-    "save": "Save"
+    "save": "Save",
+    "paymentTerms": {
+      "section": "Payment terms",
+      "days": "Payment term (days)",
+      "daysHint": "Empty: company default",
+      "text": "Payment text",
+      "errors": {
+        "integer": "Enter a whole number.",
+        "range": "Enter 0 to {{max}} days."
+      },
+      "save": "Save"
+    }
   },
   "activity": {
     "loading": "Loading activity…",
@@ -320,6 +334,29 @@
     "pinFailed": "Could not update pin state. Please try again.",
     "deleteSuccess": "Note deleted.",
     "deleteFailed": "Could not delete note. Please try again."
+  },
+  "salutation": {
+    "label": "Salutation",
+    "none": "None",
+    "options": {
+      "MR": "Mr",
+      "MS": "Ms",
+      "NEUTRAL": "Neutral",
+      "COMPANY": "Company"
+    },
+    "title": "Title",
+    "titleSuffix": "Title suffix",
+    "letterSalutation": "Letter greeting",
+    "titlePlaceholder": "e.g. Dr.",
+    "titleSuffixPlaceholder": "e.g. BSc",
+    "letterPlaceholder": "Automatic",
+    "empty": "–",
+    "aria": {
+      "salutation": "Salutation",
+      "title": "Title",
+      "titleSuffix": "Title suffix",
+      "letterSalutation": "Letter greeting"
+    }
   },
   "billTo": {
     "label": "Bill-to customer (different)",

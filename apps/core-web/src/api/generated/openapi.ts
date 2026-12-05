@@ -7507,6 +7507,8 @@ export interface components {
         };
         /** @enum {string} */
         CustomerBlockLevel: "NONE" | "INVOICING" | "ALL";
+        /** @enum {string} */
+        CustomerSalutation: "MR" | "MS" | "NEUTRAL" | "COMPANY";
         CustomerResponseDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -7534,6 +7536,12 @@ export interface components {
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -7995,8 +8003,14 @@ export interface components {
             address_zip?: string;
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
             /**
              * Format: uuid
              * @description Different payer (bill-to customer); prefilled on new orders.
@@ -8161,8 +8175,14 @@ export interface components {
             address_zip?: string;
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
             /**
              * Format: uuid
              * @description Different payer (bill-to customer); prefilled on new orders.
@@ -9067,6 +9087,12 @@ export interface components {
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
             };

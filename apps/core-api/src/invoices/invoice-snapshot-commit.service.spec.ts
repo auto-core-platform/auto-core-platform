@@ -63,9 +63,7 @@ describe('InvoiceSnapshotCommitService', () => {
   const tx = {
     $queryRaw: jest.fn(),
     tenant: {
-      findFirst: jest
-        .fn()
-        .mockResolvedValue({ default_locale: 'de' as const }),
+      findFirst: jest.fn().mockResolvedValue({ default_locale: 'de' as const }),
     },
     workshopOrder: { findFirst: jest.fn() },
     site: { findFirst: jest.fn() },
@@ -89,7 +87,9 @@ describe('InvoiceSnapshotCommitService', () => {
     service = new InvoiceSnapshotCommitService(siteContext);
     jest.clearAllMocks();
     process.env.INVOICE_BRANDING_WRITER_ENABLED = 'true';
-    jest.mocked(siteContext.listAuthorizedSiteIds).mockResolvedValue(['site-1']);
+    jest
+      .mocked(siteContext.listAuthorizedSiteIds)
+      .mockResolvedValue(['site-1']);
     tx.$queryRaw.mockResolvedValue([{ id: 'site-1', is_active: true }]);
     tx.workshopOrder.findFirst.mockResolvedValue({ site_id: 'site-1' });
     tx.documentBrandProfile.findFirst.mockResolvedValue(null);
@@ -316,9 +316,9 @@ describe('InvoiceSnapshotCommitService', () => {
     expect(tx.legalEntity.updateMany.mock.invocationCallOrder[0]).toBeLessThan(
       tx.$queryRaw.mock.invocationCallOrder[0],
     );
-    expect(
-      tx.$queryRaw.mock.invocationCallOrder[0],
-    ).toBeLessThan(tx.documentBrandProfile.findFirst.mock.invocationCallOrder[0]);
+    expect(tx.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      tx.documentBrandProfile.findFirst.mock.invocationCallOrder[0],
+    );
   });
 
   it('freezes the confirmed theme and exact READY logo generation', async () => {
@@ -500,7 +500,7 @@ describe('InvoiceSnapshotCommitService', () => {
           tax_mode: InvoiceTaxMode.STANDARD,
           invoice_number: null,
           draft_number: 'RE-D-1',
-        draft_number_seq: 1,
+          draft_number_seq: 1,
           date: new Date('2026-04-01'),
           date_day: new Date('2026-04-01T00:00:00.000Z'),
           due_date: new Date('2026-04-15'),
@@ -558,7 +558,7 @@ describe('InvoiceSnapshotCommitService', () => {
           tax_mode: InvoiceTaxMode.STANDARD,
           invoice_number: null,
           draft_number: 'RE-D-1',
-        draft_number_seq: 1,
+          draft_number_seq: 1,
           date: new Date('2026-04-01'),
           date_day: new Date('2026-04-01T00:00:00.000Z'),
           due_date: new Date('2026-04-15'),
@@ -616,7 +616,7 @@ describe('InvoiceSnapshotCommitService', () => {
           tax_mode: InvoiceTaxMode.STANDARD,
           invoice_number: null,
           draft_number: 'RE-D-1',
-        draft_number_seq: 1,
+          draft_number_seq: 1,
           date: new Date('2026-04-01'),
           date_day: new Date('2026-04-01T00:00:00.000Z'),
           due_date: new Date('2026-04-15'),
@@ -772,7 +772,7 @@ describe('InvoiceSnapshotCommitService', () => {
           tax_mode: InvoiceTaxMode.STANDARD,
           invoice_number: null,
           draft_number: 'RE-D-1',
-        draft_number_seq: 1,
+          draft_number_seq: 1,
           date: new Date('2026-06-01'),
           date_day: new Date('2026-06-01T00:00:00.000Z'),
           due_date: new Date('2026-06-15'),
@@ -906,56 +906,86 @@ describe('InvoiceSnapshotCommitService', () => {
     });
   });
 
-  it('uses customer payment_terms_days over legal entity payment_terms_days when computing dueDate', async () => {
-    tx.financeSettings.findFirst.mockResolvedValue(null);
-    const prepared = await service.prepareV2Snapshot({
-      tx: tx as never,
-      tenantId: 'tenant-1',
-      invoice: {
-        id: 'inv-1',
-        tenant_id: 'tenant-1',
-        customer_id: customer.id,
-        vehicle_id: null,
-        sales_order_id: null,
-        workshop_order_id: 'wo-1',
-        vehicle_sale_id: null,
-        site_id: 'site-1',
-        legal_entity_id: 'le-1',
-        currency: 'EUR',
-        status: InvoiceStatus.DRAFT,
-        tax_mode: InvoiceTaxMode.STANDARD,
-        invoice_number: null,
-        draft_number: 'RE-D-1',
-        draft_number_seq: 1,
-        date: new Date('2026-09-01T10:00:00.000Z'),
-        date_day: new Date('2026-09-01T00:00:00.000Z'),
-        due_date: new Date('2026-09-15T10:00:00.000Z'),
-        supply_date_from: null,
-        supply_date_to: null,
-        total_net: new Prisma.Decimal(100),
-        total_tax: new Prisma.Decimal(20),
-        total_gross: new Prisma.Decimal(120),
-        notes: null,
-        internal_notes: null,
-        snapshot: null,
-        global_discount_type: null,
-        global_discount_value: null,
-        createdAt: new Date(),
-        updatedAt: new Date(),
-        customer: {
-          ...customer,
-          payment_terms_days: 30,
-        },
-        vehicle: null,
-        items: [],
-      } as never,
-      invoiceNumber: 'RE-2026-0002',
-    });
+  it.each([
+    {
+      customerDays: 30,
+      sellerDays: 14,
+      text: 'Netto 30 Tage.',
+      due: '2026-10-01',
+    },
+    {
+      customerDays: 14,
+      sellerDays: 30,
+      text: 'Netto 14 Tage.',
+      due: '2026-09-15',
+    },
+    {
+      customerDays: 0,
+      sellerDays: 14,
+      text: 'Sofort zahlbar.',
+      due: '2026-09-01',
+    },
+  ])(
+    'uses customer payment terms over the legal entity default and never dates the due date before the invoice date (AUT-1170, customer $customerDays vs entity $sellerDays days)',
+    async ({ customerDays, sellerDays, text, due }) => {
+      tx.financeSettings.findFirst.mockResolvedValue(null);
+      tx.legalEntity.findFirst.mockResolvedValue({
+        ...seller,
+        payment_terms_days: sellerDays,
+      });
+      const prepared = await service.prepareV2Snapshot({
+        tx: tx as never,
+        tenantId: 'tenant-1',
+        invoice: {
+          id: 'inv-1',
+          tenant_id: 'tenant-1',
+          customer_id: customer.id,
+          vehicle_id: null,
+          sales_order_id: null,
+          workshop_order_id: 'wo-1',
+          vehicle_sale_id: null,
+          site_id: 'site-1',
+          legal_entity_id: 'le-1',
+          currency: 'EUR',
+          status: InvoiceStatus.DRAFT,
+          tax_mode: InvoiceTaxMode.STANDARD,
+          invoice_number: null,
+          draft_number: 'RE-D-1',
+          draft_number_seq: 1,
+          date: new Date('2026-09-01T10:00:00.000Z'),
+          date_day: new Date('2026-09-01T00:00:00.000Z'),
+          due_date: new Date('2026-09-15T10:00:00.000Z'),
+          supply_date_from: null,
+          supply_date_to: null,
+          total_net: new Prisma.Decimal(100),
+          total_tax: new Prisma.Decimal(20),
+          total_gross: new Prisma.Decimal(120),
+          notes: null,
+          internal_notes: null,
+          snapshot: null,
+          global_discount_type: null,
+          global_discount_value: null,
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          customer: {
+            ...customer,
+            payment_terms_days: customerDays,
+            payment_terms_text: text,
+          },
+          vehicle: null,
+          items: [],
+        } as never,
+        invoiceNumber: 'RE-2026-0002',
+      });
 
-    expect(prepared.dueDate.toISOString()).toBe('2026-10-01T12:00:00.000Z');
-    expect(prepared.snapshot.due_date).toBe('2026-10-01');
-    expect(prepared.snapshot.payment_terms.days).toBe(30);
-  });
+      expect(prepared.snapshot.due_date).toBe(due);
+      expect(prepared.snapshot.due_date >= prepared.snapshot.date).toBe(true);
+      expect(prepared.snapshot.payment_terms).toEqual({
+        days: customerDays,
+        text,
+      });
+    },
+  );
 
   it('rejects with 422 INVOICE_PAYMENT_TERMS_MISSING and persists nothing when neither customer nor seller has payment terms', async () => {
     tx.financeSettings.findFirst.mockResolvedValue(null);
@@ -983,7 +1013,7 @@ describe('InvoiceSnapshotCommitService', () => {
           tax_mode: InvoiceTaxMode.STANDARD,
           invoice_number: null,
           draft_number: 'RE-D-1',
-        draft_number_seq: 1,
+          draft_number_seq: 1,
           date: new Date('2026-09-01T10:00:00.000Z'),
           date_day: new Date('2026-09-01T00:00:00.000Z'),
           due_date: null,
