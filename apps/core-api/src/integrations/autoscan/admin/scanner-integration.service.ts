@@ -72,15 +72,16 @@ export class ScannerIntegrationService {
 
   async options(): Promise<ScannerOptionsResponseDto> {
     const { tenantId } = await this.assertManager('api_key.read');
-    const [sites, locations, users] = await Promise.all([
-      this.prisma.site.findMany({
-        where: { tenant_id: tenantId, is_active: true },
-        select: { id: true, name: true },
-        orderBy: [{ name: 'asc' }, { id: 'asc' }],
-      }),
+    const sites = await this.prisma.site.findMany({
+      where: { tenant_id: tenantId, is_active: true },
+      select: { id: true, name: true },
+      orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    });
+    const [locations, users] = await Promise.all([
       this.prisma.storageLocation.findMany({
         where: {
           tenant_id: tenantId,
+          site_id: { in: sites.map((site) => site.id) },
           deletedAt: null,
           type: { in: ['warehouse', 'bin'] },
         },

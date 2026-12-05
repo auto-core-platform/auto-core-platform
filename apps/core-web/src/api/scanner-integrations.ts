@@ -34,7 +34,7 @@ export const scannerKeys = {
 }
 
 async function scannerFetch<T>(path: string, init: RequestInit | undefined, fallback: string): Promise<T> {
-  const response = await fetchWithAuth(`/api/scanner-integrations${path}`, init)
+  const response = await fetchWithAuth(path, init)
   if (!response.ok) {
     await throwHttpError(response, fallback)
   }
@@ -50,7 +50,7 @@ function jsonInit(method: string, body?: unknown): RequestInit {
 export function useScannerIntegrations() {
   return useQuery<{ data: ScannerIntegration[] }>({
     queryKey: scannerKeys.list(),
-    queryFn: () => scannerFetch('', undefined, 'Failed to load scanner integrations'),
+    queryFn: () => scannerFetch('/api/scanner-integrations', undefined, 'Failed to load scanner integrations'),
   })
 }
 
@@ -58,7 +58,7 @@ export function useScannerOptions(enabled: boolean) {
   return useQuery<ScannerOptions>({
     queryKey: scannerKeys.options(),
     enabled,
-    queryFn: () => scannerFetch('/options', undefined, 'Failed to load scanner options'),
+    queryFn: () => scannerFetch('/api/scanner-integrations/options', undefined, 'Failed to load scanner options'),
   })
 }
 
@@ -67,7 +67,7 @@ export function useScannerRequests(id: string, page: number, enabled: boolean) {
     queryKey: scannerKeys.requests(id, page),
     enabled,
     queryFn: () =>
-      scannerFetch(`/${id}/requests?page=${page}&pageSize=${REQUEST_LOG_PAGE_SIZE}`, undefined, 'Failed to load scanner requests'),
+      scannerFetch(`/api/scanner-integrations/${id}/requests?page=${page}&pageSize=${REQUEST_LOG_PAGE_SIZE}`, undefined, 'Failed to load scanner requests'),
   })
 }
 
@@ -93,42 +93,42 @@ function useScannerMutation<TVariables, TResult>(
 export const useCreateScannerIntegration = () =>
   useScannerMutation<{ name: string }, ScannerIntegrationWithSecrets>(
     'create',
-    (body) => ({ path: '', init: jsonInit('POST', body) }),
+    (body) => ({ path: '/api/scanner-integrations', init: jsonInit('POST', body) }),
     'Failed to create scanner integration',
   )
 
 export const useUpdateScannerIntegration = () =>
   useScannerMutation<{ id: string; payload: UpdateScannerIntegrationPayload }, ScannerIntegration>(
     'update',
-    ({ id, payload }) => ({ path: `/${id}`, init: jsonInit('PATCH', payload) }),
+    ({ id, payload }) => ({ path: `/api/scanner-integrations/${id}`, init: jsonInit('PATCH', payload) }),
     'Failed to update scanner integration',
   )
 
 export const useRotateScannerIntegration = () =>
   useScannerMutation<string, ScannerIntegrationWithSecrets>(
     'rotate',
-    (id) => ({ path: `/${id}/rotate`, init: jsonInit('POST') }),
+    (id) => ({ path: `/api/scanner-integrations/${id}/rotate`, init: jsonInit('POST') }),
     'Failed to rotate scanner credentials',
   )
 
 export const useRevokeScannerIntegration = () =>
   useScannerMutation<string, ScannerIntegration>(
     'revoke',
-    (id) => ({ path: `/${id}/revoke`, init: jsonInit('POST') }),
+    (id) => ({ path: `/api/scanner-integrations/${id}/revoke`, init: jsonInit('POST') }),
     'Failed to revoke scanner integration',
   )
 
 export const useAddScannerInstallation = () =>
   useScannerMutation<{ id: string; payload: CreateScannerInstallationPayload }, ScannerIntegration>(
     'add-installation',
-    ({ id, payload }) => ({ path: `/${id}/installations`, init: jsonInit('POST', payload) }),
+    ({ id, payload }) => ({ path: `/api/scanner-integrations/${id}/installations`, init: jsonInit('POST', payload) }),
     'Failed to add scanner installation',
   )
 
 export const useRemoveScannerInstallation = () =>
   useScannerMutation<{ id: string; installationRowId: string }, ScannerIntegration>(
     'remove-installation',
-    ({ id, installationRowId }) => ({ path: `/${id}/installations/${installationRowId}`, init: jsonInit('DELETE') }),
+    ({ id, installationRowId }) => ({ path: `/api/scanner-integrations/${id}/installations/${installationRowId}`, init: jsonInit('DELETE') }),
     'Failed to remove scanner installation',
   )
 
@@ -136,7 +136,7 @@ export const useAddScannerMapping = () =>
   useScannerMutation<{ id: string; installationRowId: string; payload: CreateScannerMappingPayload }, ScannerIntegration>(
     'add-mapping',
     ({ id, installationRowId, payload }) => ({
-      path: `/${id}/installations/${installationRowId}/mappings`,
+      path: `/api/scanner-integrations/${id}/installations/${installationRowId}/mappings`,
       init: jsonInit('POST', payload),
     }),
     'Failed to add storage mapping',
@@ -145,20 +145,20 @@ export const useAddScannerMapping = () =>
 export const useRemoveScannerMapping = () =>
   useScannerMutation<{ id: string; mappingId: string }, ScannerIntegration>(
     'remove-mapping',
-    ({ id, mappingId }) => ({ path: `/${id}/mappings/${mappingId}`, init: jsonInit('DELETE') }),
+    ({ id, mappingId }) => ({ path: `/api/scanner-integrations/${id}/mappings/${mappingId}`, init: jsonInit('DELETE') }),
     'Failed to remove storage mapping',
   )
 
 export const useAddScannerUserLink = () =>
   useScannerMutation<{ id: string; payload: CreateScannerUserLinkPayload }, ScannerIntegration>(
     'add-user-link',
-    ({ id, payload }) => ({ path: `/${id}/user-links`, init: jsonInit('POST', payload) }),
+    ({ id, payload }) => ({ path: `/api/scanner-integrations/${id}/user-links`, init: jsonInit('POST', payload) }),
     'Failed to add user link',
   )
 
 export const useRemoveScannerUserLink = () =>
   useScannerMutation<{ id: string; linkId: string }, ScannerIntegration>(
     'remove-user-link',
-    ({ id, linkId }) => ({ path: `/${id}/user-links/${linkId}`, init: jsonInit('DELETE') }),
+    ({ id, linkId }) => ({ path: `/api/scanner-integrations/${id}/user-links/${linkId}`, init: jsonInit('DELETE') }),
     'Failed to remove user link',
   )
