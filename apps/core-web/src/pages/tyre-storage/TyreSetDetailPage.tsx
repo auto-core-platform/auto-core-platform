@@ -89,6 +89,9 @@ function TyreSetHeader({ tyreSet, role, runContext, setEditOpen, setAction }: Ty
         </Button>
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{tyreSet.label}</h1>
+          <p className="font-mono text-sm text-muted-foreground" data-testid="tyre-set-number">
+            {tyreSet.number}
+          </p>
           <p className="text-muted-foreground">
             {String(tyreSet.customerName ?? '')} · {tyreSet.vehiclePlate ?? t('shared.noVehicle')}
           </p>

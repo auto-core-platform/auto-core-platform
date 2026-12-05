@@ -23,6 +23,11 @@ export class TyreSetListQueryDto {
   @IsString()
   vehicleSearch?: string;
 
+  @ApiPropertyOptional({ description: 'Tyre set number, e.g. TS-000042.' })
+  @IsOptional()
+  @IsString()
+  search?: string;
+
   @ApiPropertyOptional()
   @IsOptional()
   @IsUUID()

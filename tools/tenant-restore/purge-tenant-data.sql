@@ -53,6 +53,7 @@ VALUES
   ('saved_views'),
   ('tenant_api_keys'),
   ('tenant_members'),
+  ('tyre_set_sequences'),
   ('tyre_storage_settings'),
   ('vehicle_equipment_options'),
   ('vehicle_listing_push_settings'),
@@ -568,6 +569,7 @@ VALUES
   ('tyre_set_events', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_set_events', 'tyre_sets', 'tenant_id,tyre_set_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('tyre_set_events', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('tyre_set_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_sets', 'customers', 'customer_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_sets', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('tyre_sets', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'SET NULL', 'CASCADE'),
@@ -1181,6 +1183,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_equipment_options"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_storage_settings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_set_sequences"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_members"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

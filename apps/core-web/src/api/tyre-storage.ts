@@ -24,6 +24,13 @@ export const tyreStorageKeys = {
   settings: () => [...tyreStorageKeys.all, 'settings'] as const,
 }
 
+const TYRE_SET_NUMBER_SEARCH = /^ts-/i
+
+/** A term that starts like a set number (TS-…) searches the number; everything else searches vehicle plate/VIN. */
+export function tyreSetSearchParam(term: string): 'search' | 'vehicleSearch' {
+  return TYRE_SET_NUMBER_SEARCH.test(term.trim()) ? 'search' : 'vehicleSearch'
+}
+
 export function useTyreSets(params: {
   search?: string
   status?: string
@@ -36,7 +43,7 @@ export function useTyreSets(params: {
   pageSize?: number
 }) {
   const query = new URLSearchParams()
-  if (params.search) query.set('vehicleSearch', params.search)
+  if (params.search) query.set(tyreSetSearchParam(params.search), params.search)
   if (params.status) query.set('status', params.status)
   if (params.season) query.set('season', params.season)
   if (params.customerId) query.set('customerId', params.customerId)

@@ -15,6 +15,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { testTyreSetNumber } from './tyre-set-number-fixture.js';
 
 describe('Tyre storage (e2e)', () => {
   let app: INestApplication;
@@ -66,6 +67,7 @@ describe('Tyre storage (e2e)', () => {
   ) {
     return tenantPrisma.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: tenantId,
         customer_id: customerId,
         vehicle_id: searchVehicleId,
@@ -452,6 +454,7 @@ describe('Tyre storage (e2e)', () => {
   async function seedDueSet(label: string, plannedSwapOn: string) {
     return tenantPrisma.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: tenantId,
         customer_id: customerId,
         site_id: siteId,
@@ -523,6 +526,7 @@ describe('Tyre storage (e2e)', () => {
   it('isolates sets by active site', async () => {
     const branchSet = await tenantPrisma.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: tenantId,
         customer_id: customerId,
         vehicle_id: vehicleId,
@@ -603,6 +607,7 @@ describe('Tyre storage (e2e)', () => {
     ) {
       return tenantPrisma.tyreSet.create({
         data: {
+          number: testTyreSetNumber(),
           tenant_id: tenantId,
           customer_id: customerId,
           vehicle_id: vehicleId,
@@ -1035,6 +1040,7 @@ describe('Tyre storage (e2e)', () => {
       const dueVehicleId = await createPlateSearchVehicle('W-1123QA');
       const dueSet = await tenantPrisma.tyreSet.create({
         data: {
+          number: testTyreSetNumber(),
           tenant_id: tenantId,
           customer_id: customerId,
           vehicle_id: dueVehicleId,
@@ -1049,6 +1055,7 @@ describe('Tyre storage (e2e)', () => {
       const unbookedVehicleId = await createPlateSearchVehicle('W-1123UB');
       const unbookedSet = await tenantPrisma.tyreSet.create({
         data: {
+          number: testTyreSetNumber(),
           tenant_id: tenantId,
           customer_id: customerId,
           vehicle_id: unbookedVehicleId,
@@ -1467,6 +1474,63 @@ describe('Tyre storage (e2e)', () => {
       const res = await postSet(baseBody('No wheels')).expect(201);
       expect(res.body.status).toBe('IN_STORAGE');
       expect(res.body.latestMeasurement).toBeNull();
+    });
+  });
+
+  describe('tyre set number (AUT-1199)', () => {
+    const create = (label: string) =>
+      request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ customerId, label, season: 'WINTER' })
+        .expect(201);
+
+    const numberOf = (value: string) => Number(value.slice('TS-'.length));
+
+    it('WHEN two sets are created THEN they get consecutive TS- numbers', async () => {
+      const first = await create('Number one');
+      const second = await create('Number two');
+      expect(first.body.number).toMatch(/^TS-\d{6}$/);
+      expect(numberOf(second.body.number)).toBe(numberOf(first.body.number) + 1);
+    });
+
+    it('WHEN a set is deleted THEN its number is never reused', async () => {
+      const first = await create('Number gap one');
+      await request(app.getHttpServer())
+        .delete(`/api/tyre-sets/${first.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const next = await create('Number gap two');
+      expect(numberOf(next.body.number)).toBe(numberOf(first.body.number) + 1);
+    });
+
+    it('WHEN a set is searched by its number THEN it is found in the list and detail shows the number', async () => {
+      const created = await create('Number search');
+      const res = await request(app.getHttpServer())
+        .get('/api/tyre-sets')
+        .query({ search: created.body.number.toLowerCase() })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(res.body.data.map((row: { id: string }) => row.id)).toEqual([
+        created.body.id,
+      ]);
+      expect(res.body.data[0].number).toBe(created.body.number);
+      const detail = await request(app.getHttpServer())
+        .get(`/api/tyre-sets/${created.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(detail.body.number).toBe(created.body.number);
+    });
+
+    it('WHEN Cmd+K searches the number THEN the set is a hit', async () => {
+      const created = await create('Number cmdk');
+      const res = await request(app.getHttpServer())
+        .get('/api/search')
+        .query({ q: created.body.number })
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const ids = JSON.stringify(res.body);
+      expect(ids).toContain(created.body.id);
     });
   });
 });

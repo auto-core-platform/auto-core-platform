@@ -32,6 +32,15 @@ describe('createTyreStorageListColumns', () => {
     expect(dueColumns.length).toBe(allColumns.length + 2)
   })
 
+  it('shows the TS number as its own column and next to the label on phones', () => {
+    const columns = createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all' })
+    const { unmount } = renderCell(columns, 'number', { number: 'TS-000042' })
+    expect(screen.getByText('TS-000042')).toBeInTheDocument()
+    unmount()
+    renderCell(columns, 'label', { label: 'Winter', number: 'TS-000042' })
+    expect(screen.getByText(/TS-000042/)).toHaveClass('md:hidden')
+  })
+
   // AUT-1122 scenario 1
   it('shows locationCode · binLabel when a stored set has both', () => {
     const columns = createTyreStorageListColumns({ t, emDash: '—', viewMode: 'all' })

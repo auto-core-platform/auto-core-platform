@@ -71,6 +71,16 @@ function applyVehicleSearchFilter(
   }
 }
 
+function applyNumberSearchFilter(
+  where: Prisma.TyreSetWhereInput,
+  search?: string,
+): void {
+  const term = search?.trim();
+  if (term) {
+    where.number = { contains: term, mode: 'insensitive' };
+  }
+}
+
 export function buildTyreSetListWhere(
   tenantId: string,
   siteId: string,
@@ -87,5 +97,6 @@ export function buildTyreSetListWhere(
   applyStatusFilter(where, query.status);
   applyDueFilter(where, query.dueFrom, query.dueTo);
   applyVehicleSearchFilter(where, query.vehicleSearch);
+  applyNumberSearchFilter(where, query.search);
   return where;
 }

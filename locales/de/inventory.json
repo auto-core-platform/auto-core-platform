@@ -347,6 +347,7 @@
         "disposed": "Entsorgt"
       },
       "columns": {
+        "number": "Nummer",
         "label": "Bezeichnung",
         "customer": "Kunde",
         "phone": "Telefon",
@@ -390,6 +391,7 @@
       "eventTimeline": "Ereignisverlauf"
     },
     "printTag": {
+      "number": "Nr.: {{value}}",
       "rack": "Regal: {{value}}",
       "dot": "DOT: {{value}}",
       "tread": "Profil: {{value}} mm",

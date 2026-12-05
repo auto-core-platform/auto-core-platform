@@ -19200,6 +19200,15 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tyre set number, e.g. TS-000042.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "season",
             "required": false,
             "in": "query",
@@ -46448,6 +46457,12 @@
             "format": "uuid",
             "nullable": true
           },
+          "damages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "evaluation": {
             "$ref": "#/components/schemas/TyreEvaluationResponseDto"
           }
@@ -46466,6 +46481,7 @@
           "size",
           "dot",
           "mediaId",
+          "damages",
           "evaluation"
         ]
       },
@@ -46537,7 +46553,8 @@
             "type": "string",
             "enum": [
               "CAPTURE",
-              "LEGACY_TREAD_JSON"
+              "LEGACY_TREAD_JSON",
+              "SCANNER"
             ]
           },
           "sourceRef": {
@@ -46610,6 +46627,10 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "example": "TS-000042"
           },
           "customerId": {
             "type": "string"
@@ -46738,6 +46759,7 @@
         },
         "required": [
           "id",
+          "number",
           "customerId",
           "siteId",
           "label",
@@ -46862,6 +46884,14 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "damages": {
+            "maxItems": 10,
+            "description": "Free-text damage notes for this wheel.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [

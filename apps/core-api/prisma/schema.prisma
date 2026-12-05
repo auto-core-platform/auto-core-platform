@@ -73,6 +73,7 @@ model Tenant {
   purchaseOrders                   PurchaseOrder[]
   purchaseOrderItems               PurchaseOrderItem[]
   purchaseOrderSequences           PurchaseOrderSequence[]
+  tyreSetSequence                  TyreSetSequence?
   customers                        Customer[]
   customerContactPoints            CustomerContactPoint[]
   customerConsents                 CustomerConsent[]
@@ -4705,6 +4706,7 @@ enum TyreWeightClassSource {
 enum TyreMeasurementSource {
   CAPTURE
   LEGACY_TREAD_JSON
+  SCANNER
 }
 
 model TyreMeasurement {
@@ -4767,6 +4769,7 @@ model TyreWheelReading {
   media_id        String?
   media           WorkshopMedia?    @relation(fields: [tenant_id, media_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
   evaluation      Json
+  damages         String[]          @default([])
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, measurement_id, position])
@@ -4799,6 +4802,8 @@ model TyreSet {
   id                  String            @id @default(uuid())
   tenant_id           String
   tenant              Tenant            @relation(fields: [tenant_id], references: [id])
+  /// TS-NNNNNN, sequential per tenant, never reused (TyreSetSequence).
+  number              String
   customer_id         String
   customer            Customer          @relation(fields: [customer_id], references: [id])
   vehicle_id          String?
@@ -4832,6 +4837,7 @@ model TyreSet {
   updatedAt           DateTime          @updatedAt
 
   @@unique([tenant_id, id])
+  @@unique([tenant_id, number])
   @@unique([tenant_id, site_id, vehicle_id, id])
   @@unique([tenant_id, created_by_user_id, idempotency_key], map: "tyre_sets_tenant_user_idempotency_key")
   @@index([tenant_id, status])
@@ -4839,6 +4845,16 @@ model TyreSet {
   @@index([tenant_id, site_id, status])
   @@index([tenant_id, planned_swap_on])
   @@map("tyre_sets")
+}
+
+/// TS-NNNNNN counter per tenant (PurchaseOrderSequence pattern); `current` only grows, so deleted sets leave gaps.
+model TyreSetSequence {
+  id        String @id @default(uuid())
+  tenant_id String @unique
+  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  current   Int    @default(0)
+
+  @@map("tyre_set_sequences")
 }
 
 model TyreSetEvent {

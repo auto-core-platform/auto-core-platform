@@ -38,6 +38,7 @@ import {
 } from './tyre-set-latest-measurement.js';
 import { queryTyreSetsForList } from './tyre-set-list.read.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
+import { allocateTyreSetNumber } from './tyre-set-number.js';
 import {
   DUE_FOR_SWAP_CSV_HEADER,
   dueForSwapCsvLine,
@@ -423,15 +424,21 @@ export class TyreStorageService {
     const setData = buildTyreSetCreateData(dto, ctx, planned, idempotency);
 
     return this.prisma.$transaction(async (tx) => {
+      const number = await allocateTyreSetNumber(tx, tenantId);
       const set = await tx.tyreSet.create({
         data: measured
           ? {
               ...setData,
+              number,
               status: 'NEW',
               location_id: null,
               stored_since: null,
             }
-          : { ...setData, ...(dto.locationId ? { stored_since: now } : {}) },
+          : {
+              ...setData,
+              number,
+              ...(dto.locationId ? { stored_since: now } : {}),
+            },
       });
       if (measured) {
         await this.writeLocationEvent(tx, {
@@ -1033,7 +1040,7 @@ function buildTyreSetCreateData(
   ctx: { tenantId: string; siteId: string; userId: string | null },
   planned: Date | null,
   idempotency: TyreSetCreateIdempotency | null,
-): Prisma.TyreSetUncheckedCreateInput {
+): Omit<Prisma.TyreSetUncheckedCreateInput, 'number'> {
   return {
     tenant_id: ctx.tenantId,
     customer_id: dto.customerId,

@@ -38,6 +38,7 @@ vi.mock('@/api/useCreditNotes', async () => {
 
 const tyreSet: TyreSet = {
   id: 'set-1',
+  number: 'TS-000042',
   customerId: 'customer-1',
   vehicleId: 'vehicle-1',
   siteId: 'site-1',

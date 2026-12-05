@@ -42,7 +42,7 @@ beforeEach(() => {
   state.role = 'ADMIN'
   state.sites = [{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }]
   state.tyreSet = {
-    id: 'set-1', customerId: 'customer-1', vehicleId: 'vehicle-1', siteId: 'site-1', locationId: 'rack-1',
+    id: 'set-1', number: 'TS-000042', customerId: 'customer-1', vehicleId: 'vehicle-1', siteId: 'site-1', locationId: 'rack-1',
     label: 'Winter', season: 'WINTER', tyreCount: 4, rimType: 'NONE', status: 'IN_STORAGE', dotCodes: [], events: [],
   }
 })

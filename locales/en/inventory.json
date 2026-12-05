@@ -347,6 +347,7 @@
         "disposed": "Disposed"
       },
       "columns": {
+        "number": "Number",
         "label": "Label",
         "customer": "Customer",
         "phone": "Phone",
@@ -390,6 +391,7 @@
       "eventTimeline": "Event timeline"
     },
     "printTag": {
+      "number": "No.: {{value}}",
       "rack": "Rack: {{value}}",
       "dot": "DOT: {{value}}",
       "tread": "Tread: {{value}} mm",

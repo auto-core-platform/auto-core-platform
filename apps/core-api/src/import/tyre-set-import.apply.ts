@@ -10,6 +10,7 @@ import {
 } from '@prisma/client';
 import { lockActiveSiteForLocationWrites } from '../inventory/location-deletion.helpers.js';
 import { importBaselineNote } from '../tyre-storage/tyre-set-event.helpers.js';
+import { allocateTyreSetNumber } from '../tyre-storage/tyre-set-number.js';
 import { dateToDay, dayToDate } from '../vehicle/vehicle-party-date.util.js';
 import {
   ApplyRowStaleError,
@@ -128,6 +129,7 @@ export async function applyTyreSetImportRow(
   const created = await tx.tyreSet.create({
     data: {
       tenant_id: ctx.tenantId,
+      number: await allocateTyreSetNumber(tx, ctx.tenantId),
       customer_id: payload.customer_id,
       vehicle_id: payload.vehicle_id,
       site_id: payload.site_id,

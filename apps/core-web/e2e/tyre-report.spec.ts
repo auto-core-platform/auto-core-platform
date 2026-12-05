@@ -56,7 +56,7 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
     created_at: '2026-10-29T12:00:00Z', updated_at: '2026-10-29T12:00:00Z',
   }
   const tyreSet = () => ({
-    id: TYRE_SET_ID, customerId: order.customer.id, vehicleId: VEHICLE_ID,
+    id: TYRE_SET_ID, number: 'TS-000042', customerId: order.customer.id, vehicleId: VEHICLE_ID,
     siteId: 'e2e-site-1', locationId: 'rack-804', locationCode: 'SYNTH-A',
     label: 'Synthetic tyre set 804', season: 'SUMMER', tyreCount: 4, rimType: 'ALLOY',
     brand: 'Example', model: 'Road', dimension: '205/55 R16', dotCodes: ['1220'],
@@ -144,7 +144,11 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
     return json(createMockListResponse([]))
   })
   await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
-  return { submissions, completions, forbiddenOrderFetches, requestedPaths, setHotelStatus: (status: string) => { hotelStatus = status } }
+  return { submissions, completions, forbiddenOrderFetches, requestedPaths, setHotelStatus: (status: string) => { hotelStatus = status },
+    setDamages: (position: string, damages: string[]) => {
+      latest = { ...latest, wheels: latest.wheels.map((wheel) => (wheel.position === position ? { ...wheel, damages } : wheel)) }
+    },
+  }
 }
 
 async function navigateToPlacement(page: Page, placement: 'order' | 'check-in' | 'hotel') {
@@ -733,5 +737,37 @@ test.describe('Single tread value per wheel', () => {
   })
 })
 
+test.describe('Tyre set number and wheel damages (AUT-1199)', () => {
+  test('WHEN a reading has damages THEN the set detail shows its number and the damages on that wheel', async ({ page }, testInfo) => {
+    const state = await mockTyreReport(page)
+    state.setDamages('FL', ['Flanke eingerissen', 'Felge verkratzt'])
+    await navigateToPlacement(page, 'hotel')
 
+    const number = page.getByTestId('tyre-set-number')
+    await expect(number).toHaveText('TS-000042')
+    await expect(page.locator('.tyre-set-print-tag')).toContainText('TS-000042')
 
+    const flCard = page.getByRole('article', { name: report.positions.FL, exact: true })
+    const damages = flCard.getByTestId('tyre-wheel-damages')
+    await expect(damages).toContainText(report.damages)
+    await expect(damages.getByRole('listitem')).toHaveText(['Flanke eingerissen', 'Felge verkratzt'])
+    const frCard = page.getByRole('article', { name: report.positions.FR, exact: true })
+    await expect(frCard.getByTestId('tyre-wheel-damages')).toHaveCount(0)
+
+    for (const [width, height] of [[375, 812], [1280, 800]] as const) {
+      await page.setViewportSize({ width, height })
+      await damages.scrollIntoViewIfNeeded()
+      await assertNoOverflow(page.locator('html'))
+      await testInfo.attach(`tyre-set-number-damages-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    }
+  })
+
+  test('WHEN a reading has no damages THEN no damages block is rendered', async ({ page }) => {
+    await mockTyreReport(page)
+    await navigateToPlacement(page, 'hotel')
+    await expect(page.getByTestId('tyre-wheel-damages')).toHaveCount(0)
+  })
+})

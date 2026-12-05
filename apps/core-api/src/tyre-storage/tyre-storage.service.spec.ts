@@ -69,6 +69,9 @@ describe('TyreStorageService', () => {
           summer_swap_day: 15,
         }),
       },
+      tyreSetSequence: {
+        upsert: jest.fn().mockResolvedValue({ current: 1 }),
+      },
       tyreSet: {
         create: jest.fn().mockImplementation(async ({ data }: any) => {
           const row = {
@@ -216,6 +219,9 @@ describe('TyreStorageService', () => {
           event_type: 'CHECK_IN',
           to_location_id: locationId,
         }),
+      });
+      expect(mockPrisma.tyreSet.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ number: 'TS-000001' }),
       });
       expect(result.status).toBe('IN_STORAGE');
       expect(result.locationId).toBe(locationId);
