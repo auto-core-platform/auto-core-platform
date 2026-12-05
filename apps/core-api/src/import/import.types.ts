@@ -12,6 +12,8 @@ export type ImportJobOptions = {
   accepted_row_numbers?: number[];
   price_jump_threshold_percent?: number;
   vendor_id?: string;
+  /** Labor operations: code prefix per make (normalised make to prefix, for example `MB-`). */
+  labor_make_prefixes?: Record<string, string>;
   /** Migration cutover day (`YYYY-MM-DD`), taken from the canonical manifest. */
   cutover_date?: string;
   /** GDPR activity filter (on by default for incadea sources). */
@@ -83,6 +85,10 @@ export type NormalizedLaborOperationRow = {
   category_name: string | null;
   category_id: string | null;
   fitment: NormalizedLaborFitmentRow | null;
+  /** Source make; with it, `code` is the prefixed code. */
+  make?: string | null;
+  /** Code as delivered by the source, before the make prefix. */
+  source_code?: string;
 };
 
 export type NormalizedSupplierPriceListRow = {
