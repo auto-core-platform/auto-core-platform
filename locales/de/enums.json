@@ -183,11 +183,14 @@
     "SUPPLIER_PRICE_LIST": "Lieferantenpreisliste",
     "LABOR_OPERATION": "Arbeitswerte",
     "VEHICLE_PARTY": "Fahrzeugbeteiligte",
+    "LEGACY_OPEN_ITEM": "Offene Posten Vorsystem",
     "VEHICLE_DUE_DATE": "Fahrzeugfälligkeiten",
     "TYRE_SET": "Reifensätze",
     "VENDOR": "Lieferant",
     "PART": "Teile",
-    "LABOR_PRICE_GROUP": "Arbeitspreisgruppen"
+    "LABOR_STANDARD_TIME": "Vorgabezeiten",
+    "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
+    "STOCK_OPENING_BALANCE": "Eröffnungsbestand"
   },
   "importField": {
     "customer": {

@@ -25,6 +25,9 @@ function sessionFor(activeRole: AuthSession['activeRole'], userId = 'user-1'): A
     formatLocale: 'de-AT',
     effectiveCapabilities: null,
     bankReconciliationEnabled: false,
+    tyreQrScanEnabled: false,
+    tyrePrepareListEnabled: false,
+    tyreStorageReceiptEnabled: false,
   }
 }
 

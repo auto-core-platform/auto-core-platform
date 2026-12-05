@@ -2,6 +2,7 @@ import { test, expect, type Locator, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { captureDocScreenshot } from './utils/doc-screenshot'
 import { controlsShorterThan44, expectNoPageScroll, PHONE_WIDTHS } from './utils/phone-layout'
+import { mockCommonSettingsApi } from './utils/settings-api-mocks'
 import { createMockAccountingProfile, createMockLegalEntity } from './utils/mock-factories'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
@@ -13,33 +14,6 @@ const list = { data: [], meta: { total: 0, page: 1, limit: 20, pageCount: 1 } }
 /** The row a control sits in must stay reachable by touch, not shrink the icon to a 16px dot. */
 async function expectReachableRow(trigger: Locator) {
   expect(await controlsShorterThan44(trigger.locator('xpath=..')), 'controls below the 44px target').toEqual([])
-}
-
-async function mockCommonSettingsApi(page: Page) {
-  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), async (route) => {
-    await route.fulfill(json({ lock_date: null, invoice_prefix: 'RE-', next_invoice_number: 1000 }))
-  })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), async (route) => {
-    await route.fulfill(json([]))
-  })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), async (route) => {
-    await route.fulfill(json(list))
-  })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), async (route) => {
-    await route.fulfill(json([]))
-  })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/sites'), async (route) => {
-    await route.fulfill(json([]))
-  })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/tenant-members'), async (route) => {
-    await route.fulfill(json(list))
-  })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), async (route) => {
-    await route.fulfill(json({ timezone: 'Europe/Vienna' }))
-  })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/resources'), async (route) => {
-    await route.fulfill(json([]))
-  })
 }
 
 /** The app resolves the UI language from localStorage on boot; switching the key and reloading avoids stacking one init script per language. */

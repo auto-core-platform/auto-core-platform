@@ -3,11 +3,15 @@ import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ParsedCsv } from './csv-parse.util.js';
 import { planParsedCsvRowsWithBudget } from './import-dry-run-plan-budget.js';
 import type { ImportDryRunInput } from './import-type-handler.js';
-import type { DryRunRowResult } from './import.types.js';
+import type { DryRunRowResult, ImportJobOptions } from './import.types.js';
 import {
   guardDryRunGroupCap,
   oversizedRowNosFromParsedCsv,
 } from './import-dry-run-group-limit.js';
+import {
+  loadLaborMakeLookup,
+  normalizeLaborMakePrefixes,
+} from './labor-operation-make.js';
 import {
   normalizeLaborOperationRow,
   planLaborOperationDryRunRow,
@@ -35,8 +39,9 @@ async function loadLaborMatchContext(
   prisma: PrismaService,
   tenantId: string,
   sourceSystem: string,
+  options: ImportJobOptions,
 ): Promise<LaborMatchContext> {
-  const [mappings, operations, categories] = await Promise.all([
+  const [mappings, operations, categories, makeLookup] = await Promise.all([
     prisma.externalIdMapping.findMany({
       where: {
         tenant_id: tenantId,
@@ -52,6 +57,7 @@ async function loadLaborMatchContext(
       where: { tenant_id: tenantId, is_active: true },
       select: { id: true, name: true },
     }),
+    loadLaborMakeLookup(prisma, tenantId),
   ]);
 
   const operationByCode = new Map<string, string>();
@@ -69,6 +75,7 @@ async function loadLaborMatchContext(
           : null,
       category_id: operation.category_id,
       fitments: operation.fitments.map(mapFitment),
+      make_brand_id: operation.make_brand_id,
     });
   }
 
@@ -86,6 +93,9 @@ async function loadLaborMatchContext(
     categoryByName,
     externalIdSeenInFile: new Map<string, number>(),
     codeSeenInFile: new Map<string, number>(),
+    makePrefixes: normalizeLaborMakePrefixes(options.labor_make_prefixes),
+    brandIdByMake: makeLookup.brandIdByMake,
+    canonicalMakeByKey: makeLookup.canonicalMakeByKey,
   };
 }
 
@@ -127,6 +137,7 @@ export async function planLaborOperationDryRun(
     prisma,
     input.tenantId,
     input.sourceSystem,
+    input.options,
   );
   const oversized = oversizedRowNosFromParsedCsv(
     parsed,

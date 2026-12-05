@@ -3,6 +3,7 @@ import type { MigrationValidationIssue } from './migration-manifest.types.js';
 
 const BOOL_PATTERN = /^(true|false)$/;
 const MONEY_PATTERN = /^(0|[1-9][0-9]{0,7})\.\d{2}$/;
+const SIGNED_MONEY_PATTERN = /^-?(0|[1-9][0-9]{0,7})\.\d{2}$/;
 const QTY_PATTERN = /^(0|[1-9][0-9]{0,7})\.\d{3}$/;
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const YEAR_PATTERN = /^(19|20)\d{2}$/;
@@ -46,6 +47,14 @@ function invalidScalar(
   };
 }
 
+/** Open items carry credits and refunds as negative amounts (CSV 1.1). */
+function isSignedMoneyColumn(file: string, columnName: string): boolean {
+  return (
+    file === 'open_items.csv' &&
+    (columnName === 'original_amount' || columnName === 'remaining_amount')
+  );
+}
+
 function isMoneyColumn(columnName: string): boolean {
   if (MONEY_COLUMNS.has(columnName)) {
     return true;
@@ -55,6 +64,22 @@ function isMoneyColumn(columnName: string): boolean {
     columnName.endsWith('_net') ||
     columnName.endsWith('_rate')
   );
+}
+
+function validateMoney(
+  file: string,
+  value: string,
+  columnName: string,
+): MigrationValidationIssue | null {
+  const pattern = isSignedMoneyColumn(file, columnName)
+    ? SIGNED_MONEY_PATTERN
+    : MONEY_PATTERN;
+  return pattern.test(value)
+    ? null
+    : invalidScalar(
+        `${columnName} must be a money value with two decimal places`,
+        columnName,
+      );
 }
 
 export function validateMigrationCsvScalar(
@@ -72,13 +97,7 @@ export function validateMigrationCsvScalar(
     return null;
   }
   if (isMoneyColumn(columnName) && columnName !== 'quantity') {
-    if (!MONEY_PATTERN.test(value)) {
-      return invalidScalar(
-        `${columnName} must be a money value with two decimal places`,
-        columnName,
-      );
-    }
-    return null;
+    return validateMoney(field, value, columnName);
   }
   if (columnName === 'quantity' && value.includes('.')) {
     if (!QTY_PATTERN.test(value)) {

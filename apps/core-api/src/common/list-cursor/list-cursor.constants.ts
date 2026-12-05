@@ -9,6 +9,8 @@ export const LIST_CURSOR_ENDPOINT = {
   invoices: 'invoices',
   creditNotes: 'credit-notes',
   purchaseInvoices: 'purchase-invoices',
+  purchaseOrders: 'purchase-orders',
+  vendors: 'vendors',
   salesOrders: 'sales-orders',
   workshopOrders: 'workshop-orders',
   workshopEstimates: 'workshop-estimates',

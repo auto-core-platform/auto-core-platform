@@ -3,6 +3,7 @@ import { findCountryPack } from '../common/country-pack/country-pack.registry.js
 import type { EscapeHtml, FormatDate } from './invoice-pdf.layout.js';
 import {
   buildCustomerName,
+  buildOrderingCustomerName,
   buildInvoiceDocumentStyles,
   buildInvoiceHtmlDocument,
   buildInvoiceSellerSection,
@@ -87,8 +88,9 @@ function localizedCustomerSection(
   snapshot: InvoiceSnapshot,
   escapeHtml: EscapeHtml,
   t: TFunction,
+  locale: DisplayLanguage,
 ): string {
-  const customerName = buildCustomerName(snapshot);
+  const customerName = buildCustomerName(snapshot, locale);
   const cityLine = [
     snapshot.customer.address_zip,
     snapshot.customer.address_city,
@@ -108,6 +110,7 @@ function localizedCustomerSection(
       ${cityLine ? `<div>${escapeHtml(cityLine)}</div>` : ''}
       ${snapshot.customer.address_country ? `<div>${escapeHtml(snapshot.customer.address_country)}</div>` : ''}
       ${snapshot.customer.vat_id ? `<div>${escapeHtml(vatLabel)}: ${escapeHtml(snapshot.customer.vat_id)}</div>` : ''}
+      ${snapshot.ordering_customer ? `<div style="margin-top: 6px;">${escapeHtml(t('invoice.orderedByLabel'))}: ${escapeHtml(buildOrderingCustomerName(snapshot.ordering_customer))}</div>` : ''}
     </div>
   `;
 }
@@ -319,7 +322,7 @@ export function buildLocalizedInvoiceHtmlDocument(
       ${buildInvoiceSellerSection(snapshot, escapeHtml)}
       ${localizedMetaSection(snapshot, invoiceNumber, escapeHtml, formatDate, t)}
     </div>
-    ${localizedCustomerSection(snapshot, escapeHtml, t)}
+    ${localizedCustomerSection(snapshot, escapeHtml, t, locale)}
     ${localizedVehicleSection(snapshot, escapeHtml, t)}
     ${localizedItemsTable(snapshot, escapeHtml, t)}
     ${localizedTotalsSection(snapshot, escapeHtml, t)}

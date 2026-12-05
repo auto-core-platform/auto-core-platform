@@ -7,12 +7,17 @@ import {
   Param,
   Put,
   Query,
+  Headers,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
+  ApiExtraModels,
+  ApiHeader,
   ApiOkResponse,
+  ApiOperation,
   ApiQuery,
   ApiResponse,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import { VendorService } from './vendor.service.js';
 import {
@@ -21,14 +26,54 @@ import {
 } from '../common/utils/query-builder.js';
 import { CreateVendorDto } from './dto/create-vendor.dto.js';
 import { UpdateVendorDto } from './dto/update-vendor.dto.js';
-import { VendorResponseDto } from './dto/vendor-response.dto.js';
+import {
+  VendorCursorPageResponseDto,
+  VendorPaginatedResponseDto,
+  VendorResponseDto,
+} from './dto/vendor-response.dto.js';
+import { VendorListService } from './vendor-list.service.js';
+import { parseVendorSortDirection } from './vendor-list-cursor.js';
 import { VendorArticleResponseDto } from './dto/vendor-article-response.dto.js';
-import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
-import { ApiListOffsetPaginationQueries } from '../common/dto/list-cursor-query.decorator.js';
+import {
+  ApiListCursorModeQuery,
+  ApiListOffsetPaginationQueries,
+} from '../common/dto/list-cursor-query.decorator.js';
+import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
+import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
+
+function positiveInt(value?: string): number | undefined {
+  const parsed = value ? parseInt(value, 10) : NaN;
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+}
+
+/** Offset list parameters: only what the client sent; an empty result keeps the unpaged legacy answer. */
+function buildVendorOffsetParams(query: {
+  search?: string;
+  page?: string;
+  pageSize?: string;
+  sortField?: string;
+  sortDirection?: 'asc' | 'desc';
+}): QueryParams {
+  const queryParams: QueryParams = {};
+  const page = positiveInt(query.page);
+  const pageSize = positiveInt(query.pageSize);
+  if (query.search) queryParams.search = query.search;
+  if (page) queryParams.page = page;
+  if (pageSize) queryParams.pageSize = pageSize;
+  if (query.sortField) {
+    queryParams.sorting = [
+      { field: query.sortField, direction: query.sortDirection ?? 'asc' },
+    ];
+  }
+  return queryParams;
+}
 
 @Controller('vendors')
 export class VendorController {
-  constructor(private readonly vendorService: VendorService) {}
+  constructor(
+    private readonly vendorService: VendorService,
+    private readonly vendorList: VendorListService,
+  ) {}
 
   @Post()
   @ApiCreatedResponse({ type: VendorResponseDto })
@@ -36,65 +81,112 @@ export class VendorController {
     return this.vendorService.create(createVendorDto);
   }
 
+  @Get('capped-count')
+  @ApiOperation({
+    operationId: 'VendorController_cappedCount',
+    summary: 'Bounded match count for the supplier list (ADR-0035)',
+  })
+  @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
+  @ApiOkResponse({ type: CappedListCountResponseDto })
+  cappedCount(
+    @Query('search') search?: string,
+    @Query('page') page?: string,
+    @Query('pageSize') pageSize?: string,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    return this.vendorList.cappedListCount(
+      { search: search || undefined, page, pageSize },
+      scopeContext,
+    );
+  }
+
   @Get()
   @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
   @ApiListOffsetPaginationQueries()
-  @ApiPaginatedResponse(VendorResponseDto)
+  @ApiListCursorModeQuery()
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Cursor mode only. Default 50, maximum 100.',
+    schema: { type: 'integer', minimum: 1 },
+  })
+  @ApiHeader({
+    name: SCOPE_CONTEXT_HEADER,
+    required: false,
+    description: 'Required in cursor mode (ADR-0038).',
+  })
+  @ApiExtraModels(VendorPaginatedResponseDto, VendorCursorPageResponseDto)
+  @ApiOkResponse({
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(VendorPaginatedResponseDto) },
+        { $ref: getSchemaPath(VendorCursorPageResponseDto) },
+      ],
+    },
+  })
   async findAll(
     @Query('search') search?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
     @Query('sortField') sortField?: string,
     @Query('sortDirection') sortDirection?: 'asc' | 'desc',
+    @Query('pagination') pagination?: string,
+    @Query('cursor') cursor?: string,
+    @Query('limit') limit?: string,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
   ) {
-    const queryParams: QueryParams = {};
-    const parsedPage = page ? parseInt(page, 10) : NaN;
-    const parsedPageSize = pageSize ? parseInt(pageSize, 10) : NaN;
-
-    if (search) queryParams.search = search;
-    if (Number.isFinite(parsedPage) && parsedPage > 0) {
-      queryParams.page = parsedPage;
-    }
-    if (Number.isFinite(parsedPageSize) && parsedPageSize > 0) {
-      queryParams.pageSize = parsedPageSize;
-    }
-    if (sortField) {
-      queryParams.sorting = [
+    if (pagination === 'cursor' || cursor) {
+      return this.vendorList.findAllWithCursor(
         {
-          field: sortField,
-          direction: sortDirection ?? 'asc',
+          search: search || undefined,
+          page,
+          pageSize,
+          sortField,
+          sortDirection: parseVendorSortDirection(sortDirection),
+          limit,
+          cursor,
         },
-      ];
-    }
-
-    if (Object.keys(queryParams).length > 0) {
-      const whitelist = ['name', 'email', 'account_number', 'createdAt'];
-      const searchFields = ['name', 'email', 'account_number'];
-      const prismaQuery = QueryBuilder.buildPrismaQuery(
-        queryParams,
-        whitelist,
-        searchFields,
+        scopeContext,
       );
-      const result = await this.vendorService.findAll(prismaQuery);
+    }
+    return this.findAllOffset(
+      buildVendorOffsetParams({
+        search,
+        page,
+        pageSize,
+        sortField,
+        sortDirection,
+      }),
+    );
+  }
+
+  private async findAllOffset(queryParams: QueryParams) {
+    if (Object.keys(queryParams).length === 0) {
+      const result = await this.vendorService.findAll();
       return {
         data: result.data,
         meta: {
           total: result.total,
-          page: queryParams.page ?? 1,
-          pageSize: queryParams.pageSize ?? 25,
-          pageCount: Math.ceil(result.total / (queryParams.pageSize ?? 25)),
+          page: 1,
+          pageSize: result.data.length || 1,
+          pageCount: 1,
         },
       };
     }
-
-    const result = await this.vendorService.findAll();
+    const prismaQuery = QueryBuilder.buildPrismaQuery(
+      queryParams,
+      ['name', 'email', 'account_number', 'createdAt'],
+      ['name', 'email', 'account_number'],
+    );
+    const result = await this.vendorService.findAll(prismaQuery);
     return {
       data: result.data,
       meta: {
         total: result.total,
-        page: 1,
-        pageSize: result.data.length || 1,
-        pageCount: 1,
+        page: queryParams.page ?? 1,
+        pageSize: queryParams.pageSize ?? 25,
+        pageCount: Math.ceil(result.total / (queryParams.pageSize ?? 25)),
       },
     };
   }

@@ -1,7 +1,11 @@
 import { ImportRowAction } from '@prisma/client';
+import type { ImportRowIssue } from './import.types.js';
 import {
   normalizeCustomerRow,
   planCustomerDryRunRow,
+  markPayerWithEarlierDependents,
+  warnOnBillToChain,
+  warnOnUnknownBillTo,
 } from './customer-import.logic.js';
 
 const mapping = {
@@ -396,6 +400,153 @@ describe('customer-import.logic', () => {
       ]) {
         expect(serialized).not.toContain(forbidden);
       }
+    });
+  });
+
+  describe('bill_to_external_id (AUT-1171)', () => {
+    const billToMapping = { ...mapping, bill_to_external_id: 'Zahler' };
+    const record = (billTo: string, id = 'fixture-1') => ({
+      'Kunden-Nr': id,
+      Vorname: 'Demo',
+      Nachname: 'Person',
+      Zahler: billTo,
+    });
+    const context = (known: string[] = [], inFile: string[] = []) => ({
+      mappingByExternalId: new Map(known.map((id) => [id, `entity-${id}`])),
+      customerByEmail: new Map(),
+      customerById: new Map(),
+      duplicateNameKeys: new Set<string>(),
+      externalIdSeenInFile: new Map<string, number>(),
+      emailSeenInFile: new Map<string, number>(),
+      fileExternalIds: new Set(inFile),
+    });
+
+    it('keeps the bill-to id on the normalized row and plans it into the payload', () => {
+      const row = normalizeCustomerRow(
+        record('payer-1'),
+        billToMapping,
+        {},
+      ).row!;
+      expect(row.bill_to_external_id).toBe('payer-1');
+      const planned = planCustomerDryRunRow(
+        1,
+        row,
+        context([], ['payer-1']),
+        {},
+        [],
+      );
+      expect(planned.action).toBe(ImportRowAction.CREATE);
+      expect(planned.normalized).toMatchObject({
+        bill_to_external_id: 'payer-1',
+      });
+    });
+
+    it('resolves a payer from the file or an earlier import without a warning', () => {
+      const row = normalizeCustomerRow(
+        record('payer-1'),
+        billToMapping,
+        {},
+      ).row!;
+      for (const ctx of [context([], ['payer-1']), context(['payer-1'])]) {
+        const warnings: never[] = [];
+        expect(warnOnUnknownBillTo(row, ctx, warnings)).toBe(row);
+        expect(warnings).toEqual([]);
+      }
+    });
+
+    it('warns and drops an unknown bill-to id', () => {
+      const row = normalizeCustomerRow(
+        record('missing'),
+        billToMapping,
+        {},
+      ).row!;
+      const warnings: ImportRowIssue[] = [];
+      const result = warnOnUnknownBillTo(row, context(), warnings);
+      expect(result.bill_to_external_id).toBeUndefined();
+      expect(warnings).toEqual([
+        expect.objectContaining({
+          code: 'CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN',
+          field: 'bill_to_external_id',
+        }),
+      ]);
+    });
+
+    it('rejects a customer as its own bill-to', () => {
+      const result = normalizeCustomerRow(
+        record('fixture-1'),
+        billToMapping,
+        {},
+      );
+      expect(result.row).toBeNull();
+      expect(result.issues).toContainEqual(
+        expect.objectContaining({ code: 'CUSTOMER_BILL_TO_SELF' }),
+      );
+    });
+
+    it.each([
+      [
+        'a payer with a bill-to in the file',
+        { fileBillToById: new Map([['payer-1', 'q']]) },
+      ],
+      [
+        'an earlier imported payer with a bill-to',
+        {
+          mappingByExternalId: new Map([['payer-1', 'e1']]),
+          customerById: new Map([['e1', { bill_to_external_id: 'q' }]]),
+        },
+      ],
+    ])('warns and drops the bill-to for %s (chain)', (_label, extra) => {
+      const row = normalizeCustomerRow(
+        record('payer-1'),
+        billToMapping,
+        {},
+      ).row!;
+      const warnings: ImportRowIssue[] = [];
+      const result = warnOnBillToChain(
+        row,
+        { ...context(), ...extra } as never,
+        warnings,
+      );
+      expect(result.bill_to_external_id).toBeUndefined();
+      expect(warnings).toEqual([
+        expect.objectContaining({ code: 'CUSTOMER_BILL_TO_CHAIN' }),
+      ]);
+    });
+
+    it('keeps a bill-to whose payer has none', () => {
+      const row = normalizeCustomerRow(
+        record('payer-1'),
+        billToMapping,
+        {},
+      ).row!;
+      const warnings: ImportRowIssue[] = [];
+      expect(warnOnBillToChain(row, context(['payer-1']), warnings)).toBe(row);
+      expect(warnings).toEqual([]);
+    });
+
+    it('flags a payer that earlier rows point at, and only then', () => {
+      const payer = normalizeCustomerRow(
+        record('', 'payer-1'),
+        billToMapping,
+        {},
+      ).row!;
+      const flagged = {
+        ...context(),
+        payersWithEarlierDependents: new Set(['payer-1']),
+      };
+      expect(
+        markPayerWithEarlierDependents(payer, flagged)
+          .has_deferred_bill_to_dependents,
+      ).toBe(true);
+      expect(
+        markPayerWithEarlierDependents(payer, context())
+          .has_deferred_bill_to_dependents,
+      ).toBeUndefined();
+    });
+
+    it('is unchanged without the column', () => {
+      const row = normalizeCustomerRow(record('payer-1'), mapping, {}).row!;
+      expect(row.bill_to_external_id).toBeUndefined();
     });
   });
 });

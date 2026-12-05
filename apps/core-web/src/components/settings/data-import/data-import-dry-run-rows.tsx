@@ -43,6 +43,24 @@ function formatIssueMessage(entityType: ImportEntityTypeUi, issue: DryRunIssue):
   return `${message} (${fieldLabel})`
 }
 
+/** Labor rows with a source make carry the prefixed code; show it as planned. */
+function makeScopedLaborCode(entityType: ImportEntityTypeUi, row: ImportJobRow): string | null {
+  if (entityType !== 'LABOR_OPERATION') return null
+  const normalized = row.normalized as { make?: unknown; code?: unknown } | null
+  return normalized && typeof normalized.make === 'string' && typeof normalized.code === 'string'
+    ? normalized.code
+    : null
+}
+
+function DryRunPlannedCode(props: { rowNo: number; code: string | null }) {
+  if (!props.code) return null
+  return (
+    <div data-testid={`dry-run-code-${props.rowNo}`} className="text-muted-foreground">
+      {props.code}
+    </div>
+  )
+}
+
 function DataImportDryRunRow(props: DataImportDryRunRowProps) {
   const { t } = useTranslation(['settings', 'common', 'errors'])
   const row = props.row
@@ -61,6 +79,8 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
       return t('dataImport.dryRun.issueWarning', { message })
     }),
   ]
+
+  const computedCode = makeScopedLaborCode(props.entityType, row)
 
   return (
     <TableRow>
@@ -83,6 +103,7 @@ function DataImportDryRunRow(props: DataImportDryRunRowProps) {
           : row.external_id
             ? String(row.external_id)
             : '—'}
+        <DryRunPlannedCode rowNo={row.row_no} code={computedCode} />
       </TableCell>
       <TableCell className="text-xs max-w-md whitespace-pre-wrap">
         {issues.join('\n') || '—'}

@@ -134,6 +134,49 @@ describe('invoice-pdf.layout golden text', () => {
     },
   );
 
+  it('AUT-1168 S1: DE address block reads salutation, title, name and suffix', () => {
+    const snapshot = createV2Snapshot();
+    Object.assign(snapshot.customer, {
+      salutation: 'MR',
+      title: 'Dr.',
+      title_suffix: 'BSc',
+      first_name: 'Max',
+      last_name: 'Muster',
+    });
+    expect(extractVisibleTextFromHtml(renderInvoice(snapshot, 'de'))).toContain(
+      'Herrn Dr. Max Muster, BSc',
+    );
+  });
+
+  it('AUT-1168: EN address block uses the English salutation', () => {
+    const snapshot = createV2Snapshot();
+    Object.assign(snapshot.customer, { salutation: 'MS', title: 'Dr.' });
+    expect(extractVisibleTextFromHtml(renderInvoice(snapshot, 'en'))).toContain(
+      'Ms Dr. Ada Lovelace',
+    );
+  });
+
+  it('AUT-1168: no stray comma or empty title without salutation fields', () => {
+    const text = extractVisibleTextFromHtml(
+      renderInvoice(createV2Snapshot(), 'de'),
+    );
+    expect(text).toContain('Ada Lovelace');
+    expect(text).not.toContain('Ada Lovelace,');
+  });
+
+  it('AUT-1168: companies never get a personal salutation', () => {
+    const snapshot = createV2Snapshot();
+    Object.assign(snapshot.customer, {
+      type: 'COMPANY',
+      company_name: 'Muster GmbH',
+      salutation: 'MR',
+      title: 'Dr.',
+    });
+    const text = extractVisibleTextFromHtml(renderInvoice(snapshot, 'de'));
+    expect(text).toContain('Muster GmbH');
+    expect(text).not.toContain('Herrn');
+  });
+
   it.each(['de', 'en'] as const)(
     'keeps the company-name fallback in localized %s documents',
     (locale) => {
@@ -231,4 +274,61 @@ describe('invoice-pdf.layout golden text', () => {
       pdfLocaleString(enPdf, 'invoice.title'),
     );
   });
+
+  const orderingCustomer = {
+    type: 'COMPANY' as const,
+    company_name: 'Synthetic Orderer GmbH',
+    first_name: 'Synthetic',
+    last_name: 'Orderer',
+  };
+
+  it.each([
+    ['de', dePdf],
+    ['en', enPdf],
+  ] as const)(
+    'shows recipient, ordering customer and vehicle for a bill-to invoice (%s)',
+    (locale, pdf) => {
+      const snapshot = {
+        ...createV2Snapshot(),
+        ordering_customer: orderingCustomer,
+      };
+      const text = extractVisibleTextFromHtml(renderInvoice(snapshot, locale));
+      expect(text).toContain(pdfLocaleString(pdf, 'invoice.recipientLabel'));
+      expect(text).toContain('Ada Lovelace');
+      expect(text).toContain(
+        `${pdfLocaleString(pdf, 'invoice.orderedByLabel')}: Synthetic Orderer GmbH`,
+      );
+      expect(text).toContain(
+        pdfLocaleString(pdf, 'invoice.vehicleSectionTitle'),
+      );
+      expect(text).toContain('W-12345A');
+    },
+  );
+
+  it('shows the ordering customer on the legacy path', () => {
+    const snapshot = {
+      ...createV2Snapshot(),
+      ordering_customer: orderingCustomer,
+    };
+    const html = buildInvoiceHtmlDocument(
+      snapshot,
+      'RE-2026-0042',
+      escapeHtml,
+      createInvoicePdfDateFormatter(snapshot),
+    );
+    expect(extractVisibleTextFromHtml(html)).toContain(
+      'Auftraggeber: Synthetic Orderer GmbH',
+    );
+  });
+
+  it.each(['de', 'en'] as const)(
+    'omits the ordering customer without a bill-to (%s)',
+    (locale) => {
+      const text = extractVisibleTextFromHtml(
+        renderInvoice(createV2Snapshot(), locale),
+      );
+      expect(text).not.toContain('Auftraggeber');
+      expect(text).not.toContain('Ordered by');
+    },
+  );
 });

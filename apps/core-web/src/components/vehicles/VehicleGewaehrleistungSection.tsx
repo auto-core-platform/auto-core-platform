@@ -1,8 +1,6 @@
 import { useTranslation } from 'react-i18next'
-import { Info } from 'lucide-react'
+import { InfoHint } from '@/components/ui/info-hint'
 import type { VehicleSale } from '@/api/vehicle-stock'
-import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { GewaehrleistungFristen } from '@/components/vehicles/GewaehrleistungFristen'
 import { gewaehrleistungStatusBadge } from '@/lib/vehicle-sale-warranty'
@@ -10,22 +8,9 @@ import { gewaehrleistungStatusBadge } from '@/lib/vehicle-sale-warranty'
 function GewaehrleistungRepairsInfo() {
   const { t } = useTranslation('vehicles')
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="h-11 w-11 sm:h-5 sm:w-5 text-muted-foreground hover:text-foreground"
-          aria-label={t('gewaehrleistungSection.repairsNoteAria')}
-        >
-          <Info className="h-3.5 w-3.5" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent className="w-72 text-xs text-muted-foreground" aria-label={t('gewaehrleistungSection.repairsNoteAria')}>
+    <InfoHint label={t('gewaehrleistungSection.repairsNoteAria')}>
         {t('gewaehrleistungSection.repairsNote')}
-      </PopoverContent>
-    </Popover>
+      </InfoHint>
   )
 }
 

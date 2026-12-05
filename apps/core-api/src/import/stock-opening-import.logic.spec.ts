@@ -1,0 +1,219 @@
+import { ImportRowAction, LocationType } from '@prisma/client';
+import {
+  formatCostBasis,
+  planStockOpeningRow,
+  stateKey,
+  type StockOpeningPlanContext,
+} from './stock-opening-import.logic.js';
+
+const MAPPING = {
+  external_id: 'external_id',
+  part_external_id: 'part_external_id',
+  site_code: 'site_code',
+  bin_code: 'bin_code',
+  quantity: 'quantity',
+  unit_cost: 'unit_cost',
+};
+
+function record(overrides: Record<string, string> = {}) {
+  return {
+    external_id: 'S-1',
+    part_external_id: 'P-1',
+    site_code: 'MAIN',
+    bin_code: 'A-01',
+    quantity: '10.000',
+    unit_cost: '2.50',
+    ...overrides,
+  };
+}
+
+function context(
+  overrides: Partial<StockOpeningPlanContext> = {},
+): StockOpeningPlanContext {
+  return {
+    cutoverDate: '2026-12-31',
+    options: {},
+    partIdByExternalId: new Map([['P-1', 'part-1']]),
+    siteByCode: new Map([['MAIN', { id: 'site-1' }]]),
+    locationsBySite: new Map([
+      [
+        'site-1',
+        new Map([
+          ['A-01', { id: 'loc-1', type: LocationType.bin, deleted: false }],
+          ['DEF', { id: 'loc-def', type: LocationType.bin, deleted: false }],
+        ]),
+      ],
+    ]),
+    openingByKey: new Map(),
+    onHandMillisByKey: new Map(),
+    externalIdSeenInFile: new Map(),
+    tupleSeenInFile: new Map(),
+    ...overrides,
+  };
+}
+
+const plan = (rec: Record<string, string>, ctx = context()) =>
+  planStockOpeningRow(2, rec, MAPPING, ctx);
+
+describe('planStockOpeningRow', () => {
+  it('creates an opening for a new part/bin and values the row', () => {
+    const row = plan(record());
+    expect(row.action).toBe(ImportRowAction.CREATE);
+    expect(row.normalized).toMatchObject({
+      part_id: 'part-1',
+      location_id: 'loc-1',
+      delta: '10.000',
+      existing_quantity: '0.000',
+      line_value: '25.00',
+      cutover_date: '2026-12-31',
+    });
+  });
+
+  it('is a no-op when the posted opening already matches', () => {
+    const ctx = context({
+      openingByKey: new Map([
+        [
+          stateKey('part-1', 'loc-1'),
+          {
+            quantityMillis: 10_000n,
+            unitCost: formatCostBasis(250n),
+            hasLaterMovement: true,
+          },
+        ],
+      ]),
+    });
+    expect(plan(record(), ctx).action).toBe(ImportRowAction.SKIP);
+  });
+
+  it('plans only the delta of a changed quantity', () => {
+    const ctx = context({
+      openingByKey: new Map([
+        [
+          stateKey('part-1', 'loc-1'),
+          {
+            quantityMillis: 4_000n,
+            unitCost: formatCostBasis(250n),
+            hasLaterMovement: false,
+          },
+        ],
+      ]),
+      onHandMillisByKey: new Map([[stateKey('part-1', 'loc-1'), 4_000n]]),
+    });
+    const row = plan(record(), ctx);
+    expect(row.action).toBe(ImportRowAction.UPDATE);
+    expect(row.normalized).toMatchObject({
+      existing_quantity: '4.000',
+      delta: '6.000',
+    });
+  });
+
+  it('refuses a delta once another movement was posted', () => {
+    const ctx = context({
+      openingByKey: new Map([
+        [
+          stateKey('part-1', 'loc-1'),
+          {
+            quantityMillis: 4_000n,
+            unitCost: formatCostBasis(250n),
+            hasLaterMovement: true,
+          },
+        ],
+      ]),
+    });
+    const row = plan(record(), ctx);
+    expect(row.action).toBe(ImportRowAction.ERROR);
+    expect(row.errors[0].code).toBe('IMPORT_MOVEMENT_AFTER_OPENING');
+  });
+
+  it('blocks a cost-only difference', () => {
+    const ctx = context({
+      openingByKey: new Map([
+        [
+          stateKey('part-1', 'loc-1'),
+          {
+            quantityMillis: 10_000n,
+            unitCost: formatCostBasis(300n),
+            hasLaterMovement: false,
+          },
+        ],
+      ]),
+    });
+    const row = plan(record(), ctx);
+    expect(row.action).toBe(ImportRowAction.ERROR);
+    expect(row.errors[0].code).toBe('IMPORT_OPENING_COST_DIFFERS');
+  });
+
+  it('errors on negative quantity and unknown part', () => {
+    expect(plan(record({ quantity: '-1.000' })).errors[0].code).toBe(
+      'IMPORT_NEGATIVE_QUANTITY',
+    );
+    expect(plan(record({ part_external_id: 'P-9' })).errors[0].code).toBe(
+      'IMPORT_UNKNOWN_PART',
+    );
+  });
+
+  it('errors on unknown site and capacity overflow', () => {
+    expect(plan(record({ site_code: 'NOPE' })).errors[0].code).toBe(
+      'IMPORT_UNKNOWN_SITE',
+    );
+    expect(plan(record({ quantity: '10000000.000' })).action).toBe(
+      ImportRowAction.ERROR,
+    );
+  });
+
+  it('plans a missing bin as created, with a warning', () => {
+    const row = plan(record({ bin_code: 'NEW-1' }));
+    expect(row.action).toBe(ImportRowAction.CREATE);
+    expect(row.normalized).toMatchObject({
+      create_bin: true,
+      location_id: null,
+      location_code: 'NEW-1',
+    });
+    expect(row.warnings[0].code).toBe('IMPORT_BIN_WILL_BE_CREATED');
+  });
+
+  it('maps a missing bin to the default location when asked', () => {
+    const ctx = context({
+      options: {
+        missing_bin_mode: 'default_location',
+        default_location_code: 'DEF',
+      },
+    });
+    const row = plan(record({ bin_code: 'NEW-1' }), ctx);
+    expect(row.normalized).toMatchObject({
+      create_bin: false,
+      location_id: 'loc-def',
+    });
+    expect(row.warnings[0].code).toBe('IMPORT_BIN_MAPPED_TO_DEFAULT');
+  });
+
+  it('errors when the default location is missing', () => {
+    const ctx = context({
+      options: {
+        missing_bin_mode: 'default_location',
+        default_location_code: 'GONE',
+      },
+    });
+    expect(plan(record({ bin_code: 'NEW-1' }), ctx).action).toBe(
+      ImportRowAction.ERROR,
+    );
+  });
+
+  it('errors when two rows resolve to the same part, site and bin', () => {
+    const ctx = context();
+    expect(plan(record(), ctx).action).toBe(ImportRowAction.CREATE);
+    const second = plan(record({ external_id: 'S-2' }), ctx);
+    expect(second.errors[0].code).toBe('IMPORT_DUPLICATE_STOCK_OPENING_KEY');
+  });
+
+  it('requires the manifest cutover date', () => {
+    const row = plan(record(), context({ cutoverDate: '' }));
+    expect(row.errors[0].code).toBe('IMPORT_CUTOVER_DATE_REQUIRED');
+  });
+
+  it('skips a zero quantity with nothing posted yet', () => {
+    expect(plan(record({ quantity: '0.000' })).action).toBe(
+      ImportRowAction.SKIP,
+    );
+  });
+});

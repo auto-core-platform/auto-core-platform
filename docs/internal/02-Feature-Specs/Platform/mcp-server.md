@@ -25,6 +25,90 @@ Includes both read-only tools (phase 1) and write tools (phase 2) with policy ev
 
 Tenant isolation matches existing services (`tenant_id` from the session). Site-scoped tools use the user’s **active site** (ADR-0022), same as workshop and inventory APIs.
 
+## Tool reference
+
+One row per registered tool, checked against the registry by Jest (`mcp-docs-coverage.contract.spec.ts`): every tool in `MCP_TOOL_NAMES_WITH_WAVE2` needs a row here, an input schema, an output schema, a German and an English description, a row in [the MCP AGENTS.md](../../../../apps/core-api/src/mcp/AGENTS.md), and every write tool a policy action type and `dry_run`. A `?` marks an optional input. "Since" is the ticket that added the tool; `AE5` is the phase 1 baseline. Reads are `AUTO`. Paged reads also take `pageSize` (max 25) and an opaque `cursor`, or `page` for offset lists.
+
+### Reads
+
+| Tool | Tier | Input | Output | Since |
+|------|------|-------|--------|-------|
+| `search_customers` | AUTO | `search?`, `page?`, `pageSize?` | page: `data`, `meta` | AE5 |
+| `get_customer` | AUTO | `customer_id`, `orders_page_size?`, `orders_cursor?` | customer, vehicles, order page | AUT-459 |
+| `search_vehicles` | AUTO | `search?`, `page?`, `pageSize?` | page: `data`, `meta` | AE5 |
+| `get_vehicle` | AUTO | `vehicle_id` | vehicle with parties, sales, orders, due dates | AE5 |
+| `get_vehicle_listing_status` | AUTO | `vehicle_id` | `listings` per portal | AE5 |
+| `list_workshop_orders` | AUTO | `search?`, `customer_id?`, `status?`, `estimate_status?`, `scheduled_from?`, `scheduled_to?`, `sent_from?`, `sent_to?`, `page?`, `pageSize?` | page: `data`, `meta` | AE5 |
+| `get_workshop_order` | AUTO | `workshop_order_id` | order, tasks, estimate, `labor_summary` | AE5 |
+| `search_parts` | AUTO | `query`, `workshop_order_id?`, `page?`, `pageSize?` | page: `data`, `meta`, `labor`, `parts` | AE5 |
+| `get_stock_level` | AUTO | `catalog_item_id?`, `sku?` | quantities, bins | AE5 |
+| `get_vehicle_stock_age_report` | AUTO | `from?`, `to?`, `site_id?`, `inventory_role?`, `stock_status?`, `bucket?`, `pageSize?`, `cursor?` | `data`, `totals`, `meta` | AUT-461 |
+| `get_vehicle_stock_margin_report` | AUTO | `from`, `to`, `site_id?`, `pageSize?`, `cursor?` | `data`, `totals`, `meta` | AUT-461 |
+| `list_invoices` | AUTO | `status?`, `customer_id?`, `order_id?`, `from?`, `to?`, `number?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-456 |
+| `get_invoice` | AUTO | `invoice_id` | invoice, `lines`, `totals`, `seller`, credit notes | AUT-456 |
+| `list_bays` | AUTO | `page?`, `pageSize?` | page: `data`, `meta` | AE5 |
+| `list_bins` | AUTO | `page?`, `pageSize?` | page: `data`, `meta` | AE5 |
+| `list_workshop_tasks` | AUTO | `page?`, `pageSize?` | page: `data`, `meta` | AE5 |
+| `list_workshop_slots` | AUTO | `from`, `to`, `duration_minutes`, `bay_id?`, `pageSize?`, `cursor?` | free slots `data`, `meta` | AUT-512 |
+| `list_available_loaners` | AUTO | `from`, `to`, `pageSize?`, `cursor?` | loaners `data`, `meta` | AUT-512 |
+| `whoami` | AUTO | none | `caller`, `role`, `tenant`, `site`, `mode`, `user_locale` | AUT-454 |
+| `get_capabilities` | AUTO | `pageSize?`, `cursor?` | `data`, `meta`, `human_only_actions` | AUT-454 |
+| `list_audit_events` | AUTO | `entity_type?`, `entity_id?`, `actor?`, `action?`, `from?`, `to?`, `trace_id?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-455 |
+| `get_entity_history` | AUTO | `entity_type`, `entity_id`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-455 |
+| `get_agent_action` | AUTO | `trace_id`, `pageSize?`, `cursor?` | log rows, `audit_entries` | AUT-455 |
+| `list_agent_actions` | AUTO | `agent?`, `tool?`, `tier?`, `status?`, `from?`, `to?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-455 |
+| `get_vehicle_history` | AUTO | `vehicle_id`, `orders_page_size?`, `orders_cursor?` | `vehicle`, `orders`, `inspections`, `documents` | AUT-459 |
+| `get_vehicle_context` | AUTO | `vehicle_id`, `sections?`, `pageSize?`, `cursor?` | `sections`, `as_of`, `disclaimer` | AUT-513 |
+| `list_documents` | AUTO | `entity_type?`, `entity_id?`, `type?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-459 |
+| `get_document_pdf` | AUTO | `id` | metadata, short-lived `link` | AUT-459 |
+| `get_tenant_settings` | AUTO | none | `currency`, timezone, `feature_flags`, branding | AUT-457 |
+| `list_sites` | AUTO | `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-457 |
+| `get_legal_entity` | AUTO | `legal_entity_id?` | `seller`, masked `bank`, tax rates, number ranges | AUT-457 |
+| `list_purchase_orders` | AUTO | `status?`, `vendor_id?`, `part_id?`, `from?`, `to?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-458 |
+| `get_purchase_order` | AUTO | `id` | order, `lines`, `totals`, `receipts` | AUT-458 |
+| `list_vendors` | AUTO | `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-458 |
+| `list_catalog_items` | AUTO | `query?`, `type?`, `active?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-460 |
+| `get_catalog_item` | AUTO | `id` | item, `price_history` | AUT-460 |
+| `list_price_lists` | AUTO | `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-460 |
+| `list_margin_rules` | AUTO | `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-460 |
+| `get_workshop_kpi_report` | AUTO | `from`, `to`, `site_id?` | KPI totals | AUT-461 |
+| `get_revenue_report` | AUTO | `from`, `to`, `site_id?`, `compare_previous?` | `totals`, `by_source`, `by_revenue_group` | AUT-461 |
+| `list_pickerl_due` | AUTO | `window?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-461 |
+| `get_nova_preview` | AUTO | `vehicle_id`, `net_price_eur` | `nova_eur`, `rate_percent`, `note` | AUT-461 |
+| `check_contact_permission` | AUTO | `customer_id`, `purpose`, `channel`, `controller_legal_entity_id?` | `allowed`, `reason` | AUT-605 |
+| `list_gewaehrleistung_due` | AUTO | `within_days?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-605 |
+| `list_tyre_sets` | AUTO | `customer_id?`, `vehicle_id?`, `status?`, `due_for_swap?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-605 |
+| `list_warranty_claims` | AUTO | `status?`, `type?`, `order_id?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-605 |
+| `list_loaner_bookings` | AUTO | `status?`, `loanerId?`, `customerId?`, `orderId?`, `from?`, `to?`, `overdueOnly?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-615 |
+| `list_estimates` | AUTO | `customerId?`, `orderId?`, `status?`, `sentFrom?`, `sentTo?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-615 |
+| `list_order_communications` | AUTO | `orderId`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-615 |
+| `get_check_in` | AUTO | `orderId` | checklist, damage zones, `media` | AUT-615 |
+| `get_staff_availability` | AUTO | `date?`, `siteId?`, `role?` | `employees` for a day | AUT-615 |
+
+### Writes
+
+Writes start Off. Every write tool takes `dry_run` first (preview, nothing stored) and returns `executed`, `needs_approval`, or a refusal. The tier column is the tier when a tenant admin enables the rule; PROPOSE tools are clamped and never run alone. Output of every write: `status` (`executed` or `needs_approval`), `result` or `pending_action_id`, and `trace_id`; with `dry_run`: `would_change`, `policy_decision`, `warnings`.
+
+| Tool | Tier | Input | Output | Since | Policy action type |
+|------|------|-------|--------|-------|--------------------|
+| `draft_workshop_order` | AUTO | `customer_id?`, `vehicle_id`, `purpose?`, `status`, `bay_id`, `mechanic_id?`, `scheduled_start_at`, `scheduled_end_at`, `odometer?`, `fuel_level?`, `reported_issue?`, `notes?`, `dry_run`, `command_id` | write result (as above) | AUT-400 | `workshop_order.create` |
+| `reserve_part` | AUTO/PROPOSE | `workshop_task_line_item_id`, `quantity`, `location_id`, `dry_run`, `command_id` | write result (as above) | AUT-400 | `inventory.part_reserve` |
+| `release_reservation` | AUTO | `reservation_id`, `return_location_id?`, `dry_run`, `command_id` | write result (as above) | AUT-400 | `inventory.part_release` |
+| `propose_line_item` | PROPOSE | `workshop_order_id`, `workshop_task_id`, `expected_line_items_version`, `line_item`, `dry_run`, `command_id` | write result (as above) | AUT-400 | `workshop_order.propose_line` |
+| `propose_registration_intake` | PROPOSE | `intake_id`, `vin`, `plate`, `holder`, `nationalcode`, `first_registration`, `co2?`, `make?`, `model?`, `year?`, `customer_id?`, `vehicle_id?`, `ownership_correction?`, `dry_run`, `command_id` | write result (as above) | AUT-400 | `registration_intake.apply` |
+| `propose_workshop_booking` | PROPOSE | `customer_id`, `vehicle_id`, `bay_id`, `scheduled_start_at`, `scheduled_end_at`, `mechanic_id?`, `purpose?`, `notes?`, `reported_issue?`, `loaner_vehicle_id?`, `planned_from?`, `planned_to?`, `loaner_charge?`, `position_lines?`, `dry_run`, `command_id` | write result (as above) | AUT-400 | `workshop.booking_package` |
+| `propose_purchase_order` | PROPOSE | `vendor_id`, `requisition_id`, `lines`, `dry_run`, `command_id` | write result (as above) | AUT-400 | `purchase_order.propose_draft` |
+| `propose_workshop_order_completion` | PROPOSE | `workshop_order_id`, `workshop_task_ids?`, `pinned_workshop_task_ids?`, `notes?`, `notify_customer?`, `dry_run`, `command_id` | write result (as above) | AUT-400 | `workshop_order.complete` |
+| `propose_invoice_draft_from_order` | PROPOSE | `workshop_order_id`, `pinned_workshop_order_id?`, `pinned_billable_digest?`, `dry_run`, `command_id` | write result (as above) | AUT-400 | `invoice.create_draft_from_workshop_order` |
+| `propose_estimate_send` | PROPOSE | `workshop_order_id`, `estimate_version_id?`, `channel`, `valid_until?`, `pinned_workshop_order_id?`, `pinned_lines_digest?`, `pinned_customer_id?`, `pinned_recipient_pin?`, `pinned_draft_version_id?`, `pinned_needs_create_estimate?`, `pinned_needs_revision?`, `pinned_valid_until?`, `dry_run`, `command_id` | write result (as above) | AUT-400 | `estimate.send_customer_message` |
+| `request_workshop_media_upload` | AUTO | `workshop_task_id`, `mime_type`, `size_bytes`, `purpose`, `dry_run`, `command_id` | write result (as above) | AUT-598 | `workshop.media_upload_slot` |
+| `propose_mechanic_finding` | PROPOSE | `workshop_order_id`, `workshop_task_id`, `description`, `media_ids?`, `proposed_line_items?`, `pinned_media_ids?`, `pinned_line_items_version?`, `pinned_proposed_line_items?`, `dry_run`, `command_id` | write result (as above) | AUT-598 | `workshop_order.propose_mechanic_finding` |
+| `propose_customer_create` | PROPOSE | `customer_type`, `first_name`, `last_name`, `company_name?`, `email?`, `phone?`, `vat_id?`, `address?`, `preferred_language?`, `idempotency_key`, `dry_run` | write result (as above) | AUT-613 | `customer.create` |
+| `propose_customer_update` | PROPOSE | `customer_id`, `changes`, `reason`, `idempotency_key`, `dry_run` | write result (as above) | AUT-613 | `customer.update` |
+| `propose_vehicle_create` | PROPOSE | `owner_customer_id?`, `vin?`, `plate?`, `make`, `model`, `year?`, `first_registration_date?`, `mileage_km?`, `fuel_type?`, `national_code?`, `idempotency_key`, `dry_run` | write result (as above) | AUT-614 | `vehicle.create` |
+| `propose_vehicle_update` | PROPOSE | `vehicle_id`, `changes`, `reason?`, `idempotency_key`, `dry_run` | write result (as above) | AUT-614 | `vehicle.update` |
+| `generate_weekly_report_pdf` | AUTO | `iso_week?`, `from?`, `to?`, `site_id?`, `dry_run`, `command_id` | write result (as above) | AUT-596 | `report.generate_weekly_pdf` |
+
 ## Read-only tools (phase 1)
 
 | Tool | Tier | Description |

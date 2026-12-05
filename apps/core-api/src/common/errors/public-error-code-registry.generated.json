@@ -375,6 +375,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN": {
+      "public": false,
+      "params": []
+    },
     "CUSTOMER_BILL_TO_NOT_FOUND": {
       "public": true,
       "params": []
@@ -1071,6 +1075,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_LABOR_CODE_OTHER_MAKE": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_LABOR_CODE_REQUIRED": {
       "public": true,
       "params": []
@@ -1323,6 +1331,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_BILL_TO_CHANGED": {
+      "public": false,
+      "params": []
+    },
     "INVOICE_BRANDING_WRITER_DISABLED": {
       "public": true,
       "params": []
@@ -1351,7 +1363,19 @@
       "public": false,
       "params": []
     },
+    "LABOR_FITMENT_KEY_CONFLICT": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_FITMENT_STANDARD_AW_INVALID": {
+      "public": false,
+      "params": []
+    },
     "LABOR_NOT_AVAILABLE": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_OPERATION_UNKNOWN": {
       "public": false,
       "params": []
     },

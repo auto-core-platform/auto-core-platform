@@ -260,6 +260,7 @@ export async function findWorkshopOrderForDraftInvoice(
       },
       invoice: { select: { id: true, invoice_number: true } },
       customer: true,
+      bill_to_customer: true,
     },
   });
 }
@@ -461,6 +462,7 @@ export interface PersistDraftInvoiceParams {
   order: {
     id: string;
     customer_id?: string | null;
+    bill_to_customer_id?: string | null;
     vehicle_id?: string | null;
     notes?: string | null;
   };
@@ -492,7 +494,7 @@ export async function persistDraftInvoice(
     const invoice = await tx.invoice.create({
       data: {
         tenant_id: tenantId,
-        customer_id: order.customer_id,
+        customer_id: order.bill_to_customer_id ?? order.customer_id,
         vehicle_id: order.vehicle_id,
         workshop_order_id: order.id,
         site_id: site.id,

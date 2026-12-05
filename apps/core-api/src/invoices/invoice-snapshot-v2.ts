@@ -1,6 +1,8 @@
 import { UnprocessableEntityException } from '@nestjs/common';
+import { pickSalutationSnapshot } from '../customer/customer-salutation.js';
 import {
   CustomerType,
+  type CustomerSalutation,
   DiscountType,
   InvoiceTaxMode,
   Prisma,
@@ -45,6 +47,14 @@ export function resolveInvoicePaymentTermsDays(
   }
 
   return days;
+}
+
+export function resolveInvoicePaymentTermsText(
+  customer: Pick<Customer, 'payment_terms_text'>,
+  seller: { payment_terms_text?: string | null },
+): string {
+  const customerText = customer.payment_terms_text?.trim();
+  return customerText || (seller.payment_terms_text ?? '');
 }
 
 export const INVOICE_SNAPSHOT_SCHEMA_VERSION = 2;
@@ -128,6 +138,13 @@ export type InvoiceSnapshotV2Margin = {
   calculation_profile: string;
 };
 
+export type InvoiceSnapshotOrderingCustomer = {
+  type: CustomerType;
+  company_name: string | null;
+  first_name: string;
+  last_name: string;
+};
+
 export type InvoiceSnapshotV2 = {
   schema_version: typeof INVOICE_SNAPSHOT_SCHEMA_VERSION;
   document_kind: 'INVOICE';
@@ -149,6 +166,9 @@ export type InvoiceSnapshotV2 = {
     address_city: string | null;
     address_zip: string | null;
     address_country: string | null;
+    salutation?: CustomerSalutation;
+    title?: string;
+    title_suffix?: string;
   };
   vehicle: null | {
     make: string;
@@ -158,6 +178,8 @@ export type InvoiceSnapshotV2 = {
     vin: string | null;
     plate: string | null;
   };
+  /** Order customer (Auftraggeber), set only when the invoice is issued to a different bill-to customer. */
+  ordering_customer?: InvoiceSnapshotOrderingCustomer;
   date: string;
   due_date: string;
   supply_date_from: string;
@@ -200,6 +222,7 @@ type BuildInvoiceSnapshotV2Input = {
   lineAllocations: LineAllocationInput[];
   margin?: InvoiceSnapshotV2Margin;
   branding?: InvoiceSnapshotV2Branding;
+  orderingCustomer?: Customer | null;
   committedAt?: Date;
   documentLocale?: DisplayLanguage;
   legalTextVersion?: string | null;
@@ -556,6 +579,24 @@ function buildCustomerSnapshot(
     address_city: customer.address_city ?? null,
     address_zip: customer.address_zip ?? null,
     address_country: customer.address_country ?? null,
+    // Only set fields are stored, so a customer without them keeps the snapshot (and its hash) as before.
+    ...pickSalutationSnapshot(customer),
+  };
+}
+
+function buildOrderingCustomerSnapshot(customer: Customer | null | undefined): {
+  ordering_customer?: InvoiceSnapshotOrderingCustomer;
+} {
+  if (!customer) {
+    return {};
+  }
+  return {
+    ordering_customer: {
+      type: customer.type,
+      company_name: customer.company_name ?? null,
+      first_name: customer.first_name,
+      last_name: customer.last_name,
+    },
   };
 }
 
@@ -693,13 +734,14 @@ export function buildInvoiceSnapshotV2(
           plate: invoice.vehicle.plate ?? null,
         }
       : null,
+    ...buildOrderingCustomerSnapshot(input.orderingCustomer),
     date: calendarDateInTimeZone(invoice.date, timeZone),
     due_date: calendarDateInTimeZone(invoice.due_date, timeZone),
     supply_date_from: calendarDateInTimeZone(supplyFrom, timeZone),
     supply_date_to: calendarDateInTimeZone(supplyTo, timeZone),
     payment_terms: {
       days: paymentDays,
-      text: seller.payment_terms_text ?? '',
+      text: resolveInvoicePaymentTermsText(invoice.customer, seller),
     },
     items: snapshotItems,
     ...buildSnapshotAmounts(invoice, snapshotItems, lineAllocations, netByLine),

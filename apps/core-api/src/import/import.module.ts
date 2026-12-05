@@ -18,10 +18,11 @@ import { ImportUndoService } from './import-undo.service.js';
 import { ImportPurgeWorkerController } from './import-purge-worker.controller.js';
 import { ImportPurgeWorkerService } from './import-purge-worker.service.js';
 import { ImportPurgeTaskGuard } from './import-purge-task.guard.js';
+import { InventoryModule } from '../inventory/inventory.module.js';
 import { SchedulerModule } from '../scheduler/scheduler.module.js';
 
 @Module({
-  imports: [SchedulerModule],
+  imports: [SchedulerModule, InventoryModule],
   controllers: [
     ImportController,
     ImportWorkerController,
