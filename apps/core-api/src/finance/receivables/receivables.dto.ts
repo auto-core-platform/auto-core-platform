@@ -1,0 +1,203 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsIn,
+  IsInt,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Matches,
+  Max,
+  Min,
+} from 'class-validator';
+import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
+import {
+  RECEIVABLE_BUCKETS,
+  type ReceivableBucket,
+} from './receivables-bucket.js';
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const AMOUNT = /^\d{1,10}(\.\d{1,2})?$/;
+
+const toBoolean = ({ value }: { value: unknown }) =>
+  value === 'true' || value === true
+    ? true
+    : value === 'false' || value === false
+      ? false
+      : value;
+
+export class ReceivablesFilterQueryDto {
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  legalEntityId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  siteId?: string;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
+  @ApiPropertyOptional({
+    enum: RECEIVABLE_BUCKETS,
+    enumName: 'ReceivableBucket',
+  })
+  @IsOptional()
+  @IsIn(RECEIVABLE_BUCKETS)
+  bucket?: ReceivableBucket;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @Transform(toBoolean)
+  @IsBoolean()
+  overdueOnly?: boolean;
+
+  @ApiPropertyOptional({
+    example: '100.00',
+    description: 'Outstanding amount at least.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(AMOUNT)
+  minOutstanding?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-01' })
+  @IsOptional()
+  @Matches(DAY)
+  dueFrom?: string;
+
+  @ApiPropertyOptional({ example: '2026-12-31' })
+  @IsOptional()
+  @Matches(DAY)
+  dueTo?: string;
+
+  @ApiPropertyOptional({ enum: ['PRIVATE', 'COMPANY'] })
+  @IsOptional()
+  @IsIn(['PRIVATE', 'COMPANY'])
+  customerType?: 'PRIVATE' | 'COMPANY';
+}
+
+class ReceivablesPagedQueryDto extends ReceivablesFilterQueryDto {
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  @ApiPropertyOptional({ enum: ['asc', 'desc'] })
+  @IsOptional()
+  @IsIn(['asc', 'desc'])
+  sortDirection?: 'asc' | 'desc';
+}
+
+export class ListReceivablesQueryDto extends ReceivablesPagedQueryDto {
+  @ApiPropertyOptional({
+    enum: ['dueDate', 'daysOverdue', 'outstanding'],
+    default: 'dueDate',
+  })
+  @IsOptional()
+  @IsString()
+  sortField?: string;
+}
+
+export class ListReceivableCustomersQueryDto extends ReceivablesPagedQueryDto {}
+
+export class ReceivableRowDto {
+  @ApiProperty({ format: 'uuid' }) id!: string;
+  @ApiProperty({ type: String, nullable: true }) invoiceNumber!: string | null;
+  @ApiProperty({ enum: ['ISSUED', 'FINALIZED', 'PAID'] }) status!: string;
+  @ApiProperty({ example: '2026-11-02' }) invoiceDate!: string;
+  @ApiProperty({ example: '2026-12-02' }) dueDate!: string;
+  @ApiProperty({ format: 'uuid' }) customerId!: string;
+  @ApiProperty() customerName!: string;
+  @ApiProperty({ enum: ['PRIVATE', 'COMPANY'] }) customerType!: string;
+  @ApiProperty({ type: String, nullable: true }) legalEntityId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) legalEntityName!:
+    string | null;
+  @ApiProperty({ type: String, nullable: true }) siteId!: string | null;
+  @ApiProperty({ type: String, nullable: true }) siteName!: string | null;
+  @ApiProperty({ example: 'EUR' }) currency!: string;
+  @ApiProperty({ example: '1000.00' }) gross!: string;
+  @ApiProperty({ example: '0.00' }) credited!: string;
+  @ApiProperty({ example: '300.00' }) paid!: string;
+  @ApiProperty({ example: '700.00' }) outstanding!: string;
+  @ApiProperty({ minimum: 0 }) daysOverdue!: number;
+  @ApiProperty({ enum: RECEIVABLE_BUCKETS, enumName: 'ReceivableBucket' })
+  bucket!: ReceivableBucket;
+  @ApiProperty({ type: String, nullable: true, example: '2026-11-20' })
+  lastPaymentDate!: string | null;
+  @ApiProperty({ description: 'A payment is pending or unknown.' })
+  paymentUnderReview!: boolean;
+  @ApiProperty({ description: 'Paid and credited exceed the gross amount.' })
+  overpayment!: boolean;
+}
+
+export class ReceivablesListMetaDto extends ListCursorPageMetaDto {
+  @ApiProperty({ description: 'Exact number of rows matching the filters.' })
+  totalCount!: number;
+}
+
+export class ListReceivablesResponseDto {
+  @ApiProperty({ type: [ReceivableRowDto] }) data!: ReceivableRowDto[];
+  @ApiProperty({ type: ReceivablesListMetaDto }) meta!: ReceivablesListMetaDto;
+}
+
+export class ReceivableBucketAmountsDto {
+  @ApiProperty({ example: '0.00' }) notDue!: string;
+  @ApiProperty({ example: '0.00' }) days1To30!: string;
+  @ApiProperty({ example: '0.00' }) days31To60!: string;
+  @ApiProperty({ example: '0.00' }) days61To90!: string;
+  @ApiProperty({ example: '0.00' }) days91Plus!: string;
+}
+
+export class ReceivableCustomerRowDto {
+  @ApiProperty({ format: 'uuid' }) customerId!: string;
+  @ApiProperty() customerName!: string;
+  @ApiProperty({ enum: ['PRIVATE', 'COMPANY'] }) customerType!: string;
+  @ApiProperty({ example: '700.00' }) openTotal!: string;
+  @ApiProperty({ example: '700.00' }) overdueTotal!: string;
+  @ApiProperty({ type: String, nullable: true, example: '2026-12-02' })
+  oldestDueDate!: string | null;
+  @ApiProperty() invoiceCount!: number;
+  @ApiProperty({ description: 'Invoices in other currencies, not summed.' })
+  nonEurInvoiceCount!: number;
+  @ApiProperty({ type: ReceivableBucketAmountsDto })
+  buckets!: ReceivableBucketAmountsDto;
+}
+
+export class ListReceivableCustomersResponseDto {
+  @ApiProperty({ type: [ReceivableCustomerRowDto] })
+  data!: ReceivableCustomerRowDto[];
+  @ApiProperty({ type: ListCursorPageMetaDto }) meta!: ListCursorPageMetaDto;
+}
+
+export class ReceivableSummaryBucketDto {
+  @ApiProperty({ enum: RECEIVABLE_BUCKETS, enumName: 'ReceivableBucket' })
+  bucket!: ReceivableBucket;
+  @ApiProperty() invoiceCount!: number;
+  @ApiProperty({ example: '0.00' }) outstanding!: string;
+}
+
+export class ReceivablesSummaryDto {
+  @ApiProperty({ example: '2026-12-05', description: 'Vienna calendar day.' })
+  referenceDate!: string;
+  @ApiProperty({ example: '0.00' }) totalOutstanding!: string;
+  @ApiProperty({ example: '0.00' }) totalOverdue!: string;
+  @ApiProperty() invoiceCount!: number;
+  @ApiProperty({ description: 'Invoices in other currencies, not summed.' })
+  nonEurInvoiceCount!: number;
+  @ApiProperty({ type: [ReceivableSummaryBucketDto] })
+  buckets!: ReceivableSummaryBucketDto[];
+}

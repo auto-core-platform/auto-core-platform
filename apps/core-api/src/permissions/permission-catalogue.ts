@@ -173,6 +173,7 @@ const DEFINITIONS = [
   ['employee.delete', 'Mitarbeiter löschen', 'Delete employee'],
   ['employee.read', 'Mitarbeiter ansehen', 'View employees'],
   ['employee.update', 'Mitarbeiter ändern', 'Edit employee'],
+  ['finance.receivables.read', 'Offene Posten ansehen', 'View receivables'],
   [
     'finance.revenue_analytics.read',
     'Erlösanalyse ansehen',

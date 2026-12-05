@@ -1,0 +1,39 @@
+import { readFileSync, readdirSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const dir = fileURLToPath(new URL('.', import.meta.url));
+const sources = readdirSync(dir)
+  .filter(
+    (name) => /^receivables.*\.ts$/.test(name) && !name.endsWith('.spec.ts'),
+  )
+  .map((name) => [name, readFileSync(`${dir}${name}`, 'utf8')] as const);
+
+describe('receivables anti-criteria', () => {
+  it('reuses the AUT-1074 balance SQL and never subtracts payments or credit notes itself', () => {
+    const queries = sources.find(
+      ([name]) => name === 'receivables-queries.ts',
+    )![1];
+    expect(queries).toContain("from './invoice-balance.js'");
+    expect(queries).toContain('invoiceBalanceSql(context.tenantId)');
+    const ownBalanceMath = /total_gross\s*-|SUM\(\s*(p\.)?amount|credit_notes/i;
+    for (const [, text] of sources) {
+      expect(text).not.toMatch(ownBalanceMath);
+    }
+  });
+
+  it('adds no schema object for receivables (no schema change)', () => {
+    const schema = readFileSync(
+      fileURLToPath(new URL('../../../prisma/schema.prisma', import.meta.url)),
+      'utf8',
+    );
+    expect(schema).not.toMatch(/model\s+\w*Receivable/i);
+    expect(schema).not.toMatch(/@@map\("\w*receivable/i);
+  });
+
+  it('has no feature flag guard on the controller', () => {
+    const controller = sources.find(
+      ([name]) => name === 'receivables.controller.ts',
+    )![1];
+    expect(controller).not.toMatch(/Enabled|FeatureFlag|enabled/);
+  });
+});

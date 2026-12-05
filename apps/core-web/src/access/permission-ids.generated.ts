@@ -64,6 +64,7 @@ export type PermissionId =
   | 'employee.delete'
   | 'employee.read'
   | 'employee.update'
+  | 'finance.receivables.read'
   | 'finance.revenue_analytics.read'
   | 'finance.revenue_group.create'
   | 'finance.revenue_group.read'
