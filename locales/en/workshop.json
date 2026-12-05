@@ -1784,7 +1784,6 @@
     "notFound": "This booking page does not exist.",
     "loadFailed": "Loading failed. Please try again later.",
     "retry": "Try again",
-    "workshop": "Workshop",
     "step": {
       "type": "1. Appointment type",
       "slot": "2. Time",
@@ -1830,7 +1829,6 @@
     "verifying": "Reserving …",
     "codeTitle": "Confirm email",
     "codeSent": "Code sent to {{email}}.",
-    "back": "Back",
     "slotTaken": "This time is no longer free. Please choose again:",
     "nextSlots": "Next free times",
     "errors": {

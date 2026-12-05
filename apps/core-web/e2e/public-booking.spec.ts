@@ -29,8 +29,6 @@ const PROFILE = {
 const REQUEST_ID = '00000000-0000-4000-8000-0000000000c1'
 const ALTCHA_SALT = 'e2e-salt?expires=4102444800'
 const ALTCHA_NUMBER = 7
-/** Another customer's data: a scheduled order the page must never show. */
-const THIRD_PARTY = { plate: 'W-PII-777', name: 'Quarkmann' }
 
 const VIEWPORTS = [
   { label: '375', width: 375, height: 800 },
@@ -316,7 +314,7 @@ test.describe('Public booking page /book/<slug>', () => {
     })
   }
 
-  test('works without a login and shows no third-party data or app chrome', async ({ page }, testInfo) => {
+  test('works without a login and shows no app chrome', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 1280, height: 800 })
     const state = await mockBookingApi(page)
     await page.goto(`/book/${SLUG}`)
@@ -326,9 +324,8 @@ test.describe('Public booking page /book/<slug>', () => {
     await page.keyboard.press('Control+k')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await expect(page.getByRole('navigation')).toHaveCount(0)
-    const html = await page.content()
-    expect(html).not.toContain(THIRD_PARTY.plate)
-    expect(html).not.toContain(THIRD_PARTY.name)
+    // Third-party data is excluded by the API (checked in core-api e2e with a scheduled-order fixture); the mocked
+    // responses here carry none, so the page can only show the workshop name, types and times.
     expect(state.forbidden).toEqual([])
     expect(await page.context().cookies()).toEqual([])
     await attach(page, testInfo, 'booking-no-chrome-no-session-de-1280')

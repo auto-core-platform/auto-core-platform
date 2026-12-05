@@ -1784,7 +1784,6 @@
     "notFound": "Diese Buchungsseite gibt es nicht.",
     "loadFailed": "Laden fehlgeschlagen. Bitte später erneut versuchen.",
     "retry": "Erneut versuchen",
-    "workshop": "Werkstatt",
     "step": {
       "type": "1. Terminart",
       "slot": "2. Termin",
@@ -1830,7 +1829,6 @@
     "verifying": "Wird reserviert …",
     "codeTitle": "E-Mail bestätigen",
     "codeSent": "Code gesendet an {{email}}.",
-    "back": "Zurück",
     "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
     "nextSlots": "Nächste freie Termine",
     "errors": {
