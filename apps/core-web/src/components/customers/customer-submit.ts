@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import type { UseFormSetError } from 'react-hook-form'
 import { getBadRequestFields } from '@/api/api-error'
 import type { Customer } from '@/api/types'
+import { toPaymentTermsDays, toPaymentTermsText } from './customer-payment-terms'
 
 /**
  * The body to send for the customer form. The e-mail is optional: a blank field means no address (null clears it on an
@@ -10,7 +11,12 @@ import type { Customer } from '@/api/types'
  */
 export function buildCustomerPayload(formData: Partial<Customer>, existing?: Customer): Partial<Customer> {
   const email = formData.email?.trim() ?? ''
-  const payload = { ...formData, email: email || (existing ? null : undefined) }
+  const payload = {
+    ...formData,
+    email: email || (existing ? null : undefined),
+    payment_terms_days: toPaymentTermsDays(formData.payment_terms_days, !!existing),
+    payment_terms_text: toPaymentTermsText(formData.payment_terms_text, !!existing),
+  }
   delete payload.legacy_ids
   return existing && email !== (existing.email ?? '') ? { ...payload, contact_email_ok: false } : payload
 }

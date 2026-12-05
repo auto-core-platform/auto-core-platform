@@ -501,6 +501,57 @@ describe('buildInvoiceSnapshotV2', () => {
     expect(snapshot.payment_terms.days).toBe(30);
   });
 
+  it('prefers customer payment_terms_text over the seller text', () => {
+    const snapshot = buildInvoiceSnapshotV2({
+      invoice: buildInvoice({
+        customer: {
+          ...buildInvoice().customer,
+          payment_terms_text: '  Zahlbar sofort ohne Abzug.  ',
+        },
+      }),
+      seller,
+      siteId: 'site-1',
+      legalEntityId: seller.id,
+      lineAllocations: [buildLineAllocation()],
+    });
+
+    expect(snapshot.payment_terms.text).toBe('Zahlbar sofort ohne Abzug.');
+  });
+
+  it.each([null, '', '   '])(
+    'falls back to the seller payment_terms_text when the customer text is %j',
+    (customerText) => {
+      const snapshot = buildInvoiceSnapshotV2({
+        invoice: buildInvoice({
+          customer: {
+            ...buildInvoice().customer,
+            payment_terms_text: customerText,
+          },
+        }),
+        seller,
+        siteId: 'site-1',
+        legalEntityId: seller.id,
+        lineAllocations: [buildLineAllocation()],
+      });
+
+      expect(snapshot.payment_terms.text).toBe(seller.payment_terms_text);
+    },
+  );
+
+  it('keeps 0 customer days as 0 instead of falling back to the seller days', () => {
+    const snapshot = buildInvoiceSnapshotV2({
+      invoice: buildInvoice({
+        customer: { ...buildInvoice().customer, payment_terms_days: 0 },
+      }),
+      seller,
+      siteId: 'site-1',
+      legalEntityId: seller.id,
+      lineAllocations: [buildLineAllocation()],
+    });
+
+    expect(snapshot.payment_terms.days).toBe(0);
+  });
+
   it('throws 422 INVOICE_PAYMENT_TERMS_MISSING when neither customer nor seller has payment terms', () => {
     expect(() =>
       buildInvoiceSnapshotV2({

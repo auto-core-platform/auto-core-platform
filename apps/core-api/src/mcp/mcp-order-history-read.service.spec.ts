@@ -150,6 +150,8 @@ describe('McpOrderHistoryReadService', () => {
         address_country: 'AT',
         block_level: undefined,
         block_reason: undefined,
+        payment_terms_days: undefined,
+        payment_terms_text: undefined,
         legacy_ids: [],
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
         updatedAt: new Date('2026-01-02T00:00:00.000Z'),
@@ -169,6 +171,22 @@ describe('McpOrderHistoryReadService', () => {
       ]) {
         expect(result).not.toHaveProperty(key);
       }
+    });
+
+    it('includes the customer payment terms in the compact read', async () => {
+      const detail = await customerService.findOne();
+      customerService.findOne.mockResolvedValue({
+        ...detail,
+        payment_terms_days: 14,
+        payment_terms_text: 'Zahlbar binnen 14 Tagen.',
+      });
+
+      const result = await service.getCustomer({ customer_id: CUSTOMER_ID });
+
+      expect(result).toMatchObject({
+        payment_terms_days: 14,
+        payment_terms_text: 'Zahlbar binnen 14 Tagen.',
+      });
     });
 
     it('loads the customer with one history row, so the nested lists stay small', async () => {
