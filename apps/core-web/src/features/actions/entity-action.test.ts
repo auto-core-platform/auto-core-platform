@@ -54,6 +54,7 @@ import { createWorkOrderDetailActions } from './work-order-detail-actions'
 import { createWorkOrderEstimateActions } from './work-order-estimate-actions'
 import { createWorkOrderMeasurementActions } from './work-order-measurement-actions'
 import { createWarrantyClaimActions } from './warranty-claim-actions'
+import { createBookingRequestActions } from './booking-request-actions'
 import {
   createLoanerBookingActions,
   createLoanerBookingPrintAction,
@@ -165,6 +166,7 @@ describe('entity action registry helpers', () => {
       ...createWorkOrderMeasurementActions(passthroughT as TFunction<'workshop'>),
       ...createWorkOrderEstimateActions(passthroughT as TFunction<'workshop'>),
       ...createWarrantyClaimActions(passthroughT as TFunction<'workshop'>),
+      ...createBookingRequestActions(passthroughT as TFunction<'workshop'>),
       ...createLoanerFleetActions(passthroughT as TFunction<'workshop'>),
       ...createLoanerBookingActions(passthroughT as TFunction<'workshop'>),
       createLoanerBookingPrintAction(passthroughT as TFunction<'workshop'>),

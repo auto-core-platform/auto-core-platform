@@ -24,6 +24,7 @@ locals {
     "mechanic-shift-close"                    = { schedule = "59 23 * * *", time_zone = "Europe/Vienna" }
     "notification-outbox-body-purge"          = { schedule = "17 3 * * *" }
     "notification-outbox-recovery"            = { schedule = var.cron_recovery_schedule }
+    "online-booking-request-expiry"           = { schedule = "*/5 * * * *" }
     "push-device-cleanup"                     = { schedule = "37 3 * * *" }
     "registration-intake-byte-purge"          = { schedule = var.cron_recovery_schedule }
     "registration-intake-expiry"              = { schedule = "0 * * * *" }

@@ -1,0 +1,87 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { WorkshopBookingRequestReason } from '@prisma/client';
+import { IsIn, IsOptional, IsUUID } from 'class-validator';
+
+/** The reasons staff may pick (ADR-0041 §8). `EXPIRED` and `ONLINE_BOOKING_DISABLED` are system reasons. */
+export const STAFF_REJECT_REASONS = [
+  WorkshopBookingRequestReason.NO_CAPACITY,
+  WorkshopBookingRequestReason.SERVICE_NOT_OFFERED,
+  WorkshopBookingRequestReason.CONTACT_US,
+  WorkshopBookingRequestReason.OTHER,
+] as const;
+
+export class BookingRequestListItemDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  customerName!: string;
+
+  @ApiProperty()
+  email!: string;
+
+  @ApiProperty()
+  plate!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  phone!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  vehicleLabel!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  message!: string | null;
+
+  @ApiProperty()
+  appointmentTypeName!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  bayName!: string | null;
+
+  @ApiProperty()
+  slotStartAt!: string;
+
+  @ApiProperty()
+  slotEndAt!: string;
+
+  @ApiProperty()
+  holdExpiresAt!: string;
+}
+
+export class BookingRequestListResponseDto {
+  @ApiProperty({ type: [BookingRequestListItemDto] })
+  items!: BookingRequestListItemDto[];
+}
+
+export class AcceptBookingRequestDto {
+  @ApiPropertyOptional({
+    description: 'Existing customer; matched by email or created when omitted.',
+  })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Existing vehicle; matched by plate or created when omitted.',
+  })
+  @IsOptional()
+  @IsUUID()
+  vehicleId?: string;
+}
+
+export class RejectBookingRequestDto {
+  @ApiProperty({ enum: STAFF_REJECT_REASONS })
+  @IsIn(STAFF_REJECT_REASONS)
+  reason!: (typeof STAFF_REJECT_REASONS)[number];
+}
+
+export class BookingRequestDecisionResponseDto {
+  @ApiProperty()
+  requestId!: string;
+
+  @ApiProperty({ enum: ['ACCEPTED', 'REJECTED'] })
+  status!: 'ACCEPTED' | 'REJECTED';
+
+  @ApiProperty({ nullable: true, type: String })
+  orderId!: string | null;
+}

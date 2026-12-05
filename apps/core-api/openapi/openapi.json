@@ -17535,7 +17535,7 @@
             }
           },
           "409": {
-            "description": "Bay is referenced by workshop orders"
+            "description": "Bay is referenced by workshop orders, tasks or booking requests"
           }
         },
         "tags": [
@@ -21331,6 +21331,110 @@
           }
         },
         "summary": "Update an appointment type",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/requests": {
+      "get": {
+        "operationId": "OnlineBookingRequestsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open (held) booking requests of the active site",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/requests/{id}/accept": {
+      "post": {
+        "operationId": "OnlineBookingRequestsController_accept",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptBookingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestDecisionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Accept a held booking request and schedule its order",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/requests/{id}/reject": {
+      "post": {
+        "operationId": "OnlineBookingRequestsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectBookingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestDecisionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject a held booking request and free its slot",
         "tags": [
           "online-booking"
         ]
@@ -50775,6 +50879,133 @@
             "type": "boolean"
           }
         }
+      },
+      "BookingRequestListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "appointmentTypeName": {
+            "type": "string"
+          },
+          "bayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "slotStartAt": {
+            "type": "string"
+          },
+          "slotEndAt": {
+            "type": "string"
+          },
+          "holdExpiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "customerName",
+          "email",
+          "plate",
+          "phone",
+          "vehicleLabel",
+          "message",
+          "appointmentTypeName",
+          "bayName",
+          "slotStartAt",
+          "slotEndAt",
+          "holdExpiresAt"
+        ]
+      },
+      "BookingRequestListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingRequestListItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "AcceptBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "description": "Existing customer; matched by email or created when omitted."
+          },
+          "vehicleId": {
+            "type": "string",
+            "description": "Existing vehicle; matched by plate or created when omitted."
+          }
+        }
+      },
+      "BookingRequestDecisionResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "REJECTED"
+            ]
+          },
+          "orderId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "requestId",
+          "status",
+          "orderId"
+        ]
+      },
+      "RejectBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NO_CAPACITY",
+              "SERVICE_NOT_OFFERED",
+              "CONTACT_US",
+              "OTHER"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ]
       },
       "PublicAppointmentTypeDto": {
         "type": "object",
