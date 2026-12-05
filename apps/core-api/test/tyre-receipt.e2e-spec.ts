@@ -409,7 +409,7 @@ describe('Tyre storage receipt (e2e)', () => {
       .send({})
       .expect(200);
     const fresh = await checkedInSet('New occupant', 'q-7');
-    const planner = await prisma.tyreSet.findMany({
+    const planner = await tenantPrisma.tyreSet.findMany({
       where: {
         tenant_id: tenantId,
         site_id: siteId,
