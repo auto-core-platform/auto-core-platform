@@ -595,5 +595,9 @@
   "CUSTOMER_IS_BILL_TO": "Dieser Kunde ist bei Aufträgen als Rechnungsempfänger eingetragen. Entfernen Sie ihn dort zuerst.",
   "CUSTOMER_BILL_TO_SELF": "Der Kunde kann nicht sein eigener Rechnungsempfänger sein.",
   "CUSTOMER_BILL_TO_CHAIN": "Der Rechnungsempfänger hat selbst einen Rechnungsempfänger oder ist schon Rechnungsempfänger.",
-  "CUSTOMER_BILL_TO_NOT_FOUND": "Rechnungsempfänger nicht gefunden."
+  "CUSTOMER_BILL_TO_NOT_FOUND": "Rechnungsempfänger nicht gefunden.",
+  "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": "Eine Terminart mit diesem Namen existiert bereits.",
+  "ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND": "Die Terminart wurde nicht gefunden.",
+  "ONLINE_BOOKING_DISABLED": "Die Online-Terminbuchung ist nicht aktiviert.",
+  "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben."
 }

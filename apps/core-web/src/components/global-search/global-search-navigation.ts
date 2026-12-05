@@ -6,7 +6,7 @@ import { savedViewPath, type SavedView } from '@/features/saved-views/SavedViews
 import type { PaletteContextActionSection } from './global-search-context-actions'
 import { i18n } from '@/lib/i18n'
 import { getVisibleNavGroups, type NavAccessContext } from '@/components/navigation/nav-config'
-import { getSettingsSectionPath, getVisibleTabs, type SettingsTab } from '@/pages/settings-page-tabs'
+import { canSeeOnlineBookingTab, getSettingsSectionPath, getVisibleTabs, type SettingsTab } from '@/pages/settings-page-tabs'
 import { filterQuickActionSections, type QuickActionSection } from './global-search-quick-actions'
 import { getGlobalSearchQuickActionSections } from './global-search-quick-actions-data'
 import { parseSearchInput } from './global-search-types'
@@ -30,6 +30,7 @@ const SETTINGS_TAB_LABEL_KEYS: Record<SettingsTab, `tabs.${keyof typeof settings
   'margin-rules': 'tabs.marginRules',
   'data-import': 'tabs.dataImport',
   'custom-fields': 'tabs.customFields',
+  'online-booking': 'tabs.onlineBooking',
   team: 'tabs.team',
   'api-keys': 'tabs.apiKeys',
   'audit-logs': 'tabs.auditLogs',
@@ -56,6 +57,7 @@ export function getSettingsSection(
   context: NavAccessContext,
   navigation: QuickActionSection,
   customFieldsEnabled = false,
+  onlineBookingEnabled = false,
 ): QuickActionSection {
   // Same rule as the settings page: only owners and admins manage the admin-only tabs.
   const canManage = context.activeRole === 'ADMIN' || context.activeRole === 'OWNER'
@@ -63,7 +65,7 @@ export function getSettingsSection(
 
   return {
     heading: i18n.t('nav:modules.settings'),
-    items: getVisibleTabs(canManage, customFieldsEnabled)
+    items: getVisibleTabs(canManage, customFieldsEnabled, canSeeOnlineBookingTab(context.activeRole, onlineBookingEnabled))
       .map((tab) => ({
         href: getSettingsSectionPath(tab),
         icon: Settings,
@@ -192,11 +194,12 @@ export function getPaletteSections(
   intakePrefill?: WorkshopIntakePrefill | null,
   savedViews: readonly SavedView[] = [],
   customFieldsEnabled = false,
+  onlineBookingEnabled = false,
 ): QuickActionSection[] {
   if (!canOfferPaletteSections(context, query)) return []
 
   const navigation = getNavigationSection(context)
-  const settings = query ? [getSettingsSection(context, navigation, customFieldsEnabled)] : []
+  const settings = query ? [getSettingsSection(context, navigation, customFieldsEnabled, onlineBookingEnabled)] : []
   // Saved views show once the user types, so an empty palette stays short.
   const savedViewsSection = getSavedViewsSection(query ? savedViews : [], navigation)
   return filterQuickActionSections(

@@ -1,0 +1,193 @@
+import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
+
+type MockType = {
+  id: string
+  name: string
+  defaultDurationMinutes: number
+  isOnlineBookable: boolean
+  isActive: boolean
+  sortOrder: number
+}
+
+const SLUG = 'werkstatt-ab12cd'
+
+async function mockSettingsBootstrap(page: Page) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/settings'), async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockFinanceSettings()) })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/finance/revenue-groups'), async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: '[]' })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/brands'), async (route) => {
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) })
+  })
+}
+
+async function mockOnlineBooking(page: Page, options: { enabled: boolean; types?: MockType[] }) {
+  const state = { enabled: options.enabled, types: [...(options.types ?? [])] }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/settings'), async (route) => {
+    if (route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON() as { enabled?: boolean }
+      if (body.enabled !== undefined) state.enabled = body.enabled
+    }
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        enabled: state.enabled,
+        siteId: state.enabled ? 'e2e-site-id' : null,
+        publicSlug: state.enabled ? SLUG : null,
+      }),
+    })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/appointment-types'), async (route) => {
+    if (route.request().method() === 'POST') {
+      const body = route.request().postDataJSON() as Omit<MockType, 'id' | 'isActive' | 'sortOrder'>
+      const created: MockType = { ...body, id: `type-${state.types.length + 1}`, isActive: true, sortOrder: state.types.length }
+      state.types.push(created)
+      await route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify(created) })
+      return
+    }
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(state.types) })
+  })
+}
+
+async function setFlags(page: Page, flags: { enabled: boolean; role?: string }) {
+  await page.addInitScript(({ enabled, role }) => {
+    window.localStorage.setItem('e2e-online-booking-enabled', enabled ? 'true' : 'false')
+    if (role) window.localStorage.setItem('e2e-active-role', role)
+  }, flags)
+}
+
+async function attach(page: Page, testInfo: TestInfo, name: string) {
+  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+}
+
+async function expectNoOverflow(page: Page) {
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth)
+  expect(overflow).toBe(false)
+}
+
+async function expectTapTarget(locator: ReturnType<Page['getByRole']>) {
+  const box = await locator.boundingBox()
+  expect(box?.height ?? 0).toBeGreaterThanOrEqual(43.5)
+}
+
+const type57a: MockType = {
+  id: 'type-1',
+  name: '§57a-Begutachtung',
+  defaultDurationMinutes: 60,
+  isOnlineBookable: true,
+  isActive: true,
+  sortOrder: 0,
+}
+
+test.describe('Online booking settings (AUT-1147)', () => {
+  test('Scenario 2: WHEN online booking is off (default) THEN no booking link is offered', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: false })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: false })
+
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await page.goto('/settings/online-booking')
+    const toggle = page.getByRole('checkbox', { name: 'Online-Buchung aktiv' })
+    await expect(toggle).toBeVisible()
+    await expect(toggle).not.toBeChecked()
+    await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
+    await expect(page.getByTestId('online-booking-types')).toHaveCount(0)
+    await attach(page, testInfo, 'online-booking-off-default-de-1280')
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await expect(toggle).toBeVisible()
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'online-booking-off-default-de-375')
+  })
+
+  test('Scenario 3: WHEN the flag is turned on THEN slug and types show, and turning it off hides them again', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: false })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: false, types: [type57a] })
+
+    for (const [width, height] of [[1280, 800], [375, 812]] as const) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/settings/online-booking')
+      const toggle = page.getByRole('checkbox', { name: 'Online-Buchung aktiv' })
+      await expect(toggle).toBeVisible()
+      if (await toggle.isChecked()) {
+        await toggle.click()
+        await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
+      }
+
+      await toggle.click()
+      await expect(page.getByTestId('online-booking-link-value')).toContainText(`/book/${SLUG}`)
+      await expect(page.getByText('§57a-Begutachtung')).toBeVisible()
+      await expectNoOverflow(page)
+      if (width === 375) {
+        await expectTapTarget(page.getByRole('button', { name: 'Link kopieren' }))
+        await expectTapTarget(page.getByRole('button', { name: 'Terminart', exact: true }))
+        await expectTapTarget(page.getByRole('button', { name: 'Terminart bearbeiten' }))
+      }
+      await attach(page, testInfo, `online-booking-on-de-${width}`)
+
+      await toggle.click()
+      await expect(page.getByTestId('online-booking-link')).toHaveCount(0)
+      await expect(page.getByTestId('online-booking-types')).toHaveCount(0)
+      await attach(page, testInfo, `online-booking-toggled-off-de-${width}`)
+    }
+  })
+
+  test('Scenario 1: WHEN an advisor creates a type "§57a" with 60 minutes THEN it is listed', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'SALES' })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: true })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    await expect(page.getByTestId('online-booking-types')).toBeVisible()
+    await expect(page.getByText('Keine Terminarten')).toBeVisible()
+    await expect(page.getByRole('checkbox', { name: 'Online-Buchung aktiv' })).toBeDisabled()
+
+    await page.getByRole('button', { name: 'Terminart', exact: true }).click()
+    await page.getByLabel('Name').fill('§57a')
+    await page.getByLabel('Dauer (Min.)').fill('60')
+    await expectTapTarget(page.getByRole('button', { name: 'Speichern' }))
+    await page.getByRole('button', { name: 'Speichern' }).click()
+
+    const list = page.getByTestId('online-booking-types')
+    await expect(list.getByText('§57a', { exact: true })).toBeVisible()
+    await expect(list.getByText('60 Min.')).toBeVisible()
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'online-booking-advisor-created-type-de-375')
+  })
+
+  test('Scenario 4: WHEN a mechanic opens online booking settings THEN the page is not offered', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true, role: 'TECH' })
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings')
+    await expect(page.locator('a[href="/settings/online-booking"]')).toHaveCount(0)
+    await page.goto('/settings/online-booking')
+    await expect(page.getByTestId('online-booking-types')).toHaveCount(0)
+    await expect(page.getByRole('checkbox', { name: 'Online-Buchung aktiv' })).toHaveCount(0)
+    await attach(page, testInfo, 'online-booking-mechanic-denied-de-375')
+  })
+
+  test('WHEN the UI is English THEN the tab renders translated copy', async ({ page }, testInfo) => {
+    await setFlags(page, { enabled: true })
+    await page.addInitScript(() => window.localStorage.setItem('acp:ui-language', 'en'))
+    await mockSettingsBootstrap(page)
+    await mockOnlineBooking(page, { enabled: true, types: [type57a] })
+
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/online-booking')
+    await expect(page.getByRole('checkbox', { name: 'Online booking on' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Copy link' })).toBeVisible()
+    await expect(page.getByText('60 min')).toBeVisible()
+    await expectNoOverflow(page)
+    await attach(page, testInfo, 'online-booking-on-en-375')
+  })
+})

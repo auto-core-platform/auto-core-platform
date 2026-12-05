@@ -19843,6 +19843,154 @@
         ]
       }
     },
+    "/api/online-booking/settings": {
+      "get": {
+        "operationId": "OnlineBookingController_getSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineBookingSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Online booking flag and public slug of the site",
+        "tags": [
+          "online-booking"
+        ]
+      },
+      "patch": {
+        "operationId": "OnlineBookingController_updateSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOnlineBookingSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineBookingSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Toggle online booking or change the public slug",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/appointment-types": {
+      "get": {
+        "operationId": "OnlineBookingController_listAppointmentTypes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkshopAppointmentTypeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List appointment types of the tenant",
+        "tags": [
+          "online-booking"
+        ]
+      },
+      "post": {
+        "operationId": "OnlineBookingController_createAppointmentType",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkshopAppointmentTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentTypeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create an appointment type",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/appointment-types/{id}": {
+      "patch": {
+        "operationId": "OnlineBookingController_updateAppointmentType",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkshopAppointmentTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentTypeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update an appointment type",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/workshop/commands/interpret": {
       "post": {
         "description": "Local resolution only. No provider call and no domain write; one replay row is stored for the command.",
@@ -21076,6 +21224,9 @@
             "type": "boolean"
           },
           "customFieldsEnabled": {
+            "type": "boolean"
+          },
+          "onlineBookingEnabled": {
             "type": "boolean"
           }
         },
@@ -46064,6 +46215,112 @@
           "name": {
             "type": "string",
             "example": "Kopie: Offene Rechnungen"
+          }
+        }
+      },
+      "OnlineBookingSettingsResponseDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "publicSlug": {
+            "type": "string",
+            "nullable": true
+          },
+          "siteId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "enabled",
+          "publicSlug",
+          "siteId"
+        ]
+      },
+      "UpdateOnlineBookingSettingsDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "publicSlug": {
+            "type": "string",
+            "example": "werkstatt-wien"
+          }
+        }
+      },
+      "WorkshopAppointmentTypeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "defaultDurationMinutes": {
+            "type": "number"
+          },
+          "isOnlineBookable": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "defaultDurationMinutes",
+          "isOnlineBookable",
+          "isActive",
+          "sortOrder"
+        ]
+      },
+      "CreateWorkshopAppointmentTypeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "defaultDurationMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "isOnlineBookable": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "name",
+          "defaultDurationMinutes"
+        ]
+      },
+      "UpdateWorkshopAppointmentTypeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "defaultDurationMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "isOnlineBookable": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
           }
         }
       },

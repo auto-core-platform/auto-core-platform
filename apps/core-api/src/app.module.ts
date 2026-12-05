@@ -80,6 +80,7 @@ import { SettlementModule } from './settlement/settlement.module.js';
 import { SearchModule } from './search/search.module.js';
 import { SavedViewsModule } from './saved-views/saved-views.module.js';
 import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
+import { OnlineBookingModule } from './online-booking/online-booking.module.js';
 import { isSchedulerEnabled } from './scheduler/scheduler-enabled.js';
 import { SchedulerModule } from './scheduler/scheduler.module.js';
 
@@ -144,6 +145,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     SearchModule,
     SavedViewsModule,
     CustomFieldsModule,
+    OnlineBookingModule,
     AgentPolicyModule,
     AgentProposalModule,
     WorkshopCommandModule,

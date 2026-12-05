@@ -95,6 +95,7 @@ export type AuthSession = {
   effectiveCapabilities: CountryCapabilities | null;
   bankReconciliationEnabled: boolean;
   customFieldsEnabled: boolean;
+  onlineBookingEnabled: boolean;
 };
 
 const USER_ACCESS_SELECT = {
@@ -256,7 +257,7 @@ export class AuthSessionService {
       }),
       this.systemPrisma.tenant?.findFirst?.({
         where: { id: tenantId },
-        select: { custom_fields_enabled: true },
+        select: { custom_fields_enabled: true, online_booking_enabled: true },
       }) ?? Promise.resolve(null),
     ]);
     return {
@@ -268,6 +269,7 @@ export class AuthSessionService {
       bankReconciliationEnabled:
         financeSettings?.bank_reconciliation_enabled ?? false,
       customFieldsEnabled: tenantFlags?.custom_fields_enabled ?? false,
+      onlineBookingEnabled: tenantFlags?.online_booking_enabled ?? false,
     };
   }
 
@@ -475,6 +477,7 @@ export class AuthSessionService {
       effectiveCapabilities: null,
       bankReconciliationEnabled: false,
       customFieldsEnabled: false,
+      onlineBookingEnabled: false,
       effectiveLocale: resolveUserLanguage(user.locale, defaultLocale),
     };
 

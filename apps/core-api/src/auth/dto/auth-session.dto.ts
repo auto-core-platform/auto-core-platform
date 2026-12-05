@@ -106,4 +106,7 @@ export class AuthSessionResponseDto {
 
   @ApiPropertyOptional()
   customFieldsEnabled?: boolean;
+
+  @ApiPropertyOptional()
+  onlineBookingEnabled?: boolean;
 }
