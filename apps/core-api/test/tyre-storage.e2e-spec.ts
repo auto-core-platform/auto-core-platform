@@ -3,6 +3,7 @@ import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
+import { DashboardRealtimeService } from '../src/dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { assertSetMatchesEventLedger } from '../src/tyre-storage/tyre-set-event.helpers.js';
 import { evaluateTyreWheel } from '../src/tyre-measurement/tyre-evaluation.js';
@@ -15,6 +16,7 @@ import {
   createTestAuthToken,
   createTestTenant,
 } from './tenant-test-utils.js';
+import { countDbStatements } from './helpers/db-statement-counter.js';
 import { teardownTestApp } from './test-lifecycle.js';
 import { testTyreSetNumber } from './tyre-set-number-fixture.js';
 
@@ -35,6 +37,7 @@ describe('Tyre storage (e2e)', () => {
   let storageLocation3Id: string;
   let otherSiteLocationId: string;
   let branchSiteId: string;
+  let otherTenantId: string;
 
   const PLATE_SEARCH_LABELS = ['Winter', 'Summer', 'Spare'].map(
     (variant) => `Plate search ${variant}`,
@@ -104,6 +107,7 @@ describe('Tyre storage (e2e)', () => {
     authToken = createTestAuthToken(app.get(AuthService), tenant);
 
     const otherTenant = await createTestTenant(basePrisma, 'tyre-storage-b');
+    otherTenantId = otherTenant.tenantId;
     otherAuthToken = createTestAuthToken(app.get(AuthService), otherTenant);
 
     prisma = basePrisma;
@@ -1719,6 +1723,436 @@ describe('Tyre storage (e2e)', () => {
         await resolve(mainSet.id, token).expect(200);
       }
       await resolve(mainSet.id, token).expect(429);
+    });
+  });
+
+  describe('AUT-1137: Morgen vorbereiten', () => {
+    // Next Monday after today and the Friday before it; derived, never a calendar literal.
+    const mondayDate = new Date();
+    mondayDate.setUTCHours(0, 0, 0, 0);
+    do {
+      mondayDate.setUTCDate(mondayDate.getUTCDate() + 1);
+    } while (mondayDate.getUTCDay() !== 1);
+    const MON = mondayDate.toISOString().slice(0, 10);
+    const TUE = new Date(mondayDate.getTime() + 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const FRIDAY_NOON = new Date(mondayDate.getTime() - 3 * 86_400_000 + 10 * 3_600_000);
+    let prepVehicleId: string;
+    let orderMon: string;
+    let setStored: string;
+    let sequence = 0;
+
+    function viennaNine(isoDate: string): Date {
+      // 09:00 Vienna in December (UTC+1).
+      return new Date(`${isoDate}T08:00:00.000Z`);
+    }
+
+    async function createOrder(
+      overrides: {
+        vehicle?: string;
+        status?: 'SCHEDULED' | 'INTAKE' | 'IN_PROGRESS';
+        scheduledStartAt?: Date | null;
+        site?: string;
+      } = {},
+    ): Promise<string> {
+      sequence += 1;
+      const order = await tenantPrisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: overrides.site ?? siteId,
+          order_number: `PREP-${tenantId.slice(0, 6)}-${Date.now()}-${sequence}`,
+          status: overrides.status ?? 'SCHEDULED',
+          customer_id: customerId,
+          vehicle_id: overrides.vehicle ?? prepVehicleId,
+          odometer: 1000,
+          fuel_level: 50,
+          scheduled_start_at:
+            overrides.scheduledStartAt === undefined
+              ? viennaNine(MON)
+              : overrides.scheduledStartAt,
+        },
+      });
+      return order.id;
+    }
+
+    async function createStoredSet(
+      label: string,
+      overrides: {
+        vehicle?: string;
+        status?: 'IN_STORAGE' | 'ON_VEHICLE';
+        bin?: string | null;
+        site?: string;
+        season?: 'SUMMER' | 'WINTER';
+      } = {},
+    ): Promise<string> {
+      const set = await tenantPrisma.tyreSet.create({
+        data: {
+          number: testTyreSetNumber(),
+          tenant_id: tenantId,
+          customer_id: customerId,
+          vehicle_id: overrides.vehicle ?? prepVehicleId,
+          site_id: overrides.site ?? siteId,
+          location_id:
+            (overrides.site ?? siteId) === branchSiteId
+              ? otherSiteLocationId
+              : storageLocationId,
+          bin_label: overrides.bin === undefined ? 'A3' : overrides.bin,
+          label,
+          season: overrides.season ?? 'WINTER',
+          status: overrides.status ?? 'IN_STORAGE',
+        },
+      });
+      return set.id;
+    }
+
+    const list = (query: Record<string, string> = {}, token = authToken) =>
+      request(app.getHttpServer())
+        .get('/api/tyre-sets/prepare')
+        .query(query)
+        .set('Authorization', `Bearer ${token}`);
+    const tick = (setId: string, orderId: string, token = authToken) =>
+      request(app.getHttpServer())
+        .put(`/api/tyre-sets/${setId}/preparations`)
+        .set('Authorization', `Bearer ${token}`)
+        .send({ workshopOrderId: orderId });
+    const untick = (
+      setId: string,
+      orderId: string,
+      expectedPreparedAt: string,
+    ) =>
+      request(app.getHttpServer())
+        .delete(`/api/tyre-sets/${setId}/preparations`)
+        .query({ workshopOrderId: orderId, expectedPreparedAt })
+        .set('Authorization', `Bearer ${authToken}`);
+    const setFlag = (enabled: boolean, lead = 1) =>
+      tenantPrisma.tyreStorageSettings.upsert({
+        where: { tenant_id: tenantId },
+        create: {
+          tenant_id: tenantId,
+          tyre_prepare_list_enabled: enabled,
+          prepare_lead_working_days: lead,
+        },
+        update: {
+          tyre_prepare_list_enabled: enabled,
+          prepare_lead_working_days: lead,
+        },
+      });
+    const asRole = async (
+      role: 'TECH' | 'ACCOUNTING',
+      run: () => Promise<void>,
+    ) => {
+      await tenantPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        data: { role },
+      });
+      try {
+        await run();
+      } finally {
+        await tenantPrisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId, user_id: userId },
+          data: { role: 'ADMIN' },
+        });
+      }
+    };
+
+    beforeAll(async () => {
+      prepVehicleId = await createPlateSearchVehicle('W-PREP-1');
+      orderMon = await createOrder();
+      setStored = await createStoredSet('Winter prep');
+      await tenantPrisma.tyreMeasurement.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          vehicle_id: prepVehicleId,
+          tyre_set_id: setStored,
+          measured_at: new Date(Date.now() - 86_400_000),
+          measured_by_name: 'Tester',
+          country: 'AT',
+          wheels: {
+            create: [
+              {
+                tenant_id: tenantId,
+                position: 'FL',
+                tread_middle_mm: 3.1,
+                season: 'WINTER',
+                evaluation: {
+                  status: 'URGENT',
+                  reasonCodes: ['DOT_REPLACEMENT_RECOMMENDED'],
+                },
+              },
+              {
+                tenant_id: tenantId,
+                position: 'FR',
+                tread_middle_mm: 6,
+                season: 'WINTER',
+                evaluation: { status: 'GOOD', reasonCodes: [] },
+              },
+            ],
+          },
+        },
+      });
+      await setFlag(true);
+      await tenantPrisma.workshopOpeningHour.upsert({
+        where: {
+          tenant_id_site_id_weekday: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            weekday: 6,
+          },
+        },
+        create: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          weekday: 6,
+          is_closed: true,
+        },
+        update: { is_closed: true },
+      });
+    });
+
+    afterAll(async () => {
+      app.get(TyreStorageClock).setOverride(null);
+      await tenantPrisma.tyreStorageSettings.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+    });
+
+    it('defaults the target to the next working day and lists Regal · Fach with the worst condition', async () => {
+      const clock = app.get(TyreStorageClock);
+      clock.setOverride(FRIDAY_NOON);
+      try {
+        const res = await list().expect(200);
+        expect(res.body).toMatchObject({
+          targetDate: MON,
+          leadWorkingDays: 1,
+          state: 'OK',
+        });
+        const row = res.body.items.find(
+          (item: { workshopOrderId: string }) =>
+            item.workshopOrderId === orderMon,
+        );
+        expect(row).toMatchObject({
+          tyreSetId: setStored,
+          locationCode: 'TYRE-RACK',
+          binLabel: 'A3',
+          worstStatus: 'URGENT',
+          dotWarning: true,
+          prepared: false,
+        });
+      } finally {
+        clock.setOverride(null);
+      }
+    });
+
+    it('lists only booked, preparable orders with stored sets', async () => {
+      const inProgress = await createOrder({ status: 'IN_PROGRESS' });
+      const unbooked = await createOrder({ scheduledStartAt: null });
+      const outVehicle = await createPlateSearchVehicle('W-PREP-OUT');
+      const outSet = await createStoredSet('Out set', {
+        vehicle: outVehicle,
+        status: 'ON_VEHICLE',
+      });
+      const outOrder = await createOrder({ vehicle: outVehicle });
+      const res = await list({ date: MON }).expect(200);
+      const orderIds = res.body.items.map(
+        (item: { workshopOrderId: string }) => item.workshopOrderId,
+      );
+      expect(orderIds).toContain(orderMon);
+      expect(orderIds).not.toContain(inProgress);
+      expect(orderIds).not.toContain(unbooked);
+      expect(orderIds).not.toContain(outOrder);
+      expect(
+        res.body.items.map((item: { tyreSetId: string }) => item.tyreSetId),
+      ).not.toContain(outSet);
+    });
+
+    it('ticks idempotently, keeps the ledger untouched and untick needs the current preparedAt', async () => {
+      const events = () =>
+        tenantPrisma.tyreSetEvent.count({ where: { tenant_id: tenantId } });
+      const eventsBefore = await events();
+      const emit = jest.spyOn(
+        app.get(DashboardRealtimeService),
+        'emitEntityUpdated',
+      );
+      try {
+        const first = await tick(setStored, orderMon).expect(200);
+        const second = await tick(setStored, orderMon).expect(200);
+        expect(second.body.preparedAt).toBe(first.body.preparedAt);
+        expect(
+          await tenantPrisma.tyreSetPreparation.count({
+            where: { tyre_set_id: setStored, workshop_order_id: orderMon },
+          }),
+        ).toBe(1);
+        expect(emit).toHaveBeenCalledWith(tenantId, {
+          type: 'TYRE_SET',
+          action: 'UPDATED',
+          entityId: setStored,
+          siteId,
+        });
+        expect(await events()).toBe(eventsBefore);
+
+        const listed = await list({ date: MON }).expect(200);
+        const row = listed.body.items.find(
+          (item: { tyreSetId: string }) => item.tyreSetId === setStored,
+        );
+        expect(row).toMatchObject({
+          prepared: true,
+          preparedAt: first.body.preparedAt,
+        });
+
+        const stale = await untick(
+          setStored,
+          orderMon,
+          new Date(0).toISOString(),
+        ).expect(409);
+        expect(stale.body.code).toBe('TYRE_PREPARATION_CHANGED');
+
+        await untick(setStored, orderMon, first.body.preparedAt).expect(200);
+        const kept = await tenantPrisma.tyreSetPreparation.findFirstOrThrow({
+          where: { tyre_set_id: setStored, workshop_order_id: orderMon },
+        });
+        expect(kept.unprepared_at).not.toBeNull();
+        expect(kept.unprepared_by_user_id).toBe(userId);
+        expect(await events()).toBe(eventsBefore);
+
+        const again = await tick(setStored, orderMon).expect(200);
+        const cleared = await tenantPrisma.tyreSetPreparation.findFirstOrThrow({
+          where: { tyre_set_id: setStored, workshop_order_id: orderMon },
+        });
+        expect(cleared.unprepared_at).toBeNull();
+        expect(cleared.unprepared_by_user_id).toBeNull();
+        expect(again.body.prepared).toBe(true);
+      } finally {
+        emit.mockRestore();
+      }
+    });
+
+    it('keeps the tick when the order moves to the next day', async () => {
+      await tenantPrisma.workshopOrder.update({
+        where: { id: orderMon },
+        data: { scheduled_start_at: viennaNine(TUE) },
+      });
+      try {
+        const tue = await list({ date: TUE }).expect(200);
+        const row = tue.body.items.find(
+          (item: { tyreSetId: string }) => item.tyreSetId === setStored,
+        );
+        expect(row).toMatchObject({
+          workshopOrderId: orderMon,
+          prepared: true,
+        });
+        const mon = await list({ date: MON }).expect(200);
+        expect(
+          mon.body.items.map((item: { tyreSetId: string }) => item.tyreSetId),
+        ).not.toContain(setStored);
+      } finally {
+        await tenantPrisma.workshopOrder.update({
+          where: { id: orderMon },
+          data: { scheduled_start_at: viennaNine(MON) },
+        });
+      }
+    });
+
+    it('shows only the IN_STORAGE set as occupant of a reused Fach', async () => {
+      const reuseVehicle = await createPlateSearchVehicle('W-PREP-REUSE');
+      const gone = await createStoredSet('Old occupant', {
+        vehicle: reuseVehicle,
+        status: 'ON_VEHICLE',
+        bin: 'B7',
+      });
+      const current = await createStoredSet('New occupant', {
+        vehicle: reuseVehicle,
+        bin: 'B7',
+      });
+      await createOrder({ vehicle: reuseVehicle });
+      const res = await list({ date: MON }).expect(200);
+      const bin = res.body.items.filter(
+        (item: { binLabel: string | null }) => item.binLabel === 'B7',
+      );
+      expect(bin.map((item: { tyreSetId: string }) => item.tyreSetId)).toEqual([
+        current,
+      ]);
+      expect(JSON.stringify(res.body)).not.toContain(gone);
+    });
+
+    it('answers 404 for sets of another site or tenant and when the flag is off', async () => {
+      const otherSiteSet = await createStoredSet('Branch set', {
+        site: branchSiteId,
+      });
+      await tick(otherSiteSet, orderMon).expect(404);
+      await createTenantAwarePrisma(
+        prisma,
+        otherTenantId,
+      ).tyreStorageSettings.upsert({
+        where: { tenant_id: otherTenantId },
+        create: { tenant_id: otherTenantId, tyre_prepare_list_enabled: true },
+        update: { tyre_prepare_list_enabled: true },
+      });
+      await tick(setStored, orderMon, otherAuthToken).expect(404);
+
+      await setFlag(false);
+      try {
+        await list({ date: MON }).expect(404);
+        await tick(setStored, orderMon).expect(404);
+      } finally {
+        await setFlag(true);
+      }
+    });
+
+    it('refuses ticking a set that is no longer stored with 409', async () => {
+      const outVehicle = await createPlateSearchVehicle('W-PREP-409');
+      const out = await createStoredSet('Out 409', {
+        vehicle: outVehicle,
+        status: 'ON_VEHICLE',
+      });
+      const order = await createOrder({ vehicle: outVehicle });
+      const res = await tick(out, order).expect(409);
+      expect(res.body.code).toBe('TYRE_SET_STATE_CHANGED');
+    });
+
+    it('lets TECH tick but not list, refuses ACCOUNTING with 403', async () => {
+      await asRole('TECH', async () => {
+        await list({ date: MON }).expect(403);
+        await tick(setStored, orderMon).expect(200);
+        const row = await tenantPrisma.tyreSetPreparation.findFirstOrThrow({
+          where: { tyre_set_id: setStored, workshop_order_id: orderMon },
+        });
+        await untick(
+          setStored,
+          orderMon,
+          row.prepared_at.toISOString(),
+        ).expect(200);
+        await tick(setStored, orderMon).expect(200);
+      });
+      await asRole('ACCOUNTING', async () => {
+        await list({ date: MON }).expect(403);
+        await tick(setStored, orderMon).expect(403);
+        await untick(setStored, orderMon, new Date(0).toISOString()).expect(
+          403,
+        );
+      });
+    });
+
+    it('rejects a malformed date with 400', async () => {
+      await list({ date: '07.12.2026' }).expect(400);
+    });
+
+    it('reads 50 rows with a constant number of statements', async () => {
+      const bulkVehicles = await Promise.all(
+        Array.from({ length: 49 }, (_, index) =>
+          createPlateSearchVehicle(`W-BULK-${index}`),
+        ),
+      );
+      for (const vehicle of bulkVehicles) {
+        await createStoredSet(`Bulk ${vehicle}`, { vehicle });
+        await createOrder({ vehicle, scheduledStartAt: viennaNine(TUE) });
+      }
+      const statements = await countDbStatements(async () => {
+        const res = await list({ date: TUE }).expect(200);
+        expect(res.body.items.length).toBeGreaterThanOrEqual(49);
+      });
+      expect(statements).toBeLessThanOrEqual(25);
     });
   });
 });
