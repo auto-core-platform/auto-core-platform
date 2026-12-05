@@ -297,7 +297,7 @@ describe('customer and workshop composite FK tenant isolation (e2e)', () => {
     const cases: Array<{
       relation: string;
       attempt: (
-        db: ReturnType<typeof createTenantAwarePrisma>,
+        db: PrismaService,
         f: Refs,
         own: { vehicle: string; customer: string },
       ) => Promise<unknown>;
@@ -425,7 +425,7 @@ describe('customer and workshop composite FK tenant isolation (e2e)', () => {
     ];
 
     function ledger(
-      db: ReturnType<typeof createTenantAwarePrisma>,
+      db: PrismaService,
       refs: {
         vehicle_id: string;
         vehicle_purchase_id?: string;
