@@ -2,9 +2,9 @@ import { ApiProperty } from '@nestjs/swagger';
 import { IsString, MaxLength, MinLength } from 'class-validator';
 import { CHECK_IN_SIGNATURE_MAX_BYTES } from '../../workshop/workshop-check-in-signature-limits.js';
 
-/** Base64 expands bytes by 4/3. */
+/** Base64 expands bytes by 4/3; allow the stripped `data:image/png;base64,` prefix. */
 const SIGNATURE_BASE64_MAX_LENGTH =
-  Math.ceil((CHECK_IN_SIGNATURE_MAX_BYTES * 4) / 3) + 4;
+  Math.ceil((CHECK_IN_SIGNATURE_MAX_BYTES * 4) / 3) + 4 + 22;
 
 export class TyreReceiptSignatureDto {
   @ApiProperty({ maxLength: 200 })

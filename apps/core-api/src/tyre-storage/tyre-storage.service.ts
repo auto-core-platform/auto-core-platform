@@ -458,6 +458,7 @@ export class TyreStorageService {
             odometer: dto.odometer,
             tread_depth_mm_json: (dto.treadDepthMm ??
               undefined) as Prisma.InputJsonValue,
+            bin_label: set.bin_label,
             created_by_user_id: userId,
           },
         });

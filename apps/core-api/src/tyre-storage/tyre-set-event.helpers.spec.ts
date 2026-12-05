@@ -31,7 +31,11 @@ describe('tyre-set-event.helpers', () => {
   it('rejects double check-in', () => {
     expect(() =>
       applyTyreSetEvent(
-        { status: 'IN_STORAGE', location_id: 'loc-a', stored_since: new Date() },
+        {
+          status: 'IN_STORAGE',
+          location_id: 'loc-a',
+          stored_since: new Date(),
+        },
         'CHECK_IN',
         'loc-b',
         new Date(),

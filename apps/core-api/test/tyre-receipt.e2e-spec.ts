@@ -257,6 +257,37 @@ describe('Tyre storage receipt (e2e)', () => {
     expect(events[0].id).toBe(eventId);
   });
 
+  it('stores the Fach on a CHECK_IN written by the one-step create and prints it', async () => {
+    const created = await api()
+      .post('/api/tyre-sets')
+      .set(auth())
+      .send({
+        customerId,
+        vehicleId,
+        locationId: rackId,
+        binLabel: 'c-4',
+        label: 'Create with Fach',
+        season: 'WINTER',
+      })
+      .expect(201);
+    const event = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: {
+        tenant_id: tenantId,
+        tyre_set_id: created.body.id,
+        event_type: 'CHECK_IN',
+      },
+    });
+    expect(event.bin_label).toBe('C-4');
+    const renderer = app.get(TyreReceiptRenderer);
+    const spy = jest.spyOn(renderer, 'render');
+    try {
+      await generate(created.body.id, event.id).expect(200);
+      expect(spy.mock.calls[0][0].storage).toBe('RCPT-RACK · C-4');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it('generates a frozen PDF for a CHECK_IN and reprints the identical bytes', async () => {
     const { setId, eventId } = await checkedInSet('Frozen receipt');
     const first = await generate(setId, eventId).expect(200);
