@@ -5,6 +5,7 @@ import {
   appointmentInvalid,
   slotUnavailable,
 } from './workshop-public-appointment.errors.js';
+import { findOccupyingHolds } from './workshop-booking-holds.js';
 import type { PlannerBookableOrder } from './workshop-planner.bookings.js';
 import {
   plannerBayFilter,
@@ -137,7 +138,7 @@ export class WorkshopPublicAppointmentSlotService {
     }
 
     // Distinguish the reason: with no bookings, is the window valid for the site calendar?
-    const empty = findWorkshopSlots({ ...slotInput, orders: [] });
+    const empty = findWorkshopSlots({ ...slotInput, orders: [], holds: [] });
     if (empty.some((slot) => slot.startAt.getTime() === startMs)) {
       throw slotUnavailable();
     }
@@ -145,6 +146,7 @@ export class WorkshopPublicAppointmentSlotService {
     const broad = findWorkshopSlots({
       ...slotInput,
       orders: [],
+      holds: [],
       range: { from: new Date(startMs - dayMs), to: new Date(startMs + dayMs) },
     });
     const coversStart = broad.some(
@@ -163,7 +165,8 @@ export class WorkshopPublicAppointmentSlotService {
     slotInput: SiteSlotData;
   }> {
     const tenantId = await this.tenantContext.getTenantId();
-    const [bays, site, holidays, orders] = await Promise.all([
+    const now = new Date();
+    const [bays, site, holidays, orders, holds] = await Promise.all([
       this.prisma.bay.findMany({
         where: { tenant_id: tenantId, site_id: siteId, ...plannerBayFilter() },
         orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
@@ -192,6 +195,12 @@ export class WorkshopPublicAppointmentSlotService {
           },
         },
       }),
+      findOccupyingHolds(this.prisma, {
+        tenantId,
+        siteId,
+        now,
+        overlapping: range,
+      }),
     ]);
     return {
       slotMinutes: site.slot_minutes,
@@ -203,7 +212,8 @@ export class WorkshopPublicAppointmentSlotService {
         holidays,
         openingHours: site.openingHours,
         orders: orders as PlannerBookableOrder[],
-        now: new Date(),
+        holds,
+        now,
       },
     };
   }
