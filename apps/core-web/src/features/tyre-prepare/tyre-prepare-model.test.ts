@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { TyrePrepareItem } from '@/api/tyre-prepare'
 import { PREPARE_PRINT_CSS } from './tyre-prepare-print-css'
-import { countOpen, countUrgentOpen, formatPrepareBin, sortPrepareItems, stepPrepareDate } from './tyre-prepare-model'
+import { countOpen, countUrgentOpen, formatPrepareBin, sortPrepareItems } from './tyre-prepare-model'
 
 function row(overrides: Partial<TyrePrepareItem>): TyrePrepareItem {
   return {
@@ -43,11 +43,6 @@ describe('tyre prepare model', () => {
     const rows = [row({ worstStatus: 'URGENT' }), row({ worstStatus: 'URGENT', prepared: true }), row({ worstStatus: 'GOOD' })]
     expect(countOpen(rows)).toBe(2)
     expect(countUrgentOpen(rows)).toBe(1)
-  })
-
-  it('steps the picker by one day across a month end', () => {
-    expect(stepPrepareDate('2026-12-31', 1)).toBe('2027-01-01')
-    expect(stepPrepareDate('2026-12-07', -1)).toBe('2026-12-06')
   })
 })
 

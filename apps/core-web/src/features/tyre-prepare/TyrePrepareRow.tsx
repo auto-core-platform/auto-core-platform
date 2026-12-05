@@ -76,6 +76,8 @@ export function TyrePrepareRow({ item, multipleSets, selected, onSelect, onToggl
         type="button"
         variant={item.prepared ? 'default' : 'outline'}
         aria-pressed={item.prepared}
+        // A tick still saving has no preparedAt yet, so it cannot be undone.
+        disabled={item.prepared && !item.preparedAt}
         data-action-id={item.prepared ? ENTITY_ACTION_IDS.workshopTyrePrepareUnmark : ENTITY_ACTION_IDS.workshopTyrePrepareMark}
         className="min-h-11 w-full justify-center gap-2 sm:w-auto sm:self-start"
         onClick={() => onToggle(item)}

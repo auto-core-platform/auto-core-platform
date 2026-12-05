@@ -182,7 +182,6 @@ export function getSavedViewManageSection(
   return items.length > 0 ? { heading: i18n.t('nav:globalSearch.savedViews.manageHeading'), items } : null
 }
 
-/** Mechanics (no workshop order read) cannot open any admin-shell page, and a prefix filter (`k:`, `fz:` ...) asks for entities only. */
 /** Cmd+K entry "Reifen vorbereiten öffnen": only while the site setting is on and the member may read tyre sets. */
 function getTyrePrepareSection(context: NavAccessContext, enabled: boolean): QuickActionSection[] {
   if (!enabled || !canOpenTyrePrepareList(context.access)) return []
@@ -201,6 +200,7 @@ function getTyrePrepareSection(context: NavAccessContext, enabled: boolean): Qui
   ]
 }
 
+/** Mechanics (no workshop order read) cannot open any admin-shell page, and a prefix filter (`k:`, `fz:` ...) asks for entities only. */
 function canOfferPaletteSections(context: NavAccessContext | null, query: string): context is NavAccessContext {
   return Boolean(context) && can(context?.access, 'workshop.order.read') && !parseSearchInput(query).types
 }

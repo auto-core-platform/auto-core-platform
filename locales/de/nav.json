@@ -36,7 +36,8 @@
     "createTitle": "Neu anlegen",
     "punchTitle": "Zeiterfassung",
     "punchUnavailable": "Zeiterfassung ist nicht verfügbar.",
-    "punchLoading": "Zeiterfassung wird geladen …"
+    "punchLoading": "Zeiterfassung wird geladen …",
+    "tyrePrepare": "Reifen"
   },
   "install": {
     "installApp": "App installieren",

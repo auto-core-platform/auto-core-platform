@@ -209,13 +209,13 @@ describe('TyrePreparePage', () => {
     expect(await screen.findByText(deInventory.tyreStorage.prepare.noWorkingDay)).toBeInTheDocument()
   })
 
-  it('requests the picked date and steps with the arrows', async () => {
+  it('requests the picked date', async () => {
     vi.mocked(fetchWithAuth).mockImplementation(async () => listResponse())
     renderPage('/workshop/tyre-storage/prepare?date=2026-12-07')
     await screen.findByText(/07\.12\.2026/)
     expect(vi.mocked(fetchWithAuth).mock.calls[0][0]).toBe('/api/tyre-sets/prepare?date=2026-12-07')
 
-    fireEvent.click(screen.getByRole('link', { name: deInventory.tyreStorage.prepare.nextDay }))
+    fireEvent.change(screen.getByLabelText(deInventory.tyreStorage.prepare.datePicker), { target: { value: '2026-12-08' } })
 
     await waitFor(() => expect(vi.mocked(fetchWithAuth).mock.calls.at(-1)?.[0]).toBe('/api/tyre-sets/prepare?date=2026-12-08'))
   })

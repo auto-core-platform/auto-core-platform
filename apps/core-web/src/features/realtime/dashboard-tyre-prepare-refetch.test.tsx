@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { tyrePrepareKeys } from '@/api/tyre-prepare'
 import { accessForRole } from '@/access/test-access'
 import { TyrePrepareDashboardWidget } from '@/components/tyre-storage/TyrePrepareDashboardWidget'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -101,6 +102,20 @@ describe('dashboard tyre prepare tile (AUT-1140)', () => {
     })
 
     expect(await screen.findByText('1 / 3 offen')).toBeInTheDocument()
+  })
+
+  it('WHEN another user ticks a set THEN the list queries are invalidated too', async () => {
+    mocks.fetchWithAuth.mockImplementation(async () => list(2))
+    const queryClient = renderWidget()
+    await screen.findByText('2 / 3 offen')
+    await waitFor(() => expect(handler(ENTITY_UPDATED_EVENT)).toBeDefined())
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+
+    await act(async () => {
+      handler(ENTITY_UPDATED_EVENT)?.({ type: 'TYRE_SET', action: 'UPDATED', entityId: 's-1', timestamp: '2026-12-06T10:00:00.000Z' })
+    })
+
+    await waitFor(() => expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: tyrePrepareKeys.all })))
   })
 
   it('WHEN the flag is off THEN there is no tile and no request', () => {

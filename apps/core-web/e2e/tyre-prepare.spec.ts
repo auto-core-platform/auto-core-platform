@@ -64,7 +64,7 @@ async function mockBootstrap(page: Page) {
 }
 
 async function mockPrepareApi(page: Page, items: Item[]) {
-  const state = { items, puts: 0, deletes: 0 }
+  const state = { items, puts: 0, deletes: 0, conflictOnDelete: false }
   await page.route('**/api/tyre-sets/prepare*', (route) =>
     route.fulfill({
       status: 200,
@@ -77,6 +77,13 @@ async function mockPrepareApi(page: Page, items: Item[]) {
     const tyreSetId = request.url().split('/api/tyre-sets/')[1].split('/')[0]
     const target = state.items.find((entry) => entry.tyreSetId === tyreSetId)
     if (!target) return route.fulfill({ status: 404, body: '{}' })
+    if (request.method() === 'DELETE' && state.conflictOnDelete) {
+      // Somebody else changed the row: the next list read shows it as open again.
+      state.conflictOnDelete = false
+      target.prepared = false
+      target.preparedAt = null
+      return route.fulfill({ status: 409, contentType: 'application/json', body: JSON.stringify({ statusCode: 409, code: 'TYRE_PREPARATION_CHANGED' }) })
+    }
     if (request.method() === 'PUT') {
       state.puts += 1
       target.prepared = true
@@ -103,6 +110,8 @@ async function enableFlag(page: Page, role = 'ADMIN') {
 }
 
 async function attach(page: Page, testInfo: TestInfo, name: string) {
+  // Let colour transitions and toast animations finish before the screenshot.
+  await page.waitForTimeout(500)
   await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
 }
 
@@ -164,6 +173,7 @@ test.describe('Reifen vorbereiten (AUT-1140)', () => {
     await enableFlag(page)
     await mockBootstrap(page)
     await mockPrepareApi(page, seedItems())
+    await page.setViewportSize({ width: 794, height: 1123 })
     await page.goto(`/workshop/tyre-storage/prepare/print?date=${TARGET_DATE}`)
     await expect(page.getByTestId('prepare-print-box')).toHaveCount(3)
 
@@ -172,6 +182,10 @@ test.describe('Reifen vorbereiten (AUT-1140)', () => {
     await expect(page.getByRole('navigation')).toBeHidden()
     await expect(page.getByRole('button', { name: 'Drucken' })).toBeHidden()
     await expect(page.getByRole('table')).toBeVisible()
+    // The sheet starts at the page edge and is not pushed right by the hidden sidebar.
+    const sheet = await page.locator('#prepare-print-sheet').boundingBox()
+    expect(sheet?.x).toBeLessThanOrEqual(1)
+    expect(sheet?.width).toBeGreaterThanOrEqual(790)
     await attach(page, testInfo, 'tyre-prepare-print-a4-de')
   })
 
@@ -189,17 +203,60 @@ test.describe('Reifen vorbereiten (AUT-1140)', () => {
     await attach(page, testInfo, 'tyre-prepare-flag-off-de-1280')
   })
 
-  test('Scenario 4: the dashboard tile shows open of total and links to the list', async ({ page }, testInfo) => {
+  test('Scenario 4: the dashboard tile follows a change made in the list and links to it', async ({ page }, testInfo) => {
+    // Realtime is switched off in e2e mode, so this shows the tile reading the changed server state; the socket event itself is covered by dashboard-tyre-prepare-refetch.test.tsx.
     await enableFlag(page)
     await mockBootstrap(page)
     await mockPrepareApi(page, seedItems())
     await page.goto('/dashboard')
-
     const tile = page.getByRole('link', { name: /Reifen vorbereiten/ })
     await expect(tile).toContainText('3 / 3 offen')
     await expect(tile).toContainText('1 dringend')
     await attach(page, testInfo, 'tyre-prepare-dashboard-tile-de-1280')
+
     await tile.click()
     await expect(page).toHaveURL(/\/workshop\/tyre-storage\/prepare$/)
+    await page.getByTestId('prepare-row-order-A:set-A').getByRole('button', { name: 'Bereitgestellt' }).click()
+    await expect(page.getByText('2 von 3 offen')).toBeVisible()
+    await page.goto('/dashboard')
+    await expect(page.getByRole('link', { name: /Reifen vorbereiten/ })).toContainText('2 / 3 offen')
+    await attach(page, testInfo, 'tyre-prepare-dashboard-tile-updated-de-1280')
+  })
+
+  test('Scenario 3: a 409 on untick refreshes the list and shows a toast', async ({ page }, testInfo) => {
+    await enableFlag(page)
+    await mockBootstrap(page)
+    const items = seedItems()
+    items[1].prepared = true
+    items[1].preparedAt = '2026-12-06T10:00:00.000Z'
+    const state = await mockPrepareApi(page, items)
+    state.conflictOnDelete = true
+    await page.goto('/workshop/tyre-storage/prepare')
+    const toggle = page.getByTestId('prepare-row-order-A:set-A').getByRole('button', { name: 'Bereitgestellt' })
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+
+    await toggle.click()
+
+    await expect(page.getByText('Geändert. Liste aktualisiert.')).toBeVisible()
+    await expect(toggle).toHaveAttribute('aria-pressed', 'false')
+    await expect(page.getByText('3 von 3 offen')).toBeVisible()
+    await attach(page, testInfo, 'tyre-prepare-conflict-refetch-de-1280')
+  })
+
+  test('Scenario 2: TECH opens the list from the mechanic shell and ticks a row', async ({ page }, testInfo) => {
+    await enableFlag(page, 'TECH')
+    await mockBootstrap(page)
+    const state = await mockPrepareApi(page, seedItems())
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/mechanic/queue')
+    await page.getByRole('link', { name: 'Reifen' }).click()
+    await expect(page).toHaveURL(/\/workshop\/tyre-storage\/prepare$/)
+
+    const toggle = page.getByTestId('prepare-row-order-A:set-A').getByRole('button', { name: 'Bereitgestellt' })
+    await toggle.click()
+
+    await expect(toggle).toHaveAttribute('aria-pressed', 'true')
+    expect(state.puts).toBe(1)
+    await attach(page, testInfo, 'tyre-prepare-tech-ticked-de-375')
   })
 })

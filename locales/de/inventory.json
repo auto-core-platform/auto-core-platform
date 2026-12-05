@@ -439,8 +439,6 @@
       "loading": "Wird geladen…",
       "lead_one": "Vorlauf {{count}} Arbeitstag",
       "lead_other": "Vorlauf {{count}} Arbeitstage",
-      "prevDay": "Vortag",
-      "nextDay": "Folgetag",
       "datePicker": "Datum",
       "sort": "Sortierung",
       "sortBin": "Regal · Fach",

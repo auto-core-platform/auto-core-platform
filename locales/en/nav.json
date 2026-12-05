@@ -36,7 +36,8 @@
     "createTitle": "Create new",
     "punchTitle": "Time clock",
     "punchUnavailable": "Time clock is not available.",
-    "punchLoading": "Loading time clock …"
+    "punchLoading": "Loading time clock …",
+    "tyrePrepare": "Tyres"
   },
   "install": {
     "installApp": "Install app",
@@ -197,9 +198,9 @@
         "description": "Match a vendor invoice to receipts."
       },
       "tyrePrepare": {
-        "heading": "Tires",
-        "label": "Open tire preparation",
-        "description": "Tire jobs of the target day."
+        "heading": "Tyres",
+        "label": "Open tyre preparation",
+        "description": "Tyre jobs of the target day."
       }
     }
   },
@@ -227,6 +228,6 @@
     "mechanicTask": "Task",
     "login": "Sign in",
     "notFound": "Page not found",
-    "tyrePrepare": "Prepare tires"
+    "tyrePrepare": "Prepare tyres"
   }
 }

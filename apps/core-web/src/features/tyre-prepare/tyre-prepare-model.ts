@@ -49,9 +49,3 @@ export function countOpen(items: readonly TyrePrepareItem[]): number {
 export function countUrgentOpen(items: readonly TyrePrepareItem[]): number {
   return items.filter((item) => !item.prepared && item.worstStatus === 'URGENT').length
 }
-
-/** One step of the date picker arrows. The target date itself always comes from the server. */
-export function stepPrepareDate(date: string, direction: -1 | 1): string {
-  const [year, month, day] = date.split('-').map(Number)
-  return new Date(Date.UTC(year, month - 1, day + direction)).toISOString().slice(0, 10)
-}

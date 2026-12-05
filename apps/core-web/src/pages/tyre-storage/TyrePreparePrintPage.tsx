@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react'
+import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -64,10 +65,11 @@ export default function TyrePreparePrintPage() {
   if (isLoading) return <p className="p-8 text-muted-foreground">{t('tyreStorage.prepare.loading')}</p>
   if (isError || !data) return <p className="p-8 text-destructive">{t('tyreStorage.prepare.loadFailed')}</p>
 
-  return (
+  // Portal to <body>: the sheet is anchored to the page, not to the shell's content area next to the sidebar.
+  return createPortal(
     <>
       <style>{PREPARE_PRINT_CSS}</style>
-      <div id="prepare-print-sheet" className="mx-auto max-w-5xl space-y-4 bg-background p-8 text-foreground">
+      <div id="prepare-print-sheet" className="fixed inset-0 z-50 space-y-4 overflow-auto bg-background p-8 text-foreground">
         <div className="prepare-print-actions flex justify-end">
           <Button type="button" data-action-id={ENTITY_ACTION_IDS.workshopTyrePreparePrint} className="min-h-11 gap-2" onClick={() => window.print()}>
             <Printer className="size-4" aria-hidden />
@@ -98,6 +100,7 @@ export default function TyrePreparePrintPage() {
           </table>
         ) : null}
       </div>
-    </>
+    </>,
+    document.body,
   )
 }
