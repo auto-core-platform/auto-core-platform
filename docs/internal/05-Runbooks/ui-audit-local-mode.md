@@ -1,0 +1,50 @@
+# Local UI test mode: `npm run ui-audit:up`
+
+One command starts the app locally with the real backend and a signed test login. No Firebase login is needed. Use it for UI audits, screenshots and manual browser checks. It runs on Windows (Git Bash and PowerShell), macOS and Linux.
+
+```bash
+npm run ui-audit:up      # start as admin, opens on /agent/supervision
+npm run ui-audit:down    # stop everything and free the ports
+```
+
+## What `ui-audit:up` does
+
+1. Uses the worktrees Postgres container (`docker-compose.worktrees.yml`, port 5433) and starts it with `docker compose up -d` if needed. If `DATABASE_URL` is set, it uses that server and its credentials instead, but always with its own database name.
+2. Creates the database `acp_ui_audit` if it is missing, runs `prisma migrate deploy`, and seeds a new database with `prisma db seed` and, if the script exists, `db:seed:ui-audit`. An existing database is not seeded again.
+3. Builds core-api only when `apps/core-api/dist` is missing or older than `src`, then starts it with `NODE_ENV=test` and a new random `TEST_JWT_SECRET`.
+4. Signs a test JWT for the chosen user. The `firebase_uid` is read from the database.
+5. Starts Vite with the token, the API proxy and every `_VITE_FEATURE_*` flag from the `substitutions` in `cloudbuild.yaml`.
+6. Waits until `/api/health` and the web page answer, then prints the web URL, API URL, role, token file and log files.
+
+A second run without `--reset` reuses the database and the build and is ready in about 10 seconds. `ui-audit:up` stops a previous ui-audit run first.
+
+## Options
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `--role admin\|tech\|<email>` | `admin` | `admin` = `testauto@auto.core.at`, `tech` = `tablet-mechanic@auto.core.at` (opens `/mechanic/queue`), or any seeded e-mail |
+| `--reset` | off | Drop and recreate the database, then migrate and seed again |
+| `--db <name>` | `acp_ui_audit` | Database name |
+| `--api-port <port>` | `3385` | core-api port |
+| `--web-port <port>` | `5199` | Vite port |
+| `--allow-partial-seed` | off | Continue when the seed aborts part-way |
+
+Switch the role by running `up` again, for example `npm run ui-audit:up -- --role tech`. In Windows PowerShell 5.1, quote the separator: `npm run ui-audit:up '--' --role tech`.
+
+## When the seed aborts
+
+If `prisma db seed` or `db:seed:ui-audit` fails, `ui-audit:up` stops with an error that names the failed step. The rows seeded before that step exist. Choose one:
+
+- `--allow-partial-seed`: start anyway with the incomplete data (the summary shows `Seed: partial`).
+- Fix the seed, then run again with `--reset`.
+
+## Safety rules
+
+- Local test mode only. The command aborts when `NODE_ENV=production` is set or the database is not on `localhost`/`127.0.0.1`.
+- Secrets, the token, PIDs and logs are stored in `tools/ui-audit/.state/` (gitignored). The console shows the token file path, never the token.
+- `--reset` only drops the ui-audit database, never the database in your `DATABASE_URL`.
+
+## Known limits
+
+- The user menu shows the placeholder identity `e2e-fullstack@auto.core.test`. The API still acts as the chosen user.
+- `tablet-mechanic@auto.core.at` has no linked mechanic in the default seed, so `/mechanic/queue` shows "Mechaniker-Profil nicht verknüpft". `--role grok-bot-tech@auto.core.at` shows a linked mechanic.
