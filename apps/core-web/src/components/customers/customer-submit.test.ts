@@ -15,4 +15,18 @@ describe('buildCustomerPayload', () => {
     expect(payload).not.toHaveProperty('legacy_ids')
     expect(payload).toMatchObject({ first_name: 'Mira', email: 'mira@example.test' })
   })
+
+  it('clears the personal salutation fields when the customer is a company', () => {
+    const payload = buildCustomerPayload({
+      type: 'COMPANY',
+      first_name: 'Max',
+      last_name: 'Muster',
+      salutation: 'MR',
+      title: 'Dr.',
+      title_suffix: 'BSc',
+      letter_salutation: 'Lieber Max',
+    })
+
+    expect(payload).toMatchObject({ salutation: null, title: null, title_suffix: null, letter_salutation: null })
+  })
 })

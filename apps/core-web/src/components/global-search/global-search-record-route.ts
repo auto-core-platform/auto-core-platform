@@ -21,6 +21,7 @@ export type GlobalSearchRecordRef =
   /** A focused row of the vehicle stock list (a draft purchase id, or a stock vehicle id). */
   | { entity: 'vehicle_stock_list'; id: string }
   | { entity: 'vehicle_purchase'; id: string }
+  | { entity: 'vehicle_listing'; id: string }
   | { entity: 'vehicle_sale'; id: string }
   /** A focused leave booking on the leave page. */
   | { entity: 'hr_leave'; id: string }
@@ -108,6 +109,14 @@ export function parseGlobalSearchRecordRef(
     if (id && !route.reservedSegments?.has(id)) {
       return { entity: route.entity, id }
     }
+  }
+
+  const listingVehicleId = matchPath(
+    { path: APP_ROUTE_PATHS.vehicleStockListing, end: true },
+    pathname,
+  )?.params.vehicleId
+  if (listingVehicleId) {
+    return { entity: 'vehicle_listing', id: listingVehicleId }
   }
 
   const vehicleStockId = matchPath(

@@ -498,6 +498,7 @@ const PALETTE_ITEMS: Record<
   vehicle_stock: vehicleStockItems,
   vehicle_stock_list: () => [],
   vehicle_purchase: () => [],
+  vehicle_listing: () => [],
   vehicle_sale: () => [],
   hr_leave: () => [],
 }

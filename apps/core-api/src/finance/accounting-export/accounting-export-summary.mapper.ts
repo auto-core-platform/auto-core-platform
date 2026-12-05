@@ -1,0 +1,96 @@
+import { buildAccountingExportFilenameForRun } from './accounting-export-serializer.registry.js';
+import type { AccountingExportProfileSnapshot } from './accounting-export.types.js';
+
+export const ACCOUNTING_EXPORT_SUMMARY_SELECT = {
+  id: true,
+  legal_entity_id: true,
+  date_from: true,
+  date_to: true,
+  file_sha256: true,
+  document_count: true,
+  row_count: true,
+  byte_length: true,
+  createdAt: true,
+  created_by_user_id: true,
+  site_ids: true,
+  profile_snapshot: true,
+  document_manifest: true,
+} as const;
+
+export function readExportSiteIds(siteIds: unknown): string[] {
+  return Array.isArray(siteIds) ? (siteIds as string[]) : [];
+}
+
+type ExportRunFilenameSource = {
+  id: string;
+  legal_entity_id: string;
+  date_from: Date;
+  date_to: Date;
+  profile_snapshot: unknown;
+};
+
+export function exportRunFilename(exportRun: ExportRunFilenameSource): string {
+  return buildAccountingExportFilenameForRun(
+    (exportRun.profile_snapshot as AccountingExportProfileSnapshot).profileCode,
+    {
+      legalEntityId: exportRun.legal_entity_id,
+      dateFrom: exportRun.date_from.toISOString().slice(0, 10),
+      dateTo: exportRun.date_to.toISOString().slice(0, 10),
+      runId: exportRun.id,
+    },
+  );
+}
+
+export function serializeCreatedExport(
+  exportRun: {
+    id: string;
+    legal_entity_id: string;
+    date_from: Date;
+    date_to: Date;
+    file_sha256: string;
+    document_count: number;
+    row_count: number;
+    createdAt: Date;
+    profile_snapshot: unknown;
+  },
+  filename?: string,
+) {
+  const resolvedFilename = filename ?? exportRunFilename(exportRun);
+
+  return {
+    id: exportRun.id,
+    filename: resolvedFilename,
+    sha256: exportRun.file_sha256,
+    documentCount: exportRun.document_count,
+    rowCount: exportRun.row_count,
+    createdAt: exportRun.createdAt.toISOString(),
+  };
+}
+
+export function serializeExportSummary(exportRun: {
+  id: string;
+  legal_entity_id: string;
+  date_from: Date;
+  date_to: Date;
+  file_sha256: string;
+  document_count: number;
+  row_count: number;
+  byte_length: number;
+  createdAt: Date;
+  created_by_user_id: string | null;
+  profile_snapshot: unknown;
+}) {
+  return {
+    id: exportRun.id,
+    legalEntityId: exportRun.legal_entity_id,
+    dateFrom: exportRun.date_from.toISOString().slice(0, 10),
+    dateTo: exportRun.date_to.toISOString().slice(0, 10),
+    filename: exportRunFilename(exportRun),
+    sha256: exportRun.file_sha256,
+    documentCount: exportRun.document_count,
+    rowCount: exportRun.row_count,
+    byteLength: exportRun.byte_length,
+    createdAt: exportRun.createdAt.toISOString(),
+    createdByUserId: exportRun.created_by_user_id,
+  };
+}

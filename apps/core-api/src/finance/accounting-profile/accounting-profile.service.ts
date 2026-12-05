@@ -1,45 +1,24 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { LegalEntityAccountingProfile } from '@prisma/client';
-import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { assertTenantAdmin } from '../../site/site.authorization.js';
-import {
-  buildRequiredSourceCategories,
-  computeAccountingProfileReadiness,
-} from './accounting-profile-readiness.js';
 import { toAccountingProfileResponse } from './accounting-profile.mapper.js';
 import { UpdateAccountingProfileDto } from './dto/accounting-profile.dto.js';
-import type { AccountingMappingRule } from './accounting-profile.types.js';
 import { defaultChartForProfileCode } from './accounting-chart-catalog.js';
 import {
   defaultFormatVersionForCountry,
   defaultProfileCodeForCountry,
 } from './accounting-profile.codes.js';
+import { assertProfileReadyForEnablement } from './accounting-profile-enablement.js';
 import {
-  parseAccountingProfileSerializerParams,
-  serializeAccountingProfileSerializerParams,
-} from './accounting-profile.serializer-params.js';
-import {
-  computeExportGapFields,
-  exportGapProfileName,
-} from './accounting-profile-export-gaps.js';
-import {
-  type ValidatedAccountingProfilePatch,
-  validateAccountingProfilePatch,
-} from './accounting-profile.validation.js';
-
-function parseStoredMappingRules(value: unknown): AccountingMappingRule[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value as AccountingMappingRule[];
-}
+  buildAccountingProfileUpdateData,
+  toProfilePatchInput,
+} from './accounting-profile-update-data.js';
+import { validateAccountingProfilePatch } from './accounting-profile.validation.js';
 
 @Injectable()
 export class AccountingProfileService {
@@ -79,34 +58,19 @@ export class AccountingProfileService {
       entity.country_iso,
     );
 
-    const patch = validateAccountingProfilePatch(
-      {
-        profileCode: dto.profileCode,
-        formatVersion: dto.formatVersion,
-        chart: dto.chart,
-        accountLength: dto.accountLength,
-        advisorNumber: dto.advisorNumber,
-        clientNumber: dto.clientNumber,
-        fiscalYearStartMonth: dto.fiscalYearStartMonth,
-        defaultDebtorAccount: dto.defaultDebtorAccount,
-        mappingRules: dto.mappingRules,
-        serializerParams: dto.serializerParams,
-        isEnabled: dto.isEnabled,
-      },
-      {
-        countryIso: entity.country_iso,
-        currentProfileCode: existing.profile_code,
-        currentChart: existing.chart,
-        currentIsEnabled: existing.is_enabled,
-        currentSerializerParams: existing.serializer_params,
-      },
-    );
+    const patch = validateAccountingProfilePatch(toProfilePatchInput(dto), {
+      countryIso: entity.country_iso,
+      currentProfileCode: existing.profile_code,
+      currentChart: existing.chart,
+      currentIsEnabled: existing.is_enabled,
+      currentSerializerParams: existing.serializer_params,
+    });
 
     const revenueGroups = await this.loadRevenueGroups(tenantId);
     // Checked on every save that keeps the profile enabled, not only on enabling,
     // so an enabled profile cannot be saved into an incomplete state.
     if (patch.isEnabled === true) {
-      this.assertProfileReadyForEnablement(
+      assertProfileReadyForEnablement(
         existing,
         patch,
         entity.country_iso,
@@ -114,47 +78,7 @@ export class AccountingProfileService {
       );
     }
 
-    const updateData: Prisma.LegalEntityAccountingProfileUpdateManyMutationInput =
-      {
-        version: { increment: 1 },
-      };
-
-    if (patch.profileCode !== undefined) {
-      updateData.profile_code = patch.profileCode;
-    }
-    if (patch.formatVersion !== undefined) {
-      updateData.format_version = patch.formatVersion;
-    }
-    if (patch.chart !== undefined) {
-      updateData.chart = patch.chart;
-    }
-    if (patch.accountLength !== undefined) {
-      updateData.account_length = patch.accountLength;
-    }
-    if (patch.advisorNumber !== undefined) {
-      updateData.advisor_number = patch.advisorNumber;
-    }
-    if (patch.clientNumber !== undefined) {
-      updateData.client_number = patch.clientNumber;
-    }
-    if (patch.fiscalYearStartMonth !== undefined) {
-      updateData.fiscal_year_start_month = patch.fiscalYearStartMonth;
-    }
-    if (patch.defaultDebtorAccount !== undefined) {
-      updateData.default_debtor_account = patch.defaultDebtorAccount;
-    }
-    if (patch.mappingRules !== undefined) {
-      updateData.mapping_rules = patch.mappingRules;
-    }
-    if (patch.serializerParams !== undefined) {
-      // Already merged with the stored params by validateAccountingProfilePatch.
-      updateData.serializer_params = serializeAccountingProfileSerializerParams(
-        patch.serializerParams,
-      ) as Prisma.InputJsonValue;
-    }
-    if (patch.isEnabled !== undefined) {
-      updateData.is_enabled = patch.isEnabled;
-    }
+    const updateData = buildAccountingProfileUpdateData(patch);
 
     const updateResult =
       await this.prisma.legalEntityAccountingProfile.updateMany({
@@ -182,83 +106,6 @@ export class AccountingProfileService {
       entity.country_iso,
       revenueGroups,
     );
-  }
-
-  private assertProfileReadyForEnablement(
-    existing: LegalEntityAccountingProfile,
-    patch: ValidatedAccountingProfilePatch,
-    countryIso: 'AT' | 'DE',
-    revenueGroups: {
-      id: number;
-      name: string;
-      tax_rate: { toString(): string };
-      account_number: string;
-    }[],
-  ): void {
-    const mergedMappingRules =
-      patch.mappingRules ?? parseStoredMappingRules(existing.mapping_rules);
-    const mergedProfileCode =
-      patch.profileCode !== undefined
-        ? patch.profileCode
-        : existing.profile_code;
-
-    const readiness = computeAccountingProfileReadiness({
-      countryIso,
-      profileCode: mergedProfileCode,
-      advisorNumber:
-        patch.advisorNumber !== undefined
-          ? patch.advisorNumber
-          : existing.advisor_number,
-      clientNumber:
-        patch.clientNumber !== undefined
-          ? patch.clientNumber
-          : existing.client_number,
-      accountLength:
-        patch.accountLength !== undefined
-          ? patch.accountLength
-          : existing.account_length,
-      defaultDebtorAccount:
-        patch.defaultDebtorAccount !== undefined
-          ? patch.defaultDebtorAccount
-          : existing.default_debtor_account,
-      mappingRules: mergedMappingRules,
-      requiredSourceCategories: buildRequiredSourceCategories(revenueGroups),
-    });
-
-    if (!readiness.isReady) {
-      const label = exportGapProfileName(mergedProfileCode) ?? 'DATEV';
-      throw new BadRequestException(
-        `Accounting profile mapping must be complete before enabling ${label} export`,
-      );
-    }
-
-    const exportGapProfile = exportGapProfileName(mergedProfileCode);
-    if (exportGapProfile) {
-      const missingFields = computeExportGapFields({
-        profileCode: mergedProfileCode,
-        formatVersion:
-          patch.formatVersion !== undefined
-            ? patch.formatVersion
-            : existing.format_version,
-        chart: patch.chart !== undefined ? patch.chart : existing.chart,
-        accountLength:
-          patch.accountLength !== undefined
-            ? patch.accountLength
-            : existing.account_length,
-        defaultDebtorAccount:
-          patch.defaultDebtorAccount !== undefined
-            ? patch.defaultDebtorAccount
-            : existing.default_debtor_account,
-        serializerParams:
-          patch.serializerParams ??
-          parseAccountingProfileSerializerParams(existing.serializer_params),
-      });
-      if (missingFields.length > 0) {
-        throw new BadRequestException(
-          `${exportGapProfile} export configuration is incomplete: ${missingFields.join(', ')}`,
-        );
-      }
-    }
   }
 
   private async findLegalEntity(tenantId: string, legalEntityId: string) {
