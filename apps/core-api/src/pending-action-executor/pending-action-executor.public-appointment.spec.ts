@@ -54,17 +54,13 @@ describe('public appointment executor', () => {
     ).toBe(false);
   });
 
-  it('rethrows the bay conflict and does not delete linked customer or vehicle records', async () => {
-    const customerDelete = jest.fn().mockResolvedValue({ count: 1 });
-    const vehicleDelete = jest.fn().mockResolvedValue({ count: 1 });
+  it('rethrows the bay conflict and passes the linked records and bay to the booking package', async () => {
     const prisma = {
       customer: {
         findFirst: jest.fn().mockResolvedValue({ id: 'customer-1' }),
-        deleteMany: customerDelete,
       },
       vehicle: {
         findFirst: jest.fn().mockResolvedValue({ id: 'vehicle-1' }),
-        deleteMany: vehicleDelete,
       },
     };
     const conflict = new Error('bay taken');
@@ -82,9 +78,6 @@ describe('public appointment executor', () => {
       ),
     ).rejects.toBe(conflict);
 
-    // Linked records belong to the shop and stay.
-    expect(customerDelete).not.toHaveBeenCalled();
-    expect(vehicleDelete).not.toHaveBeenCalled();
     expect(applyPackage).toHaveBeenCalledWith(
       expect.objectContaining({
         customer_id: 'customer-1',

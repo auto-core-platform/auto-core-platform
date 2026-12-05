@@ -402,7 +402,7 @@
     "MARGIN_SCHEME_SELLER_COUNTRY_UNSUPPORTED": "Margin scheme seller country unsupported.",
     "MAX_ATTEMPTS_EXCEEDED": "Max attempts exceeded.",
     "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "This Idempotency-Key was already used with different data.",
-    "MCP_COMMAND_IN_FLIGHT": "A command with this id is still executing; retry with the same command_id shortly.",
+    "MCP_COMMAND_IN_FLIGHT": "A request with this key is still being processed. Retry shortly with the same key.",
     "MEASUREMENT_CONFLICT": "Measurement conflict.",
     "MESSAGE_INCOMPLETE": "The outbox row has no sender name, subject or body",
     "MESSAGE_INVALID": "The outbox row has a value that is unsafe in an email header",

@@ -6,6 +6,8 @@ export const CANONICAL_EN_MESSAGES = {
   PUBLIC_API_SLOT_UNAVAILABLE: "No bay is free for the requested time.",
   MCP_COMMAND_IDEMPOTENCY_CONFLICT:
     "This Idempotency-Key was already used with different data.",
+  MCP_COMMAND_IN_FLIGHT:
+    "A request with this key is still being processed. Retry shortly with the same key.",
   IDEMPOTENCY_KEY_REQUIRED:
     "The Idempotency-Key header is missing or is not a valid UUID.",
   SESSION_NOT_FOUND: "This command has expired. Please enter it again.",
