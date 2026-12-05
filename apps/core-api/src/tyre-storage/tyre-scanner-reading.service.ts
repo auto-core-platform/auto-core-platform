@@ -56,7 +56,7 @@ export class TyreScannerReadingService {
       note: reading.note ?? null,
     });
     const repeated = await this.prisma.tyreMeasurement.findFirst({
-      where: { tenant_id: tenantId, source_ref: sourceRef },
+      where: { tenant_id: tenantId, site_id: siteId, source_ref: sourceRef },
       select: { id: true },
     });
     if (repeated) {
