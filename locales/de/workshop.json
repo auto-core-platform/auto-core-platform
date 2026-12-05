@@ -1781,6 +1781,7 @@
     "loading": "Lädt …",
     "empty": "Kein passendes Paket",
     "added": "Paket hinzugefügt",
-    "addFailed": "Paket konnte nicht hinzugefügt werden"
+    "addFailed": "Paket konnte nicht hinzugefügt werden",
+    "more": "Weitere Pakete über die Suche eingrenzen"
   }
 }

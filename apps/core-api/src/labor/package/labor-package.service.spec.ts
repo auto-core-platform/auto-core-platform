@@ -42,6 +42,7 @@ function build() {
       findMany: jest.fn().mockResolvedValue([]),
       aggregate: jest.fn().mockResolvedValue({ _max: { version: 2 } }),
       update: jest.fn(),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     laborPackageItem: {
       createMany: jest.fn(),
@@ -249,7 +250,7 @@ describe('LaborPackageService', () => {
     ).rejects.toBeInstanceOf(UnprocessableEntityException);
   });
 
-  it('lists only the version valid today that fits the vehicle', async () => {
+  it('filters brand and validity in the query and by fitment in memory', async () => {
     const { service, prisma } = build();
     prisma.vehicle.findFirst.mockResolvedValue({
       make: 'Volkswagen',
@@ -270,7 +271,6 @@ describe('LaborPackageService', () => {
     };
     prisma.laborPackage.findMany.mockResolvedValue([
       { id: 'a', code: 'A', name: 'A', make_brand_id: 7, versions: [open] },
-      { id: 'b', code: 'B', name: 'B', make_brand_id: 9, versions: [open] },
       {
         id: 'c',
         code: 'C',
@@ -282,6 +282,10 @@ describe('LaborPackageService', () => {
 
     const result = await service.applicable('veh-1');
 
+    const where = prisma.laborPackage.findMany.mock.calls[0][0].where;
+    expect(where.OR).toEqual([{ make_brand_id: null }, { make_brand_id: 7 }]);
+    expect(where.versions.some.valid_from.lte).toBeInstanceOf(Date);
+    expect(result.hasMore).toBe(false);
     expect(result.items).toEqual([
       {
         package_id: 'a',

@@ -3,6 +3,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import {
   FileText,
   ListPlus,
+  PackagePlus,
   Receipt,
   RotateCcw,
   Search,
@@ -49,6 +50,7 @@ export type WorkOrderDetailPageHandlers = {
   reopenTask?: (taskId: string) => void
   addTask?: () => void
   openFitmentSearch?: (taskId: string) => void
+  openPackagePicker?: (taskId: string) => void
   requestDeleteTask?: (taskId: string) => void
   createWarrantyClaim?: () => void
   addNoticeTask?: (noticeId: string) => void
@@ -218,6 +220,19 @@ function taskActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition[
       children: (record) =>
         taskChildren(ENTITY_ACTION_IDS.workOrderFitmentSearch, record, (taskId, page) =>
           page.openFitmentSearch?.(taskId),
+        ),
+      run: () => undefined,
+    },
+    {
+      id: ENTITY_ACTION_IDS.workOrderAddPackage,
+      kind: 'dialog',
+      label: t('taskPackage.add'),
+      icon: PackagePlus,
+      isAllowedForRole: canOpenBackOfficeDetail,
+      isEnabled: (record) => isOrderOpen(record) && hasTasks(record),
+      children: (record) =>
+        taskChildren(ENTITY_ACTION_IDS.workOrderAddPackage, record, (taskId, page) =>
+          page.openPackagePicker?.(taskId),
         ),
       run: () => undefined,
     },

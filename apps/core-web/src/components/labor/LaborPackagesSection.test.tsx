@@ -10,7 +10,7 @@ const state = vi.hoisted(() => ({
 }))
 
 vi.mock('@/api/labor-packages', () => ({
-  useLaborPackages: () => ({ data: { items: state.items }, isLoading: false }),
+  useLaborPackages: () => ({ data: { pages: [{ items: state.items }] }, isLoading: false, hasNextPage: false }),
   useUpdateLaborPackage: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useAddLaborPackageVersion: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useCreateLaborPackage: () => ({ mutateAsync: state.create, isPending: false }),

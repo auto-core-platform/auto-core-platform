@@ -4,7 +4,7 @@
 - A **package** (`LaborPackage`, unique `code` per tenant) has **versions** (`LaborPackageVersion`) and each version has **items** (`LaborPackageItem`: LABOR, PART or TEXT).
 - A version carries an inclusive validity window (`valid_from`, optional `valid_to`), an optional **fixed net price** and an optional fitment (make, model, year range). Windows of one package must not overlap (`LABOR_PACKAGE_VERSION_OVERLAP`).
 - LABOR items reference a labor operation (id or code), PART items a catalog part (id or SKU), TEXT items only carry a description. At least one LABOR/PART item per version.
-- Versions are immutable history: a new version is added instead of rewriting the old one; lines already on tasks keep `package_version_id`.
+- Adding a version closes an open-ended earlier version the day before the new one starts. Existing versions can be corrected via the version PATCH endpoint; lines already added to tasks keep their own prices.
 
 ### Adding a package to a task
 `POST /api/workshop/orders/:id/tasks/:taskId/package-lines { packageId }` (permission `workshop.task.lines.edit`).
@@ -19,7 +19,7 @@ Settings → Labor → "Labor packages": list, create, add a version, (de)activa
 ## Shop supplies surcharge (Kleinmaterial)
 Configured per legal entity (Settings → Legal entities): enabled, percent, base (LABOR / PARTS / BOTH), net cap, revenue group.
 - Added automatically as a FEE line when the invoice **draft** is created. Re-drafting never duplicates it (`is_shop_supplies` flag), and the line stays editable/removable until finalisation.
-- Base lines with cost bearer WARRANTY or INTERNAL are excluded (the cost-bearer field arrives with AUT-640; until then all lines count).
+- Exclusion of WARRANTY/INTERNAL cost bearers is implemented in the helper but not active: task lines have no cost-bearer field until AUT-640, so every line currently counts (tracked as a follow-up).
 - Half-up cent rounding, then capped by the net cap.
 
 ## Import

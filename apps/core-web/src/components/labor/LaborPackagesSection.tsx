@@ -49,7 +49,7 @@ export function LaborPackagesSection() {
     }
   }
 
-  const items = packages.data?.items ?? []
+  const items = packages.data?.pages.flatMap((page) => page.items) ?? []
   return (
     <section className="space-y-3" aria-labelledby="labor-packages-heading" data-testid="labor-packages-section">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -91,6 +91,11 @@ export function LaborPackagesSection() {
           })}
         </ul>
       )}
+      {packages.hasNextPage ? (
+        <Button type='button' variant='outline' className='min-h-11' disabled={packages.isFetchingNextPage} onClick={() => void packages.fetchNextPage()}>
+          {t('labor.packages.loadMore')}
+        </Button>
+      ) : null}
       {editing ? <PackageDialog editing={editing} onClose={() => setEditing(null)} /> : null}
     </section>
   )

@@ -38,7 +38,13 @@ describe('Labor packages (e2e)', () => {
     validTo: null,
     fixedPriceNet: 100,
     items: [
-      { type: 'LABOR', laborOperationCode: opCode, description: 'Arbeit', quantity: 1, unitPrice: 80 },
+      {
+        type: 'LABOR',
+        laborOperationCode: opCode,
+        description: 'Arbeit',
+        quantity: 1,
+        unitPrice: 80,
+      },
       { type: 'TEXT', description: 'Hinweis', quantity: 0 },
     ],
     ...patch,
@@ -84,7 +90,7 @@ describe('Labor packages (e2e)', () => {
     expect(res.body.versions[0].version).toBe(1);
   });
 
-  it('rejects an overlapping version window', async () => {
+  it('closes an open-ended version when a later version starts', async () => {
     const created = await request(app.getHttpServer())
       .post('/api/labor/packages')
       .set('Authorization', `Bearer ${authToken}`)
@@ -93,12 +99,43 @@ describe('Labor packages (e2e)', () => {
     const res = await request(app.getHttpServer())
       .post(`/api/labor/packages/${created.body.id}/versions`)
       .set('Authorization', `Bearer ${authToken}`)
-      .send(version({ validFrom: isoDay(-5) }));
+      .send(version({ validFrom: isoDay(0), fixedPriceNet: 120 }))
+      .expect(201);
+    const byVersion = new Map<number, { validTo: string | null }>(
+      res.body.versions.map(
+        (v: { version: number; valid_to: string | null }) => [
+          v.version,
+          { validTo: v.valid_to },
+        ],
+      ),
+    );
+    expect(byVersion.get(1)?.validTo).toBe(isoDay(-1));
+    expect(byVersion.get(2)?.validTo).toBeNull();
+  });
+
+  it('rejects a version overlapping a bounded earlier window', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/api/labor/packages')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        code: `${PREFIX}B2-${ts}`,
+        name: 'Paket B2',
+        version: version({ validTo: isoDay(-10) }),
+      })
+      .expect(201);
+    const res = await request(app.getHttpServer())
+      .post(`/api/labor/packages/${created.body.id}/versions`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(version({ validFrom: isoDay(-20) }));
     expect([409, 422]).toContain(res.status);
   });
 
   it('rejects a duplicate code', async () => {
-    const body = { code: `${PREFIX}C-${ts}`, name: 'Paket C', version: version() };
+    const body = {
+      code: `${PREFIX}C-${ts}`,
+      name: 'Paket C',
+      version: version(),
+    };
     await request(app.getHttpServer())
       .post('/api/labor/packages')
       .set('Authorization', `Bearer ${authToken}`)
@@ -146,7 +183,9 @@ describe('Labor packages (e2e)', () => {
     let vehicleId: string;
 
     beforeAll(async () => {
-      const site = await prisma.site.findFirstOrThrow({ where: { code: 'MAIN' } });
+      const site = await prisma.site.findFirstOrThrow({
+        where: { code: 'MAIN' },
+      });
       const customer = await prisma.customer.create({
         data: {
           tenant_id: tenantId,
@@ -182,7 +221,11 @@ describe('Labor packages (e2e)', () => {
       ).id;
       taskId = (
         await prisma.workshopTask.create({
-          data: { tenant_id: tenantId, workshop_order_id: orderId, title: 'Paket' },
+          data: {
+            tenant_id: tenantId,
+            workshop_order_id: orderId,
+            title: 'Paket',
+          },
         })
       ).id;
     });
@@ -197,9 +240,27 @@ describe('Labor packages (e2e)', () => {
           version: version({
             fixedPriceNet: 99.99,
             items: [
-              { type: 'LABOR', laborOperationCode: opCode, description: 'A', quantity: 1, unitPrice: 50 },
-              { type: 'LABOR', laborOperationCode: opCode, description: 'B', quantity: 1, unitPrice: 25 },
-              { type: 'LABOR', laborOperationCode: opCode, description: 'C', quantity: 1, unitPrice: 25 },
+              {
+                type: 'LABOR',
+                laborOperationCode: opCode,
+                description: 'A',
+                quantity: 1,
+                unitPrice: 50,
+              },
+              {
+                type: 'LABOR',
+                laborOperationCode: opCode,
+                description: 'B',
+                quantity: 1,
+                unitPrice: 25,
+              },
+              {
+                type: 'LABOR',
+                laborOperationCode: opCode,
+                description: 'C',
+                quantity: 1,
+                unitPrice: 25,
+              },
             ],
           }),
         })

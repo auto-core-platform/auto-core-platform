@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { fetchJsonWithAuth } from './api-error'
 import { laborKeys } from './labor'
 import type { components } from './generated/openapi'
@@ -17,28 +17,30 @@ const json = { 'Content-Type': 'application/json' }
 export const laborPackageKeys = {
   all: [...laborKeys.all, 'packages'] as const,
   list: (includeInactive: boolean) => [...laborPackageKeys.all, 'list', includeInactive] as const,
-  applicable: (vehicleId: string) => [...laborPackageKeys.all, 'applicable', vehicleId] as const,
+  applicable: (vehicleId: string, search: string) => [...laborPackageKeys.all, 'applicable', vehicleId, search] as const,
 }
 
 export function useLaborPackages(includeInactive: boolean) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: laborPackageKeys.list(includeInactive),
-    queryFn: () =>
-      fetchJsonWithAuth<{ items: LaborPackage[] }>(
-        `${PACKAGES_API}?includeInactive=${includeInactive}`,
+    initialPageParam: '',
+    queryFn: ({ pageParam }) =>
+      fetchJsonWithAuth<{ items: LaborPackage[]; nextCursor: string | null }>(
+        `${PACKAGES_API}?includeInactive=${includeInactive}${pageParam ? `&cursor=${encodeURIComponent(pageParam)}` : ''}`,
         'Failed to fetch labor packages',
       ),
+    getNextPageParam: (last) => last.nextCursor ?? undefined,
   })
 }
 
 /** Packages with a version valid today for the vehicle. */
-export function useApplicableLaborPackages(vehicleId: string | undefined, enabled: boolean) {
+export function useApplicableLaborPackages(vehicleId: string | undefined, enabled: boolean, search = '') {
   return useQuery({
-    queryKey: laborPackageKeys.applicable(vehicleId ?? ''),
+    queryKey: laborPackageKeys.applicable(vehicleId ?? '', search),
     enabled: enabled && Boolean(vehicleId),
     queryFn: () =>
-      fetchJsonWithAuth<{ items: ApplicableLaborPackage[] }>(
-        `${PACKAGES_API}/applicable?vehicleId=${encodeURIComponent(vehicleId ?? '')}`,
+      fetchJsonWithAuth<{ items: ApplicableLaborPackage[]; hasMore: boolean }>(
+        `${PACKAGES_API}/applicable?vehicleId=${encodeURIComponent(vehicleId ?? '')}${search.trim() ? `&search=${encodeURIComponent(search.trim())}` : ''}`,
         'Failed to fetch applicable packages',
       ),
   })

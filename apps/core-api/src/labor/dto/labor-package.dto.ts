@@ -200,12 +200,31 @@ export class ListLaborPackagesQueryDto {
   @IsOptional()
   @Matches(/^(true|false)$/)
   includeInactive?: string;
+
+  @ApiPropertyOptional({ description: 'Page size (1-200, default 100).' })
+  @IsOptional()
+  @Matches(/^\d{1,3}$/)
+  limit?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'Cursor from the previous page.',
+  })
+  @IsOptional()
+  @IsUUID()
+  cursor?: string;
 }
 
 export class ApplicableLaborPackagesQueryDto {
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   vehicleId!: string;
+
+  @ApiPropertyOptional({ description: 'Matches code or name.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(80)
+  search?: string;
 }
 
 // ── Response DTOs ─────────────────────────────────────────────────────────────
@@ -303,6 +322,9 @@ export class LaborPackageResponseDto {
 export class LaborPackageListResponseDto {
   @ApiProperty({ type: [LaborPackageResponseDto] })
   items!: LaborPackageResponseDto[];
+
+  @ApiProperty({ nullable: true, type: String })
+  nextCursor!: string | null;
 }
 
 export class ApplicableLaborPackageDto {
@@ -328,4 +350,7 @@ export class ApplicableLaborPackageDto {
 export class ApplicableLaborPackagesResponseDto {
   @ApiProperty({ type: [ApplicableLaborPackageDto] })
   items!: ApplicableLaborPackageDto[];
+
+  @ApiProperty({ description: 'More matches exist; narrow with search.' })
+  hasMore!: boolean;
 }

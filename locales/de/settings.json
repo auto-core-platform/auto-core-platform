@@ -711,7 +711,8 @@
         "items": "Mindestens eine Position",
         "quantity": "Menge muss größer 0 sein",
         "ref": "Referenz (Arbeitscode, Teilenummer) bzw. Text angeben"
-      }
+      },
+      "loadMore": "Mehr laden"
     }
   },
   "voiceTranslation": {
@@ -987,7 +988,7 @@
     "shopSupplies": {
       "title": "Kleinmaterial-Pauschale",
       "infoLabel": "Hinweis zur Kleinmaterial-Pauschale",
-      "info": "Wird beim Erstellen des Rechnungsentwurfs automatisch als Position ergänzt und kann vor dem Abschluss bearbeitet oder entfernt werden. Nicht für Garantie- und Intern-Aufträge.",
+      "info": "Wird beim Erstellen des Rechnungsentwurfs automatisch als Position ergänzt und kann vor dem Abschluss bearbeitet oder entfernt werden.",
       "enabled": "Automatisch berechnen",
       "percent": "Prozentsatz (%)",
       "base": "Berechnungsbasis",

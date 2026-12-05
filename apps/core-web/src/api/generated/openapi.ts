@@ -11998,6 +11998,7 @@ export interface components {
         };
         LaborPackageListResponseDto: {
             items: components["schemas"]["LaborPackageResponseDto"][];
+            nextCursor: string | null;
         };
         ApplicableLaborPackageDto: {
             /** Format: uuid */
@@ -12012,6 +12013,8 @@ export interface components {
         };
         ApplicableLaborPackagesResponseDto: {
             items: components["schemas"]["ApplicableLaborPackageDto"][];
+            /** @description More matches exist; narrow with search. */
+            hasMore: boolean;
         };
         LaborPackageItemInputDto: {
             /** @enum {string} */
@@ -23670,8 +23673,12 @@ export interface operations {
     LaborPackageController_list: {
         parameters: {
             query?: {
+                /** @description Cursor from the previous page. */
+                cursor?: string;
                 /** @description Include inactive packages. */
                 includeInactive?: string;
+                /** @description Page size (1-200, default 100). */
+                limit?: string;
                 /** @description Matches code or name. */
                 search?: string;
             };
@@ -23717,6 +23724,8 @@ export interface operations {
     LaborPackageController_applicable: {
         parameters: {
             query: {
+                /** @description Matches code or name. */
+                search?: string;
                 vehicleId: string;
             };
             header?: never;

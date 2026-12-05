@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { createMockLegalEntity } from './utils/mock-factories';
+import { createMockLegalEntity, createMockWorkshopOrder } from './utils/mock-factories';
 
 const PACKAGE = {
   id: 'pkg-1',
@@ -37,7 +37,7 @@ test.describe('Labor packages and shop supplies settings', () => {
     await new AutoCorePage(page, DE_SETTINGS.page.title).navigate('/settings/labor');
     await expect(page.getByTestId('labor-package-SVC-BASIC')).toBeVisible();
     await testInfo.attach('labor-packages-list-de-375', {
-      body: await page.screenshot(),
+      body: await page.getByTestId('labor-packages-section').screenshot(),
       contentType: 'image/png',
     });
   });
@@ -47,12 +47,12 @@ test.describe('Labor packages and shop supplies settings', () => {
     await new AutoCorePage(page, DE_SETTINGS.page.title).navigate('/settings/labor');
     await expect(page.getByTestId('labor-packages-empty')).toBeVisible();
     await testInfo.attach('labor-packages-empty-de-375', {
-      body: await page.screenshot(),
+      body: await page.getByTestId('labor-packages-section').screenshot(),
       contentType: 'image/png',
     });
   });
 
-  test('incomplete package is rejected before any request (error)', async ({ page }) => {
+  test('incomplete package is rejected before any request (error)', async ({ page }, testInfo) => {
     await mockLaborSettings(page, []);
     let posted = false;
     await page.route(AutoCorePage.apiRouteMatcher('/api/labor/packages'), async (route) => {
@@ -63,6 +63,10 @@ test.describe('Labor packages and shop supplies settings', () => {
     await page.getByRole('button', { name: 'Paket anlegen' }).click();
     await page.getByRole('button', { name: 'Speichern' }).click();
     await expect(page.getByText('Code und Name angeben')).toBeVisible();
+    await testInfo.attach('labor-package-error-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
     expect(posted).toBe(false);
   });
 
@@ -94,5 +98,74 @@ test.describe('Labor packages and shop supplies settings', () => {
     await page.getByRole('button', { name: 'Speichern' }).first().click();
     await expect.poll(() => patched?.shopSuppliesPercent).toBe(5);
     expect(patched?.shopSuppliesEnabled).toBe(true);
+  });
+
+  test('package picker adds the package lines to a task (happy)', async ({ page }, testInfo) => {
+    const order = {
+      ...createMockWorkshopOrder({ id: 'wo-pkg', order_number: 'WO-PKG-1', status: 'INTAKE' }),
+      vehicle_id: 'veh-pkg',
+    };
+    const packageLine = {
+      id: 'line-pkg-1',
+      type: 'LABOR',
+      itemNo: 'SVC-BASIC',
+      description: 'Basisservice Arbeit',
+      qty: 1,
+      unitPrice: 199,
+      packageVersionId: 'ver-1',
+      packageGroupId: 'grp-1',
+    };
+    let added = false;
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-pkg'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          ...order,
+          tasks: order.tasks.map((task) => ({
+            ...task,
+            lineItems: added ? [...task.lineItems, packageLine] : task.lineItems,
+          })),
+        }),
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-pkg/estimates'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/labor/packages/applicable'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          hasMore: false,
+          items: [
+            { package_id: 'pkg-1', code: 'SVC-BASIC', name: 'Basisservice', version_id: 'ver-1', version: 1, fixed_price_net: '199.00' },
+          ],
+        }),
+      }),
+    );
+    await page.route(
+      AutoCorePage.apiRouteMatcher('/api/workshop/orders/wo-pkg/tasks/TASK-1/package-lines'),
+      (route) => {
+        added = true;
+        return route.fulfill({ status: 201, contentType: 'application/json', body: '{}' });
+      },
+    );
+    await new AutoCorePage(page, 'Order').navigate('/workshop/orders/wo-pkg');
+    await page.getByRole('button', { name: /General Inspection/ }).click({ position: { x: 20, y: 10 } });
+    const trigger = page.getByTestId('task-package-trigger-TASK-1');
+    await trigger.scrollIntoViewIfNeeded();
+    await trigger.click();
+    await expect(page.getByText('Basisservice')).toBeVisible();
+    await testInfo.attach('task-package-picker-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    await page.getByText('Basisservice').click();
+    await expect(page.getByText('Basisservice Arbeit').first()).toBeVisible();
+    await testInfo.attach('task-package-lines-added-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 });

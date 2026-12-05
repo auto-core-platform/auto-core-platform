@@ -30,6 +30,12 @@ import {
 } from './labor-package-version.select.js';
 
 const toDay = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+const APPLICABLE_LIMIT = 100;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const searchFilter = (term: string): Prisma.LaborPackageWhereInput[] => [
+  { code: { contains: term, mode: 'insensitive' } },
+  { name: { contains: term, mode: 'insensitive' } },
+];
 const trimOrNull = (value: string | null | undefined) =>
   value?.trim() ? value.trim() : null;
 
@@ -45,24 +51,23 @@ export class LaborPackageService {
   ): Promise<LaborPackageListResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const search = query.search?.trim();
+    const limit = Math.min(Math.max(Number(query.limit) || 100, 1), 200);
     const rows = await this.prisma.laborPackage.findMany({
       where: {
         tenant_id: tenantId,
         ...(query.includeInactive === 'true' ? {} : { is_active: true }),
-        ...(search
-          ? {
-              OR: [
-                { code: { contains: search, mode: 'insensitive' } },
-                { name: { contains: search, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
+        ...(search ? { OR: searchFilter(search) } : {}),
       },
-      orderBy: [{ code: 'asc' }],
-      take: 500,
+      orderBy: [{ code: 'asc' }, { id: 'asc' }],
+      take: limit + 1,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       include: packageInclude,
     });
-    return { items: rows.map(toLaborPackageResponse) };
+    const page = rows.slice(0, limit);
+    return {
+      items: page.map(toLaborPackageResponse),
+      nextCursor: rows.length > limit ? page[page.length - 1].id : null,
+    };
   }
 
   async get(id: string): Promise<LaborPackageResponseDto> {
@@ -72,6 +77,7 @@ export class LaborPackageService {
 
   async applicable(
     vehicleId: string,
+    search?: string,
   ): Promise<ApplicableLaborPackagesResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const vehicle = await this.prisma.vehicle.findFirst({
@@ -81,20 +87,26 @@ export class LaborPackageService {
     if (!vehicle) {
       throw new NotFoundException(`Vehicle ${vehicleId} not found`);
     }
+    const today = toDay(new Date().toISOString().slice(0, 10));
+    const term = search?.trim();
     const packages = await this.prisma.laborPackage.findMany({
-      where: { tenant_id: tenantId, is_active: true },
+      where: {
+        tenant_id: tenantId,
+        is_active: true,
+        OR: [{ make_brand_id: null }, { make_brand_id: vehicle.make_brand_id }],
+        versions: {
+          some: {
+            valid_from: { lte: today },
+            OR: [{ valid_to: null }, { valid_to: { gte: today } }],
+          },
+        },
+        ...(term ? { AND: [{ OR: searchFilter(term) }] } : {}),
+      },
       orderBy: { code: 'asc' },
-      take: 500,
+      take: APPLICABLE_LIMIT + 1,
       include: { versions: true },
     });
-    const today = toDay(new Date().toISOString().slice(0, 10));
-    const items = packages.flatMap((pkg) => {
-      if (
-        pkg.make_brand_id !== null &&
-        pkg.make_brand_id !== vehicle.make_brand_id
-      ) {
-        return [];
-      }
+    const items = packages.slice(0, APPLICABLE_LIMIT).flatMap((pkg) => {
       const version = selectPackageVersion(pkg.versions, today, vehicle);
       return version
         ? [
@@ -109,7 +121,7 @@ export class LaborPackageService {
           ]
         : [];
     });
-    return { items };
+    return { items, hasMore: packages.length > APPLICABLE_LIMIT };
   }
 
   async create(dto: CreateLaborPackageDto): Promise<LaborPackageResponseDto> {
@@ -181,6 +193,12 @@ export class LaborPackageService {
           dto,
           undefined,
         );
+        await this.closeOpenEndedVersion(
+          tx,
+          tenantId,
+          id,
+          toDay(resolved.validFrom),
+        );
         await this.assertNoOverlap(tx, tenantId, id, resolved, null);
         const last = await tx.laborPackageVersion.aggregate({
           where: { tenant_id: tenantId, package_id: id },
@@ -235,6 +253,24 @@ export class LaborPackageService {
       { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
     );
     return toLaborPackageResponse(await this.load(tenantId, id));
+  }
+
+  /** An open-ended version ends the day before a later version starts. */
+  private async closeOpenEndedVersion(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    packageId: string,
+    newFrom: Date,
+  ) {
+    await tx.laborPackageVersion.updateMany({
+      where: {
+        tenant_id: tenantId,
+        package_id: packageId,
+        valid_to: null,
+        valid_from: { lt: newFrom },
+      },
+      data: { valid_to: new Date(newFrom.getTime() - DAY_MS) },
+    });
   }
 
   private async load(tenantId: string, id: string) {

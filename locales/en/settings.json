@@ -711,7 +711,8 @@
         "items": "At least one item",
         "quantity": "Quantity must be above 0",
         "ref": "Enter a reference (labor code, part number) or text"
-      }
+      },
+      "loadMore": "Load more"
     }
   },
   "voiceTranslation": {
@@ -987,7 +988,7 @@
     "shopSupplies": {
       "title": "Shop supplies surcharge",
       "infoLabel": "Shop supplies surcharge info",
-      "info": "Added automatically as a line when the invoice draft is created; it can be edited or removed before finalising. Not applied to warranty and internal orders.",
+      "info": "Added automatically as a line when the invoice draft is created; it can be edited or removed before finalising.",
       "enabled": "Calculate automatically",
       "percent": "Percent (%)",
       "base": "Base",

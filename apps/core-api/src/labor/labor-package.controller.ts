@@ -34,7 +34,7 @@ export class LaborPackageController {
   @Get('applicable')
   @ApiOkResponse({ type: ApplicableLaborPackagesResponseDto })
   applicable(@Query() query: ApplicableLaborPackagesQueryDto) {
-    return this.packages.applicable(query.vehicleId);
+    return this.packages.applicable(query.vehicleId, query.search);
   }
 
   @Get(':id')

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { PackagePlus } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -16,6 +16,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency } from '@/lib/utils'
+import { consumePendingPackagePicker, onPackagePickerRequest } from './package-picker-request'
 
 /** Adds the lines of a labor package (valid today for the order vehicle) to one task. */
 export function TaskPackagePicker({
@@ -30,8 +31,16 @@ export function TaskPackagePicker({
   disabled: boolean
 }) {
   const { t } = useTranslation('workshop')
-  const [open, setOpen] = useState(false)
-  const packages = useApplicableLaborPackages(vehicleId ?? undefined, open)
+  const [open, setOpen] = useState(() => consumePendingPackagePicker(taskId))
+  const [search, setSearch] = useState('')
+  useEffect(
+    () =>
+      onPackagePickerRequest((requested) => {
+        if (requested === taskId && consumePendingPackagePicker(taskId)) setOpen(true)
+      }),
+    [taskId],
+  )
+  const packages = useApplicableLaborPackages(vehicleId ?? undefined, open, search)
   const addPackage = useAddTaskPackage(workshopOrderId, taskId)
   if (disabled || !vehicleId) return null
 
@@ -54,8 +63,8 @@ export function TaskPackagePicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[min(22rem,calc(100vw-2rem))] p-0">
-        <Command>
-          <CommandInput placeholder={t('taskPackage.search')} />
+        <Command shouldFilter={false}>
+          <CommandInput placeholder={t('taskPackage.search')} value={search} onValueChange={setSearch} />
           <CommandList>
             <CommandEmpty>{packages.isLoading ? t('taskPackage.loading') : t('taskPackage.empty')}</CommandEmpty>
             <CommandGroup>
@@ -78,6 +87,9 @@ export function TaskPackagePicker({
                 </CommandItem>
               ))}
             </CommandGroup>
+            {packages.data?.hasMore ? (
+              <p className='px-3 py-2 text-xs text-muted-foreground'>{t('taskPackage.more')}</p>
+            ) : null}
           </CommandList>
         </Command>
       </PopoverContent>

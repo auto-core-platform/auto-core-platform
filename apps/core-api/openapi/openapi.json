@@ -14203,10 +14203,29 @@
         "operationId": "LaborPackageController_list",
         "parameters": [
           {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Cursor from the previous page.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
             "name": "includeInactive",
             "required": false,
             "in": "query",
             "description": "Include inactive packages.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size (1-200, default 100).",
             "schema": {
               "type": "string"
             }
@@ -14271,6 +14290,15 @@
       "get": {
         "operationId": "LaborPackageController_applicable",
         "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Matches code or name.",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "vehicleId",
             "required": true,
@@ -40713,10 +40741,15 @@
             "items": {
               "$ref": "#/components/schemas/LaborPackageResponseDto"
             }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
           }
         },
         "required": [
-          "items"
+          "items",
+          "nextCursor"
         ]
       },
       "ApplicableLaborPackageDto": {
@@ -40761,10 +40794,15 @@
             "items": {
               "$ref": "#/components/schemas/ApplicableLaborPackageDto"
             }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "More matches exist; narrow with search."
           }
         },
         "required": [
-          "items"
+          "items",
+          "hasMore"
         ]
       },
       "LaborPackageItemInputDto": {

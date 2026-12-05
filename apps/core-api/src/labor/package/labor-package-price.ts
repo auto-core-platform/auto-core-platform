@@ -50,7 +50,10 @@ export function distributeFixedPrice(
     shares.push(share);
     allocated += share;
   });
-  shares[shares.length - 1] += target - allocated;
+  const last = shares.length - 1;
+  const remainder = shares[last] + target - allocated;
+  // Never a negative share; any difference settles on the residual line.
+  shares[last] = remainder < 0n ? 0n : remainder;
 
   let actual = new Prisma.Decimal(0);
   pricedIdx.forEach((lineIndex, k) => {

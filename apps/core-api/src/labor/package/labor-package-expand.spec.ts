@@ -169,3 +169,17 @@ describe('expandPackageItems fallbacks', () => {
     expect(netTotal(lines).toFixed(2)).toBe('0.00');
   });
 });
+
+describe('distributeFixedPrice rounding edge', () => {
+  it('never gives a line a negative price and keeps the total exact', () => {
+    const lines = Array.from({ length: 5 }, () => ({
+      quantity: dec(1),
+      unit_price: dec('1.00'),
+      priced: true,
+    }));
+    const { unitPrices, residual } = distributeFixedPrice(lines, dec('0.03'));
+    expect(unitPrices.every((price) => price.gte(0))).toBe(true);
+    const sum = unitPrices.reduce((acc, price) => acc.add(price), dec(0));
+    expect(sum.add(residual).toFixed(2)).toBe('0.03');
+  });
+});
