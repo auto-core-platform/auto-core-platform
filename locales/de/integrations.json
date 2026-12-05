@@ -11,7 +11,11 @@
       "A30902": "Der Benutzer ist nicht verknüpft.",
       "A30903": "Dieses Modul ist nicht aktiviert.",
       "A30904": "Dafür fehlt die Berechtigung.",
-      "A20103": "Standortwechsel nur über Umlagerungsauftrag."
+      "A20103": "Standortwechsel nur über Umlagerungsauftrag.",
+      "A10602": "Bitte für jeden Reifen eine Profiltiefe eingeben.",
+      "A10603": "Der DOT-Code ist ungültig.",
+      "A20602": "Dieser Lagerplatz ist bereits belegt.",
+      "A20603": "Dieser Einlagerungsauftrag hat kein Fahrzeug."
     }
   }
 }

@@ -168,6 +168,205 @@
         "EndpointIdentifier",
         "Number"
       ]
+    },
+    "Customer": {
+      "sequence": ["Number", "Name"],
+      "mandatory": ["Number", "Name"]
+    },
+    "GetDepotOrdersResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "DepotOrders"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "DepotOrders"],
+      "children": {
+        "DepotOrders": "ArrayOfDepotOrder"
+      }
+    },
+    "DepotOrder": {
+      "sequence": [
+        "Id",
+        "Number",
+        "Name",
+        "Date",
+        "StorageCode",
+        "StorageSuggestion",
+        "StorageChangeDate",
+        "Type",
+        "Customer",
+        "Vehicle",
+        "Wheels",
+        "Notes",
+        "StoredRelatedDepotOrder",
+        "AllowRemoveFromStorage"
+      ],
+      "mandatory": [
+        "Id",
+        "Number",
+        "Name",
+        "Date",
+        "StorageCode",
+        "StorageSuggestion",
+        "StorageChangeDate",
+        "Type",
+        "Customer",
+        "Vehicle",
+        "Wheels",
+        "Notes",
+        "AllowRemoveFromStorage"
+      ],
+      "children": {
+        "Customer": "Customer",
+        "Vehicle": "Vehicle",
+        "Wheels": "WheelSet",
+        "StoredRelatedDepotOrder": "DepotOrder"
+      }
+    },
+    "Vehicle": {
+      "sequence": ["VIN", "LicensePlate", "Model"],
+      "mandatory": ["VIN", "LicensePlate", "Model"]
+    },
+    "WheelSet": {
+      "sequence": [
+        "Front",
+        "Back",
+        "AllowDivergentAxleSpecifications",
+        "RunFlat",
+        "ManufacturerMarking",
+        "WheelBolt",
+        "WheelCover",
+        "HubCover",
+        "TirePressureMonitoringSystem",
+        "AdditionalDamageNotes",
+        "TireTypeValues",
+        "TireDamageValues",
+        "TireManufacturerValues",
+        "TireSpeedIndexValues",
+        "RimTypeValues",
+        "TireReinforcementTypeValues",
+        "RimManufacturerValues",
+        "TireModelLookupValues"
+      ],
+      "mandatory": [
+        "Front",
+        "Back",
+        "AllowDivergentAxleSpecifications",
+        "AdditionalDamageNotes",
+        "TireTypeValues",
+        "TireDamageValues",
+        "TireManufacturerValues",
+        "TireSpeedIndexValues",
+        "RimTypeValues",
+        "TireReinforcementTypeValues",
+        "RimManufacturerValues",
+        "TireModelLookupValues"
+      ],
+      "children": {
+        "Front": "Axle",
+        "Back": "Axle"
+      }
+    },
+    "Axle": {
+      "sequence": ["Left", "Right", "TireSpecifications", "RimSpecifications"],
+      "mandatory": ["Left", "Right", "TireSpecifications", "RimSpecifications"],
+      "children": {
+        "Left": "Wheel",
+        "Right": "Wheel",
+        "TireSpecifications": "TireSpecification",
+        "RimSpecifications": "RimSpecification"
+      }
+    },
+    "Wheel": {
+      "sequence": ["DOT", "ProfileDepth", "Damages"],
+      "mandatory": ["DOT", "Damages"]
+    },
+    "TireSpecification": {
+      "sequence": [
+        "Width",
+        "WidthHeightRatio",
+        "Diameter",
+        "Manufacturer",
+        "Model",
+        "LoadCapacity",
+        "SpeedIndex",
+        "Type",
+        "ReinforcementType"
+      ],
+      "mandatory": [
+        "Manufacturer",
+        "Model",
+        "SpeedIndex",
+        "Type",
+        "ReinforcementType"
+      ]
+    },
+    "RimSpecification": {
+      "sequence": ["Type", "Manufacturer", "Style"],
+      "mandatory": ["Type", "Manufacturer", "Style"]
+    },
+    "GetDepotOrderStorageInfoResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "DepotOrderStorageInfo"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "DepotOrderStorageInfo"
+      ],
+      "children": {
+        "DepotOrderStorageInfo": "DepotOrderStorageInfo"
+      }
+    },
+    "DepotOrderStorageInfo": {
+      "sequence": ["Code", "DescriptiveCode", "Name", "LineItems"],
+      "mandatory": ["Code", "DescriptiveCode", "Name", "LineItems"],
+      "children": {
+        "LineItems": "ArrayOfDepotOrderStorageInfoLineItem"
+      }
+    },
+    "DepotOrderStorageInfoLineItem": {
+      "sequence": ["DepotOrder"],
+      "mandatory": ["DepotOrder"],
+      "children": {
+        "DepotOrder": "DepotOrder"
+      }
+    },
+    "AssignStorageToDepotOrderResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage"]
+    },
+    "RemoveDepotOrderFromStorageResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage"]
+    },
+    "RecordTireConditionsForDepotOrderResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "DepotOrder"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "DepotOrder"],
+      "children": {
+        "DepotOrder": "DepotOrder"
+      }
+    },
+    "RecordWheelSetSpecificationForDepotOrderResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "DepotOrder"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "DepotOrder"],
+      "children": {
+        "DepotOrder": "DepotOrder"
+      }
+    },
+    "ArrayOfDepotOrder": {
+      "sequence": ["DepotOrder"],
+      "mandatory": [],
+      "children": {
+        "DepotOrder": "DepotOrder"
+      }
+    },
+    "ArrayOfDepotOrderStorageInfoLineItem": {
+      "sequence": ["DepotOrderStorageInfoLineItem"],
+      "mandatory": [],
+      "children": {
+        "DepotOrderStorageInfoLineItem": "DepotOrderStorageInfoLineItem"
+      }
     }
   }
 }

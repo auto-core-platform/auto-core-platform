@@ -3,6 +3,10 @@ import { createArticleHandlers } from './articles/article-handlers.js';
 import { createTransferHandlers } from './articles/transfer-handlers.js';
 import { ScannerTransferService } from './articles/scanner-transfer.service.js';
 import { InventoryModule } from '../../inventory/inventory.module.js';
+import { createDepotHandlers } from './depot/depot-handlers.js';
+import { ScannerDepotReadService } from './depot/depot-read.service.js';
+import { ScannerDepotWriteService } from './depot/depot-write.service.js';
+import { TyreStorageModule } from '../../tyre-storage/tyre-storage.module.js';
 import { ScannerArticleReadService } from './articles/scanner-article-read.service.js';
 import { AuditModule } from '../../audit/audit.module.js';
 import { ScannerIntegrationController } from './admin/scanner-integration.controller.js';
@@ -30,7 +34,13 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
  * installation, user link, module flag and permission. The SOAP endpoint (AS-1b) is `soap/`.
  */
 @Module({
-  imports: [PrismaModule, CommonModule, AuditModule, InventoryModule],
+  imports: [
+    PrismaModule,
+    CommonModule,
+    AuditModule,
+    InventoryModule,
+    TyreStorageModule,
+  ],
   controllers: [AutoscanSoapController, ScannerIntegrationController],
   providers: [
     ScannerIntegrationService,
@@ -38,6 +48,8 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
     ScannerLocaleService,
     ScannerArticleReadService,
     ScannerTransferService,
+    ScannerDepotReadService,
+    ScannerDepotWriteService,
     // Operation tickets add their handlers here (ADR-0044 section 13).
     {
       provide: SCANNER_OPERATION_HANDLERS,
@@ -45,14 +57,19 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
         runner: ScannerSiteRunner,
         reader: ScannerArticleReadService,
         transfers: ScannerTransferService,
+        depotReader: ScannerDepotReadService,
+        depotWriter: ScannerDepotWriteService,
       ): ScannerOperationHandler[] => [
         ...createArticleHandlers(runner, reader),
         ...createTransferHandlers(runner, reader, transfers),
+        ...createDepotHandlers(runner, depotReader, depotWriter),
       ],
       inject: [
         ScannerSiteRunner,
         ScannerArticleReadService,
         ScannerTransferService,
+        ScannerDepotReadService,
+        ScannerDepotWriteService,
       ],
     },
     ScannerLookupService,

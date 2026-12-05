@@ -40,9 +40,33 @@ export function buildLegalEntityProfileUpdateData(
     }
   }
 
+  applyShopSuppliesUpdate(data, dto);
+
   if (dto.rksvMode !== undefined) {
     data.rksv_mode = dto.rksvMode;
   }
 
   return data;
+}
+
+function applyShopSuppliesUpdate(
+  data: Record<string, unknown>,
+  dto: UpdateLegalEntityDto,
+): void {
+  if (dto.shopSuppliesEnabled !== undefined) {
+    data.shop_supplies_enabled = dto.shopSuppliesEnabled;
+  }
+  if (dto.shopSuppliesPercent !== undefined) {
+    data.shop_supplies_percent = dto.shopSuppliesPercent;
+  }
+  if (dto.shopSuppliesBase !== undefined) {
+    data.shop_supplies_base = dto.shopSuppliesBase;
+  }
+  if (dto.shopSuppliesCapNet !== undefined) {
+    data.shop_supplies_cap_net = dto.shopSuppliesCapNet;
+  }
+  if (dto.shopSuppliesRevenueGroup !== undefined) {
+    data.shop_supplies_revenue_group =
+      dto.shopSuppliesRevenueGroup?.trim() || null;
+  }
 }

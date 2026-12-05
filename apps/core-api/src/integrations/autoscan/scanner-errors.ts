@@ -26,3 +26,18 @@ export class ScannerError extends Error {
     this.soapStatusCode = SCANNER_ERRORS[code];
   }
 }
+
+/**
+ * A business refusal with its own `A<T><CC><II>` code and `DisplayMessage` key (ADR-0044 section 1), for the
+ * cases where the scanner user needs more than the generic text of the failure type. The code is stable; the
+ * technical message is English and carries no request data.
+ */
+export class ScannerBusinessError extends Error {
+  constructor(
+    readonly soapStatusCode: string,
+    readonly technicalMessage: string,
+  ) {
+    super(soapStatusCode);
+    this.name = 'ScannerBusinessError';
+  }
+}

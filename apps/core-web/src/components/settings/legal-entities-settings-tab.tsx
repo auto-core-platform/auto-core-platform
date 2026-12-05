@@ -46,6 +46,7 @@ import { useIsMobile } from '@/hooks/use-mobile'
 import { formatPercent } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { SettingsTabLoadingState } from '@/components/settings/settings-tab-shared'
+import { ShopSuppliesCard } from './ShopSuppliesCard'
 
 type SellerFormState = {
   name: string
@@ -1303,6 +1304,7 @@ export function LegalEntitiesSettingsTab() {
             entity={selectedEntity}
             onSaved={(updated) => setSelectedEntity(updated)}
           />
+          <ShopSuppliesCard entity={selectedEntity} onSaved={(updated) => setSelectedEntity(updated)} />
           <LegalEntityAccountingProfileForm entity={selectedEntity} />
           <DocumentBrandingSettings entity={selectedEntity} />
         </>
