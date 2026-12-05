@@ -15,6 +15,7 @@ async function mockJson(page: Page, path: string, body: unknown) {
 async function mockCustomers(page: Page, onCreate: (body: Record<string, unknown>) => void) {
   await mockJson(page, '/api/me/sites', []);
   await mockJson(page, '/api/saved-views', []);
+  await mockJson(page, '/api/labor/price-groups', { data: [] });
   await mockJson(page, '/api/customers/capped-count', { count: 0, isCapped: false });
   await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
     if (route.request().method() === 'POST') {
