@@ -1,3 +1,4 @@
+import { assertOrderEditable } from './workshop-order.helpers.js';
 import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
@@ -6,11 +7,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import {
-  Prisma,
-  WorkshopOrderPurpose,
-  WorkshopOrderStatus,
-} from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { isRetryableTransactionError } from '../common/prisma/is-retryable-transaction-error.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -115,7 +112,7 @@ export class WorkshopPackageLineService {
     if (!task) {
       throw new NotFoundException(`Workshop task ${taskId} was not found`);
     }
-    this.assertEditable(task.workshop_order);
+    assertOrderEditable(task.workshop_order);
 
     const pkg = await tx.laborPackage.findFirst({
       where: { id: packageId, tenant_id: tenantId, is_active: true },
@@ -179,18 +176,5 @@ export class WorkshopPackageLineService {
       })),
       lineItemsVersion: task.line_items_version + 1,
     };
-  }
-
-  private assertEditable(order: {
-    status: WorkshopOrderStatus;
-    purpose: WorkshopOrderPurpose;
-  }): void {
-    if (
-      order.status === WorkshopOrderStatus.INVOICED ||
-      (order.purpose === WorkshopOrderPurpose.STOCK_PREP &&
-        order.status === WorkshopOrderStatus.COMPLETED)
-    ) {
-      throw new ConflictException('Workshop order cannot be edited');
-    }
   }
 }

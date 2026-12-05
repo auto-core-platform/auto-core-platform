@@ -1,5 +1,5 @@
 import {
-  ConflictException,
+  BadRequestException,
   ForbiddenException,
   NotFoundException,
   UnprocessableEntityException,
@@ -211,7 +211,7 @@ describe('WorkshopPackageLineService', () => {
   it('refuses an invoiced order and a role without task write access', async () => {
     await expect(
       build({ status: 'INVOICED' }).service.addPackage('o', 't', 'p'),
-    ).rejects.toBeInstanceOf(ConflictException);
+    ).rejects.toBeInstanceOf(BadRequestException);
     await expect(
       build({ role: 'TECH' }).service.addPackage('o', 't', 'p'),
     ).rejects.toBeInstanceOf(ForbiddenException);

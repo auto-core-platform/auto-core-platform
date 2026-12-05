@@ -463,6 +463,37 @@ function TaskRowActions({
   )
 }
 
+const EMPTY_TASK_TOTALS = {
+  parts: 0,
+  fees: 0,
+  labor: 0,
+  total: 0,
+  laborStandardHours: 0,
+  laborActualHours: 0,
+  laborInternalCost: 0,
+  hasLaborCostData: false,
+}
+
+function toTaskLineItems(task: TaskAccordionRowProps['task']): TaskLineItem[] {
+  return (task.lineItems ?? []).map((item, index) => ({
+    id: item.id ?? `tmp-${task.id}-${index}`,
+    type: item.type,
+    itemNo: item.itemNo,
+    description: item.description,
+    qty: item.qty,
+    unitPrice: item.unitPrice,
+    laborOperationId: item.laborOperationId,
+    standardAw: item.standardAw ?? null,
+    actualHours: item.actualHours ?? null,
+    internalCostRate: item.internalCostRate ?? null,
+  }))
+}
+
+function countLineTypes(lineItems: TaskLineItem[]) {
+  const count = (type: TaskLineItem['type']) => lineItems.filter((item) => item.type === type).length
+  return { partsCount: count('PART'), feesCount: count('FEE'), laborCount: count('LABOR') }
+}
+
 function TaskAccordionRow({
   task,
   workshopOrderId,
@@ -482,31 +513,9 @@ function TaskAccordionRow({
   actionBinding,
 }: TaskAccordionRowProps) {
   const { t } = useTranslation('workshop')
-  const lineItems: TaskLineItem[] = (task.lineItems ?? []).map((item, index) => ({
-    id: item.id ?? `tmp-${task.id}-${index}`,
-    type: item.type,
-    itemNo: item.itemNo,
-    description: item.description,
-    qty: item.qty,
-    unitPrice: item.unitPrice,
-    laborOperationId: item.laborOperationId,
-    standardAw: item.standardAw ?? null,
-    actualHours: item.actualHours ?? null,
-    internalCostRate: item.internalCostRate ?? null,
-  }))
-  const partsCount = lineItems.filter((item) => item.type === 'PART').length
-  const feesCount = lineItems.filter((item) => item.type === 'FEE').length
-  const laborCount = lineItems.filter((item) => item.type === 'LABOR').length
-  const taskTotals = totals ?? {
-    parts: 0,
-    fees: 0,
-    labor: 0,
-    total: 0,
-    laborStandardHours: 0,
-    laborActualHours: 0,
-    laborInternalCost: 0,
-    hasLaborCostData: false,
-  }
+  const lineItems = toTaskLineItems(task)
+  const { partsCount, feesCount, laborCount } = countLineTypes(lineItems)
+  const taskTotals = totals ?? EMPTY_TASK_TOTALS
 
   const partsLabel = t('taskList.parts', { count: partsCount })
   const feesLabel = t('taskList.fees', { count: feesCount })

@@ -184,36 +184,32 @@ export class LaborPackageService {
   ): Promise<LaborPackageResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     assertValidVersionInput(dto);
-    await this.prisma.$transaction(
-      async (tx) => {
-        await this.lockPackage(tx, tenantId, id);
-        const resolved = await this.resolveReferences(
-          tx,
-          tenantId,
-          dto,
-          undefined,
-        );
-        await this.closeOpenEndedVersion(
-          tx,
-          tenantId,
-          id,
-          toDay(resolved.validFrom),
-        );
-        await this.assertNoOverlap(tx, tenantId, id, resolved, null);
-        const last = await tx.laborPackageVersion.aggregate({
-          where: { tenant_id: tenantId, package_id: id },
-          _max: { version: true },
-        });
-        await this.insertVersion(
-          tx,
-          tenantId,
-          id,
-          (last._max.version ?? 0) + 1,
-          resolved,
-        );
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    await this.runLocked(tenantId, id, async (tx) => {
+      const resolved = await this.resolveReferences(
+        tx,
+        tenantId,
+        dto,
+        undefined,
+      );
+      await this.closeOpenEndedVersion(
+        tx,
+        tenantId,
+        id,
+        toDay(resolved.validFrom),
+      );
+      await this.assertNoOverlap(tx, tenantId, id, resolved, null);
+      const last = await tx.laborPackageVersion.aggregate({
+        where: { tenant_id: tenantId, package_id: id },
+        _max: { version: true },
+      });
+      await this.insertVersion(
+        tx,
+        tenantId,
+        id,
+        (last._max.version ?? 0) + 1,
+        resolved,
+      );
+    });
     return toLaborPackageResponse(await this.load(tenantId, id));
   }
 
@@ -224,34 +220,30 @@ export class LaborPackageService {
   ): Promise<LaborPackageResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     assertValidVersionInput(dto);
-    await this.prisma.$transaction(
-      async (tx) => {
-        await this.lockPackage(tx, tenantId, id);
-        const existing = await tx.laborPackageVersion.findFirst({
-          where: { id: versionId, tenant_id: tenantId, package_id: id },
-          select: { id: true },
-        });
-        if (!existing) {
-          throw new NotFoundException(`Package version ${versionId} not found`);
-        }
-        const resolved = await this.resolveReferences(
-          tx,
-          tenantId,
-          dto,
-          undefined,
-        );
-        await this.assertNoOverlap(tx, tenantId, id, resolved, versionId);
-        await tx.laborPackageVersion.update({
-          where: { id: versionId },
-          data: this.versionData(resolved),
-        });
-        await tx.laborPackageItem.deleteMany({
-          where: { tenant_id: tenantId, version_id: versionId },
-        });
-        await this.insertItems(tx, tenantId, versionId, resolved);
-      },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
-    );
+    await this.runLocked(tenantId, id, async (tx) => {
+      const existing = await tx.laborPackageVersion.findFirst({
+        where: { id: versionId, tenant_id: tenantId, package_id: id },
+        select: { id: true },
+      });
+      if (!existing) {
+        throw new NotFoundException(`Package version ${versionId} not found`);
+      }
+      const resolved = await this.resolveReferences(
+        tx,
+        tenantId,
+        dto,
+        undefined,
+      );
+      await this.assertNoOverlap(tx, tenantId, id, resolved, versionId);
+      await tx.laborPackageVersion.update({
+        where: { id: versionId },
+        data: this.versionData(resolved),
+      });
+      await tx.laborPackageItem.deleteMany({
+        where: { tenant_id: tenantId, version_id: versionId },
+      });
+      await this.insertItems(tx, tenantId, versionId, resolved);
+    });
     return toLaborPackageResponse(await this.load(tenantId, id));
   }
 
@@ -282,6 +274,20 @@ export class LaborPackageService {
       throw new NotFoundException(`Labor package ${id} not found`);
     }
     return record;
+  }
+
+  private runLocked(
+    tenantId: string,
+    id: string,
+    run: (tx: Prisma.TransactionClient) => Promise<void>,
+  ) {
+    return this.prisma.$transaction(
+      async (tx) => {
+        await this.lockPackage(tx, tenantId, id);
+        await run(tx);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
   }
 
   private async lockPackage(

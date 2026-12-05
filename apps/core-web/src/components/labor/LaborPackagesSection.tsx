@@ -15,6 +15,7 @@ import {
   emptyPackageVersion,
   latestVersion,
   validatePackageVersion,
+  type PackageVersionError,
   versionToForm,
   type PackageVersionForm,
 } from '@/components/settings/labor-package-model'
@@ -101,19 +102,30 @@ export function LaborPackagesSection() {
   )
 }
 
+function initialForm(editing: Editing): PackageVersionForm {
+  const latest = editing.mode === 'version' ? latestVersion(editing.pkg) : undefined
+  return latest ? { ...versionToForm(latest), validFrom: todayIso(), validTo: '' } : emptyPackageVersion(todayIso())
+}
+
+function PackageErrors({ headerMissing, errors }: { headerMissing: boolean; errors: PackageVersionError[] }) {
+  const { t } = useTranslation('settings')
+  return (
+    <ul className="space-y-0.5 rounded-md border border-destructive/40 p-2 text-sm text-destructive" role="alert" data-testid="package-errors">
+      {headerMissing ? <li>{t('labor.packages.errors.header')}</li> : null}
+      {errors.map((error) => (
+        <li key={error}>{t(`labor.packages.errors.${error}`)}</li>
+      ))}
+    </ul>
+  )
+}
+
 function PackageDialog({ editing, onClose }: { editing: Editing; onClose: () => void }) {
   const { t } = useTranslation('settings')
   const create = useCreateLaborPackage()
   const addVersion = useAddLaborPackageVersion()
   const [code, setCode] = useState('')
   const [name, setName] = useState('')
-  const [form, setForm] = useState<PackageVersionForm>(() => {
-    if (editing.mode === 'version') {
-      const latest = latestVersion(editing.pkg)
-      if (latest) return { ...versionToForm(latest), validFrom: todayIso(), validTo: '' }
-    }
-    return emptyPackageVersion(todayIso())
-  })
+  const [form, setForm] = useState<PackageVersionForm>(() => initialForm(editing))
   const [touched, setTouched] = useState(false)
 
   const errors = validatePackageVersion(form)
@@ -145,14 +157,7 @@ function PackageDialog({ editing, onClose }: { editing: Editing; onClose: () => 
             {editing.mode === 'create' ? t('labor.packages.create') : t('labor.packages.newVersionFor', { code: editing.pkg.code })}
           </DialogTitle>
         </DialogHeader>
-        {touched && (headerMissing || errors.length > 0) ? (
-          <ul className="space-y-0.5 rounded-md border border-destructive/40 p-2 text-sm text-destructive" role="alert" data-testid="package-errors">
-            {headerMissing ? <li>{t('labor.packages.errors.header')}</li> : null}
-            {errors.map((error) => (
-              <li key={error}>{t(`labor.packages.errors.${error}`)}</li>
-            ))}
-          </ul>
-        ) : null}
+        {touched && (headerMissing || errors.length > 0) ? <PackageErrors headerMissing={headerMissing} errors={errors} /> : null}
         {editing.mode === 'create' ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">

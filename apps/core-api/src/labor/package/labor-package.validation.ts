@@ -31,11 +31,12 @@ function assertTextItem(item: LaborPackageItemInputDto, hasRef: boolean) {
   }
 }
 
+const hasRef = (id: unknown, text: string | null | undefined): boolean =>
+  Boolean(id) || (text ?? '').trim() !== '';
+
 function assertItemRefs(item: LaborPackageItemInputDto): void {
-  const hasOp = Boolean(
-    item.laborOperationId || item.laborOperationCode?.trim(),
-  );
-  const hasPart = Boolean(item.catalogItemId || item.catalogItemSku?.trim());
+  const hasOp = hasRef(item.laborOperationId, item.laborOperationCode);
+  const hasPart = hasRef(item.catalogItemId, item.catalogItemSku);
   if (item.type === 'TEXT') {
     assertTextItem(item, hasOp || hasPart);
     return;

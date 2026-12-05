@@ -50,6 +50,21 @@ describe('Labor packages (e2e)', () => {
     ...patch,
   });
 
+  const createPackage = (code: string, versionPatch = {}) =>
+    request(app.getHttpServer())
+      .post('/api/labor/packages')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({
+        code: `${PREFIX}${code}-${ts}`,
+        name: code,
+        version: version(versionPatch),
+      });
+  const postVersion = (id: string, payload: Record<string, unknown>) =>
+    request(app.getHttpServer())
+      .post(`/api/labor/packages/${id}/versions`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(payload);
+
   beforeAll(async () => {
     app = await createE2eApp();
     const base = app.get<PrismaService>(PrismaService);
@@ -91,42 +106,26 @@ describe('Labor packages (e2e)', () => {
   });
 
   it('closes an open-ended version when a later version starts', async () => {
-    const created = await request(app.getHttpServer())
-      .post('/api/labor/packages')
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ code: `${PREFIX}B-${ts}`, name: 'Paket B', version: version() })
-      .expect(201);
-    const res = await request(app.getHttpServer())
-      .post(`/api/labor/packages/${created.body.id}/versions`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send(version({ validFrom: isoDay(0), fixedPriceNet: 120 }))
-      .expect(201);
-    const byVersion = new Map<number, { validTo: string | null }>(
-      res.body.versions.map(
-        (v: { version: number; valid_to: string | null }) => [
-          v.version,
-          { validTo: v.valid_to },
-        ],
-      ),
-    );
-    expect(byVersion.get(1)?.validTo).toBe(isoDay(-1));
-    expect(byVersion.get(2)?.validTo).toBeNull();
+    const created = await createPackage('B').expect(201);
+    const res = await postVersion(
+      created.body.id,
+      version({ validFrom: isoDay(0), fixedPriceNet: 120 }),
+    ).expect(201);
+    const validTo = (n: number) =>
+      res.body.versions.find((v: { version: number }) => v.version === n)
+        ?.valid_to;
+    expect(validTo(1)).toBe(isoDay(-1));
+    expect(validTo(2)).toBeNull();
   });
 
   it('rejects a version overlapping a bounded earlier window', async () => {
-    const created = await request(app.getHttpServer())
-      .post('/api/labor/packages')
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({
-        code: `${PREFIX}B2-${ts}`,
-        name: 'Paket B2',
-        version: version({ validTo: isoDay(-10) }),
-      })
-      .expect(201);
-    const res = await request(app.getHttpServer())
-      .post(`/api/labor/packages/${created.body.id}/versions`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send(version({ validFrom: isoDay(-20) }));
+    const created = await createPackage('B2', { validTo: isoDay(-10) }).expect(
+      201,
+    );
+    const res = await postVersion(
+      created.body.id,
+      version({ validFrom: isoDay(-20) }),
+    );
     expect([409, 422]).toContain(res.status);
   });
 

@@ -230,6 +230,23 @@ function textItemIssues(
   return issues;
 }
 
+function referenceIssue(
+  type: string,
+  op: string,
+  part: string,
+): ImportRowIssue | null {
+  if (type === 'LABOR' && (!op || part)) {
+    return invalidIssue(
+      'labor_operation_external_id',
+      'LABOR needs only labor_operation_external_id',
+    );
+  }
+  if (type === 'PART' && (!part || op)) {
+    return invalidIssue('part_external_id', 'PART needs only part_external_id');
+  }
+  return null;
+}
+
 function itemRefIssues(
   type: string,
   op: string,
@@ -239,19 +256,8 @@ function itemRefIssues(
   priceRaw: string,
 ): ImportRowIssue[] {
   const issues: ImportRowIssue[] = [];
-  if (type === 'LABOR' && (!op || part)) {
-    issues.push(
-      invalidIssue(
-        'labor_operation_external_id',
-        'LABOR needs only labor_operation_external_id',
-      ),
-    );
-  }
-  if (type === 'PART' && (!part || op)) {
-    issues.push(
-      invalidIssue('part_external_id', 'PART needs only part_external_id'),
-    );
-  }
+  const reference = referenceIssue(type, op, part);
+  if (reference) issues.push(reference);
   if (type === 'TEXT') {
     issues.push(...textItemIssues(op || part, description, quantity, priceRaw));
   } else if (quantity !== null && quantity <= 0) {

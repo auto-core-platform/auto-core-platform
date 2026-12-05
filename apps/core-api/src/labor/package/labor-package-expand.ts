@@ -40,13 +40,25 @@ type Base = {
   packageName: string;
 };
 
+/** First value that is set (not null/undefined), else the fallback. */
+function firstSet<T>(fallback: T, ...values: Array<T | null | undefined>): T {
+  for (const value of values) {
+    if (value !== null && value !== undefined) return value;
+  }
+  return fallback;
+}
+
 function laborLine(item: PackageItemSource, base: Base): PackageLineData {
   const op = item.labor_operation;
-  const rate = item.unit_price ?? op?.hourly_rate ?? new Prisma.Decimal(0);
+  const rate = firstSet(
+    new Prisma.Decimal(0),
+    item.unit_price,
+    op?.hourly_rate,
+  );
   return {
     type: WorkshopLineItemType.LABOR,
-    item_no: op?.code ?? 'LABOR',
-    description: item.description ?? op?.description ?? base.packageName,
+    item_no: firstSet('LABOR', op?.code),
+    description: firstSet(base.packageName, item.description, op?.description),
     quantity: item.quantity,
     unit_price: rate,
     external_operation_code: op?.code ?? null,
@@ -64,10 +76,14 @@ function partLine(item: PackageItemSource, base: Base): PackageLineData {
   return {
     type: WorkshopLineItemType.PART,
     part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
-    item_no: part?.sku ?? 'PART',
-    description: item.description ?? part?.name ?? base.packageName,
+    item_no: firstSet('PART', part?.sku),
+    description: firstSet(base.packageName, item.description, part?.name),
     quantity: item.quantity,
-    unit_price: item.unit_price ?? part?.retail_price ?? new Prisma.Decimal(0),
+    unit_price: firstSet(
+      new Prisma.Decimal(0),
+      item.unit_price,
+      part?.retail_price,
+    ),
     catalog_item_id: part?.id ?? null,
     cost_price_est: part?.cost_price ?? null,
     package_version_id: base.packageVersionId,
