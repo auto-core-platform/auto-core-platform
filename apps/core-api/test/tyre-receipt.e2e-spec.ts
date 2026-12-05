@@ -145,7 +145,7 @@ describe('Tyre storage receipt (e2e)', () => {
   beforeAll(async () => {
     previousBucket = process.env.INVOICE_PDF_BUCKET;
     process.env.INVOICE_PDF_BUCKET = 'e2e-tyre-receipt';
-    delete process.env[LEGAL_ENV];
+    process.env[LEGAL_ENV] = 'tyre-storage-receipt-v1.0';
 
     const moduleFixture = await Test.createTestingModule({
       imports: [AppModule],
@@ -413,12 +413,15 @@ describe('Tyre storage receipt (e2e)', () => {
     } finally {
       await setFlag(true);
     }
-    process.env[LEGAL_ENV] = '';
-    try {
-      const res = await generate(setId, eventId).expect(409);
-      expect(res.body.code).toBe('TYRE_RECEIPT_LEGAL_TEXT_MISSING');
-    } finally {
-      delete process.env[LEGAL_ENV];
+    for (const value of [undefined, '']) {
+      if (value === undefined) delete process.env[LEGAL_ENV];
+      else process.env[LEGAL_ENV] = value;
+      try {
+        const res = await generate(setId, eventId).expect(409);
+        expect(res.body.code).toBe('TYRE_RECEIPT_LEGAL_TEXT_MISSING');
+      } finally {
+        process.env[LEGAL_ENV] = 'tyre-storage-receipt-v1.0';
+      }
     }
   });
 

@@ -118,8 +118,12 @@ export async function publishTyreReceiptIfUnset(
     sha256: string;
     generatedAt: Date;
     legalVersion: string;
-    /** Signature the render embedded; a signature posted meanwhile blocks the freeze. */
-    signatureStorageKey: string | null;
+    /** Signature the render embedded; any signature change meanwhile blocks the freeze. */
+    signature: {
+      storageKey: string | null;
+      signedByName: string | null;
+      signedAt: Date | null;
+    };
   },
 ): Promise<boolean> {
   const { count } = await tx.tyreSetEvent.updateMany({
@@ -128,7 +132,9 @@ export async function publishTyreReceiptIfUnset(
       id: input.eventId,
       event_type: 'CHECK_IN',
       receipt_pdf_sha256: null,
-      signature_storage_key: input.signatureStorageKey,
+      signature_storage_key: input.signature.storageKey,
+      signed_by_name: input.signature.signedByName,
+      signed_at: input.signature.signedAt,
     },
     data: {
       receipt_pdf_storage_bucket: input.bucket,

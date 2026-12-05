@@ -178,7 +178,11 @@ export class TyreReceiptService {
         sha256: upload.sha256,
         generatedAt: new Date(),
         legalVersion: TYRE_RECEIPT_LEGAL_VERSION,
-        signatureStorageKey: event.signature_storage_key,
+        signature: {
+          storageKey: event.signature_storage_key,
+          signedByName: event.signed_by_name,
+          signedAt: event.signed_at,
+        },
       }),
     );
     const stored = await this.findCheckInEvent(resolvedTenantId, eventId);
