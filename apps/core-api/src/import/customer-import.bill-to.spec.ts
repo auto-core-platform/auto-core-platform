@@ -4,7 +4,14 @@ import {
   linkDeferredBillToDependents,
 } from './customer-import.bill-to.js';
 
-const ctx = { tenantId: 'tenant-1', sourceSystem: 'src', jobId: 'job-1' };
+const writeEntityAudit = jest.fn().mockResolvedValue(undefined);
+const ctx = {
+  tenantId: 'tenant-1',
+  sourceSystem: 'src',
+  jobId: 'job-1',
+  actorUserId: 'user-1',
+  audit: { writeEntityAudit } as never,
+};
 
 function makeTx(
   overrides: {
@@ -108,32 +115,83 @@ describe('customer import bill-to second pass', () => {
     ).rejects.toBeInstanceOf(BadRequestException);
   });
 
-  it('links dependents that were applied before their payer existed', async () => {
-    const tx = makeTx({
-      dependents: [{ entity_id: 'dep-1' }, { entity_id: null }],
-    });
-    await linkDeferredBillToDependents(
-      tx as never,
-      ctx,
-      'payer-id',
-      'payer-ext',
-    );
-    expect(tx.importJobRow.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          tenant_id: 'tenant-1',
-          import_job_id: 'job-1',
-          normalized_json: {
-            path: ['bill_to_external_id'],
-            equals: 'payer-ext',
-          },
+  describe('deferred dependents', () => {
+    beforeEach(() => writeEntityAudit.mockClear());
+
+    it('links and audits dependents that were applied before their payer existed', async () => {
+      const tx = makeTx({ dependents: [{ entity_id: 'dep-1' }] });
+      await linkDeferredBillToDependents(
+        tx as never,
+        ctx,
+        'payer-id',
+        'payer-ext',
+        {},
+      );
+      expect(tx.importJobRow.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            import_job_id: 'job-1',
+            action: { in: ['CREATE', 'UPDATE'] },
+            normalized_json: {
+              path: ['bill_to_external_id'],
+              equals: 'payer-ext',
+            },
+          }),
         }),
-      }),
+      );
+      expect(tx.customer.updateMany).toHaveBeenCalledWith({
+        where: { id: 'dep-1', tenant_id: 'tenant-1' },
+        data: { default_bill_to_customer_id: 'payer-id' },
+      });
+      expect(writeEntityAudit).toHaveBeenCalledWith(
+        tx,
+        'tenant-1',
+        'user-1',
+        'job-1',
+        'Customer',
+        'dep-1',
+        'UPDATE',
+        { default_bill_to_customer_id: null },
+        { default_bill_to_customer_id: 'payer-id' },
+      );
+    });
+
+    it.each([
+      ['an entity-less row', [{ entity_id: null }], {}, null],
+      ['the payer itself', [{ entity_id: 'payer-id' }], {}, null],
+      [
+        'fill-empty-only with an existing bill-to',
+        [{ entity_id: 'dep-1' }],
+        { fill_empty_only: true },
+        'existing-payer',
+      ],
+    ])(
+      'leaves %s alone',
+      async (_label, dependents, options, currentBillTo) => {
+        const tx = makeTx({ dependents, current: currentBillTo });
+        await linkDeferredBillToDependents(
+          tx as never,
+          ctx,
+          'payer-id',
+          'payer-ext',
+          options,
+        );
+        expect(tx.customer.updateMany).not.toHaveBeenCalled();
+        expect(writeEntityAudit).not.toHaveBeenCalled();
+      },
     );
-    expect(tx.customer.updateMany).toHaveBeenCalledTimes(1);
-    expect(tx.customer.updateMany).toHaveBeenCalledWith({
-      where: { id: 'dep-1', tenant_id: 'tenant-1' },
-      data: { default_bill_to_customer_id: 'payer-id' },
+
+    it('fills an empty bill-to in fill-empty-only mode', async () => {
+      const tx = makeTx({ dependents: [{ entity_id: 'dep-1' }] });
+      await linkDeferredBillToDependents(
+        tx as never,
+        ctx,
+        'payer-id',
+        'payer-ext',
+        { fill_empty_only: true },
+      );
+      expect(tx.customer.updateMany).toHaveBeenCalledTimes(1);
     });
   });
 });

@@ -83,6 +83,31 @@ describe('Customer import bill-to second pass (AUT-1171, e2e)', () => {
     });
   });
 
+  it.each([
+    ['update_existing is off', { update_existing: false }],
+    ['fill_empty_only is on', { update_existing: true, fill_empty_only: true }],
+  ])(
+    'keeps the bill-to of an existing customer when %s and a later payer appears',
+    async (_label, options) => {
+      const first = await customers.dryRun([
+        row('KEEP-PAYER'),
+        row('C-EXISTING', 'KEEP-PAYER'),
+      ]);
+      await customers.applyJob(first.id);
+
+      const second = await customers.dryRun(
+        [row('C-EXISTING', 'NEW-PAYER'), row('NEW-PAYER')],
+        options,
+      );
+      await customers.applyJob(second.id);
+
+      expect(await billToByLastName()).toMatchObject({
+        'C-EXISTING': 'KEEP-PAYER',
+        'NEW-PAYER': null,
+      });
+    },
+  );
+
   it('imports a customer with an unknown bill-to id and warns on the row', async () => {
     const job = await customers.dryRun([row('C-1', 'MISSING')]);
     const [only] = await customers.rowsOf(job.id);

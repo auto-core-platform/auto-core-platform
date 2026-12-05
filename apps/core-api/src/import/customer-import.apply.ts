@@ -82,6 +82,8 @@ function billToContext(ctx: CustomerApplyContext) {
     tenantId: ctx.tenantId,
     sourceSystem: ctx.job.source_system,
     jobId: ctx.job.id,
+    actorUserId: ctx.actorUserId,
+    audit: ctx.audit,
   };
 }
 

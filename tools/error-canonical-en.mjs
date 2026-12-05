@@ -260,6 +260,12 @@ export const CANONICAL_EN_MESSAGES = {
     'The labor category was not found. Check the category; the row is imported without it.',
   CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN:
     'The bill-to customer was not found. Check the ID; the customer is imported without a bill-to.',
+  LABOR_FITMENT_KEY_CONFLICT:
+    'The external ID is already linked to a fitment with another make, model, years or engine. Check the row.',
+  LABOR_FITMENT_STANDARD_AW_INVALID:
+    'The standard time must be greater than zero (max. 2 decimals).',
+  LABOR_OPERATION_UNKNOWN:
+    'The labor operation was not found. Check make and code or import the operation first.',
   LABOR_PRICE_GROUP_UNKNOWN:
     'The labor price group was not found. Check the code; the customer is imported without a group.',
   PRICE_JUMP_EXCEEDED:
