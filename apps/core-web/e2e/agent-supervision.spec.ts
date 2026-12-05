@@ -227,7 +227,7 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     await expect(page.getByTestId('approve-btn-prop-2')).not.toBeVisible()
     await expect(page.getByTestId('reject-btn-prop-2')).toBeVisible()
     await expect(page.getByText(DE_AGENT.approvals.doManually)).toBeVisible()
-    await expect(page.locator('[data-testid^="proposal-card-"]')).toHaveCount(2)
+    await expect(page.locator('[data-testid^="proposal-card-"]')).toHaveCount(mockProposals.length)
     await testInfo.attach('pending-only-tenant-wide-human-only-de', {
       body: await page.screenshot(),
       contentType: 'image/png',
