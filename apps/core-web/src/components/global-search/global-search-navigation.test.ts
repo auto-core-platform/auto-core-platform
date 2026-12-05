@@ -50,9 +50,11 @@ describe('global search navigation targets', () => {
 
     expect(admin).toContain('/settings/team')
     expect(admin).toContain('/settings/sites')
+    expect(admin).toContain('/settings/scanner')
     expect(sales).toContain('/settings/brands')
     expect(sales).not.toContain('/settings/team')
     expect(sales).not.toContain('/settings/api-keys')
+    expect(sales).not.toContain('/settings/scanner')
   })
 
   it('does not repeat the finance tab the sidebar already links', () => {

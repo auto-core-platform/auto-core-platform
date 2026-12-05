@@ -262,7 +262,8 @@
                 "pages": [
                   "settings/data-import",
                   "settings/custom-fields",
-                  "settings/api-keys"
+                  "settings/api-keys",
+                  "integrations/autoscan"
                 ]
               },
               {
@@ -498,7 +499,8 @@
                 "pages": [
                   "en/settings/data-import",
                   "en/settings/custom-fields",
-                  "en/settings/api-keys"
+                  "en/settings/api-keys",
+                  "en/integrations/autoscan"
                 ]
               },
               {

@@ -608,6 +608,13 @@
       "sourceFile": "api/useBankReconciliation.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Undoing a bank reconciliation confirmation or ignore reverses the settlement allocation under version lock and restores invoice and transaction state on the server."
+    },
+    {
+      "operationId": "scanner.integration.admin",
+      "owningHook": "useScannerMutation",
+      "sourceFile": "api/scanner-integrations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Credentials are shown once from the server response, and mappings are validated against sites and locations on the server."
     }
   ]
 }

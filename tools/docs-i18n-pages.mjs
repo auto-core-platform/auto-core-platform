@@ -111,7 +111,12 @@ export const settingsGroups = [
   { groupKey: 'access', pages: ['settings/team'] },
   {
     groupKey: 'integrations',
-    pages: ['settings/data-import', 'settings/custom-fields', 'settings/api-keys'],
+    pages: [
+      'settings/data-import',
+      'settings/custom-fields',
+      'settings/api-keys',
+      'integrations/autoscan',
+    ],
   },
   { groupKey: 'auditCompliance', pages: ['settings/audit-logs'] },
 ];

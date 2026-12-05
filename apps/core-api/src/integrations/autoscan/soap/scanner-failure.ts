@@ -121,4 +121,6 @@ const SCANNER_ERROR_MESSAGES: Record<ScannerError['code'], string> = {
   SCANNER_USER_NOT_LINKED: 'User is not linked.',
   SCANNER_MODULE_DISABLED: 'Module is not enabled.',
   SCANNER_PERMISSION_DENIED: 'User is not permitted.',
+  SCANNER_STORAGE_UNKNOWN: 'Storage is not mapped.',
+  SCANNER_SITE_NOT_ALLOWED: 'User has no access to the site.',
 };
