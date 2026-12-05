@@ -4,7 +4,6 @@ import {
   buildWorkshopCheckInEvidenceSnapshot,
   hashWorkshopCheckInEvidenceSnapshot,
 } from './workshop-check-in-evidence-snapshot.js';
-import { CHECK_IN_ACKNOWLEDGEMENT_VERSION } from './workshop-check-in-acknowledgement.js';
 import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
 
 export type FrozenCheckInRow = Prisma.WorkshopCheckInGetPayload<object>;
@@ -17,14 +16,9 @@ export async function buildFrozenSnapshot(
     existing: FrozenCheckInRow;
     completedAt: Date;
     completedByUserId: string | null;
-    signature: {
-      media_id: string;
-      content_sha256: string;
-      signed_by_name: string;
-      signed_at: Date;
-      acknowledgement_version: typeof CHECK_IN_ACKNOWLEDGEMENT_VERSION;
-      acknowledgement_text: string;
-    };
+    signature: Parameters<
+      typeof buildWorkshopCheckInEvidenceSnapshot
+    >[0]['signature'];
   },
 ) {
   const { tenantId, existing } = params;

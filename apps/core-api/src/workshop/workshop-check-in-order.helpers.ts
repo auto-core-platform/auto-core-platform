@@ -2,6 +2,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import type { WorkshopOrderStatus } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   CHECK_IN_ALLOWED_ORDER_STATUSES,
@@ -10,8 +11,10 @@ import {
 
 type OrderReader = Pick<PrismaService, 'workshopOrder'>;
 
-export function assertCheckInOrderStatusAllowed(status: string): void {
-  if (!CHECK_IN_ALLOWED_ORDER_STATUSES.has(status as never)) {
+export function assertCheckInOrderStatusAllowed(
+  status: WorkshopOrderStatus,
+): void {
+  if (!CHECK_IN_ALLOWED_ORDER_STATUSES.has(status)) {
     throw new UnprocessableEntityException({
       code: CHECK_IN_ERROR_CODES.CHECK_IN_ORDER_STATUS,
       message:
