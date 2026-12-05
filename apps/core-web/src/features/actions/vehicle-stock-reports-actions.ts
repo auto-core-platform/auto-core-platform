@@ -3,7 +3,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import { Download } from 'lucide-react'
 
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
-import { canOpenBackOfficeDetail } from './action-role-predicates'
+import { canViewVehicleStockReports } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type VehicleStockReportTab = 'age' | 'margin'
@@ -52,7 +52,7 @@ type ReportsActionSpec = {
 
 function reportsAction(spec: ReportsActionSpec): ReportsAction {
   return {
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowedForRole: canViewVehicleStockReports,
     isEnabled: () => true,
     whenUnavailable: 'disable',
     ...spec,

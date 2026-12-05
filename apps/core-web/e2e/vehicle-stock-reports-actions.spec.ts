@@ -6,7 +6,7 @@ import { pageOverflow } from './utils/phone-layout';
 
 const AGE_REPORT = {
   data: [],
-  meta: { total: 0, page: 1, limit: 25, pageSize: 25, totalPages: 0, pageCount: 0 },
+  meta: { total: 75, page: 1, limit: 25, pageSize: 25, totalPages: 3, pageCount: 3 },
   summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {} },
 };
 const MARGIN_REPORT = {
@@ -40,6 +40,9 @@ for (const { name, width, height } of [
 
     await expect(page.locator('#main-content').getByRole('button', { name: 'Seitenleiste ein- oder ausblenden' })).toBeVisible();
     await page.keyboard.press('ControlOrMeta+k');
+    await expect(page.getByRole('option', { name: /Weiter/ })).toBeEnabled();
+    await expect(page.getByRole('option', { name: /Zurück/ })).toBeDisabled();
+    await testInfo.attach(`vehicle-stock-reports-cmdk-open-${name}`, { body: await page.screenshot({ animations: 'disabled' }), contentType: 'image/png' });
     await page.getByRole('option', { name: /Rohertrag/ }).click();
 
     await expect(marginTab).toHaveAttribute('aria-selected', 'true');

@@ -5,10 +5,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as vehicleStockApi from '@/api/vehicle-stock'
 import { downloadCsv } from '@/lib/csv'
 import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { useAuthSession } from '@/api/auth-session'
+import { useGlobalSearchPaletteContext } from '@/components/global-search/use-global-search-palette-context'
 import VehicleStockReportsPage from './VehicleStockReportsPage'
 
 vi.mock('@/api/vehicle-stock')
 vi.mock('@/lib/csv', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/lib/csv')>()), downloadCsv: vi.fn() }))
+vi.mock('@/api/auth-session', async (importOriginal) => ({ ...(await importOriginal<typeof import('@/api/auth-session')>()), useAuthSession: vi.fn() }))
+vi.mock('@/components/global-search/use-global-search-record-data', () => ({
+  useGlobalSearchRecordData: () => ({ isLoadingContext: false }),
+}))
 vi.mock('@/features/actions/use-active-session-role', () => ({ useActiveSessionRole: vi.fn() }))
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -74,10 +80,43 @@ describe('VehicleStockReportsPage registry actions (AUT-1167)', () => {
     expect(vehicleStockApi.useVehicleStockAgeReport).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
   })
 
-  it('hides all actions for TECH and ignores their palette link', () => {
+  it('keeps the actions for TECH as before and hides them without a role', () => {
     vi.mocked(useActiveSessionRole).mockReturnValue('TECH')
+    renderPage()
+    expect(document.querySelectorAll('[data-action-id]').length).toBeGreaterThan(0)
+    cleanup()
+    vi.mocked(useActiveSessionRole).mockReturnValue('')
     renderPage('/vehicle-stock/reports?action=vehicleStockReports.exportCsv')
     expect(document.querySelectorAll('[data-action-id]')).toHaveLength(0)
     expect(downloadCsv).not.toHaveBeenCalled()
+  })
+
+  it('shows the live page state in the real Cmd+K builder', async () => {
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeRole: 'ADMIN' } } as unknown as ReturnType<typeof useAuthSession>)
+    vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
+      data: {
+        data: [ageRow],
+        meta: { total: 75, page: 1, limit: 25, pageSize: 25, totalPages: 3, pageCount: 3 },
+        summary: { over_90_count: 0, over_90_cost_basis: '0.00', bucket_counts: {} },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof vehicleStockApi.useVehicleStockAgeReport>)
+    function Probe() {
+      const { contextSection } = useGlobalSearchPaletteContext(true, '')
+      const states = Object.fromEntries((contextSection?.items ?? []).map((item) => [item.id, !item.disabled]))
+      return <output data-testid="palette">{JSON.stringify(states)}</output>
+    }
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/vehicle-stock/reports']}><VehicleStockReportsPage /><Probe /></MemoryRouter>
+      </QueryClientProvider>,
+    )
+    const read = () => JSON.parse(screen.getByTestId('palette').textContent ?? '{}') as Record<string, boolean>
+    await waitFor(() => expect(read()['vehicleStockReports.nextPage']).toBe(true))
+    expect(read()['vehicleStockReports.previousPage']).toBe(false)
+    expect(screen.getByRole('button', { name: 'Weiter' })).toBeEnabled()
+    expect(screen.getByRole('button', { name: 'Zurück' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('tab', { name: 'Rohertrag' }))
+    await waitFor(() => expect(read()['vehicleStockReports.bucketAll']).toBe(false))
   })
 })

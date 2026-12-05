@@ -12,6 +12,7 @@ import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { usePublishVehicleStockReportsRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
 import { useVehicleStockReportsActions } from '@/features/actions/use-vehicle-stock-reports-actions'
 import {
   VEHICLE_STOCK_REPORT_AGE_BUCKETS,
@@ -151,7 +152,8 @@ export default function VehicleStockReportsPage() {
     setBucket: (next) => { setBucket(next); setPage(1) },
     changePage: (delta) => setPage((current) => current + delta),
   }
-  const { role, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext)
+  const { role, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
+  usePublishVehicleStockReportsRecord(tab, page, pageCount ?? 0)
 
   const ageHeaders = [
     t('reports.ageTable.vehicle'),

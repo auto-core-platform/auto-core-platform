@@ -68,10 +68,11 @@ describe('Vehicle stock reports registry actions (AUT-1167)', () => {
     expect(context.navigate).toHaveBeenCalledWith('/vehicle-stock')
   })
 
-  it('hides every action from TECH and keeps it for back-office roles', () => {
+  it('keeps every action for each signed-in role and hides it only without a role', () => {
     const actions = listVehicleStockReportsActions(t)
-    expect(filterEntityActions(actions, 'TECH', record())).toEqual([])
-    expect(filterEntityActions(actions, 'ADMIN', record()).length).toBeGreaterThan(0)
-    expect(mapRegistryActionsToPalette(actions, 'TECH', record(), makeContext(), () => '')).toEqual([])
+    expect(filterEntityActions(actions, 'TECH', record({ page: 2 }))).toHaveLength(actions.length)
+    expect(filterEntityActions(actions, 'ADMIN', record({ page: 2 }))).toHaveLength(actions.length)
+    expect(filterEntityActions(actions, '', record())).toEqual([])
+    expect(mapRegistryActionsToPalette(actions, '', record(), makeContext(), () => '')).toEqual([])
   })
 })

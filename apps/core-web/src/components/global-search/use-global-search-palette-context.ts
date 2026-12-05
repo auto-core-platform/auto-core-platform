@@ -11,6 +11,7 @@ import { createStockTransferCreateAction } from '@/features/actions/stock-transf
 import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
 import { createVehiclePurchaseActions, createVehicleSaleActions, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
 import { listVehicleStockReportsActions, vehicleStockReportsBucketActionId } from '@/features/actions/vehicle-stock-reports-actions'
+import { useVehicleStockReportsPaletteRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextAction, type PaletteContextActionSection } from './global-search-context-actions'
 
@@ -32,6 +33,7 @@ type PageActionsCtx = {
   translations: ReturnType<typeof usePaletteContextTranslations>
   inventoryT: ReturnType<typeof useTranslation<'inventory'>>['t']
   dueCount: number
+  reportsRecord: ReturnType<typeof useVehicleStockReportsPaletteRecord>
 }
 
 type PaletteItems = PaletteContextAction[]
@@ -66,7 +68,7 @@ function vehicleStockReportsActions(c: PageActionsCtx): PaletteItems {
   return mapRegistryActionsToPalette(
     listVehicleStockReportsActions(c.translations.vehicleStock),
     c.role,
-    { tab: 'age', page: 1, pageCount: 0 },
+    c.reportsRecord,
     {
       navigate: c.navigate,
       exportCsv: open(ENTITY_ACTION_IDS.vehicleStockReportsExportCsv),
@@ -181,6 +183,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
 
   const onTyreList = location.pathname === APP_ROUTE_PATHS.tyreStorage
   const dueCount = useDueTyreSets(open && onTyreList).data?.data.length ?? 0
+  const reportsRecord = useVehicleStockReportsPaletteRecord()
   const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)
   const { recordData, recordSection } = usePaletteRecordActions(
@@ -193,7 +196,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   )
   const pageItems = open && !entityPrefixFilter
     ? filterPaletteContextActions(
-        listPageActions({ location, navigate, role, translations, inventoryT, dueCount }),
+        listPageActions({ location, navigate, role, translations, inventoryT, dueCount, reportsRecord }),
         query,
       )
     : []
