@@ -35,7 +35,6 @@ import {
  * - HrAttendanceSchedulerService — AttendanceEvent (nightly close only)
  * - ApiKeyLookupService — TenantApiKey (findUnique by key id, before tenant context exists; ADR-0026)
  * - PublicEstimateApprovalLookup — WorkshopEstimateApprovalToken (findFirst by token hash, before tenant context exists; ADR-0025 §7)
- * - OnlineBookingPublicLookup — WorkshopOnlineBookingSettings (findFirst by public slug, before tenant context exists; ADR-0041 §3)
  * - LandingDemoAccessService — landing demo requests, grants, rate limits, demo user site membership (AUT-547)
  *
  * Tenant-scoped models (Customer, Vehicle, WorkshopOrder, …) are omitted from
@@ -112,10 +111,6 @@ export class SystemPrismaService
 
   get workshopEstimateApprovalToken(): PrismaClient['workshopEstimateApprovalToken'] {
     return this.prisma.workshopEstimateApprovalToken;
-  }
-
-  get workshopOnlineBookingSettings(): PrismaClient['workshopOnlineBookingSettings'] {
-    return this.prisma.workshopOnlineBookingSettings;
   }
 
   get landingDemoAccessRequest(): PrismaClient['landingDemoAccessRequest'] {
