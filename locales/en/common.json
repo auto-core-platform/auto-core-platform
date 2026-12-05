@@ -570,5 +570,8 @@
       "from": "From",
       "to": "To"
     }
+  },
+  "access": {
+    "none": "No access"
   }
 }

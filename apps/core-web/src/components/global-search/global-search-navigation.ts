@@ -1,3 +1,4 @@
+import { can } from '@/access/access'
 import { Bookmark, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { canManageSharedSavedViews } from '@/features/actions/action-role-predicates'
@@ -36,7 +37,7 @@ const SETTINGS_TAB_LABEL_KEYS: Record<SettingsTab, `tabs.${keyof typeof settings
   notifications: 'tabs.notifications',
 }
 
-/** Sidebar entries the user may see, with the sidebar's own role filter. */
+/** Sidebar entries the user may see, with the sidebar's own permission filter. */
 export function getNavigationSection(context: NavAccessContext): QuickActionSection {
   return {
     heading: i18n.t('nav:globalSearch.quickActions.navigate'),
@@ -57,8 +58,8 @@ export function getSettingsSection(
   navigation: QuickActionSection,
   customFieldsEnabled = false,
 ): QuickActionSection {
-  // Same rule as the settings page: only owners and admins manage the admin-only tabs.
-  const canManage = context.activeRole === 'ADMIN' || context.activeRole === 'OWNER'
+  // Same rule as the settings page: only members who manage the team see the admin-only tabs.
+  const canManage = can(context.access, 'member.read')
   const linked = new Set(navigation.items.map((item) => item.href))
 
   return {
@@ -120,11 +121,11 @@ export function getSavedViewManageSection(
   if (isOfflineError || !query || !canOfferPaletteSections(context, query)) return null
 
   const lower = query.toLowerCase()
-  const canShare = canManageSharedSavedViews(context.activeRole)
+  const canShare = canManageSharedSavedViews(context.access)
   const items = reachableSavedViews(savedViews, getNavigationSection(context)).flatMap(({ view, list }) => {
     // Registry child segments are alphanumeric, so the view id loses its hyphens.
     const suffix = view.id.replace(/[^a-zA-Z0-9]/g, '')
-    const editable = canEditSavedView(view, context.activeRole)
+    const editable = canEditSavedView(view, context.access)
     const actionsForView = []
     if (editable) {
       actionsForView.push({
@@ -177,9 +178,9 @@ export function getSavedViewManageSection(
   return items.length > 0 ? { heading: i18n.t('nav:globalSearch.savedViews.manageHeading'), items } : null
 }
 
-/** Mechanics (TECH) cannot open any admin-shell page, and a prefix filter (`k:`, `fz:` ...) asks for entities only. */
+/** Mechanics (no workshop order read) cannot open any admin-shell page, and a prefix filter (`k:`, `fz:` ...) asks for entities only. */
 function canOfferPaletteSections(context: NavAccessContext | null, query: string): context is NavAccessContext {
-  return Boolean(context) && context?.activeRole !== 'TECH' && !parseSearchInput(query).types
+  return Boolean(context) && can(context?.access, 'workshop.order.read') && !parseSearchInput(query).types
 }
 
 /**
@@ -200,7 +201,7 @@ export function getPaletteSections(
   // Saved views show once the user types, so an empty palette stays short.
   const savedViewsSection = getSavedViewsSection(query ? savedViews : [], navigation)
   return filterQuickActionSections(
-    [navigation, ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.activeRole ?? undefined)],
+    [navigation, ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
     query,
   )
 }

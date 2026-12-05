@@ -1,3 +1,4 @@
+import { accessForRole } from '@/access/test-access'
 import * as React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -15,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   useMySites: vi.fn(),
 }))
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/lib/firebase', () => ({ firebaseAuth: { currentUser: null } }))
 vi.mock('@/lib/runtime-flags', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/runtime-flags')>()),

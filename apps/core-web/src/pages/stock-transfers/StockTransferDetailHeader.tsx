@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ArrowLeft } from 'lucide-react'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import type { StockTransfer } from '@/api/stock-transfers'
 import {
   AlertDialog,
@@ -96,7 +96,7 @@ function TransferActionButtons({
   fulfilmentActions,
 }: TransferActionButtonsProps) {
   const { t } = useTranslation(['inventory', 'common'])
-  const role = useAuthSession().data?.activeRole ?? undefined
+  const actionAccess = useAccess()
   const [rejectOpen, setRejectOpen] = useState(false)
   const [cancelOpen, setCancelOpen] = useState(false)
 
@@ -141,7 +141,7 @@ function TransferActionButtons({
     record,
     [approveAction, rejectAction, cancelAction, shipAction, receiveAction, returnAction],
     runContext,
-    role,
+    actionAccess,
     transfer.transferNumber,
   )
 
@@ -151,7 +151,7 @@ function TransferActionButtons({
         action={approveAction}
         record={record}
         runContext={runContext}
-        role={role}
+        access={actionAccess}
         variant="default"
         showIcon={false}
         className="max-sm:min-h-11"
@@ -163,7 +163,7 @@ function TransferActionButtons({
         action={rejectAction}
         record={record}
         runContext={runContext}
-        role={role}
+        access={actionAccess}
         variant="outline"
         showIcon={false}
       />
@@ -188,7 +188,7 @@ function TransferActionButtons({
         action={cancelAction}
         record={record}
         runContext={runContext}
-        role={role}
+        access={actionAccess}
         variant="outline"
         showIcon={false}
       />
@@ -213,7 +213,7 @@ function TransferActionButtons({
         action={shipAction}
         record={record}
         runContext={runContext}
-        role={role}
+        access={actionAccess}
         variant="default"
         showIcon={false}
         className="max-sm:min-h-11"
@@ -225,7 +225,7 @@ function TransferActionButtons({
         action={receiveAction}
         record={record}
         runContext={runContext}
-        role={role}
+        access={actionAccess}
         variant="default"
         showIcon={false}
         className="max-sm:min-h-11"
@@ -237,7 +237,7 @@ function TransferActionButtons({
         action={returnAction}
         record={record}
         runContext={runContext}
-        role={role}
+        access={actionAccess}
         variant="outline"
         showIcon={false}
         className="max-sm:min-h-11"

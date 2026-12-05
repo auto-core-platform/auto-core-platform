@@ -8,7 +8,7 @@ import {
   type CreditNoteResponseDto,
 } from '@/api/useCreditNotes'
 import type { UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
-import { canManageCreditNotes } from '@/lib/credit-note-quantity'
+import { can, type Access } from '@/access/access'
 import { triggerBlobDownload } from '@/lib/download'
 import { getErrorMessage } from '@/lib/error-utils'
 import { canPrintCreditNote } from './action-role-predicates'
@@ -46,14 +46,14 @@ export function creditNoteToActionRecord(
     CreditNoteResponseDto,
     'id' | 'creditNumber' | 'status' | 'pdfGeneratedAt'
   >,
-  role: string | null | undefined,
+  access: Access | null | undefined,
 ): CreditNoteActionRecord {
   return {
     id: creditNote.id,
     creditNumber: creditNote.creditNumber ?? null,
     status: creditNote.status,
     pdfGeneratedAt: creditNote.pdfGeneratedAt ?? null,
-    canGenerate: canManageCreditNotes(role),
+    canGenerate: can(access, 'credit_note.pdf.generate'),
   }
 }
 
@@ -100,7 +100,7 @@ export function createCreditNotePrintAction(
     label: t('actions.print'),
     icon: Printer,
     shortcutKey: 'p',
-    isAllowedForRole: canPrintCreditNote,
+    isAllowed: canPrintCreditNote,
     isEnabled: (record) =>
       record.status === 'FINALIZED' &&
       (record.canGenerate || Boolean(record.pdfGeneratedAt)),
@@ -118,7 +118,7 @@ export function createCreditNoteDraftActions(t: TFunction<'finance'>) {
     id: ENTITY_ACTION_IDS.creditNoteFinalize,
     kind: 'dialog',
     label: t('actions.finalize'),
-    isAllowedForRole: canManageCreditNotes,
+    isAllowed: (access) => can(access, 'credit_note.finalize'),
     isEnabled: (note) => note.status === 'DRAFT',
     run: (_note, { openFinalize }) => openFinalize(),
   }
@@ -134,7 +134,7 @@ export function createCreditNoteDraftActions(t: TFunction<'finance'>) {
       confirmLabel: t('creditNotes.detail.voidDialog.confirm'),
       cancelLabel: t('actions.cancel'),
     },
-    isAllowedForRole: canManageCreditNotes,
+    isAllowed: (access) => can(access, 'credit_note.void'),
     isEnabled: (note) => note.status === 'DRAFT',
     run: (_note, { onVoid }) => onVoid(),
   }

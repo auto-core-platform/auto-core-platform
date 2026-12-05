@@ -24,7 +24,7 @@ import { Label } from '@/components/ui/label'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { MAX_BULK_INVENTORY_ITEMS, createInventoryBulkActions } from '@/features/actions/inventory-bulk-actions'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
-import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { formatCurrency } from '@/lib/format'
 import { GuardedPriceStateBadge } from './GuardedPriceStateBadge'
 
@@ -508,7 +508,7 @@ type InventoryBulkActionsProps = { items: InventoryItem[]; clearSelection: () =>
 /** Bulk actions of the parts list: the registry action as a bar button, the same entry in Cmd+K, and its dialog. */
 export function InventoryBulkActions({ items, clearSelection, selectOnly }: InventoryBulkActionsProps) {
   const { t } = useTranslation('inventory')
-  const role = useAuthRole()
+  const access = useActionAccess()
   const [open, setOpen] = useState(false)
   // A new key per opening: a closed dialog never shows the percent or the failures of the last run.
   const [openings, setOpenings] = useState(0)
@@ -524,12 +524,12 @@ export function InventoryBulkActions({ items, clearSelection, selectOnly }: Inve
   )
 
   useEffect(() => {
-    const entries = mapRegistryActionsToPalette(actions, role, items, runContext, () =>
+    const entries = mapRegistryActionsToPalette(actions, access, items, runContext, () =>
       t('bulk.adjustPrice.paletteDescription', { count: items.length }),
     )
     publishSelectionPaletteSection(entries.length > 0 ? { heading: t('bulk.heading'), items: entries } : null)
     return () => publishSelectionPaletteSection(null)
-  }, [actions, items, role, runContext, t])
+  }, [actions, items, access, runContext, t])
 
   return (
     <>
@@ -542,7 +542,7 @@ export function InventoryBulkActions({ items, clearSelection, selectOnly }: Inve
             action={action}
             record={items}
             runContext={runContext}
-            role={role}
+            access={access}
             variant="outline"
             size="sm"
             className="min-h-11 md:min-h-8"

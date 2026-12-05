@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import {
   createSavedViewActions,
   type SavedViewActionContext,
@@ -17,15 +17,14 @@ export function useSavedViewActions(beforeRun?: () => void) {
   const { t } = useTranslation('common')
   const navigate = useNavigate()
   const store = useOptionalSavedViewsContext()
-  const { data: session } = useAuthSession()
-  const role = session?.activeRole
+  const access = useAccess()
   const [open, rename, remove, share, unshare, copy] = useMemo(
     () => createSavedViewActions(t),
     [t],
   )
 
   const context: SavedViewActionContext = {
-    role,
+    access,
     isOfflineError: store?.isOfflineError ?? false,
     open: (view) => {
       beforeRun?.()
@@ -100,7 +99,7 @@ export function useSavedViewActions(beforeRun?: () => void) {
   return {
     savedViews: store?.savedViews ?? [],
     isOfflineError: store?.isOfflineError ?? false,
-    role,
+    access,
     actions: { open, rename, remove, share, unshare, copy },
     context,
   }

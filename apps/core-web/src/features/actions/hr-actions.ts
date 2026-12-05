@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { CalendarPlus, ChevronLeft, ChevronRight, UserPlus } from 'lucide-react'
 import { toast } from 'sonner'
 
+import type { Access } from '@/access/access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
 import { canBookLeave, canManageHr, canViewTeamLeave } from './action-role-predicates'
@@ -62,7 +63,7 @@ export function createHrEmployeeActions(t: TFunction<'hr'>) {
     kind: 'dialog',
     label: t('employees.createButton'),
     icon: UserPlus,
-    isAllowedForRole: canManageHr,
+    isAllowed: canManageHr,
     isEnabled: () => true,
     run: (_record, context) => {
       if (context.onOpenCreate) {
@@ -82,7 +83,7 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
     kind: 'dialog',
     label: t('leave.bookLeave'),
     icon: CalendarPlus,
-    isAllowedForRole: canBookLeave,
+    isAllowed: canBookLeave,
     isEnabled: () => true,
     run: (_record, context) => {
       if (context.onOpenCreate) {
@@ -98,7 +99,7 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
     kind: 'run',
     label: t('leave.previous'),
     icon: ChevronLeft,
-    isAllowedForRole: canViewTeamLeave,
+    isAllowed: canViewTeamLeave,
     isEnabled: () => true,
     run: (_record, context) => {
       if (context.onPreviousMonth) {
@@ -114,7 +115,7 @@ export function createHrLeavePageActions(t: TFunction<'hr'>) {
     kind: 'run',
     label: t('leave.next'),
     icon: ChevronRight,
-    isAllowedForRole: canViewTeamLeave,
+    isAllowed: canViewTeamLeave,
     isEnabled: () => true,
     run: (_record, context) => {
       if (context.onNextMonth) {
@@ -141,7 +142,7 @@ export function createHrLeaveCancelAction(
       description: t('leave.cancelConfirmDescription'),
       confirmLabel: t('leave.cancel'),
     },
-    isAllowedForRole: canBookLeave,
+    isAllowed: canBookLeave,
     isEnabled: (record) => record.canCancel,
     run: (record, { onCancel }) => onCancel(record.id),
   }
@@ -153,7 +154,7 @@ export function useHrLeaveRegistryActions({
   showsTeamLeave,
   openCreateSheet,
   shiftMonthBy,
-  role,
+  access,
   bookings,
   isManager,
   employeeId,
@@ -165,7 +166,7 @@ export function useHrLeaveRegistryActions({
   showsTeamLeave: boolean
   openCreateSheet: () => void
   shiftMonthBy: (offset: number) => void
-  role: string | undefined
+  access: Access
   bookings: readonly CancelableLeaveBooking[]
   isManager: boolean
   employeeId: string | undefined
@@ -227,10 +228,10 @@ export function useHrLeaveRegistryActions({
     })),
     [bookings, employeeId, isManager, isMissingEmployee, today],
   )
-  usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, role, t('leave.cancel'))
+  usePublishMountedRecordActions('hr_leave', cancelRecords, cancelDefinitions, cancelContext, access, t('leave.cancel'))
   const leaveCancelActions = (row: { id: string }) => {
     const record = cancelRecords.find((candidate) => candidate.id === row.id) ?? { id: row.id, canCancel: false }
-    return toDataTableContextActions([cancelAction], role, record, cancelContext).map((action) => ({
+    return toDataTableContextActions([cancelAction], access, record, cancelContext).map((action) => ({
       id: action.id,
       label: action.label,
       destructive: action.destructive,

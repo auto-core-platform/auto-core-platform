@@ -2,7 +2,7 @@ import { useEffect, useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { useDeleteVendor, useVendors } from '@/api/vendors'
 import { VendorDialog } from './VendorDialog'
 import { Badge } from '@/components/ui/badge'
@@ -105,7 +105,7 @@ export default function VendorList() {
     }, [])
 
     const navigate = useNavigate()
-    const role = useAuthSession().data?.activeRole
+    const access = useAccess()
     const listActions = useMemo(() => createVendorListActions(t), [t])
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const { data: responseData, isLoading, dataUpdatedAt } = useVendors(queryParams)
@@ -126,7 +126,7 @@ export default function VendorList() {
                     action={listActions.create}
                     record={{}}
                     runContext={{ onOpenCreate: () => setIsDialogOpen(true) }}
-                    role={role}
+                    access={access}
                     variant="default"
                     className="max-sm:min-h-11"
                 />
@@ -145,7 +145,7 @@ export default function VendorList() {
                 rowBehaviour={{
                   onRowClick: (row) => navigate(`/vendors/${row.id}`),
                   getRowContextActions: (row) =>
-                    toDataTableContextActions([listActions.remove], role, row, {
+                    toDataTableContextActions([listActions.remove], access, row, {
                       onDelete: handleDelete,
                     }),
                 }}

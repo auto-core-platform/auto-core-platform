@@ -1,6 +1,8 @@
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
+import { can, type Access } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { createCustomerPageActions, createPickerlExportAction, createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useDueTyreSets } from '@/api/tyre-storage'
@@ -27,7 +29,7 @@ import { usePaletteContextTranslations } from './use-palette-context-translation
 type PageActionsCtx = {
   location: ReturnType<typeof useLocation>
   navigate: ReturnType<typeof useNavigate>
-  role: string | undefined
+  access: Access
   translations: ReturnType<typeof usePaletteContextTranslations>
   inventoryT: ReturnType<typeof useTranslation<'inventory'>>['t']
   dueCount: number
@@ -44,7 +46,7 @@ function mapNavigateActions<TRecord extends object>(
   actions: EntityActionDefinition<TRecord, { navigate: PageActionsCtx['navigate']; location: PageActionsCtx['location'] }>[],
   record: TRecord,
 ) {
-  return mapRegistryActionsToPalette(actions, c.role, record, { navigate: c.navigate, location: c.location }, () => '')
+  return mapRegistryActionsToPalette(actions, c.access, record, { navigate: c.navigate, location: c.location }, () => '')
 }
 
 function vehicleSaleNewActions(c: PageActionsCtx): PaletteItems {
@@ -52,7 +54,7 @@ function vehicleSaleNewActions(c: PageActionsCtx): PaletteItems {
   const vehicleId = new URLSearchParams(c.location.search).get('vehicleId') ?? ''
   return mapRegistryActionsToPalette(
     [back],
-    c.role,
+    c.access,
     { id: '', vehicleId, isDraft: true, isCancelled: false, isFinalizing: false, isDownloading: false, isSaving: false },
     { navigate: c.navigate, onDownload: () => undefined, onFinalize: () => undefined },
     () => '',
@@ -61,7 +63,7 @@ function vehicleSaleNewActions(c: PageActionsCtx): PaletteItems {
 
 function tyreStorageActions(c: PageActionsCtx): PaletteItems {
   const actions = createTyreStorageListActions(c.inventoryT, c.dueCount)
-  return mapRegistryActionsToPalette(actions, c.role, { dueCount: c.dueCount }, {
+  return mapRegistryActionsToPalette(actions, c.access, { dueCount: c.dueCount }, {
     exportDueCsv: () => openDialog(c, ENTITY_ACTION_IDS.tyreSetExportDueCsv),
     openCreate: () => openDialog(c, ENTITY_ACTION_IDS.tyreSetCreate),
     setViewMode: (mode) => {
@@ -73,31 +75,31 @@ function tyreStorageActions(c: PageActionsCtx): PaletteItems {
 const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> = {
   [APP_ROUTE_PATHS.vehiclePickerlDue]: (c) => {
     const action = createPickerlExportAction(c.translations.vehicles)
-    return mapRegistryActionsToPalette([action], c.role, {}, { exportCsv: async () => openDialog(c, action.id) }, () => '')
+    return mapRegistryActionsToPalette([action], c.access, {}, { exportCsv: async () => openDialog(c, action.id) }, () => '')
   },
   [APP_ROUTE_PATHS.hrEmployees]: (c) => mapNavigateActions(c, [createHrEmployeeActions(c.translations.hr).create], {}),
   [APP_ROUTE_PATHS.hrLeave]: (c) =>
     areHrLeavePageActionsHidden() ? [] : mapNavigateActions(c, Object.values(createHrLeavePageActions(c.translations.hr)), {}),
   [APP_ROUTE_PATHS.vehicleStock]: (c) =>
-    mapRegistryActionsToPalette(Object.values(createVehicleStockListActions(c.translations.vehicleStock)), c.role, {}, { navigate: c.navigate }, () => ''),
+    mapRegistryActionsToPalette(Object.values(createVehicleStockListActions(c.translations.vehicleStock)), c.access, {}, { navigate: c.navigate }, () => ''),
   [APP_ROUTE_PATHS.vehicleStockPurchaseNew]: (c) =>
     mapRegistryActionsToPalette(
       [createVehiclePurchaseActions(c.translations.vehicleStock).back],
-      c.role,
+      c.access,
       { id: '', isDraft: true },
       { navigate: c.navigate, receive: () => undefined },
       () => '',
     ),
   [APP_ROUTE_PATHS.vehicleStockSaleNew]: vehicleSaleNewActions,
   [APP_ROUTE_PATHS.purchaseOrders]: (c) =>
-    mapRegistryActionsToPalette([createPurchaseOrderListActions(c.translations.finance).create], c.role, {}, { navigate: c.navigate }, () => ''),
+    mapRegistryActionsToPalette([createPurchaseOrderListActions(c.translations.finance).create], c.access, {}, { navigate: c.navigate }, () => ''),
   [APP_ROUTE_PATHS.vendors]: (c) => {
     const action = createVendorListActions(c.translations.finance).create
-    return mapRegistryActionsToPalette([action], c.role, {}, { onOpenCreate: () => openDialog(c, action.id) }, () => '')
+    return mapRegistryActionsToPalette([action], c.access, {}, { onOpenCreate: () => openDialog(c, action.id) }, () => '')
   },
   [APP_ROUTE_PATHS.stockTransfers]: (c) => {
     const action = createStockTransferCreateAction(c.inventoryT)
-    return mapRegistryActionsToPalette([action], c.role, { id: '' }, { openCreate: () => openDialog(c, action.id) }, () => '')
+    return mapRegistryActionsToPalette([action], c.access, { id: '' }, { openCreate: () => openDialog(c, action.id) }, () => '')
   },
   [APP_ROUTE_PATHS.tyreStorage]: tyreStorageActions,
   [APP_ROUTE_PATHS.customers]: (c) =>
@@ -127,7 +129,7 @@ function combinePageAndRecordActions(
 
 function usePaletteRecordActions(
   ref: ReturnType<typeof usePaletteRecordRef>,
-  role: string | undefined,
+  access: Access,
   enabled: boolean,
   query: string,
   translations: ReturnType<typeof usePaletteContextTranslations>,
@@ -139,14 +141,14 @@ function usePaletteRecordActions(
     ref?.entity === 'customer' ? ref.id : '',
   )
   const recordData = useGlobalSearchRecordData(
-    role === 'TECH' && ref?.entity === 'workshop_order' ? null : ref,
+    ref?.entity === 'workshop_order' && !can(access, 'workshop.order.read') ? null : ref,
     enabled,
-    role,
+    access,
     inspectionEnabled,
   )
   const mountedActions = useCurrentRecordActions(ref)
   const recordSection = enabled && ref
-    ? buildPaletteContextSection(ref, role, query, recordData, translations, runContexts, mountedActions)
+    ? buildPaletteContextSection(ref, access, query, recordData, translations, runContexts, mountedActions)
     : null
   return { recordData, recordSection }
 }
@@ -155,7 +157,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const translations = usePaletteContextTranslations()
   const { t: inventoryT } = useTranslation('inventory')
   const session = useAuthSession().data
-  const role = session?.activeRole
+  const access = useAccess()
   const location = useLocation()
   const navigate = useNavigate()
 
@@ -165,7 +167,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)
   const { recordData, recordSection } = usePaletteRecordActions(
     recordRef,
-    role,
+    access,
     open && !entityPrefixFilter,
     query,
     translations,
@@ -173,7 +175,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   )
   const pageItems = open && !entityPrefixFilter
     ? filterPaletteContextActions(
-        listPageActions({ location, navigate, role, translations, inventoryT, dueCount }),
+        listPageActions({ location, navigate, access, translations, inventoryT, dueCount }),
         query,
       )
     : []

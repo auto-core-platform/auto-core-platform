@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 
 import {
   isWorkshopCheckInOpenStatus,
@@ -52,16 +53,16 @@ describe('work order row actions', () => {
   }
 
   it('hides task status from a role that cannot manage workshop tasks', () => {
-    expect(filterEntityActions(definitions, 'MECHANIC', row).map((action) => action.id)).not.toContain(
+    expect(filterEntityActions(definitions, accessForRole('TECH'), row).map((action) => action.id)).not.toContain(
       ENTITY_ACTION_IDS.workOrderTaskState,
     )
-    expect(filterEntityActions(definitions, 'ADMIN', row).map((action) => action.id)).toContain(
+    expect(filterEntityActions(definitions, accessForRole('ADMIN'), row).map((action) => action.id)).toContain(
       ENTITY_ACTION_IDS.workOrderTaskState,
     )
   })
 
   it('exposes open, check-in, PDF, assignMechanic, and taskState actions for standard roles', () => {
-    const actions = filterEntityActions(definitions, 'ADMIN', row)
+    const actions = filterEntityActions(definitions, accessForRole('ADMIN'), row)
     expect(actions.map((action) => action.id)).toEqual([
       ENTITY_ACTION_IDS.workOrderOpen,
       ENTITY_ACTION_IDS.workOrderCheckIn,
@@ -74,7 +75,7 @@ describe('work order row actions', () => {
 
   it('disables check-in, assignMechanic, and taskState when the order is invoiced', () => {
     const invoiced: WorkshopOrderListRow = { ...row, status: 'INVOICED' }
-    const actions = filterEntityActions(definitions, 'ADMIN', invoiced)
+    const actions = filterEntityActions(definitions, accessForRole('ADMIN'), invoiced)
     expect(actions.map((action) => action.id)).toEqual([
       ENTITY_ACTION_IDS.workOrderOpen,
       ENTITY_ACTION_IDS.workOrderJobCardPdf,
@@ -86,7 +87,7 @@ describe('work order row actions', () => {
 
   it('disables assignMechanic when COMPLETED but keeps taskState enabled while tasks exist', () => {
     const completed: WorkshopOrderListRow = { ...row, status: 'COMPLETED' }
-    const actions = filterEntityActions(definitions, 'ADMIN', completed)
+    const actions = filterEntityActions(definitions, accessForRole('ADMIN'), completed)
     expect(actions.map((action) => action.id)).toEqual([
       ENTITY_ACTION_IDS.workOrderOpen,
       ENTITY_ACTION_IDS.workOrderJobCardPdf,
@@ -99,7 +100,7 @@ describe('work order row actions', () => {
     'offers tyre measurement on %s orders and navigates to its dialog',
     (status) => {
       const record = { ...row, status }
-      const action = filterEntityActions(definitions, 'TECH', record).find(
+      const action = filterEntityActions(definitions, accessForRole('TECH'), record).find(
         (definition) => definition.id === 'workOrder.recordTyreMeasurement',
       )
       expect(action).toBeDefined()
@@ -109,10 +110,10 @@ describe('work order row actions', () => {
     },
   )
 
-  it.each(['ACCOUNTANT', 'SERVICE_ADVISOR', 'MECHANIC', 'SUPER_ADMIN', 'owner', '', undefined])(
+  it.each(['ACCOUNTING', 'DEMO', null] as const)(
     'does not offer tyre measurement to %s',
     (role) => {
-      expect(filterEntityActions(definitions, role, row).map((action) => action.id))
+      expect(filterEntityActions(definitions, accessForRole(role), row).map((action) => action.id))
         .not.toContain('workOrder.recordTyreMeasurement')
     },
   )
@@ -228,14 +229,14 @@ describe('work order row actions', () => {
       scheduledStartAt: '2026-08-21T06:00:00.000Z',
       scheduledEndAt: '2026-08-21T07:30:00.000Z',
     }
-    expect(filterEntityActions(definitions, 'MECHANIC', booked).map((action) => action.id)).toContain(
+    expect(filterEntityActions(definitions, accessForRole('SALES'), booked).map((action) => action.id)).toContain(
       ENTITY_ACTION_IDS.workOrderReschedule,
     )
-    expect(filterEntityActions(definitions, 'MECHANIC', row).map((action) => action.id)).not.toContain(
+    expect(filterEntityActions(definitions, accessForRole('SALES'), row).map((action) => action.id)).not.toContain(
       ENTITY_ACTION_IDS.workOrderReschedule,
     )
     expect(
-      filterEntityActions(definitions, 'MECHANIC', { ...booked, status: 'IN_PROGRESS' }).map(
+      filterEntityActions(definitions, accessForRole('SALES'), { ...booked, status: 'IN_PROGRESS' }).map(
         (action) => action.id,
       ),
     ).not.toContain(ENTITY_ACTION_IDS.workOrderReschedule)

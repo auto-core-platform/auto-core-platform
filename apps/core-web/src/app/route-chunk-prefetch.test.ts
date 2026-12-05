@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { NO_ACCESS } from '@/access/access'
+import { accessForRole } from '@/access/test-access'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import {
   preloadRouteForPathname,
@@ -41,13 +43,13 @@ vi.mock('@/lib/i18n', async (original) => ({
 
 const adminContext = {
   platformRole: null,
-  activeRole: 'ADMIN' as const,
+  access: accessForRole('ADMIN'),
   capabilities: null,
 }
 
 const viewerContext = {
   platformRole: null,
-  activeRole: 'DEMO' as const,
+  access: accessForRole('DEMO'),
   capabilities: null,
 }
 
@@ -120,6 +122,17 @@ describe('route-chunk-prefetch', () => {
     // Even direct hover/focus on an estimates saved view is blocked for non-permitted roles.
     prefetchMainListRoute(`${APP_ROUTE_PATHS.workshopEstimates}?status=DRAFT`, viewerContext)
     expect(loaderMocks.workshopEstimates).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['access is not ready', NO_ACCESS],
+    ['the member holds no permission', accessForRole(null)],
+  ])('does not prefetch anything while %s', (_case, access) => {
+    prefetchPermittedMainListRoutes({ platformRole: null, access, capabilities: null })
+    prefetchMainListRoute(APP_ROUTE_PATHS.workshopOrders, { platformRole: null, access, capabilities: null })
+
+    expect(loaderMocks.workshopOrders).not.toHaveBeenCalled()
+    expect(loaderMocks.dashboard).not.toHaveBeenCalled()
   })
 
   it('does not prefetch when navigator.connection.saveData is enabled', () => {

@@ -7,7 +7,7 @@ import { useCustomerPeekSheetData } from './use-customer-peek-sheet-data'
 type CustomerPeekSheetProps = Pick<PeekListControl, 'peekId' | 'isPeekOpen' | 'closePeek'>
 
 export function CustomerPeekSheet({ peekId, isPeekOpen, closePeek }: CustomerPeekSheetProps) {
-  const { t, customer, isLoading, role, definitions, runContext, openInFullHref, title } =
+  const { t, customer, isLoading, access, definitions, runContext, openInFullHref, title } =
     useCustomerPeekSheetData(peekId, closePeek)
 
   return (
@@ -22,7 +22,7 @@ export function CustomerPeekSheet({ peekId, isPeekOpen, closePeek }: CustomerPee
       isLoading={Boolean(peekId) && isLoading}
       isNotFound={Boolean(peekId) && !isLoading && !customer}
       notFoundTitle={t('peek.notFound')}
-      moreActions={customer ? buildPeekMenuActions(definitions, role, customer, runContext) : []}
+      moreActions={customer ? buildPeekMenuActions(definitions, access, customer, runContext) : []}
     >
       {customer ? <CustomerPeekContent customer={customer} t={t} /> : null}
     </EntityPeekSheet>

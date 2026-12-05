@@ -1,5 +1,7 @@
 import { Users } from 'lucide-react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import deNav from '../../../../../locales/de/nav.json'
 import enNav from '../../../../../locales/en/nav.json'
 import { getVisibleNavGroups, NAV_GROUPS, type NavAccessContext, type NavGroup } from './nav-config'
@@ -75,7 +77,7 @@ const PLATFORM = '/platform/tenants'
 
 type RoleCase = {
   name: string
-  activeRole: string
+  role: FixtureRole
   platformRole: string | null
   agentFlag: boolean
   /** The gated entries this role sees on top of UNGATED_ROUTES. */
@@ -85,49 +87,46 @@ type RoleCase = {
 const ROLE_CASES: RoleCase[] = [
   {
     name: 'OWNER, agent flag on',
-    activeRole: 'OWNER',
+    role: 'OWNER',
     platformRole: null,
     agentFlag: true,
     gated: [AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
   },
   {
     name: 'OWNER, agent flag off',
-    activeRole: 'OWNER',
+    role: 'OWNER',
     platformRole: null,
     agentFlag: false,
     gated: [KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
   },
   {
     name: 'ADMIN, agent flag on',
-    activeRole: 'ADMIN',
+    role: 'ADMIN',
     platformRole: null,
     agentFlag: true,
     gated: [AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
   },
   {
     name: 'ADMIN, agent flag off',
-    activeRole: 'ADMIN',
+    role: 'ADMIN',
     platformRole: null,
     agentFlag: false,
     gated: [KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
   },
-  // ADVISOR is not in the generated TenantMemberRole enum, but the former rule lists it, so it stays.
-  { name: 'ADVISOR, agent flag on', activeRole: 'ADVISOR', platformRole: null, agentFlag: true, gated: [AGENT, HR] },
-  { name: 'ADVISOR, agent flag off', activeRole: 'ADVISOR', platformRole: null, agentFlag: false, gated: [HR] },
-  { name: 'SALES, agent flag on', activeRole: 'SALES', platformRole: null, agentFlag: true, gated: [KPI, ESTIMATES, HR, CREDIT_NOTES] },
-  { name: 'SALES, agent flag off', activeRole: 'SALES', platformRole: null, agentFlag: false, gated: [KPI, ESTIMATES, HR, CREDIT_NOTES] },
-  { name: 'TECH, agent flag on', activeRole: 'TECH', platformRole: null, agentFlag: true, gated: [] },
-  { name: 'TECH, agent flag off', activeRole: 'TECH', platformRole: null, agentFlag: false, gated: [] },
+  { name: 'SALES, agent flag on', role: 'SALES', platformRole: null, agentFlag: true, gated: [KPI, ESTIMATES, HR, CREDIT_NOTES] },
+  { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [KPI, ESTIMATES, HR, CREDIT_NOTES] },
+  { name: 'TECH, agent flag on', role: 'TECH', platformRole: null, agentFlag: true, gated: [] },
+  { name: 'TECH, agent flag off', role: 'TECH', platformRole: null, agentFlag: false, gated: [] },
   {
     name: 'SUPER_ADMIN (tenant ADMIN), agent flag on',
-    activeRole: 'ADMIN',
+    role: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: true,
     gated: [PLATFORM, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
   },
   {
     name: 'SUPER_ADMIN (tenant ADMIN), agent flag off',
-    activeRole: 'ADMIN',
+    role: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: false,
     gated: [PLATFORM, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
@@ -167,7 +166,7 @@ describe('nav config: no route lost', () => {
 describe('nav config: visibility per role (ticket table)', () => {
   it.each([false, undefined])('hides /finance/bank-reconciliation when bankReconciliationEnabled is %s', (enabled) => {
     const context: NavAccessContext = {
-      activeRole: 'OWNER',
+      access: accessForRole('OWNER'),
       platformRole: null,
       capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
       bankReconciliationEnabled: enabled,
@@ -178,7 +177,7 @@ describe('nav config: visibility per role (ticket table)', () => {
 
   it.each(['OWNER', 'ADMIN'] as const)('shows /finance/bank-reconciliation for %s when flag is true', (role) => {
     const context: NavAccessContext = {
-      activeRole: role,
+      access: accessForRole(role),
       platformRole: null,
       capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
       bankReconciliationEnabled: true,
@@ -189,7 +188,7 @@ describe('nav config: visibility per role (ticket table)', () => {
 
   it.each(['SALES', 'TECH'] as const)('hides /finance/bank-reconciliation for %s even when flag is true', (role) => {
     const context: NavAccessContext = {
-      activeRole: role,
+      access: accessForRole(role),
       platformRole: null,
       capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
       bankReconciliationEnabled: true,
@@ -200,7 +199,7 @@ describe('nav config: visibility per role (ticket table)', () => {
 
   it.each([false, null])('hides the Pickerl entry when capability is %s', (enabled) => {
     const context = {
-      activeRole: 'OWNER' as const,
+      access: accessForRole('OWNER'),
       platformRole: null,
       capabilities: enabled === null ? null : { nova: true, pickerl57a: enabled, kaufvertragAt: true, willhabenExport: true },
     }
@@ -212,7 +211,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     vi.stubEnv('VITE_FEATURE_AGENT_SUPERVISION', roleCase.agentFlag ? 'true' : 'false')
 
     const visible = visibleRoutes({
-      activeRole: roleCase.activeRole as NavAccessContext['activeRole'],
+      access: accessForRole(roleCase.role),
       platformRole: roleCase.platformRole,
       capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
     })
@@ -237,7 +236,7 @@ describe('nav config: visibility per role (ticket table)', () => {
     }
 
     const visibleGroupIds = getVisibleNavGroups(
-      { activeRole: 'OWNER', platformRole: null },
+      { access: accessForRole('OWNER'), platformRole: null },
       [platformOnlyGroup, NAV_GROUPS[0]],
     ).map((group) => group.id)
 

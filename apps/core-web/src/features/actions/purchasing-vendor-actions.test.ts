@@ -2,6 +2,7 @@
 import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
 import { canManagePurchaseOrders, canManageVendors } from './action-role-predicates'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import { filterEntityActions, isRegisteredEntityActionId } from './entity-action'
@@ -37,18 +38,19 @@ function poRecord(overrides: Partial<PurchaseOrderDetailActionRecord> = {}): Pur
   }
 }
 
-describe('purchasing and vendor role predicates', () => {
-  it.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING', 'DEMO'])(
+describe('purchasing and vendor permission predicates', () => {
+  it.each(['OWNER', 'ADMIN', 'SALES'] as const)(
     'allows back-office role %s for purchase orders and vendors',
     (role) => {
-      expect(canManagePurchaseOrders(role)).toBe(true)
-      expect(canManageVendors(role)).toBe(true)
+      expect(canManagePurchaseOrders(accessForRole(role))).toBe(true)
+      expect(canManageVendors(accessForRole(role))).toBe(true)
     },
   )
 
-  it.each(['TECH', ''])('denies role %j for purchase orders and vendors', (role) => {
-    expect(canManagePurchaseOrders(role)).toBe(false)
-    expect(canManageVendors(role)).toBe(false)
+  // The old rule admitted every signed-in role except TECH; the backend never admitted DEMO or ACCOUNTING.
+  it.each(['TECH', 'DEMO', 'ACCOUNTING', null] as const)('denies role %j for purchase orders and vendors', (role) => {
+    expect(canManagePurchaseOrders(accessForRole(role))).toBe(false)
+    expect(canManageVendors(accessForRole(role))).toBe(false)
   })
 })
 
@@ -71,7 +73,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
     }
 
     const draftNoUnbilled = poRecord({ status: 'DRAFT', unbilledCount: 0 })
-    expect(filterEntityActions([detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.remove], 'ADMIN', draftNoUnbilled).map((a) => a.id)).toEqual([
+    expect(filterEntityActions([detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.remove], accessForRole('ADMIN'), draftNoUnbilled).map((a) => a.id)).toEqual([
       'purchaseOrder.markAsSent',
       'purchaseOrder.receive',
       'purchaseOrder.quickAdd',
@@ -79,7 +81,7 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
     ])
     const palette = mapRegistryActionsToPalette(
       [detail.createBill],
-      'ADMIN',
+      accessForRole('ADMIN'),
       draftNoUnbilled,
       {
         navigate: vi.fn(),
@@ -96,14 +98,14 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
     ])
 
     const partialWithUnbilled = poRecord({ status: 'PARTIAL', unbilledCount: 2 })
-    expect(filterEntityActions([detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.remove], 'ADMIN', partialWithUnbilled).map((a) => a.id)).toEqual([
+    expect(filterEntityActions([detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.remove], accessForRole('ADMIN'), partialWithUnbilled).map((a) => a.id)).toEqual([
       'purchaseOrder.createBill',
       'purchaseOrder.receive',
       'purchaseOrder.quickAdd',
     ])
 
     const completedWithUnbilled = poRecord({ status: 'COMPLETED', unbilledCount: 1 })
-    expect(filterEntityActions([detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.remove], 'ADMIN', completedWithUnbilled).map((a) => a.id)).toEqual([
+    expect(filterEntityActions([detail.markAsSent, detail.createBill, detail.receive, detail.quickAdd, detail.remove], accessForRole('ADMIN'), completedWithUnbilled).map((a) => a.id)).toEqual([
       'purchaseOrder.createBill',
     ])
   })
@@ -117,21 +119,21 @@ describe('purchase order registry actions (Scenarios 1 & 3)', () => {
     const po = poRecord({ status: 'DRAFT', unbilledCount: 1 })
     const vendor = { id: 'vendor-1', name: 'Nordteile' }
 
-    expect(filterEntityActions([poList.create], 'TECH', {})).toEqual([])
-    expect(filterEntityActions([poList.remove], 'TECH', po)).toEqual([])
+    expect(filterEntityActions([poList.create], accessForRole('TECH'), {})).toEqual([])
+    expect(filterEntityActions([poList.remove], accessForRole('TECH'), po)).toEqual([])
     expect(
       filterEntityActions(
         [poDetail.markAsSent, poDetail.createBill, poDetail.receive, poDetail.quickAdd, poDetail.deleteItem, poDetail.remove],
-        'TECH',
+        accessForRole('TECH'),
         po,
       ),
     ).toEqual([])
-    expect(filterEntityActions([vendorList.create], 'TECH', {})).toEqual([])
-    expect(filterEntityActions([vendorList.remove], 'TECH', vendor)).toEqual([])
+    expect(filterEntityActions([vendorList.create], accessForRole('TECH'), {})).toEqual([])
+    expect(filterEntityActions([vendorList.remove], accessForRole('TECH'), vendor)).toEqual([])
     expect(
       filterEntityActions(
         [vendorDetail.importPriceList, vendorDetail.newPurchaseOrder, vendorDetail.newPurchaseBill],
-        'TECH',
+        accessForRole('TECH'),
         vendor,
       ),
     ).toEqual([])

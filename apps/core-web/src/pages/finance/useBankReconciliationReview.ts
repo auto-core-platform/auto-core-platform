@@ -3,7 +3,8 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Check, EyeOff, Undo2, Upload } from 'lucide-react'
 import { toast } from 'sonner'
-import { useAuthSession } from '@/api/auth-session'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import {
   useBankTransactions,
   useBankTransactionSuggestions,
@@ -274,7 +275,7 @@ function useBankReconciliationUndo(onRestored: (id: string) => void) {
 }
 
 function useBankReconciliationPalette(params: {
-  isAllowedRole: boolean
+  canManageReconciliation: boolean
   isUnmatchedView: boolean
   hasTx: boolean
   hasSuggestion: boolean
@@ -286,7 +287,7 @@ function useBankReconciliationPalette(params: {
 }) {
   const { t } = useTranslation('finance')
   const {
-    isAllowedRole,
+    canManageReconciliation,
     isUnmatchedView,
     hasTx,
     hasSuggestion,
@@ -298,7 +299,7 @@ function useBankReconciliationPalette(params: {
   } = params
 
   useEffect(() => {
-    if (!isAllowedRole) {
+    if (!canManageReconciliation) {
       publishSelectionPaletteSection(null)
       return () => publishSelectionPaletteSection(null)
     }
@@ -316,7 +317,7 @@ function useBankReconciliationPalette(params: {
     ]
     publishSelectionPaletteSection({ heading: t('bankReconciliation.cmdk.heading'), items })
     return () => publishSelectionPaletteSection(null)
-  }, [canUndo, hasSuggestion, hasTx, isAllowedRole, isUnmatchedView, onConfirm, onIgnore, onUndo, onUpload, t])
+  }, [canUndo, hasSuggestion, hasTx, canManageReconciliation, isUnmatchedView, onConfirm, onIgnore, onUndo, onUpload, t])
 }
 
 function useBankReconciliationMutations(params: {
@@ -455,7 +456,7 @@ function useBankRowShortcuts(params: {
   suggestionsCount: number
   hasSuggestion: boolean
   isUnmatchedView: boolean
-  isAllowedRole: boolean
+  canManageReconciliation: boolean
   setSelectedTxId: (id: string | null) => void
   setSelectedSuggestionIndex: (index: number) => void
   onConfirm: () => Promise<void>
@@ -467,7 +468,7 @@ function useBankRowShortcuts(params: {
     suggestionsCount,
     hasSuggestion,
     isUnmatchedView,
-    isAllowedRole,
+    canManageReconciliation,
     setSelectedTxId,
     setSelectedSuggestionIndex,
     onConfirm,
@@ -493,12 +494,12 @@ function useBankRowShortcuts(params: {
         return true
       },
       confirmSelected: () => {
-        if (!isUnmatchedView || !isAllowedRole || !selectedTx || !hasSuggestion) return false
+        if (!isUnmatchedView || !canManageReconciliation || !selectedTx || !hasSuggestion) return false
         void onConfirm()
         return true
       },
       ignoreSelected: () => {
-        if (!isUnmatchedView || !isAllowedRole || !selectedTx) return false
+        if (!isUnmatchedView || !canManageReconciliation || !selectedTx) return false
         void onIgnore()
         return true
       },
@@ -556,9 +557,8 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   const resetSelection = useCallback(() => setSelectedTxId(null), [])
   const { statusFilter, setStatusFilter, isUnmatchedView } = useBankStatusFilter(resetSelection)
 
-  const sessionQuery = useAuthSession()
-  const activeRole = sessionQuery.data?.activeRole
-  const isAllowedRole = activeRole === 'OWNER' || activeRole === 'ADMIN'
+  const access = useAccess()
+  const canManageReconciliation = can(access, 'bank_reconciliation.manage')
 
   const data = useBankTransactionData(statusFilter, isUnmatchedView, selectedTxId)
   const undo = useBankReconciliationUndo(setSelectedTxId)
@@ -576,22 +576,22 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     suggestionsCount: data.suggestions.length,
     hasSuggestion: Boolean(data.selectedSuggestion),
     isUnmatchedView,
-    isAllowedRole,
+    canManageReconciliation,
     setSelectedTxId,
     setSelectedSuggestionIndex: data.setSelectedSuggestionIndex,
     onConfirm: mutations.handleConfirm,
     onIgnore: mutations.handleIgnore,
   })
 
-  const canUndoTransaction = isAllowedRole && isBankTransactionUndoEligible(data.selectedTx)
+  const canUndoTransaction = canManageReconciliation && isBankTransactionUndoEligible(data.selectedTx)
   const canUndoInPalette =
-    isAllowedRole && !isUndoInFlight() && (canUndoTransaction || Boolean(undo.undoEntry))
+    canManageReconciliation && !isUndoInFlight() && (canUndoTransaction || Boolean(undo.undoEntry))
 
   const requestUndoConfirmation = useCallback(() => {
-    if (isAllowedRole) {
+    if (canManageReconciliation) {
       undo.openUndoConfirmation(data.selectedTx)
     }
-  }, [data.selectedTx, isAllowedRole, undo])
+  }, [data.selectedTx, canManageReconciliation, undo])
 
   const confirmUndoDialog = useCallback(() => {
     const target = undo.undoDialogTarget
@@ -601,7 +601,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
   }, [undo])
 
   useBankReconciliationPalette({
-    isAllowedRole,
+    canManageReconciliation,
     isUnmatchedView,
     hasTx: Boolean(data.selectedTx),
     hasSuggestion: Boolean(data.selectedSuggestion),

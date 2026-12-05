@@ -2,7 +2,8 @@ import './instrument'
 import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { reactErrorHandler } from '@sentry/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { createAppQueryClient } from '@/api/query-client'
 import './index.css'
 import App from './App.tsx'
 import { AuthProvider } from '@/auth/AuthProvider'
@@ -26,14 +27,7 @@ registerVitePreloadErrorHandler()
 captureInstallPrompt()
 registerServiceWorker()
 
-const queryClient = new QueryClient({
-  defaultOptions: {
-    queries: {
-      staleTime: 1000 * 60 * 5, // 5 minutes
-      retry: 1,
-    },
-  },
-})
+const queryClient = createAppQueryClient()
 
 // The customer approval link is public: it renders without AuthProvider, App or any auth bootstrap.
 const isPublicApproval = isPublicApprovalPath(window.location.pathname)

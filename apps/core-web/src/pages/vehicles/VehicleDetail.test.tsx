@@ -1,3 +1,4 @@
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (original) => ({
   ...await original<typeof import('@/api/auth-session')>(),
   useAuthSession: () => ({ data: { effectiveCapabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } } }),
@@ -5,6 +6,7 @@ vi.mock('@/api/auth-session', async (original) => ({
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import { toast } from 'sonner'
 import * as vehiclesApi from '@/api/vehicles'
 import { formatCurrency as formatCurrencyRaw } from '@/lib/utils'

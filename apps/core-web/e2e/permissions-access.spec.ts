@@ -1,0 +1,94 @@
+import { expect, test, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+
+/**
+ * AUT-866: the shell decides from `GET /api/me/permissions`. The e2e session derives the set from the
+ * role (or from `e2e-permissions-override`), the same sets the API returns for the legacy roles.
+ */
+const LAPTOP = { width: 1366, height: 768 }
+const PHONE = { width: 375, height: 812 }
+const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+
+async function asRole(page: Page, role: string) {
+  await page.addInitScript((value) => window.localStorage.setItem('e2e-active-role', value), role)
+}
+
+async function withoutPermissions(page: Page) {
+  await page.addInitScript(() => window.localStorage.setItem('e2e-permissions-override', '[]'))
+}
+
+/** Simulates a reconnect: the permission answer is refetched when the connection returns. */
+async function reconnect(page: Page) {
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('offline'))
+    window.dispatchEvent(new Event('online'))
+  })
+}
+
+test.describe('AUT-866: permission driven shell', () => {
+  test('a SALES member sees only the permitted navigation', async ({ page }, testInfo) => {
+    await asRole(page, 'SALES')
+    await page.setViewportSize(LAPTOP)
+    await page.goto('/dashboard')
+
+    const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' })
+    await expect(navigation.getByRole('link', { name: 'Kostenvoranschläge' })).toBeVisible()
+    await expect(navigation.getByRole('link', { name: 'Gutschriften' })).toBeVisible()
+    await expect(navigation.getByRole('link', { name: 'Exportbereitschaft' })).toHaveCount(0)
+    await expect(navigation.getByRole('link', { name: 'Bankabgleich' })).toHaveCount(0)
+
+    await testInfo.attach('permissions-sales-nav-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('the view closes to the no-access state when access to the route is lost', async ({ page }, testInfo) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/credit-notes'), (route) =>
+      route.fulfill(json({ data: [], meta: { nextCursor: null, hasNextPage: false } })),
+    )
+    await page.setViewportSize(LAPTOP)
+    await page.goto('/finance/credit-notes')
+    await expect(page.getByText('Kein Zugriff')).toHaveCount(0)
+
+    await page.evaluate(() =>
+      window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['customer.read'])),
+    )
+    await reconnect(page)
+
+    await expect(page.getByText('Kein Zugriff')).toBeVisible()
+    await testInfo.attach('route-lost-no-access-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  for (const [locale, text] of [
+    ['de', 'Kein Zugriff'],
+    ['en', 'No access'],
+  ] as const) {
+    test(`a member without roles gets a compact no-access state (${locale}, 375px)`, async ({ page }, testInfo) => {
+      await withoutPermissions(page)
+      await page.addInitScript((value) => window.localStorage.setItem('acp:ui-language', value), locale)
+      await page.setViewportSize(PHONE)
+      await page.goto('/dashboard')
+
+      await expect(page.getByText(text, { exact: true })).toBeVisible()
+      await expect(page.getByRole('navigation')).toHaveCount(0)
+      const signOut = page.getByRole('button').first()
+      expect((await signOut.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+      const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+      expect(overflow).toBeLessThanOrEqual(0)
+
+      await testInfo.attach(`no-access-${locale}-375`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('a mechanic profile gets the mechanic shell on a phone', async ({ page }, testInfo) => {
+    await asRole(page, 'TECH')
+    await page.route(AutoCorePage.apiRouteMatcher('/api/mechanic/queue'), (route) => route.fulfill(json({ data: [] })))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/hr/me/clock'), (route) =>
+      route.fulfill(json({ state: 'CLOCKED_OUT', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })),
+    )
+    await page.setViewportSize(PHONE)
+    await page.goto('/mechanic/queue')
+
+    await expect(page).toHaveURL(/\/mechanic\/queue/)
+    await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveCount(0)
+    await testInfo.attach('mechanic-shell-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

@@ -55,6 +55,7 @@ export default function TyreStorageListPage() {
     pageCount,
     pageSizeOptions,
     dueCount,
+    access,
   } = useTyreStorageListPage()
 
   const columns = useMemo(
@@ -121,7 +122,7 @@ export default function TyreStorageListPage() {
             action={exportAction}
             record={actionRecord}
             runContext={actionContext}
-            role={undefined}
+            access={access}
             variant="outline"
             size="lg"
             className="min-h-11"
@@ -130,7 +131,7 @@ export default function TyreStorageListPage() {
             action={createAction}
             record={actionRecord}
             runContext={actionContext}
-            role={undefined}
+            access={access}
             variant="default"
             size="lg"
             className="min-h-11"
@@ -162,7 +163,7 @@ export default function TyreStorageListPage() {
           action={showAllAction}
           record={actionRecord}
           runContext={actionContext}
-          role={undefined}
+          access={access}
           variant={viewMode === 'all' ? 'default' : 'outline'}
           showIcon={false}
           className="min-h-11"
@@ -171,7 +172,7 @@ export default function TyreStorageListPage() {
           action={showDueAction}
           record={actionRecord}
           runContext={actionContext}
-          role={undefined}
+          access={access}
           variant={viewMode === 'due' ? 'default' : 'outline'}
           showIcon={false}
           className="min-h-11"

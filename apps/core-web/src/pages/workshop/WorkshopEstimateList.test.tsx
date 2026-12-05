@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 
 import * as cursorListApi from '@/api/cursor-list'
 import * as estimateApi from '@/api/workshop-estimates'
@@ -13,11 +15,9 @@ import WorkshopEstimateList from './WorkshopEstimateList'
 
 const text = deWorkshop.estimateList
 
-const authState = vi.hoisted(() => ({ role: 'SALES' }))
+const authState = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
 
-vi.mock('@/auth/AuthProvider', () => ({
-  useAuth: () => ({ claims: { role: authState.role } }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authState.role) }))
 vi.mock('@/api/cursor-list', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/cursor-list')>()
   return { ...actual, useCursorList: vi.fn() }

@@ -13,7 +13,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import type { PurchaseOrder } from '@/api/types'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { ENTITY_ACTION_IDS, toDataTableContextActions } from '@/features/actions/entity-action'
 import { createPurchaseOrderListActions } from '@/features/actions/purchasing-vendor-actions'
 import { toast } from 'sonner'
@@ -64,7 +64,7 @@ export default function PurchaseOrderList() {
     }, [])
 
     const navigate = useNavigate()
-    const role = useAuthSession().data?.activeRole
+    const access = useAccess()
     const listActions = useMemo(() => createPurchaseOrderListActions(t), [t])
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const { data: responseData, isLoading, dataUpdatedAt } = usePurchaseOrders(queryParams)
@@ -150,7 +150,7 @@ export default function PurchaseOrderList() {
                 rowBehaviour={{
                   onRowClick: (row) => navigate(`/purchase-orders/${row.id}`),
                   getRowContextActions: (row) =>
-                    toDataTableContextActions([listActions.remove], role, row, {
+                    toDataTableContextActions([listActions.remove], access, row, {
                       onDelete: handleDelete,
                     }),
                 }}

@@ -6,6 +6,8 @@ import type { Employee } from '@/api/employees'
 import { useCreateEmployee, useDeleteEmployee, useEmployees, useUpdateEmployee } from '@/api/employees'
 import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import deHr from '../../../../../locales/de/hr.json'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { EmployeeTable } from './EmployeeTable'
 
@@ -100,15 +102,21 @@ vi.mock('@/api/inspector-evidence', () => ({
   })),
 }))
 
+const session = vi.hoisted(() => ({ role: 'OWNER' as FixtureRole }))
+
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(session.role),
+}))
+
 vi.mock('@/components/hr/WorkScheduleEditor', () => ({
   WorkScheduleEditor: () => <div data-testid='work-schedule-editor' />,
 }))
 
-function renderEmployeeTable(activeRole: 'OWNER' | 'ADMIN' | 'SALES') {
+function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES') {
+  session.role = role
   return render(
     <MemoryRouter>
       <EmployeeTable
-        activeRole={activeRole}
         createOpen={false}
         onCreateOpenChange={vi.fn()}
       />
@@ -175,8 +183,8 @@ describe('EmployeeTable', () => {
     expect(screen.getByText('user-uuid-1')).toBeInTheDocument()
   })
 
-  it.each(['OWNER', 'ADMIN'] as const)('%s can edit hire date and allowance', (activeRole) => {
-    renderEmployeeTable(activeRole)
+  it.each(['OWNER', 'ADMIN'] as const)('%s can edit hire date and allowance', (role) => {
+    renderEmployeeTable(role)
 
     expect(screen.getByLabelText(hireDateAria('Ada Lovelace'))).toBeEnabled()
     expect(screen.getByLabelText(leaveMinAria('Ada Lovelace'))).toBeEnabled()
@@ -192,7 +200,7 @@ describe('EmployeeTable', () => {
     expect(screen.getByText(String(HR_TEST_ANNUAL_LEAVE_MINUTES))).toBeInTheDocument()
   })
 
-  it.each(['OWNER', 'ADMIN'] as const)('%s sees Not set and can edit a missing hire date', (activeRole) => {
+  it.each(['OWNER', 'ADMIN'] as const)('%s sees Not set and can edit a missing hire date', (role) => {
     vi.mocked(useEmployees).mockReturnValue({
       data: {
         data: [employeeWithoutHireDate],
@@ -201,7 +209,7 @@ describe('EmployeeTable', () => {
       isLoading: false,
     } as ReturnType<typeof useEmployees>)
 
-    renderEmployeeTable(activeRole)
+    renderEmployeeTable(role)
 
     expect(screen.getByText(deHr.employees.notSet)).toBeInTheDocument()
     expect(screen.queryByLabelText(hireDateAria('Grace Hopper'))).not.toBeInTheDocument()
@@ -241,8 +249,8 @@ describe('EmployeeTable', () => {
     })
   })
 
-  it.each(['OWNER', 'ADMIN'] as const)('%s can save current-year carryover from the employee sheet', async (activeRole) => {
-    renderEmployeeTable(activeRole)
+  it.each(['OWNER', 'ADMIN'] as const)('%s can save current-year carryover from the employee sheet', async (role) => {
+    renderEmployeeTable(role)
 
     fireEvent.click(screen.getByText(remainingChip))
     const carryoverInput = await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)
@@ -357,10 +365,10 @@ describe('EmployeeTable', () => {
     } as unknown as ReturnType<typeof useCreateEmployee>)
 
     const onCreateOpenChange = vi.fn()
+    session.role = 'OWNER'
     render(
       <MemoryRouter>
         <EmployeeTable
-          activeRole='OWNER'
           createOpen
           onCreateOpenChange={onCreateOpenChange}
         />
@@ -391,10 +399,10 @@ describe('EmployeeTable', () => {
     } as unknown as ReturnType<typeof useCreateEmployee>)
 
     const onCreateOpenChange = vi.fn()
+    session.role = 'OWNER'
     render(
       <MemoryRouter>
         <EmployeeTable
-          activeRole='OWNER'
           createOpen
           onCreateOpenChange={onCreateOpenChange}
         />

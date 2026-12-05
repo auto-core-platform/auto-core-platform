@@ -4,7 +4,8 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { AlertTriangle, Info } from 'lucide-react'
-import { useAuthSession } from '@/api/auth-session'
+import type { Access } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import {
   CustomerBlockOverrideControl,
   customerBlockOf,
@@ -177,7 +178,7 @@ interface EstimateHeaderProps {
   actions: WorkOrderEstimateActionDefinition[]
   actionRecord: WorkOrderEstimateActionRecord
   runContext: WorkOrderEstimateActionContext
-  role: string | undefined
+  access: Access
   createDisabled?: boolean
 }
 
@@ -188,7 +189,7 @@ function EstimateHeader({
   actions,
   actionRecord,
   runContext,
-  role,
+  access,
   createDisabled = false,
 }: EstimateHeaderProps) {
   const { t } = useTranslation('workshop')
@@ -208,7 +209,7 @@ function EstimateHeader({
         actionId={ENTITY_ACTION_IDS.workOrderCreateEstimate}
         record={actionRecord}
         runContext={runContext}
-        role={role}
+        access={access}
         size='sm'
         variant='default'
         className={estimatePhoneButton}
@@ -219,7 +220,7 @@ function EstimateHeader({
         actionId={ENTITY_ACTION_IDS.workOrderReviseEstimate}
         record={actionRecord}
         runContext={runContext}
-        role={role}
+        access={access}
         size='sm'
         variant='outline'
         className={estimatePhoneButton}
@@ -285,7 +286,7 @@ interface EstimateOverrunBannerProps {
   actions: WorkOrderEstimateActionDefinition[]
   actionRecord: WorkOrderEstimateActionRecord
   runContext: WorkOrderEstimateActionContext
-  role: string | undefined
+  access: Access
 }
 
 /** The overrun against the approved estimate, with the two answers to it: tell the customer, or send a revised estimate. */
@@ -295,7 +296,7 @@ function EstimateOverrunBanner({
   actions,
   actionRecord,
   runContext,
-  role,
+  access,
 }: EstimateOverrunBannerProps) {
   const { t } = useTranslation('workshop')
   const lines = overrun ? describeEstimateOverrun(overrun) : []
@@ -319,7 +320,7 @@ function EstimateOverrunBanner({
             actionId={ENTITY_ACTION_IDS.workOrderNotifyEstimateOverrun}
             record={actionRecord}
             runContext={runContext}
-            role={role}
+            access={access}
             size='sm'
             variant='outline'
             showIcon={false}
@@ -330,7 +331,7 @@ function EstimateOverrunBanner({
             actionId={ENTITY_ACTION_IDS.workOrderReviseAndSendEstimate}
             record={actionRecord}
             runContext={runContext}
-            role={role}
+            access={access}
             size='sm'
             variant='outline'
             className={estimatePhoneButton}
@@ -377,7 +378,7 @@ function SendVersionButton({
   actions,
   actionRecord,
   runContext,
-  role,
+  access,
   onSend,
 }: {
   canSend: boolean
@@ -385,7 +386,7 @@ function SendVersionButton({
   actions: WorkOrderEstimateActionDefinition[]
   actionRecord: WorkOrderEstimateActionRecord
   runContext: WorkOrderEstimateActionContext
-  role: string | undefined
+  access: Access
   onSend: () => void
 }) {
   const { t } = useTranslation('workshop')
@@ -402,7 +403,7 @@ function SendVersionButton({
       actionId={ENTITY_ACTION_IDS.workOrderSendEstimate}
       record={actionRecord}
       runContext={rowContext}
-      role={role}
+      access={access}
       size='sm'
       variant='outline'
       whenUnavailable='disable'
@@ -419,7 +420,7 @@ function DownloadVersionButton({
   actions,
   actionRecord,
   runContext,
-  role,
+  access,
   onDownload,
 }: {
   isDownloading: boolean
@@ -427,7 +428,7 @@ function DownloadVersionButton({
   actions: WorkOrderEstimateActionDefinition[]
   actionRecord: WorkOrderEstimateActionRecord
   runContext: WorkOrderEstimateActionContext
-  role: string | undefined
+  access: Access
   onDownload: () => void
 }) {
   const { t } = useTranslation('workshop')
@@ -444,7 +445,7 @@ function DownloadVersionButton({
       actionId={ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf}
       record={actionRecord}
       runContext={rowContext}
-      role={role}
+      access={access}
       size='sm'
       variant='outline'
       className={estimatePhoneButton}
@@ -466,7 +467,7 @@ interface VersionRowProps {
   actions: WorkOrderEstimateActionDefinition[]
   actionRecord: WorkOrderEstimateActionRecord
   runContext: WorkOrderEstimateActionContext
-  role: string | undefined
+  access: Access
   onSend: () => void
   onRecordDecision: () => void
   onDownload: () => void
@@ -524,7 +525,7 @@ function VersionRow({
   actions,
   actionRecord,
   runContext,
-  role,
+  access,
   onSend,
   onRecordDecision,
   onDownload,
@@ -552,7 +553,7 @@ function VersionRow({
             actions={actions}
             actionRecord={actionRecord}
             runContext={runContext}
-            role={role}
+            access={access}
             onSend={onSend}
           />
         )}
@@ -562,7 +563,7 @@ function VersionRow({
             actionId={ENTITY_ACTION_IDS.workOrderRecordEstimateDecision}
             record={actionRecord}
             runContext={decisionContext}
-            role={role}
+            access={access}
             size='sm'
             variant='outline'
             showIcon={false}
@@ -577,7 +578,7 @@ function VersionRow({
             actions={actions}
             actionRecord={actionRecord}
             runContext={runContext}
-            role={role}
+            access={access}
             onDownload={onDownload}
           />
         )}
@@ -600,7 +601,7 @@ interface EstimateVersionsProps {
   actions: WorkOrderEstimateActionDefinition[]
   actionRecord: WorkOrderEstimateActionRecord
   runContext: WorkOrderEstimateActionContext
-  role: string | undefined
+  access: Access
   onRecordDecision: (version: WorkshopEstimateVersionSummary) => void
   onSend: (version: WorkshopEstimateVersionSummary) => void
   onDownload: (version: WorkshopEstimateVersionSummary) => void
@@ -652,7 +653,7 @@ function EstimateVersions({
   actions,
   actionRecord,
   runContext,
-  role,
+  access,
   onRecordDecision,
   onSend,
   onDownload,
@@ -682,7 +683,7 @@ function EstimateVersions({
               actions={actions}
               actionRecord={actionRecord}
               runContext={runContext}
-              role={role}
+              access={access}
               onSend={() => onSend(version)}
               onDownload={() => onDownload(version)}
             />
@@ -724,7 +725,7 @@ function useEstimateCardActionBinding({
   onOpenDecision: (version: WorkshopEstimateVersionSummary) => void
   onDownload: (version: WorkshopEstimateVersionSummary) => void
 }) {
-  const role = useAuthSession()?.data?.activeRole
+  const access = useAccess()
   const navigate = useNavigate()
   const actions = useMemo(
     () => createWorkOrderEstimateActions(t).filter((action) => action.id !== ENTITY_ACTION_IDS.workOrderResumeWaitingTasks),
@@ -756,8 +757,8 @@ function useEstimateCardActionBinding({
     }),
     [estimate, latest, navigate, onCreate, onDownload, onNotifyOverrun, onOpenDecision, onOpenSend, onRevise, onReviseAndSend],
   )
-  useRegistryActionParam(actions, isLoading ? null : actionRecord, runContext, role)
-  return { role, actions, actionRecord, runContext }
+  useRegistryActionParam(actions, isLoading ? null : actionRecord, runContext, access)
+  return { access, actions, actionRecord, runContext }
 }
 
 function useEstimatePdfDownload(estimate: WorkshopEstimate | null, t: TFunction<'workshop'>) {
@@ -977,7 +978,7 @@ export function WorkshopEstimateCard({
     onDownloadSync,
   } = useEstimateCardHandlers({ orderId, estimate, t, customer })
 
-  const { role, actions: estimateActions, actionRecord, runContext } = useEstimateCardActionBinding({
+  const { access, actions: estimateActions, actionRecord, runContext } = useEstimateCardActionBinding({
     orderId,
     orderStatus,
     isLocked,
@@ -1003,7 +1004,7 @@ export function WorkshopEstimateCard({
         actions={estimateActions}
         actionRecord={actionRecord}
         runContext={runContext}
-        role={role}
+        access={access}
         createDisabled={createBlocked}
       />
 
@@ -1034,7 +1035,7 @@ export function WorkshopEstimateCard({
           actions={estimateActions}
           actionRecord={actionRecord}
           runContext={runContext}
-          role={role}
+          access={access}
         />
 
         <EstimateVersions
@@ -1050,7 +1051,7 @@ export function WorkshopEstimateCard({
           actions={estimateActions}
           actionRecord={actionRecord}
           runContext={runContext}
-          role={role}
+          access={access}
           onRecordDecision={setDecisionTarget}
           onSend={setSendTarget}
           onDownload={onDownloadSync}

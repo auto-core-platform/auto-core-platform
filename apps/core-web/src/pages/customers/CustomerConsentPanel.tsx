@@ -2,7 +2,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, useActionParamOpen } from '@/features/actions/use-action-dialog-param'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { canManageCustomerConsent } from '@/features/actions/action-role-predicates'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useLocation } from 'react-router-dom'
@@ -34,10 +34,10 @@ function useConsentDialogAction(
   setGrantOpen: (open: boolean) => void,
   setRevokeOpen: (open: boolean) => void,
 ) {
-  const role = useAuthSession().data?.activeRole
+  const access = useAccess()
   const location = useLocation()
   useActionParamOpen(ready ? [ENTITY_ACTION_IDS.customerGrantConsent, ENTITY_ACTION_IDS.customerRevokeConsent] : [], () => {
-    if (disabled || !canManageCustomerConsent(role)) return
+    if (disabled || !canManageCustomerConsent(access)) return
     const action = new URLSearchParams(location.search).get(ACTION_DIALOG_SEARCH_PARAM)
     if (action === ENTITY_ACTION_IDS.customerGrantConsent) setGrantOpen(true)
     if (action === ENTITY_ACTION_IDS.customerRevokeConsent) setRevokeOpen(true)
@@ -47,7 +47,7 @@ function useConsentDialogAction(
 function ConsentRecordButtons({ customerId, disabled }: { customerId: string; disabled: boolean }) {
   const { t } = useTranslation('customers')
   const actions = createCustomerPageActions(t)
-  const role = useAuthSession().data?.activeRole
+  const access = useAccess()
   const actionNavigation = useRecordActionNavigation()
   return (
     <div className='flex flex-wrap gap-2 justify-end'>
@@ -55,7 +55,7 @@ function ConsentRecordButtons({ customerId, disabled }: { customerId: string; di
         action={actions.grant}
         record={{ id: customerId }}
         runContext={actionNavigation}
-        role={role}
+        access={access}
         disabled={disabled}
       />
       <RegistryActionButton
@@ -63,7 +63,7 @@ function ConsentRecordButtons({ customerId, disabled }: { customerId: string; di
         action={actions.revoke}
         record={{ id: customerId }}
         runContext={actionNavigation}
-        role={role}
+        access={access}
         disabled={disabled}
       />
     </div>

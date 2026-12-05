@@ -8,7 +8,8 @@ import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
 import type { components } from '@/api/generated/openapi'
-import { useAuthSession } from '@/api/auth-session'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import {
   type AttendanceEvent,
   type HrApiError,
@@ -42,7 +43,6 @@ import { formatAttendanceEventType, formatAttendanceSource } from '@/lib/i18n/en
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 
 type AttendanceEventType = components['schemas']['AttendanceEventType']
-type TenantMemberRole = components['schemas']['TenantMemberRole']
 
 type EmployeeOption = {
   id: string
@@ -55,10 +55,6 @@ type AttendanceTableRow = {
   event: AttendanceEventType
   source: AttendanceEvent['source']
   note: string
-}
-
-function isManagerRole(role: TenantMemberRole | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN'
 }
 
 function formatTenantLocalDate(date: Date, timezone: string): string {
@@ -373,10 +369,10 @@ function useLoadErrorToast(error: unknown, fallbackMessage: string) {
 }
 
 function useOwnClock(t: TFunction<'hr'>) {
-  const sessionQuery = useAuthSession()
+  const access = useAccess()
   const meQuery = useHrMe()
   const clockQuery = useHrMeClock()
-  const canManageAttendance = isManagerRole(sessionQuery.data?.activeRole)
+  const canManageAttendance = can(access, 'hr.attendance.read')
   const isMissingEmployee = !canManageAttendance && (
     getErrorStatus(meQuery.error) === 403 || getErrorStatus(clockQuery.error) === 403
   )

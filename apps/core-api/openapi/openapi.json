@@ -16623,6 +16623,28 @@
         ]
       }
     },
+    "/api/me/permissions": {
+      "get": {
+        "operationId": "MePermissionsController_getPermissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MePermissionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Effective permissions of the signed-in member (ADR-0034)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/stock-transfers": {
       "get": {
         "operationId": "StockTransferController_list",
@@ -41877,6 +41899,54 @@
         },
         "required": [
           "id"
+        ]
+      },
+      "UiProfile": {
+        "type": "string",
+        "enum": [
+          "STANDARD",
+          "MECHANIC",
+          "NONE"
+        ],
+        "description": "Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role."
+      },
+      "MePermissionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "description": "Active tenant of the session."
+          },
+          "memberId": {
+            "type": "string",
+            "description": "Identity of the signed-in member (user id)."
+          },
+          "permissions": {
+            "description": "Effective permission identifiers, sorted.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "uiProfile": {
+            "description": "Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UiProfile"
+              }
+            ]
+          },
+          "permissionsVersion": {
+            "type": "string",
+            "description": "Opaque token that changes whenever the member authorization or the permission catalogue changes."
+          }
+        },
+        "required": [
+          "tenantId",
+          "memberId",
+          "permissions",
+          "uiProfile",
+          "permissionsVersion"
         ]
       },
       "StockTransferLineResponseDto": {

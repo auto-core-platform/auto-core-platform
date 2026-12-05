@@ -48,6 +48,7 @@ const EMPTY_ROLE_ALLOWED_ROUTES: ReadonlySet<string> = new Set([
   'AuthController.switchTenant',
   'AuthLocalePreferencesController.getPreferences',
   'AuthLocalePreferencesController.patchPreferences',
+  'MePermissionsController.getPermissions',
   'MeSiteController.listMySites',
   'MeSiteController.setActiveSite',
   'PushController.registerDevice',

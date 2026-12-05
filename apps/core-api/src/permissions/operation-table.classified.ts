@@ -55,6 +55,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'Authorized context selection among the own site memberships.',
     EVERY_ROLE,
   ),
+  'MePermissionsController.getPermissions': ownSession(
+    'Own effective permissions. Mechanic-accessible.',
+    EVERY_ROLE,
+  ),
   'PushController.listDevices': classified(
     'session',
     'Own push devices of the signed-in user.',

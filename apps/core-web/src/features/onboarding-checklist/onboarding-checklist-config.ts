@@ -1,8 +1,5 @@
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 
-/** Tenant roles that see the static onboarding checklist; matches the sidebar's admin-only modules. */
-export const ONBOARDING_CHECKLIST_ROLES: ReadonlyArray<string> = ['OWNER', 'ADMIN']
-
 export type OnboardingChecklistStep = {
   id: 'customers' | 'vehicles' | 'inventory' | 'workshop-order'
   to: string

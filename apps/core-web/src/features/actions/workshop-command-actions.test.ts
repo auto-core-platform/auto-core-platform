@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 
 import { ENTITY_ACTION_IDS } from './entity-action'
 import { createWorkshopCommandActions } from './workshop-command-actions'
@@ -27,28 +28,28 @@ describe('workshop-command-actions', () => {
     const applyAction = definitions.find((a) => a.id === ENTITY_ACTION_IDS.workshopCommandApply)!
     const applyNowAction = definitions.find((a) => a.id === ENTITY_ACTION_IDS.workshopCommandApplyNow)!
 
-    expect(applyAction.isAllowedForRole('OWNER')).toBe(true)
-    expect(applyAction.isAllowedForRole('ADMIN')).toBe(true)
-    expect(applyAction.isAllowedForRole('SALES')).toBe(false)
-    expect(applyAction.isAllowedForRole('TECH')).toBe(false)
+    expect(applyAction.isAllowed(accessForRole('OWNER'))).toBe(true)
+    expect(applyAction.isAllowed(accessForRole('ADMIN'))).toBe(true)
+    expect(applyAction.isAllowed(accessForRole('SALES'))).toBe(false)
+    expect(applyAction.isAllowed(accessForRole('TECH'))).toBe(false)
 
-    expect(applyNowAction.isAllowedForRole('OWNER')).toBe(true)
-    expect(applyNowAction.isAllowedForRole('ADMIN')).toBe(true)
-    expect(applyNowAction.isAllowedForRole('SALES')).toBe(false)
-    expect(applyNowAction.isAllowedForRole('TECH')).toBe(false)
+    expect(applyNowAction.isAllowed(accessForRole('OWNER'))).toBe(true)
+    expect(applyNowAction.isAllowed(accessForRole('ADMIN'))).toBe(true)
+    expect(applyNowAction.isAllowed(accessForRole('SALES'))).toBe(false)
+    expect(applyNowAction.isAllowed(accessForRole('TECH'))).toBe(false)
   })
 
   it('allows command mode review actions for OWNER, ADMIN, and SALES', () => {
     const reviewAction = definitions.find((a) => a.id === ENTITY_ACTION_IDS.workshopCommandReview)!
     const dictateAction = definitions.find((a) => a.id === ENTITY_ACTION_IDS.workshopCommandDictate)!
 
-    for (const role of ['OWNER', 'ADMIN', 'SALES']) {
-      expect(reviewAction.isAllowedForRole(role)).toBe(true)
-      expect(dictateAction.isAllowedForRole(role)).toBe(true)
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(reviewAction.isAllowed(accessForRole(role))).toBe(true)
+      expect(dictateAction.isAllowed(accessForRole(role))).toBe(true)
     }
-    for (const role of ['TECH', 'MECHANIC', 'SERVICE_ADVISOR', 'DEMO']) {
-      expect(reviewAction.isAllowedForRole(role)).toBe(false)
-      expect(dictateAction.isAllowedForRole(role)).toBe(false)
+    for (const role of ['TECH', 'DEMO', null] as const) {
+      expect(reviewAction.isAllowed(accessForRole(role))).toBe(false)
+      expect(dictateAction.isAllowed(accessForRole(role))).toBe(false)
     }
   })
 

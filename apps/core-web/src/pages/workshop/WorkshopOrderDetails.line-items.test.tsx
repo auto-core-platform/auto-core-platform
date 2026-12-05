@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import { WorkshopOrderDetails } from './WorkshopOrderDetails'
 import * as workshopApi from '@/api/workshop'
 import { deWorkshop } from '@/test/de-workshop'
@@ -32,6 +33,7 @@ vi.mock('@/api/workshop', async (importOriginal) => {
 vi.mock('@/api/sales')
 vi.mock('@/api/invoices')
 vi.mock('@/api/auth-session')
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),
@@ -125,7 +127,7 @@ describe('WorkshopOrderDetails line-item persistence', () => {
     vi.mocked(authSessionApi.selectEffectiveCapabilities).mockReturnValue({ nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true })
 
     ;(authSessionApi.useAuthSession as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
-      data: { activeRole: 'ADMIN' },
+      data: {},
     })
 
     ;(workshopApi.useWorkshopOrder as unknown as ReturnType<typeof vi.fn>).mockReturnValue({

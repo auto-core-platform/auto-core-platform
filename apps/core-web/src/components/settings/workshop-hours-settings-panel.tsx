@@ -2,7 +2,8 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { useAuthSession } from '@/api/auth-session'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import {
   type UpdateWorkshopSettingsPayload,
   type WorkshopHoliday,
@@ -89,14 +90,10 @@ function settingsToFormState(settings: WorkshopSettingsResponse): SettingsFormSt
   }
 }
 
-function canManageWorkshopHours(activeRole?: string | null): boolean {
-  return activeRole === 'OWNER' || activeRole === 'ADMIN'
-}
-
 export function WorkshopHoursSettingsPanel() {
   const { t } = useTranslation('settings')
-  const sessionQuery = useAuthSession()
-  const canManage = canManageWorkshopHours(sessionQuery.data?.activeRole)
+  const access = useAccess()
+  const canManage = can(access, 'workshop.settings.update')
 
   const {
     data: settings,

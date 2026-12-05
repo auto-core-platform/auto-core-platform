@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { EmployeeTable } from '@/components/hr/EmployeeTable'
 import { createHrEmployeeActions } from '@/features/actions/hr-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -18,7 +18,7 @@ export default function HrEmployeesPage() {
   }, [])
 
   const navigate = useNavigate()
-  const sessionQuery = useAuthSession()
+  const access = useAccess()
   const [createOpen, setCreateOpen] = React.useState(false)
   const openCreate = React.useCallback(() => setCreateOpen(true), [])
   useActionParamOpen(ENTITY_ACTION_IDS.hrEmployeeCreate, openCreate)
@@ -37,14 +37,13 @@ export default function HrEmployeesPage() {
           action={actions.create}
           record={{}}
           runContext={runContext}
-          role={sessionQuery.data?.activeRole ?? undefined}
+          access={access}
           variant='default'
           showIcon={false}
         />
       </div>
 
       <EmployeeTable
-        activeRole={sessionQuery.data?.activeRole}
         createOpen={createOpen}
         onCreateOpenChange={setCreateOpen}
       />

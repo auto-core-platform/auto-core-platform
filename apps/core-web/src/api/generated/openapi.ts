@@ -5051,6 +5051,23 @@ export interface paths {
         patch: operations["BayController_update"];
         trace?: never;
     };
+    "/api/me/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Effective permissions of the signed-in member (ADR-0034) */
+        get: operations["MePermissionsController_getPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-transfers": {
         parameters: {
             query?: never;
@@ -12415,6 +12432,23 @@ export interface components {
             id: string;
             isActive?: boolean;
             deleted?: boolean;
+        };
+        /**
+         * @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role.
+         * @enum {string}
+         */
+        UiProfile: "STANDARD" | "MECHANIC" | "NONE";
+        MePermissionsResponseDto: {
+            /** @description Active tenant of the session. */
+            tenantId: string;
+            /** @description Identity of the signed-in member (user id). */
+            memberId: string;
+            /** @description Effective permission identifiers, sorted. */
+            permissions: string[];
+            /** @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role. */
+            uiProfile: components["schemas"]["UiProfile"];
+            /** @description Opaque token that changes whenever the member authorization or the permission catalogue changes. */
+            permissionsVersion: string;
         };
         StockTransferLineResponseDto: {
             id: string;
@@ -24300,6 +24334,25 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    MePermissionsController_getPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MePermissionsResponseDto"];
+                };
             };
         };
     };

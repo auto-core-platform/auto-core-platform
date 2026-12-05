@@ -8,6 +8,7 @@ import { changeUiLanguage } from '@/lib/i18n'
 import * as locationsApi from '@/api/locations'
 import * as workshopApi from '@/api/workshop'
 import * as authSessionApi from '@/api/auth-session'
+import { accessForRole } from '@/access/test-access'
 
 const qtyLabel = deWorkshop.pick.drawer.qtyAria
   .replace('{{description}}', 'Air filter')
@@ -16,6 +17,7 @@ const qtyLabel = deWorkshop.pick.drawer.qtyAria
 vi.mock('@/api/locations')
 vi.mock('@/api/workshop')
 vi.mock('@/api/auth-session')
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const mocked = (fn: unknown) => fn as ReturnType<typeof vi.fn>

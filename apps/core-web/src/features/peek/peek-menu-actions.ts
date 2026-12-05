@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import {
   mapRegistryActionsToPalette,
   type PaletteContextAction,
@@ -11,12 +12,12 @@ import type { EntityActionDefinition } from '@/features/actions/entity-action'
  */
 export function buildPeekMenuActions<TRecord extends object, TRunContext>(
   definitions: EntityActionDefinition<TRecord, TRunContext>[],
-  role: string | undefined,
+  access: Access,
   record: TRecord,
   runContext: TRunContext,
 ): PaletteContextAction[] {
   const withoutOpen = definitions.filter(
     (definition) => !(definition.kind === 'navigate' && definition.id.endsWith('.open')),
   )
-  return mapRegistryActionsToPalette(withoutOpen, role, record, runContext, () => '')
+  return mapRegistryActionsToPalette(withoutOpen, access, record, runContext, () => '')
 }

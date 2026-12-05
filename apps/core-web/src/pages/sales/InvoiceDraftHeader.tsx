@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { ArrowLeft } from "lucide-react"
 import { useTranslation } from "react-i18next"
 import { Link } from "react-router-dom"
@@ -13,7 +14,7 @@ import type { DocumentSaveStatus } from "@/hooks/useDebouncedAutoSave"
 
 interface InvoiceDraftHeaderProps {
   invoice: Pick<Invoice, "id" | "status" | "invoice_number" | "sales_order_id">
-  role: string | undefined
+  access: Access
   saveStatus: DocumentSaveStatus
   salesOrderStatus: SalesOrderStatus | undefined
   salesOrderBlocksFinalize: boolean
@@ -25,7 +26,7 @@ interface InvoiceDraftHeaderProps {
 /** Back link, title, autosave status and the finalize action of the draft page. */
 export function InvoiceDraftHeader({
   invoice,
-  role,
+  access,
   saveStatus,
   salesOrderStatus,
   salesOrderBlocksFinalize,
@@ -38,7 +39,7 @@ export function InvoiceDraftHeader({
   const runContext = { openFinalize: onFinalize }
   const disabled = !isValid || isFinalizeBusy || salesOrderBlocksFinalize
   usePublishCurrentRecordActions(
-    "invoice", invoice, disabled ? [] : [action], runContext, role, invoice.invoice_number ?? invoice.id,
+    "invoice", invoice, disabled ? [] : [action], runContext, access, invoice.invoice_number ?? invoice.id,
   )
 
   return (
@@ -62,7 +63,7 @@ export function InvoiceDraftHeader({
         <RegistryActionButton
           action={action}
           record={invoice}
-          role={role}
+          access={access}
           runContext={runContext}
           variant="destructive"
           className="max-sm:min-h-11"

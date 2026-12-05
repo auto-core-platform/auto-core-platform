@@ -20,7 +20,7 @@ export function createInventoryBulkActions(
       kind: 'dialog',
       label: t('bulk.adjustPrice.action'),
       icon: Percent,
-      isAllowedForRole: canEditInventoryItems,
+      isAllowed: canEditInventoryItems,
       isEnabled: (items) => items.length > 0 && items.length <= MAX_BULK_INVENTORY_ITEMS,
       run: (_items, { openPriceDialog }) => openPriceDialog(),
     },

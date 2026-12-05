@@ -1,6 +1,7 @@
 import * as React from "react"
 import { useParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
+import { useAccess } from "@/access/use-access"
 
 import { useInvoice, useUpdateInvoice } from "@/api/sales"
 import { useSalesOrder } from "@/api/sales-orders"
@@ -96,10 +97,10 @@ export default function InvoiceDraftEditPage() {
     isLoading: record.isLoading,
     error: record.error,
   })
-  const role = useAuthSession().data?.activeRole
+  const access = useAccess()
   const finalizeParam = useActionDialogParam(ENTITY_ACTION_IDS.invoiceFinalize)
   const canOpenFinalize = draft.view === "editable" && editor.isValid && !record.salesOrderBlocksFinalize
-    && !finalize.isFinalizeBusy && canOpenBackOfficeDetail(role)
+    && !finalize.isFinalizeBusy && canOpenBackOfficeDetail(access)
   useActionParamOpen(canOpenFinalize ? ENTITY_ACTION_IDS.invoiceFinalize : [], finalize.openDialog)
   if (draft.view !== "editable") {
     return <InvoiceDraftStatus view={draft.view} invoice={draft.invoice} error={record.error} />
@@ -109,7 +110,7 @@ export default function InvoiceDraftEditPage() {
     <>
       <InvoiceDraftHeader
         invoice={draft.invoice}
-        role={role}
+        access={access}
         saveStatus={autosave.saveStatus}
         salesOrderStatus={record.salesOrderStatus}
         salesOrderBlocksFinalize={record.salesOrderBlocksFinalize}

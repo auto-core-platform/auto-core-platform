@@ -1,4 +1,5 @@
 import {
+  accessState,
   authSessionResult,
   brandsResult,
   financeSettingsResult,
@@ -6,6 +7,7 @@ import {
   updateFinanceSettingsResult,
 } from './SettingsPage.test.support.test'
 
+import type { FixtureRole } from '@/access/role-permissions'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -81,8 +83,8 @@ const openTabs = [
   [tabNames.notifications, 'notifications', 'Notifications tab content'],
 ] as const
 
-function setRole(activeRole: string) {
-  authSessionResult.data = { activeRole }
+function setRole(role: FixtureRole | null) {
+  accessState.role = role
 }
 
 function lockDateInput() {
@@ -128,7 +130,7 @@ describe('SettingsPage characterization: session and header', () => {
 })
 
 describe('SettingsPage characterization: overview visibility by role', () => {
-  it.each(['ADMIN', 'OWNER'])('shows every section tile to %s in the documented groups', (role) => {
+  it.each(['ADMIN', 'OWNER'] as const)('shows every section tile to %s in the documented groups', (role) => {
     setRole(role)
     renderSettings()
 
@@ -155,7 +157,7 @@ describe('SettingsPage characterization: overview visibility by role', () => {
     ])
   })
 
-  it.each(['SALES', 'TECH'])('hides the admin-only tiles from %s', (role) => {
+  it.each(['SALES', 'TECH'] as const)('hides the admin-only tiles from %s', (role) => {
     setRole(role)
     renderSettings()
 
@@ -174,8 +176,8 @@ describe('SettingsPage characterization: overview visibility by role', () => {
     ])
   })
 
-  it('treats a missing session like a non-admin', () => {
-    authSessionResult.data = undefined
+  it('treats a member without a role like a non-admin', () => {
+    setRole(null)
     renderSettings()
 
     expect(screen.queryByRole('link', { name: new RegExp(tabNames.team) })).not.toBeInTheDocument()

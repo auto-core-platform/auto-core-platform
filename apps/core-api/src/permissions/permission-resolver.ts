@@ -58,9 +58,11 @@ PERMISSIONS_BY_ROLE.OWNER.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.ADMIN.add('views.shared.manage');
 
 export function legacyAccess(role: LegacyRole | null): EffectiveAccess {
+  // A role outside ADR-0013 holds nothing: the member has no domain role.
+  const known = role && Object.hasOwn(PERMISSIONS_BY_ROLE, role) ? role : null;
   return {
-    role,
-    permissions: role ? PERMISSIONS_BY_ROLE[role] : new Set<PermissionId>(),
+    role: known,
+    permissions: known ? PERMISSIONS_BY_ROLE[known] : new Set<PermissionId>(),
   };
 }
 
