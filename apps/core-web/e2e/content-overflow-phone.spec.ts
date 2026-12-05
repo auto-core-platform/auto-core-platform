@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import deSettings from '../../../locales/de/settings.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockCursorList } from './utils/cursor-list-mock'
 import { createMockAccountingProfile, createMockBrand, createMockLegalEntity } from './utils/mock-factories'
 import { controlsOutsideTheirCard, controlsShorterThan44, expectNoPageScroll, pageOverflow, PHONE_WIDTHS } from './utils/phone-layout'
 
@@ -87,7 +88,7 @@ async function mockApi(page: Page) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/labor/categories'), (route) => route.fulfill(json(laborCategories)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/audit-logs'), (route) => route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 20, pageCount: 1 } })))
-  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), (route) => route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 20, pageCount: 1 } })))
+  await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
   await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/settings'), (route) =>
     route.fulfill(json({ timezone: 'Europe/Vienna', slotMinutes: 60, holidayCountryIso: 'AT', holidaySubdivisionCode: null, openingHours })),

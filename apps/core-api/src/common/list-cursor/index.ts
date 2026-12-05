@@ -10,6 +10,7 @@ export {
   cappedPurchaseInvoiceListCount,
   cappedPurchaseOrderListCount,
   cappedSalesOrderListCount,
+  cappedTyreSetListCount,
   cappedVendorListCount,
   cappedVehicleListCount,
   cappedWorkshopEstimateListCount,

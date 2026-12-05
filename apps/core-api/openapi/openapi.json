@@ -19145,10 +19145,19 @@
         ]
       }
     },
-    "/api/tyre-sets": {
+    "/api/tyre-sets/capped-count": {
       "get": {
-        "operationId": "TyreStorageController_list",
+        "operationId": "TyreStorageController_cappedCount",
         "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "customerId",
             "required": false,
@@ -19172,6 +19181,15 @@
             "in": "query",
             "schema": {
               "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
               "type": "string"
             }
           },
@@ -19200,11 +19218,46 @@
             }
           },
           {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
             "name": "season",
             "required": false,
             "in": "query",
             "schema": {
               "$ref": "#/components/schemas/TyreSeason"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "updatedAt"
+              ]
             }
           },
           {
@@ -19222,6 +19275,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -19230,19 +19291,172 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
+                  "$ref": "#/components/schemas/CappedListCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bounded match count for the tyre storage list (ADR-0035)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets": {
+      "get": {
+        "operationId": "TyreStorageController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "dueFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dueTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "date",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "locationId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "description": "Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
+            "name": "season",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TyreSeason"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "updatedAt"
+              ]
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/TyreSetStatus"
+            }
+          },
+          {
+            "name": "vehicleSearch",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": false,
+            "in": "header",
+            "description": "Required in cursor mode (ADR-0038).",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
                     {
-                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                      "$ref": "#/components/schemas/TyreSetPaginatedResponseDto"
                     },
                     {
-                      "properties": {
-                        "data": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/TyreSetResponseDto"
-                          }
-                        }
-                      }
+                      "$ref": "#/components/schemas/TyreSetCursorPageResponseDto"
                     }
                   ]
                 }
@@ -46760,6 +46974,42 @@
         },
         "required": [
           "data"
+        ]
+      },
+      "TyreSetPaginatedResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreSetResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "TyreSetCursorPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyreSetResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "TreadDepthDto": {

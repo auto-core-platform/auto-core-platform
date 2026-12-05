@@ -4838,6 +4838,7 @@ model TyreSet {
   @@index([tenant_id, customer_id])
   @@index([tenant_id, site_id, status])
   @@index([tenant_id, planned_swap_on])
+  @@index([tenant_id, site_id, updatedAt, id])
   @@map("tyre_sets")
 }
 
