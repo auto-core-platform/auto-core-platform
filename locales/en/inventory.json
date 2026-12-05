@@ -329,7 +329,7 @@
       "selectCustomerToCreate": "Select a customer in filters to create a set from this page",
       "filters": {
         "plateVin": "Plate / VIN",
-        "searchPlateVin": "Plate or VIN",
+        "searchPlateVin": "Plate, VIN, TS no.",
         "customer": "Customer",
         "season": "Season",
         "status": "Status",

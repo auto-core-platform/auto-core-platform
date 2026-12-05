@@ -754,8 +754,27 @@ test.describe('Tyre set number and wheel damages (AUT-1199)', () => {
     const frCard = page.getByRole('article', { name: report.positions.FR, exact: true })
     await expect(frCard.getByTestId('tyre-wheel-damages')).toHaveCount(0)
 
+    // Print media: the A6 tag shows the number as text and no QR code (the QR comes from QR-Scan).
+    await page.emulateMedia({ media: 'print' })
+    const tag = page.locator('.tyre-set-print-tag')
+    await expect(tag).toBeVisible()
+    await expect(tag.getByText('Nr.: TS-000042')).toBeVisible()
+    await expect(tag.locator('svg, canvas, img')).toHaveCount(0)
+    await testInfo.attach('tyre-set-print-tag-number-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+    await page.emulateMedia({ media: 'screen' })
+
     for (const [width, height] of [[375, 812], [1280, 800]] as const) {
       await page.setViewportSize({ width, height })
+      await page.evaluate(() => window.scrollTo(0, 0))
+      await number.scrollIntoViewIfNeeded()
+      await assertNoOverflow(page.locator('html'))
+      await testInfo.attach(`tyre-set-number-header-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
       await damages.scrollIntoViewIfNeeded()
       await assertNoOverflow(page.locator('html'))
       await testInfo.attach(`tyre-set-number-damages-de-${width}`, {

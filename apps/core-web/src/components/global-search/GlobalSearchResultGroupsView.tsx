@@ -19,9 +19,10 @@ const TYRE_SET_STATUSES = new Set(['NEW', 'IN_STORAGE', 'ON_VEHICLE', 'RETURNED'
 function formatResultSubtitle(item: RecentSearchItem): string | null {
   if (!item.subtitle) return null
   if (item.type !== 'tyre_set') return item.subtitle
-  const [first, ...rest] = item.subtitle.split(' · ')
-  if (!TYRE_SET_STATUSES.has(first)) return item.subtitle
-  return [formatTyreSetStatusLabel(first), ...rest].join(' · ')
+  return item.subtitle
+    .split(' · ')
+    .map((part) => (TYRE_SET_STATUSES.has(part) ? formatTyreSetStatusLabel(part) : part))
+    .join(' · ')
 }
 
 function ResultRow({

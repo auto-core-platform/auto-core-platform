@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import { formatTyreSetNumber } from './tyre-set-number.js';
 import type { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
 
 /** MCP offset cursors and optional vehicle filter extend the REST list query. */
@@ -77,7 +78,11 @@ function applyNumberSearchFilter(
 ): void {
   const term = search?.trim();
   if (term) {
-    where.number = { contains: term, mode: 'insensitive' };
+    // TS-42 / ts42 is shorthand for TS-000042.
+    const short = /^ts-?(\d{1,6})$/i.exec(term);
+    where.number = short
+      ? { equals: formatTyreSetNumber(Number(short[1])) }
+      : { contains: term, mode: 'insensitive' };
   }
 }
 
