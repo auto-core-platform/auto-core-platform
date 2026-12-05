@@ -274,6 +274,10 @@ model AgentProposal {
   payload_json     Json
   preview_json     Json?
   created_by_agent String?
+  /// AUT-1152 TenantApiKey id of a public API proposal (`created_by_agent = api_key:<id>`).
+  api_key_id       String?
+  /// AUT-1152 site named in the request body of a public API proposal.
+  site_id          String?
   tier             AgentPolicyTier     @default(PROPOSE)
   status           AgentProposalStatus @default(PENDING)
   decided_by       String?
@@ -287,6 +291,7 @@ model AgentProposal {
   @@unique([tenant_id, command_id])
   @@index([tenant_id, status, createdAt])
   @@index([tenant_id, trace_id])
+  @@index([tenant_id, api_key_id, site_id, status])
   @@map("agent_proposals")
 }
 
@@ -301,7 +306,10 @@ model McpWriteCommandReceipt {
   tenant_id            String
   tenant               Tenant                       @relation(fields: [tenant_id], references: [id])
   command_id           String                       @db.Uuid
-  on_behalf_of_user_id String
+  /// Exactly one of on_behalf_of_user_id and api_key_id is set (ADR-0042 section 1, check constraint in SQL).
+  on_behalf_of_user_id String?
+  /// AUT-1152 `api_key:<id>` principal of a public API write. Identifier only, never the secret.
+  api_key_id           String?
   agent_id             String
   site_id              String?
   tool_name            String
@@ -314,6 +322,7 @@ model McpWriteCommandReceipt {
 
   @@unique([tenant_id, command_id])
   @@index([tenant_id, on_behalf_of_user_id])
+  @@index([tenant_id, api_key_id])
   @@index([tenant_id, original_trace_id])
   @@map("mcp_write_command_receipts")
 }

@@ -1,3 +1,4 @@
+import type { McpWriteExecutionName } from './mcp-write-pipeline.types.js';
 import type { McpWriteCommandClaim } from './mcp-write-command-idempotency.service.js';
 import type { McpWritePipelineCommitDeps } from './mcp-write-pipeline.commit-deps.js';
 import { proposeMcpWriteViaPersist } from './mcp-write-pipeline.commit-propose.persist-path.js';
@@ -6,9 +7,8 @@ import type {
   McpWriteSimulation,
   McpWriteToolResult,
 } from './mcp-write-pipeline.types.js';
-import type { McpWriteToolName } from './mcp.constants.js';
 
-const VEHICLE_PROPOSE_TOOLS = new Set<McpWriteToolName>([
+const VEHICLE_PROPOSE_TOOLS = new Set<McpWriteExecutionName>([
   'propose_vehicle_create',
   'propose_vehicle_update',
 ]);

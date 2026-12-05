@@ -1,5 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import type { McpWriteToolName } from '../mcp/mcp.constants.js';
+import type { McpWriteExecutionName } from '../mcp/mcp-write-pipeline.types.js';
 import type { McpWriteToolResult } from '../mcp/mcp-write-pipeline.types.js';
 import {
   findPendingCustomerProposal,
@@ -22,7 +22,7 @@ export async function replayCustomerProposalIfPending(
     tenantId: string;
     proposalActionType: string;
     proposalPayload: unknown;
-    tool: McpWriteToolName;
+    tool: McpWriteExecutionName;
     tier: McpWriteToolResult['tier'];
   },
 ): Promise<McpWriteToolResult | null> {
