@@ -2,6 +2,7 @@ import { BadRequestException } from '@nestjs/common';
 import type { AgentPolicyEvaluateContext } from '../agent-policy/agent-policy.types.js';
 import { resolveLineItemFinancials } from './agent-proposal-financials.js';
 import {
+  assertUnambiguousAddLinePayload,
   isPlainRecord,
   isWorkshopOrderLineAction,
 } from './agent-proposal-payload.js';
@@ -43,6 +44,7 @@ function readPolicyAmount(
   actionType?: string,
 ): AgentPolicyEvaluateContext {
   if (actionType && isWorkshopOrderLineAction(actionType)) {
+    assertUnambiguousAddLinePayload(record);
     const lineItem = record.line_item;
     const policyRecord = isPlainRecord(lineItem)
       ? { ...record, ...lineItem }
