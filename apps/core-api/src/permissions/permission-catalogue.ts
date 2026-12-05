@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 11;
+export const PERMISSION_CATALOGUE_VERSION = 12;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -591,11 +591,13 @@ const DEFINITIONS = [
     'Korrekturwert manuell überschreiben',
     'Override stock adjustment value',
   ],
+  ['stock.count', 'Inventur erfassen', 'Record stock count'],
   ['stock.history.read', 'Lagerbewegungen ansehen', 'View stock history'],
   ['stock.item.create', 'Artikel anlegen', 'Create item'],
   ['stock.item.update', 'Artikel ändern', 'Edit item'],
   ['stock.location.manage', 'Lagerorte verwalten', 'Manage storage locations'],
   ['stock.location.read', 'Lagerorte ansehen', 'View storage locations'],
+  ['stock.move', 'Bestand umlagern', 'Move stock'],
   ['stock.read', 'Lagerbestand ansehen', 'View stock'],
   ['stock.receive', 'Wareneingang buchen', 'Receive stock'],
   ['stock.transfer.approve', 'Umlagerung freigeben', 'Approve stock transfer'],
