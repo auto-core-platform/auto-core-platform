@@ -5878,6 +5878,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve a scanned label URL, set UUID or 8-character code */
+        get: operations["TyreStorageController_resolve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/{id}": {
         parameters: {
             query?: never;
@@ -13858,6 +13875,13 @@ export interface components {
         };
         TyreSetListEnvelopeDto: {
             data: components["schemas"]["TyreSetResponseDto"][];
+        };
+        TyreSetResolveResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            siteId: string;
+            siteName: string;
         };
         TreadDepthDto: {
             FL?: number;
@@ -26486,6 +26510,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_resolve: {
+        parameters: {
+            query: {
+                /** @description Label URL (any origin), tyre set UUID or 8-character code */
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResolveResponseDto"];
                 };
             };
         };

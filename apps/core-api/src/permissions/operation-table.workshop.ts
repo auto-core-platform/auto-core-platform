@@ -555,6 +555,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
   'TyreStorageController.byCustomer': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.byVehicle': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.list': op('tyre.set.read', BACK_OFFICE, 'site'),
+  'TyreStorageController.resolve': op(
+    'tyre.set.detail.read',
+    BACK_OFFICE_TECH,
+    'site',
+  ),
   'TyreStorageController.findOne': op(
     'tyre.set.detail.read',
     BACK_OFFICE_TECH,
