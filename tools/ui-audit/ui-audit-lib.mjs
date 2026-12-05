@@ -4,6 +4,8 @@ import { parseArgs } from 'node:util'
 import { buildPostgresUrl } from '../worktree/worktree-lib.mjs'
 
 export const DEFAULT_DB_NAME = 'acp_ui_audit'
+/** `--reset` drops only databases whose name starts with this prefix. */
+export const RESET_DB_PREFIX = 'acp_ui_audit'
 export const DEFAULT_API_PORT = 3385
 export const DEFAULT_WEB_PORT = 5199
 
@@ -45,6 +47,11 @@ export function parseUpArgv(argv) {
   if (!/^[a-z][a-z0-9_]{0,62}$/.test(values.db)) {
     throw new Error('--db must be a lowercase Postgres identifier (a-z, 0-9, _)')
   }
+  if (values.reset && !values.db.startsWith(RESET_DB_PREFIX)) {
+    throw new Error(
+      `--reset only works for databases named "${RESET_DB_PREFIX}*" (got "${values.db}"); nothing was dropped.`,
+    )
+  }
   return {
     help: values.help,
     role: values.role,
@@ -54,6 +61,17 @@ export function parseUpArgv(argv) {
     apiPort: parsePort('--api-port', values['api-port']),
     webPort: parsePort('--web-port', values['web-port']),
   }
+}
+
+/**
+ * Seed decision based on the database content, not only on the gitignored status file.
+ * @param {{ created: boolean, hasStateFile: boolean, hasSeedData: boolean }} input
+ * @returns {'keep' | 'adopt' | 'seed'} keep: trust the status file; adopt: seeded DB without
+ *   status file, record it as complete; seed: run the seed
+ */
+export function decideSeedAction({ created, hasStateFile, hasSeedData }) {
+  if (hasStateFile && !created) return 'keep'
+  return hasSeedData ? 'adopt' : 'seed'
 }
 
 /**
