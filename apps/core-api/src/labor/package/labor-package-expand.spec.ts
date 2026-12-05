@@ -5,7 +5,7 @@ import {
 } from './labor-package-expand.js';
 import { distributeFixedPrice } from './labor-package-price.js';
 
-const dec = (value: string | number) => new Prisma.Decimal(value);
+const dec = (value: Prisma.Decimal.Value) => new Prisma.Decimal(value);
 const base = {
   packageVersionId: '11111111-1111-4111-8111-111111111111',
   packageGroupId: '22222222-2222-4222-8222-222222222222',
@@ -110,7 +110,7 @@ describe('expandPackageItems', () => {
       dec('80.00'),
       base,
     );
-    expect(new Prisma.Decimal(lines[1].unit_price ?? 0).toFixed(0)).toBe('0');
+    expect(dec(lines[1].unit_price as Prisma.Decimal).toFixed(0)).toBe('0');
     expect(netTotal(lines).toFixed(2)).toBe('80.00');
   });
 });

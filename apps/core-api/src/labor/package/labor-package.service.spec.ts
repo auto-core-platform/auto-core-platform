@@ -159,7 +159,7 @@ describe('LaborPackageService', () => {
 
   it('maps a duplicate code to LABOR_PACKAGE_CODE_TAKEN', async () => {
     const { service, prisma } = build();
-    prisma.$transaction.mockRejectedValue(
+    (prisma.$transaction as jest.Mock).mockRejectedValue(
       new Prisma.PrismaClientKnownRequestError('dup', {
         code: 'P2002',
         clientVersion: 'x',
