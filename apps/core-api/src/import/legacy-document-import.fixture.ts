@@ -60,7 +60,7 @@ export function legacyDocRecord(
     doc_no: 'OLD-001',
     doc_date: '2026-09-30',
     order_no: '',
-    legal_entity_code: 'SELLER_A',
+    legal_entity_code: 'seller-a',
     site_code: 'S1',
     customer_external_id: 'C001',
     bill_to_customer_external_id: '',

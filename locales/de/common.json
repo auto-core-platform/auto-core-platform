@@ -589,6 +589,7 @@
     "pdf": "Original-PDF",
     "correction": "Korrektur als neues ACP-Dokument",
     "tab": "Historie (Vorsystem)",
-    "correctionNote": "Korrektur zu Altbeleg {{number}}"
+    "correctionNote": "Korrektur zu Altbeleg {{number}}",
+    "pdfError": "Original-PDF konnte nicht geladen werden"
   }
 }

@@ -589,6 +589,7 @@
     "pdf": "Original PDF",
     "correction": "Correct as new ACP document",
     "tab": "History (legacy)",
-    "correctionNote": "Correction of legacy document {{number}}"
+    "correctionNote": "Correction of legacy document {{number}}",
+    "pdfError": "Could not load the original PDF"
   }
 }

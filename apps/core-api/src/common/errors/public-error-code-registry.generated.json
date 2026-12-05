@@ -1087,6 +1087,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_LEGACY_PDF_PENDING": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_MAKE_REQUIRED": {
       "public": true,
       "params": []

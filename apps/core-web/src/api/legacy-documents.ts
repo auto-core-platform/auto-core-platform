@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchWithAuth } from './client'
 import { fetchJsonWithAuth } from './api-error'
 import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 import type { components } from './generated/openapi'
 
 export type LegacyDocumentSummary = components['schemas']['LegacyDocumentSummaryDto']
@@ -48,7 +49,7 @@ export function useLegacyDocument(id: string | null) {
 export async function fetchLegacyDocumentPdf(id: string): Promise<Blob> {
   const response = await fetchWithAuth(`/api/legacy-documents/${encodeURIComponent(id)}/pdf`)
   if (!response.ok) {
-    await throwHttpError(response, 'Failed to download legacy PDF')
+    await throwHttpError(response, i18n.t('common:legacyHistory.pdfError'))
   }
   return response.blob()
 }
