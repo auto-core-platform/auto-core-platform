@@ -69,7 +69,7 @@ describe('removeDomainQueries', () => {
     removeDomainQueries(client)
 
     expect(client.getQueryData(['customers', 'list'])).toBeUndefined()
-    expect(client.getQueryData(['auth-session', 'user-1'])).toBeDefined()
-    expect(client.getQueryData(mePermissionKeys.member('tenant-a', 'user-1'))).toBeDefined()
+    expect(client.getQueryData(['auth-session', 'user-1'])).toEqual({ userId: 'user-1' })
+    expect(client.getQueryData(mePermissionKeys.member('tenant-a', 'user-1'))).toEqual({ permissions: [] })
   })
 })

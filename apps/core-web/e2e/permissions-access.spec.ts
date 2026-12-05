@@ -33,7 +33,7 @@ test.describe('AUT-866: permission driven shell', () => {
     // Tall enough that the whole sidebar, including the finance group, is in the picture.
     await page.setViewportSize({ width: 1366, height: 1500 })
     await page.goto('/dashboard')
-    await expect(page.getByText('Auto Core wird geladen…')).toHaveCount(0)
+    await expect(page.locator('#main-content').getByRole('heading', { level: 1 })).toBeVisible()
 
     const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' })
     await expect(navigation.getByRole('link', { name: 'Kostenvoranschläge' })).toBeVisible()
@@ -65,6 +65,23 @@ test.describe('AUT-866: permission driven shell', () => {
 
     await expect(voidAction).toHaveCount(0)
     await testInfo.attach('403-after-void-gone-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('a record action hidden on the page is absent in Cmd+K too', async ({ page }, testInfo) => {
+    const creditNote = createMockCreditNote({ id: 'credit-note-palette', originalInvoiceId: 'invoice-palette', status: 'DRAFT' })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${creditNote.id}`), (route) => route.fulfill(json(creditNote)))
+    await page.addInitScript(() =>
+      window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['credit_note.read', 'invoice.read'])),
+    )
+    await page.setViewportSize(LAPTOP)
+    await page.goto(`/finance/credit-notes/${creditNote.id}`)
+    await expect(page.locator('#main-content').getByRole('heading', { level: 1 })).toBeVisible()
+    await expect(page.locator('[data-action-id="creditNote.void"]')).toHaveCount(0)
+
+    await page.keyboard.press('ControlOrMeta+k')
+    await expect(page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…')).toBeVisible()
+    await expect(page.locator('[role="option"][data-action-id="creditNote.void"]')).toHaveCount(0)
+    await testInfo.attach('cmdk-parity-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('the view closes to the no-access state when access to the route is lost', async ({ page }, testInfo) => {
@@ -115,7 +132,7 @@ test.describe('AUT-866: permission driven shell', () => {
     await page.goto('/mechanic/queue')
 
     await expect(page).toHaveURL(/\/mechanic\/queue/)
-    await expect(page.getByText('Auto Core wird geladen…')).toHaveCount(0)
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
     await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveCount(0)
     await testInfo.attach('mechanic-shell-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
