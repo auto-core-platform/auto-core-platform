@@ -1,4 +1,5 @@
 import type { INestApplicationContext } from '@nestjs/common';
+import { seedUiAuditAdminEmployee } from './ui-audit-admin-employee.js';
 import { seedUiAuditAgent } from './ui-audit-agent.js';
 import { seedUiAuditBank } from './ui-audit-bank.js';
 import { loadUiAuditSeedContext, runAs } from './ui-audit-context.js';
@@ -33,6 +34,7 @@ export async function runUiAuditSeed(
     await seedUiAuditLoaners(ctx, master, workshop.orderIds);
     await seedUiAuditTyreSets(ctx, master);
     await seedUiAuditHr(ctx, master);
+    await seedUiAuditAdminEmployee(ctx);
     await seedUiAuditAgent(ctx, master, workshop.orderIds);
     await seedUiAuditVehicles(ctx, master);
   });
