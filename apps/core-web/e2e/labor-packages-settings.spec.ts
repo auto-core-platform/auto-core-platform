@@ -1,7 +1,8 @@
 import { test, expect, type Page } from '@playwright/test';
 import { DE_SETTINGS } from './helpers/de-settings';
 import { AutoCorePage } from './pom/AutoCorePage';
-import { createMockLegalEntity, createMockWorkshopOrder } from './utils/mock-factories';
+import { createMockAccountingProfile, createMockLegalEntity, createMockWorkshopOrder } from './utils/mock-factories';
+import { mockCommonSettingsApi } from './utils/settings-api-mocks';
 
 const PACKAGE = {
   id: 'pkg-1',
@@ -18,6 +19,36 @@ const PACKAGE = {
       items: [],
     },
   ],
+};
+
+const DOCUMENT_BRANDING = {
+  revision: 1,
+  activeRevision: 1,
+  activeTheme: {
+    schemaVersion: 1,
+    presetId: 'standard-v1',
+    logoAssetId: null,
+    primaryColor: '#111827',
+    secondaryColor: '#E5E7EB',
+    fontId: 'acp-sans-v1',
+    headerBand: 'none',
+    footerBand: 'none',
+    headerText: '',
+    footerText: '',
+  },
+  draftTheme: null,
+  confirmedAt: null,
+  confirmedByUserId: null,
+  capabilities: {
+    extractionAvailable: false,
+    theme: { decorativeTextMaxCodePoints: 120 },
+    uploads: {
+      logo: { maxBytes: 2097152, mimeTypes: ['image/png'], accept: 'image/png', requirementLabel: 'PNG' },
+      source: { maxBytes: 10485760, mimeTypes: ['application/pdf'], accept: 'application/pdf', requirementLabel: 'PDF' },
+    },
+  },
+  draftSourceAssetId: null,
+  draftSourceAsset: null,
 };
 
 async function mockLaborSettings(page: Page, packages: unknown[]) {
@@ -75,6 +106,20 @@ test.describe('Labor packages and shop supplies settings', () => {
   test('shop supplies card saves percent and base (happy)', async ({ page }, testInfo) => {
     const entity = createMockLegalEntity({ id: 'le-1', name: 'Werkstatt GmbH' });
     let patched: Record<string, unknown> | null = null;
+    await mockCommonSettingsApi(page);
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities/le-1/accounting-profile'), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockAccountingProfile({ legal_entity_id: 'le-1' })),
+      }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities/le-1/document-branding'), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(DOCUMENT_BRANDING) }),
+    );
     await page.route(AutoCorePage.apiRouteMatcher('/api/legal-entities'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([entity]) }),
     );
@@ -99,6 +144,7 @@ test.describe('Labor packages and shop supplies settings', () => {
     await expect.poll(() => patched?.shopSuppliesPercent).toBe(5);
     expect(patched?.shopSuppliesBase).toBe('LABOR');
     await expect(page.getByText('Kleinmaterial-Einstellungen gespeichert')).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
     await page.locator('#shop-supplies-percent').scrollIntoViewIfNeeded();
     await testInfo.attach('shop-supplies-card-saved-de-375', {
       body: await page.screenshot(),

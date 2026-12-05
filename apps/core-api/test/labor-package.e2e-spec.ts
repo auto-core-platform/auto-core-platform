@@ -164,13 +164,20 @@ describe('Labor packages (e2e)', () => {
     expect(list.body.items).toEqual([]);
   });
 
-  it('is 403 for a role without package permissions', async () => {
+  it.each([
+    ['get', '/api/labor/packages'],
+    ['get', '/api/labor/packages/applicable?vehicleId=00000000-0000-4000-8000-000000000001'],
+    ['get', '/api/labor/packages/00000000-0000-4000-8000-000000000002'],
+    ['post', '/api/labor/packages'],
+    ['patch', '/api/labor/packages/00000000-0000-4000-8000-000000000002'],
+    ['post', '/api/labor/packages/00000000-0000-4000-8000-000000000002/versions'],
+    [
+      'patch',
+      '/api/labor/packages/00000000-0000-4000-8000-000000000002/versions/00000000-0000-4000-8000-000000000003',
+    ],
+  ] as const)('is 403 for a role without package permissions: %s %s', async (method, url) => {
     await request(app.getHttpServer())
-      .get('/api/labor/packages')
-      .set('Authorization', techBearer)
-      .expect(403);
-    await request(app.getHttpServer())
-      .post('/api/labor/packages')
+      [method](url)
       .set('Authorization', techBearer)
       .send({ code: `${PREFIX}E-${ts}`, name: 'Paket E', version: version() })
       .expect(403);
