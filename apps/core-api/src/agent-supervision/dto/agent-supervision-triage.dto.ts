@@ -41,8 +41,13 @@ export class AgentSupervisionTriageItemDto {
   @ApiProperty()
   entity_id!: string;
 
-  @ApiProperty({ description: 'Authorized site that owns this inbox item.' })
-  site_id!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Authorized site that owns this inbox item; null for tenant-wide proposals without a site.',
+  })
+  site_id!: string | null;
 
   @ApiProperty({
     description: 'Stable machine reason code for ordering and display.',
