@@ -39,7 +39,10 @@ type InvoiceResponseWithPrivateFields = {
   global_discount_type?: DiscountType | null;
   global_discount_value?: Prisma.Decimal | number | string | null;
   items?: DraftLineInput[];
-  customer?: { payment_terms_days?: number | null } | null;
+  customer?: {
+    payment_terms_days?: number | null;
+    payment_terms_text?: string | null;
+  } | null;
   legal_entity?: {
     country_iso: string;
     payment_terms_days?: number | null;
@@ -113,6 +116,21 @@ function resolveDraftTaxBreakdown(
   return computed.length > 0 ? computed : undefined;
 }
 
+function resolveDraftPaymentTerms(
+  invoice: InvoiceResponseWithPrivateFields,
+): PaymentTermsSummary | undefined {
+  const text =
+    invoice.customer?.payment_terms_text?.trim() ||
+    invoice.legal_entity?.payment_terms_text?.trim();
+  const days =
+    invoice.customer?.payment_terms_days ??
+    invoice.legal_entity?.payment_terms_days;
+  if (!text || days === null || days === undefined) {
+    return undefined;
+  }
+  return { days, text };
+}
+
 function resolvePaymentTerms(
   invoice: InvoiceResponseWithPrivateFields,
   snapshot: unknown,
@@ -128,21 +146,9 @@ function resolvePaymentTerms(
     return undefined;
   }
 
-  if (invoice.status !== InvoiceStatus.DRAFT) {
-    return undefined;
-  }
-
-  const draftText = invoice.legal_entity?.payment_terms_text?.trim();
-  if (!draftText) {
-    return undefined;
-  }
-  const days =
-    invoice.customer?.payment_terms_days ??
-    invoice.legal_entity?.payment_terms_days;
-  if (days === null || days === undefined) {
-    return undefined;
-  }
-  return { days, text: draftText };
+  return invoice.status === InvoiceStatus.DRAFT
+    ? resolveDraftPaymentTerms(invoice)
+    : undefined;
 }
 
 export function omitInvoiceSnapshot<T extends InvoiceResponseWithPrivateFields>(

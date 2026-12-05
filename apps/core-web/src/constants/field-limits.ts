@@ -15,6 +15,9 @@ export const CUSTOMER_FIELD_MAX_LENGTH = {
   address_city: 120,
   address_zip: 20,
   address_country: 100,
+  title: 60,
+  title_suffix: 60,
+  letter_salutation: 200,
 } as const
 
 export type CustomerField = keyof typeof CUSTOMER_FIELD_MAX_LENGTH

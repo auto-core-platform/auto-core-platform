@@ -88,8 +88,9 @@ function localizedCustomerSection(
   snapshot: InvoiceSnapshot,
   escapeHtml: EscapeHtml,
   t: TFunction,
+  locale: DisplayLanguage,
 ): string {
-  const customerName = buildCustomerName(snapshot);
+  const customerName = buildCustomerName(snapshot, locale);
   const cityLine = [
     snapshot.customer.address_zip,
     snapshot.customer.address_city,
@@ -321,7 +322,7 @@ export function buildLocalizedInvoiceHtmlDocument(
       ${buildInvoiceSellerSection(snapshot, escapeHtml)}
       ${localizedMetaSection(snapshot, invoiceNumber, escapeHtml, formatDate, t)}
     </div>
-    ${localizedCustomerSection(snapshot, escapeHtml, t)}
+    ${localizedCustomerSection(snapshot, escapeHtml, t, locale)}
     ${localizedVehicleSection(snapshot, escapeHtml, t)}
     ${localizedItemsTable(snapshot, escapeHtml, t)}
     ${localizedTotalsSection(snapshot, escapeHtml, t)}

@@ -134,6 +134,49 @@ describe('invoice-pdf.layout golden text', () => {
     },
   );
 
+  it('AUT-1168 S1: DE address block reads salutation, title, name and suffix', () => {
+    const snapshot = createV2Snapshot();
+    Object.assign(snapshot.customer, {
+      salutation: 'MR',
+      title: 'Dr.',
+      title_suffix: 'BSc',
+      first_name: 'Max',
+      last_name: 'Muster',
+    });
+    expect(extractVisibleTextFromHtml(renderInvoice(snapshot, 'de'))).toContain(
+      'Herrn Dr. Max Muster, BSc',
+    );
+  });
+
+  it('AUT-1168: EN address block uses the English salutation', () => {
+    const snapshot = createV2Snapshot();
+    Object.assign(snapshot.customer, { salutation: 'MS', title: 'Dr.' });
+    expect(extractVisibleTextFromHtml(renderInvoice(snapshot, 'en'))).toContain(
+      'Ms Dr. Ada Lovelace',
+    );
+  });
+
+  it('AUT-1168: no stray comma or empty title without salutation fields', () => {
+    const text = extractVisibleTextFromHtml(
+      renderInvoice(createV2Snapshot(), 'de'),
+    );
+    expect(text).toContain('Ada Lovelace');
+    expect(text).not.toContain('Ada Lovelace,');
+  });
+
+  it('AUT-1168: companies never get a personal salutation', () => {
+    const snapshot = createV2Snapshot();
+    Object.assign(snapshot.customer, {
+      type: 'COMPANY',
+      company_name: 'Muster GmbH',
+      salutation: 'MR',
+      title: 'Dr.',
+    });
+    const text = extractVisibleTextFromHtml(renderInvoice(snapshot, 'de'));
+    expect(text).toContain('Muster GmbH');
+    expect(text).not.toContain('Herrn');
+  });
+
   it.each(['de', 'en'] as const)(
     'keeps the company-name fallback in localized %s documents',
     (locale) => {
