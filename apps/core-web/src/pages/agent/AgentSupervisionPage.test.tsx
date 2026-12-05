@@ -389,9 +389,10 @@ describe('AgentSupervisionPage', () => {
   it('renders proposal cards with details and amounts in Approvals tab', () => {
     renderSupervisionPage()
 
-    expect(screen.getByText('sales_order.apply_discount')).toBeInTheDocument()
+    expect(screen.getByText(deAgent.actionTypes.sales_order_apply_discount.label)).toBeInTheDocument()
     expect(screen.getByText('sales-agent')).toBeInTheDocument()
-    expect(screen.getByText('payment.refund_customer')).toBeInTheDocument()
+    expect(screen.getByText(deAgent.actionTypes.payment_refund_customer.label)).toBeInTheDocument()
+    expect(screen.queryByText('sales_order.apply_discount')).not.toBeInTheDocument()
     expect(screen.getByText('billing-agent')).toBeInTheDocument()
   })
 
@@ -442,7 +443,8 @@ describe('AgentSupervisionPage', () => {
 
     renderSupervisionPage()
 
-    expect(screen.getByText('Customer (customer)')).toBeInTheDocument()
+    expect(screen.getByText(deAgent.changePreview.entities.Customer)).toBeInTheDocument()
+    expect(screen.queryByText(/Customer \(/)).not.toBeInTheDocument()
     expect(screen.queryByText(/WorkshopOrder \(/)).not.toBeInTheDocument()
     expect(screen.getByText(deAgent.approvals.orderNumberMissing)).toBeInTheDocument()
     expect(screen.getByText(formattedCurrencyPattern(125))).toBeInTheDocument()
@@ -591,7 +593,8 @@ describe('AgentSupervisionPage', () => {
 
     expect(screen.getByTestId('activity-tab')).toBeInTheDocument()
     expect(screen.getByTestId('activity-row-log-1')).toBeInTheDocument()
-    expect(screen.getByText('sales_order.apply_discount')).toBeInTheDocument()
+    expect(screen.getByText(deAgent.actionTypes.sales_order_apply_discount.label)).toBeInTheDocument()
+    expect(screen.queryByText('sales_order.apply_discount')).not.toBeInTheDocument()
 
     // Click trace button
     const traceBtn = screen.getByTestId('activity-trace-btn-log-1')
@@ -943,7 +946,8 @@ describe('AgentSupervisionPage', () => {
         `/customers/${CUSTOMER_UUID}`,
       )
       expect(screen.queryByTestId('target-link-sales-prop')).not.toBeInTheDocument()
-      expect(screen.getByText(/SalesOrder \(so-123\)/)).toBeInTheDocument()
+      expect(screen.getByText(deAgent.changePreview.entities.SalesOrder)).toBeInTheDocument()
+      expect(screen.queryByText(/so-123/)).not.toBeInTheDocument()
     })
 
     it('shows plain fallbacks when an order field is missing', () => {
@@ -1017,10 +1021,12 @@ describe('AgentSupervisionPage', () => {
       ).toBeInTheDocument()
     })
 
-    it('shows the proposal ID on the approval card', () => {
+    it('shows the proposal ID only under the details', () => {
       renderWithProposals([workshopOrderProposal({ id: 'wo-prop-9a1b2c3d' })])
 
       const card = within(screen.getByTestId('proposal-card-wo-prop-9a1b2c3d'))
+      expect(card.queryByTestId('proposal-id-wo-prop-9a1b2c3d')).not.toBeInTheDocument()
+      fireEvent.click(card.getByTestId('toggle-preview-wo-prop-9a1b2c3d'))
       expect(card.getByTestId('proposal-id-wo-prop-9a1b2c3d')).toHaveTextContent(
         'wo-prop-9a1b2c3d',
       )
@@ -1212,7 +1218,8 @@ describe('AgentSupervisionPage', () => {
       ])
 
       const card = within(screen.getByTestId('proposal-card-wo-prop-1'))
-      expect(card.getByText('WorkshopOrder (6fd17060)')).toBeInTheDocument()
+      expect(card.getByText(deAgent.changePreview.entities.WorkshopOrder)).toBeInTheDocument()
+      expect(card.queryByText(/6fd17060/)).not.toBeInTheDocument()
       expect(card.queryByText(deAgent.approvals.orderNumberMissing)).not.toBeInTheDocument()
       expect(
         screen.queryByTestId('proposed-lines-wo-prop-1'),

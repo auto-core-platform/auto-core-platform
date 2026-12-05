@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
 import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Clock,
+  Copy,
   ExternalLink,
   HandMetal,
   XCircle,
@@ -12,6 +14,7 @@ import { Button } from '@/components/ui/button'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import type { AgentProposal } from '@/api/agent-proposals'
 import { formatDate, formatDateTime } from '@/lib/format'
+import { resolveActionLabel } from '../agent-action-label'
 import { resolveDecidedByLabel, resolveProposalAgentName } from '../agent-labels'
 import {
   formatDetailSupervisionChangeLabel,
@@ -61,7 +64,9 @@ function TargetLabel({
   const { t } = useTranslation('agent')
   const { entityType, entityId } = resolveTarget(proposal, payload)
   if (!entityType) return null
-  const label = `${entityType}${entityId ? ` (${entityId.slice(0, 8)})` : ''}`
+  const label = t(`changePreview.entities.${entityType}`, {
+    defaultValue: t('approvals.targetUnknown'),
+  })
   const recordPath = resolveRecordPath(entityType, entityId)
   return (
     <span>
@@ -175,17 +180,20 @@ function ProposalSummary({
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="font-mono text-sm font-semibold text-foreground">
-          {proposal.action_type}
+        <span
+          className="text-sm font-semibold text-foreground"
+          data-testid={`proposal-title-${proposal.id}`}
+        >
+          {resolveActionLabel(
+            t,
+            proposal.action_type,
+            proposal.workshop_order_summary?.order_number,
+          )}
         </span>
         <StatusBadge status={proposal.tier} />
         <StatusBadge status={proposal.status} />
       </div>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-        <span data-testid={`proposal-id-${proposal.id}`}>
-          {t('approvals.proposalId')}:{' '}
-          <strong className="font-mono text-foreground">{proposal.id}</strong>
-        </span>
         <span>
           {t('approvals.agent')}:{' '}
           <strong className="text-foreground">
@@ -323,13 +331,11 @@ function ProposalFooter({
   payload,
   isExpanded,
   onExpandedChange,
-  onSelectTraceId,
 }: {
   proposal: AgentProposal
   payload: Payload
   isExpanded: boolean
   onExpandedChange: (id: string | null) => void
-  onSelectTraceId?: (traceId: string) => void
 }) {
   const { t } = useTranslation('agent')
   const formatMoney = useFormatMoneyWithTaxBasis()
@@ -348,17 +354,6 @@ function ProposalFooter({
               {formatMoney(amountEur, resolveProposalAmountTaxBasis(proposal))}
             </span>
           </span>
-        )}
-        {proposal.trace_id && onSelectTraceId && (
-          <button
-            type="button"
-            onClick={() => onSelectTraceId(proposal.trace_id)}
-            className="inline-flex items-center gap-1 font-mono text-info hover:text-info/80 hover:underline"
-            data-testid={`trace-btn-${proposal.id}`}
-          >
-            <span>{proposal.trace_id}</span>
-            <ExternalLink className="h-3 w-3" aria-hidden="true" />
-          </button>
         )}
       </div>
 
@@ -387,12 +382,80 @@ function ProposalFooter({
   )
 }
 
+function CopyIdButton({ value, testId }: { value: string; testId: string }) {
+  const { t } = useTranslation('agent')
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value)
+      toast.success(t('approvals.copied'))
+    } catch {
+      toast.error(t('approvals.copyFailed'))
+    }
+  }
+  return (
+    <button
+      type="button"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-md text-background/80 hover:text-background sm:h-7 sm:w-7"
+      aria-label={t('approvals.copyId')}
+      data-testid={testId}
+      onClick={() => void copy()}
+    >
+      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+    </button>
+  )
+}
+
+function TechnicalIds({
+  proposal,
+  onSelectTraceId,
+}: {
+  proposal: AgentProposal
+  onSelectTraceId?: (traceId: string) => void
+}) {
+  const { t } = useTranslation('agent')
+  const label = 'mb-1 text-xs font-bold uppercase tracking-wider text-muted-foreground'
+  return (
+    <>
+      <div>
+        <div className={label}>{t('approvals.actionType')}:</div>
+        <div data-testid={`action-type-${proposal.id}`}>{proposal.action_type}</div>
+      </div>
+      <div data-testid={`proposal-id-${proposal.id}`}>
+        <div className={label}>{t('approvals.proposalId')}:</div>
+        <div className="flex items-center gap-1 break-all">
+          <span>{proposal.id}</span>
+          <CopyIdButton value={proposal.id} testId={`copy-proposal-id-${proposal.id}`} />
+        </div>
+      </div>
+      {proposal.trace_id && onSelectTraceId ? (
+        <div>
+          <div className={label}>{t('approvals.traceId')}:</div>
+          <div className="flex items-center gap-1 break-all">
+            <button
+              type="button"
+              onClick={() => onSelectTraceId(proposal.trace_id)}
+              className="inline-flex min-h-11 items-center gap-1 text-left text-info hover:text-info/80 hover:underline sm:min-h-0"
+              data-testid={`trace-btn-${proposal.id}`}
+            >
+              <span>{proposal.trace_id}</span>
+              <ExternalLink className="h-3 w-3 shrink-0" aria-hidden="true" />
+            </button>
+            <CopyIdButton value={proposal.trace_id} testId={`copy-trace-id-${proposal.id}`} />
+          </div>
+        </div>
+      ) : null}
+    </>
+  )
+}
+
 function ProposalDetailsPanel({
   proposal,
   isWorkshopOrderLine,
+  onSelectTraceId,
 }: {
   proposal: AgentProposal
   isWorkshopOrderLine: boolean
+  onSelectTraceId?: (traceId: string) => void
 }) {
   const { t } = useTranslation('agent')
   const workshopOrderId = isWorkshopOrderLine
@@ -405,6 +468,7 @@ function ProposalDetailsPanel({
       className="rounded-md border border-border bg-foreground p-4 text-xs font-mono text-background overflow-x-auto space-y-2"
       data-testid={`preview-panel-${proposal.id}`}
     >
+      <TechnicalIds proposal={proposal} onSelectTraceId={onSelectTraceId} />
       {proposal.decided_by ? (
         <div>
           <div className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
@@ -558,13 +622,13 @@ export function ProposalCard({
         payload={payload}
         isExpanded={isExpanded}
         onExpandedChange={onExpandedChange}
-        onSelectTraceId={onSelectTraceId}
       />
 
       {isExpanded && (
         <ProposalDetailsPanel
           proposal={proposal}
           isWorkshopOrderLine={isWorkshopOrderLine}
+          onSelectTraceId={onSelectTraceId}
         />
       )}
     </div>

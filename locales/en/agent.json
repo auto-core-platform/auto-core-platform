@@ -85,6 +85,11 @@
     "rejectSuccess": "Proposal rejected",
     "approveError": "Failed to approve proposal",
     "rejectError": "Failed to reject proposal",
+    "targetUnknown": "Record",
+    "actionType": "Action type",
+    "copyId": "Copy",
+    "copied": "Copied",
+    "copyFailed": "Copy failed",
     "batch": {
       "heading": "Agent proposals",
       "paletteDescription": "Approve several proposals at once",
@@ -235,6 +240,77 @@
     },
     "warnings": {
       "mileage_decrease": "Mileage decreased compared to current recorded value"
+    }
+  },
+  "actionTypes": {
+    "generic": "Agent action",
+    "workshop_order_add_line": {
+      "label": "Add line",
+      "withOrder": "Add line to {{orderNumber}}"
+    },
+    "workshop_order_propose_line": {
+      "label": "Suggest line",
+      "withOrder": "Suggest line for {{orderNumber}}"
+    },
+    "workshop_order_create": {
+      "label": "Create workshop order"
+    },
+    "workshop_order_complete": {
+      "label": "Complete workshop order"
+    },
+    "workshop_order_mechanic_finding": {
+      "label": "Record mechanic finding"
+    },
+    "workshop_order_propose_mechanic_finding": {
+      "label": "Suggest mechanic finding"
+    },
+    "workshop_booking_package": {
+      "label": "Book workshop package"
+    },
+    "workshop_public_appointment": {
+      "label": "Accept online appointment"
+    },
+    "workshop_estimate_send": {
+      "label": "Send estimate"
+    },
+    "estimate_send_customer_message": {
+      "label": "Send estimate message"
+    },
+    "invoice_create_draft_from_workshop_order": {
+      "label": "Create invoice draft from order"
+    },
+    "invoice_issue": {
+      "label": "Issue invoice"
+    },
+    "customer_create": {
+      "label": "Create customer"
+    },
+    "customer_update": {
+      "label": "Update customer data"
+    },
+    "vehicle_create": {
+      "label": "Create vehicle"
+    },
+    "sales_order_apply_discount": {
+      "label": "Apply discount"
+    },
+    "purchase_order_propose_draft": {
+      "label": "Suggest purchase order draft"
+    },
+    "registration_intake_apply": {
+      "label": "Apply registration data"
+    },
+    "payment_refund_customer": {
+      "label": "Refund to customer"
+    },
+    "vehicle_update": {
+      "label": "Update vehicle data"
+    },
+    "vehicle_notice_create": {
+      "label": "Create vehicle notice"
+    },
+    "workshop_media_upload_slot": {
+      "label": "Provide workshop photo upload"
     }
   }
 }
