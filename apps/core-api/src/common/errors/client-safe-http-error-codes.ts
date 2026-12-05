@@ -139,6 +139,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'OPERATION_FENCED',
   'OPERATION_UNRESOLVED',
   'OUTCOME_UNAVAILABLE',
+  // AS-1e stock moves (AUT-1187). The move dialog shows the message inline.
+  'STOCK_MOVE_INVALID',
+  'STOCK_MOVE_INSUFFICIENT_AVAILABLE',
+  'STOCK_MOVE_CROSS_SITE',
+  'DEFAULT_LOCATION_HOLDS_STOCK',
   // Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox.
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
   'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW',

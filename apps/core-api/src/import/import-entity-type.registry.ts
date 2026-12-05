@@ -16,6 +16,7 @@ import {
   LEGACY_OPEN_ITEM_TEMPLATE,
   LEGACY_SERVICE_ORDER_TEMPLATE,
   LABOR_OPERATION_TEMPLATE,
+  LABOR_PACKAGE_TEMPLATE,
   LABOR_PRICE_GROUP_TEMPLATE,
   LABOR_STANDARD_TIME_TEMPLATE,
   PART_TEMPLATE,
@@ -31,6 +32,7 @@ import {
 import type { ImportTemplateDefinition } from './import.types.js';
 import { LegacyOpenItemImportHandler } from './legacy-open-item-import.handler.js';
 import { LaborOperationImportHandler } from './labor-operation-import.handler.js';
+import { LaborPackageImportHandler } from './labor-package-import.handler.js';
 import {
   LegacyInvoiceImportHandler,
   LegacyServiceOrderImportHandler,
@@ -115,6 +117,13 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     wizard: false,
     createHandler: (deps) =>
       new LaborPriceGroupImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.LABOR_PACKAGE]: {
+    template: LABOR_PACKAGE_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: false,
+    createHandler: (deps) =>
+      new LaborPackageImportHandler(deps.prisma, deps.audit, deps.rowRunner),
   },
   [ImportEntityType.LEGACY_INVOICE]: {
     template: LEGACY_INVOICE_TEMPLATE,

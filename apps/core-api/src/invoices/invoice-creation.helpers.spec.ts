@@ -545,6 +545,46 @@ describe('invoice-creation.helpers', () => {
   });
 
   describe('buildDraftInvoiceLinesFromOrder', () => {
+    it('keeps the lines of one package together and in item order', () => {
+      const at = (ms: number) => new Date(1_700_000_000_000 + ms);
+      const line = (
+        id: string,
+        group: string | null,
+        ms: number,
+      ) => ({
+        id,
+        description: id,
+        quantity: 1,
+        unit_price: 10,
+        package_group_id: group,
+        createdAt: at(ms),
+      });
+
+      const result = buildDraftInvoiceLinesFromOrder(
+        {
+          tasks: [
+            {
+              id: 'task-1',
+              line_items: [
+                line('a-pkg-second', 'grp-1', 2),
+                line('b-manual', null, 0),
+                line('c-pkg-first', 'grp-1', 1),
+                line('d-pkg-third', 'grp-1', 3),
+              ],
+            },
+          ],
+        },
+        'tenant-1',
+      );
+
+      expect(result.lineItems.map((item) => item.description)).toEqual([
+        'c-pkg-first',
+        'a-pkg-second',
+        'd-pkg-third',
+        'b-manual',
+      ]);
+    });
+
     it('throws BadRequestException when order has no line items', () => {
       expect(() =>
         buildDraftInvoiceLinesFromOrder({ tasks: [] }, 'tenant-1'),
