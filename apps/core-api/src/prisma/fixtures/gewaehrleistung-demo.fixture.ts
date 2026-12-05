@@ -195,7 +195,6 @@ export async function seedDemoGewaehrleistungSales(
             first_registration_date: sale.vehicle.firstRegistrationDate,
             purchases: {
               create: {
-                tenant_id: tenantId,
                 site_id: foundation.mainSite.id,
                 purchase_number: `AUT408-GW-${sale.saleNumber}`,
                 status: VehiclePurchaseStatus.RECEIVED,
@@ -211,7 +210,6 @@ export async function seedDemoGewaehrleistungSales(
             },
             ledger_entries: {
               create: {
-                tenant_id: tenantId,
                 entry_type: VehicleLedgerEntryType.PURCHASE,
                 amount: basis,
                 posting_date: purchaseDate,
