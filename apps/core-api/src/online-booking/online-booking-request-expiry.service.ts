@@ -8,7 +8,10 @@ import { RequestContextService } from '../common/services/request-context.servic
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SystemPrismaService } from '../prisma/system-prisma.service.js';
-import { OnlineBookingDecisionNotifier } from './online-booking-decision-notifier.js';
+import {
+  OnlineBookingNotificationService,
+  type OnlineBookingEmailResult,
+} from './online-booking-notification.service.js';
 import {
   ONLINE_BOOKING_REQUEST_EXPIRY_BATCH,
   ONLINE_BOOKING_REQUEST_EXPIRY_JOB,
@@ -33,7 +36,7 @@ export class OnlineBookingRequestExpiryService {
     private readonly prisma: PrismaService,
     private readonly systemPrisma: SystemPrismaService,
     private readonly requestContext: RequestContextService,
-    private readonly notifier: OnlineBookingDecisionNotifier,
+    private readonly notifications: OnlineBookingNotificationService,
     private readonly realtime: DashboardRealtimeService,
   ) {}
 
@@ -104,39 +107,37 @@ export class OnlineBookingRequestExpiryService {
     row: { id: string; site_id: string },
     now: Date,
   ): Promise<boolean> {
-    const expired = await this.prisma.$transaction(async (tx) => {
-      const guard = await tx.workshopBookingRequest.updateMany({
-        where: {
-          id: row.id,
-          tenant_id: tenantId,
-          site_id: row.site_id,
-          status: WorkshopBookingRequestStatus.HELD,
-          hold_expires_at: { lte: now },
-        },
-        data: {
-          status: WorkshopBookingRequestStatus.EXPIRED,
+    const mail = await this.prisma.$transaction(
+      async (tx): Promise<OnlineBookingEmailResult | null> => {
+        const guard = await tx.workshopBookingRequest.updateMany({
+          where: {
+            id: row.id,
+            tenant_id: tenantId,
+            site_id: row.site_id,
+            status: WorkshopBookingRequestStatus.HELD,
+            hold_expires_at: { lte: now },
+          },
+          data: {
+            status: WorkshopBookingRequestStatus.EXPIRED,
+            reason: WorkshopBookingRequestReason.EXPIRED,
+            decided_at: now,
+          },
+        });
+        if (guard.count === 0) {
+          return null;
+        }
+        return this.notifications.enqueueRejectedInTx(tx, {
+          tenantId,
+          siteId: row.site_id,
+          requestId: row.id,
           reason: WorkshopBookingRequestReason.EXPIRED,
-          decided_at: now,
-        },
-      });
-      if (guard.count === 0) {
-        return false;
-      }
-      const request = await tx.workshopBookingRequest.findFirstOrThrow({
-        where: { id: row.id, tenant_id: tenantId, site_id: row.site_id },
-      });
-      await this.notifier.requestRejected(tx, {
-        tenantId,
-        siteId: row.site_id,
-        requestId: row.id,
-        email: request.email,
-        locale: request.locale,
-        slotStartAt: request.scheduled_start_at,
-        slotEndAt: request.scheduled_end_at,
-        reason: WorkshopBookingRequestReason.EXPIRED,
-      });
-      return true;
-    });
+        });
+      },
+    );
+    const expired = mail !== null;
+    if (mail) {
+      await this.notifications.wakeUp(mail, tenantId);
+    }
     if (expired) {
       this.realtime.emitEntityUpdated(tenantId, {
         type: ONLINE_BOOKING_REQUEST_REALTIME_TYPE,

@@ -37,7 +37,10 @@ import {
   BookingRequestListResponseDto,
   RejectBookingRequestDto,
 } from './dto/online-booking-requests.dto.js';
-import { OnlineBookingDecisionNotifier } from './online-booking-decision-notifier.js';
+import {
+  OnlineBookingNotificationService,
+  type OnlineBookingEmailResult,
+} from './online-booking-notification.service.js';
 import {
   ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
   ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
@@ -94,7 +97,7 @@ export class OnlineBookingDecisionService {
     private readonly siteContext: SiteContextService,
     private readonly scheduleService: WorkshopScheduleService,
     private readonly domainEventStore: DomainEventStoreService,
-    private readonly notifier: OnlineBookingDecisionNotifier,
+    private readonly notifications: OnlineBookingNotificationService,
   ) {}
 
   async list(now = new Date()): Promise<BookingRequestListResponseDto> {
@@ -145,7 +148,7 @@ export class OnlineBookingDecisionService {
   ): Promise<BookingRequestDecisionResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
-    const orderId = await this.prisma.$transaction(async (tx) => {
+    const outcome = await this.prisma.$transaction(async (tx) => {
       await lockSitesAndAssertActive(tx, tenantId, [siteId]);
       const request = await this.claim(tx, tenantId, siteId, requestId, now, {
         status: WorkshopBookingRequestStatus.ACCEPTED,
@@ -202,13 +205,15 @@ export class OnlineBookingDecisionService {
         where: { id: order.id, tenant_id: tenantId, site_id: siteId },
         data: { online_booking_request_id: request.id },
       });
-      await this.notifier.requestAccepted(tx, {
-        ...this.notice(request),
-        orderId: order.id,
+      const mail = await this.notifications.enqueueAcceptedInTx(tx, {
+        tenantId,
+        siteId,
+        requestId: request.id,
       });
-      return order.id;
+      return { orderId: order.id, mail };
     });
-    return { requestId, status: 'ACCEPTED', orderId };
+    await this.notifications.wakeUp(outcome.mail, tenantId);
+    return { requestId, status: 'ACCEPTED', orderId: outcome.orderId };
   }
 
   async reject(
@@ -218,30 +223,23 @@ export class OnlineBookingDecisionService {
   ): Promise<BookingRequestDecisionResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
-    await this.prisma.$transaction(async (tx) => {
-      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
-      const request = await this.claim(tx, tenantId, siteId, requestId, now, {
-        status: WorkshopBookingRequestStatus.REJECTED,
-        reason: dto.reason,
-      });
-      await this.notifier.requestRejected(tx, {
-        ...this.notice(request),
-        reason: dto.reason,
-      });
-    });
+    const mail: OnlineBookingEmailResult = await this.prisma.$transaction(
+      async (tx) => {
+        await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+        const request = await this.claim(tx, tenantId, siteId, requestId, now, {
+          status: WorkshopBookingRequestStatus.REJECTED,
+          reason: dto.reason,
+        });
+        return this.notifications.enqueueRejectedInTx(tx, {
+          tenantId,
+          siteId,
+          requestId: request.id,
+          reason: dto.reason,
+        });
+      },
+    );
+    await this.notifications.wakeUp(mail, tenantId);
     return { requestId, status: 'REJECTED', orderId: null };
-  }
-
-  private notice(request: HeldRequest) {
-    return {
-      tenantId: request.tenant_id,
-      siteId: request.site_id,
-      requestId: request.id,
-      email: request.email,
-      locale: request.locale,
-      slotStartAt: request.scheduled_start_at,
-      slotEndAt: request.scheduled_end_at,
-    };
   }
 
   /** ADR-0041 §4: guarded `HELD` transition; an expired hold is no longer decidable, whether or not the cron ran. */

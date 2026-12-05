@@ -278,6 +278,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
   'TenantApiKeyController.list': op('api_key.read', ADMINS, 'tenant'),
   'TenantApiKeyController.create': op('api_key.create', ADMINS, 'tenant'),
   'TenantApiKeyController.revoke': op('api_key.revoke', ADMINS, 'tenant'),
+  'WebhookEndpointController.list': op('api_key.read', ADMINS, 'tenant'),
+  'WebhookEndpointController.create': op('api_key.create', ADMINS, 'tenant'),
+  'WebhookEndpointController.rotate': op('api_key.create', ADMINS, 'tenant'),
+  'WebhookEndpointController.testPing': op('api_key.create', ADMINS, 'tenant'),
+  'WebhookEndpointController.revoke': op('api_key.revoke', ADMINS, 'tenant'),
   'ScannerIntegrationController.list': op('api_key.read', ADMINS, 'tenant'),
   'ScannerIntegrationController.options': op('api_key.read', ADMINS, 'tenant'),
   'ScannerIntegrationController.listRequests': op(

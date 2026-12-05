@@ -107,7 +107,7 @@ async function mount(parent: TyreMeasurementParent) {
     </RemountOnClientSessionReset>
   </QueryClientProvider>)
   await waitFor(() => expect(screen.getAllByText('Old evidence')).toHaveLength(1))
-  expect(screen.getByLabelText('Vorne links Marke')).toHaveValue('Old evidence')
+  expect(screen.getByLabelText('Vorderachse Marke')).toHaveValue('Old evidence')
   await waitFor(() => expect(mocks.socket.on).toHaveBeenCalledWith(SITE_CONTEXT_UPDATED_EVENT, expect.any(Function)))
 }
 
@@ -125,24 +125,24 @@ describe.each(['order', 'check-in'] as const)('%s mounted tyre evidence', (kind)
 
   it('preserves unsaved same-site readings during a temporary background failure', async () => {
     await mount(parent)
-    fireEvent.change(screen.getByLabelText('Vorne links Innen'), { target: { value: '5.25' } })
+    fireEvent.change(screen.getByLabelText('Vorne links Geringste Profiltiefe (mm)'), { target: { value: '5,25' } })
     reportRequest = async () => jsonResponse({ statusCode: 503, message: 'Unavailable' }, 503)
     await act(async () => { await client.invalidateQueries({ queryKey: tyreMeasurementKeys.all }) })
     await screen.findByRole('alert', { hidden: true })
-    expect(screen.getByLabelText('Vorne links Innen')).toHaveValue(5.25)
+    expect(screen.getByLabelText('Vorne links Geringste Profiltiefe (mm)')).toHaveValue('5,25')
     expect(screen.getByRole('button', { name: 'Messung verwerfen' })).toBeEnabled()
   })
 
   it.each(['HTTP', 'websocket'] as const)('reinitializes the form when %s switches to an already cached site', async (transport) => {
     client.setQueryData(tyreMeasurementKeys.list(parent, 'site-2'), await reportResponse('Cached evidence').json())
     await mount(parent)
-    fireEvent.change(screen.getByLabelText('Vorne links Innen'), { target: { value: '5.25' } })
+    fireEvent.change(screen.getByLabelText('Vorne links Geringste Profiltiefe (mm)'), { target: { value: '5,25' } })
     reportRequest = async () => reportResponse('Cached evidence')
     currentSession = { ...session, activeSiteId: 'site-2' }
     await switchContext(transport)
     await waitFor(() => expect(screen.getAllByText('Cached evidence')).toHaveLength(1))
-    expect(screen.getByLabelText('Vorne links Marke')).toHaveValue('Cached evidence')
-    expect(screen.getByLabelText('Vorne links Innen')).toHaveValue(null)
+    expect(screen.getByLabelText('Vorderachse Marke')).toHaveValue('Cached evidence')
+    expect(screen.getByLabelText('Vorne links Geringste Profiltiefe (mm)')).toHaveValue('')
   })
 
   it.each(['HTTP', 'websocket'] as const)('refreshes the report on %s even when the session already shows the selected site', async (transport) => {
@@ -165,7 +165,7 @@ describe.each(['order', 'check-in'] as const)('%s mounted tyre evidence', (kind)
 
     await waitFor(() => expect(screen.getByRole('alert', { hidden: true })).toBeInTheDocument())
     expect(screen.queryAllByText('Old evidence')).toHaveLength(0)
-    expect(screen.queryByLabelText('Vorne links Marke')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Vorderachse Marke')).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Messung speichern' })).not.toBeInTheDocument()
   })
 
@@ -179,10 +179,10 @@ describe.each(['order', 'check-in'] as const)('%s mounted tyre evidence', (kind)
 
     await waitFor(() => expect(client.getQueryData(authSessionKeys.user(mocks.user.uid))).toMatchObject({ activeSiteId: 'site-2' }))
     await waitFor(() => expect(screen.queryAllByText('Old evidence')).toHaveLength(0))
-    expect(screen.queryByLabelText('Vorne links Marke')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Vorderachse Marke')).not.toBeInTheDocument()
     await act(async () => { rejectScope(jsonResponse({ statusCode: 404, message: 'Not found' }, 404)) })
     await waitFor(() => expect(screen.getByRole('alert', { hidden: true })).toBeInTheDocument())
     expect(screen.queryAllByText('Old evidence')).toHaveLength(0)
-    expect(screen.queryByLabelText('Vorne links Marke')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Vorderachse Marke')).not.toBeInTheDocument()
   })
 })

@@ -1,15 +1,13 @@
 import { can, type Access } from '@/access/access'
+import { parseDecimalInput } from '@/lib/decimal-input'
 
 export type CreditQuantityValidation =
   | { key: 'creditNotes.validation.invalidQuantity' }
   | { key: 'creditNotes.validation.exceedsRemaining'; params: { remaining: string } }
 
 export function parseCreditQuantity(value: string): number | null {
-  const normalized = value.trim().replace(',', '.')
-  if (!normalized) return null
-
-  const parsed = Number(normalized)
-  if (!Number.isFinite(parsed) || parsed <= 0) return null
+  const parsed = parseDecimalInput(value)
+  if (parsed === null || parsed <= 0) return null
 
   return parsed
 }

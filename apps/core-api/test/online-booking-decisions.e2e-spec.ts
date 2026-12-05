@@ -3,10 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
-import {
-  OnlineBookingDecisionNotifier,
-  type BookingDecisionNotice,
-} from '../src/online-booking/online-booking-decision-notifier.js';
+import { OnlineBookingNotificationService } from '../src/online-booking/online-booking-notification.service.js';
 import { OnlineBookingRequestExpiryService } from '../src/online-booking/online-booking-request-expiry.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { WorkshopPlannerService } from '../src/workshop/workshop-planner.service.js';
@@ -29,24 +26,23 @@ jest.setTimeout(120000);
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 
-/** Records every hook call; the mail ticket (N1-5) replaces it with the outbox writer. */
-class CapturingNotifier extends OnlineBookingDecisionNotifier {
-  readonly accepted: Array<BookingDecisionNotice & { orderId: string }> = [];
-  readonly rejected: Array<BookingDecisionNotice & { reason: string }> = [];
-  requestAccepted(
-    _tx: unknown,
-    notice: BookingDecisionNotice & { orderId: string },
-  ): Promise<void> {
-    this.accepted.push(notice);
-    return Promise.resolve();
-  }
-  requestRejected(
-    _tx: unknown,
-    notice: BookingDecisionNotice & { reason: string },
-  ): Promise<void> {
-    this.rejected.push(notice);
-    return Promise.resolve();
-  }
+type Notice = { requestId: string; reason?: string };
+
+/** Records every call into the N1-5 mail hook and lets it run through. */
+function spyOnNotifications(service: OnlineBookingNotificationService) {
+  const accepted: Notice[] = [];
+  const rejected: Notice[] = [];
+  const acceptedFn = service.enqueueAcceptedInTx.bind(service);
+  const rejectedFn = service.enqueueRejectedInTx.bind(service);
+  jest.spyOn(service, 'enqueueAcceptedInTx').mockImplementation((tx, input) => {
+    accepted.push({ requestId: input.requestId });
+    return acceptedFn(tx, input);
+  });
+  jest.spyOn(service, 'enqueueRejectedInTx').mockImplementation((tx, input) => {
+    rejected.push({ requestId: input.requestId, reason: input.reason });
+    return rejectedFn(tx, input);
+  });
+  return { accepted, rejected };
 }
 
 describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () => {
@@ -61,7 +57,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
   let adminToken: string;
   let salesToken: string;
   let techToken: string;
-  let notifier: CapturingNotifier;
+  let notifier: ReturnType<typeof spyOnNotifications>;
   let dayCounter = 0;
 
   const headers = (token: string) => ({
@@ -165,14 +161,8 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     prisma.workshopOrder.count({ where: { tenant_id: tenantId } });
 
   beforeAll(async () => {
-    notifier = new CapturingNotifier();
-    app = await createE2eApp(
-      (builder) =>
-        builder
-          .overrideProvider(OnlineBookingDecisionNotifier)
-          .useValue(notifier),
-      { productionErrorFilter: true },
-    );
+    app = await createE2eApp(undefined, { productionErrorFilter: true });
+    notifier = spyOnNotifications(app.get(OnlineBookingNotificationService));
     basePrisma = app.get(PrismaService);
     tenant = await createTestTenant(basePrisma, 'aut1153');
     tenantId = tenant.tenantId;
