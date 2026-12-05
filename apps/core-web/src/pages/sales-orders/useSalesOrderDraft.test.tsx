@@ -3,6 +3,7 @@ import { useForm } from 'react-hook-form'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as salesOrdersApi from '@/api/sales-orders'
 import type { SalesOrderForm } from './sales-order-form'
+import { toSalesOrderPayload } from './SalesOrderCreate'
 import { useSalesOrderDraft } from './useSalesOrderDraft'
 
 vi.mock('react-router-dom', () => ({ useNavigate: () => vi.fn() }))
@@ -12,15 +13,6 @@ vi.mock('@/api/sales-orders', () => ({
 }))
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) => fn as unknown as ReturnType<typeof vi.fn>
-
-const toPayload = (data: SalesOrderForm) => ({
-  customer_id: data.customer_id,
-  notes: data.notes,
-  items: data.items.map(({ order_item_id, ...item }) => ({
-    ...item,
-    ...(order_item_id ? { id: order_item_id } : {}),
-  })),
-})
 
 const row = { catalog_item_id: 'c1', description: 'Filter', quantity: 1, unit_price: 10, tax_rate: 20 }
 
@@ -40,7 +32,7 @@ describe('useSalesOrderDraft', () => {
         defaultValues: { customer_id: 'cust-1', notes: '', items: [row] },
       })
       void form.formState.isDirty
-      useSalesOrderDraft(form, toPayload)
+      useSalesOrderDraft(form, toSalesOrderPayload)
       return form
     })
 

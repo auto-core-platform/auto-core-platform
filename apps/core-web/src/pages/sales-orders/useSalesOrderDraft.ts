@@ -55,8 +55,10 @@ export function useSalesOrderDraft(
 
     // Keep line ids stable: later saves send them so the server updates instead of recreating.
     const sentRows = payload.items.map(({ id, ...row }) => ({ ...row, order_item_id: id }))
-    const withIds = attachSavedItemIds(sentRows, form.getValues('items'), saved.items ?? [])
-    if (withIds) form.setValue('items', withIds, { shouldDirty: false })
+    // One path per row: replacing the whole array would regenerate the row keys and remount the inputs.
+    for (const { index, id } of attachSavedItemIds(sentRows, form.getValues('items'), saved.items ?? [])) {
+      form.setValue(`items.${index}.order_item_id`, id, { shouldDirty: false })
+    }
   }, [toPayload, form])
 
   const { saveStatus, triggerAutoSave } = useDebouncedAutoSave<SalesOrderForm>({

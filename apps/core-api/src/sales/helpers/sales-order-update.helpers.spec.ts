@@ -132,14 +132,23 @@ describe('sales-order-update.helpers', () => {
       id,
     });
 
+    const stored = (id: string, quantity: number) => ({
+      id,
+      catalog_item_id: 'item-1',
+      description: 'Oil Filter',
+      quantity: new Prisma.Decimal(quantity),
+      unit_price: new Prisma.Decimal(10),
+      tax_rate: new Prisma.Decimal(20),
+    });
+
     beforeEach(() => {
       jest.clearAllMocks();
     });
 
     it('updates matching ids, inserts new ids and deletes missing ones', async () => {
       tx.salesOrderItem.findMany.mockResolvedValue([
-        { id: 'keep', quantity: new Prisma.Decimal(2) },
-        { id: 'gone', quantity: new Prisma.Decimal(1) },
+        stored('keep', 2),
+        stored('gone', 1),
       ]);
       const release = jest.fn();
 
@@ -160,7 +169,11 @@ describe('sales-order-update.helpers', () => {
       expect(tx.salesOrderItem.updateMany).toHaveBeenCalledTimes(1);
       expect(tx.salesOrderItem.updateMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: expect.objectContaining({ id: 'keep' }),
+          where: {
+            id: 'keep',
+            sales_order_id: 'so-1',
+            tenant_id: 'tenant-1',
+          },
         }),
       );
       expect(tx.salesOrderItem.createMany).toHaveBeenCalledWith({
@@ -172,9 +185,21 @@ describe('sales-order-update.helpers', () => {
       ]);
     });
 
+    it('skips the update for a line that did not change', async () => {
+      tx.salesOrderItem.findMany.mockResolvedValue([stored('keep', 1)]);
+
+      await reconcileSalesOrderItems(tx as never, {
+        salesOrderId: 'so-1',
+        tenantId: 'tenant-1',
+        items: [make('keep', 1)],
+      });
+
+      expect(tx.salesOrderItem.updateMany).not.toHaveBeenCalled();
+    });
+
     it('does not release when quantity grows', async () => {
       tx.salesOrderItem.findMany.mockResolvedValue([
-        { id: 'keep', quantity: new Prisma.Decimal(1) },
+        stored('keep', 1),
       ]);
       const release = jest.fn();
 

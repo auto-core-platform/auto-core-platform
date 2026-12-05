@@ -133,7 +133,7 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
   )
 }
 
-function toSalesOrderPayload(data: SalesOrderForm) {
+export function toSalesOrderPayload(data: SalesOrderForm) {
   return {
     customer_id: data.customer_id,
     notes: data.notes,

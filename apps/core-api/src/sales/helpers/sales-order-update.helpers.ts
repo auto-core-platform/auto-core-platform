@@ -101,7 +101,7 @@ export async function prepareReplacementItems(
   const items = replacementItems.map((item) => ({
     ...formatSalesOrderItem(tenantId, item),
     id: item.id ?? randomUUID(),
-    generatedId: item.id === undefined,
+    generatedId: !item.id,
   }));
 
   return { items, totalAmount: sumSalesOrderItemTotals(items) };
@@ -122,6 +122,25 @@ export type SalesOrderLineReleaseCallback = (
 
 export const noopSalesOrderLineRelease: SalesOrderLineReleaseCallback = () =>
   Promise.resolve();
+
+function isUnchangedLine(
+  stored: {
+    catalog_item_id: string | null;
+    description: string;
+    quantity: Prisma.Decimal;
+    unit_price: Prisma.Decimal;
+    tax_rate: Prisma.Decimal;
+  },
+  next: SalesOrderItemCreateData,
+): boolean {
+  return (
+    stored.catalog_item_id === next.catalog_item_id &&
+    stored.description === next.description &&
+    stored.quantity.equals(next.quantity) &&
+    stored.unit_price.equals(next.unit_price) &&
+    stored.tax_rate.equals(next.tax_rate)
+  );
+}
 
 export function assertNoDuplicateItemIds(items: Array<{ id?: string }>): void {
   const seen = new Set<string>();
@@ -156,7 +175,14 @@ export async function reconcileSalesOrderItems(
   };
   const existing = await tx.salesOrderItem.findMany({
     where,
-    select: { id: true, quantity: true },
+    select: {
+      id: true,
+      catalog_item_id: true,
+      description: true,
+      quantity: true,
+      unit_price: true,
+      tax_rate: true,
+    },
   });
   const existingById = new Map(existing.map((row) => [row.id, row]));
   const requestedIds = new Set<string>();
@@ -213,6 +239,7 @@ export async function reconcileSalesOrderItems(
     });
   }
   for (const item of toUpdate) {
+    if (isUnchangedLine(existingById.get(item.id as string)!, item)) continue;
     await tx.salesOrderItem.updateMany({
       where: { ...where, id: item.id as string },
       data: {
