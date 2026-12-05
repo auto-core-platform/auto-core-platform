@@ -10,6 +10,10 @@ export type RecordTenantAuditParams = {
   entityType: string;
   entityId: string;
   action: AuditLogAction;
+  /**
+   * Defaults to the authenticated user's ID (as the Prisma audit extension does) when omitted for a USER write.
+   * An explicit value, including null, is kept; SYSTEM and MIGRATION writes default to null.
+   */
   actorUserId?: string | null;
   /** USER unless the write is made by the system, such as a public estimate decision. */
   actorType?: AuditActorType;
@@ -54,6 +58,8 @@ export class AuditService {
   ): Promise<void> {
     const tenantId = await this.tenantContext.getTenantId();
     const authUser = this.tenantContext.getAuthenticatedUser();
+    const requestMeta = TenantContextStorage.getRequestMeta();
+    const actorType = params.actorType ?? AuditActorType.USER;
 
     await client.auditLog.create({
       data: {
@@ -61,18 +67,40 @@ export class AuditService {
         entity_type: params.entityType,
         entity_id: params.entityId,
         action: params.action,
-        actor_user_id: params.actorUserId ?? null,
+        actor_user_id: resolveActorUserId(params, actorType, authUser?.userId),
         actor_email: authUser?.email ?? null,
         actor_role: authUser?.role ?? null,
-        actor_type: params.actorType ?? AuditActorType.USER,
-        request_id: correlationId(TenantContextStorage.getRequestMeta()),
-        source: params.source ?? null,
+        actor_type: actorType,
+        ...requestFields(requestMeta, params.source),
         before: jsonOrNull(params.before),
         after: jsonOrNull(params.after),
         diff: jsonOrNull(params.diff),
       },
     });
   }
+}
+
+/** An explicit value (even null) wins; otherwise the authenticated user for USER writes, else null. */
+function resolveActorUserId(
+  params: RecordTenantAuditParams,
+  actorType: AuditActorType,
+  authUserId: string | undefined,
+): string | null {
+  if (params.actorUserId !== undefined) return params.actorUserId;
+  return actorType === AuditActorType.USER ? (authUserId ?? null) : null;
+}
+
+/** Request-derived columns; an explicit caller source wins over the request's. */
+function requestFields(
+  requestMeta: ReturnType<typeof TenantContextStorage.getRequestMeta>,
+  source: string | null | undefined,
+) {
+  return {
+    request_id: correlationId(requestMeta),
+    ip_address: requestMeta?.ip ?? null,
+    user_agent: requestMeta?.userAgent ?? null,
+    source: source ?? requestMeta?.source ?? null,
+  };
 }
 
 /** A JSON column value, or Prisma's JsonNull when the value is absent. */

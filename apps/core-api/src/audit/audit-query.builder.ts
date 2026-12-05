@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { Prisma, type AuditLog } from '@prisma/client';
 import { redactAuditSecrets } from './audit-redaction.util.js';
 import type { AuditJsonValue } from './audit.types.js';
@@ -13,6 +14,16 @@ export interface AuditPaginationParams {
   skip: number;
   take: number;
 }
+
+const parseDateFilter = (field: string, value: string): Date => {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    throw new BadRequestException(
+      `${field} must be YYYY-MM-DD or a full ISO-8601 timestamp`,
+    );
+  }
+  return date;
+};
 
 export const redactAuditResponseValue = (
   value: unknown,
@@ -74,9 +85,8 @@ export function mapAuditLogRecordToDto(record: AuditLog): AuditLogResponseDto {
 export class AuditQueryBuilder {
   static readonly DEFAULT_PAGE = 1;
   static readonly DEFAULT_LIMIT = 20;
-  static readonly DEFAULT_ORDER_BY: Prisma.AuditLogOrderByWithRelationInput = {
-    occurred_at: 'desc',
-  };
+  static readonly DEFAULT_ORDER_BY: Prisma.AuditLogOrderByWithRelationInput[] =
+    [{ occurred_at: 'desc' }, { id: 'desc' }];
 
   static resolvePagination(
     page?: number,
@@ -148,10 +158,10 @@ export class AuditQueryBuilder {
 
     const filter: Prisma.DateTimeFilter = {};
     if (startDate) {
-      filter.gte = new Date(startDate);
+      filter.gte = parseDateFilter('startDate', startDate);
     }
     if (endDate) {
-      filter.lte = new Date(endDate);
+      filter.lte = parseDateFilter('endDate', endDate);
     }
     return filter;
   }
@@ -171,7 +181,7 @@ export class AuditQueryBuilder {
     ];
   }
 
-  static buildOrderBy(): Prisma.AuditLogOrderByWithRelationInput {
+  static buildOrderBy(): Prisma.AuditLogOrderByWithRelationInput[] {
     return this.DEFAULT_ORDER_BY;
   }
 

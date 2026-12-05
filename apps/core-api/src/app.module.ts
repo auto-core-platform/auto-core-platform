@@ -42,6 +42,7 @@ import { InvoicesModule } from './invoices/invoices.module.js';
 import { CreditNotesModule } from './credit-notes/credit-notes.module.js';
 import { LaborModule } from './labor/labor.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
+import { LegacyDocumentModule } from './legacy-document/legacy-document.module.js';
 import { VehicleModule } from './vehicle/vehicle.module.js';
 import { VehicleStockModule } from './vehicle-stock/vehicle-stock.module.js';
 import { VehicleEquipmentModule } from './vehicle/equipment/vehicle-equipment.module.js';
@@ -125,6 +126,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     LaborModule,
     CatalogModule,
     VehicleModule,
+    LegacyDocumentModule,
     VehicleStockModule,
     VehicleEquipmentModule,
     VehicleListingModule,

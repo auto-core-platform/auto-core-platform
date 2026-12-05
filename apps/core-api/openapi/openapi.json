@@ -1206,7 +1206,7 @@
             "name": "endDate",
             "required": false,
             "in": "query",
-            "description": "End date filter (ISO string)",
+            "description": "End date filter: YYYY-MM-DD or full ISO-8601 timestamp",
             "schema": {
               "type": "string"
             }
@@ -1265,7 +1265,7 @@
             "name": "startDate",
             "required": false,
             "in": "query",
-            "description": "Start date filter (ISO string)",
+            "description": "Start date filter: YYYY-MM-DD or full ISO-8601 timestamp",
             "schema": {
               "type": "string"
             }
@@ -15950,6 +15950,180 @@
         ]
       }
     },
+    "/api/legacy-documents": {
+      "get": {
+        "operationId": "LegacyDocumentController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor of the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customer_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "vehicle_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyDocumentListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List imported legacy documents (read-only)",
+        "tags": [
+          "LegacyDocument"
+        ]
+      }
+    },
+    "/api/legacy-documents/{id}": {
+      "get": {
+        "operationId": "LegacyDocumentController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyDocumentDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Legacy document was not found"
+          }
+        },
+        "summary": "Read one legacy document with lines by job",
+        "tags": [
+          "LegacyDocument"
+        ]
+      }
+    },
+    "/api/legacy-documents/{id}/pdf": {
+      "get": {
+        "operationId": "LegacyDocumentController_getPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No original PDF stored"
+          }
+        },
+        "summary": "Download the original PDF of a legacy document",
+        "tags": [
+          "LegacyDocument"
+        ]
+      }
+    },
+    "/api/legacy-documents/{id}/legal-hold": {
+      "patch": {
+        "operationId": "LegacyDocumentController_setLegalHold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLegacyDocumentHoldDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyDocumentDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Legacy document was not found"
+          }
+        },
+        "summary": "Set or release the legal hold (audited)",
+        "tags": [
+          "LegacyDocument"
+        ]
+      }
+    },
     "/api/vehicle-equipment-options": {
       "get": {
         "operationId": "VehicleEquipmentController_listOptions",
@@ -17451,7 +17625,7 @@
             }
           },
           "409": {
-            "description": "Bay is referenced by workshop orders"
+            "description": "Bay is referenced by workshop orders, tasks or booking requests"
           }
         },
         "tags": [
@@ -18296,6 +18470,8 @@
                       "SUPPLIER_PRICE_LIST",
                       "LABOR_OPERATION",
                       "LABOR_PRICE_GROUP",
+                      "LEGACY_INVOICE",
+                      "LEGACY_SERVICE_ORDER",
                       "LABOR_STANDARD_TIME",
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
@@ -18355,6 +18531,8 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "LABOR_PRICE_GROUP",
+                "LEGACY_INVOICE",
+                "LEGACY_SERVICE_ORDER",
                 "LABOR_STANDARD_TIME",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
@@ -18517,6 +18695,8 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "LABOR_PRICE_GROUP",
+                "LEGACY_INVOICE",
+                "LEGACY_SERVICE_ORDER",
                 "LABOR_STANDARD_TIME",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
@@ -20091,6 +20271,147 @@
         ]
       }
     },
+    "/api/tyre-sets/{id}/events/{eventId}/receipt": {
+      "post": {
+        "operationId": "TyreReceiptController_generate",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreReceiptResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Generate the frozen Einlagerungsschein PDF (idempotent)",
+        "tags": [
+          "tyre-sets"
+        ]
+      },
+      "get": {
+        "operationId": "TyreReceiptController_download",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Download the frozen Einlagerungsschein PDF",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/events/{eventId}/receipt/signature": {
+      "post": {
+        "operationId": "TyreReceiptController_addSignature",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "signerName",
+                  "signature"
+                ],
+                "properties": {
+                  "signerName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "signature": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PNG image of the signature (no stroke data)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreReceiptSignatureResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Attach the optional customer signature (before the receipt is generated)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/workshop-orders/{id}/tyre-measurements": {
       "post": {
         "operationId": "TyreMeasurementController_createForOrder",
@@ -21246,6 +21567,110 @@
         ]
       }
     },
+    "/api/online-booking/requests": {
+      "get": {
+        "operationId": "OnlineBookingRequestsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open (held) booking requests of the active site",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/requests/{id}/accept": {
+      "post": {
+        "operationId": "OnlineBookingRequestsController_accept",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptBookingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestDecisionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Accept a held booking request and schedule its order",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/requests/{id}/reject": {
+      "post": {
+        "operationId": "OnlineBookingRequestsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectBookingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestDecisionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject a held booking request and free its slot",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/public/online-booking/{slug}/slots": {
       "get": {
         "description": "Start and end times only. Window of at most 8 days. Unknown slug, disabled online booking and unknown type all answer 404.",
@@ -21856,6 +22281,146 @@
         },
         "tags": [
           "tenant-api-keys"
+        ]
+      }
+    },
+    "/api/webhook-endpoints": {
+      "get": {
+        "operationId": "WebhookEndpointController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      },
+      "post": {
+        "operationId": "WebhookEndpointController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookEndpointDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointWithSecretResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
+    "/api/webhook-endpoints/{id}/rotate": {
+      "post": {
+        "operationId": "WebhookEndpointController_rotate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointWithSecretResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
+    "/api/webhook-endpoints/{id}/test-ping": {
+      "post": {
+        "operationId": "WebhookEndpointController_testPing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookTestPingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
+    "/api/webhook-endpoints/{id}/revoke": {
+      "post": {
+        "operationId": "WebhookEndpointController_revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
         ]
       }
     },
@@ -22590,6 +23155,470 @@
         },
         "tags": [
           "AutoscanSoap"
+        ]
+      }
+    },
+    "/api/scanner-integrations": {
+      "get": {
+        "operationId": "ScannerIntegrationController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      },
+      "post": {
+        "operationId": "ScannerIntegrationController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScannerIntegrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationWithSecretsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/options": {
+      "get": {
+        "operationId": "ScannerIntegrationController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerOptionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}": {
+      "patch": {
+        "operationId": "ScannerIntegrationController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateScannerIntegrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/rotate": {
+      "post": {
+        "operationId": "ScannerIntegrationController_rotate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationWithSecretsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/revoke": {
+      "post": {
+        "operationId": "ScannerIntegrationController_revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/installations": {
+      "post": {
+        "operationId": "ScannerIntegrationController_addInstallation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScannerInstallationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/installations/{installationRowId}": {
+      "delete": {
+        "operationId": "ScannerIntegrationController_removeInstallation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "installationRowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/installations/{installationRowId}/mappings": {
+      "post": {
+        "operationId": "ScannerIntegrationController_addMapping",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "installationRowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScannerStorageMappingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/mappings/{mappingId}": {
+      "delete": {
+        "operationId": "ScannerIntegrationController_removeMapping",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mappingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/user-links": {
+      "post": {
+        "operationId": "ScannerIntegrationController_addUserLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScannerUserLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/user-links/{linkId}": {
+      "delete": {
+        "operationId": "ScannerIntegrationController_removeUserLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "linkId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/requests": {
+      "get": {
+        "operationId": "ScannerIntegrationController_listRequests",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerRequestLogPageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
         ]
       }
     },
@@ -30726,7 +31755,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"
@@ -30748,7 +31778,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"
@@ -40070,11 +41101,21 @@
             "items": {
               "$ref": "#/components/schemas/AuditLogResponseDto"
             }
+          },
+          "logsTruncated": {
+            "type": "boolean",
+            "description": "True when more log rows exist than returned."
+          },
+          "auditEntriesTruncated": {
+            "type": "boolean",
+            "description": "True when more audit rows exist than returned."
           }
         },
         "required": [
           "logs",
-          "auditEntries"
+          "auditEntries",
+          "logsTruncated",
+          "auditEntriesTruncated"
         ]
       },
       "NotificationOutboxReplayRequestDto": {
@@ -42987,6 +44028,463 @@
           "native_result_reference",
           "version",
           "createdAt"
+        ]
+      },
+      "LegacyDocumentType": {
+        "type": "string",
+        "enum": [
+          "INVOICE",
+          "CREDIT_MEMO",
+          "SERVICE_ORDER",
+          "QUOTE",
+          "OPEN_ITEM",
+          "WARRANTY_CLAIM",
+          "SERVICE_CONTRACT",
+          "TYRE_ORDER",
+          "VEHICLE_HISTORY_SUMMARY"
+        ]
+      },
+      "LegacyDocumentOrigin": {
+        "type": "string",
+        "enum": [
+          "SOURCE",
+          "PRIOR_SYSTEM"
+        ]
+      },
+      "LegacyDocumentSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentType"
+              }
+            ]
+          },
+          "origin": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentOrigin"
+              }
+            ]
+          },
+          "doc_no": {
+            "type": "string"
+          },
+          "doc_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "order_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "vehicle_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "vin_snapshot": {
+            "type": "string",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "net_total": {
+            "type": "string"
+          },
+          "vat_total": {
+            "type": "string"
+          },
+          "gross_total": {
+            "type": "string"
+          },
+          "detail_level": {
+            "type": "string",
+            "enum": [
+              "LINES",
+              "SUMMARY"
+            ]
+          },
+          "summary_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "has_pdf": {
+            "type": "boolean"
+          },
+          "legal_hold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "doc_type",
+          "origin",
+          "doc_no",
+          "doc_date",
+          "order_no",
+          "customer_id",
+          "vehicle_id",
+          "vin_snapshot",
+          "mileage",
+          "currency",
+          "net_total",
+          "vat_total",
+          "gross_total",
+          "detail_level",
+          "summary_text",
+          "has_pdf",
+          "legal_hold"
+        ]
+      },
+      "LegacyDocumentListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDocumentSummaryDto"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ]
+      },
+      "LegacyDocumentVatBucketDto": {
+        "type": "object",
+        "properties": {
+          "tax_code": {
+            "type": "string"
+          },
+          "vat_rate": {
+            "type": "string"
+          },
+          "vat_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "net": {
+            "type": "string"
+          },
+          "vat": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tax_code",
+          "vat_rate",
+          "vat_note",
+          "net",
+          "vat",
+          "gross"
+        ]
+      },
+      "CostBearer": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER",
+          "WARRANTY",
+          "GOODWILL",
+          "INTERNAL"
+        ]
+      },
+      "LegacyDocumentLineType": {
+        "type": "string",
+        "enum": [
+          "LABOR",
+          "PART",
+          "EXTERNAL_SERVICE",
+          "FEE",
+          "TEXT"
+        ]
+      },
+      "LegacyDocumentLineDto": {
+        "type": "object",
+        "properties": {
+          "line_no": {
+            "type": "number"
+          },
+          "line_type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentLineType"
+              }
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unit_price": {
+            "type": "string"
+          },
+          "discount_pct": {
+            "type": "string"
+          },
+          "net": {
+            "type": "string"
+          },
+          "vat_rate": {
+            "type": "string"
+          },
+          "vat": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "vat_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "cost_bearer": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "cost_bearer_label": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "line_no",
+          "line_type",
+          "code",
+          "description",
+          "quantity",
+          "unit",
+          "unit_price",
+          "discount_pct",
+          "net",
+          "vat_rate",
+          "vat",
+          "gross",
+          "vat_note",
+          "cost_bearer",
+          "cost_bearer_label"
+        ]
+      },
+      "LegacyDocumentJobDto": {
+        "type": "object",
+        "properties": {
+          "job_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "job_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "cost_bearer": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDocumentLineDto"
+            }
+          }
+        },
+        "required": [
+          "job_no",
+          "job_text",
+          "cost_bearer",
+          "lines"
+        ]
+      },
+      "LegacyDocumentDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentType"
+              }
+            ]
+          },
+          "origin": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentOrigin"
+              }
+            ]
+          },
+          "doc_no": {
+            "type": "string"
+          },
+          "doc_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "order_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "vehicle_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "vin_snapshot": {
+            "type": "string",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "net_total": {
+            "type": "string"
+          },
+          "vat_total": {
+            "type": "string"
+          },
+          "gross_total": {
+            "type": "string"
+          },
+          "detail_level": {
+            "type": "string",
+            "enum": [
+              "LINES",
+              "SUMMARY"
+            ]
+          },
+          "summary_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "has_pdf": {
+            "type": "boolean"
+          },
+          "legal_hold": {
+            "type": "boolean"
+          },
+          "bill_to_customer_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "source_system": {
+            "type": "string"
+          },
+          "payload_sha256": {
+            "type": "string"
+          },
+          "file_sha256": {
+            "type": "string",
+            "nullable": true
+          },
+          "retain_until": {
+            "type": "string",
+            "format": "date"
+          },
+          "vat_breakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDocumentVatBucketDto"
+            }
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDocumentJobDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "doc_type",
+          "origin",
+          "doc_no",
+          "doc_date",
+          "order_no",
+          "customer_id",
+          "vehicle_id",
+          "vin_snapshot",
+          "mileage",
+          "currency",
+          "net_total",
+          "vat_total",
+          "gross_total",
+          "detail_level",
+          "summary_text",
+          "has_pdf",
+          "legal_hold",
+          "bill_to_customer_id",
+          "source_system",
+          "payload_sha256",
+          "file_sha256",
+          "retain_until",
+          "vat_breakdown",
+          "jobs"
+        ]
+      },
+      "SetLegacyDocumentHoldDto": {
+        "type": "object",
+        "properties": {
+          "legal_hold": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "legal_hold"
         ]
       },
       "VehicleEquipmentOptionDto": {
@@ -46014,6 +47512,87 @@
           "difference"
         ]
       },
+      "ImportDocumentTotalsAmountsDto": {
+        "type": "object",
+        "properties": {
+          "row_count": {
+            "type": "number"
+          },
+          "net": {
+            "type": "string",
+            "description": "Net total (two decimals; signed for a difference)."
+          },
+          "vat": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_count",
+          "net",
+          "vat",
+          "gross"
+        ]
+      },
+      "ImportDocumentTotalsBucketDto": {
+        "type": "object",
+        "properties": {
+          "row_count": {
+            "type": "number"
+          },
+          "net": {
+            "type": "string",
+            "description": "Net total (two decimals; signed for a difference)."
+          },
+          "vat": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "year_month": {
+            "type": "string",
+            "example": "2019-09"
+          },
+          "doc_type": {
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_MEMO"
+            ]
+          },
+          "control": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportDocumentTotalsAmountsDto"
+              }
+            ]
+          },
+          "difference": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportDocumentTotalsAmountsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "row_count",
+          "net",
+          "vat",
+          "gross",
+          "year_month",
+          "doc_type",
+          "control",
+          "difference"
+        ]
+      },
       "ImportJobTotalsDto": {
         "type": "object",
         "properties": {
@@ -46037,6 +47616,12 @@
           },
           "stock_value": {
             "$ref": "#/components/schemas/ImportStockValueTotalsDto"
+          },
+          "document_totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportDocumentTotalsBucketDto"
+            }
           },
           "custom_field_counts": {
             "type": "object",
@@ -46505,6 +48090,8 @@
           "SUPPLIER_PRICE_LIST",
           "LABOR_OPERATION",
           "LABOR_PRICE_GROUP",
+          "LEGACY_INVOICE",
+          "LEGACY_SERVICE_ORDER",
           "LABOR_STANDARD_TIME",
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
@@ -46594,6 +48181,20 @@
                   "code",
                   "name",
                   "hourly_rate"
+                ]
+              },
+              {
+                "entity_type": "LEGACY_INVOICE",
+                "wizard": false,
+                "required_fields": [
+                  "external_id"
+                ]
+              },
+              {
+                "entity_type": "LEGACY_SERVICE_ORDER",
+                "wizard": false,
+                "required_fields": [
+                  "external_id"
                 ]
               },
               {
@@ -48391,6 +49992,77 @@
           "prepared"
         ]
       },
+      "TyreReceiptResponseDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "receiptNo": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "READY",
+              "PENDING"
+            ],
+            "description": "PENDING: queued for the PDF worker; repeat the request later"
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true,
+            "description": "sha256 of the frozen PDF bytes"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "legalVersion": {
+            "type": "string",
+            "example": "tyre-storage-receipt-v1.0",
+            "nullable": true
+          },
+          "signed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "eventId",
+          "receiptNo",
+          "status",
+          "sha256",
+          "generatedAt",
+          "legalVersion",
+          "signed"
+        ]
+      },
+      "TyreReceiptSignatureResponseDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "signed": {
+            "type": "boolean"
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acknowledgementVersion": {
+            "type": "string",
+            "example": "tyre-storage-receipt-ack-v1.0"
+          }
+        },
+        "required": [
+          "eventId",
+          "signed",
+          "signedAt",
+          "acknowledgementVersion"
+        ]
+      },
       "CreateTyreMeasurementDto": {
         "type": "object",
         "properties": {
@@ -49514,6 +51186,133 @@
           }
         }
       },
+      "BookingRequestListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "appointmentTypeName": {
+            "type": "string"
+          },
+          "bayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "slotStartAt": {
+            "type": "string"
+          },
+          "slotEndAt": {
+            "type": "string"
+          },
+          "holdExpiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "customerName",
+          "email",
+          "plate",
+          "phone",
+          "vehicleLabel",
+          "message",
+          "appointmentTypeName",
+          "bayName",
+          "slotStartAt",
+          "slotEndAt",
+          "holdExpiresAt"
+        ]
+      },
+      "BookingRequestListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingRequestListItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "AcceptBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "description": "Existing customer; matched by email or created when omitted."
+          },
+          "vehicleId": {
+            "type": "string",
+            "description": "Existing vehicle; matched by plate or created when omitted."
+          }
+        }
+      },
+      "BookingRequestDecisionResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "REJECTED"
+            ]
+          },
+          "orderId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "requestId",
+          "status",
+          "orderId"
+        ]
+      },
+      "RejectBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NO_CAPACITY",
+              "SERVICE_NOT_OFFERED",
+              "CONTACT_US",
+              "OTHER"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "PublicAppointmentTypeDto": {
         "type": "object",
         "properties": {
@@ -50322,7 +52121,8 @@
           },
           "site_id": {
             "type": "string",
-            "description": "Authorized site that owns this inbox item."
+            "nullable": true,
+            "description": "Authorized site that owns this inbox item; null for tenant-wide proposals without a site."
           },
           "reason": {
             "type": "string",
@@ -50704,6 +52504,212 @@
           "status",
           "createdAt",
           "token"
+        ]
+      },
+      "WebhookEndpointResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "previousSecretActive": {
+            "type": "boolean",
+            "description": "True while the previous secret is still accepted after a rotation."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdByEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "secretRotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "eventTypes",
+          "enabled",
+          "status",
+          "previousSecretActive",
+          "createdAt",
+          "createdByEmail",
+          "secretRotatedAt",
+          "revokedAt"
+        ]
+      },
+      "WebhookEndpointListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookEndpointResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateWebhookEndpointDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "example": "https://partner.example.com/hooks",
+            "description": "HTTPS URL on port 443. Private and local targets are refused."
+          },
+          "eventTypes": {
+            "description": "Event type filters. Empty or omitted means all events.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ]
+      },
+      "WebhookEndpointWithSecretResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "previousSecretActive": {
+            "type": "boolean",
+            "description": "True while the previous secret is still accepted after a rotation."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdByEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "secretRotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "secret": {
+            "type": "string",
+            "description": "Signing secret (`whsec_...`). Shown once, at create and rotate. It cannot be read again."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "eventTypes",
+          "enabled",
+          "status",
+          "previousSecretActive",
+          "createdAt",
+          "createdByEmail",
+          "secretRotatedAt",
+          "revokedAt",
+          "secret"
+        ]
+      },
+      "WebhookTestPingResponseDto": {
+        "type": "object",
+        "properties": {
+          "delivered": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "DELIVERED",
+              "HTTP_ERROR",
+              "REDIRECT_NOT_FOLLOWED",
+              "BLOCKED_TARGET",
+              "PAYLOAD_TOO_LARGE",
+              "TIMEOUT",
+              "NETWORK_ERROR"
+            ]
+          },
+          "statusCode": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "delivered",
+          "outcome",
+          "statusCode"
         ]
       },
       "PublicAddressDto": {
@@ -51337,6 +53343,573 @@
           "slot_minutes",
           "duration_minutes",
           "slots"
+        ]
+      },
+      "ScannerStorageMappingResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storageCode": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "warehouseLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "receivingBinId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "storageCode",
+          "siteId",
+          "warehouseLocationId",
+          "receivingBinId"
+        ]
+      },
+      "ScannerInstallationResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "installationId": {
+            "type": "string",
+            "description": "autoscan InstallationId."
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "mappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerStorageMappingResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "installationId",
+          "name",
+          "mappings"
+        ]
+      },
+      "ScannerUserLinkResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scannerUserId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "scannerUserId",
+          "userId",
+          "userEmail"
+        ]
+      },
+      "ScannerIntegrationResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "basicUsername": {
+            "type": "string",
+            "description": "HTTP Basic username. Not a secret."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "enabledModules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ARTICLE_STORAGE_INFO",
+                "ARTICLE_ACCEPTING",
+                "ARTICLE_STORING",
+                "INVENTORY",
+                "DEPOT_ORDER",
+                "CUSTOMER_ORDER"
+              ]
+            }
+          },
+          "anonymousReads": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "rotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "installations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerInstallationResponseDto"
+            }
+          },
+          "userLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerUserLinkResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "basicUsername",
+          "status",
+          "enabledModules",
+          "anonymousReads",
+          "createdAt",
+          "lastUsedAt",
+          "rotatedAt",
+          "revokedAt",
+          "installations",
+          "userLinks"
+        ]
+      },
+      "ScannerIntegrationListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ScannerOptionsSiteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ScannerOptionsLocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "warehouse",
+              "bin"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "siteId",
+          "code",
+          "name",
+          "type"
+        ]
+      },
+      "ScannerOptionsUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email"
+        ]
+      },
+      "ScannerOptionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "sites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerOptionsSiteDto"
+            }
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerOptionsLocationDto"
+            }
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerOptionsUserDto"
+            }
+          }
+        },
+        "required": [
+          "sites",
+          "locations",
+          "users"
+        ]
+      },
+      "CreateScannerIntegrationDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "ScannerIntegrationSecretsDto": {
+        "type": "object",
+        "properties": {
+          "basicUsername": {
+            "type": "string",
+            "description": "Basic username."
+          },
+          "accessKey": {
+            "type": "string",
+            "description": "Basic password. Returned once; it cannot be retrieved again."
+          },
+          "authenticationToken": {
+            "type": "string",
+            "description": "AuthenticationToken for the SOAP body. Returned once; it cannot be retrieved again."
+          }
+        },
+        "required": [
+          "basicUsername",
+          "accessKey",
+          "authenticationToken"
+        ]
+      },
+      "ScannerIntegrationWithSecretsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "basicUsername": {
+            "type": "string",
+            "description": "HTTP Basic username. Not a secret."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "enabledModules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ARTICLE_STORAGE_INFO",
+                "ARTICLE_ACCEPTING",
+                "ARTICLE_STORING",
+                "INVENTORY",
+                "DEPOT_ORDER",
+                "CUSTOMER_ORDER"
+              ]
+            }
+          },
+          "anonymousReads": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "rotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "installations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerInstallationResponseDto"
+            }
+          },
+          "userLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerUserLinkResponseDto"
+            }
+          },
+          "secrets": {
+            "$ref": "#/components/schemas/ScannerIntegrationSecretsDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "basicUsername",
+          "status",
+          "enabledModules",
+          "anonymousReads",
+          "createdAt",
+          "lastUsedAt",
+          "rotatedAt",
+          "revokedAt",
+          "installations",
+          "userLinks",
+          "secrets"
+        ]
+      },
+      "UpdateScannerIntegrationDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "enabledModules": {
+            "type": "array",
+            "description": "Enabled modules. Modules not listed are off.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ARTICLE_STORAGE_INFO",
+                "ARTICLE_ACCEPTING",
+                "ARTICLE_STORING",
+                "INVENTORY",
+                "DEPOT_ORDER",
+                "CUSTOMER_ORDER"
+              ]
+            }
+          },
+          "anonymousReads": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CreateScannerInstallationDto": {
+        "type": "object",
+        "properties": {
+          "installationId": {
+            "type": "string",
+            "description": "autoscan InstallationId (guid)."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "installationId"
+        ]
+      },
+      "CreateScannerStorageMappingDto": {
+        "type": "object",
+        "properties": {
+          "storageCode": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "autoscan storage code."
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "warehouseLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Warehouse root of the site."
+          },
+          "receivingBinId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Receiving bin (a bin of the site)."
+          }
+        },
+        "required": [
+          "storageCode",
+          "siteId"
+        ]
+      },
+      "CreateScannerUserLinkDto": {
+        "type": "object",
+        "properties": {
+          "scannerUserId": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "autoscan UserId."
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Staff user the scan runs as."
+          }
+        },
+        "required": [
+          "scannerUserId",
+          "userId"
+        ]
+      },
+      "ScannerRequestLogEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "integrationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "EXECUTED",
+              "REFUSED",
+              "FAILED"
+            ]
+          },
+          "statusCode": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "latencyMs": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "integrationId",
+          "operation",
+          "outcome",
+          "statusCode",
+          "reason",
+          "latencyMs",
+          "createdAt"
+        ]
+      },
+      "ScannerRequestLogPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerRequestLogEntryResponseDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "pageSize"
         ]
       },
       "LandingDemoAccessRequestDto": {

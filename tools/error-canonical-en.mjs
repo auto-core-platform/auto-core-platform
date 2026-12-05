@@ -284,12 +284,17 @@ export const CANONICAL_EN_MESSAGES = {
     'The external ID is already linked to a fitment with another make, model, years or engine. Check the row.',
   LABOR_FITMENT_STANDARD_AW_INVALID:
     'The standard time must be greater than zero (max. 2 decimals).',
+  SCANNER_MAPPING_LOCATION_INVALID:
+    'The warehouse root or receiving bin does not belong to the selected site.',
   LABOR_OPERATION_UNKNOWN:
     'The labor operation was not found. Check make and code or import the operation first.',
   LABOR_PRICE_GROUP_UNKNOWN:
     'The labor price group was not found. Check the code; the customer is imported without a group.',
   API_KEY_SCOPE_EXCEEDS_CREATOR:
     'You can only grant rights you hold yourself at every active site.',
+  WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
+  WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',
+  WEBHOOKS_NOT_CONFIGURED: 'Webhooks are not configured for this environment.',
   PRICE_JUMP_EXCEEDED:
     'The price change exceeds the allowed threshold. Check the new price.',
   RRP_MISSING_FOR_MARGIN_RULE:

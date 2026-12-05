@@ -13,6 +13,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useIsMobile } from '@/hooks/use-mobile'
+import { LegacyHistoryTabContent } from '@/features/legacy-history/LegacyHistoryTab'
 import { formatCurrency } from '@/lib/utils'
 import { formatDate } from '@/lib/format'
 import {
@@ -216,6 +217,7 @@ export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }
         <TabsTrigger value='orders'>{t('detail.tabs.activeOrders')}</TabsTrigger>
         <TabsTrigger value='invoices'>{t('detail.tabs.invoiceHistory')}</TabsTrigger>
         <TabsTrigger value='service'>{t('detail.tabs.serviceOrders')}</TabsTrigger>
+        <TabsTrigger value='history'>{t('legacyHistory.tab', { ns: 'common' })}</TabsTrigger>
       </TabsList>
 
       <TabsContent value='orders' className='mt-4'>
@@ -309,6 +311,8 @@ export function VehicleOrderTabs({ vehicle }: { vehicle: VehicleDetailResponse }
           ))}
         </RecordTable>
       </TabsContent>
+
+      <LegacyHistoryTabContent vehicleId={vehicle.id} />
     </Tabs>
   )
 }

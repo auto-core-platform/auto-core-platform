@@ -1,36 +1,55 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { createArticleHandlers } from './articles/article-handlers.js';
+import { ScannerArticleReadService } from './articles/scanner-article-read.service.js';
+import { AuditModule } from '../../audit/audit.module.js';
+import { ScannerIntegrationController } from './admin/scanner-integration.controller.js';
+import { ScannerIntegrationService } from './admin/scanner-integration.service.js';
 import { CommonModule } from '../../common/common.module.js';
 import { PrismaModule } from '../../prisma/prisma.module.js';
 import { AutoscanSoapController } from './soap/autoscan-soap.controller.js';
 import { AutoscanSoapService } from './soap/autoscan-soap.service.js';
 import { SoapBodyMiddleware } from './soap/soap-body.middleware.js';
 import { ScannerLocaleService } from './soap/scanner-locale.service.js';
-import { SCANNER_OPERATION_HANDLERS } from './soap/scanner-operation-handler.js';
+import {
+  SCANNER_OPERATION_HANDLERS,
+  type ScannerOperationHandler,
+} from './soap/scanner-operation-handler.js';
 import { ScannerAuthGuard } from './scanner-auth.guard.js';
 import { ScannerAuthService } from './scanner-auth.service.js';
 import { ScannerLookupService } from './scanner-lookup.service.js';
 import { ScannerRequestLogInterceptor } from './scanner-request-log.interceptor.js';
 import { ScannerRequestLogService } from './scanner-request-log.service.js';
 import { ScannerRequestResolver } from './scanner-request-resolver.service.js';
+import { ScannerSiteRunner } from './scanner-site-runner.service.js';
 
 /**
  * autoscan scanner integration foundation (ADR-0044 section 2): auth guard, request log and the resolver for
  * installation, user link, module flag and permission. The SOAP endpoint (AS-1b) is `soap/`.
  */
 @Module({
-  imports: [PrismaModule, CommonModule],
-  controllers: [AutoscanSoapController],
+  imports: [PrismaModule, CommonModule, AuditModule],
+  controllers: [AutoscanSoapController, ScannerIntegrationController],
   providers: [
+    ScannerIntegrationService,
     AutoscanSoapService,
     ScannerLocaleService,
-    // Operation tickets add their handlers here; none are implemented yet (ADR-0044 section 13).
-    { provide: SCANNER_OPERATION_HANDLERS, useValue: [] },
+    ScannerArticleReadService,
+    // Operation tickets add their handlers here (ADR-0044 section 13).
+    {
+      provide: SCANNER_OPERATION_HANDLERS,
+      useFactory: (
+        runner: ScannerSiteRunner,
+        reader: ScannerArticleReadService,
+      ): ScannerOperationHandler[] => createArticleHandlers(runner, reader),
+      inject: [ScannerSiteRunner, ScannerArticleReadService],
+    },
     ScannerLookupService,
     ScannerAuthService,
     ScannerAuthGuard,
     ScannerRequestLogService,
     ScannerRequestLogInterceptor,
     ScannerRequestResolver,
+    ScannerSiteRunner,
   ],
   // The guard and the interceptor are instantiated in the module of the controller that uses them, so their
   // dependencies are exported with them.
@@ -40,6 +59,7 @@ import { ScannerRequestResolver } from './scanner-request-resolver.service.js';
     ScannerRequestLogService,
     ScannerRequestLogInterceptor,
     ScannerRequestResolver,
+    ScannerSiteRunner,
   ],
 })
 export class ScannerModule implements NestModule {

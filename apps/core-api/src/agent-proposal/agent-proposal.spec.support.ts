@@ -35,7 +35,9 @@ export function createAgentProposalSpecHarness() {
     create: jest.fn().mockResolvedValue({ id: 'order-1' }),
   };
   const mockPartsRequisition: any = {
-    createOnHandReservation: jest.fn().mockResolvedValue({ id: 'reservation-1' }),
+    createOnHandReservation: jest
+      .fn()
+      .mockResolvedValue({ id: 'reservation-1' }),
     releaseReservation: jest.fn().mockResolvedValue({ id: 'reservation-1' }),
   };
   const mockDryRun: any = { executeInRollbackTransaction: jest.fn() };
@@ -122,9 +124,7 @@ export function createAgentProposalSpecHarness() {
       entityId: 'order-1',
       workshop_order_id: 'order-1',
     }),
-    buildExecutionContext: jest
-      .fn()
-      .mockResolvedValue({ site_id: 'site-1' }),
+    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
     enrichInput: jest.fn(async (input: unknown) => input),
   };
   const mockPurchaseService = {
@@ -135,24 +135,18 @@ export function createAgentProposalSpecHarness() {
   };
   const mockWorkshopOrderCompletion = {
     applyCompletion: jest.fn(),
-    buildExecutionContext: jest
-      .fn()
-      .mockResolvedValue({ site_id: 'site-1' }),
+    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
     enrichInput: jest.fn(async (input: unknown) => input),
   };
   const mockInvoiceWorkshopDraftPropose = {
     applyDraft: jest.fn(),
-    buildExecutionContext: jest
-      .fn()
-      .mockResolvedValue({ site_id: 'site-1' }),
+    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
     buildPolicyContext: jest.fn().mockResolvedValue({ amount_eur: 120 }),
     enrichInput: jest.fn(async (input: unknown) => input),
   };
   const mockWorkshopEstimateSendPropose = {
     applySend: jest.fn(),
-    buildExecutionContext: jest
-      .fn()
-      .mockResolvedValue({ site_id: 'site-1' }),
+    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
     buildPolicyContext: jest.fn().mockResolvedValue({ amount_eur: 60 }),
     enrichInput: jest.fn(async (input: unknown) => input),
   };
@@ -162,9 +156,7 @@ export function createAgentProposalSpecHarness() {
   const mockMechanicFindingPropose = {
     enrichInput: jest.fn(async (input: unknown) => input),
     normalizeSubmitPayload: jest.fn(async (input: unknown) => input),
-    buildExecutionContext: jest
-      .fn()
-      .mockResolvedValue({ site_id: 'site-1' }),
+    buildExecutionContext: jest.fn().mockResolvedValue({ site_id: 'site-1' }),
     buildPreview: jest.fn(),
     applyAcknowledgment: jest.fn(),
   };
@@ -185,7 +177,9 @@ export function createAgentProposalSpecHarness() {
     {} as never,
   );
 
-  const policyEvaluator = new AgentProposalPolicyEvaluator(mockAgentPolicyService);
+  const policyEvaluator = new AgentProposalPolicyEvaluator(
+    mockAgentPolicyService,
+  );
   const reads = new AgentProposalReadService(
     mockPrisma,
     mockTenantContext,
@@ -255,7 +249,7 @@ export const createMockProposal = (overrides?: Partial<any>) => ({
   payload_json: {
     agent_id: 'workshop-agent',
     order_id: 'wo-1',
-    amount_eur: 50,
+    unit_price: 50,
   },
   preview_json: null,
   created_by_agent: null,

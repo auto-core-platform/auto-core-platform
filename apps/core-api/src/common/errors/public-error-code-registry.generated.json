@@ -1107,6 +1107,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_LEGACY_PDF_PENDING": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_MAKE_REQUIRED": {
       "public": true,
       "params": []
@@ -1227,11 +1231,19 @@
       "public": true,
       "params": []
     },
+    "IMPORT_UNKNOWN_LEGAL_ENTITY": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_UNKNOWN_OWNER": {
       "public": true,
       "params": []
     },
     "IMPORT_UNKNOWN_REVENUE_GROUP": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNKNOWN_SITE": {
       "public": true,
       "params": []
     },
@@ -1779,6 +1791,14 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_REQUEST_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_REQUEST_NOT_HELD": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_SLOT_TAKEN": {
       "public": true,
       "params": []
@@ -2067,7 +2087,19 @@
       "public": true,
       "params": []
     },
+    "SCANNER_ALREADY_EXISTS": {
+      "public": true,
+      "params": []
+    },
     "SCANNER_INSTALLATION_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_INTEGRATION_REVOKED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_MAPPING_LOCATION_INVALID": {
       "public": true,
       "params": []
     },
@@ -2076,6 +2108,18 @@
       "params": []
     },
     "SCANNER_PERMISSION_DENIED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_SITE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_STORAGE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_USER_INVALID": {
       "public": true,
       "params": []
     },
@@ -2212,6 +2256,18 @@
       "params": []
     },
     "TYRE_PREPARE_NO_WORKING_DAY": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_FROZEN": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_LEGAL_TEXT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_SIGNATURE_INVALID": {
       "public": true,
       "params": []
     },
@@ -2511,6 +2567,18 @@
       "params": []
     },
     "WARRANTY_CLAIM_SUBMISSION_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOKS_NOT_CONFIGURED": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOK_ENDPOINT_REVOKED": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOK_URL_NOT_ALLOWED": {
       "public": true,
       "params": []
     },

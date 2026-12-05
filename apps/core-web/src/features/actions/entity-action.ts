@@ -90,6 +90,8 @@ export const ENTITY_ACTION_IDS = {
   loanerBookingProtocol: 'loanerBooking.protocol',
   loanerBookingCancel: 'loanerBooking.cancel',
   loanerBookingPrint: 'loanerBooking.print',
+  bookingRequestAccept: 'bookingRequest.accept',
+  bookingRequestReject: 'bookingRequest.reject',
   vehicleOpen: 'vehicle.open',
   vehiclePickerlContact: 'vehicle.pickerl.contact',
   estimateOpen: 'estimate.open',
@@ -117,6 +119,9 @@ export const ENTITY_ACTION_IDS = {
   importJobUndo: 'importJob.undo',
   importJobDownloadErrors: 'importJob.downloadErrors',
   importJobCancel: 'importJob.cancel',
+  workshopTyrePrepareMark: 'workshopTyrePrepare.mark',
+  workshopTyrePrepareUnmark: 'workshopTyrePrepare.unmark',
+  workshopTyrePreparePrint: 'workshopTyrePrepare.print',
   workshopCommandApply: 'workshopCommand.apply',
   workshopCommandApplyNow: 'workshopCommand.applyNow',
   workshopCommandReview: 'workshopCommand.review',
@@ -126,6 +131,7 @@ export const ENTITY_ACTION_IDS = {
   workshopCommandChoose: 'workshopCommand.choose',
   workshopCommandOpenOrders: 'workshopCommand.openOrders',
   workshopCommandExit: 'workshopCommand.exit',
+  workshopScanTyreLabel: 'workshop.scanTyreLabel',
   creditNotePrint: 'creditNote.print',
   creditNoteFinalize: 'creditNote.finalize',
   creditNoteVoid: 'creditNote.void',
@@ -206,6 +212,8 @@ export const ENTITY_ACTION_IDS = {
   vendorImportPriceList: 'vendor.importPriceList',
   vendorNewPurchaseOrder: 'vendor.newPurchaseOrder',
   vendorNewPurchaseBill: 'vendor.newPurchaseBill',
+  legacyDocumentDownloadPdf: 'legacyDocument.downloadPdf',
+  legacyDocumentCreateCorrection: 'legacyDocument.createCorrection',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)

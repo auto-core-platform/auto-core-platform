@@ -10,7 +10,10 @@ import { InventoryValuationService } from './inventory-valuation.service.js';
 describe('LedgerService', () => {
   let service: LedgerService;
   let mockPrisma: any;
-  let mockTenantContext: { getTenantId: jest.Mock };
+  let mockTenantContext: {
+    getTenantId: jest.Mock;
+    getAuthenticatedUser: jest.Mock;
+  };
   let mockSiteContext: {
     getSiteId: jest.Mock;
     listAuthorizedSiteIds: jest.Mock;
@@ -21,10 +24,15 @@ describe('LedgerService', () => {
   const ITEM_ID = 'item-uuid-1';
   const LOCATION_ID = 'loc-bin-1';
   const SITE_ID = 'site-vienna';
+  const FIREBASE_UID = 'firebase-uid-1';
+  const USER_ID = 'user-uuid-1';
 
   beforeEach(async () => {
     mockPrisma = {
       $transaction: jest.fn((cb: (tx: any) => any) => cb(mockPrisma)),
+      user: {
+        findFirst: jest.fn().mockResolvedValue({ id: USER_ID }),
+      },
       storageLocation: {
         findMany: jest.fn(),
       },
@@ -42,13 +50,12 @@ describe('LedgerService', () => {
     };
     mockPrisma.inventoryTransaction.createManyAndReturn.mockImplementation(
       ({ data }: { data: unknown[] }) =>
-        Promise.resolve(
-          data.map((_, index) => ({ seq: BigInt(index + 1) })),
-        ),
+        Promise.resolve(data.map((_, index) => ({ seq: BigInt(index + 1) }))),
     );
 
     mockTenantContext = {
       getTenantId: jest.fn().mockResolvedValue(TENANT_ID),
+      getAuthenticatedUser: jest.fn().mockReturnValue({ userId: FIREBASE_UID }),
     };
     mockSiteContext = {
       getSiteId: jest.fn().mockResolvedValue(SITE_ID),
@@ -299,6 +306,7 @@ describe('LedgerService', () => {
             type: TransactionType.PURCHASE_RECEIPT,
             reference_id: 'po-ref-1',
             cost_basis: new Prisma.Decimal('15.5'),
+            created_by_user_id: USER_ID,
             parts_reservation_id: 'reservation-1',
           },
         ],
@@ -547,6 +555,7 @@ describe('LedgerService', () => {
 
     it('should use provided transaction client when passed', async () => {
       const mockTx: any = {
+        user: { findFirst: jest.fn().mockResolvedValue({ id: USER_ID }) },
         storageLocation: {
           findMany: jest.fn().mockResolvedValue([
             {
@@ -590,9 +599,89 @@ describe('LedgerService', () => {
       await service.recordTransactions(params, mockTx);
 
       expect(mockTx.storageLocation.findMany).toHaveBeenCalled();
-      expect(mockTx.inventoryTransaction.createManyAndReturn).toHaveBeenCalled();
+      expect(
+        mockTx.inventoryTransaction.createManyAndReturn,
+      ).toHaveBeenCalled();
       expect(mockTx.inventoryStock.createMany).toHaveBeenCalled();
       expect(mockPrisma.storageLocation.findMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('created_by_user_id (ADR-0044 section 3)', () => {
+    function arrangeLocation() {
+      mockPrisma.storageLocation.findMany.mockResolvedValue([
+        {
+          id: LOCATION_ID,
+          site_id: SITE_ID,
+          type: LocationType.bin,
+          name: 'Bin 1',
+        },
+      ]);
+      mockPrisma.inventoryStock.findMany
+        .mockResolvedValueOnce([])
+        .mockResolvedValueOnce([
+          {
+            id: 'stock-1',
+            catalog_item_id: ITEM_ID,
+            location_id: LOCATION_ID,
+            quantity_on_hand: 5,
+          },
+        ]);
+      mockPrisma.inventoryStock.createMany.mockResolvedValue({ count: 1 });
+    }
+
+    const params: RecordTransactionParams = {
+      itemId: ITEM_ID,
+      locationId: LOCATION_ID,
+      quantity: 5,
+      type: TransactionType.PURCHASE_RECEIPT,
+    };
+
+    function persistedRow() {
+      const call = mockPrisma.inventoryTransaction.createManyAndReturn.mock
+        .calls[0][0] as { data: Array<{ created_by_user_id?: string | null }> };
+      return call.data[0];
+    }
+
+    it('stamps the request principal when the caller passes no user', async () => {
+      arrangeLocation();
+
+      await service.recordTransactions([params]);
+
+      expect(mockPrisma.user.findFirst).toHaveBeenCalledWith({
+        where: { firebaseUid: FIREBASE_UID },
+        select: { id: true },
+      });
+      expect(persistedRow().created_by_user_id).toBe(USER_ID);
+    });
+
+    it('keeps an explicit createdByUserId from the caller', async () => {
+      arrangeLocation();
+
+      await service.recordTransactions([
+        { ...params, createdByUserId: 'user-explicit' },
+      ]);
+
+      expect(persistedRow().created_by_user_id).toBe('user-explicit');
+    });
+
+    it('skips the user lookup when every caller already sets createdByUserId', async () => {
+      arrangeLocation();
+
+      await service.recordTransactions([{ ...params, createdByUserId: null }]);
+
+      expect(mockPrisma.user.findFirst).not.toHaveBeenCalled();
+      expect(persistedRow().created_by_user_id).toBeNull();
+    });
+
+    it('stores null when there is no authenticated user', async () => {
+      arrangeLocation();
+      mockTenantContext.getAuthenticatedUser.mockReturnValue(undefined);
+
+      await service.recordTransactions([params]);
+
+      expect(mockPrisma.user.findFirst).not.toHaveBeenCalled();
+      expect(persistedRow().created_by_user_id).toBeNull();
     });
   });
 

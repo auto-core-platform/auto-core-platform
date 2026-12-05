@@ -400,7 +400,8 @@
         "GOOD": "Good",
         "RECOMMENDED": "Borderline",
         "URGENT": "Urgent"
-      }
+      },
+      "qrAlt": "QR code for tyre set"
     },
     "form": {
       "editTitle": "Edit tyre set",
@@ -435,6 +436,71 @@
       "addSet": "Add set",
       "edit": "Edit",
       "swapDate": "Swap {{date}}"
+    },
+    "prepare": {
+      "title": "Prepare tyres",
+      "loading": "Loading…",
+      "lead_one": "Lead {{count}} working day",
+      "lead_other": "Lead {{count}} working days",
+      "datePicker": "Date",
+      "sort": "Sort",
+      "sortBin": "Rack · Bin",
+      "sortTime": "Time",
+      "print": "Print",
+      "openCount": "{{open}} of {{total}} open",
+      "empty": "No tyre jobs.",
+      "tooMany": "Too many jobs. Change the date.",
+      "noWorkingDay": "No working day found.",
+      "loadFailed": "List could not be loaded.",
+      "prepared": "Prepared",
+      "notPrepared": "Open",
+      "ticked": "Prepared",
+      "unticked": "Preparation undone",
+      "undo": "Undo",
+      "conflict": "Changed. List refreshed.",
+      "failed": "Saving failed.",
+      "dotWarning": "Check DOT",
+      "multipleSets": "Several sets",
+      "widgetTitle": "Prepare tyres",
+      "openOfTotal": "{{open}} / {{total}} open",
+      "urgentCount": "{{count}} urgent",
+      "cmdMark": "Mark as prepared",
+      "cmdUnmark": "Undo preparation",
+      "columns": {
+        "time": "Time",
+        "bay": "Bay",
+        "order": "Order",
+        "plate": "Plate",
+        "customer": "Customer",
+        "set": "Set",
+        "bin": "Rack · Bin",
+        "condition": "Condition",
+        "done": "Done"
+      }
+    },
+    "scan": {
+      "action": "Scan tyre label",
+      "title": "Scan label",
+      "cameraLabel": "Camera",
+      "torch": "Light",
+      "cameraDenied": "No camera access. Enter the code.",
+      "cameraUnavailable": "No camera. Enter the code.",
+      "codeLabel": "Code",
+      "codePlaceholder": "Code or link",
+      "open": "Open",
+      "close": "Close",
+      "resolving": "Looking up…",
+      "error": {
+        "notFound": "No tyre set found",
+        "ambiguous": "Code not unique",
+        "failed": "Lookup failed"
+      },
+      "resolveFailed": "Lookup failed",
+      "switchSite": {
+        "title": "Switch site?",
+        "confirm": "Switch",
+        "cancel": "Cancel"
+      }
     }
   }
 }

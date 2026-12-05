@@ -1,6 +1,10 @@
 import { Module } from '@nestjs/common';
+import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtime.module.js';
+import { DomainEventStoreModule } from '../domain-event-store/domain-event-store.module.js';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { WorkshopModule } from '../workshop/workshop.module.js';
+import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
 import { OnlineBookingEnabledGuard } from './online-booking-enabled.guard.js';
 import { OnlineBookingController } from './online-booking.controller.js';
 import { OnlineBookingService } from './online-booking.service.js';
@@ -9,15 +13,25 @@ import {
   NoopOnlineBookingOtpDelivery,
   OnlineBookingOtpDelivery,
 } from './online-booking-otp.js';
+import { OnlineBookingNotificationService } from './online-booking-notification.service.js';
+import { OnlineBookingRequestExpiryService } from './online-booking-request-expiry.service.js';
 import { OnlineBookingRequestService } from './online-booking-request.service.js';
+import { OnlineBookingRequestsController } from './online-booking-requests.controller.js';
 import { PublicOnlineBookingController } from './public-online-booking.controller.js';
 import { PublicOnlineBookingLookup } from './public-online-booking.lookup.js';
 import { PublicOnlineBookingService } from './public-online-booking.service.js';
 
 @Module({
-  imports: [PrismaModule, WorkshopModule],
+  imports: [
+    PrismaModule,
+    WorkshopModule,
+    NotificationsModule,
+    DomainEventStoreModule,
+    DashboardRealtimeModule,
+  ],
   controllers: [
     OnlineBookingController,
+    OnlineBookingRequestsController,
     PublicOnlineBookingController,
     OnlineBookingPublicController,
   ],
@@ -27,11 +41,18 @@ import { PublicOnlineBookingService } from './public-online-booking.service.js';
     PublicOnlineBookingLookup,
     PublicOnlineBookingService,
     OnlineBookingRequestService,
-    // The mail ticket (N1-5) binds this port to the notification outbox.
+    OnlineBookingDecisionService,
+    OnlineBookingRequestExpiryService,
+    OnlineBookingNotificationService,
+    // The OTP mail is not part of N1-5 (confirmation and rejection only); this port stays unbound.
     {
       provide: OnlineBookingOtpDelivery,
       useClass: NoopOnlineBookingOtpDelivery,
     },
+  ],
+  exports: [
+    OnlineBookingNotificationService,
+    OnlineBookingRequestExpiryService,
   ],
 })
 export class OnlineBookingModule {}

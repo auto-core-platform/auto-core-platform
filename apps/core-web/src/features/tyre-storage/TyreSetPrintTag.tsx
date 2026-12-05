@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import type { TyreSet } from '@/api/tyre-storage'
 import { formatStatusLabel } from '@/lib/i18n/enum-labels'
 import { formatIsoDateOnly, formatNumber } from '@/lib/format'
+import { TyreLabelQr } from '@/features/tyre-qr/TyreLabelQr'
 
 const PRINT_STYLES = `
   @page { size: A6; margin: 0; }
@@ -58,10 +59,12 @@ function printTagConditionKey(
 type TyreSetPrintTagProps = {
   tyreSet: TyreSet
   siteName?: string | null
+  /** Tenant flag `tyreQrScanEnabled`: QR and 8-character code appear only when on. */
+  qrEnabled?: boolean
 }
 
 /** A6 storage label rendered only for print; rows without data are omitted. */
-export function TyreSetPrintTag({ tyreSet, siteName }: TyreSetPrintTagProps) {
+export function TyreSetPrintTag({ tyreSet, siteName, qrEnabled = false }: TyreSetPrintTagProps) {
   const { t } = useTranslation('inventory')
   const measurement = tyreSet.latestMeasurement
   const dots = distinctDotCodes(measurement)
@@ -96,6 +99,7 @@ export function TyreSetPrintTag({ tyreSet, siteName }: TyreSetPrintTagProps) {
       {showsStorage && tyreSet.storedSince ? (
         <p>{t('tyreStorage.printTag.storedSince', { value: formatIsoDateOnly(tyreSet.storedSince) })}</p>
       ) : null}
+      <TyreLabelQr tyreSetId={tyreSet.id} enabled={qrEnabled} />
     </div>
   )
 }

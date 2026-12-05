@@ -11,6 +11,8 @@ import { executeEntityAction } from '@/features/actions/entity-action'
 import { useSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { useSavedViewActions } from '@/features/saved-views/use-saved-view-actions'
 import { useGlobalSearch } from '@/hooks/useGlobalSearch'
+import { classifyTyreLabelInput } from '@/features/tyre-qr/tyre-label'
+import { openTyreLabelScanner } from '@/features/tyre-qr/tyre-label-scan-store'
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import {
   Dialog,
@@ -67,6 +69,7 @@ function useSessionSearchMeta(session: ReturnType<typeof useAuthSession>['data']
       access,
       capabilities: selectEffectiveCapabilities(session),
       bankReconciliationEnabled: Boolean(session.bankReconciliationEnabled),
+      onlineBookingEnabled: Boolean(session.onlineBookingEnabled),
     },
     activeSiteId,
     searchScope: open ? JSON.stringify([recentKey, activeSiteId, access.permissionsVersion]) : null,
@@ -90,8 +93,14 @@ function handlePaletteInputKeyDown(
   rawSearch: string,
   newTabRef: React.MutableRefObject<boolean>,
   popSubPage: () => boolean,
+  openLabel: (text: string) => boolean,
 ) {
   if (event.key === 'Enter') {
+    // Keyboard-wedge scanners type the label text and press Enter.
+    if (openLabel(rawSearch)) {
+      event.preventDefault()
+      return
+    }
     newTabRef.current = event.metaKey || event.ctrlKey
     return
   }
@@ -404,6 +413,7 @@ function SearchPalette({
     savedViewActions.savedViews,
     Boolean(authSession?.customFieldsEnabled),
     Boolean(authSession?.onlineBookingEnabled),
+    Boolean(authSession?.tyrePrepareListEnabled),
   )
   const savedViewManageSection = getSavedViewManageSection(
     sessionMeta.roleInfo,
@@ -420,6 +430,14 @@ function SearchPalette({
     setSearch('')
     onOpenChange(false)
     navigatePaletteHref(href, inNewTab, navigate)
+  }
+
+  const openTyreLabel = (text: string) => {
+    if (!authSession?.tyreQrScanEnabled || !classifyTyreLabelInput(text)) return false
+    setSearch('')
+    onOpenChange(false)
+    openTyreLabelScanner(text.trim())
+    return true
   }
 
   const openItem = (item: RecentSearchItem) => {
@@ -441,7 +459,12 @@ function SearchPalette({
         placeholder={subPage.placeholder}
         value={search}
         onValueChange={setSearch}
-        onKeyDown={(event) => handlePaletteInputKeyDown(event, search, newTabRef, subPage.popSubPage)}
+        onPaste={(event) => {
+          if (openTyreLabel(event.clipboardData.getData('text'))) event.preventDefault()
+        }}
+        onKeyDown={(event) =>
+          handlePaletteInputKeyDown(event, search, newTabRef, subPage.popSubPage, openTyreLabel)
+        }
       />
       <CommandList
         className="max-h-[420px] overflow-y-auto overflow-x-hidden px-1 pb-2"

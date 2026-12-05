@@ -4837,6 +4837,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/legacy-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List imported legacy documents (read-only) */
+        get: operations["LegacyDocumentController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legacy-documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one legacy document with lines by job */
+        get: operations["LegacyDocumentController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legacy-documents/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the original PDF of a legacy document */
+        get: operations["LegacyDocumentController_getPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legacy-documents/{id}/legal-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set or release the legal hold (audited) */
+        patch: operations["LegacyDocumentController_setLegalHold"];
+        trace?: never;
+    };
     "/api/vehicle-equipment-options": {
         parameters: {
             query?: never;
@@ -6093,6 +6161,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/{id}/events/{eventId}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the frozen Einlagerungsschein PDF */
+        get: operations["TyreReceiptController_download"];
+        put?: never;
+        /** Generate the frozen Einlagerungsschein PDF (idempotent) */
+        post: operations["TyreReceiptController_generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/events/{eventId}/receipt/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach the optional customer signature (before the receipt is generated) */
+        post: operations["TyreReceiptController_addSignature"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop-orders/{id}/tyre-measurements": {
         parameters: {
             query?: never;
@@ -6445,6 +6548,57 @@ export interface paths {
         patch: operations["OnlineBookingController_updateAppointmentType"];
         trace?: never;
     };
+    "/api/online-booking/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open (held) booking requests of the active site */
+        get: operations["OnlineBookingRequestsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/requests/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a held booking request and schedule its order */
+        post: operations["OnlineBookingRequestsController_accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a held booking request and free its slot */
+        post: operations["OnlineBookingRequestsController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/online-booking/{slug}/slots": {
         parameters: {
             query?: never;
@@ -6644,6 +6798,70 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["TenantApiKeyController_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhook-endpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WebhookEndpointController_list"];
+        put?: never;
+        post: operations["WebhookEndpointController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhook-endpoints/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WebhookEndpointController_rotate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhook-endpoints/{id}/test-ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WebhookEndpointController_testPing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhook-endpoints/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WebhookEndpointController_revoke"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6853,6 +7071,198 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["AutoscanSoapController_handle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScannerIntegrationController_list"];
+        put?: never;
+        post: operations["ScannerIntegrationController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScannerIntegrationController_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ScannerIntegrationController_update"];
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ScannerIntegrationController_rotate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ScannerIntegrationController_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ScannerIntegrationController_addInstallation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/installations/{installationRowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ScannerIntegrationController_removeInstallation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/installations/{installationRowId}/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ScannerIntegrationController_addMapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/mappings/{mappingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ScannerIntegrationController_removeMapping"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/user-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ScannerIntegrationController_addUserLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/user-links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ScannerIntegrationController_removeUserLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScannerIntegrationController_listRequests"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -11781,6 +12191,10 @@ export interface components {
         AgentActionTraceDetailResponseDto: {
             logs: components["schemas"]["AgentActionLogResponseDto"][];
             auditEntries: components["schemas"]["AuditLogResponseDto"][];
+            /** @description True when more log rows exist than returned. */
+            logsTruncated: boolean;
+            /** @description True when more audit rows exist than returned. */
+            auditEntriesTruncated: boolean;
         };
         NotificationOutboxReplayRequestDto: {
             /** @description Outbox row ids in FAILED status to send again. */
@@ -12618,6 +13032,112 @@ export interface components {
             version: number;
             /** Format: date-time */
             createdAt: string;
+        };
+        /** @enum {string} */
+        LegacyDocumentType: "INVOICE" | "CREDIT_MEMO" | "SERVICE_ORDER" | "QUOTE" | "OPEN_ITEM" | "WARRANTY_CLAIM" | "SERVICE_CONTRACT" | "TYRE_ORDER" | "VEHICLE_HISTORY_SUMMARY";
+        /** @enum {string} */
+        LegacyDocumentOrigin: "SOURCE" | "PRIOR_SYSTEM";
+        LegacyDocumentSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            doc_type: components["schemas"]["LegacyDocumentType"];
+            origin: components["schemas"]["LegacyDocumentOrigin"];
+            doc_no: string;
+            /** Format: date */
+            doc_date: string;
+            order_no: string | null;
+            /** Format: uuid */
+            customer_id: string | null;
+            /** Format: uuid */
+            vehicle_id: string | null;
+            vin_snapshot: string | null;
+            mileage: number | null;
+            currency: string;
+            net_total: string;
+            vat_total: string;
+            gross_total: string;
+            /** @enum {string} */
+            detail_level: "LINES" | "SUMMARY";
+            summary_text: string | null;
+            has_pdf: boolean;
+            legal_hold: boolean;
+        };
+        LegacyDocumentListResponseDto: {
+            data: components["schemas"]["LegacyDocumentSummaryDto"][];
+            next_cursor: string | null;
+        };
+        LegacyDocumentVatBucketDto: {
+            tax_code: string;
+            vat_rate: string;
+            vat_note: string | null;
+            net: string;
+            vat: string;
+            gross: string;
+        };
+        /** @enum {string} */
+        CostBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+        /** @enum {string} */
+        LegacyDocumentLineType: "LABOR" | "PART" | "EXTERNAL_SERVICE" | "FEE" | "TEXT";
+        LegacyDocumentLineDto: {
+            line_no: number;
+            line_type: components["schemas"]["LegacyDocumentLineType"];
+            code: string;
+            description: string;
+            quantity: string;
+            unit: string;
+            unit_price: string;
+            discount_pct: string;
+            net: string;
+            vat_rate: string;
+            vat: string;
+            gross: string;
+            vat_note: string | null;
+            cost_bearer: components["schemas"]["CostBearer"] | null;
+            cost_bearer_label: string | null;
+        };
+        LegacyDocumentJobDto: {
+            job_no: string | null;
+            job_text: string | null;
+            cost_bearer: components["schemas"]["CostBearer"] | null;
+            lines: components["schemas"]["LegacyDocumentLineDto"][];
+        };
+        LegacyDocumentDetailDto: {
+            /** Format: uuid */
+            id: string;
+            doc_type: components["schemas"]["LegacyDocumentType"];
+            origin: components["schemas"]["LegacyDocumentOrigin"];
+            doc_no: string;
+            /** Format: date */
+            doc_date: string;
+            order_no: string | null;
+            /** Format: uuid */
+            customer_id: string | null;
+            /** Format: uuid */
+            vehicle_id: string | null;
+            vin_snapshot: string | null;
+            mileage: number | null;
+            currency: string;
+            net_total: string;
+            vat_total: string;
+            gross_total: string;
+            /** @enum {string} */
+            detail_level: "LINES" | "SUMMARY";
+            summary_text: string | null;
+            has_pdf: boolean;
+            legal_hold: boolean;
+            /** Format: uuid */
+            bill_to_customer_id: string | null;
+            source_system: string;
+            payload_sha256: string;
+            file_sha256: string | null;
+            /** Format: date */
+            retain_until: string;
+            vat_breakdown: components["schemas"]["LegacyDocumentVatBucketDto"][];
+            jobs: components["schemas"]["LegacyDocumentJobDto"][];
+        };
+        SetLegacyDocumentHoldDto: {
+            legal_hold: boolean;
+            reason?: string;
         };
         VehicleEquipmentOptionDto: {
             /** Format: uuid */
@@ -13577,6 +14097,26 @@ export interface components {
             control: string | null;
             difference: string | null;
         };
+        ImportDocumentTotalsAmountsDto: {
+            row_count: number;
+            /** @description Net total (two decimals; signed for a difference). */
+            net: string;
+            vat: string;
+            gross: string;
+        };
+        ImportDocumentTotalsBucketDto: {
+            row_count: number;
+            /** @description Net total (two decimals; signed for a difference). */
+            net: string;
+            vat: string;
+            gross: string;
+            /** @example 2019-09 */
+            year_month: string;
+            /** @enum {string} */
+            doc_type: "INVOICE" | "CREDIT_MEMO";
+            control: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
+            difference: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
+        };
         ImportJobTotalsDto: {
             rows: number;
             create: number;
@@ -13585,6 +14125,7 @@ export interface components {
             error: number;
             flagged_jumps?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
+            document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
             custom_field_counts?: {
                 [key: string]: number;
             };
@@ -13732,7 +14273,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -13788,6 +14329,20 @@ export interface components {
              *           "code",
              *           "name",
              *           "hourly_rate"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "LEGACY_INVOICE",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "LEGACY_SERVICE_ORDER",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id"
              *         ]
              *       },
              *       {
@@ -14339,6 +14894,30 @@ export interface components {
             prepared: boolean;
             preparedAt?: string | null;
         };
+        TyreReceiptResponseDto: {
+            eventId: string;
+            receiptNo: string;
+            /**
+             * @description PENDING: queued for the PDF worker; repeat the request later
+             * @enum {string}
+             */
+            status: "READY" | "PENDING";
+            /** @description sha256 of the frozen PDF bytes */
+            sha256: string | null;
+            /** Format: date-time */
+            generatedAt: string | null;
+            /** @example tyre-storage-receipt-v1.0 */
+            legalVersion: string | null;
+            signed: boolean;
+        };
+        TyreReceiptSignatureResponseDto: {
+            eventId: string;
+            signed: boolean;
+            /** Format: date-time */
+            signedAt: string;
+            /** @example tyre-storage-receipt-ack-v1.0 */
+            acknowledgementVersion: string;
+        };
         CreateTyreMeasurementDto: {
             wheels: components["schemas"]["CreateTyreWheelDto"][];
             /**
@@ -14764,6 +15343,39 @@ export interface components {
             isOnlineBookable?: boolean;
             isActive?: boolean;
         };
+        BookingRequestListItemDto: {
+            id: string;
+            customerName: string;
+            email: string;
+            plate: string;
+            phone: string | null;
+            vehicleLabel: string | null;
+            message: string | null;
+            appointmentTypeName: string;
+            bayName: string | null;
+            slotStartAt: string;
+            slotEndAt: string;
+            holdExpiresAt: string;
+        };
+        BookingRequestListResponseDto: {
+            items: components["schemas"]["BookingRequestListItemDto"][];
+        };
+        AcceptBookingRequestDto: {
+            /** @description Existing customer; matched by email or created when omitted. */
+            customerId?: string;
+            /** @description Existing vehicle; matched by plate or created when omitted. */
+            vehicleId?: string;
+        };
+        BookingRequestDecisionResponseDto: {
+            requestId: string;
+            /** @enum {string} */
+            status: "ACCEPTED" | "REJECTED";
+            orderId: string | null;
+        };
+        RejectBookingRequestDto: {
+            /** @enum {string} */
+            reason: "NO_CAPACITY" | "SERVICE_NOT_OFFERED" | "CONTACT_US" | "OTHER";
+        };
         PublicAppointmentTypeDto: {
             /** Format: uuid */
             id: string;
@@ -15014,8 +15626,8 @@ export interface components {
             /** @enum {string} */
             kind: "PENDING_APPROVAL" | "CUSTOMER_WAITING" | "CUSTOMER_DECISION" | "OVERDUE_LOANER";
             entity_id: string;
-            /** @description Authorized site that owns this inbox item. */
-            site_id: string;
+            /** @description Authorized site that owns this inbox item; null for tenant-wide proposals without a site. */
+            site_id: string | null;
             /** @description Stable machine reason code for ordering and display. */
             reason: string;
             created_at: string;
@@ -15127,6 +15739,65 @@ export interface components {
              * @example acp_live_3f9a2c1b-7d4e-4f2a-9b8c-1234567890ab_<64 hex characters>
              */
             token: string;
+        };
+        WebhookEndpointResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            url: string;
+            eventTypes: string[];
+            enabled: boolean;
+            /** @enum {string} */
+            status: "ACTIVE" | "REVOKED";
+            /** @description True while the previous secret is still accepted after a rotation. */
+            previousSecretActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdByEmail: string | null;
+            /** Format: date-time */
+            secretRotatedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        WebhookEndpointListResponseDto: {
+            data: components["schemas"]["WebhookEndpointResponseDto"][];
+        };
+        CreateWebhookEndpointDto: {
+            name: string;
+            /**
+             * @description HTTPS URL on port 443. Private and local targets are refused.
+             * @example https://partner.example.com/hooks
+             */
+            url: string;
+            /** @description Event type filters. Empty or omitted means all events. */
+            eventTypes?: string[];
+        };
+        WebhookEndpointWithSecretResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            url: string;
+            eventTypes: string[];
+            enabled: boolean;
+            /** @enum {string} */
+            status: "ACTIVE" | "REVOKED";
+            /** @description True while the previous secret is still accepted after a rotation. */
+            previousSecretActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdByEmail: string | null;
+            /** Format: date-time */
+            secretRotatedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** @description Signing secret (`whsec_...`). Shown once, at create and rotate. It cannot be read again. */
+            secret: string;
+        };
+        WebhookTestPingResponseDto: {
+            delivered: boolean;
+            /** @enum {string} */
+            outcome: "DELIVERED" | "HTTP_ERROR" | "REDIRECT_NOT_FOLLOWED" | "BLOCKED_TARGET" | "PAYLOAD_TOO_LARGE" | "TIMEOUT" | "NETWORK_ERROR";
+            statusCode: number | null;
         };
         PublicAddressDto: {
             street?: string | null;
@@ -15349,6 +16020,171 @@ export interface components {
             slot_minutes: number;
             duration_minutes: number;
             slots: components["schemas"]["PublicAppointmentSlotDto"][];
+        };
+        ScannerStorageMappingResponseDto: {
+            /** Format: uuid */
+            id: string;
+            storageCode: string;
+            /** Format: uuid */
+            siteId: string;
+            /** Format: uuid */
+            warehouseLocationId: string | null;
+            /** Format: uuid */
+            receivingBinId: string | null;
+        };
+        ScannerInstallationResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description autoscan InstallationId. */
+            installationId: string;
+            name: string | null;
+            mappings: components["schemas"]["ScannerStorageMappingResponseDto"][];
+        };
+        ScannerUserLinkResponseDto: {
+            /** Format: uuid */
+            id: string;
+            scannerUserId: string;
+            /** Format: uuid */
+            userId: string;
+            userEmail: string | null;
+        };
+        ScannerIntegrationResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description HTTP Basic username. Not a secret. */
+            basicUsername: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "REVOKED";
+            enabledModules: ("ARTICLE_STORAGE_INFO" | "ARTICLE_ACCEPTING" | "ARTICLE_STORING" | "INVENTORY" | "DEPOT_ORDER" | "CUSTOMER_ORDER")[];
+            anonymousReads: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            rotatedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            installations: components["schemas"]["ScannerInstallationResponseDto"][];
+            userLinks: components["schemas"]["ScannerUserLinkResponseDto"][];
+        };
+        ScannerIntegrationListResponseDto: {
+            data: components["schemas"]["ScannerIntegrationResponseDto"][];
+        };
+        ScannerOptionsSiteDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        ScannerOptionsLocationDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            siteId: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            type: "warehouse" | "bin";
+        };
+        ScannerOptionsUserDto: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+        };
+        ScannerOptionsResponseDto: {
+            sites: components["schemas"]["ScannerOptionsSiteDto"][];
+            locations: components["schemas"]["ScannerOptionsLocationDto"][];
+            users: components["schemas"]["ScannerOptionsUserDto"][];
+        };
+        CreateScannerIntegrationDto: {
+            name: string;
+        };
+        ScannerIntegrationSecretsDto: {
+            /** @description Basic username. */
+            basicUsername: string;
+            /** @description Basic password. Returned once; it cannot be retrieved again. */
+            accessKey: string;
+            /** @description AuthenticationToken for the SOAP body. Returned once; it cannot be retrieved again. */
+            authenticationToken: string;
+        };
+        ScannerIntegrationWithSecretsResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description HTTP Basic username. Not a secret. */
+            basicUsername: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "REVOKED";
+            enabledModules: ("ARTICLE_STORAGE_INFO" | "ARTICLE_ACCEPTING" | "ARTICLE_STORING" | "INVENTORY" | "DEPOT_ORDER" | "CUSTOMER_ORDER")[];
+            anonymousReads: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            rotatedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            installations: components["schemas"]["ScannerInstallationResponseDto"][];
+            userLinks: components["schemas"]["ScannerUserLinkResponseDto"][];
+            secrets: components["schemas"]["ScannerIntegrationSecretsDto"];
+        };
+        UpdateScannerIntegrationDto: {
+            name?: string;
+            /** @description Enabled modules. Modules not listed are off. */
+            enabledModules?: ("ARTICLE_STORAGE_INFO" | "ARTICLE_ACCEPTING" | "ARTICLE_STORING" | "INVENTORY" | "DEPOT_ORDER" | "CUSTOMER_ORDER")[];
+            anonymousReads?: boolean;
+        };
+        CreateScannerInstallationDto: {
+            /** @description autoscan InstallationId (guid). */
+            installationId: string;
+            name?: string;
+        };
+        CreateScannerStorageMappingDto: {
+            /** @description autoscan storage code. */
+            storageCode: string;
+            /** Format: uuid */
+            siteId: string;
+            /**
+             * Format: uuid
+             * @description Warehouse root of the site.
+             */
+            warehouseLocationId?: string;
+            /**
+             * Format: uuid
+             * @description Receiving bin (a bin of the site).
+             */
+            receivingBinId?: string;
+        };
+        CreateScannerUserLinkDto: {
+            /** @description autoscan UserId. */
+            scannerUserId: string;
+            /**
+             * Format: uuid
+             * @description Staff user the scan runs as.
+             */
+            userId: string;
+        };
+        ScannerRequestLogEntryResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            integrationId: string;
+            operation: string;
+            /** @enum {string} */
+            outcome: "EXECUTED" | "REFUSED" | "FAILED";
+            statusCode: number;
+            reason: string | null;
+            latencyMs: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ScannerRequestLogPageResponseDto: {
+            data: components["schemas"]["ScannerRequestLogEntryResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
         };
         LandingDemoAccessRequestDto: {
             /** @example Maria Muster */
@@ -16160,7 +16996,7 @@ export interface operations {
                 action?: "CREATE" | "UPDATE" | "DELETE";
                 /** @description Filter by actor user ID */
                 actorUserId?: string;
-                /** @description End date filter (ISO string) */
+                /** @description End date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 endDate?: string;
                 /** @description Filter by entity ID */
                 entityId?: string;
@@ -16172,7 +17008,7 @@ export interface operations {
                 page?: number;
                 /** @description Free-text search across entityId, actorEmail, and requestId */
                 search?: string;
-                /** @description Start date filter (ISO string) */
+                /** @description Start date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 startDate?: string;
             };
             header?: never;
@@ -24929,6 +25765,119 @@ export interface operations {
             };
         };
     };
+    LegacyDocumentController_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor of the previous page */
+                cursor?: string;
+                customer_id?: string;
+                limit?: number;
+                vehicle_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyDocumentListResponseDto"];
+                };
+            };
+        };
+    };
+    LegacyDocumentController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyDocumentDetailDto"];
+                };
+            };
+            /** @description Legacy document was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LegacyDocumentController_getPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description No original PDF stored */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LegacyDocumentController_setLegalHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetLegacyDocumentHoldDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyDocumentDetailDto"];
+                };
+            };
+            /** @description Legacy document was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     VehicleEquipmentController_listOptions: {
         parameters: {
             query?: {
@@ -25846,7 +26795,7 @@ export interface operations {
                     "application/json": components["schemas"]["BayDeleteResponseDto"];
                 };
             };
-            /** @description Bay is referenced by workshop orders */
+            /** @description Bay is referenced by workshop orders, tasks or booking requests */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -26444,7 +27393,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -26479,7 +27428,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -26551,7 +27500,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 sourceSystem: string;
             };
             header?: never;
@@ -27443,6 +28392,83 @@ export interface operations {
             };
         };
     };
+    TyreReceiptController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    TyreReceiptController_generate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreReceiptResponseDto"];
+                };
+            };
+        };
+    };
+    TyreReceiptController_addSignature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    signerName: string;
+                    /**
+                     * Format: binary
+                     * @description PNG image of the signature (no stroke data)
+                     */
+                    signature: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreReceiptSignatureResponseDto"];
+                };
+            };
+        };
+    };
     TyreMeasurementController_listForOrder: {
         parameters: {
             query?: {
@@ -28206,6 +29232,75 @@ export interface operations {
             };
         };
     };
+    OnlineBookingRequestsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestListResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptBookingRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestDecisionResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectBookingRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestDecisionResponseDto"];
+                };
+            };
+        };
+    };
     PublicOnlineBookingController_listSlots: {
         parameters: {
             query: {
@@ -28717,6 +29812,111 @@ export interface operations {
             };
         };
     };
+    WebhookEndpointController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointListResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWebhookEndpointDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointWithSecretResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_rotate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointWithSecretResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_testPing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTestPingResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointResponseDto"];
+                };
+            };
+        };
+    };
     PublicCustomersController_list: {
         parameters: {
             query?: {
@@ -29060,6 +30260,300 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ScannerIntegrationController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationListResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScannerIntegrationDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationWithSecretsResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerOptionsResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateScannerIntegrationDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_rotate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationWithSecretsResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_addInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScannerInstallationDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_removeInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                installationRowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_addMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                installationRowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScannerStorageMappingDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_removeMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_addUserLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScannerUserLinkDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_removeUserLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_listRequests: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerRequestLogPageResponseDto"];
+                };
             };
         };
     };

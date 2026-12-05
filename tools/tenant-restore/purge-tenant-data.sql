@@ -60,6 +60,7 @@ VALUES
   ('vehicle_listing_push_settings'),
   ('vendors'),
   ('voice_translation_settings'),
+  ('webhook_endpoints'),
   ('workshop_altcha_challenges'),
   ('workshop_appointment_types'),
   ('workshop_command_presets'),
@@ -679,6 +680,9 @@ VALUES
   ('warranty_claim_lines', 'workshop_task_line_items', 'workshop_task_line_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claims', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claims', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('webhook_endpoints', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('webhook_endpoints', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('webhook_endpoints', 'users', 'revoked_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_altcha_challenges', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_appointment_types', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_booking_request_idempotency', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -738,6 +742,7 @@ VALUES
   ('workshop_orders', 'storage_locations', 'staging_location_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_orders', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'vehicles', 'vehicle_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_orders', 'workshop_booking_requests', 'tenant_id,online_booking_request_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_task_line_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_task_line_items', 'labor_categories', 'labor_category_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_task_line_items', 'labor_operations', 'labor_operation_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1225,6 +1230,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_appointment_types"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_altcha_challenges"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."webhook_endpoints"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."voice_translation_settings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

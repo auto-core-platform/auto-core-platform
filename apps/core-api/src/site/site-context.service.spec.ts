@@ -1,6 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { runWithExplicitSite } from '../common/services/explicit-site.storage.js';
 import { SiteContextService } from './site-context.service.js';
 
 const TENANT_ID = '00000000-0000-0000-0000-000000000001';
@@ -194,6 +195,93 @@ describe('SiteContextService', () => {
       prisma.user.findFirst.mockResolvedValue(null);
 
       await expect(service.listAuthorizedSiteIds()).resolves.toEqual([]);
+    });
+  });
+  describe('runWithExplicitSite (ADR-0044)', () => {
+    const EXPLICIT_SITE_ID = '00000000-0000-0000-0000-0000000000b2';
+
+    it('resolves the explicit site instead of the stored active site, without writing it', async () => {
+      happyPath();
+      prisma.site.findFirst.mockResolvedValue({
+        id: EXPLICIT_SITE_ID,
+        tenant_id: TENANT_ID,
+        is_active: true,
+      });
+
+      const siteId = await runWithExplicitSite(EXPLICIT_SITE_ID, () =>
+        service.getSiteId(),
+      );
+
+      expect(siteId).toBe(EXPLICIT_SITE_ID);
+      expect(prisma.site.findFirst).toHaveBeenCalledWith({
+        where: { id: EXPLICIT_SITE_ID, tenant_id: TENANT_ID, is_active: true },
+      });
+      expect(prisma.siteMembership.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ site_id: EXPLICIT_SITE_ID }),
+        }),
+      );
+    });
+
+    it('still requires an active membership on the explicit site', async () => {
+      happyPath();
+      prisma.siteMembership.findFirst.mockResolvedValue(null);
+
+      await expect(
+        runWithExplicitSite(EXPLICIT_SITE_ID, () => service.getSiteId()),
+      ).rejects.toMatchObject({ status: 422 });
+    });
+
+    it('narrows listAuthorizedSiteIds to the explicit site', async () => {
+      prisma.user.findFirst.mockResolvedValue({ id: USER_ID });
+      prisma.siteMembership.findMany.mockResolvedValue([
+        { site_id: ACTIVE_SITE_ID },
+        { site_id: EXPLICIT_SITE_ID },
+      ]);
+
+      await expect(
+        runWithExplicitSite(EXPLICIT_SITE_ID, () =>
+          service.listAuthorizedSiteIds(),
+        ),
+      ).resolves.toEqual([EXPLICIT_SITE_ID]);
+    });
+
+    it('returns no site when the explicit site is not a member site', async () => {
+      prisma.user.findFirst.mockResolvedValue({ id: USER_ID });
+      prisma.siteMembership.findMany.mockResolvedValue([
+        { site_id: ACTIVE_SITE_ID },
+      ]);
+
+      await expect(
+        runWithExplicitSite(EXPLICIT_SITE_ID, () =>
+          service.listAuthorizedSiteIds(),
+        ),
+      ).resolves.toEqual([]);
+    });
+
+    it('does not leak the explicit site to a parallel call or after it returns', async () => {
+      prisma.user.findFirst.mockResolvedValue({ id: USER_ID });
+      prisma.siteMembership.findMany.mockResolvedValue([
+        { site_id: 'site-a' },
+        { site_id: 'site-b' },
+      ]);
+      const gate = new Promise<void>((resolve) => setTimeout(resolve, 5));
+
+      const [inA, inB, outside] = await Promise.all([
+        runWithExplicitSite('site-a', async () => {
+          await gate;
+          return service.listAuthorizedSiteIds();
+        }),
+        runWithExplicitSite('site-b', async () => {
+          await gate;
+          return service.listAuthorizedSiteIds();
+        }),
+        gate.then(() => service.listAuthorizedSiteIds()),
+      ]);
+
+      expect(inA).toEqual(['site-a']);
+      expect(inB).toEqual(['site-b']);
+      expect(outside).toEqual(['site-a', 'site-b']);
     });
   });
 });

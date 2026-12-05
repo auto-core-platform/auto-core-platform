@@ -57,6 +57,7 @@ describe('invoice-inventory.helpers', () => {
 
     await processSaleInventoryDeduction({
       ...baseParams,
+      createdByUserId: 'user-1',
       invoiceItems: [
         {
           catalog_item_id: 'catalog-1',
@@ -85,6 +86,7 @@ describe('invoice-inventory.helpers', () => {
           quantity: new Prisma.Decimal(-2),
           type: TransactionType.SALE_ISSUE,
           reference_id: 'RE-2026-0001',
+          created_by_user_id: 'user-1',
         },
       ],
     });

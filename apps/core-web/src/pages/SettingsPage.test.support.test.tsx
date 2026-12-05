@@ -247,6 +247,10 @@ vi.mock('@/components/settings/ApiKeysSettingsTab', () => ({
   ApiKeysSettingsTab: () => <div>API keys tab content</div>,
 }))
 
+vi.mock('@/components/settings/scanner/ScannerSettingsTab', () => ({
+  ScannerSettingsTab: () => <div>Scanner tab content</div>,
+}))
+
 vi.mock('@/components/settings/VoiceTranslationSettingsTab', () => ({
   VoiceTranslationSettingsTab: () => <div>Voice translation tab content</div>,
 }))

@@ -52,9 +52,11 @@ describe('global search navigation targets', () => {
     expect(admin).toContain('/settings/sites')
     expect(admin).toContain('/settings/labor#price-groups')
     expect(sales).not.toContain('/settings/labor#price-groups')
+    expect(admin).toContain('/settings/scanner')
     expect(sales).toContain('/settings/brands')
     expect(sales).not.toContain('/settings/team')
     expect(sales).not.toContain('/settings/api-keys')
+    expect(sales).not.toContain('/settings/scanner')
   })
 
   it('does not repeat the finance tab the sidebar already links', () => {
@@ -142,5 +144,25 @@ describe('permission parity with the former role rules', () => {
     const offered = ROLES.filter((role) => getPaletteSections(context(role), '').length > 0)
     expect(offered).toEqual(['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'])
     expect(getPaletteSections({ access: accessForRole(null), platformRole: null }, '')).toEqual([])
+  })
+})
+
+describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
+  const prepareHrefs = (role: NonNullable<Role>, enabled: boolean) =>
+    getPaletteSections(context(role), '', null, [], false, false, enabled).flatMap((section) => hrefs(section))
+
+  it('WHEN the flag is off THEN no Cmd+K entry exists', () => {
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(prepareHrefs(role, false)).not.toContain('/workshop/tyre-storage/prepare')
+    }
+  })
+
+  it('WHEN the flag is on THEN roles that read tyre sets get the entry and others do not', () => {
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(prepareHrefs(role, true)).toContain('/workshop/tyre-storage/prepare')
+    }
+    for (const role of ['DEMO', 'ACCOUNTING'] as const) {
+      expect(prepareHrefs(role, true)).not.toContain('/workshop/tyre-storage/prepare')
+    }
   })
 })

@@ -5,7 +5,7 @@
  */
 
 import type { SalesOrder } from '@/api/types'
-import { can, hasNoAccess, isMechanicProfile, type Access } from '@/access/access'
+import { can, canAny, hasNoAccess, isMechanicProfile, type Access } from '@/access/access'
 
 /** Work order and appointment creation (Cmd+K, phone Create button). Mechanics (TECH) stay in the mechanic shell. */
 export function canCreateWorkshopEntry(access: Access | null | undefined): boolean {
@@ -203,6 +203,11 @@ export function canPrintTyreSetTag(access: Access | null | undefined): boolean {
   return isSignedInMember(access)
 }
 
+/** Scanning a tyre label needs the same sign-in as reading tyre sets; the API (resolve) enforces the rest. */
+export function canScanTyreLabel(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
+}
+
 /** Stock transfer creation is a back-office action (TECH stays in mechanic shell). */
 export function canCreateStockTransfer(access: Access | null | undefined): boolean {
   return isSignedInMember(access) && !isMechanicProfile(access)
@@ -211,4 +216,14 @@ export function canCreateStockTransfer(access: Access | null | undefined): boole
 /** Approving or rejecting a stock transfer requires OWNER or ADMIN (plus source site membership). */
 export function canApproveOrRejectStockTransferRole(access: Access | null | undefined): boolean {
   return can(access, 'stock.transfer.approve')
+}
+
+/** Tick and untick in "Reifen vorbereiten" reuse the backend permission `tyre.set.inspect`. */
+export function canPrepareTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.inspect')
+}
+
+/** The backend lets TECH (inspect, no tyre.set.read) read the prepare list, so either permission opens it. */
+export function canOpenTyrePrepareList(access: Access | null | undefined): boolean {
+  return canAny(access, ['tyre.set.read', 'tyre.set.inspect'])
 }

@@ -337,6 +337,12 @@ const DEFINITIONS = [
   ['labor.price_group.manage', 'Preisgruppen verwalten', 'Manage price groups'],
   ['labor.read', 'Arbeitspositionen ansehen', 'View labor operations'],
   [
+    'legacy_document.hold.manage',
+    'Rechtliche Sperre für Altbelege verwalten',
+    'Manage legal hold of legacy documents',
+  ],
+  ['legacy_document.read', 'Altbelege ansehen', 'View legacy documents'],
+  [
     'legacy_open_item.export',
     'Offene Posten Vorsystem exportieren',
     'Export legacy open items',
@@ -449,6 +455,16 @@ const DEFINITIONS = [
     'online_booking.appointment_type.read',
     'Terminarten ansehen',
     'View appointment types',
+  ],
+  [
+    'online_booking.request.decide',
+    'Buchungsanfragen annehmen oder ablehnen',
+    'Accept or reject booking requests',
+  ],
+  [
+    'online_booking.request.read',
+    'Buchungsanfragen ansehen',
+    'View booking requests',
   ],
   [
     'online_booking.settings.manage',
