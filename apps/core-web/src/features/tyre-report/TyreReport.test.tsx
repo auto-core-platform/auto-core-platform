@@ -40,6 +40,17 @@ describe('TyreReport', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
+  it('lists damages on the wheel that has them and nowhere else', () => {
+    const wheels = measurement.wheels.map((wheel) =>
+      wheel.position === 'FL' ? { ...wheel, damages: ['Flanke eingerissen'] } : wheel,
+    )
+    render(<TyreReport measurement={{ ...measurement, wheels }} />)
+    const damaged = screen.getByRole('article', { name: 'Vorne links' })
+    expect(within(damaged).getByText('Schäden')).toBeVisible()
+    expect(within(damaged).getByText('Flanke eingerissen')).toBeVisible()
+    expect(within(screen.getByRole('article', { name: 'Vorne rechts' })).queryByText('Schäden')).not.toBeInTheDocument()
+  })
+
   it('shows set-level fields once in the summary and not inside every wheel block', () => {
     render(<TyreReport measurement={measurement} />)
     const summary = screen.getByTestId('tyre-report-set-summary')

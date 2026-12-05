@@ -13961,6 +13961,7 @@ export interface components {
             dot: string | null;
             /** Format: uuid */
             mediaId: string | null;
+            damages: string[];
             evaluation: components["schemas"]["TyreEvaluationResponseDto"];
         };
         TyreMeasurementResponseDto: {
@@ -13989,7 +13990,7 @@ export interface components {
             /** @enum {string} */
             weightClassSource: "DEFAULT" | "CAPTURE";
             /** @enum {string} */
-            source: "CAPTURE" | "LEGACY_TREAD_JSON";
+            source: "CAPTURE" | "LEGACY_TREAD_JSON" | "SCANNER";
             sourceRef: string | null;
             /** @enum {string|null} */
             worstStatus: "GOOD" | "RECOMMENDED" | "URGENT" | null;
@@ -14005,6 +14006,8 @@ export interface components {
         };
         TyreSetResponseDto: {
             id: string;
+            /** @example TS-000042 */
+            number: string;
             customerId: string;
             vehicleId?: string | null;
             siteId: string;
@@ -14115,6 +14118,8 @@ export interface components {
             dot?: string | null;
             /** Format: uuid */
             mediaId?: string | null;
+            /** @description Free-text damage notes for this wheel. */
+            damages?: string[];
         };
         CreateTyreSetDto: {
             customerId: string;
@@ -26814,6 +26819,8 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 pagination?: "offset" | "cursor";
+                /** @description Tyre set number, e.g. TS-000042. */
+                search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
                 sortField?: "updatedAt";
@@ -26853,6 +26860,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Tyre set number, e.g. TS-000042. */
+                search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
                 sortField?: "updatedAt";

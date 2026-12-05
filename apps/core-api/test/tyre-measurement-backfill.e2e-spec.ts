@@ -12,6 +12,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { testTyreSetNumber } from './tyre-set-number-fixture.js';
 
 const legacyJson = (value: unknown) => value as Prisma.InputJsonValue;
 
@@ -77,6 +78,7 @@ describe('Tyre measurement backfill (e2e)', () => {
     });
     const setA = await dbA.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: a.tenantId,
         customer_id: customerA.id,
         vehicle_id: vehicleA.id,
@@ -108,6 +110,7 @@ describe('Tyre measurement backfill (e2e)', () => {
     noVehicleSetId = (
       await dbA.tyreSet.create({
         data: {
+          number: testTyreSetNumber(),
           tenant_id: a.tenantId,
           customer_id: customerA.id,
           site_id: siteA.id,
@@ -120,6 +123,7 @@ describe('Tyre measurement backfill (e2e)', () => {
     emptySetId = (
       await dbA.tyreSet.create({
         data: {
+          number: testTyreSetNumber(),
           tenant_id: a.tenantId,
           customer_id: customerA.id,
           vehicle_id: vehicleA.id,
@@ -152,6 +156,7 @@ describe('Tyre measurement backfill (e2e)', () => {
     setBId = (
       await dbB.tyreSet.create({
         data: {
+          number: testTyreSetNumber(),
           tenant_id: b.tenantId,
           customer_id: customerB.id,
           vehicle_id: vehicleB.id,
@@ -334,6 +339,7 @@ describe('Tyre measurement backfill (e2e)', () => {
       });
       const patched = await dbC.tyreSet.create({
         data: {
+          number: testTyreSetNumber(),
           tenant_id: tenantC.tenantId,
           customer_id: customer.id,
           vehicle_id: vehicle.id,
@@ -360,6 +366,7 @@ describe('Tyre measurement backfill (e2e)', () => {
         .expect(200);
       const precise = await dbC.tyreSet.create({
         data: {
+          number: testTyreSetNumber(),
           tenant_id: tenantC.tenantId,
           customer_id: customer.id,
           vehicle_id: vehicle.id,
@@ -460,6 +467,7 @@ describe('Tyre measurement backfill (e2e)', () => {
       });
       const set = await dbD.tyreSet.create({
         data: {
+          number: testTyreSetNumber(),
           tenant_id: tenantD.tenantId,
           customer_id: customer.id,
           vehicle_id: vehicle.id,
@@ -563,6 +571,7 @@ describe('Tyre measurement backfill (e2e)', () => {
       });
       const set = await dbE.tyreSet.create({
         data: {
+          number: testTyreSetNumber(),
           tenant_id: tenantE.tenantId,
           customer_id: customer.id,
           vehicle_id: vehicle.id,
