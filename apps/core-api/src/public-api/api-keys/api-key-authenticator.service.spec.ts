@@ -12,17 +12,28 @@ const NOW = new Date('2026-10-09T10:00:00.000Z');
 
 type Credentials = ReturnType<typeof createApiKeyCredentials>;
 
-async function storedRow(credentials: Credentials, overrides: Record<string, unknown> = {}) {
+async function storedRow(
+  credentials: Credentials,
+  overrides: Record<string, unknown> = {},
+) {
   return {
     id: credentials.keyId,
     tenant_id: 'tenant-a',
     key_prefix: buildApiKeyDisplayPrefix(credentials.keyId),
-    secret_hash: await hashApiKeySecret(credentials.keyId, credentials.secret, PEPPER),
+    secret_hash: await hashApiKeySecret(
+      credentials.keyId,
+      credentials.secret,
+      PEPPER,
+    ),
     hash_version: API_KEY_HASH_VERSION,
     scopes: ['customers:read'],
     expires_at: null,
     revoked_at: null,
-    tenant: { is_active: true, api_rate_limit_per_minute: 60 },
+    tenant: {
+      is_active: true,
+      api_rate_limit_per_minute: 60,
+      public_api_write_enabled: false,
+    },
     ...overrides,
   };
 }
@@ -45,6 +56,7 @@ function principalFrom(credentials: Credentials) {
     expiresAt: null,
     revokedAt: null,
     rateLimitPerMinute: 60,
+    publicApiWriteEnabled: false,
   };
 }
 
@@ -71,12 +83,16 @@ describe('ApiKeyAuthenticatorService', () => {
   describe('verifyToken', () => {
     it('returns the principal for a valid token without reading the secret back', async () => {
       const credentials = createApiKeyCredentials();
-      lookup.findForVerification.mockResolvedValue(await storedRow(credentials));
+      lookup.findForVerification.mockResolvedValue(
+        await storedRow(credentials),
+      );
 
       const principal = await service.verifyToken(credentials.token);
 
       expect(principal).toEqual(principalFrom(credentials));
-      expect(lookup.findForVerification).toHaveBeenCalledWith(credentials.keyId);
+      expect(lookup.findForVerification).toHaveBeenCalledWith(
+        credentials.keyId,
+      );
       expect(JSON.stringify(principal)).not.toContain(credentials.secret);
     });
 
@@ -99,19 +115,25 @@ describe('ApiKeyAuthenticatorService', () => {
     it('rejects a wrong secret for a known key id with the same generic message', async () => {
       const credentials = createApiKeyCredentials();
       const other = createApiKeyCredentials();
-      lookup.findForVerification.mockResolvedValue(await storedRow(credentials));
+      lookup.findForVerification.mockResolvedValue(
+        await storedRow(credentials),
+      );
 
       await expect(
-        service.verifyToken(
-          `acp_live_${credentials.keyId}_${other.secret}`,
-        ),
+        service.verifyToken(`acp_live_${credentials.keyId}_${other.secret}`),
       ).rejects.toThrow('Invalid API key.');
     });
 
     it('rejects a key whose tenant is inactive', async () => {
       const credentials = createApiKeyCredentials();
       lookup.findForVerification.mockResolvedValue(
-        await storedRow(credentials, { tenant: { is_active: false, api_rate_limit_per_minute: 60 } }),
+        await storedRow(credentials, {
+          tenant: {
+            is_active: false,
+            api_rate_limit_per_minute: 60,
+            public_api_write_enabled: false,
+          },
+        }),
       );
 
       await expect(service.verifyToken(credentials.token)).rejects.toThrow(
@@ -132,7 +154,9 @@ describe('ApiKeyAuthenticatorService', () => {
 
     it('fails closed when no pepper is configured outside tests', async () => {
       const credentials = createApiKeyCredentials();
-      lookup.findForVerification.mockResolvedValue(await storedRow(credentials));
+      lookup.findForVerification.mockResolvedValue(
+        await storedRow(credentials),
+      );
       delete process.env.API_KEY_PEPPER;
       process.env.NODE_ENV = 'production';
 
@@ -237,7 +261,10 @@ describe('ApiKeyAuthenticatorService', () => {
   });
 });
 
-function restoreEnv(key: 'API_KEY_PEPPER' | 'NODE_ENV', value: string | undefined) {
+function restoreEnv(
+  key: 'API_KEY_PEPPER' | 'NODE_ENV',
+  value: string | undefined,
+) {
   if (value === undefined) {
     delete process.env[key];
   } else {
