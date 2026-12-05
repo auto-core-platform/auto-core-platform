@@ -532,6 +532,7 @@
     "TYRE_MEASUREMENT_ORDER_MISMATCH": "Der Werkstattauftrag gehört zu einem anderen Fahrzeug als dieser Reifensatz. Bitte prüfen Sie den Auftrag und versuchen Sie es erneut.",
     "TYRE_MEASUREMENT_PARENT_NOT_FOUND": "Der zugehörige Eintrag für diese Reifenmessung wurde nicht gefunden. Bitte laden Sie die Seite neu und prüfen Sie die Zuordnung.",
     "TYRE_MEASUREMENT_VEHICLE_REQUIRED": "Messwerte erfordern einen Reifensatz mit Fahrzeugzuordnung. Bitte verknüpfen Sie zuerst ein Fahrzeug mit dem Satz.",
+    "TYRE_PREPARATION_CHANGED": "Die Bereitstellung wurde inzwischen geändert. Bitte Seite neu laden.",
     "TYRE_PREPARE_NO_WORKING_DAY": "Es wurde kein Arbeitstag gefunden. Bitte prüfen Sie die Öffnungszeiten und Feiertage.",
     "TYRE_SET_IDEMPOTENCY_CONFLICT": "Dieser Reifensatz wurde bereits mit anderen Daten gespeichert. Bitte laden Sie die Seite neu.",
     "TYRE_SET_STATE_CHANGED": "Der Status des Reifensatzes wurde inzwischen geändert. Bitte laden Sie die Seite neu.",

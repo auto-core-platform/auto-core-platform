@@ -2131,6 +2131,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_PREPARATION_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_PREPARE_NO_WORKING_DAY": {
       "public": true,
       "params": []

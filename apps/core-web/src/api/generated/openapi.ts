@@ -5830,6 +5830,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tyre jobs of the target day (Morgen vorbereiten) */
+        get: operations["TyreStorageController_prepareList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/by-customer/{customerId}": {
         parameters: {
             query?: never;
@@ -5970,6 +5987,24 @@ export interface paths {
         /** Record a tyre condition inspection (technicians allowed) */
         post: operations["TyreStorageController_inspect"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/preparations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark a stored set as prepared for an order */
+        put: operations["TyreStorageController_tickPreparation"];
+        post?: never;
+        /** Undo the prepared mark (the row is kept) */
+        delete: operations["TyreStorageController_untickPreparation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -13867,6 +13902,38 @@ export interface components {
         TyreSetListEnvelopeDto: {
             data: components["schemas"]["TyreSetResponseDto"][];
         };
+        TyrePrepareItemDto: {
+            workshopOrderId: string;
+            orderNumber: string;
+            scheduledStartAt: string;
+            bayName?: string | null;
+            plate?: string | null;
+            customerName: string;
+            tyreSetId: string;
+            setLabel: string;
+            season: components["schemas"]["TyreSeason"];
+            locationCode?: string | null;
+            binLabel?: string | null;
+            /**
+             * @description Worst wheel status of the latest measurement (urgency).
+             * @enum {string|null}
+             */
+            worstStatus?: "GOOD" | "RECOMMENDED" | "URGENT" | null;
+            dotWarning: boolean;
+            /** @enum {string} */
+            setSource: "ORDER_LINK" | "SEASON" | "ALL_STORED";
+            prepared: boolean;
+            /** @description Send back as expectedPreparedAt when unticking. */
+            preparedAt?: string | null;
+        };
+        TyrePrepareListResponseDto: {
+            /** @example 2026-12-07 */
+            targetDate: string;
+            leadWorkingDays: number;
+            /** @enum {string} */
+            state: "OK" | "TYRE_PREPARE_TOO_MANY";
+            items: components["schemas"]["TyrePrepareItemDto"][];
+        };
         TreadDepthDto: {
             FL?: number;
             FR?: number;
@@ -13961,6 +14028,15 @@ export interface components {
             employeeId?: string;
             /** Format: date-time */
             occurredAt?: string;
+        };
+        TyrePrepareTickDto: {
+            workshopOrderId: string;
+        };
+        TyrePreparationResponseDto: {
+            tyreSetId: string;
+            workshopOrderId: string;
+            prepared: boolean;
+            preparedAt?: string | null;
         };
         CreateTyreMeasurementDto: {
             wheels: components["schemas"]["CreateTyreWheelDto"][];
@@ -26389,6 +26465,28 @@ export interface operations {
             };
         };
     };
+    TyreStorageController_prepareList: {
+        parameters: {
+            query?: {
+                /** @description Target day (site time zone). Defaults to the lead time in working days. */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyrePrepareListResponseDto"];
+                };
+            };
+        };
+    };
     TyreStorageController_byCustomer: {
         parameters: {
             query?: never;
@@ -26684,6 +26782,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_tickPreparation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TyrePrepareTickDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyrePreparationResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_untickPreparation: {
+        parameters: {
+            query: {
+                /** @description preparedAt as returned by the list. */
+                expectedPreparedAt: string;
+                workshopOrderId: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyrePreparationResponseDto"];
                 };
             };
         };

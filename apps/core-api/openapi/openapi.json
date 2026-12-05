@@ -19071,6 +19071,39 @@
         ]
       }
     },
+    "/api/tyre-sets/prepare": {
+      "get": {
+        "operationId": "TyreStorageController_prepareList",
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Target day (site time zone). Defaults to the lead time in working days.",
+            "schema": {
+              "example": "2026-12-07",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyrePrepareListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Tyre jobs of the target day (Morgen vorbereiten)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/tyre-sets/by-customer/{customerId}": {
       "get": {
         "operationId": "TyreStorageController_byCustomer",
@@ -19589,6 +19622,93 @@
           }
         },
         "summary": "Record a tyre condition inspection (technicians allowed)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/preparations": {
+      "put": {
+        "operationId": "TyreStorageController_tickPreparation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TyrePrepareTickDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyrePreparationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark a stored set as prepared for an order",
+        "tags": [
+          "tyre-sets"
+        ]
+      },
+      "delete": {
+        "operationId": "TyreStorageController_untickPreparation",
+        "parameters": [
+          {
+            "name": "expectedPreparedAt",
+            "required": true,
+            "in": "query",
+            "description": "preparedAt as returned by the list.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workshopOrderId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyrePreparationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Undo the prepared mark (the row is kept)",
         "tags": [
           "tyre-sets"
         ]
@@ -46762,6 +46882,124 @@
           "data"
         ]
       },
+      "TyrePrepareItemDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "scheduledStartAt": {
+            "type": "string"
+          },
+          "bayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "tyreSetId": {
+            "type": "string"
+          },
+          "setLabel": {
+            "type": "string"
+          },
+          "season": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSeason"
+              }
+            ]
+          },
+          "locationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "binLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "worstStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "GOOD",
+              "RECOMMENDED",
+              "URGENT"
+            ],
+            "description": "Worst wheel status of the latest measurement (urgency)."
+          },
+          "dotWarning": {
+            "type": "boolean"
+          },
+          "setSource": {
+            "type": "string",
+            "enum": [
+              "ORDER_LINK",
+              "SEASON",
+              "ALL_STORED"
+            ]
+          },
+          "prepared": {
+            "type": "boolean"
+          },
+          "preparedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send back as expectedPreparedAt when unticking."
+          }
+        },
+        "required": [
+          "workshopOrderId",
+          "orderNumber",
+          "scheduledStartAt",
+          "customerName",
+          "tyreSetId",
+          "setLabel",
+          "season",
+          "dotWarning",
+          "setSource",
+          "prepared"
+        ]
+      },
+      "TyrePrepareListResponseDto": {
+        "type": "object",
+        "properties": {
+          "targetDate": {
+            "type": "string",
+            "example": "2026-12-07"
+          },
+          "leadWorkingDays": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "TYRE_PREPARE_TOO_MANY"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyrePrepareItemDto"
+            }
+          }
+        },
+        "required": [
+          "targetDate",
+          "leadWorkingDays",
+          "state",
+          "items"
+        ]
+      },
       "TreadDepthDto": {
         "type": "object",
         "properties": {
@@ -47061,6 +47299,40 @@
             "format": "date-time"
           }
         }
+      },
+      "TyrePrepareTickDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workshopOrderId"
+        ]
+      },
+      "TyrePreparationResponseDto": {
+        "type": "object",
+        "properties": {
+          "tyreSetId": {
+            "type": "string"
+          },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "prepared": {
+            "type": "boolean"
+          },
+          "preparedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "tyreSetId",
+          "workshopOrderId",
+          "prepared"
+        ]
       },
       "CreateTyreMeasurementDto": {
         "type": "object",

@@ -2,17 +2,23 @@ import 'reflect-metadata';
 import { request as expressRequest } from 'express';
 import type { Request } from 'express';
 import { MECHANIC_ACCESSIBLE_KEY } from '../common/decorators/mechanic-accessible.decorator.js';
+import { TyrePrepareService } from './tyre-prepare.service.js';
 import { TyreStorageController } from './tyre-storage.controller.js';
 import { TyreStorageService } from './tyre-storage.service.js';
 
 describe('TyreStorageController mechanic access', () => {
-  it.each(['findOne', 'inspect'] as const)('permits mechanics to %s', (method) => {
+  it.each([
+    'findOne',
+    'inspect',
+    'tickPreparation',
+    'untickPreparation',
+  ] as const)('permits mechanics to %s', (method) => {
     expect(
       Reflect.getMetadata(MECHANIC_ACCESSIBLE_KEY, TyreStorageController.prototype[method]),
     ).toBe(true);
   });
 
-  it.each(['create', 'update', 'remove', 'checkIn', 'checkOut', 'move', 'dispose', 'updateSettings'] as const)(
+  it.each(['create', 'update', 'remove', 'checkIn', 'checkOut', 'move', 'dispose', 'updateSettings', 'prepareList'] as const)(
     'keeps %s restricted to office sessions',
     (method) => {
       expect(
@@ -25,9 +31,10 @@ describe('TyreStorageController mechanic access', () => {
 
 describe('TyreStorageController exportDueForSwap (AUT-1121)', () => {
   const exportDueForSwapCsv = jest.fn().mockResolvedValue('csv');
-  const controller = new TyreStorageController({
-    exportDueForSwapCsv,
-  } as unknown as TyreStorageService);
+  const controller = new TyreStorageController(
+    { exportDueForSwapCsv } as unknown as TyreStorageService,
+    {} as unknown as TyrePrepareService,
+  );
 
   function requestWithLanguage(acceptLanguage?: string): Request {
     const req = Object.create(expressRequest) as Request;

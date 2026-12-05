@@ -41,6 +41,8 @@ export const CANONICAL_EN_MESSAGES = {
     'Tread readings require a tire set linked to a vehicle. Link a vehicle to the set first.',
   TYRE_SET_IDEMPOTENCY_CONFLICT:
     'This tire set was already saved with different data. Reload the page.',
+  TYRE_PREPARATION_CHANGED:
+    'The preparation was changed in the meantime. Reload the page.',
   TYRE_PREPARE_NO_WORKING_DAY:
     'No working day found. Check opening hours and holidays.',
   TYRE_SET_STATE_CHANGED:

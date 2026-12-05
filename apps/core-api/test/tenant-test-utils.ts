@@ -580,6 +580,7 @@ export async function cleanupTestTenantGraph(
   );
   // Tyre events point at workshop orders through a composite foreign key whose
   // ON DELETE SET NULL cannot null tenant_id, so they must go first.
+  await tenantPrisma.tyreSetPreparation.deleteMany({});
   await tenantPrisma.tyreSetEvent.deleteMany({});
   await tenantPrisma.tyreSet.deleteMany({});
   await tenantPrisma.workshopOrder.deleteMany({});

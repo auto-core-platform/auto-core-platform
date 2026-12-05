@@ -35,12 +35,23 @@ import {
   UpdateTyreSetDto,
   UpdateTyreStorageSettingsDto,
 } from './dto/tyre-set.dto.js';
+import {
+  TyrePreparationResponseDto,
+  TyrePrepareListResponseDto,
+  TyrePrepareQueryDto,
+  TyrePrepareTickDto,
+  TyrePrepareUntickQueryDto,
+} from './dto/tyre-prepare.dto.js';
+import { TyrePrepareService } from './tyre-prepare.service.js';
 import { TyreStorageService } from './tyre-storage.service.js';
 
 @ApiTags('tyre-sets')
 @Controller('tyre-sets')
 export class TyreStorageController {
-  constructor(private readonly tyreStorageService: TyreStorageService) {}
+  constructor(
+    private readonly tyreStorageService: TyreStorageService,
+    private readonly tyrePrepareService: TyrePrepareService,
+  ) {}
 
   @Get('settings')
   @ApiOperation({ summary: 'Tenant tyre storage season swap defaults' })
@@ -82,6 +93,13 @@ export class TyreStorageController {
     return this.tyreStorageService.exportDueForSwapCsv(
       locale === 'de' || locale === 'en' ? locale : undefined,
     );
+  }
+
+  @Get('prepare')
+  @ApiOperation({ summary: 'Tyre jobs of the target day (Morgen vorbereiten)' })
+  @ApiOkResponse({ type: TyrePrepareListResponseDto })
+  prepareList(@Query() query: TyrePrepareQueryDto) {
+    return this.tyrePrepareService.list(query.date);
   }
 
   @Get('by-customer/:customerId')
@@ -177,5 +195,28 @@ export class TyreStorageController {
   @ApiOkResponse({ type: TyreSetResponseDto })
   inspect(@Param('id') id: string, @Body() dto: TyreSetLocationActionDto) {
     return this.tyreStorageService.inspect(id, dto);
+  }
+
+  @Put(':id/preparations')
+  @MechanicAccessible()
+  @ApiOperation({ summary: 'Mark a stored set as prepared for an order' })
+  @ApiOkResponse({ type: TyrePreparationResponseDto })
+  tickPreparation(@Param('id') id: string, @Body() dto: TyrePrepareTickDto) {
+    return this.tyrePrepareService.tick(id, dto.workshopOrderId);
+  }
+
+  @Delete(':id/preparations')
+  @MechanicAccessible()
+  @ApiOperation({ summary: 'Undo the prepared mark (the row is kept)' })
+  @ApiOkResponse({ type: TyrePreparationResponseDto })
+  untickPreparation(
+    @Param('id') id: string,
+    @Query() query: TyrePrepareUntickQueryDto,
+  ) {
+    return this.tyrePrepareService.untick(
+      id,
+      query.workshopOrderId,
+      query.expectedPreparedAt,
+    );
   }
 }

@@ -189,6 +189,7 @@ model Tenant {
   documentBrandQuotaLocks          DocumentBrandQuotaLock[]
   tyreSets                         TyreSet[]
   tyreSetEvents                    TyreSetEvent[]
+  tyreSetPreparations              TyreSetPreparation[]
   tyreMeasurements                 TyreMeasurement[]
   tyreWheelReadings                TyreWheelReading[]
   tyreStorageSettings              TyreStorageSettings?
@@ -1023,6 +1024,7 @@ model Site {
   vehicleMedia                   VehicleMedia[]
   vehicleListings                VehicleListing[]
   tyreSets                       TyreSet[]
+  tyreSetPreparations            TyreSetPreparation[]
   tyre_measurements              TyreMeasurement[]
   invoices                       Invoice[]
   creditNotes                    CreditNote[]
@@ -4144,6 +4146,7 @@ model WorkshopOrder {
   vehicle_ledger_entries          VehicleLedgerEntry[]
   loaner_bookings                 LoanerBooking[]
   tyre_set_events                 TyreSetEvent[]
+  tyre_set_preparations           TyreSetPreparation[]
   tyre_measurements               TyreMeasurement[]
   warranty_claims                 WarrantyClaim[]
   appliedRegistrationIntakes      RegistrationDocumentIntake[]    @relation("RegistrationIntakeAppliedOrder")
@@ -4827,6 +4830,7 @@ model TyreSet {
   idempotency_key     String?           @db.VarChar(128)
   request_hash        String?           @db.Char(64)
   events              TyreSetEvent[]
+  preparations        TyreSetPreparation[]
   tyre_measurements   TyreMeasurement[]
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
@@ -4870,6 +4874,29 @@ model TyreSetEvent {
   @@index([tenant_id, tyre_set_id])
   @@index([tenant_id, occurred_at])
   @@map("tyre_set_events")
+}
+
+/// AUT-1137 "Morgen vorbereiten": tick follows the order, not a day; kept out of the TyreSetEvent ledger.
+model TyreSetPreparation {
+  id                    String        @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant        @relation(fields: [tenant_id], references: [id])
+  site_id               String
+  site                  Site          @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  tyre_set_id           String
+  tyre_set              TyreSet       @relation(fields: [tenant_id, tyre_set_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  workshop_order_id     String
+  workshop_order        WorkshopOrder @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  prepared_by_user_id   String
+  prepared_at           DateTime
+  unprepared_at         DateTime?
+  unprepared_by_user_id String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  @@unique([tenant_id, tyre_set_id, workshop_order_id])
+  @@index([tenant_id, site_id, workshop_order_id])
+  @@map("tyre_set_preparations")
 }
 
 enum WorkshopTaskStatus {
