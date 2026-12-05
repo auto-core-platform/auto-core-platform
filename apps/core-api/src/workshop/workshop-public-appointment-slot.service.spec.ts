@@ -24,7 +24,9 @@ function start(daysAhead: number, minutes = 0): Date {
   return day;
 }
 
-function build(options: { orders?: unknown[]; type?: unknown } = {}) {
+function build(
+  options: { orders?: unknown[]; holds?: unknown[]; type?: unknown } = {},
+) {
   const prisma = {
     bay: {
       findMany: jest.fn().mockResolvedValue([
@@ -35,6 +37,9 @@ function build(options: { orders?: unknown[]; type?: unknown } = {}) {
     workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
     workshopOrder: {
       findMany: jest.fn().mockResolvedValue(options.orders ?? []),
+    },
+    workshopBookingRequest: {
+      findMany: jest.fn().mockResolvedValue(options.holds ?? []),
     },
     workshopAppointmentType: {
       findFirst: jest.fn().mockResolvedValue(options.type ?? null),
@@ -158,5 +163,49 @@ describe('WorkshopPublicAppointmentSlotService', () => {
     await expect(
       build().service.resolveDurationMinutes('tenant-1', 'site-1', {}),
     ).rejects.toMatchObject({ response: { reason: 'DURATION_REQUIRED' } });
+  });
+
+  describe('online booking holds', () => {
+    const at = start(3);
+    const hold = {
+      id: 'req-1',
+      bay_id: 'bay-a',
+      scheduled_start_at: at,
+      scheduled_end_at: new Date(at.getTime() + HOUR_MS),
+    };
+
+    it('resolves the free bay when the first bay is held', async () => {
+      const { service } = build({ holds: [hold] });
+      const window = await service.resolveWindow('tenant-1', 'site-1', {
+        startAt: at,
+        durationMinutes: 60,
+      });
+      expect(window.bayId).toBe('bay-b');
+    });
+
+    it('does not list the held window on the held bay', async () => {
+      const { service } = build({ holds: [hold] });
+      const result = await service.listSlots('tenant-1', 'site-1', {
+        from: new Date(at.getTime() - HOUR_MS).toISOString(),
+        to: new Date(at.getTime() + 3 * HOUR_MS).toISOString(),
+        durationMinutes: 60,
+      });
+      const atStart = result.slots.filter(
+        (slot) => slot.startAt.getTime() === at.getTime(),
+      );
+      expect(atStart.map((slot) => slot.bayId)).toEqual(['bay-b']);
+    });
+
+    it('reports a fully held window as unavailable, not off grid', async () => {
+      const { service } = build({
+        holds: [hold, { ...hold, id: 'req-2', bay_id: 'bay-b' }],
+      });
+      await expect(
+        service.resolveWindow('tenant-1', 'site-1', {
+          startAt: at,
+          durationMinutes: 60,
+        }),
+      ).rejects.toMatchObject({ status: 409 });
+    });
   });
 });

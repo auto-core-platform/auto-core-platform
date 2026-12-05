@@ -15,6 +15,7 @@ import {
   parseHhMm,
   parseLocalDate,
 } from './workshop-planner.time.js';
+import { findOccupyingHolds } from './workshop-booking-holds.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
@@ -113,6 +114,61 @@ export class WorkshopScheduleService {
     return { bayId: dto.bayId, mechanicId, start, end };
   }
 
+  /**
+   * Public booking path (ADR-0041 §5): locks the bay row and checks it is free, holds included, for an explicit
+   * tenant and site. Runs inside the caller's transaction, after the site row lock.
+   */
+  async assertBayHoldable(
+    input: {
+      tenantId: string;
+      siteId: string;
+      bayId: string;
+      start: Date;
+      end: Date;
+      excludeRequestId?: string;
+    },
+    tx: Prisma.TransactionClient,
+  ): Promise<void> {
+    const locked = await tx.bay.updateMany({
+      where: {
+        id: input.bayId,
+        tenant_id: input.tenantId,
+        site_id: input.siteId,
+        is_active: true,
+      },
+      data: { updatedAt: new Date() },
+    });
+    if (locked.count === 0) {
+      throw new NotFoundException(`Bay ${input.bayId} not found`);
+    }
+    await this.assertBayFree({ db: tx, ...input });
+  }
+
+  /** A verified hold on the bay blocks staff and public bookings alike (ADR-0041 §6.1). */
+  private async assertNoHoldOverlap(input: {
+    db: Prisma.TransactionClient | PrismaService;
+    tenantId: string;
+    siteId: string;
+    bayId: string;
+    start: Date;
+    end: Date;
+    excludeRequestId?: string;
+  }): Promise<void> {
+    const holds = await findOccupyingHolds(input.db, {
+      tenantId: input.tenantId,
+      siteId: input.siteId,
+      now: new Date(),
+      bayId: input.bayId,
+      overlapping: { from: input.start, to: input.end },
+      excludeRequestId: input.excludeRequestId,
+    });
+    if (holds.length > 0) {
+      throw new ConflictException(
+        'Bay is already held by an online booking request',
+      );
+    }
+  }
+
   private async assertBayFree(input: {
     db: Prisma.TransactionClient | PrismaService;
     tenantId: string;
@@ -121,6 +177,7 @@ export class WorkshopScheduleService {
     start: Date;
     end: Date;
     excludeOrderId?: string;
+    excludeRequestId?: string;
   }): Promise<void> {
     const occupying = await input.db.workshopOrder.findMany({
       where: {
@@ -138,6 +195,8 @@ export class WorkshopScheduleService {
         scheduled_end_at: true,
       },
     });
+
+    await this.assertNoHoldOverlap(input);
 
     const settings = await this.settingsService.getSettingsForSite(
       input.tenantId,

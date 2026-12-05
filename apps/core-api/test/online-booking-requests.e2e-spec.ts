@@ -1,0 +1,463 @@
+import { INestApplication } from '@nestjs/common';
+import { createHash, randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { OnlineBookingRequestService } from '../src/online-booking/online-booking-request.service.js';
+import {
+  OnlineBookingOtpDelivery,
+  hashOtpCode,
+  type OnlineBookingOtpMessage,
+} from '../src/online-booking/online-booking-otp.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { WorkshopPlannerService } from '../src/workshop/workshop-planner.service.js';
+import { zonedWallClockToUtc } from '../src/workshop/workshop-planner.time.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  cleanupTestTenantGraph,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  resolveTestMainSiteId,
+  runWithTenantContext,
+  type TestTenantResult,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+const CODE = '123456';
+const TIME_ZONE = 'Europe/Vienna';
+
+/** Records the codes the customer would receive by email. */
+class CapturingOtpDelivery extends OnlineBookingOtpDelivery {
+  readonly sent = new Map<string, OnlineBookingOtpMessage>();
+  deliver(message: OnlineBookingOtpMessage): Promise<void> {
+    this.sent.set(message.requestId, message);
+    return Promise.resolve();
+  }
+}
+
+/**
+ * The `weekdays`-th weekday from two days ahead (so it clears the 24 h lead time), at a Vienna wall-clock time.
+ * Each `weekdays` value is a distinct calendar day.
+ */
+function slotAt(weekdays: number, hour: number, minute = 0): Date {
+  const day = new Date(Date.now() + 2 * 86_400_000);
+  let remaining = weekdays;
+  while (remaining > 0 || [0, 6].includes(day.getUTCDay())) {
+    day.setUTCDate(day.getUTCDate() + 1);
+    if (![0, 6].includes(day.getUTCDay())) {
+      remaining -= 1;
+    }
+  }
+  return zonedWallClockToUtc(
+    TIME_ZONE,
+    day.getUTCFullYear(),
+    day.getUTCMonth() + 1,
+    day.getUTCDate(),
+    hour,
+    minute,
+  );
+}
+
+describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let prisma: PrismaService;
+  let tenant: TestTenantResult;
+  let tenantId: string;
+  let siteId: string;
+  let slug: string;
+  let typeId: string;
+  let delivery: CapturingOtpDelivery;
+  let bayId: string;
+  let adminToken: string;
+
+  const api = (path: string) => `/api/public/online-booking/${slug}${path}`;
+
+  async function solveAltcha(): Promise<string> {
+    const res = await request(app.getHttpServer())
+      .get(api('/altcha-challenge'))
+      .expect(200);
+    const { challenge, salt, signature, maxnumber } = res.body as {
+      challenge: string;
+      salt: string;
+      signature: string;
+      maxnumber: number;
+    };
+    for (let number = 0; number <= maxnumber; number += 1) {
+      if (
+        createHash('sha256').update(`${salt}${number}`).digest('hex') ===
+        challenge
+      ) {
+        return Buffer.from(
+          JSON.stringify({
+            algorithm: 'SHA-256',
+            challenge,
+            number,
+            salt,
+            signature,
+          }),
+        ).toString('base64');
+      }
+    }
+    throw new Error('challenge not solvable');
+  }
+
+  function submitBody(altcha: string, email: string, plate: string) {
+    return {
+      altcha,
+      appointmentTypeId: typeId,
+      customerName: 'Max Muster',
+      email,
+      plate,
+    };
+  }
+
+  /** A request that passed submit: pending, code known. Written directly so the per-IP submit limit never matters. */
+  async function pendingRequest(email: string, plate: string): Promise<string> {
+    const id = randomUUID();
+    await prisma.workshopBookingRequest.create({
+      data: {
+        id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        appointment_type_id: typeId,
+        customer_name: 'Max Muster',
+        email,
+        email_normalized: email.trim().toLowerCase(),
+        plate,
+        plate_normalized: plate.replace(/[\s-]+/g, '').toUpperCase(),
+        otp_hash: hashOtpCode(id, CODE),
+        otp_issued_at: new Date(),
+        pending_expires_at: new Date(Date.now() + 15 * 60_000),
+      },
+    });
+    return id;
+  }
+
+  function verify(
+    requestId: string,
+    slot: Date,
+    key = `key-${randomUUID()}`,
+    code = CODE,
+  ) {
+    return request(app.getHttpServer())
+      .post(api(`/requests/${requestId}/verify`))
+      .set('Idempotency-Key', key)
+      .send({ code, slotStartAt: slot.toISOString() });
+  }
+
+  const holdCount = () =>
+    prisma.workshopBookingRequest.count({
+      where: { tenant_id: tenantId, status: 'HELD' },
+    });
+
+  async function freeSlotStarts(
+    around: Date,
+    durationMinutes: number,
+  ): Promise<number[]> {
+    return runWithTenantContext(
+      tenantId,
+      async () => {
+        const planner = app.get(WorkshopPlannerService);
+        const result = await planner.listAvailableSlots({
+          tenantId,
+          siteId,
+          from: new Date(around.getTime() - 3_600_000).toISOString(),
+          to: new Date(around.getTime() + 86_400_000).toISOString(),
+          durationMinutes,
+        });
+        return result.slots.map((slot) => slot.startAt.getTime());
+      },
+      { userId: tenant.firebaseUid, activeSiteId: siteId },
+    );
+  }
+
+  beforeAll(async () => {
+    delivery = new CapturingOtpDelivery();
+    app = await createE2eApp(
+      (builder) =>
+        builder.overrideProvider(OnlineBookingOtpDelivery).useValue(delivery),
+      { productionErrorFilter: true },
+    );
+    basePrisma = app.get(PrismaService);
+    tenant = await createTestTenant(basePrisma, 'aut1151');
+    tenantId = tenant.tenantId;
+    prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    slug = `aut1151-${randomUUID().slice(0, 8)}`;
+
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { online_booking_enabled: true },
+    });
+    await prisma.workshopOnlineBookingSettings.create({
+      data: { tenant_id: tenantId, site_id: siteId, public_slug: slug },
+    });
+    const type = await prisma.workshopAppointmentType.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Hour',
+        default_duration_minutes: 60,
+        is_online_bookable: true,
+      },
+    });
+    typeId = type.id;
+    bayId = (
+      await prisma.bay.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          name: 'Bay 1',
+          sort_order: 1,
+        },
+      })
+    ).id;
+    adminToken = createTestAuthToken(app.get(AuthService), tenant);
+  });
+
+  afterAll(async () => {
+    if (tenantId) {
+      await cleanupTestTenantGraph(basePrisma, tenantId);
+    }
+    await teardownTestApp(app, basePrisma);
+  });
+
+  it('Scenario 1: WHEN a verified customer posts a free slot THEN a hold exists, no order exists and the slot is not free', async () => {
+    const slot = slotAt(3, 10);
+    expect(await freeSlotStarts(slot, 60)).toContain(slot.getTime());
+
+    const altcha = await solveAltcha();
+    const submitted = await request(app.getHttpServer())
+      .post(api('/requests'))
+      .send(submitBody(altcha, 'one@example.com', 'W 111 AA'))
+      .expect(202);
+    const requestId = (submitted.body as { requestId: string }).requestId;
+    const code = delivery.sent.get(requestId)?.code;
+    expect(code).toMatch(/^\d{6}$/);
+    expect(await holdCount()).toBe(0);
+
+    const res = await verify(requestId, slot, 'key-scenario-one', code).expect(
+      200,
+    );
+    expect(res.body).toMatchObject({
+      requestId,
+      status: 'HELD',
+      slotStartAt: slot.toISOString(),
+    });
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body).not.toHaveProperty('bayId');
+    expect(await holdCount()).toBe(1);
+    expect(
+      await prisma.workshopOrder.count({ where: { tenant_id: tenantId } }),
+    ).toBe(0);
+    expect(await freeSlotStarts(slot, 60)).not.toContain(slot.getTime());
+  });
+
+  it('Scenario 2: WHEN two parallel POSTs target the same bay and time THEN one returns the hold and the other 409', async () => {
+    const slot = slotAt(4, 10);
+    const first = await pendingRequest('par1@example.com', 'W 201 AA');
+    const second = await pendingRequest('par2@example.com', 'W 202 AA');
+    const before = await holdCount();
+
+    const [a, b] = await Promise.all([
+      verify(first, slot),
+      verify(second, slot),
+    ]);
+
+    expect([a.status, b.status].sort()).toEqual([200, 409]);
+    const loser = a.status === 409 ? a : b;
+    expect(loser.body.code).toBe('ONLINE_BOOKING_SLOT_TAKEN');
+    expect(await holdCount()).toBe(before + 1);
+  });
+
+  it('Scenario 3: WHEN the same key is retried with the same payload THEN the first hold returns and no second row exists', async () => {
+    const slot = slotAt(5, 10);
+    const id = await pendingRequest('retry@example.com', 'W 301 AA');
+    const first = await verify(id, slot, 'key-scenario-three').expect(200);
+    const before = await holdCount();
+    const again = await verify(id, slot, 'key-scenario-three').expect(200);
+    expect(again.body).toEqual(first.body);
+    expect(await holdCount()).toBe(before);
+    expect(
+      await prisma.workshopBookingRequestIdempotency.count({
+        where: { tenant_id: tenantId, key: 'key-scenario-three' },
+      }),
+    ).toBe(1);
+
+    const other = await verify(id, slotAt(5, 14), 'key-scenario-three').expect(
+      409,
+    );
+    expect(other.body.code).toBe('ONLINE_BOOKING_IDEMPOTENCY_CONFLICT');
+    expect(await holdCount()).toBe(before);
+  });
+
+  it('Scenario 4: WHEN a third hold is attempted for the same email or plate THEN it is rejected client-safe', async () => {
+    const email = 'person@example.com';
+    for (const [day, plate] of [
+      [6, 'W 401 AA'],
+      [7, 'W 402 AA'],
+    ] as const) {
+      const id = await pendingRequest(email, plate);
+      await verify(id, slotAt(day, 10)).expect(200);
+    }
+    const third = await pendingRequest(email, 'W 403 AA');
+    const byEmail = await verify(third, slotAt(8, 10)).expect(409);
+    expect(byEmail.body.code).toBe('ONLINE_BOOKING_CONTACT_WORKSHOP');
+
+    const samePlate = await pendingRequest('plate@example.com', 'W 402-AA');
+    const byPlate = await verify(samePlate, slotAt(8, 12)).expect(200);
+    expect(byPlate.body.status).toBe('HELD');
+    const plateThree = await pendingRequest('plate2@example.com', 'w 402 aa');
+    const rejected = await verify(plateThree, slotAt(9, 10)).expect(409);
+    expect(rejected.body.code).toBe('ONLINE_BOOKING_CONTACT_WORKSHOP');
+  });
+
+  it('Scenario 5: WHEN the daily cap is reached THEN a further post is rejected and holds still occupy the bay', async () => {
+    await prisma.workshopOnlineBookingSettings.updateMany({
+      where: { tenant_id: tenantId, site_id: siteId },
+      data: { daily_online_cap: 1 },
+    });
+    try {
+      const day = 12;
+      const first = await pendingRequest('cap1@example.com', 'W 501 AA');
+      await verify(first, slotAt(day, 10)).expect(200);
+      const second = await pendingRequest('cap2@example.com', 'W 502 AA');
+      const capped = await verify(second, slotAt(day, 13)).expect(409);
+      expect(capped.body.code).toBe('ONLINE_BOOKING_CONTACT_WORKSHOP');
+    } finally {
+      await prisma.workshopOnlineBookingSettings.updateMany({
+        where: { tenant_id: tenantId, site_id: siteId },
+        data: { daily_online_cap: 4 },
+      });
+    }
+
+    const held = slotAt(12, 10);
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Staff',
+        last_name: 'Booker',
+        email: `staff-${randomUUID()}@example.com`,
+        type: 'PRIVATE',
+      },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customer.id,
+        make: 'VW',
+        model: 'Golf',
+        year: 2021,
+        vin: `VIN-${randomUUID()}`,
+      },
+    });
+    const staff = await request(app.getHttpServer())
+      .post('/api/workshop/orders')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .send({
+        customerId: customer.id,
+        vehicleId: vehicle.id,
+        status: 'SCHEDULED',
+        bayId,
+        scheduledStartAt: new Date(held.getTime() + 15 * 60_000).toISOString(),
+        scheduledEndAt: new Date(held.getTime() + 45 * 60_000).toISOString(),
+      })
+      .expect(409);
+    expect(staff.body.message).toMatch(/online booking request/);
+  });
+
+  it('Scenario 6 / anti-criterion: WHEN ALTCHA or the code is missing or wrong THEN no hold is written and the slot stays free', async () => {
+    const slot = slotAt(10, 10);
+    const before = await holdCount();
+    const requests = await prisma.workshopBookingRequest.count({
+      where: { tenant_id: tenantId },
+    });
+
+    const noAltcha = await request(app.getHttpServer())
+      .post(api('/requests'))
+      .send({ ...submitBody('', 'x@example.com', 'W 601 AA') })
+      .expect(400);
+    expect(JSON.stringify(noAltcha.body)).toMatch(/altcha/);
+    expect(noAltcha.body.code).not.toBe('ONLINE_BOOKING_CAPTCHA_INVALID');
+    const forged = await request(app.getHttpServer())
+      .post(api('/requests'))
+      .send(
+        submitBody(
+          Buffer.from(
+            JSON.stringify({
+              algorithm: 'SHA-256',
+              challenge: 'x',
+              number: 1,
+              salt: 'y?expires=9999999999',
+              signature: 'z',
+            }),
+          ).toString('base64'),
+          'x@example.com',
+          'W 601 AA',
+        ),
+      )
+      .expect(400);
+    expect(forged.body.code).toBe('ONLINE_BOOKING_CAPTCHA_INVALID');
+
+    const altcha = await solveAltcha();
+    await request(app.getHttpServer())
+      .post(api('/requests'))
+      .send(submitBody(altcha, 'x@example.com', 'W 601 AA'))
+      .expect(202);
+    await request(app.getHttpServer())
+      .post(api('/requests'))
+      .send(submitBody(altcha, 'x@example.com', 'W 601 AA'))
+      .expect(400);
+
+    const id = await pendingRequest('wrong@example.com', 'W 602 AA');
+    const wrong = await verify(id, slot, undefined, '000000').expect(400);
+    expect(wrong.body.code).toBe('ONLINE_BOOKING_OTP_INVALID');
+    await request(app.getHttpServer())
+      .post(api(`/requests/${id}/verify`))
+      .send({ code: CODE, slotStartAt: slot.toISOString() })
+      .expect(400);
+
+    expect(await holdCount()).toBe(before);
+    expect(
+      await prisma.workshopBookingRequest.count({
+        where: { tenant_id: tenantId },
+      }),
+    ).toBe(requests + 2);
+    expect(await freeSlotStarts(slot, 60)).toContain(slot.getTime());
+  });
+
+  it('Flag off or unknown slug is a 404, not a hold', async () => {
+    const altcha = await solveAltcha();
+    await request(app.getHttpServer())
+      .post('/api/public/online-booking/no-such-slug/requests')
+      .send(submitBody(altcha, 'n@example.com', 'W 701 AA'))
+      .expect(404);
+
+    const id = await pendingRequest('off@example.com', 'W 702 AA');
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { online_booking_enabled: false },
+    });
+    try {
+      const off = await verify(id, slotAt(11, 10)).expect(404);
+      const unknown = await request(app.getHttpServer())
+        .post(`/api/public/online-booking/unknown-slug/requests/${id}/verify`)
+        .set('Idempotency-Key', 'key-unknown-slug')
+        .send({ code: CODE, slotStartAt: slotAt(11, 10).toISOString() })
+        .expect(404);
+      expect(off.body).toEqual({ ...unknown.body, path: off.body.path });
+      await request(app.getHttpServer())
+        .get(api('/altcha-challenge'))
+        .expect(404);
+    } finally {
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { online_booking_enabled: true },
+      });
+    }
+    const row = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id },
+    });
+    expect(row.status).toBe('PENDING_VERIFICATION');
+  });
+});

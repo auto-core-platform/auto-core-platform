@@ -59,6 +59,7 @@ describe('WorkshopPlannerService', () => {
     ]);
     mockPrisma.workshopHoliday.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
+    mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([]);
     mockPrisma.leaveRequest.findMany.mockResolvedValue([]);
     mockPrisma.tyreSet.findMany.mockResolvedValue([]);
     mockPrisma.tyreMeasurement.groupBy.mockResolvedValue([]);

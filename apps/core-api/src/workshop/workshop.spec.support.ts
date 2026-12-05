@@ -83,6 +83,9 @@ export const mockPrisma = {
     update: jest.fn(),
     deleteMany: jest.fn(),
   },
+  workshopBookingRequest: {
+    findMany: jest.fn(),
+  },
   leaveRequest: {
     findMany: jest.fn(),
   },

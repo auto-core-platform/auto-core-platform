@@ -62,6 +62,7 @@ describe('WorkshopScheduleService', () => {
     mockPrisma.bay.updateMany.mockResolvedValue({ count: 1 });
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.workshopHoliday.findMany.mockResolvedValue([]);
+    mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([]);
   });
 
   it('rejects SCHEDULED create without bay and window', async () => {
@@ -203,6 +204,7 @@ describe('WorkshopScheduleService', () => {
       employee: { findFirst: jest.fn().mockResolvedValue(null) },
       workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
       workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+      workshopBookingRequest: { findMany: jest.fn().mockResolvedValue([]) },
     };
 
     mockPrisma.bay.updateMany.mockClear();
@@ -226,5 +228,77 @@ describe('WorkshopScheduleService', () => {
 
     expect(mockPrisma.bay.updateMany).not.toHaveBeenCalled();
     expect(txBayUpdateMany).toHaveBeenCalled();
+  });
+
+  describe('online booking holds (ADR-0041 §6.1)', () => {
+    const window = {
+      status: WorkshopOrderStatus.SCHEDULED,
+      vehicleId: 'v-1',
+      bayId: 'bay-1',
+      scheduledStartAt: '2026-08-21T08:00:00.000Z',
+      scheduledEndAt: '2026-08-21T09:00:00.000Z',
+    };
+
+    it('treats a verified, unexpired hold on the bay as occupied for staff bookings', async () => {
+      mockPrisma.workshopBookingRequest.findMany.mockResolvedValue([
+        {
+          id: 'req-1',
+          bay_id: 'bay-1',
+          scheduled_start_at: new Date('2026-08-21T08:30:00.000Z'),
+          scheduled_end_at: new Date('2026-08-21T09:30:00.000Z'),
+        },
+      ]);
+
+      await expect(service.assertCanBook(window)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      const where = mockPrisma.workshopBookingRequest.findMany.mock.calls[0][0]
+        .where as Record<string, unknown>;
+      expect(where).toMatchObject({
+        status: 'HELD',
+        bay_id: 'bay-1',
+        hold_expires_at: { gt: expect.any(Date) },
+      });
+    });
+
+    it('assertBayHoldable locks the bay with the explicit site and checks holds', async () => {
+      const tx = {
+        bay: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        workshopOrder: { findMany: jest.fn().mockResolvedValue([]) },
+        workshopHoliday: { findMany: jest.fn().mockResolvedValue([]) },
+        workshopBookingRequest: {
+          findMany: jest.fn().mockResolvedValue([
+            {
+              id: 'req-1',
+              bay_id: 'bay-1',
+              scheduled_start_at: new Date('2026-08-21T08:00:00.000Z'),
+              scheduled_end_at: new Date('2026-08-21T09:00:00.000Z'),
+            },
+          ]),
+        },
+      };
+
+      await expect(
+        service.assertBayHoldable(
+          {
+            tenantId: TENANT_ID,
+            siteId: 'site-x',
+            bayId: 'bay-1',
+            start: new Date('2026-08-21T08:00:00.000Z'),
+            end: new Date('2026-08-21T09:00:00.000Z'),
+          },
+          tx as never,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(tx.bay.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: TENANT_ID,
+            site_id: 'site-x',
+            id: 'bay-1',
+          }),
+        }),
+      );
+    });
   });
 });
