@@ -364,17 +364,15 @@ function CopyIdButton({ value, testId }: { value: string; testId: string }) {
     }
   }
   return (
-    <Button
+    <button
       type="button"
-      variant="ghost"
-      size="icon"
-      className="h-7 w-7 min-h-11 min-w-11 text-background/80 hover:text-background sm:min-h-7 sm:min-w-7"
+      className="inline-flex h-11 w-11 items-center justify-center rounded-md text-background/80 hover:text-background sm:h-7 sm:w-7"
       aria-label={t('approvals.copyId')}
       data-testid={testId}
       onClick={() => void copy()}
     >
       <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-    </Button>
+    </button>
   )
 }
 
