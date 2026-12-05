@@ -22,7 +22,9 @@
         "SystemName",
         "SystemVersion"
       ],
-      "enums": { "Status": ["Healthy", "Degraded", "Unhealthy"] }
+      "enums": {
+        "Status": ["Healthy", "Degraded", "Unhealthy"]
+      }
     },
     "RequestBase": {
       "sequence": [
@@ -33,6 +35,45 @@
         "EndpointIdentifier"
       ],
       "mandatory": ["AuthenticationToken", "InstallationId"]
+    },
+    "Article": {
+      "sequence": [
+        "Number",
+        "DescriptiveNumber",
+        "Name",
+        "Unit",
+        "Codes",
+        "AvailableQuantity",
+        "ActualStorages",
+        "TargetStorageCodes",
+        "CustomerOrderReservations"
+      ],
+      "mandatory": ["Number", "DescriptiveNumber", "Name", "Unit", "Codes"]
+    },
+    "GetArticlesResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "Articles"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "Articles"]
+    },
+    "GetStorageInfoResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "StorageCode",
+        "StorageName",
+        "Articles"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "StorageCode",
+        "Articles"
+      ]
+    },
+    "ArticleStock": {
+      "sequence": ["Article", "Quantity", "TransferableQuantity"],
+      "mandatory": ["Article", "Quantity", "TransferableQuantity"]
     }
   }
 }
