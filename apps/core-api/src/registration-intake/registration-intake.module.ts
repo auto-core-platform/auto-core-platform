@@ -30,7 +30,7 @@ import { WorkshopModule } from '../workshop/workshop.module.js';
     },
     {
       provide: REGISTRATION_INTAKE_BYTE_STORAGE,
-      useClass: ObjectRegistrationIntakeByteStorage,
+      useFactory: () => new ObjectRegistrationIntakeByteStorage(),
     },
   ],
   exports: [RegistrationIntakeService, RegistrationIntakeApplyService],
