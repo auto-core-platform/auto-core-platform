@@ -524,7 +524,7 @@
       "success": "Tyre set stored",
       "discard": {
         "title": "Discard entries?",
-        "description": "Unsaved entries will be lost.",
+        "body": "Unsaved entries will be lost.",
         "keep": "Cancel",
         "confirm": "Discard"
       },

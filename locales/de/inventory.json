@@ -524,7 +524,7 @@
       "success": "Reifensatz eingelagert",
       "discard": {
         "title": "Eingaben verwerfen?",
-        "description": "Nicht gespeicherte Eingaben gehen verloren.",
+        "body": "Nicht gespeicherte Eingaben gehen verloren.",
         "keep": "Abbrechen",
         "confirm": "Verwerfen"
       },

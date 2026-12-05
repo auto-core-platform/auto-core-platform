@@ -38,7 +38,7 @@ function DiscardDialog({ open, onKeep, onDiscard }: { open: boolean; onKeep: () 
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{t('tyreStorage.einlagern.discard.title')}</AlertDialogTitle>
-          <AlertDialogDescription>{t('tyreStorage.einlagern.discard.description')}</AlertDialogDescription>
+          <AlertDialogDescription>{t('tyreStorage.einlagern.discard.body')}</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel className="min-h-11">{t('tyreStorage.einlagern.discard.keep')}</AlertDialogCancel>
