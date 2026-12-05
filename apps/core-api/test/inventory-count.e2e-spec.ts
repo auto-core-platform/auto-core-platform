@@ -610,6 +610,17 @@ describe('Inventory count (e2e)', () => {
     await expectSingleMinusTwoPosting('11');
   });
 
+  it('posting and a goods receipt for the same stock run side by side without a deadlock', async () => {
+    const completed = await countedAndCompleted(8);
+
+    await Promise.all([act(completed.id, 'post', 200), receive(3)]);
+
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity.toString()).toBe('-2');
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('11');
+  });
+
   it('cancels a completed count without ledger rows', async () => {
     const completed = await countedAndCompleted(8);
 

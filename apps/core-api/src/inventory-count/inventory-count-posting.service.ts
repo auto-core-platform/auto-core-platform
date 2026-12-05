@@ -11,6 +11,7 @@ import {
   TransactionType,
 } from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
+import { InventoryValuationService } from '../inventory/inventory-valuation.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
@@ -49,12 +50,43 @@ const POSTING_TRANSACTION_OPTIONS = {
   timeout: 60_000,
 } as const;
 
+/** Row-locks the existing stock rows one by one in id order (deterministic, deadlock-free among lockers). */
+async function lockStockRowsInOrder(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  siteId: string,
+  keys: readonly { catalog_item_id: string; location_id: string }[],
+): Promise<void> {
+  if (keys.length === 0) {
+    return;
+  }
+  const rows = await tx.inventoryStock.findMany({
+    where: { tenant_id: tenantId, site_id: siteId, OR: [...keys] },
+    select: { id: true },
+    orderBy: { id: 'asc' },
+  });
+  await rows.reduce(
+    (previous, row) =>
+      previous.then(() =>
+        tx.inventoryStock
+          .updateMany({
+            where: { id: row.id, tenant_id: tenantId },
+            data: { quantity_reserved: { increment: 0 } },
+          })
+          .then(() => undefined),
+      ),
+    Promise.resolve(),
+  );
+}
+
 @Injectable()
 export class InventoryCountPostingService {
   constructor(
     @Inject(PrismaService) private readonly prisma: PrismaService,
     @Inject(LedgerService) private readonly ledger: LedgerService,
     @Inject(AuditService) private readonly audit: AuditService,
+    @Inject(InventoryValuationService)
+    private readonly valuation: InventoryValuationService,
   ) {}
 
   /**
@@ -139,20 +171,27 @@ export class InventoryCountPostingService {
         },
       },
     });
-    // Row-lock the stock of every line first (a no-op write). A concurrent ledger
-    // writer inserts its row and then increments this stock row in one transaction,
-    // so it either committed both before this point or blocks until we are done.
-    // That keeps the stock read and the later-moves read below consistent.
-    const keys = lines.map((line) => ({
-      catalog_item_id: line.catalog_item_id,
-      location_id: line.location_id,
-    }));
-    if (keys.length > 0) {
-      await tx.inventoryStock.updateMany({
-        where: { tenant_id: tenantId, site_id: siteId, OR: keys },
-        data: { quantity_reserved: { increment: 0 } },
-      });
-    }
+    // Lock order is the ledger writers' order: valuation rows first (this also stops
+    // non-transfer writers before they insert a ledger row, even for a missing stock
+    // row), then the stock rows by id. A mover then either committed both its ledger
+    // row and its stock increment before this point or waits until we are done.
+    await this.valuation.lockForCostDecision(
+      tx,
+      tenantId,
+      [...new Set(lines.map((line) => line.catalog_item_id))].map((itemId) => ({
+        siteId,
+        itemId,
+      })),
+    );
+    await lockStockRowsInOrder(
+      tx,
+      tenantId,
+      siteId,
+      lines.map((line) => ({
+        catalog_item_id: line.catalog_item_id,
+        location_id: line.location_id,
+      })),
+    );
     const stocks = await tx.inventoryStock.findMany({
       where: {
         tenant_id: tenantId,
@@ -197,7 +236,12 @@ export class InventoryCountPostingService {
     const movesByKey = new Map<string, typeof laterMoves>();
     for (const move of laterMoves) {
       const key = `${move.item_id}|${move.location_id}`;
-      movesByKey.set(key, [...(movesByKey.get(key) ?? []), move]);
+      const bucket = movesByKey.get(key);
+      if (bucket) {
+        bucket.push(move);
+      } else {
+        movesByKey.set(key, [move]);
+      }
     }
     return lines.map((line) => {
       const latest = line.entries[0];
