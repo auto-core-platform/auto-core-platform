@@ -7,7 +7,10 @@ import { AppModule } from '../src/app.module.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { createGlobalValidationPipe } from '../src/common/index.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
+import { NotificationOutboxService } from '../src/notifications/notification-outbox.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { tyreReceiptPdfKey } from '../src/tyre-storage/receipt/tyre-receipt.archive.js';
+import { TyreReceiptRenderer } from '../src/tyre-storage/receipt/tyre-receipt.renderer.js';
 import { createInMemoryPdfArchive } from './support/in-memory-pdf-archive.js';
 import {
   cleanupTestTenantGraph,
@@ -287,9 +290,17 @@ describe('Tyre storage receipt (e2e)', () => {
     expect([a.status, b.status]).toEqual([200, 200]);
     expect(a.body.sha256).toBe(b.body.sha256);
     const keys = [...archive.objectsByKey.keys()].filter((key) =>
-      key.endsWith(`${eventId}/receipt.pdf`),
+      key.includes(`/${eventId}/receipt-`),
     );
     expect(keys).toHaveLength(1);
+    const objects = archive.objectsByKey.get(keys[0])!;
+    expect(objects).toHaveLength(1);
+    const row = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: { id: eventId },
+    });
+    expect(row.receipt_pdf_storage_key).toBe(keys[0]);
+    expect(row.receipt_pdf_sha256).toBe(objects[0].sha256);
+    expect(a.body.sha256).toBe(objects[0].sha256);
   });
 
   it('reprints the same bytes after the set moved to another Fach', async () => {
@@ -379,14 +390,34 @@ describe('Tyre storage receipt (e2e)', () => {
     }
   });
 
-  it('lets TECH download but not generate', async () => {
-    const { setId, eventId } = await checkedInSet('Tech receipt');
-    await generate(setId, eventId).expect(200);
-    await withRole('TECH', async () => {
-      await generate(setId, eventId).expect(403);
-      await download(setId, eventId).expect(200);
-    });
-  });
+  it.each([
+    ['generate', 403],
+    ['addSignature', 403],
+    ['download', 200],
+  ] as const)(
+    'TECH %s answers %s',
+    async (
+      action: 'generate' | 'addSignature' | 'download',
+      status: number,
+    ) => {
+      const { setId, eventId } = await checkedInSet(`Tech ${action}`);
+      await generate(setId, eventId).expect(200);
+      const body = { signerName: 'Erika Muster', signaturePngBase64: 'AAAA' };
+      await withRole('TECH', async () => {
+        if (action === 'generate') {
+          await generate(setId, eventId).expect(status);
+        } else if (action === 'addSignature') {
+          await api()
+            .post(`${receiptUrl(setId, eventId)}/signature`)
+            .set(auth())
+            .send(body)
+            .expect(status);
+        } else {
+          await download(setId, eventId).expect(status);
+        }
+      });
+    },
+  );
 
   it('has no receipt for a CHECK_OUT event', async () => {
     const { setId } = await checkedInSet('No receipt on checkout');
@@ -401,6 +432,100 @@ describe('Tyre storage receipt (e2e)', () => {
     await generate(setId, checkOut.id).expect(404);
   });
 
+  it('rejects stroke data and persists nothing', async () => {
+    const { setId, eventId } = await checkedInSet('Stroke data');
+    const objectsBefore = archive.objectsByKey.size;
+    await api()
+      .post(`${receiptUrl(setId, eventId)}/signature`)
+      .set(auth())
+      .send({
+        signerName: 'Erika Muster',
+        signaturePngBase64: await signaturePngBase64(),
+        strokes: [[{ x: 1, y: 2, t: 3, pressure: 0.4 }]],
+      })
+      .expect(400);
+    const row = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: { id: eventId },
+    });
+    expect(row.signature_storage_key).toBeNull();
+    expect(row.signed_by_name).toBeNull();
+    expect(archive.objectsByKey.size).toBe(objectsBefore);
+  });
+
+  it('sends no email or outbound message for signature and generate', async () => {
+    const outbox = app.get(NotificationOutboxService);
+    const spies = [
+      jest.spyOn(outbox, 'enqueueInTx'),
+      jest.spyOn(outbox, 'enqueueInternalManyInTx'),
+    ];
+    const { setId, eventId } = await checkedInSet('No outbound message');
+    spies.forEach((spy) => spy.mockClear());
+    await api()
+      .post(`${receiptUrl(setId, eventId)}/signature`)
+      .set(auth())
+      .send({
+        signerName: 'Erika Muster',
+        signaturePngBase64: await signaturePngBase64(),
+      })
+      .expect(200);
+    await generate(setId, eventId).expect(200);
+    spies.forEach((spy) => expect(spy).not.toHaveBeenCalled());
+    spies.forEach((spy) => spy.mockRestore());
+  });
+
+  it('renders the event Fach and not the set current Fach when generated after a move', async () => {
+    const { setId, eventId } = await checkedInSet('Generate after move');
+    await api()
+      .post(`/api/tyre-sets/${setId}/move`)
+      .set(auth())
+      .send({ locationId: rack2Id, binLabel: 'z-1' })
+      .expect(200);
+    const renderer = app.get(TyreReceiptRenderer);
+    const spy = jest.spyOn(renderer, 'render');
+    try {
+      await generate(setId, eventId).expect(200);
+      const data = spy.mock.calls[0][0];
+      expect(data.storage).toBe('RCPT-RACK · A-3');
+      expect(data.wheels).toHaveLength(4);
+      expect(data.wheels[0].lowestTreadMm).toBe(3.2);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('never embeds a stale unsigned PDF when the earlier freeze did not happen', async () => {
+    const { setId, eventId } = await checkedInSet('Orphan unsigned PDF');
+    // An unsigned object exists, but the event row was never frozen.
+    await archive.publishImmutableObject({
+      key: tyreReceiptPdfKey(tenantId, eventId, null),
+      body: Buffer.from('%PDF-orphan-unsigned'),
+      customMetadata: {
+        tenant_id: tenantId,
+        tyre_set_event_id: eventId,
+        document_kind: 'TYRE_RECEIPT',
+      },
+    });
+    await api()
+      .post(`${receiptUrl(setId, eventId)}/signature`)
+      .set(auth())
+      .send({
+        signerName: 'Erika Muster',
+        signaturePngBase64: await signaturePngBase64(),
+      })
+      .expect(200);
+    const generated = await generate(setId, eventId).expect(200);
+    expect(generated.body.signed).toBe(true);
+    const row = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: { id: eventId },
+    });
+    expect(row.receipt_pdf_storage_key).not.toBe(
+      tyreReceiptPdfKey(tenantId, eventId, null),
+    );
+    const stored = archive.objectsByKey.get(row.receipt_pdf_storage_key!)![0];
+    expect(stored.body.toString()).not.toContain('orphan-unsigned');
+    expect(stored.sha256).toBe(row.receipt_pdf_sha256);
+  });
+
   it('shows only the IN_STORAGE set for a Fach that a checked-out set left', async () => {
     const old = await checkedInSet('Old occupant', 'q-7');
     await api()
@@ -409,15 +534,19 @@ describe('Tyre storage receipt (e2e)', () => {
       .send({})
       .expect(200);
     const fresh = await checkedInSet('New occupant', 'q-7');
-    const planner = await tenantPrisma.tyreSet.findMany({
-      where: {
-        tenant_id: tenantId,
-        site_id: siteId,
-        bin_label: 'Q-7',
-        status: 'IN_STORAGE',
-      },
-      select: { id: true },
-    });
-    expect(planner.map((set) => set.id)).toEqual([fresh.setId]);
+    const res = await api()
+      .get('/api/tyre-sets')
+      .query({ status: 'IN_STORAGE', pageSize: 100 })
+      .set(auth())
+      .expect(200);
+    const occupants = res.body.data.filter(
+      (row: { binLabel: string | null }) => row.binLabel === 'Q-7',
+    );
+    expect(occupants.map((row: { id: string }) => row.id)).toEqual([
+      fresh.setId,
+    ]);
+    expect(
+      res.body.data.some((row: { id: string }) => row.id === old.setId),
+    ).toBe(false);
   });
 });

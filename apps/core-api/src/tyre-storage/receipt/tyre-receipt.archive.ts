@@ -1,9 +1,24 @@
+import { createHash } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import type { PdfStorage } from '../../common/pdf/pdf-storage.js';
 import { getErrorCode } from '../../invoices/invoice-pdf-archive.helpers.js';
 
-export function tyreReceiptPdfKey(tenantId: string, eventId: string): string {
-  return `tyre-receipts/${tenantId}/${eventId}/receipt.pdf`;
+/**
+ * The key carries the signature state, so an object written for an unsigned
+ * render can never be adopted by a later render that embeds a signature.
+ */
+export function tyreReceiptPdfKey(
+  tenantId: string,
+  eventId: string,
+  signatureStorageKey: string | null,
+): string {
+  const state = signatureStorageKey
+    ? createHash('sha256')
+        .update(signatureStorageKey)
+        .digest('hex')
+        .slice(0, 16)
+    : 'unsigned';
+  return `tyre-receipts/${tenantId}/${eventId}/receipt-${state}.pdf`;
 }
 
 export function tyreReceiptSignatureKey(

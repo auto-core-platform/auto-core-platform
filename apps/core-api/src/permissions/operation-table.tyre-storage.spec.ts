@@ -11,4 +11,15 @@ describe('tyre storage operation table', () => {
       );
     },
   );
+
+  it.each(['generate', 'addSignature'])(
+    'refuses TyreReceiptController.%s when the tenant business state blocks writes',
+    (handler) => {
+      const entry = OPERATION_TABLE[`TyreReceiptController.${handler}`];
+      expect(entry).toMatchObject({ kind: 'protected' });
+      expect(entry.kind === 'protected' ? entry.checks : []).toContain(
+        'business_state',
+      );
+    },
+  );
 });

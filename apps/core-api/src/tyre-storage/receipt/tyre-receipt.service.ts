@@ -168,7 +168,11 @@ export class TyreReceiptService {
           bucket,
           tenantId,
           eventId: event.id,
-          key: tyreReceiptPdfKey(tenantId, event.id),
+          key: tyreReceiptPdfKey(
+            tenantId,
+            event.id,
+            event.signature_storage_key,
+          ),
           kind: 'TYRE_RECEIPT',
           body: pdf,
           contentType: 'application/pdf',
@@ -418,12 +422,19 @@ function toReceiptResponse(event: {
   receipt_legal_version: string | null;
   signature_storage_key: string | null;
 }): TyreReceiptResponseDto {
+  if (
+    !event.receipt_pdf_sha256 ||
+    !event.receipt_pdf_generated_at ||
+    !event.receipt_legal_version
+  ) {
+    throw new Error('Frozen receipt row is incomplete');
+  }
   return {
     eventId: event.id,
     receiptNo: receiptNumber(event.id),
-    sha256: event.receipt_pdf_sha256 ?? '',
-    generatedAt: (event.receipt_pdf_generated_at ?? new Date()).toISOString(),
-    legalVersion: event.receipt_legal_version ?? TYRE_RECEIPT_LEGAL_VERSION,
+    sha256: event.receipt_pdf_sha256,
+    generatedAt: event.receipt_pdf_generated_at.toISOString(),
+    legalVersion: event.receipt_legal_version,
     signed: event.signature_storage_key !== null,
   };
 }

@@ -59,6 +59,14 @@ const VIENNA_DATE_TIME = (date: Date, locale: DisplayLanguage): string =>
     timeZone: 'Europe/Vienna',
   }).format(date);
 
+/** Stored precision (2 decimals), never rounded up past the measured value. */
+export function formatTreadMm(value: number, locale: DisplayLanguage): string {
+  return new Intl.NumberFormat(locale === 'de' ? 'de-AT' : 'en-GB', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 2,
+  }).format(value);
+}
+
 type Translate = (key: string, options?: Record<string, string>) => string;
 
 function field(
@@ -105,6 +113,7 @@ function buildLegalSection(
 
 function buildWheelsSection(
   data: TyreReceiptData,
+  locale: DisplayLanguage,
   r: Translate,
   e: EscapeHtml,
 ): string {
@@ -116,7 +125,7 @@ function buildWheelsSection(
         <td>${e(wheel.tyre)}</td>
         <td>${e(wheel.size)}</td>
         <td>${e(wheel.dot)}</td>
-        <td class="num">${e(wheel.lowestTreadMm.toFixed(1))} mm</td>
+        <td class="num">${e(formatTreadMm(wheel.lowestTreadMm, locale))} mm</td>
       </tr>`,
     )
     .join('');
@@ -198,7 +207,7 @@ export function buildTyreReceiptHtmlDocument(
       ${kv('conditionNotes', data.conditionNotes)}
       ${kv('employee', data.employeeName)}
     </table></div>
-  ${buildWheelsSection(data, r, e)}
+  ${buildWheelsSection(data, locale, r, e)}
   <p class="legal">${e(r('l2Condition'))}</p>
   ${buildSignatureSection(data, locale, r, e)}
   ${buildLegalSection(r, e, tenantTexts)}

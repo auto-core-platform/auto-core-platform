@@ -1,6 +1,7 @@
 import { escapeHtml } from '../../common/pdf/pdf-layout.js';
 import {
   buildTyreReceiptHtmlDocument,
+  formatTreadMm,
   type TyreReceiptData,
 } from './tyre-receipt.html.js';
 import { lowestTreadMm } from './tyre-receipt.min-tread.js';
@@ -20,6 +21,12 @@ const DE = {
 const EN = {
   nature:
     'This storage receipt is a confirmation of handover and a record of evidence of the storage of the tyres or wheels listed below. It is not the storage contract itself and not a warehouse warrant or other document of title (such as a Lagerschein under section 475c of the German Commercial Code). It does not confer transferable rights in the goods. Title remains with the customer.',
+  condition:
+    'The recorded tread depths and condition notes document the visually recognisable condition at handover. The tread depth per wheel is the lowest measured value in the main grooves. There is no inspection for hidden defects. This receipt is not a guarantee of roadworthiness. Objections to the recorded condition may be raised immediately at handover.',
+  liability:
+    'The workshop stores the tyres or wheels with the care required by law. Liability is governed by law. Liability for personal injury and for intent or gross negligence is not excluded or limited. Storage is for the agreed season or until collection. For sets that are not collected, the workshop will send a written request to collect them, with a reasonable deadline. A storage fee may accrue under the terms and the price list. Sale, use or disposal takes place only after prior notice with a reasonable deadline, and only as permitted by law and the terms. There is no disposal or sale without prior notice.',
+  ack: 'Text v1.0 — I confirm handover of the tyres or wheels listed above for storage and the visually recognisable condition recorded at handover (including the stated tread depths). This document is not a repair order, not an approval of work and not a cost estimate. No price is agreed or confirmed.',
+  gdpr: 'The controller of the personal data on this receipt (including any signature) is the issuing workshop. Purposes: performance of the storage contract and proof of handover and condition (Article 6(1)(b) GDPR; for the signature as evidence, also Article 6(1)(f) GDPR). The ACP platform is used as a processor. The PDF and the signature image are kept for the duration of storage and then for three years after collection or other end of the contract; longer only where statutory retention duties require it. You have the rights of access, rectification, erasure, restriction, objection, and to lodge a complaint with a data protection authority.',
   noPrices: 'This receipt contains no prices and is not an invoice.',
 };
 
@@ -70,17 +77,35 @@ function text(html: string): string {
 }
 
 describe('buildTyreReceiptHtmlDocument', () => {
-  it('renders title, subtitle and the DE legal texts L1, L2, L3, L5, L6 verbatim', () => {
-    const html = buildTyreReceiptHtmlDocument(receipt(), 'de', escapeHtml);
-    const plain = text(html);
-    expect(html).toContain('<h1>Einlagerungsschein</h1>');
-    expect(plain).toContain('Übernahmebestätigung Reifeneinlagerung');
-    expect(plain).toContain(DE.nature);
-    expect(plain).toContain(DE.condition);
-    expect(plain).toContain(DE.liability);
-    expect(plain).toContain(DE.gdpr);
-    expect(plain).toContain(DE.noPrices);
-  });
+  it.each([
+    ['de', DE, 'Einlagerungsschein', 'Übernahmebestätigung Reifeneinlagerung'],
+    ['en', EN, 'Storage receipt', 'Confirmation of tyre handover for storage'],
+  ] as const)(
+    'renders title, subtitle and legal texts L1–L6 verbatim (%s)',
+    (locale, texts, title, subtitle) => {
+      const html = buildTyreReceiptHtmlDocument(
+        receipt({
+          signature: {
+            signerName: 'Erika Muster',
+            signedAt: new Date('2026-11-30T09:20:00Z'),
+            acknowledgementText: texts.ack,
+            pngDataUrl: SIGNATURE_PNG,
+          },
+        }),
+        locale,
+        escapeHtml,
+      );
+      const plain = text(html);
+      expect(html).toContain(`<h1>${title}</h1>`);
+      expect(plain).toContain(subtitle);
+      expect(plain).toContain(texts.nature);
+      expect(plain).toContain(texts.condition);
+      expect(plain).toContain(texts.liability);
+      expect(plain).toContain(texts.ack);
+      expect(plain).toContain(texts.gdpr);
+      expect(plain).toContain(texts.noPrices);
+    },
+  );
 
   it('never uses Lagerschein as title and shows no price', () => {
     const html = buildTyreReceiptHtmlDocument(receipt(), 'de', escapeHtml);
@@ -161,12 +186,24 @@ describe('buildTyreReceiptHtmlDocument', () => {
     expect(signed).toContain(`src="${SIGNATURE_PNG}"`);
   });
 
-  it('prints the lowest tread per wheel with one decimal', () => {
+  it('prints the lowest tread per wheel in the document locale', () => {
     const plain = text(
       buildTyreReceiptHtmlDocument(receipt(), 'de', escapeHtml),
     );
-    expect(plain).toContain('3.5 mm');
+    expect(plain).toContain('3,5 mm');
   });
+
+  it.each([
+    [1.55, 'de', '1,55'],
+    [3.95, 'de', '3,95'],
+    [1.55, 'en', '1.55'],
+    [4, 'de', '4,0'],
+  ] as const)(
+    'prints %s mm without rounding up (%s)',
+    (value, locale, shown) => {
+      expect(formatTreadMm(value, locale)).toBe(shown);
+    },
+  );
 
   it('escapes user content', () => {
     const html = buildTyreReceiptHtmlDocument(
