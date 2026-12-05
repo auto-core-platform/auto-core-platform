@@ -40,5 +40,31 @@ for (const viewport of VIEWPORTS) {
 
       await testInfo.attach(`login-smoke-${viewport.name}`, { body: await page.screenshot(), contentType: 'image/png' })
     })
+
+    test(`WHEN a signed-out user opens a tyre label URL THEN login keeps it as the way back (${viewport.name}) (AUT-1136)`, async ({ page }, testInfo) => {
+      const labelPath = '/workshop/tyre-storage/3f2a9c1e-5b7d-4e86-9a10-c2d4e6f80a1b'
+      await page.route('**/src/lib/runtime-flags.ts*', async (route) => {
+        const response = await route.fetch()
+        let text = await response.text()
+        text = text.replace('import.meta.env.VITE_E2E_SKIP_AUTH === "true"', 'false')
+        text = text.replace("import.meta.env.VITE_E2E_SKIP_AUTH === 'true'", 'false')
+        await route.fulfill({ response, body: text })
+      })
+      await page.route('**/identitytoolkit.googleapis.com/**', (route) => route.abort())
+      await page.route('**/securetoken.googleapis.com/**', (route) => route.abort())
+
+      await page.goto(labelPath)
+
+      await expect(page).toHaveURL(/\/login$/)
+      await expect(page.getByLabel(DE_SHELL.login.email)).toBeVisible({ timeout: 10000 })
+      const from = await page.evaluate(
+        () => (history.state as { usr?: { from?: { pathname?: string } } } | null)?.usr?.from?.pathname,
+      )
+      expect(from).toBe(labelPath)
+      await testInfo.attach(`tyre-scan-signed-out-login-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
   })
 }

@@ -126,6 +126,7 @@ export const ENTITY_ACTION_IDS = {
   workshopCommandChoose: 'workshopCommand.choose',
   workshopCommandOpenOrders: 'workshopCommand.openOrders',
   workshopCommandExit: 'workshopCommand.exit',
+  workshopScanTyreLabel: 'workshop.scanTyreLabel',
   creditNotePrint: 'creditNote.print',
   creditNoteFinalize: 'creditNote.finalize',
   creditNoteVoid: 'creditNote.void',

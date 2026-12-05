@@ -249,5 +249,86 @@ describe('AuditService', () => {
         data: expect.objectContaining({ request_id: null }),
       });
     });
+
+    describe('actor and request metadata', () => {
+      const meta = {
+        requestId: 'req-1',
+        traceId,
+        source: 'JOB' as const,
+        ip: '203.0.113.7',
+        userAgent: 'jest-agent',
+      };
+      const run = async (
+        params: Record<string, unknown>,
+        withContext = true,
+      ) => {
+        const client = {
+          auditLog: { create: jest.fn().mockResolvedValue({}) },
+        };
+        const call = () =>
+          service.recordTenantMutation(
+            { ...mutation, ...params },
+            client as never,
+          );
+        if (withContext) {
+          await TenantContextStorage.run(async () => {
+            TenantContextStorage.setRequestMeta(meta);
+            await call();
+          });
+        } else {
+          await call();
+        }
+        return client.auditLog.create.mock.calls[0][0].data;
+      };
+
+      beforeEach(() => {
+        tenantContext.getAuthenticatedUser.mockReturnValue({
+          userId: 'firebase-uid-1',
+          email: 'admin@example.com',
+          role: 'ADMIN',
+        });
+      });
+
+      it('defaults actor_user_id to the authenticated user and records ip, user agent and source', async () => {
+        const data = await run({});
+        expect(data).toEqual(
+          expect.objectContaining({
+            actor_user_id: 'firebase-uid-1',
+            ip_address: '203.0.113.7',
+            user_agent: 'jest-agent',
+            source: 'JOB',
+          }),
+        );
+      });
+
+      it('keeps an explicit actorUserId, including null', async () => {
+        expect((await run({ actorUserId: 'explicit' })).actor_user_id).toBe(
+          'explicit',
+        );
+        expect((await run({ actorUserId: null })).actor_user_id).toBeNull();
+      });
+
+      it.each([AuditActorType.SYSTEM, AuditActorType.MIGRATION])(
+        'leaves actor_user_id null for %s without actorUserId',
+        async (actorType) => {
+          expect((await run({ actorType })).actor_user_id).toBeNull();
+        },
+      );
+
+      it('prefers an explicit source over the request source', async () => {
+        expect((await run({ source: 'SCRIPT' })).source).toBe('SCRIPT');
+      });
+
+      it('writes null ip, user agent and source without a request context', async () => {
+        const data = await run({}, false);
+        expect(data).toEqual(
+          expect.objectContaining({
+            ip_address: null,
+            user_agent: null,
+            source: null,
+          }),
+        );
+      });
+    });
   });
 });

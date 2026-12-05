@@ -225,7 +225,8 @@
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
       "bay": "Hebebühne: {{name}}",
-      "scheduled": "Geplant: {{date}}"
+      "scheduled": "Geplant: {{date}}",
+      "scanLabel": "Etikett scannen"
     },
     "taskDetail": {
       "loading": "Aufgabe wird geladen…",
