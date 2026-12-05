@@ -270,6 +270,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The labor operation was not found. Check make and code or import the operation first.',
   LABOR_PRICE_GROUP_UNKNOWN:
     'The labor price group was not found. Check the code; the customer is imported without a group.',
+  API_KEY_SCOPE_EXCEEDS_CREATOR:
+    'You can only grant rights you hold yourself at every active site.',
   PRICE_JUMP_EXCEEDED:
     'The price change exceeds the allowed threshold. Check the new price.',
   RRP_MISSING_FOR_MARGIN_RULE:

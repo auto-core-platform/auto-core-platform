@@ -354,6 +354,10 @@
       "stock_read": {
         "label": "Teilebestand",
         "description": "Teilemengen je Lagerort."
+      },
+      "appointments_write": {
+        "label": "Termine (schreiben)",
+        "description": "Termine anfragen."
       }
     },
     "toast": {

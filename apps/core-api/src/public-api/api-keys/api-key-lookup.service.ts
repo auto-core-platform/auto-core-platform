@@ -14,6 +14,7 @@ export type ApiKeyVerificationRow = {
   tenant: {
     is_active: boolean;
     api_rate_limit_per_minute: number;
+    public_api_write_enabled: boolean;
   };
 };
 
@@ -41,7 +42,11 @@ export class ApiKeyLookupService {
         expires_at: true,
         revoked_at: true,
         tenant: {
-          select: { is_active: true, api_rate_limit_per_minute: true },
+          select: {
+            is_active: true,
+            api_rate_limit_per_minute: true,
+            public_api_write_enabled: true,
+          },
         },
       },
     });

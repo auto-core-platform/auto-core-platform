@@ -44,6 +44,7 @@ const e2eAuthSession: AuthSession = {
   tyrePrepareListEnabled: false,
   tyreStorageReceiptEnabled: false,
   customFieldsEnabled: false,
+  publicApiWriteEnabled: false,
 }
 
 function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
@@ -67,6 +68,8 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
   const activeSiteId = siteOverride ? siteOverride : e2eAuthSession.activeSiteId
   const customFieldsEnabled =
     window.localStorage.getItem('e2e-custom-fields-enabled') === 'true'
+  const publicApiWriteEnabled =
+    window.localStorage.getItem('e2e-public-api-write-enabled') === 'true'
   const bankReconciliationEnabled =
     window.localStorage.getItem('e2e-bank-reconciliation-enabled') === 'true'
 
@@ -76,6 +79,7 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
     activeSiteId,
     bankReconciliationEnabled,
     customFieldsEnabled,
+    publicApiWriteEnabled,
   }
 }
 

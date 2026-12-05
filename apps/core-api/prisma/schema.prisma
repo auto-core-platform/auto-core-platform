@@ -53,6 +53,8 @@ model Tenant {
   format_locale             String          @default("de-AT") @db.VarChar(8)
   /// AUT-1043 per-tenant opt-in for customer/vehicle custom fields (default OFF).
   custom_fields_enabled     Boolean         @default(false)
+  /// AUT-1149 (ADR-0042 §7) per-tenant flag for public API write scopes (default OFF).
+  public_api_write_enabled  Boolean         @default(false)
 
   revenueGroups                    RevenueGroup[]
   financeSettings                  FinanceSettings?

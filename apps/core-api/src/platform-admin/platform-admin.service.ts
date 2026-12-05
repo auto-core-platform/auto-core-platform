@@ -101,6 +101,9 @@ export class PlatformAdminService {
             ...(dto.customFieldsEnabled !== undefined && {
               custom_fields_enabled: dto.customFieldsEnabled,
             }),
+            ...(dto.publicApiWriteEnabled !== undefined && {
+              public_api_write_enabled: dto.publicApiWriteEnabled,
+            }),
           },
           include: {
             _count: {
@@ -164,6 +167,7 @@ export class PlatformAdminService {
       slug: tenant.slug,
       isActive: tenant.is_active,
       customFieldsEnabled: tenant.custom_fields_enabled,
+      publicApiWriteEnabled: tenant.public_api_write_enabled,
       memberCount: tenant._count.memberships,
       createdAt: tenant.created_at,
       updatedAt: tenant.updated_at,

@@ -330,6 +330,87 @@ describe('Public API keys (e2e, AUT-411)', () => {
     });
   });
 
+  describe('write scopes and the public_api_write flag (AUT-1149, ADR-0042)', () => {
+    async function setWriteFlag(enabled: boolean): Promise<void> {
+      await prisma.tenant.update({
+        where: { id: tenantA.tenantId },
+        data: { public_api_write_enabled: enabled },
+      });
+    }
+
+    async function keyCount(): Promise<number> {
+      return tenantAPrisma.tenantApiKey.count({
+        where: { tenant_id: tenantA.tenantId },
+      });
+    }
+
+    afterEach(async () => {
+      await setWriteFlag(false);
+    });
+
+    it('defaults the flag to off for a fresh tenant', async () => {
+      const tenant = await prisma.tenant.findUniqueOrThrow({
+        where: { id: tenantB.tenantId },
+        select: { public_api_write_enabled: true },
+      });
+      expect(tenant.public_api_write_enabled).toBe(false);
+    });
+
+    it('rejects a write scope with PUBLIC_API_WRITE_DISABLED while the flag is off and creates nothing', async () => {
+      const before = await keyCount();
+
+      const res = await request(app.getHttpServer())
+        .post('/tenant-api-keys')
+        .set('Authorization', adminA)
+        .send({ name: 'Booking agent', scopes: ['appointments:write'] })
+        .expect(403);
+
+      expect(res.body.code).toBe('PUBLIC_API_WRITE_DISABLED');
+      expect(await keyCount()).toBe(before);
+    });
+
+    it('stores the write scope when the flag is on and the creator holds the rights at every site', async () => {
+      await setWriteFlag(true);
+
+      const res = await request(app.getHttpServer())
+        .post('/tenant-api-keys')
+        .set('Authorization', adminA)
+        .send({ name: 'Booking agent', scopes: ['appointments:write'] })
+        .expect(201);
+
+      expect(res.body.scopes).toEqual(['appointments:write']);
+      const row = await tenantAPrisma.tenantApiKey.findFirstOrThrow({
+        where: { id: res.body.id },
+        select: { scopes: true },
+      });
+      expect(row.scopes).toEqual(['appointments:write']);
+    });
+
+    it('refuses with API_KEY_SCOPE_EXCEEDS_CREATOR when the creator is not a member of every active site', async () => {
+      await setWriteFlag(true);
+      const before = await keyCount();
+
+      // ownerA is an OWNER without any site membership, so the site permission is not held at the site.
+      const res = await request(app.getHttpServer())
+        .post('/tenant-api-keys')
+        .set('Authorization', ownerA)
+        .send({ name: 'Booking agent', scopes: ['appointments:write'] })
+        .expect(403);
+
+      expect(res.body.code).toBe('API_KEY_SCOPE_EXCEEDS_CREATOR');
+      expect(await keyCount()).toBe(before);
+    });
+
+    it('keeps read-only keys working while the flag is off', async () => {
+      const key = await createKey(['customers:read']);
+
+      await request(app.getHttpServer())
+        .get(CUSTOMERS_PATH)
+        .set('Authorization', apiKey(key))
+        .expect(200);
+    });
+  });
+
   describe('every public route is gated by its own scope', () => {
     it.each([
       ['/public/v1/vehicles', 'vehicles:read'],
