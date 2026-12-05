@@ -35,6 +35,8 @@ export interface SaleInventoryDeductionParams {
   invoiceNumber: string;
   atpService: AtpService;
   inventoryValuationService?: InventoryValuationService;
+  /** Internal id of the user who finalizes the invoice; stamped on every SALE_ISSUE row. */
+  createdByUserId?: string | null;
 }
 
 export async function processSaleInventoryDeduction({
@@ -45,6 +47,7 @@ export async function processSaleInventoryDeduction({
   invoiceNumber,
   atpService,
   inventoryValuationService,
+  createdByUserId = null,
 }: SaleInventoryDeductionParams): Promise<void> {
   const uniqueCatalogItemIds = [
     ...new Set(
@@ -134,6 +137,7 @@ export async function processSaleInventoryDeduction({
         quantity: quantityFromStock.negated(),
         type: TransactionType.SALE_ISSUE,
         reference_id: invoiceNumber,
+        created_by_user_id: createdByUserId,
       });
     }
 

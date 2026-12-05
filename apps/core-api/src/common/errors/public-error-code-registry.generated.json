@@ -2043,6 +2043,14 @@
       "public": true,
       "params": []
     },
+    "SCANNER_SITE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_STORAGE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
     "SCANNER_USER_NOT_LINKED": {
       "public": true,
       "params": []
