@@ -1355,7 +1355,19 @@
       "public": false,
       "params": []
     },
+    "LABOR_FITMENT_KEY_CONFLICT": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_FITMENT_STANDARD_AW_INVALID": {
+      "public": false,
+      "params": []
+    },
     "LABOR_NOT_AVAILABLE": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_OPERATION_UNKNOWN": {
       "public": false,
       "params": []
     },

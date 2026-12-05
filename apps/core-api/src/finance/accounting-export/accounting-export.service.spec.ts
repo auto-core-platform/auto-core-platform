@@ -1,0 +1,302 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { ConflictException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+
+const SMALL_LIMITS = { maxCsvBytes: 100, maxDocumentsPerRun: 2 };
+const mockSerialize = jest.fn<(input: unknown) => unknown>();
+const mockFlatten = jest.fn<(candidates: unknown[]) => unknown[]>();
+const mockLoadCandidates = jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
+
+jest.unstable_mockModule('../../site/site.authorization.js', () => ({
+  assertTenantAdmin: () => undefined,
+  requireActiveCurrentUser: async () => ({ id: 'user-1' }),
+}));
+jest.unstable_mockModule('./accounting-export-scope.js', () => ({
+  listAccountingExportSites: async () => [{ id: 'site-1' }],
+  assertCompleteAccountingExportScope: async () => undefined,
+}));
+jest.unstable_mockModule('./accounting-export-period.js', () => ({
+  assertValidExportDateRange: (from: string, to: string) => ({
+    dateFrom: new Date(from),
+    dateTo: new Date(to),
+  }),
+  assertClosedExportPeriod: () => undefined,
+  rangesOverlap: () => false,
+}));
+jest.unstable_mockModule('./accounting-export-hash.js', () => ({
+  hashAccountingExportRequest: () => 'request-hash',
+  computePreviewHash: () => 'preview-hash',
+}));
+jest.unstable_mockModule('./accounting-export-candidates.js', () => ({
+  loadAccountingExportCandidates: mockLoadCandidates,
+  loadTenantOwnershipBlockers: async () => [],
+  flattenBookingRows: mockFlatten,
+  collectUniqueBlockers: () => [],
+  buildManifestDocuments: () => [],
+  computeSignedTotals: () => ({}),
+}));
+jest.unstable_mockModule('./accounting-export-serializer.registry.js', () => ({
+  exportProfileCanGenerate: () => true,
+  buildAccountingExportFilenameForRun: () => 'run.csv',
+  resolveAccountingExportSerializer: () => ({
+    limits: SMALL_LIMITS,
+    serialize: mockSerialize,
+    buildFilename: () => 'new-run.csv',
+  }),
+}));
+
+const { AccountingExportService } = await import(
+  './accounting-export.service.js'
+);
+
+const profile = {
+  version: 3,
+  profile_code: 'ACP-DATEV-DE-SKR03-1',
+  format_version: 'v1',
+  chart: 'SKR03',
+  account_length: 4,
+  advisor_number: null,
+  client_number: null,
+  fiscal_year_start_month: 1,
+  default_debtor_account: '10000',
+  serializer_params: {},
+  is_enabled: true,
+};
+
+const dto = {
+  legalEntityId: 'le-1',
+  dateFrom: '2025-01-01',
+  dateTo: '2025-01-31',
+  previewHash: 'preview-hash',
+  profileVersion: 3,
+  idempotencyKey: 'idem-1',
+  acknowledgeOverlap: false,
+};
+
+const existingRow = {
+  id: 'run-1',
+  legal_entity_id: 'le-1',
+  date_from: new Date('2025-01-01'),
+  date_to: new Date('2025-01-31'),
+  file_sha256: 'sha',
+  document_count: 1,
+  row_count: 1,
+  createdAt: new Date('2025-02-01T00:00:00.000Z'),
+  profile_snapshot: { profileCode: 'ACP-DATEV-DE-SKR03-1' },
+  request_hash: 'request-hash',
+};
+
+
+function p2002() {
+  return new Prisma.PrismaClientKnownRequestError('dup', {
+    code: 'P2002',
+    clientVersion: 'test',
+  });
+}
+
+type Fn = (...args: unknown[]) => Promise<unknown>;
+
+function buildService(createImpl: Fn = async () => existingRow) {
+  const accountingExport = {
+    findFirst: jest.fn<Fn>(),
+    findMany: jest.fn<Fn>(async () => []),
+  };
+  const tx = {
+    financeSettings: { findFirst: async () => ({ lock_date: null }) },
+    legalEntityAccountingProfile: { findFirst: async () => profile },
+    accountingExport: { create: jest.fn<Fn>(createImpl) },
+    auditLog: { create: jest.fn<Fn>(async () => ({})) },
+  };
+  const prisma = {
+    legalEntity: { findFirst: async () => ({ id: 'le-1' }) },
+    financeSettings: {
+      findFirst: async () => ({ lock_date: null, fiscal_year_start_month: 1 }),
+    },
+    legalEntityAccountingProfile: { findFirst: async () => profile },
+    siteMembership: { findMany: async () => [{ site_id: 'site-1' }] },
+    accountingExport,
+    $transaction: async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx),
+  };
+  const tenantContext = {
+    getTenantId: async () => 'tenant-1',
+    getAuthenticatedUser: () => ({ email: 'a@b.c', role: 'ADMIN' }),
+  };
+  const service = new AccountingExportService(
+    prisma as never,
+    tenantContext as never,
+  );
+  return { service, accountingExport, tx };
+}
+
+describe('AccountingExportService.generate (characterisation)', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    mockLoadCandidates.mockResolvedValue([{}]);
+    mockFlatten.mockReturnValue([{}]);
+    mockSerialize.mockReturnValue({
+      bytes: Buffer.from('x'),
+      sha256: 'sha',
+      byteLength: 1,
+      rowCount: 1,
+    });
+  });
+
+  it('replays the raced export when P2002 hits and the hash matches', async () => {
+    const { service, accountingExport } = buildService(async () => {
+      throw p2002();
+    });
+    accountingExport.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce(existingRow);
+
+    await expect(service.generate(dto as never)).resolves.toEqual({
+      id: 'run-1',
+      filename: 'new-run.csv',
+      sha256: 'sha',
+      documentCount: 1,
+      rowCount: 1,
+      createdAt: '2025-02-01T00:00:00.000Z',
+    });
+  });
+
+  it('returns EXPORT_IDEMPOTENCY_CONFLICT when the raced export has another hash', async () => {
+    const { service, accountingExport } = buildService(async () => {
+      throw p2002();
+    });
+    accountingExport.findFirst
+      .mockResolvedValueOnce(null)
+      .mockResolvedValueOnce({ ...existingRow, request_hash: 'other' });
+
+    const error = await service.generate(dto as never).catch((e) => e);
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'EXPORT_IDEMPOTENCY_CONFLICT',
+    });
+  });
+
+  it('rethrows P2002 when no raced export is found', async () => {
+    const error = p2002();
+    const { service, accountingExport } = buildService(async () => {
+      throw error;
+    });
+    accountingExport.findFirst.mockResolvedValue(null);
+
+    await expect(service.generate(dto as never)).rejects.toBe(error);
+  });
+
+  it.each([
+    [
+      'document count above maxDocumentsPerRun',
+      () => {
+        mockLoadCandidates.mockResolvedValue([{}, {}, {}]);
+      },
+      'Export range exceeds the maximum document count.',
+    ],
+    [
+      'encoded CSV above maxCsvBytes',
+      () => {
+        mockSerialize.mockReturnValue({
+          bytes: Buffer.from('x'),
+          sha256: 'sha',
+          byteLength: SMALL_LIMITS.maxCsvBytes + 1,
+          rowCount: 1,
+        });
+      },
+      'Encoded CSV exceeds the maximum export size.',
+    ],
+  ])('rejects %s with EXPORT_RANGE_TOO_LARGE', async (_name, arrange, message) => {
+    const { service, accountingExport, tx } = buildService();
+    accountingExport.findFirst.mockResolvedValue(null);
+    arrange();
+
+    const error = await service.generate(dto as never).catch((e) => e);
+    expect((error as { getResponse(): unknown }).getResponse()).toEqual({
+      code: 'EXPORT_RANGE_TOO_LARGE',
+      message,
+    });
+    expect(tx.accountingExport.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('AccountingExportService.list (characterisation)', () => {
+  function run(id: string, siteIds: string[], createdAt: string) {
+    return {
+      id,
+      legal_entity_id: 'le-1',
+      date_from: new Date('2025-01-01'),
+      date_to: new Date('2025-01-31'),
+      file_sha256: `SHA-${id}`,
+      document_count: 1,
+      row_count: 1,
+      byte_length: 10,
+      createdAt: new Date(createdAt),
+      created_by_user_id: 'user-1',
+      site_ids: siteIds,
+      profile_snapshot: { profileCode: 'ACP-DATEV-DE-SKR03-1' },
+      document_manifest: [],
+    };
+  }
+
+  const runs = [
+    run('run-ok-1', ['s1'], '2025-03-03'),
+    run('run-ok-2', ['s1'], '2025-03-02'),
+    run('run-ok-3', ['s1'], '2025-03-01'),
+    run('run-inactive', ['s-inactive'], '2025-02-01'),
+    run('run-uncovered', ['s-uncovered'], '2025-02-02'),
+  ];
+
+  const prisma = {
+    accountingExport: { findMany: jest.fn<() => Promise<unknown>>() },
+    site: { findMany: jest.fn<() => Promise<unknown>>() },
+    siteMembership: { findMany: jest.fn<() => Promise<unknown>>() },
+  };
+
+  beforeEach(() => {
+    prisma.accountingExport.findMany.mockResolvedValue(runs);
+    prisma.site.findMany.mockResolvedValue([
+      { id: 's1', code: 'S1', name: 'One', is_active: true },
+      { id: 's-inactive', code: 'SI', name: 'Off', is_active: false },
+      { id: 's-uncovered', code: 'SU', name: 'Other', is_active: true },
+    ]);
+    prisma.siteMembership.findMany.mockResolvedValue([
+      { site_id: 's1' },
+      { site_id: 's-inactive' },
+    ]);
+  });
+
+  const listService = new AccountingExportService(
+    prisma as never,
+    {
+      getTenantId: async () => 'tenant-1',
+      getAuthenticatedUser: () => null,
+    } as never,
+  );
+  const list = (query: Record<string, unknown>) =>
+    listService.list(query);
+
+  it('drops runs with inactive or uncovered sites', async () => {
+    const result = await list({});
+    expect(result.data.map((row) => row.id)).toEqual([
+      'run-ok-1',
+      'run-ok-2',
+      'run-ok-3',
+    ]);
+    expect(result.meta).toEqual({ total: 3, page: 1, limit: 25, pageCount: 1 });
+  });
+
+  it('paginates the authorised runs and reports pageCount', async () => {
+    const result = await list({ page: 2, limit: 2 });
+    expect(result.data.map((row) => row.id)).toEqual(['run-ok-3']);
+    expect(result.meta).toEqual({ total: 3, page: 2, limit: 2, pageCount: 2 });
+  });
+
+  it('matches search case-insensitively on id, legal entity and sha', async () => {
+    const bySha = await list({ search: ' sha-run-ok-2 ' });
+    expect(bySha.data.map((row) => row.id)).toEqual(['run-ok-2']);
+    const byEntity = await list({ search: 'LE-1' });
+    expect(byEntity.meta.total).toBe(3);
+    const none = await list({ search: 'nope' });
+    expect(none.data).toEqual([]);
+    expect(none.meta).toEqual({ total: 0, page: 1, limit: 25, pageCount: 1 });
+  });
+});

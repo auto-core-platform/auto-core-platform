@@ -14,6 +14,7 @@ import {
   LEGACY_OPEN_ITEM_TEMPLATE,
   LABOR_OPERATION_TEMPLATE,
   LABOR_PRICE_GROUP_TEMPLATE,
+  LABOR_STANDARD_TIME_TEMPLATE,
   PART_TEMPLATE,
   SUPPLIER_PRICE_LIST_TEMPLATE,
   TYRE_SET_TEMPLATE,
@@ -26,6 +27,7 @@ import type { ImportTemplateDefinition } from './import.types.js';
 import { LegacyOpenItemImportHandler } from './legacy-open-item-import.handler.js';
 import { LaborOperationImportHandler } from './labor-operation-import.handler.js';
 import { LaborPriceGroupImportHandler } from './labor-price-group-import.handler.js';
+import { LaborStandardTimeImportHandler } from './labor-standard-time-import.handler.js';
 import { PartImportHandler } from './part-import.handler.js';
 import type { SupplierChunkedApplyRunner } from './supplier-price-list-apply.runner.js';
 import { SupplierPriceListImportHandler } from './supplier-price-list-import.handler.js';
@@ -101,6 +103,17 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     wizard: false,
     createHandler: (deps) =>
       new LaborPriceGroupImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.LABOR_STANDARD_TIME]: {
+    template: LABOR_STANDARD_TIME_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: false,
+    createHandler: (deps) =>
+      new LaborStandardTimeImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
+      ),
   },
   [ImportEntityType.VEHICLE_PARTY]: {
     template: VEHICLE_PARTY_TEMPLATE,
