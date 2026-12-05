@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import {
   Prisma,
   VehicleStockStatus,
@@ -164,12 +168,28 @@ export async function reserveStockPrepVehicle(
   }
 }
 
-function parseOptionalDate(value: string | undefined): Date | undefined {
-  if (!value) {
-    return undefined;
+/**
+ * The window of an unbooked order. Start and end are stored only as a valid pair (end after start),
+ * because the planner and the bay conflict check only use a slot when both are set.
+ */
+function resolveUnbookedWindow(
+  dto: CreateWorkshopOrderDto,
+): { scheduled_start_at: Date; scheduled_end_at: Date } | null {
+  if (!dto.scheduledStartAt && !dto.scheduledEndAt) {
+    return null;
   }
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+  const start = new Date(dto.scheduledStartAt ?? '');
+  const end = new Date(dto.scheduledEndAt ?? '');
+  if (
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(end.getTime()) ||
+    end <= start
+  ) {
+    throw new BadRequestException(
+      'scheduledStartAt and scheduledEndAt must be given together, with scheduledEndAt after scheduledStartAt',
+    );
+  }
+  return { scheduled_start_at: start, scheduled_end_at: end };
 }
 
 /**
@@ -180,12 +200,9 @@ function resolveOrderScheduleFields(
   dto: CreateWorkshopOrderDto,
 ) {
   if (!booked) {
-    const start = parseOptionalDate(dto.scheduledStartAt);
-    const end = parseOptionalDate(dto.scheduledEndAt);
     return {
       status: WorkshopOrderStatus.INTAKE,
-      ...(start && { scheduled_start_at: start }),
-      ...(end && { scheduled_end_at: end }),
+      ...resolveUnbookedWindow(dto),
       ...(dto.mechanicId != null && { mechanic_id: dto.mechanicId }),
       ...(dto.bayId != null && { bay_id: dto.bayId }),
     };
