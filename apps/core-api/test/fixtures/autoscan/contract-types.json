@@ -351,6 +351,285 @@
       "children": {
         "DepotOrderStorageInfoLineItem": "DepotOrderStorageInfoLineItem"
       }
+    },
+    "DocumentNotice": {
+      "sequence": ["Priority", "Title", "Details"],
+      "mandatory": ["Priority", "Title", "Details"]
+    },
+    "ArrayOfDocumentNotice": {
+      "sequence": ["DocumentNotice"],
+      "mandatory": ["DocumentNotice"],
+      "children": {
+        "DocumentNotice": "DocumentNotice"
+      }
+    },
+    "DocumentNoticeSummary": {
+      "sequence": ["Priority", "Title"],
+      "mandatory": ["Priority", "Title"]
+    },
+    "CustomerOrderJob": {
+      "sequence": ["Number", "DescriptiveNumber", "Name"],
+      "mandatory": ["Number", "DescriptiveNumber", "Name"]
+    },
+    "ArrayOfCustomerOrderJob": {
+      "sequence": ["CustomerOrderJob"],
+      "mandatory": ["CustomerOrderJob"],
+      "children": {
+        "CustomerOrderJob": "CustomerOrderJob"
+      }
+    },
+    "LineItemStorageInfo": {
+      "sequence": ["Code", "DescriptiveCode", "Name", "Quantity", "Unit"],
+      "mandatory": ["Code", "DescriptiveCode", "Name", "Quantity", "Unit"]
+    },
+    "ArrayOfLineItemStorageInfo": {
+      "sequence": ["LineItemStorageInfo"],
+      "mandatory": ["LineItemStorageInfo"],
+      "children": {
+        "LineItemStorageInfo": "LineItemStorageInfo"
+      }
+    },
+    "ArrayOfString": {
+      "sequence": ["string"],
+      "mandatory": ["string"]
+    },
+    "LineItemArticleInfo": {
+      "sequence": [
+        "Number",
+        "DescriptiveNumber",
+        "ManufacturerArticleNumber",
+        "Name",
+        "MakeCode",
+        "Unit",
+        "Codes",
+        "CustomerOrderReservations",
+        "TargetStorageCodes",
+        "LotTracking",
+        "Images",
+        "ActualStorages"
+      ],
+      "mandatory": [
+        "Number",
+        "DescriptiveNumber",
+        "ManufacturerArticleNumber",
+        "Name",
+        "MakeCode",
+        "Unit",
+        "Codes",
+        "CustomerOrderReservations",
+        "TargetStorageCodes",
+        "LotTracking",
+        "Images",
+        "ActualStorages"
+      ],
+      "children": {
+        "ActualStorages": "ArrayOfLineItemStorageInfo",
+        "LotTracking": "LotTracking"
+      }
+    },
+    "CustomerOrderLineItem": {
+      "sequence": [
+        "TargetQuantity",
+        "ActualQuantity",
+        "QuantityPerUnit",
+        "Unit",
+        "Id",
+        "Number",
+        "CustomerOrderJob",
+        "ReferenceNumber",
+        "AdditionalInfo"
+      ],
+      "mandatory": [
+        "TargetQuantity",
+        "ActualQuantity",
+        "QuantityPerUnit",
+        "Unit",
+        "Id",
+        "Number",
+        "CustomerOrderJob",
+        "ReferenceNumber",
+        "AdditionalInfo"
+      ],
+      "children": {
+        "CustomerOrderJob": "CustomerOrderJob"
+      }
+    },
+    "CustomerOrderArticleLineItem": {
+      "sequence": [
+        "TargetQuantity",
+        "ActualQuantity",
+        "QuantityPerUnit",
+        "Unit",
+        "Id",
+        "Number",
+        "CustomerOrderJob",
+        "ReferenceNumber",
+        "AdditionalInfo",
+        "ActualStorageCodes",
+        "StoragesToPickFrom",
+        "Article"
+      ],
+      "mandatory": [
+        "TargetQuantity",
+        "ActualQuantity",
+        "QuantityPerUnit",
+        "Unit",
+        "Id",
+        "Number",
+        "CustomerOrderJob",
+        "ReferenceNumber",
+        "AdditionalInfo",
+        "ActualStorageCodes",
+        "StoragesToPickFrom",
+        "Article"
+      ],
+      "children": {
+        "CustomerOrderJob": "CustomerOrderJob",
+        "ActualStorageCodes": "ArrayOfString",
+        "StoragesToPickFrom": "ArrayOfLineItemStorageInfo",
+        "Article": "LineItemArticleInfo"
+      }
+    },
+    "ArrayOfCustomerOrderArticleLineItem": {
+      "sequence": ["CustomerOrderArticleLineItem"],
+      "mandatory": ["CustomerOrderArticleLineItem"],
+      "children": {
+        "CustomerOrderArticleLineItem": "CustomerOrderArticleLineItem"
+      }
+    },
+    "CustomerOrder": {
+      "sequence": [
+        "Id",
+        "Number",
+        "DescriptiveNumber",
+        "CustomerName",
+        "OrderDate",
+        "CustomerOrderArticleLineItems",
+        "CustomerOrderLaborLineItems",
+        "CustomerOrderJobs",
+        "RequiresArticleAddingConfirmation",
+        "AttributeFields",
+        "Notices"
+      ],
+      "mandatory": [
+        "Id",
+        "Number",
+        "DescriptiveNumber",
+        "CustomerName",
+        "OrderDate",
+        "CustomerOrderArticleLineItems",
+        "CustomerOrderLaborLineItems",
+        "CustomerOrderJobs",
+        "RequiresArticleAddingConfirmation",
+        "AttributeFields",
+        "Notices"
+      ],
+      "children": {
+        "CustomerOrderArticleLineItems": "ArrayOfCustomerOrderArticleLineItem",
+        "CustomerOrderJobs": "ArrayOfCustomerOrderJob",
+        "Notices": "ArrayOfDocumentNotice"
+      }
+    },
+    "CustomerOrderSummary": {
+      "sequence": [
+        "Number",
+        "DescriptiveNumber",
+        "CustomerName",
+        "OrderDate",
+        "ActualQuantity",
+        "TargetQuantity",
+        "Unit",
+        "NoticeSummary"
+      ],
+      "mandatory": [
+        "Number",
+        "DescriptiveNumber",
+        "CustomerName",
+        "OrderDate",
+        "ActualQuantity",
+        "TargetQuantity",
+        "Unit"
+      ],
+      "children": {
+        "NoticeSummary": "DocumentNoticeSummary"
+      }
+    },
+    "ArrayOfCustomerOrderSummary": {
+      "sequence": ["CustomerOrderSummary"],
+      "mandatory": ["CustomerOrderSummary"],
+      "children": {
+        "CustomerOrderSummary": "CustomerOrderSummary"
+      }
+    },
+    "GetCustomerOrderSummariesResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "Type",
+        "DescriptiveType",
+        "CustomerOrderSummaries"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "Type",
+        "DescriptiveType",
+        "CustomerOrderSummaries"
+      ],
+      "children": {
+        "CustomerOrderSummaries": "ArrayOfCustomerOrderSummary"
+      }
+    },
+    "GetCustomerOrderResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "CustomerOrder"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "CustomerOrder"],
+      "children": {
+        "CustomerOrder": "CustomerOrder"
+      }
+    },
+    "InitCustomerOrderResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "CustomerOrder"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "CustomerOrder"],
+      "children": {
+        "CustomerOrder": "CustomerOrder"
+      }
+    },
+    "ArrayOfCustomerOrderLineItem": {
+      "sequence": ["CustomerOrderLineItem"],
+      "mandatory": ["CustomerOrderLineItem"],
+      "children": {
+        "CustomerOrderLineItem": "CustomerOrderLineItem"
+      }
+    },
+    "UpdateCustomerOrderLineItemResponse": {
+      "sequence": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "LineItem",
+        "RelatedLineItems"
+      ],
+      "mandatory": [
+        "StatusCode",
+        "Message",
+        "DisplayMessage",
+        "LineItem",
+        "RelatedLineItems"
+      ],
+      "children": {
+        "LineItem": "CustomerOrderLineItem",
+        "RelatedLineItems": "ArrayOfCustomerOrderLineItem"
+      }
+    },
+    "DeliverAllCustomerOrderLineItemsResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage"]
+    },
+    "FinishCustomerOrderResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage"]
     }
   }
 }

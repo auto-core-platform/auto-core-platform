@@ -74,7 +74,7 @@ function toArticle(row: ArticleRow): ScannerArticle {
   };
 }
 
-function customerName(customer: {
+export function customerName(customer: {
   company_name: string | null;
   first_name: string;
   last_name: string;

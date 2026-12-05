@@ -14,7 +14,23 @@
       "A10602": "Bitte für jeden Reifen eine Profiltiefe eingeben.",
       "A10603": "Der DOT-Code ist ungültig.",
       "A20602": "Dieser Lagerplatz ist bereits belegt.",
-      "A20603": "Dieser Einlagerungsauftrag hat kein Fahrzeug."
+      "A20603": "Dieser Einlagerungsauftrag hat kein Fahrzeug.",
+      "A10702": "Die Nummer gehört zu einem Verkaufs- und einem Werkstattauftrag. Bitte den Barcode des Belegs scannen.",
+      "A10703": "Die Menge ist keine gültige Zahl.",
+      "A20702": "Rückgabe über Reservierung freigeben.",
+      "A20703": "Mehr als reserviert kann nicht entnommen werden.",
+      "A20704": "Die Sollmenge kann am Scanner nicht geändert werden.",
+      "A20705": "Teile im Werkstattauftrag hinzufügen.",
+      "A20706": "Für diese Position ist kein Bestand reserviert.",
+      "A20707": "Es ist keine freie Werkstattkiste vorhanden.",
+      "A20708": "Nicht alle Positionen sind vollständig verfügbar. Es wurde nichts entnommen."
+    },
+    "orders": {
+      "serviceOrder": "Werkstattauftrag",
+      "salesOrder": "Verkaufsauftrag",
+      "awaitingTitle": "Noch nicht eingegangen: {{article}}",
+      "awaitingDetails": "{{quantity}} {{unit}} bestellt, noch nicht ausgebbar.",
+      "awaitingSummary": "Teile noch nicht eingegangen"
     }
   }
 }

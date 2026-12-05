@@ -109,6 +109,55 @@ export type LockRowsFn = (
   ids: readonly string[],
 ) => Promise<void>;
 
+/** Turns the requested picks into the picks to execute, after the context rows are locked. */
+export type ResolvePicksFn = (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  requestedPicks: Map<string, RequestedPick>,
+) => Promise<Map<string, RequestedPick>>;
+
+/**
+ * Async. Reads the requests as absolute issued totals per line and returns what is still missing: total minus
+ * the quantity already staged or consumed on the line's reservations. Called with the lines and reservations
+ * locked, so the issued quantity cannot change before the picks run. Lines at or above their total are dropped.
+ */
+export const resolveMissingToTotals: ResolvePicksFn = async (
+  tx,
+  tenantId,
+  requestedPicks,
+) => {
+  const reservations = await tx.partsReservation.findMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_task_line_item_id: { in: [...requestedPicks.keys()] },
+      status: { not: PartsReservationStatus.CANCELLED },
+    },
+    select: {
+      workshop_task_line_item_id: true,
+      quantity_staged: true,
+      quantity_consumed: true,
+    },
+  });
+  const issuedByLine = new Map<string, Decimal>();
+  for (const reservation of reservations) {
+    const lineId = reservation.workshop_task_line_item_id;
+    issuedByLine.set(
+      lineId,
+      (issuedByLine.get(lineId) ?? new Decimal(0))
+        .add(reservation.quantity_staged)
+        .add(reservation.quantity_consumed),
+    );
+  }
+  const missing = new Map<string, RequestedPick>();
+  for (const [lineId, pick] of requestedPicks) {
+    const delta = pick.quantity.sub(issuedByLine.get(lineId) ?? 0);
+    if (delta.gt(0)) {
+      missing.set(lineId, { ...pick, quantity: delta });
+    }
+  }
+  return missing;
+};
+
 /**
  * Pure function. Computes `quantity - quantityReceived`.
  * Throws `InternalServerErrorException` if the result is negative.
