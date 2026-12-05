@@ -22,7 +22,10 @@ export class MechanicSchedulerService {
 
   constructor(private readonly systemPrisma: SystemPrismaService) {}
 
-  @Cron('59 23 * * *', { name: 'mechanic-shift-close' })
+  @Cron('59 23 * * *', {
+    name: 'mechanic-shift-close',
+    timeZone: 'Europe/Vienna',
+  })
   async closeOrphanedLaborEntries(): Promise<void> {
     await this.run();
   }
