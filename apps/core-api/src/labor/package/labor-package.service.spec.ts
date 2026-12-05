@@ -67,6 +67,7 @@ function build() {
       updateMany: jest.fn(),
     },
     vehicle: { findFirst: jest.fn() },
+    site: { findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }) },
     brand: { findFirst: jest.fn() },
   };
   const tenantContext = {
@@ -75,6 +76,7 @@ function build() {
   const service = new LaborPackageService(
     prisma as never,
     tenantContext as never,
+    { getSiteId: jest.fn().mockResolvedValue('site-1') } as never,
   );
   return { service, tx, prisma };
 }

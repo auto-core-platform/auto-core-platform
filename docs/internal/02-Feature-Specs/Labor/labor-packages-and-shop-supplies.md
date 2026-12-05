@@ -8,7 +8,7 @@
 
 ### Adding a package to a task
 `POST /api/workshop/orders/:id/tasks/:taskId/package-lines { packageId }` (permission `workshop.task.lines.edit`).
-- Uses the version valid today for the order vehicle; none → 422 `WORKSHOP_PACKAGE_NO_VALID_VERSION`.
+- Uses the version valid today (calendar day in the site's time zone, same as the picker and the "Gültig ab" prefill) for the order vehicle; none → 422 `WORKSHOP_PACKAGE_NO_VALID_VERSION`.
 - Inserts one task line per item, tagged with `package_version_id` and a shared `package_group_id`.
 - With a fixed price the price is distributed over the lines in whole cents (decimal-safe, remainder on a residual line), so the lines sum exactly to the fixed price. Without one, item prices are used.
 - Estimate/invoice rendering groups lines by `package_group_id`; the API exposes `packageVersionId` / `packageGroupId` on line items.

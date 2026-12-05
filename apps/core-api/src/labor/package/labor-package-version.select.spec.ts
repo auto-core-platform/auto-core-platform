@@ -4,6 +4,7 @@ import {
   windowsOverlap,
   type PackageVersionWindow,
 } from './labor-package-version.select.js';
+import { businessDayInTimeZone } from './labor-package-business-day.js';
 
 const d = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
 
@@ -93,5 +94,24 @@ describe('windowsOverlap', () => {
     expect(
       windowsOverlap(a, { valid_from: d('2026-07-01'), valid_to: null }),
     ).toBe(false);
+  });
+});
+
+describe('businessDayInTimeZone at a version window boundary', () => {
+  const v1 = version({ version: 1, valid_to: d('2026-06-30') });
+  const v2 = version({ version: 2, valid_from: d('2026-07-01') });
+  // 22:30 UTC on 30 June is already 1 July in Vienna (CEST, UTC+2).
+  const instant = new Date('2026-06-30T22:30:00.000Z');
+
+  it('selects the version of the site-local day, not the UTC day', () => {
+    const vienna = businessDayInTimeZone(instant, 'Europe/Vienna');
+    expect(vienna.toISOString()).toBe('2026-07-01T00:00:00.000Z');
+    expect(selectPackageVersion([v1, v2], vienna, golf)?.id).toBe('v2');
+  });
+
+  it('keeps the earlier version where the local day is still 30 June', () => {
+    const utc = businessDayInTimeZone(instant, 'UTC');
+    expect(utc.toISOString()).toBe('2026-06-30T00:00:00.000Z');
+    expect(selectPackageVersion([v1, v2], utc, golf)?.id).toBe('v1');
   });
 });

@@ -1,3 +1,4 @@
+import { formatLocalDate } from '../src/workshop/workshop-planner.time.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { INestApplication } from '@nestjs/common';
@@ -14,11 +15,10 @@ import { teardownTestApp } from './test-lifecycle.js';
 
 const PREFIX = 'e2e-pkg-';
 
-/** Local calendar day, shifted by `offsetDays`, derived from the same clock as the API. */
+/** Calendar day in the site time zone (default Europe/Vienna), shifted by `offsetDays`; the API's reference date. */
 function isoDay(offsetDays: number): string {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().slice(0, 10);
+  const shifted = new Date(Date.now() + offsetDays * 86_400_000);
+  return formatLocalDate(shifted, 'Europe/Vienna');
 }
 
 describe('Labor packages (e2e)', () => {

@@ -13,6 +13,7 @@ import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { expandPackageItems } from '../labor/package/labor-package-expand.js';
 import { LABOR_PACKAGE_ERROR_CODES } from '../labor/package/labor-package.validation.js';
+import { siteBusinessDay } from '../labor/package/labor-package-business-day.js';
 import { selectPackageVersion } from '../labor/package/labor-package-version.select.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { AddWorkshopTaskPackageResponseDto } from './dto/add-workshop-task-package.dto.js';
@@ -130,14 +131,16 @@ export class WorkshopPackageLineService {
       throw new NotFoundException(`Labor package ${packageId} not found`);
     }
     const vehicle = task.workshop_order.vehicle;
+    const businessDay = await siteBusinessDay(tx, tenantId, siteId);
     const version =
       pkg.make_brand_id !== null && pkg.make_brand_id !== vehicle.make_brand_id
         ? null
-        : selectPackageVersion(pkg.versions, new Date(), vehicle);
+        : selectPackageVersion(pkg.versions, businessDay, vehicle);
     if (!version) {
       throw new UnprocessableEntityException({
         code: LABOR_PACKAGE_ERROR_CODES.NO_VALID_VERSION,
-        message: 'No package version is valid for this vehicle today.',
+        message:
+          'No package version is valid for this vehicle today at this site.',
       });
     }
 

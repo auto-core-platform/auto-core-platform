@@ -68,6 +68,9 @@ function build(
 ) {
   const created: Array<Record<string, unknown>> = [];
   const tx = {
+    site: {
+      findFirst: jest.fn().mockResolvedValue({ timezone: 'Europe/Vienna' }),
+    },
     workshopTask: {
       findFirst: jest.fn().mockResolvedValue({
         line_items_version: 3,

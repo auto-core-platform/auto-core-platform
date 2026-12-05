@@ -5,6 +5,7 @@ import {
   UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma } from '@prisma/client';
+import { SiteContextService } from '../../site/site-context.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type {
@@ -24,6 +25,7 @@ import {
   assertValidVersionInput,
   LABOR_PACKAGE_ERROR_CODES,
 } from './labor-package.validation.js';
+import { siteBusinessDay } from './labor-package-business-day.js';
 import {
   selectPackageVersion,
   windowsOverlap,
@@ -44,6 +46,7 @@ export class LaborPackageService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   async list(
@@ -87,7 +90,11 @@ export class LaborPackageService {
     if (!vehicle) {
       throw new NotFoundException(`Vehicle ${vehicleId} not found`);
     }
-    const today = toDay(new Date().toISOString().slice(0, 10));
+    const today = await siteBusinessDay(
+      this.prisma,
+      tenantId,
+      await this.siteContext.getSiteId(),
+    );
     const term = search?.trim();
     const packages = await this.prisma.laborPackage.findMany({
       where: {

@@ -250,7 +250,7 @@ Each row describes one package version; logical package identity is `code`, row 
 | fitment_year_from | O year | Inclusive bound. |
 | fitment_year_to | O year | Inclusive bound; ordered if both supplied. |
 
-Reject overlapping validity intervals for versions of one package, regardless of fitment. Selection is one version valid on the order's business date whose make/model/year matches; do not pick an arbitrary version on ties. Existing package identity may be matched by unique tenant code only after conflict checks. Version/item storage and the LABOR_PACKAGE mapping are delivered in AUT-643: import `labor_packages.csv` first, then `labor_package_items.csv` (the importer tells the two files apart by the `package_version_external_id` column). A replay updates versions/items by external id and never appends duplicates. LABOR_PACKAGE has no undo.
+Reject overlapping validity intervals for versions of one package, regardless of fitment. Selection is one version valid on the reference date (today, i.e. the calendar day in the site's time zone, not UTC) whose make/model/year matches; do not pick an arbitrary version on ties. Existing package identity may be matched by unique tenant code only after conflict checks. Version/item storage and the LABOR_PACKAGE mapping are delivered in AUT-643: import `labor_packages.csv` first, then `labor_package_items.csv` (the importer tells the two files apart by the `package_version_external_id` column). A replay updates versions/items by external id and never appends duplicates. LABOR_PACKAGE has no undo.
 
 ### `labor_package_items.csv`
 
