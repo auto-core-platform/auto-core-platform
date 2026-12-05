@@ -6026,6 +6026,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/{id}/events/{eventId}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the frozen Einlagerungsschein PDF */
+        get: operations["TyreReceiptController_download"];
+        put?: never;
+        /** Generate the frozen Einlagerungsschein PDF (idempotent) */
+        post: operations["TyreReceiptController_generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/events/{eventId}/receipt/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach the optional customer signature (before the receipt is generated) */
+        post: operations["TyreReceiptController_addSignature"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop-orders/{id}/tyre-measurements": {
         parameters: {
             query?: never;
@@ -14091,6 +14126,30 @@ export interface components {
             employeeId?: string;
             /** Format: date-time */
             occurredAt?: string;
+        };
+        TyreReceiptResponseDto: {
+            eventId: string;
+            receiptNo: string;
+            /**
+             * @description PENDING: queued for the PDF worker; repeat the request later
+             * @enum {string}
+             */
+            status: "READY" | "PENDING";
+            /** @description sha256 of the frozen PDF bytes */
+            sha256: string | null;
+            /** Format: date-time */
+            generatedAt: string | null;
+            /** @example tyre-storage-receipt-v1.0 */
+            legalVersion: string | null;
+            signed: boolean;
+        };
+        TyreReceiptSignatureResponseDto: {
+            eventId: string;
+            signed: boolean;
+            /** Format: date-time */
+            signedAt: string;
+            /** @example tyre-storage-receipt-ack-v1.0 */
+            acknowledgementVersion: string;
         };
         CreateTyreMeasurementDto: {
             wheels: components["schemas"]["CreateTyreWheelDto"][];
@@ -26987,6 +27046,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreReceiptController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    TyreReceiptController_generate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreReceiptResponseDto"];
+                };
+            };
+        };
+    };
+    TyreReceiptController_addSignature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    signerName: string;
+                    /**
+                     * Format: binary
+                     * @description PNG image of the signature (no stroke data)
+                     */
+                    signature: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreReceiptSignatureResponseDto"];
                 };
             };
         };

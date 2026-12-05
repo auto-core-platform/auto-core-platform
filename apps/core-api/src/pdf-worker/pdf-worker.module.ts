@@ -37,6 +37,9 @@ import { KaufvertragPdfArchiveService } from '../vehicle-stock/kaufvertrag/kaufv
 import { KaufvertragPdfRenderer } from '../vehicle-stock/kaufvertrag/kaufvertrag-pdf.renderer.js';
 import { KaufvertragPdfSnapshotService } from '../vehicle-stock/kaufvertrag/kaufvertrag-pdf.snapshot.service.js';
 import { VehicleSaleKaufvertragPdfService } from '../vehicle-stock/kaufvertrag/kaufvertrag-pdf.service.js';
+import { TyreReceiptLegalConfig } from '../tyre-storage/receipt/tyre-receipt.legal-config.js';
+import { TyreReceiptRenderer } from '../tyre-storage/receipt/tyre-receipt.renderer.js';
+import { TyreReceiptService } from '../tyre-storage/receipt/tyre-receipt.service.js';
 import { WarrantyClaimPdfRenderer } from '../warranty-claim/warranty-claim-pdf.renderer.js';
 import { WarrantyClaimPdfService } from '../warranty-claim/warranty-claim-pdf.service.js';
 import { WorkshopEstimatePdfRenderer } from '../workshop/workshop-estimate-pdf.renderer.js';
@@ -67,6 +70,9 @@ import { WorkerPrismaModule } from './worker-prisma.module.js';
     WorkshopEstimatePdfService,
     WarrantyClaimPdfRenderer,
     WarrantyClaimPdfService,
+    TyreReceiptRenderer,
+    TyreReceiptService,
+    TyreReceiptLegalConfig,
     KaufvertragPdfRenderer,
     KaufvertragPdfSnapshotService,
     KaufvertragPdfArchiveService,
