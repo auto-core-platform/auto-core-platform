@@ -13,7 +13,18 @@ import { useAuthSession } from '@/api/auth-session'
 import { AccessLoadFailed } from '@/access/AccessLoadFailed'
 import { RequirePermission } from '@/access/RequirePermission'
 import { can } from '@/access/access'
+import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
 import { useAccess } from '@/access/use-access'
+
+/** The prepare list exists only while the site setting is on and the member may read tyre sets. */
+function TyrePrepareGate({ children }: { children: React.ReactNode }) {
+  const sessionQuery = useAuthSession()
+  const access = useAccess()
+  if (access.failed) return <AccessLoadFailed />
+  if (sessionQuery.isPending || !access.ready) return <PageLoader />
+  const allowed = sessionQuery.data?.tyrePrepareListEnabled === true && canOpenTyrePrepareList(access)
+  return allowed ? <>{children}</> : <Lazy.NotFoundPage />
+}
 
 function BankReconciliationGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
   const sessionQuery = useAuthSession()
@@ -62,6 +73,11 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.stockTransfers} element={<Lazy.StockTransferList />} />
                 <Route path={APP_ROUTE_PATHS.stockTransferDetail} element={<Lazy.StockTransferDetail />} />
                 <Route path={APP_ROUTE_PATHS.tyreStorage} element={<Lazy.TyreStorageListPage />} />
+                <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><Lazy.TyrePreparePage /></TyrePrepareGate>} />
+                <Route
+                  path={APP_ROUTE_PATHS.tyreStoragePreparePrint}
+                  element={<TyrePrepareGate><LightDocumentRoute><Lazy.TyrePreparePrintPage /></LightDocumentRoute></TyrePrepareGate>}
+                />
                 <Route path={APP_ROUTE_PATHS.tyreStorageDetail} element={<Lazy.TyreSetDetailPage />} />
               </Route>
               <Route path={APP_ROUTE_PATHS.dashboard} element={<Lazy.DashboardPage />} />
@@ -215,6 +231,13 @@ export function AppRoutes() {
 export function MechanicRoutes() {
   return (
     <AnimatedRouteTreeShell layoutGroupId="mechanic-routes">
+              <Route element={<LazyNamespaceLayout namespaces={['inventory']} />}>
+                <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><Lazy.TyrePreparePage /></TyrePrepareGate>} />
+                <Route
+                  path={APP_ROUTE_PATHS.tyreStoragePreparePrint}
+                  element={<TyrePrepareGate><LightDocumentRoute><Lazy.TyrePreparePrintPage /></LightDocumentRoute></TyrePrepareGate>}
+                />
+              </Route>
               <Route element={<WorkshopNamespaceLayout />}>
                 <Route path={MECHANIC_ROUTE_PATHS.queue} element={<Lazy.MechanicQueuePage />} />
                 <Route path={MECHANIC_ROUTE_PATHS.taskDetail} element={<Lazy.MechanicTaskDetailPage />} />
