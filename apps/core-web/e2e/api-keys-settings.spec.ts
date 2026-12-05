@@ -3,6 +3,7 @@ import { DE_STATUS } from "./helpers/de-enums";
 import { DE_SETTINGS } from "./helpers/de-settings";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { deErrorCode } from "./helpers/de-errors";
+import rolePermissions from "../src/access/role-permissions.generated.json" with { type: "json" };
 import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
 
 /**
@@ -214,8 +215,50 @@ test.describe("Blueprint: API keys settings", () => {
           body: await page.screenshot(),
           contentType: "image/png",
         });
+
+        if (writeEnabled) {
+          // Grant the scope: the new key shows it in the list.
+          await createDialog.getByLabel(DE_SETTINGS.apiKeys.createDialog.name).fill("Termin-Feed");
+          await writeScope.click();
+          await createDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.createDialog.submit }).click();
+          const tokenDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createdDialog.title });
+          await tokenDialog.getByRole("button", { name: DE_SETTINGS.apiKeys.createdDialog.done }).click();
+          await expect(tokenDialog).toBeHidden();
+          await expect(rowFor(page, "Termin-Feed")).toContainText("appointments:write");
+          await testInfo.attach(`api-key-write-scope-listed-de-${viewport.name}`, {
+            body: await page.screenshot(),
+            contentType: "image/png",
+          });
+        }
       });
     }
+
+    test(`write scope is not offered without the creator's own right (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const adminSet = (rolePermissions as Record<string, string[]>).ADMIN.filter(
+        (permission) => permission !== "workshop.order.create",
+      );
+      await page.addInitScript((permissions) => {
+        window.localStorage.setItem("e2e-public-api-write-enabled", "true");
+        window.localStorage.setItem("e2e-permissions-override", JSON.stringify(permissions));
+      }, adminSet);
+      await mockSettingsBootstrap(page);
+      await mockApiKeys(page, [seededKey]);
+
+      await new AutoCorePage(page, DE_SETTINGS.page.title).navigate("/settings/api-keys");
+      await page.getByRole("button", { name: DE_SETTINGS.apiKeys.createButton }).click();
+      const createDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createDialog.title });
+      await expect(
+        createDialog.getByRole("checkbox", { name: DE_SETTINGS.apiKeys.scopes.customers_read.label, exact: true }),
+      ).toBeVisible();
+      await expect(
+        createDialog.getByRole("checkbox", { name: DE_SETTINGS.apiKeys.scopes.appointments_write.label, exact: true }),
+      ).toHaveCount(0);
+      await testInfo.attach(`api-key-write-scope-not-grantable-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
   }
 
   test("keeps the API keys tab away from SALES users", async ({ page }) => {

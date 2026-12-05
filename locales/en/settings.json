@@ -1777,7 +1777,6 @@
     "loadFailed": "Webhooks could not be loaded",
     "retry": "Try again",
     "emptyState": "No webhooks yet.",
-    "never": "Never",
     "unknownCreator": "Unknown creator",
     "allEvents": "All events",
     "infoLabel": "About webhooks",

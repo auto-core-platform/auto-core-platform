@@ -1777,7 +1777,6 @@
     "loadFailed": "Webhooks konnten nicht geladen werden",
     "retry": "Erneut versuchen",
     "emptyState": "Noch keine Webhooks.",
-    "never": "Nie",
     "unknownCreator": "Unbekannter Ersteller",
     "allEvents": "Alle Ereignisse",
     "infoLabel": "Hinweise zu Webhooks",

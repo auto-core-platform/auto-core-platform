@@ -41,7 +41,7 @@ export function WebhookRow(props: {
       <div className='flex flex-wrap items-center justify-between gap-2'>
         <span className='min-w-0 break-words font-medium'>{endpoint.name}</span>
         <div className='flex flex-wrap gap-1'>
-          <Badge variant={state === 'enabled' ? 'default' : 'outline'}>{t(`webhooks.state.${state}`)}</Badge>
+          <Badge data-testid='webhook-state' variant={state === 'enabled' ? 'default' : 'outline'}>{t(`webhooks.state.${state}`)}</Badge>
           {endpoint.previousSecretActive ? <Badge variant='outline'>{t('webhooks.rotationActive')}</Badge> : null}
         </div>
       </div>

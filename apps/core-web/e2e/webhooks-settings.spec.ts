@@ -185,6 +185,8 @@ test.describe("Blueprint: webhook settings", () => {
       await expect(rotatedDialog.getByLabel(W.secretDialog.label)).toHaveValue(ROTATED_SECRET);
       await rotatedDialog.getByRole("button", { name: W.secretDialog.done }).click();
       await expect(page.getByText(ROTATED_SECRET)).toHaveCount(0);
+      await expect(createdRow.getByText(W.rotationActive)).toBeVisible();
+      expect(listBodies.join("") + responseTexts.join("")).not.toContain(ROTATED_SECRET);
 
       // Revoke: confirm, the row turns revoked and loses its actions.
       await createdRow.getByRole("button", { name: W.actions.revoke }).click();
@@ -192,7 +194,8 @@ test.describe("Blueprint: webhook settings", () => {
         .getByRole("alertdialog", { name: W.revokeDialog.title })
         .getByRole("button", { name: W.revokeDialog.confirm })
         .click();
-      await expect(createdRow).toContainText(W.state.revoked);
+      await expect(page.getByRole("alertdialog")).toBeHidden();
+      await expect(createdRow.getByTestId("webhook-state")).toHaveText(W.state.revoked);
       await expect(createdRow.getByRole("button", { name: W.actions.revoke })).toHaveCount(0);
       expect(calls).toContainEqual({ method: "POST", path: `/api/webhook-endpoints/${NEW_ID}/revoke` });
 
@@ -231,7 +234,9 @@ test.describe("Blueprint: webhook settings", () => {
     await openSettings(page, "/settings");
     await expect(page.getByRole("link", { name: DE_SETTINGS.tabs.webhooks })).toHaveCount(0);
     await page.goto("/settings/webhooks");
+    await expect(page.getByRole("heading", { level: 2, name: "Bürozugang eingeschränkt" })).toBeVisible();
     await expect(page.getByTestId("webhook-row")).toHaveCount(0);
+    await expect(page.getByRole("link", { name: DE_SETTINGS.tabs.webhooks })).toHaveCount(0);
     expect(calls).toHaveLength(0);
     await testInfo.attach("webhooks-tech-denied-de-1280", { body: await page.screenshot(), contentType: "image/png" });
   });

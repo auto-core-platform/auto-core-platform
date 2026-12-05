@@ -148,11 +148,13 @@ export function ApiKeysSettingsTab() {
             <div className='text-xs text-muted-foreground'>{row.original.createdByEmail ?? t('apiKeys.unknownCreator')}</div>
           </div>
         ),
+        meta: { mobile: 'title' },
       },
       {
         id: 'keyPrefix',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('apiKeys.columns.keyPrefix')} />,
         cell: ({ row }) => <code className='font-mono text-xs'>{`${row.original.keyPrefix}…`}</code>,
+        meta: { mobile: 'subtitle' },
       },
       {
         id: 'scopes',
@@ -166,21 +168,25 @@ export function ApiKeysSettingsTab() {
             ))}
           </div>
         ),
+        meta: { mobile: 'additional' },
       },
       {
         id: 'status',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('apiKeys.columns.status')} />,
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
+        meta: { mobile: 'status' },
       },
       {
         id: 'lastUsedAt',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('apiKeys.columns.lastUsed')} />,
         cell: ({ row }) => formatDateTimeOrFallback(row.original.lastUsedAt, t('apiKeys.never')),
+        meta: { mobile: 'hidden' },
       },
       {
         id: 'expiresAt',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('apiKeys.columns.expires')} />,
         cell: ({ row }) => formatDateTimeOrFallback(row.original.expiresAt, t('apiKeys.never')),
+        meta: { mobile: 'hidden' },
       },
       {
         id: 'actions',
