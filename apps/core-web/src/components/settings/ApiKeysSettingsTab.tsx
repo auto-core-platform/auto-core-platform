@@ -11,8 +11,9 @@ import {
   useCreateTenantApiKey,
   useRevokeTenantApiKey,
   useTenantApiKeys,
-  visibleApiKeyScopeOptions,
+  grantableApiKeyScopeOptions,
 } from '@/api/api-keys'
+import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -90,6 +91,7 @@ export function ApiKeysSettingsTab() {
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { data: responseData, error, isLoading, refetch } = useTenantApiKeys()
   const { data: session } = useAuthSession()
+  const access = useAccess()
   const publicApiWriteEnabled = session?.publicApiWriteEnabled === true
   const createMutation = useCreateTenantApiKey()
   const revokeMutation = useRevokeTenantApiKey()
@@ -306,7 +308,7 @@ export function ApiKeysSettingsTab() {
 
             <fieldset className='space-y-3'>
               <legend className='text-sm font-medium'>{t('apiKeys.createDialog.scopesLegend')}</legend>
-              {visibleApiKeyScopeOptions(publicApiWriteEnabled).map((option) => {
+              {grantableApiKeyScopeOptions(publicApiWriteEnabled, access).map((option) => {
                 const checkboxId = `api-key-scope-${option.value}`
                 return (
                   <div key={option.value} className='flex items-start gap-3'>

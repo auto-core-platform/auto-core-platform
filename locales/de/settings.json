@@ -39,7 +39,8 @@
     "notifications": "E-Mail- und Systembenachrichtigungen steuern.",
     "onlineBooking": "Online-Termine für Kunden.",
     "tyreStorage": "QR-Scan, Vorbereiten, Einlagerungsschein.",
-    "scanner": "Scanner-Integration mit autoscan einrichten."
+    "scanner": "Scanner-Integration mit autoscan einrichten.",
+    "webhooks": "Webhook-Endpunkte für Ereignisse verwalten."
   },
   "tabs": {
     "finance": "Finanzen",
@@ -63,7 +64,8 @@
     "customFields": "Eigene Felder",
     "onlineBooking": "Online-Buchung",
     "tyreStorage": "Reifenlager",
-    "scanner": "Scanner (autoscan)"
+    "scanner": "Scanner (autoscan)",
+    "webhooks": "Webhooks"
   },
   "employees": {
     "createButton": "+ Mitarbeiter"
@@ -1769,5 +1771,68 @@
     "summerMonth": "Sommer: Monat",
     "winterDay": "Winter: Tag",
     "winterMonth": "Winter: Monat"
+  },
+  "webhooks": {
+    "createButton": "+ Webhook",
+    "loadFailed": "Webhooks konnten nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "emptyState": "Noch keine Webhooks.",
+    "never": "Nie",
+    "unknownCreator": "Unbekannter Ersteller",
+    "allEvents": "Alle Ereignisse",
+    "infoLabel": "Hinweise zu Webhooks",
+    "info": "Wir senden signierte HTTPS-Anfragen (Port 443) an Ihre URL. Private und lokale Ziele sind nicht erlaubt. Das Secret sehen Sie nur einmal.",
+    "state": {
+      "enabled": "Aktiv",
+      "disabled": "Pausiert",
+      "revoked": "Widerrufen"
+    },
+    "rotationActive": "Altes Secret gültig",
+    "actions": {
+      "rotate": "Secret erneuern",
+      "revoke": "Widerrufen",
+      "testPing": "Testping"
+    },
+    "createDialog": {
+      "title": "Neuer Webhook",
+      "name": "Name",
+      "namePlaceholder": "ERP-Anbindung",
+      "url": "URL",
+      "urlPlaceholder": "https://partner.example.com/hooks",
+      "events": "Ereignisse (optional)",
+      "eventsPlaceholder": "appointment.created, …",
+      "creating": "Wird angelegt…",
+      "submit": "Webhook anlegen",
+      "nameRequired": "Name eingeben.",
+      "urlRequired": "URL eingeben."
+    },
+    "secretDialog": {
+      "createdTitle": "Neues Webhook-Secret",
+      "rotatedTitle": "Secret erneuert",
+      "description": "Dieses Secret wird nur einmal angezeigt.",
+      "label": "Secret",
+      "copy": "Kopieren",
+      "done": "Fertig"
+    },
+    "revokeDialog": {
+      "title": "Webhook widerrufen?",
+      "description": "„{{name}}“ erhält keine Ereignisse mehr. Das kann nicht rückgängig gemacht werden.",
+      "confirm": "Widerrufen"
+    },
+    "rotateDialog": {
+      "title": "Secret erneuern?",
+      "description": "Für „{{name}}“ wird ein neues Secret erzeugt.",
+      "confirm": "Erneuern"
+    },
+    "toast": {
+      "createFailed": "Webhook konnte nicht angelegt werden",
+      "rotateFailed": "Secret konnte nicht erneuert werden",
+      "revoked": "Webhook widerrufen",
+      "revokeFailed": "Webhook konnte nicht widerrufen werden",
+      "copied": "Secret kopiert",
+      "copyFailed": "Kopieren fehlgeschlagen",
+      "pingDelivered": "Testping zugestellt",
+      "pingFailed": "Testping fehlgeschlagen"
+    }
   }
 }

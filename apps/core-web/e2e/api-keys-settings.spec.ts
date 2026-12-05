@@ -3,7 +3,7 @@ import { DE_STATUS } from "./helpers/de-enums";
 import { DE_SETTINGS } from "./helpers/de-settings";
 import { AutoCorePage } from "./pom/AutoCorePage";
 import { deErrorCode } from "./helpers/de-errors";
-import { createMockFinanceSettings, createMockListResponse } from "./utils/mock-factories";
+import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
 
 /**
  * Blueprint: tenant API keys in Settings (AUT-411, ADR-0026).
@@ -44,30 +44,6 @@ const seededKey: MockKey = {
 
 function rowFor(page: Page, text: string) {
   return page.locator('[data-table-row="true"]').filter({ hasText: text }).first();
-}
-
-/** Settings loads these endpoints on mount, whichever tab is open. */
-async function mockSettingsBootstrap(page: Page) {
-  await page.route(AutoCorePage.apiRouteMatcher("/api/finance/settings"), async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(createMockFinanceSettings()),
-    });
-  });
-  await page.route(AutoCorePage.apiRouteMatcher("/api/finance/revenue-groups"), async (route) => {
-    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
-  });
-  await page.route(AutoCorePage.apiRouteMatcher("/api/brands"), async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: "application/json",
-      body: JSON.stringify(createMockListResponse([])),
-    });
-  });
-  await page.route(AutoCorePage.apiRouteMatcher("/api/inventory/locations/tree"), async (route) => {
-    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
-  });
 }
 
 /** Stateful fake of the tenant API key endpoints. Keeps the calls so tests can assert on them. */

@@ -35,6 +35,7 @@ const SETTINGS_TAB_LABEL_KEYS: Record<SettingsTab, `tabs.${keyof typeof settings
   'tyre-storage': 'tabs.tyreStorage',
   team: 'tabs.team',
   'api-keys': 'tabs.apiKeys',
+  webhooks: 'tabs.webhooks',
   'scanner': 'tabs.scanner',
   'audit-logs': 'tabs.auditLogs',
   notifications: 'tabs.notifications',
@@ -61,6 +62,7 @@ export function getSettingsSection(
   navigation: QuickActionSection,
   customFieldsEnabled = false,
   onlineBookingEnabled = false,
+  publicApiWriteEnabled = false,
 ): QuickActionSection {
   // Same rule as the settings page: only members who manage the team see the admin-only tabs.
   const canManage = can(context.access, 'member.read')
@@ -68,7 +70,7 @@ export function getSettingsSection(
 
   return {
     heading: i18n.t('nav:modules.settings'),
-    items: getVisibleTabs(canManage, customFieldsEnabled, canSeeOnlineBookingTab(context.access, onlineBookingEnabled), canSeeTyreSettingsTab(context.access))
+    items: getVisibleTabs(canManage, customFieldsEnabled, canSeeOnlineBookingTab(context.access, onlineBookingEnabled), canSeeTyreSettingsTab(context.access), canManage && publicApiWriteEnabled)
       .map((tab) => ({
         href: getSettingsSectionPath(tab),
         icon: Settings,
@@ -198,11 +200,12 @@ export function getPaletteSections(
   savedViews: readonly SavedView[] = [],
   customFieldsEnabled = false,
   onlineBookingEnabled = false,
+  publicApiWriteEnabled = false,
 ): QuickActionSection[] {
   if (!canOfferPaletteSections(context, query)) return []
 
   const navigation = getNavigationSection(context)
-  const settings = query ? [getSettingsSection(context, navigation, customFieldsEnabled, onlineBookingEnabled)] : []
+  const settings = query ? [getSettingsSection(context, navigation, customFieldsEnabled, onlineBookingEnabled, publicApiWriteEnabled)] : []
   // Saved views show once the user types, so an empty palette stays short.
   const savedViewsSection = getSavedViewsSection(query ? savedViews : [], navigation)
   return filterQuickActionSections(

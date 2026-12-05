@@ -1,0 +1,251 @@
+import { test, expect, type Page } from "@playwright/test";
+import { DE_SETTINGS } from "./helpers/de-settings";
+import { mockSettingsBootstrap } from "./helpers/settings-bootstrap";
+import { AutoCorePage } from "./pom/AutoCorePage";
+
+/** Webhook endpoints in Settings (AUT-1158): OWNER/ADMIN with public_api_write on; secret shown once. */
+
+type MockEndpoint = {
+  id: string;
+  name: string;
+  url: string;
+  eventTypes: string[];
+  enabled: boolean;
+  status: "ACTIVE" | "REVOKED";
+  previousSecretActive: boolean;
+  createdAt: string;
+  createdByEmail: string | null;
+  secretRotatedAt: string | null;
+  revokedAt: string | null;
+};
+
+const NEW_ID = "7c1d2e3f-4a50-4b61-8c72-9d83e4f5a601";
+const NEW_SECRET = `whsec_${"b".repeat(40)}`;
+const ROTATED_SECRET = `whsec_${"c".repeat(40)}`;
+const W = DE_SETTINGS.webhooks;
+
+const seeded: MockEndpoint = {
+  id: "11111111-2222-4333-8444-555555555555",
+  name: "ERP-Anbindung",
+  url: "https://partner.example.com/hooks",
+  eventTypes: [],
+  enabled: true,
+  status: "ACTIVE",
+  previousSecretActive: false,
+  createdAt: "2026-11-01T08:00:00.000Z",
+  createdByEmail: "owner@example.com",
+  secretRotatedAt: null,
+  revokedAt: null,
+};
+
+async function enableFlag(page: Page, role: string, writeEnabled: boolean) {
+  await page.addInitScript(
+    ([r, enabled]) => {
+      window.localStorage.setItem("e2e-active-role", r as string);
+      window.localStorage.setItem("e2e-public-api-write-enabled", enabled ? "true" : "false");
+    },
+    [role, writeEnabled] as const,
+  );
+}
+
+/** Stateful fake of the webhook endpoint API; records every response body so tests can look for the secret. */
+async function mockWebhooks(page: Page, initial: MockEndpoint[]) {
+  const endpoints = [...initial];
+  const calls: { method: string; path: string }[] = [];
+  const listBodies: string[] = [];
+
+  await page.route(/\/api\/webhook-endpoints(\/.*)?(\?.*)?$/, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const method = request.method();
+    calls.push({ method, path });
+    const json = (status: number, body: unknown) =>
+      route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+    if (path === "/api/webhook-endpoints" && method === "GET") {
+      const body = JSON.stringify({ data: endpoints });
+      listBodies.push(body);
+      return route.fulfill({ status: 200, contentType: "application/json", body });
+    }
+    if (path === "/api/webhook-endpoints" && method === "POST") {
+      const payload = request.postDataJSON() as { name: string; url: string; eventTypes?: string[] };
+      const created: MockEndpoint = {
+        ...seeded,
+        id: NEW_ID,
+        name: payload.name,
+        url: payload.url,
+        eventTypes: payload.eventTypes ?? [],
+      };
+      endpoints.unshift(created);
+      return json(201, { ...created, secret: NEW_SECRET });
+    }
+    const target = endpoints.find((endpoint) => path.includes(endpoint.id));
+    if (!target) return json(404, { message: "Not found" });
+    if (path.endsWith("/rotate")) {
+      target.previousSecretActive = true;
+      return json(201, { ...target, secret: ROTATED_SECRET });
+    }
+    if (path.endsWith("/revoke")) {
+      target.status = "REVOKED";
+      target.revokedAt = new Date().toISOString();
+      return json(200, target);
+    }
+    return json(200, { delivered: true, outcome: "DELIVERED", statusCode: 200 });
+  });
+
+  return { calls, listBodies };
+}
+
+async function openSettings(page: Page, path: string) {
+  await mockSettingsBootstrap(page);
+  await new AutoCorePage(page, DE_SETTINGS.page.title).navigate(path);
+}
+
+async function noHorizontalOverflow(page: Page) {
+  const overflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(overflow).toBe(false);
+}
+
+test.describe("Blueprint: webhook settings", () => {
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    test(`flag off hides the webhook manager (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await enableFlag(page, "ADMIN", false);
+      const { calls } = await mockWebhooks(page, [seeded]);
+      await openSettings(page, "/settings");
+
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      await expect(page.getByRole("link", { name: DE_SETTINGS.tabs.webhooks })).toHaveCount(0);
+
+      await page.goto("/settings/webhooks");
+      await expect(page).toHaveURL(/\/settings$/);
+      expect(calls).toHaveLength(0);
+      await noHorizontalOverflow(page);
+      await testInfo.attach(`webhooks-flag-off-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+
+    test(`OWNER creates a webhook, sees the secret once, rotates and revokes (${viewport.name}px)`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      await enableFlag(page, "OWNER", true);
+      const { calls, listBodies } = await mockWebhooks(page, [seeded]);
+      const responseTexts: string[] = [];
+      page.on("response", async (response) => {
+        if (response.url().includes("/api/webhook-endpoints") && response.request().method() === "GET") {
+          responseTexts.push(await response.text().catch(() => ""));
+        }
+      });
+      await openSettings(page, "/settings/webhooks");
+
+      const seededRow = page.getByTestId("webhook-row").filter({ hasText: seeded.name });
+      await expect(seededRow).toBeVisible();
+      await expect(seededRow).toContainText(W.state.enabled);
+
+      await page.getByRole("button", { name: W.createButton }).click();
+      const createDialog = page.getByRole("dialog", { name: W.createDialog.title });
+      await createDialog.getByRole("button", { name: W.createDialog.submit }).click();
+      await expect(createDialog.getByRole("alert")).toHaveText(W.createDialog.nameRequired);
+      await createDialog.getByLabel(W.createDialog.name).fill("Neuer Hook");
+      await createDialog.getByRole("button", { name: W.createDialog.submit }).click();
+      await expect(createDialog.getByRole("alert")).toHaveText(W.createDialog.urlRequired);
+      await createDialog.getByLabel(W.createDialog.url, { exact: true }).fill("https://hooks.example.com/in");
+      await createDialog.getByRole("button", { name: W.createDialog.submit }).click();
+
+      const secretDialog = page.getByRole("dialog", { name: W.secretDialog.createdTitle });
+      await expect(secretDialog).toBeVisible();
+      await expect(secretDialog.getByLabel(W.secretDialog.label)).toHaveValue(NEW_SECRET);
+      await testInfo.attach(`webhooks-secret-once-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      await noHorizontalOverflow(page);
+      await secretDialog.getByRole("button", { name: W.secretDialog.done }).click();
+      await expect(secretDialog).toBeHidden();
+
+      // The secret is gone from the page and from every later list response.
+      await expect(page.getByText(NEW_SECRET)).toHaveCount(0);
+      const createdRow = page.getByTestId("webhook-row").filter({ hasText: "Neuer Hook" });
+      await expect(createdRow).toBeVisible();
+      expect(listBodies.join("") + responseTexts.join("")).not.toContain(NEW_SECRET);
+
+      // Rotate shows the new secret once.
+      await createdRow.getByRole("button", { name: W.actions.rotate }).click();
+      await page
+        .getByRole("alertdialog", { name: W.rotateDialog.title })
+        .getByRole("button", { name: W.rotateDialog.confirm })
+        .click();
+      const rotatedDialog = page.getByRole("dialog", { name: W.secretDialog.rotatedTitle });
+      await expect(rotatedDialog.getByLabel(W.secretDialog.label)).toHaveValue(ROTATED_SECRET);
+      await rotatedDialog.getByRole("button", { name: W.secretDialog.done }).click();
+      await expect(page.getByText(ROTATED_SECRET)).toHaveCount(0);
+
+      // Revoke: confirm, the row turns revoked and loses its actions.
+      await createdRow.getByRole("button", { name: W.actions.revoke }).click();
+      await page
+        .getByRole("alertdialog", { name: W.revokeDialog.title })
+        .getByRole("button", { name: W.revokeDialog.confirm })
+        .click();
+      await expect(createdRow).toContainText(W.state.revoked);
+      await expect(createdRow.getByRole("button", { name: W.actions.revoke })).toHaveCount(0);
+      expect(calls).toContainEqual({ method: "POST", path: `/api/webhook-endpoints/${NEW_ID}/revoke` });
+
+      // Touch targets on phones.
+      if (viewport.width < 640) {
+        const box = await page.getByRole("button", { name: W.createButton }).boundingBox();
+        expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+      }
+      await noHorizontalOverflow(page);
+      await testInfo.attach(`webhooks-revoked-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+    });
+  }
+
+  test("shows an empty state and an error with Retry", async ({ page }, testInfo) => {
+    await enableFlag(page, "ADMIN", true);
+    await mockWebhooks(page, []);
+    await openSettings(page, "/settings/webhooks");
+    await expect(page.getByText(W.emptyState)).toBeVisible();
+    await testInfo.attach("webhooks-empty-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+
+    await page.unroute(/\/api\/webhook-endpoints(\/.*)?(\?.*)?$/);
+    await page.route(/\/api\/webhook-endpoints(\?.*)?$/, (route) =>
+      route.fulfill({ status: 403, contentType: "application/json", body: JSON.stringify({ message: "denied" }) }),
+    );
+    await page.reload();
+    await expect(page.getByRole("button", { name: W.retry })).toBeVisible();
+    await testInfo.attach("webhooks-error-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("a mechanic gets no webhook tab and is sent back to the overview", async ({ page }, testInfo) => {
+    await enableFlag(page, "TECH", true);
+    const { calls } = await mockWebhooks(page, [seeded]);
+    await openSettings(page, "/settings");
+    await expect(page.getByRole("link", { name: DE_SETTINGS.tabs.webhooks })).toHaveCount(0);
+    await page.goto("/settings/webhooks");
+    await expect(page.getByTestId("webhook-row")).toHaveCount(0);
+    expect(calls).toHaveLength(0);
+    await testInfo.attach("webhooks-tech-denied-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  });
+
+  test("Cmd+K reaches the webhook settings", async ({ page }, testInfo) => {
+    await enableFlag(page, "ADMIN", true);
+    await mockWebhooks(page, [seeded]);
+    await openSettings(page, "/settings");
+    await page.keyboard.press("ControlOrMeta+k");
+    await page.getByRole("combobox").first().fill(DE_SETTINGS.tabs.webhooks);
+    const entry = page.getByRole("option", { name: new RegExp(DE_SETTINGS.tabs.webhooks) });
+    await expect(entry).toBeVisible();
+    await testInfo.attach("webhooks-cmdk-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+    await entry.click();
+    await expect(page).toHaveURL(/\/settings\/webhooks$/);
+  });
+});
