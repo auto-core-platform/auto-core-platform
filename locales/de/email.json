@@ -33,5 +33,31 @@
       "closing": "Freundliche Grüße",
       "senderName": "Auto Core Platform"
     }
+  },
+  "onlineBooking": {
+    "accepted": {
+      "subject": "Terminbestätigung {{when}}",
+      "intro": "Ihr Termin bei {{workshop}} ist bestätigt.",
+      "when": "Termin: {{when}}",
+      "type": "Art: {{type}}",
+      "place": "Adresse: {{address}}",
+      "phone": "Telefon: {{phone}}",
+      "cancel": "Zum Absagen oder Ändern rufen Sie uns an oder antworten Sie auf diese E-Mail.",
+      "note": "Dies ist eine Terminbestätigung, keine Auftragserteilung."
+    },
+    "rejected": {
+      "subject": "Ihre Terminanfrage bei {{workshop}}",
+      "intro": "wir können Ihre Terminanfrage nicht bestätigen.",
+      "contact": "Bitte rufen Sie uns an: {{phone}}",
+      "contactNoPhone": "Bitte kontaktieren Sie uns direkt.",
+      "reason": {
+        "NO_CAPACITY": "Zu diesem Zeitpunkt ist kein Platz frei.",
+        "SERVICE_NOT_OFFERED": "Diese Leistung ist online nicht buchbar.",
+        "CONTACT_US": "Wir klären Ihr Anliegen gern persönlich.",
+        "OTHER": "Die Anfrage konnte nicht angenommen werden.",
+        "EXPIRED": "Die Reservierung ist abgelaufen.",
+        "ONLINE_BOOKING_DISABLED": "Die Online-Terminbuchung ist derzeit nicht verfügbar."
+      }
+    }
   }
 }

@@ -4587,6 +4587,10 @@ enum NotificationEventType {
   PUSH_TEST
   LANDING_DEMO_MAGIC_LINK
   LANDING_DEMO_OPERATOR_ALERT
+  /// AUT-1155 ADR-0041 §8: appointment confirmed to the customer of an online booking request.
+  ONLINE_BOOKING_ACCEPTED
+  /// AUT-1155 ADR-0041 §8: neutral notice that a request was rejected or its hold expired.
+  ONLINE_BOOKING_REJECTED
 }
 
 enum NotificationChannel {
