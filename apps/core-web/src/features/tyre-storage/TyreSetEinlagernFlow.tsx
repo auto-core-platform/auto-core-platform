@@ -67,7 +67,8 @@ function EinlagernDialog({ onOpenChange, customerId, vehicleId, existing }: Omit
     initial: prefill,
     season: draft.season || undefined,
     seasonAskedElsewhere: true,
-    collapseDetails: true,
+    collapseDetails: Boolean(prefill),
+    hideDiscard: true,
     submitLabel: t('inventory:tyreStorage.einlagern.submit'),
     onStateChange: discard.onMeasurementState,
   })

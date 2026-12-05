@@ -1583,6 +1583,52 @@ test.describe('AUT-1130: one-step Einlagern flow', () => {
     await testInfo.attach('aut-1130-einlagern-dialog-height-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
+    test(`WHEN the vehicle has an earlier set of the same season THEN the axle details show as a summary and the tread inputs stay empty (${viewport.width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await mockEinlagernRoutes(page)
+      const earlierSet = {
+        ...newSet, id: 'tyre-set-old', status: 'ON_VEHICLE', season: 'WINTER',
+        latestMeasurement: {
+          ...measurement,
+          wheels: measurement.wheels.map((wheel) => ({
+            ...wheel, season: 'WINTER', brand: 'Conti', model: 'WC', size: '205/55 R16', dot: '2321',
+          })),
+        },
+      }
+      await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-1130'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [earlierSet] }) }))
+      const dialog = await openFlowFromList(page)
+      await pickCustomerAndSeason(page, dialog)
+      if (viewport.width < 768) await dialog.getByRole('button', { name: EINLAGERN.next }).click()
+      else await einlagernStep(page, 'measurement').click()
+
+      await expect(dialog.getByTestId('axle-detail-summary').first()).toContainText('Conti WC 205/55 R16 · DOT 2321')
+      for (const position of ['FL', 'FR', 'RL', 'RR'] as const) {
+        await expect(page.getByLabel(`${TREAD_LABEL[position]} ${TREAD_FIELD}`)).toHaveValue('')
+      }
+      await testInfo.attach(`aut-1130-einlagern-prefill-summary-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+
+    test(`WHEN the user closes the flow with edits THEN the discard dialog shows and Abbrechen keeps the values (${viewport.width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      await mockEinlagernRoutes(page)
+      const dialog = await openFlowFromList(page)
+      await pickCustomerAndSeason(page, dialog)
+      await dialog.getByRole('button', { name: /Schließen|Close/ }).first().click()
+
+      const discard = page.getByRole('alertdialog')
+      await expect(discard).toBeVisible()
+      await expect(discard).toContainText(EINLAGERN.discard.title)
+      await testInfo.attach(`aut-1130-einlagern-discard-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await discard.getByRole('button', { name: EINLAGERN.discard.keep }).click()
+      await expect(discard).toHaveCount(0)
+      await expect(dialog.getByLabel(EINLAGERN.label)).toHaveValue('Winter W-1130R')
+      await expect(dialog.getByLabel(EINLAGERN.season)).toHaveValue('WINTER')
+      await testInfo.attach(`aut-1130-einlagern-discard-kept-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
   test('WHEN a TECH user opens the Reifenlager list and Cmd+K THEN there is no create entry point and no Reifensatz einlagern action', async ({ page }, testInfo) => {
     await mockEinlagernRoutes(page, 'TECH')
     await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')

@@ -139,6 +139,32 @@ describe('TyreSetEinlagernFlow', () => {
     }
   })
 
+  it('keeps the detail fields open when the user types a brand and no set was prefilled', async () => {
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    const [brand] = screen.getAllByLabelText(/Marke/)
+    fireEvent.change(brand, { target: { value: 'Conti' } })
+    fillTreads('4,5')
+    expect(screen.queryByTestId('axle-detail-summary')).not.toBeInTheDocument()
+    expect(screen.getAllByLabelText(/Marke/).length).toBeGreaterThan(0)
+    expect(screen.getAllByLabelText(/Größe/).length).toBeGreaterThan(0)
+  })
+
+  it('offers no measurement discard, so the chosen season survives and every wheel is saved with it', async () => {
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    fillTreads('4,5')
+    expect(screen.queryByRole('button', { name: 'Messung verwerfen' })).not.toBeInTheDocument()
+    await chooseRack(/R2/)
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    const { body } = mocks.create.mock.calls[0][0]
+    expect(body.wheels.length).toBeGreaterThan(0)
+    for (const wheel of body.wheels) expect(wheel.season).toBe('WINTER')
+  })
+
   it('does not prefill from a set of another season', async () => {
     mocks.vehicleSets = { data: [{ ...storedSet, id: 'old-summer', season: 'SUMMER' }] }
     renderFlow({ customerId: 'cust-1' })

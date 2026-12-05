@@ -30,6 +30,8 @@ type Props = {
   seasonAskedElsewhere?: boolean
   /** Prefilled axle details show as a summary with a change button. */
   collapseDetails?: boolean
+  /** The caller has its own discard guard; a form reset would drop caller-synced values (season, prefill). */
+  hideDiscard?: boolean
   disabled?: boolean
   submitLabel?: string
   onPhoto?: (file: File) => Promise<string>
@@ -112,11 +114,12 @@ function FormStatusMessages({ pending, error, pendingText }: { pending: boolean;
 }
 
 /** Returned as an element (not a component) so a surrounding `DialogContent` finds the footer as a direct child and pins it. */
-function renderSaveFooter({ form, pending, disabled, submitLabel, t }: {
+function renderSaveFooter({ form, pending, disabled, submitLabel, hideDiscard, t }: {
   form: Form
   pending: boolean
   disabled: boolean
   submitLabel?: string
+  hideDiscard?: boolean
   t: TFunction<'workshop'>
 }) {
   const saving = form.formState.isSubmitting
@@ -124,7 +127,7 @@ function renderSaveFooter({ form, pending, disabled, submitLabel, t }: {
   const defaultLabel = saving ? t('tyreReport.saving') : t('tyreReport.save')
   return (
     <DialogFooter className="sticky bottom-0 z-10 gap-2 bg-background pt-2">
-      {form.formState.isDirty && (
+      {form.formState.isDirty && !hideDiscard && (
         <AlertDialog>
           <AlertDialogTrigger asChild>
             <Button type="button" variant="outline" disabled={isLocked} className="min-h-11">
@@ -329,7 +332,7 @@ export function useTyreMeasurementForm(props: Props) {
       locked={disabled || saving || uploading} onPhoto={capturePhoto} mediaUrls={mediaUrls} collapseDetails={props.collapseDetails}
       onToggleSpare={(checked) => toggleSpare(checked, append, remove, initial)} />
   )
-  const footer = renderSaveFooter({ form, pending, disabled: disabled || uploading, submitLabel, t })
+  const footer = renderSaveFooter({ form, pending, disabled: disabled || uploading, submitLabel, hideDiscard: props.hideDiscard, t })
   const formProps = {
     ref: formRef, noValidate: true, onSubmit: save, onKeyDown: handleEnterKey,
     className: 'min-w-0 space-y-4 [&_input]:scroll-mb-24 [&_select]:scroll-mb-24',
