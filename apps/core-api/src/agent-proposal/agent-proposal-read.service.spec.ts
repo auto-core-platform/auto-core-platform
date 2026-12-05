@@ -181,6 +181,108 @@ describe('AgentProposalReadService', () => {
     expect(rows).toEqual([]);
   });
 
+  it('includes tenant-wide pending proposals without a site with site_id null', async () => {
+    h.mockPrisma.agentProposal.findMany.mockResolvedValue([
+      createMockProposal({
+        id: 'customer-update',
+        action_type: 'customer.update',
+        payload_json: { customer_id: 'c-1', changes: { phone: '+43 1' } },
+        expires_at: new Date('2099-01-01T00:00:00.000Z'),
+      }),
+      createMockProposal({
+        id: 'refund',
+        action_type: 'payment.refund_customer',
+        payload_json: {},
+        expires_at: new Date('2099-01-02T00:00:00.000Z'),
+      }),
+    ]);
+
+    const rows = await h.reads.listPendingApprovalTriageCandidates(tenantId, [
+      'site-1',
+    ]);
+
+    expect(rows.map((row) => [row.entity_id, row.site_id])).toEqual([
+      ['customer-update', null],
+      ['refund', null],
+    ]);
+    expect(rows[0]).toMatchObject({
+      kind: 'PENDING_APPROVAL',
+      allowed_action: 'APPROVE_REJECT',
+    });
+  });
+
+  it('drops site-bound proposals without a stored site and previews outside authorized sites', async () => {
+    h.mockPrisma.agentProposal.findMany.mockResolvedValue([
+      createMockProposal({
+        id: 'bound-no-site',
+        action_type: 'workshop_order.create',
+        payload_json: {},
+        expires_at: new Date('2099-01-01T00:00:00.000Z'),
+      }),
+      createMockProposal({
+        id: 'tenant-wide-other-site',
+        action_type: 'customer.update',
+        payload_json: {},
+        preview_json: { execution_context: { site_id: 'site-other' } },
+        expires_at: new Date('2099-01-01T00:00:00.000Z'),
+      }),
+    ]);
+
+    const rows = await h.reads.listPendingApprovalTriageCandidates(tenantId, [
+      'site-1',
+    ]);
+
+    expect(rows).toEqual([]);
+  });
+
+  it('returns exactly the decidable proposals for a mixed pending set', async () => {
+    const far = new Date('2099-01-01T00:00:00.000Z');
+    h.mockPrisma.agentProposal.findMany.mockResolvedValue([
+      createMockProposal({
+        id: 'order-allowed',
+        action_type: 'workshop_order.add_line',
+        payload_json: { order_id: 'wo-allowed' },
+        expires_at: far,
+      }),
+      createMockProposal({
+        id: 'tenant-wide',
+        action_type: 'customer.update',
+        payload_json: {},
+        expires_at: far,
+      }),
+      createMockProposal({
+        id: 'order-other-site',
+        action_type: 'workshop_order.add_line',
+        payload_json: { order_id: 'wo-other' },
+        expires_at: far,
+      }),
+      createMockProposal({
+        id: 'site-bound-no-site',
+        action_type: 'workshop_order.create',
+        payload_json: {},
+        expires_at: far,
+      }),
+      createMockProposal({
+        id: 'add-line-no-order',
+        action_type: 'workshop_order.add_line',
+        payload_json: {},
+        expires_at: far,
+      }),
+    ]);
+    h.mockPrisma.workshopOrder.findMany.mockResolvedValue([
+      { id: 'wo-allowed', site_id: 'site-1' },
+    ]);
+
+    const rows = await h.reads.listPendingApprovalTriageCandidates(tenantId, [
+      'site-1',
+    ]);
+
+    expect(rows.map((row) => row.entity_id).sort()).toEqual([
+      'order-allowed',
+      'tenant-wide',
+    ]);
+  });
+
   it('omits proposals that are no longer pending after a concurrent decision', async () => {
     const stillPending = createMockProposal({
       id: 'still-pending',
