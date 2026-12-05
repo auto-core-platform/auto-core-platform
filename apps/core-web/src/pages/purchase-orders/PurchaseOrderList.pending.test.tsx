@@ -43,13 +43,16 @@ let listGate: Promise<Response> | null = null
 const pastSkeleton = () => act(() => new Promise((done) => setTimeout(done, 350)))
 const activatedSkeleton = () => document.querySelector('tbody .animate-pulse')
 
+/** A non-cursor sort keeps the paged offset list whose refetch lifecycle these tests cover (AUT-961). */
+const OFFSET_LIST = '/purchase-orders?sortField=vendor&sortDirection=asc'
+
 function renderList() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
       <SavedViewsProvider userKey="test-user">
         <DashboardWidgetsProvider userKey="test-user">
-          <MemoryRouter initialEntries={['/purchase-orders']}>
+          <MemoryRouter initialEntries={[OFFSET_LIST]}>
             <Routes>
               <Route path="/purchase-orders" element={<PurchaseOrderList />} />
               <Route path="/purchase-orders/:id" element={<p>confirmed-order</p>} />

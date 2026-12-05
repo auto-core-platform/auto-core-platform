@@ -8,12 +8,7 @@ import {
   Param,
   Query,
 } from '@nestjs/common';
-import {
-  ApiCreatedResponse,
-  ApiOkResponse,
-  ApiQuery,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { LaborService } from './labor.service.js';
 import { LaborCategoryService } from './labor-category.service.js';
 import {
@@ -29,7 +24,15 @@ import {
   SoftDeleteResponseDto,
   UpdateLaborOperationDto,
   LaborOperationSearchResponseDto,
+  ResolveLaborOperationQueryDto,
+  ResolvedLaborOperationResponseDto,
 } from './dto/labor-operation.dto.js';
+
+import {
+  ApiLaborSearchQuery,
+  LaborSearch,
+  type LaborSearchParams,
+} from './labor-search-query.js';
 
 @ApiTags('labor')
 @Controller('labor')
@@ -41,17 +44,11 @@ export class LaborController {
 
   @Get('search')
   @ApiOkResponse({ type: LaborOperationSearchResponseDto })
-  @ApiQuery({ name: 'q', required: true, schema: { type: 'string' } })
-  @ApiQuery({
-    name: 'workshopOrderId',
-    required: true,
-    schema: { type: 'string' },
-  })
+  @ApiLaborSearchQuery()
   search(
-    @Query('q') query?: string,
-    @Query('workshopOrderId') workshopOrderId?: string,
+    @LaborSearch() { query, workshopOrderId, makeBrandId }: LaborSearchParams,
   ) {
-    return this.laborService.search(query, workshopOrderId);
+    return this.laborService.search(query, workshopOrderId, makeBrandId);
   }
 
   // ── Labor Operations ──────────────────────────────────────────────────
@@ -66,6 +63,15 @@ export class LaborController {
   @ApiOkResponse({ type: LaborOperationResponseDto })
   getOperation(@Param('id') id: string) {
     return this.laborService.findOne(id);
+  }
+
+  @Get('operations/:id/resolved')
+  @ApiOkResponse({ type: ResolvedLaborOperationResponseDto })
+  getResolvedOperation(
+    @Param('id') id: string,
+    @Query() query: ResolveLaborOperationQueryDto,
+  ) {
+    return this.laborService.resolve(id, query.vehicleId, query.customerId);
   }
 
   @Post('operations')

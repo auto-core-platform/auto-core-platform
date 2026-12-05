@@ -249,7 +249,7 @@ export class InvoiceWorkshopDraftProposeService {
     tenantId: string,
     siteId: string,
   ): InvoiceDraftProposePreview {
-    const customer = order.customer;
+    const customer = order.bill_to_customer ?? order.customer;
     if (!customer?.id) {
       throw new ConflictException('Workshop order has no customer to invoice');
     }

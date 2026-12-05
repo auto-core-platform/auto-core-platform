@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { buildMakeBrandWhere } from '../labor/labor-resolve.helpers.js';
 
 const SEARCH_LIMIT = 20;
 
@@ -81,7 +82,7 @@ export class CatalogService {
     private readonly siteContext: SiteContextService,
   ) {}
 
-  async search(query: string, workshopOrderId: string) {
+  async search(query: string, workshopOrderId: string, makeBrandId?: number) {
     const tenantId = await this.tenantContext.getTenantId();
     const { trimmedQuery, trimmedWorkshopOrderId } = this.validateSearchInput(
       query,
@@ -93,7 +94,12 @@ export class CatalogService {
       trimmedWorkshopOrderId,
     );
     const { laborOperations, masterParts, catalogItems } =
-      await this.querySearchEntities(tenantId, trimmedQuery, vehicle);
+      await this.querySearchEntities(
+        tenantId,
+        trimmedQuery,
+        vehicle,
+        makeBrandId ?? vehicle.make_brand_id,
+      );
 
     const partResults = this.transformPartResults(catalogItems, masterParts);
     const labor = laborOperations.map((operation) => ({
@@ -142,6 +148,7 @@ export class CatalogService {
             model: true,
             year: true,
             engine_code: true,
+            make_brand_id: true,
           },
         },
       },
@@ -165,7 +172,9 @@ export class CatalogService {
       year: number;
       engine_code: string | null;
     },
+    makeBrandId: number | null,
   ) {
+    const makeWhere = buildMakeBrandWhere(makeBrandId);
     const laborFitmentFilter: Prisma.LaborFitmentWhereInput =
       buildFitmentFilter(
         vehicle.make,
@@ -187,6 +196,7 @@ export class CatalogService {
           is_active: true,
           AND: [
             buildLaborTextSearchFilter(query),
+            ...(makeWhere ? [makeWhere] : []),
             {
               OR: [
                 { fitments: { some: laborFitmentFilter } },

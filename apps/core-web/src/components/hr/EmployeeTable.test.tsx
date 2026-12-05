@@ -6,6 +6,7 @@ import type { Employee } from '@/api/employees'
 import { useCreateEmployee, useDeleteEmployee, useEmployees, useUpdateEmployee } from '@/api/employees'
 import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import deHr from '../../../../../locales/de/hr.json'
+import { can } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
 import type { FixtureRole } from '@/access/role-permissions'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -117,6 +118,7 @@ function renderEmployeeTable(role: 'OWNER' | 'ADMIN' | 'SALES') {
   return render(
     <MemoryRouter>
       <EmployeeTable
+        canEditHr={can(accessForRole(session.role), 'hr.leave_balance.update')}
         createOpen={false}
         onCreateOpenChange={vi.fn()}
       />
@@ -369,6 +371,7 @@ describe('EmployeeTable', () => {
     render(
       <MemoryRouter>
         <EmployeeTable
+          canEditHr
           createOpen
           onCreateOpenChange={onCreateOpenChange}
         />
@@ -403,6 +406,7 @@ describe('EmployeeTable', () => {
     render(
       <MemoryRouter>
         <EmployeeTable
+          canEditHr
           createOpen
           onCreateOpenChange={onCreateOpenChange}
         />

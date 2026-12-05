@@ -1,0 +1,49 @@
+{
+  "format_version": "1.1",
+  "source_name": "synthetic_dms",
+  "source_system": "synthetic_dms:synth_fixture",
+  "source_company_code": "synth_fixture",
+  "extracted_at": "2026-10-19T08:00:00Z",
+  "cutover_date": "2026-11-01",
+  "currency": "EUR",
+  "files": [
+    {
+      "name": "customers.csv",
+      "sha256": "eaf7657f9ab6b13373d31de0b203a4f3e26cfdd6acee6aee1eb564c7ebae3622",
+      "row_count": 8
+    },
+    {
+      "name": "open_items.csv",
+      "sha256": "beb4fad573d8479e2b4be42c013ab315b94ce3abee3ade409853a0bae7b043c2",
+      "row_count": 3
+    }
+  ],
+  "assets": [],
+  "control_totals": {
+    "counts_by_type": {
+      "customers": 8,
+      "open_items": 3
+    },
+    "stock_value": null,
+    "open_items": "88.00",
+    "document_totals": [],
+    "domain_counts": {
+      "vehicle_parties": null,
+      "vehicle_due_dates": null,
+      "vehicle_notices": null,
+      "tyre_sets": null,
+      "open_orders": null,
+      "open_order_lines": null,
+      "legacy_documents": null,
+      "open_items": {
+        "INVOICE": 2,
+        "CREDIT_MEMO": 1,
+        "PAYMENT": 0,
+        "REFUND": 0,
+        "REMINDER_FEE": 0
+      }
+    },
+    "open_orders_net": null,
+    "open_items_as_of": "2026-10-31"
+  }
+}

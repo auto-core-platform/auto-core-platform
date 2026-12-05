@@ -107,6 +107,7 @@ function memberUser(principal: MatrixPrincipal): AuthenticatedUser {
       expiresAt: null,
       revokedAt: null,
       rateLimitPerMinute: 60,
+      publicApiWriteEnabled: true,
     });
   }
   return {
@@ -203,6 +204,7 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
           expiresAt: null,
           revokedAt: null,
           rateLimitPerMinute: 60,
+          publicApiWriteEnabled: true,
         }),
       consumeRateLimit: () => Promise.resolve({ allowed: true }),
       touchLastUsed: () => Promise.resolve(),
@@ -230,7 +232,11 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
               Promise.resolve({ bank_reconciliation_enabled: true }),
           },
           tenant: {
-            findFirst: () => Promise.resolve({ custom_fields_enabled: true }),
+            findFirst: () =>
+              Promise.resolve({
+                custom_fields_enabled: true,
+                online_booking_enabled: true,
+              }),
           },
         },
       },

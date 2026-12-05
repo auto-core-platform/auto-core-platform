@@ -1,3 +1,4 @@
+import { VehicleNoticeBanner } from "@/components/vehicles/VehicleNoticeBanner";
 import { RefreshCw } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
@@ -92,6 +93,8 @@ export function MechanicTaskDetailView({
       />
 
       <VehicleInfoCard task={task} />
+
+      <VehicleNoticeBanner vehicleId={task.vehicle.id} />
 
       {task.taskTitle === PICKERL_TASK_TITLE && (
         <MechanicTaskInspectionChecklist

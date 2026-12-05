@@ -1,0 +1,103 @@
+import { useTranslation } from 'react-i18next'
+import { Badge } from '@/components/ui/badge'
+import { Card, CardContent } from '@/components/ui/card'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import type { LegacyOpenItem } from '@/api/useLegacyOpenItems'
+import { formatDateShort } from '@/lib/format'
+import { formatCurrency } from '@/lib/utils'
+
+function useItemLabels() {
+  const { t } = useTranslation('finance')
+  return {
+    docType: (item: LegacyOpenItem) => {
+      switch (item.doc_type) {
+        case 'INVOICE':
+          return t('legacyOpenItems.docType.INVOICE')
+        case 'CREDIT_MEMO':
+          return t('legacyOpenItems.docType.CREDIT_MEMO')
+        case 'PAYMENT':
+          return t('legacyOpenItems.docType.PAYMENT')
+        case 'REFUND':
+          return t('legacyOpenItems.docType.REFUND')
+        case 'REMINDER_FEE':
+          return t('legacyOpenItems.docType.REMINDER_FEE')
+        default:
+          return item.doc_type
+      }
+    },
+    due: (item: LegacyOpenItem) => (item.due_date ? formatDateShort(item.due_date) : t('legacyOpenItems.dueUnknown')),
+  }
+}
+
+function OverdueBadge({ item }: { item: LegacyOpenItem }) {
+  const { t } = useTranslation('finance')
+  return item.overdue ? <Badge variant='destructive'>{t('legacyOpenItems.overdue')}</Badge> : null
+}
+
+export function LegacyOpenItemsTable({ items }: { items: LegacyOpenItem[] }) {
+  const { t } = useTranslation('finance')
+  const labels = useItemLabels()
+  return (
+    <div className='hidden md:block'>
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>{t('legacyOpenItems.columns.customer')}</TableHead>
+            <TableHead>{t('legacyOpenItems.columns.docType')}</TableHead>
+            <TableHead>{t('legacyOpenItems.columns.docNo')}</TableHead>
+            <TableHead>{t('legacyOpenItems.columns.docDate')}</TableHead>
+            <TableHead>{t('legacyOpenItems.columns.dueDate')}</TableHead>
+            <TableHead className='text-right'>{t('legacyOpenItems.columns.original')}</TableHead>
+            <TableHead className='text-right'>{t('legacyOpenItems.columns.remaining')}</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {items.map((item) => (
+            <TableRow key={item.id} data-testid='legacy-open-item-row'>
+              <TableCell>{item.customer_name}</TableCell>
+              <TableCell>{labels.docType(item)}</TableCell>
+              <TableCell>{item.doc_no}</TableCell>
+              <TableCell>{formatDateShort(item.doc_date)}</TableCell>
+              <TableCell>
+                <span className='mr-2'>{labels.due(item)}</span>
+                <OverdueBadge item={item} />
+              </TableCell>
+              <TableCell className='text-right'>{formatCurrency(item.original_amount, item.currency)}</TableCell>
+              <TableCell className='text-right font-medium'>
+                {formatCurrency(item.remaining_amount, item.currency)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </div>
+  )
+}
+
+export function LegacyOpenItemsCards({ items }: { items: LegacyOpenItem[] }) {
+  const { t } = useTranslation('finance')
+  const labels = useItemLabels()
+  return (
+    <ul className='space-y-3 md:hidden'>
+      {items.map((item) => (
+        <li key={item.id} data-testid='legacy-open-item-card'>
+          <Card>
+            <CardContent className='space-y-1 p-4'>
+              <div className='flex items-start justify-between gap-2'>
+                <span className='font-medium'>{item.customer_name}</span>
+                <span className='font-semibold'>{formatCurrency(item.remaining_amount, item.currency)}</span>
+              </div>
+              <p className='text-sm text-muted-foreground'>
+                {labels.docType(item)} {item.doc_no}
+              </p>
+              <p className='flex flex-wrap items-center gap-2 text-sm text-muted-foreground'>
+                <span>{t('legacyOpenItems.columns.dueDate')}: {labels.due(item)}</span>
+                <OverdueBadge item={item} />
+              </p>
+            </CardContent>
+          </Card>
+        </li>
+      ))}
+    </ul>
+  )
+}

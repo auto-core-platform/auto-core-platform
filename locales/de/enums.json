@@ -183,11 +183,15 @@
     "SUPPLIER_PRICE_LIST": "Lieferantenpreisliste",
     "LABOR_OPERATION": "Arbeitswerte",
     "VEHICLE_PARTY": "Fahrzeugbeteiligte",
+    "LEGACY_OPEN_ITEM": "Offene Posten Vorsystem",
     "VEHICLE_DUE_DATE": "Fahrzeugfälligkeiten",
     "TYRE_SET": "Reifensätze",
     "VENDOR": "Lieferant",
     "PART": "Teile",
-    "LABOR_PRICE_GROUP": "Arbeitspreisgruppen"
+    "LABOR_STANDARD_TIME": "Vorgabezeiten",
+    "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
+    "VEHICLE_NOTICE": "Fahrzeughinweise",
+    "STOCK_OPENING_BALANCE": "Eröffnungsbestand"
   },
   "importField": {
     "customer": {
@@ -502,5 +506,17 @@
     },
     "workshop_order_ready": "Auftrag abholbereit",
     "generic": "E-Mail-Vorlage"
+  },
+  "vehicleNoticeType": {
+    "CAMPAIGN": "Kampagne",
+    "RECALL": "Rückruf",
+    "REMARK": "Hinweis",
+    "WARNING": "Warnung",
+    "SERVICE_DUE": "Service fällig"
+  },
+  "vehicleNoticeStatus": {
+    "OPEN": "Offen",
+    "DONE": "Erledigt",
+    "DISMISSED": "Verworfen"
   }
 }

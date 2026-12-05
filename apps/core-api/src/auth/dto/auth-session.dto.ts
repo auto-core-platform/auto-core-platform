@@ -104,6 +104,23 @@ export class AuthSessionResponseDto {
   @ApiProperty()
   bankReconciliationEnabled!: boolean;
 
+  @ApiProperty()
+  tyreQrScanEnabled!: boolean;
+
+  @ApiProperty()
+  tyrePrepareListEnabled!: boolean;
+
+  @ApiProperty()
+  tyreStorageReceiptEnabled!: boolean;
+
   @ApiPropertyOptional()
   customFieldsEnabled?: boolean;
+
+  @ApiPropertyOptional()
+  onlineBookingEnabled?: boolean;
+  @ApiPropertyOptional({
+    description:
+      'Tenant flag public_api_write (default off). Gates the write-scope picker for API keys.',
+  })
+  publicApiWriteEnabled?: boolean;
 }

@@ -77,7 +77,9 @@
     "bankReconciliation": "Bankabgleich",
     "purchaseBills": "Eingangsrechnungen",
     "finance": "Finanzeinstellungen",
-    "settings": "Einstellungen"
+    "settings": "Einstellungen",
+    "openCampaigns": "Offene Aktionen",
+    "legacyOpenItems": "Offene Posten Vorsystem"
   },
   "search": {
     "label": "Suche",

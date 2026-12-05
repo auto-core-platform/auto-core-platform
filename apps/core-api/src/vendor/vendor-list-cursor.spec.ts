@@ -1,0 +1,63 @@
+import {
+  assertNoVendorOffsetParams,
+  buildVendorCursorWhere,
+  parseVendorSortDirection,
+  resolveVendorCursorLimit,
+  resolveVendorCursorSort,
+  vendorListFilterContext,
+} from './vendor-list-cursor.js';
+
+describe('supplier list cursor helpers', () => {
+  it.each([
+    [undefined, undefined, 'name', 'asc'],
+    ['name', 'desc', 'name', 'desc'],
+    ['createdAt', undefined, 'createdAt', 'asc'],
+  ] as const)(
+    'WHEN sort is (%s, %s) THEN the cursor sort is %s %s',
+    (sortField, sortDirection, field, direction) => {
+      expect(resolveVendorCursorSort(sortField, sortDirection)).toMatchObject({
+        field,
+        direction,
+      });
+    },
+  );
+
+  it.each(['email', 'account_number', 'constructor', '__proto__'])(
+    'WHEN sort is %s THEN it is rejected with LIST_CURSOR_SORT_UNSUPPORTED',
+    (sortField) => {
+      expect(() => resolveVendorCursorSort(sortField)).toThrow(
+        expect.objectContaining({
+          response: expect.objectContaining({
+            code: 'LIST_CURSOR_SORT_UNSUPPORTED',
+          }),
+        }),
+      );
+    },
+  );
+
+  it('WHEN offset paging is mixed in THEN it is rejected', () => {
+    expect(() => assertNoVendorOffsetParams({ pageSize: '10' })).toThrow(
+      expect.objectContaining({
+        response: expect.objectContaining({
+          code: 'LIST_CURSOR_PARAM_FORBIDDEN',
+        }),
+      }),
+    );
+    expect(() => assertNoVendorOffsetParams({})).not.toThrow();
+  });
+
+  it('WHEN input is odd THEN direction and limit are normalized', () => {
+    expect(parseVendorSortDirection('sideways')).toBeUndefined();
+    expect(parseVendorSortDirection('desc')).toBe('desc');
+    expect(resolveVendorCursorLimit()).toBe(50);
+    expect(resolveVendorCursorLimit('500')).toBe(100);
+  });
+
+  it('WHEN a search is set THEN it covers name, email and account number inside the tenant', () => {
+    expect(buildVendorCursorWhere('t', {})).toEqual({ tenant_id: 't' });
+    const where = buildVendorCursorWhere('t', { search: 'a' });
+    expect(where.tenant_id).toBe('t');
+    expect(where.OR).toHaveLength(3);
+    expect(vendorListFilterContext({ search: 'a' })).toEqual({ search: 'a' });
+  });
+});

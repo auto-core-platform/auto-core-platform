@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 export function NoAccessState() {
   const { t } = useTranslation('common')
   return (
-    <div role="status" className="flex min-h-[40vh] items-center justify-center px-4 text-center text-sm text-muted-foreground">
+    <div role="status" className="flex min-h-80 items-center justify-center px-4 text-center text-sm text-muted-foreground">
       {t('access.none')}
     </div>
   )

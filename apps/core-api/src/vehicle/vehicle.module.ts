@@ -6,6 +6,8 @@ import { VehicleNovaController } from './vehicle-nova.controller.js';
 import { VehicleInspectionRecordController } from './vehicle-inspection-record.controller.js';
 import { VehiclePartyController } from './vehicle-party.controller.js';
 import { VehiclePartyService } from './vehicle-party.service.js';
+import { VehicleNoticeController } from './vehicle-notice.controller.js';
+import { VehicleNoticeService } from './vehicle-notice.service.js';
 import { VehicleInspectionRecordService } from './vehicle-inspection-record.service.js';
 import {
   SandboxVehicleIdentityProvider,
@@ -49,6 +51,7 @@ import { VehicleListService } from './vehicle-list.service.js';
     VehicleController,
     VehicleInspectionRecordController,
     VehiclePartyController,
+    VehicleNoticeController,
   ],
   providers: [
     VehicleService,
@@ -60,6 +63,7 @@ import { VehicleListService } from './vehicle-list.service.js';
     NovaCalculationService,
     VehicleInspectionRecordService,
     VehiclePartyService,
+    VehicleNoticeService,
     VehicleIdentityService,
     VehicleValuationService,
     SandboxVehicleIdentityProvider,

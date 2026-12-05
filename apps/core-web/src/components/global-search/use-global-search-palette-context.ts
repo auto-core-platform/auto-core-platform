@@ -9,6 +9,7 @@ import { useDueTyreSets } from '@/api/tyre-storage'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { areHrLeavePageActionsHidden, createHrEmployeeActions, createHrLeavePageActions } from '@/features/actions/hr-actions'
 import { createPurchaseOrderListActions, createVendorListActions } from '@/features/actions/purchasing-vendor-actions'
+import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
 import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
 import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
 import { createVehiclePurchaseActions, createVehicleSaleActions, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
@@ -94,6 +95,10 @@ function tyreStorageActions(c: PageActionsCtx): PaletteItems {
 }
 
 const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> = {
+  [APP_ROUTE_PATHS.legacyOpenItems]: (c) => {
+    const action = createLegacyOpenItemsExportAction(c.translations.finance)
+    return mapRegistryActionsToPalette([action], c.access, { hasItems: true }, { exportCsv: () => openDialog(c, action.id) }, () => '')
+  },
   [APP_ROUTE_PATHS.vehiclePickerlDue]: (c) => {
     const action = createPickerlExportAction(c.translations.vehicles)
     return mapRegistryActionsToPalette([action], c.access, {}, { exportCsv: async () => openDialog(c, action.id) }, () => '')

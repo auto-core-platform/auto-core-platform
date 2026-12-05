@@ -1,3 +1,4 @@
+import { createLegacyOpenItemsExportAction } from './legacy-open-item-actions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, renderHook, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
@@ -36,6 +37,7 @@ import {
 import { createInventoryBulkActions } from './inventory-bulk-actions'
 import { createInventoryLedgerActions } from './inventory-ledger-actions'
 import { createImportJobRowActions } from './import-job-row-actions'
+import { createOpenCampaignsPagerActions, createVehicleNoticeActions } from './vehicle-notice-actions'
 import { createVehiclePickerlContactAction, createVehicleRowActions } from './vehicle-row-actions'
 import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
@@ -74,6 +76,7 @@ import {
   createVehicleStockDetailActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
+import { listVehicleListingActions } from './vehicle-listing-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
 
 type RecordItem = { id: string; status: string }
@@ -151,6 +154,8 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVehiclePageActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createVehicleInspectionActions(passthroughT as TFunction<'vehicles'>)),
       createVehiclePartyEndAction(passthroughT as TFunction<'vehicles'>),
+      ...Object.values(createVehicleNoticeActions(passthroughT as TFunction<'vehicles'>)),
+      ...Object.values(createOpenCampaignsPagerActions(passthroughT as TFunction<'vehicles'>)),
       createPickerlExportAction(passthroughT as TFunction<'vehicles'>),
       ...createCustomerRowActions(passthroughT as TFunction<'customers'>),
       ...createWorkshopOrderRowActions(passthroughT as TFunction<'workshop'>),
@@ -190,6 +195,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVehicleStockDetailActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehiclePurchaseActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehicleSaleActions(passthroughT as TFunction<'vehicleStock'>)),
+      ...listVehicleListingActions(passthroughT as TFunction<'vehicleStock'>),
       ...listVehicleStockReportsActions(passthroughT as TFunction<'vehicleStock'>),
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).create,
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove,
@@ -200,6 +206,7 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).deleteItem,
       ...Object.values(createVendorListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),
+      createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

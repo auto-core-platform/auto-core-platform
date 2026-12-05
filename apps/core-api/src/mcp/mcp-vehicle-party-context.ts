@@ -1,3 +1,4 @@
+import { VehicleNoticeStatus, VehicleNoticeType } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import {
   activePartyWhere,
@@ -87,6 +88,58 @@ export async function loadMcpOpenServiceDue(
       due_mileage: row.due_mileage,
       external_ref: row.external_ref,
       source: row.source,
+    })),
+  };
+}
+
+const OPEN_NOTICE_TYPES = [
+  VehicleNoticeType.CAMPAIGN,
+  VehicleNoticeType.RECALL,
+  VehicleNoticeType.REMARK,
+  VehicleNoticeType.WARNING,
+];
+
+/** Open campaign, recall, remark, and warning notices of a vehicle. Read only. */
+export async function loadMcpOpenNotices(
+  prisma: PrismaService,
+  tenantId: string,
+  vehicleId: string,
+) {
+  const where = {
+    tenant_id: tenantId,
+    vehicle_id: vehicleId,
+    status: VehicleNoticeStatus.OPEN,
+    type: { in: OPEN_NOTICE_TYPES },
+  };
+  const [total, rows] = await Promise.all([
+    prisma.vehicleNotice.count({ where }),
+    prisma.vehicleNotice.findMany({
+      where,
+      orderBy: [{ type: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      take: OPEN_DUE_DATE_LIMIT,
+      select: {
+        id: true,
+        type: true,
+        title: true,
+        body: true,
+        external_ref: true,
+        due_date: true,
+        source: true,
+        resolved_workshop_order_id: true,
+      },
+    }),
+  ]);
+  return {
+    total,
+    rows: rows.map((row) => ({
+      id: row.id,
+      type: row.type,
+      title: row.title,
+      body: row.body,
+      external_ref: row.external_ref,
+      due_date: dateToDay(row.due_date),
+      source: row.source,
+      workshop_order_id: row.resolved_workshop_order_id,
     })),
   };
 }

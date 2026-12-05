@@ -12,6 +12,7 @@ import {
   CircleDot,
   ClipboardCheck,
   ClipboardList,
+  FileClock,
   FileSignature,
   FileText,
   Gauge,
@@ -27,6 +28,7 @@ import {
   ShoppingCart,
   Store,
   Truck,
+  TriangleAlert,
   UserRound,
   Users,
   Wrench,
@@ -220,7 +222,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           pathname.startsWith('/vehicles') &&
           !pathname.startsWith('/vehicles/stock') &&
           !pathname.startsWith('/vehicles/pickerl-due') &&
-          !pathname.startsWith('/vehicles/gewaehrleistung-due'),
+          !pathname.startsWith('/vehicles/gewaehrleistung-due') &&
+          !pathname.startsWith('/vehicles/open-campaigns'),
       },
       {
         id: 'pickerl-due',
@@ -237,6 +240,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: ShieldCheck,
         isVisible: alwaysVisible,
         isActive: prefixMatch('/vehicles/gewaehrleistung-due'),
+      },
+      {
+        id: 'open-campaigns',
+        labelKey: 'modules.openCampaigns',
+        to: APP_ROUTE_PATHS.vehicleOpenCampaigns,
+        icon: TriangleAlert,
+        isVisible: (context) => hasPermission(context, 'vehicle.notice.plan'),
+        isActive: prefixMatch('/vehicles/open-campaigns'),
       },
       {
         id: 'vehicle-stock',
@@ -323,6 +334,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: ClipboardCheck,
         isVisible: (context) => hasPermission(context, 'accounting_export.preview'),
         isActive: prefixMatch('/finance/accounting-export-readiness'),
+      },
+      {
+        id: 'legacy-open-items',
+        labelKey: 'modules.legacyOpenItems',
+        to: APP_ROUTE_PATHS.legacyOpenItems,
+        icon: FileClock,
+        isVisible: (context) => hasPermission(context, 'legacy_open_item.read'),
+        isActive: prefixMatch('/finance/legacy-open-items'),
       },
       {
         id: 'bank-reconciliation',

@@ -98,6 +98,31 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'VehicleNoticeController.listOpen': op(
+    'vehicle.notice.plan',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'VehicleNoticeController.list': op(
+    'vehicle.notice.read',
+    EVERY_ROLE,
+    'tenant',
+  ),
+  'VehicleNoticeController.create': op(
+    'vehicle.notice.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehicleNoticeController.update': op(
+    'vehicle.notice.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'VehicleNoticeController.resolve': op(
+    'vehicle.notice.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'InspectionExchangeController.listConnections': op(
     'inspection.exchange.read',
     BACK_OFFICE_DEMO,

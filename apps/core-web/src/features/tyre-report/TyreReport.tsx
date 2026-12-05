@@ -1,10 +1,10 @@
-import { CircleCheck, Info, TriangleAlert, OctagonAlert } from 'lucide-react'
+import { CircleCheck, TriangleAlert, OctagonAlert } from 'lucide-react'
+import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import type { components } from '@/api/generated/openapi'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { NEUTRAL, statusClassMap } from '@/components/status/status-class-map'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import sketchSvg from '@/features/workshop/check-in/assets/check-in-vehicle-sketch-v1.svg?raw'
@@ -235,20 +235,9 @@ function TyreWheelCard({
         <div className="flex items-center gap-1.5">
           <p className="min-w-0 text-sm font-medium text-foreground">{reasonLine}</p>
           {reasonDetail && (
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  aria-label={t('tyreReport.reasonInfoAria')}
-                  className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                >
-                  <Info className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-64 text-sm">
+            <InfoHint label={t('tyreReport.reasonInfoAria')}>
                 {reasonDetail}
-              </PopoverContent>
-            </Popover>
+              </InfoHint>
           )}
         </div>
       )}

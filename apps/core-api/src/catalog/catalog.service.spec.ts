@@ -234,4 +234,29 @@ describe('CatalogService Search (Mocked)', () => {
       }),
     );
   });
+
+  it('limits labor to the vehicle make and make-less operations by default', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      vehicle: {
+        make: 'Volkswagen',
+        model: 'Golf VII',
+        year: 2018,
+        engine_code: null,
+        make_brand_id: 7,
+      },
+    });
+    mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+    mockPrisma.masterPart.findMany.mockResolvedValue([]);
+    mockPrisma.catalogItem.findMany.mockResolvedValue([]);
+
+    await service.search('oil', 'mock-order-id');
+    await service.search('oil', 'mock-order-id', 9);
+
+    const makeFilter = (id: number) => ({
+      OR: [{ make_brand_id: id }, { make_brand_id: null }],
+    });
+    const [first, second] = mockPrisma.laborOperation.findMany.mock.calls;
+    expect(first[0].where.AND).toContainEqual(makeFilter(7));
+    expect(second[0].where.AND).toContainEqual(makeFilter(9));
+  });
 });

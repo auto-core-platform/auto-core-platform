@@ -387,6 +387,18 @@
         "LISTING_VALIDATE_DEMO_DENIED": "Demo-Konten können keine Portal-Validierung ausführen.",
         "LISTING_EXPORT_DEMO_DENIED": "Demo-Konten können keine Inserat-Exportpakete herunterladen."
       }
+    },
+    "confirm": {
+      "excludePhoto": {
+        "title": "Foto entfernen?",
+        "description": "Es erscheint nicht mehr im Inserat.",
+        "confirmLabel": "Entfernen"
+      },
+      "unpublish": {
+        "title": "Portal deaktivieren?",
+        "description": "Das Angebot wird vom Portal genommen.",
+        "confirmLabel": "Deaktivieren"
+      }
     }
   }
 }

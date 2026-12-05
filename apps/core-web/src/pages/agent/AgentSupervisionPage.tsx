@@ -1,8 +1,6 @@
 import { useEffect, useState } from 'react'
+import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
-import { Info } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
@@ -45,23 +43,9 @@ export default function AgentSupervisionPage() {
             </h1>
             <div className="flex items-center gap-1.5">
               <p className="text-muted-foreground">{t('header.subtitle')}</p>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-11 w-11 shrink-0 text-muted-foreground hover:text-foreground sm:h-5 sm:w-5"
-                    aria-label={t('banner.infoAria')}
-                    data-testid="agent-safety-info"
-                  >
-                    <Info className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-80 text-xs text-muted-foreground" aria-label={t('banner.infoAria')}>
+              <InfoHint label={t('banner.infoAria')} data-testid="agent-safety-info">
                   {t('banner.description')}
-                </PopoverContent>
-              </Popover>
+                </InfoHint>
             </div>
           </div>
         </div>

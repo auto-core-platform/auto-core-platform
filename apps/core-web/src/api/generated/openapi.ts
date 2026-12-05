@@ -493,6 +493,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the purchase order list (ADR-0035) */
+        get: operations["PurchaseController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders/{id}": {
         parameters: {
             query?: never;
@@ -924,6 +941,23 @@ export interface paths {
         get: operations["VendorController_findAll"];
         put?: never;
         post: operations["VendorController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the supplier list (ADR-0035) */
+        get: operations["VendorController_cappedCount"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1761,6 +1795,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/legacy-open-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/legacy-open-items/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_exportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/legacy-open-items/customers/{customerId}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_customerSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/suggestions": {
         parameters: {
             query?: never;
@@ -2265,6 +2347,23 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["WorkshopController_createTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/notice-tasks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add the task of an open campaign or recall notice to the order */
+        post: operations["WorkshopController_addNoticeTask"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4218,6 +4317,22 @@ export interface paths {
         patch: operations["LaborController_updateOperation"];
         trace?: never;
     };
+    "/api/labor/operations/{id}/resolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LaborController_getResolvedOperation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labor/categories": {
         parameters: {
             query?: never;
@@ -4534,6 +4649,75 @@ export interface paths {
         head?: never;
         /** End an open-ended vehicle party */
         patch: operations["VehiclePartyController_end"];
+        trace?: never;
+    };
+    "/api/vehicle-notices/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List open campaigns and recalls across vehicles for planning */
+        get: operations["VehicleNoticeController_listOpen"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/notices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List vehicle notices, open ones first */
+        get: operations["VehicleNoticeController_list"];
+        put?: never;
+        /** Add a remark or warning to a vehicle */
+        post: operations["VehicleNoticeController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/notices/{noticeId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit an open remark or warning */
+        patch: operations["VehicleNoticeController_update"];
+        trace?: never;
+    };
+    "/api/vehicles/{vehicleId}/notices/{noticeId}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark a notice done or dismissed, linking the workshop order */
+        post: operations["VehicleNoticeController_resolve"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/inspection-source-connections": {
@@ -6107,6 +6291,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/online-booking/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Online booking flag and public slug of the site */
+        get: operations["OnlineBookingController_getSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Toggle online booking or change the public slug */
+        patch: operations["OnlineBookingController_updateSettings"];
+        trace?: never;
+    };
+    "/api/online-booking/appointment-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List appointment types of the tenant */
+        get: operations["OnlineBookingController_listAppointmentTypes"];
+        put?: never;
+        /** Create an appointment type */
+        post: operations["OnlineBookingController_createAppointmentType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/appointment-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update an appointment type */
+        patch: operations["OnlineBookingController_updateAppointmentType"];
+        trace?: never;
+    };
     "/api/workshop/commands/interpret": {
         parameters: {
             query?: never;
@@ -6475,7 +6712,13 @@ export interface components {
             formatLocale: string;
             effectiveCapabilities: components["schemas"]["EffectiveCapabilitiesDto"] | null;
             bankReconciliationEnabled: boolean;
+            tyreQrScanEnabled: boolean;
+            tyrePrepareListEnabled: boolean;
+            tyreStorageReceiptEnabled: boolean;
             customFieldsEnabled?: boolean;
+            onlineBookingEnabled?: boolean;
+            /** @description Tenant flag public_api_write (default off). Gates the write-scope picker for API keys. */
+            publicApiWriteEnabled?: boolean;
         };
         SwitchTenantDto: {
             /** Format: uuid */
@@ -6930,6 +7173,14 @@ export interface components {
         };
         ReceivePurchaseOrderDto: {
             items: components["schemas"]["ReceiveItemDto"][];
+        };
+        PurchaseOrderPaginatedResponseDto: {
+            data: components["schemas"]["PurchaseOrderResponseDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        PurchaseOrderCursorPageResponseDto: {
+            data: components["schemas"]["PurchaseOrderResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         UpdatePurchaseOrderDto: {
             /**
@@ -7398,6 +7649,14 @@ export interface components {
             activeSiteId: string | null;
         };
         CreateVendorDto: Record<string, never>;
+        VendorPaginatedResponseDto: {
+            data: components["schemas"]["VendorResponseDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        VendorCursorPageResponseDto: {
+            data: components["schemas"]["VendorResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
         UpdateVendorDto: Record<string, never>;
         VendorArticleCatalogItemDto: {
             /** @example item-uuid */
@@ -7587,6 +7846,20 @@ export interface components {
             external_ref: string | null;
             source: components["schemas"]["VehicleRecordSource"];
         };
+        /** @enum {string} */
+        VehicleNoticeType: "CAMPAIGN" | "RECALL" | "REMARK" | "WARNING" | "SERVICE_DUE";
+        VehicleOpenNoticeDto: {
+            id: string;
+            type: components["schemas"]["VehicleNoticeType"];
+            title: string;
+            body: string | null;
+            external_ref: string | null;
+            /** Format: date */
+            due_date: string | null;
+            source: components["schemas"]["VehicleRecordSource"];
+            /** @description Workshop order that already carries the campaign task. */
+            workshop_order_id: string | null;
+        };
         VehicleResponseDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -7629,6 +7902,8 @@ export interface components {
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
+            /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
+            open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -8462,6 +8737,51 @@ export interface components {
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
         };
+        LegacyOpenItemCustomerOptionDto: {
+            customer_id: string;
+            customer_name: string;
+        };
+        LegacyOpenItemResponseDto: {
+            id: string;
+            customer_id: string | null;
+            customer_name: string;
+            doc_type: string;
+            doc_no: string;
+            doc_date: string;
+            due_date: string | null;
+            currency: string;
+            original_amount: string;
+            remaining_amount: string;
+            overdue: boolean;
+        };
+        LegacyOpenItemCustomerTotalDto: {
+            customer_id: string | null;
+            customer_name: string;
+            count: number;
+            remaining_amount: string;
+        };
+        LegacyOpenItemTotalsDto: {
+            remaining_amount: string;
+            by_customer: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
+        };
+        LegacyOpenItemListResponseDto: {
+            as_of: string | null;
+            page: number;
+            page_size: number;
+            /** @description Items in the filtered snapshot */
+            total: number;
+            customers: components["schemas"]["LegacyOpenItemCustomerOptionDto"][];
+            items: components["schemas"]["LegacyOpenItemResponseDto"][];
+            totals: components["schemas"]["LegacyOpenItemTotalsDto"];
+        };
+        LegacyOpenItemCustomerSummaryDto: {
+            customer_id: string;
+            as_of: string | null;
+            count: number;
+            overdue_count: number;
+            net_open_amount: string;
+            currency: string;
+        };
         BankMatchReasonDto: {
             /** @enum {string} */
             code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR";
@@ -8786,6 +9106,17 @@ export interface components {
             year: number;
             plate?: string;
         };
+        /** @enum {string} */
+        TyreSeason: "SUMMER" | "WINTER" | "ALL_SEASON";
+        PlannerTyreSetDto: {
+            id: string;
+            label: string;
+            season: components["schemas"]["TyreSeason"];
+            locationCode?: string | null;
+            binLabel?: string | null;
+            /** @enum {string|null} */
+            worstStatus?: "GOOD" | "RECOMMENDED" | "URGENT" | null;
+        };
         PlannerBookingDto: {
             orderId: string;
             orderNumber: string;
@@ -8800,6 +9131,8 @@ export interface components {
             scheduledEndAt: string;
             customer?: components["schemas"]["PlannerCustomerDto"] | null;
             vehicle: components["schemas"]["PlannerVehicleDto"];
+            /** @description Stored tyre sets of the vehicle; only with tyre.set.read. */
+            tyreSets?: components["schemas"]["PlannerTyreSetDto"][];
         };
         PlannerGridResponseDto: {
             timezone: string;
@@ -8927,6 +9260,8 @@ export interface components {
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
+            /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
+            open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -8981,6 +9316,8 @@ export interface components {
             parties?: components["schemas"]["VehiclePartyResponseDto"][];
             /** @description Detail only: open service-due notices, soonest first (read only). */
             open_due_dates?: components["schemas"]["VehicleOpenDueDateDto"][];
+            /** @description Detail only: open campaigns, recalls, remarks and warnings for the intake banner. */
+            open_notices?: components["schemas"]["VehicleOpenNoticeDto"][];
             /** Format: date-time */
             last_contacted_at?: string | null;
             /** @enum {string|null} */
@@ -9173,6 +9510,19 @@ export interface components {
             email?: string | null;
             phone?: string | null;
         };
+        WorkshopBillToCustomerDto: {
+            id: string;
+            /** @enum {string} */
+            type: "PRIVATE" | "COMPANY";
+            company_name?: string | null;
+            first_name: string;
+            last_name: string;
+            email?: string | null;
+            phone?: string | null;
+            /** @enum {string} */
+            block_level?: "NONE" | "INVOICING" | "ALL";
+            block_reason?: string | null;
+        };
         WorkshopVehicleSummaryDto: {
             id: string;
             make: string;
@@ -9286,7 +9636,7 @@ export interface components {
             stagingLocationId?: string | null;
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
             /** @description Payer (Rechnungsempfänger) when different from the customer. */
-            bill_to_customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
+            bill_to_customer?: components["schemas"]["WorkshopBillToCustomerDto"] | null;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
@@ -9331,6 +9681,13 @@ export interface components {
         };
         CreateWorkshopTaskDto: {
             title: string;
+        };
+        AddWorkshopNoticeTaskDto: {
+            /**
+             * Format: uuid
+             * @description Open campaign or recall notice of the order vehicle.
+             */
+            notice_id: string;
         };
         AddWorkshopTaskLineFromCatalogDto: {
             hitToken: string;
@@ -11313,6 +11670,14 @@ export interface components {
             data: components["schemas"]["LaborOperationResponseDto"][];
             meta: components["schemas"]["PaginatedLaborOperationsMetaDto"];
         };
+        ResolvedLaborOperationResponseDto: {
+            standardAw: number;
+            hourlyRate: number;
+            /** @enum {string} */
+            timeSource: "FITMENT" | "OPERATION";
+            /** @enum {string} */
+            rateSource: "PRICE_GROUP" | "OPERATION";
+        };
         LaborOperationFitmentDto: {
             /** @description Vehicle make */
             make: string;
@@ -11824,6 +12189,101 @@ export interface components {
              * @description Exclusive end day. Defaults to today.
              */
             valid_to?: string;
+        };
+        /** @enum {string} */
+        VehicleActionNoticeType: "CAMPAIGN" | "RECALL";
+        /** @enum {string} */
+        VehicleNoticeStatus: "OPEN" | "DONE" | "DISMISSED";
+        OpenVehicleNoticeVehicleDto: {
+            id: string;
+            make: string;
+            model: string;
+            plate: string | null;
+            vin: string | null;
+        };
+        OpenVehicleNoticeItemDto: {
+            id: string;
+            vehicle_id: string;
+            type: components["schemas"]["VehicleNoticeType"];
+            title: string;
+            body: string | null;
+            status: components["schemas"]["VehicleNoticeStatus"];
+            /** Format: date */
+            due_date: string | null;
+            due_mileage: number | null;
+            /** @description Campaign code for CAMPAIGN and RECALL. */
+            external_ref: string | null;
+            source: components["schemas"]["VehicleRecordSource"];
+            /** Format: date-time */
+            resolved_at: string | null;
+            /** @description Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work. */
+            workshop_order_id: string | null;
+            workshop_order_number: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            vehicle: components["schemas"]["OpenVehicleNoticeVehicleDto"];
+        };
+        OpenVehicleNoticesResponseDto: {
+            data: components["schemas"]["OpenVehicleNoticeItemDto"][];
+            total: number;
+            page: number;
+            limit: number;
+        };
+        VehicleNoticeResponseDto: {
+            id: string;
+            vehicle_id: string;
+            type: components["schemas"]["VehicleNoticeType"];
+            title: string;
+            body: string | null;
+            status: components["schemas"]["VehicleNoticeStatus"];
+            /** Format: date */
+            due_date: string | null;
+            due_mileage: number | null;
+            /** @description Campaign code for CAMPAIGN and RECALL. */
+            external_ref: string | null;
+            source: components["schemas"]["VehicleRecordSource"];
+            /** Format: date-time */
+            resolved_at: string | null;
+            /** @description Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work. */
+            workshop_order_id: string | null;
+            workshop_order_number: string | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        VehicleNoticesResponseDto: {
+            /** @description Open notices first, then resolved ones, newest first. */
+            data: components["schemas"]["VehicleNoticeResponseDto"][];
+            /** @description Number of OPEN notices. */
+            open_count: number;
+        };
+        /** @enum {string} */
+        VehicleNoticeManualType: "REMARK" | "WARNING";
+        CreateVehicleNoticeDto: {
+            type: components["schemas"]["VehicleNoticeManualType"];
+            title: string;
+            body?: string | null;
+        };
+        UpdateVehicleNoticeDto: {
+            title?: string;
+            body?: string | null;
+        };
+        /**
+         * @description DONE by default. DISMISSED never links an order.
+         * @enum {string}
+         */
+        VehicleNoticeResolution: "DONE" | "DISMISSED";
+        ResolveVehicleNoticeDto: {
+            /**
+             * Format: uuid
+             * @description Workshop order that did the work. Same vehicle only. Omitted keeps the planned order, null links none.
+             */
+            workshop_order_id?: string | null;
+            /** @description DONE by default. DISMISSED never links an order. */
+            status?: components["schemas"]["VehicleNoticeResolution"];
         };
         PreviewInspectionImportDto: {
             connection_id: string;
@@ -12615,6 +13075,7 @@ export interface components {
             slug: string;
             isActive: boolean;
             customFieldsEnabled: boolean;
+            publicApiWriteEnabled: boolean;
             memberCount: number;
             /** Format: date-time */
             createdAt: string;
@@ -12641,6 +13102,7 @@ export interface components {
             slug?: string;
             isActive?: boolean;
             customFieldsEnabled?: boolean;
+            publicApiWriteEnabled?: boolean;
         };
         LogLevelOverrideDto: {
             /**
@@ -12827,6 +13289,12 @@ export interface components {
         ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP";
         /** @enum {string} */
         ImportJobStatus: "DRY_RUN_DONE" | "APPLYING" | "APPLIED" | "FAILED" | "CANCELLED" | "UNDONE" | "PARTIALLY_UNDONE" | "UNDOING";
+        ImportStockValueTotalsDto: {
+            /** @description Planned stock value in EUR (two decimals). */
+            total: string;
+            control: string | null;
+            difference: string | null;
+        };
         ImportJobTotalsDto: {
             rows: number;
             create: number;
@@ -12834,6 +13302,7 @@ export interface components {
             skip: number;
             error: number;
             flagged_jumps?: number;
+            stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             custom_field_counts?: {
                 [key: string]: number;
             };
@@ -12981,7 +13450,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -13040,6 +13509,17 @@ export interface components {
              *         ]
              *       },
              *       {
+             *         "entity_type": "LABOR_STANDARD_TIME",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "make",
+             *           "code",
+             *           "model",
+             *           "standard_aw"
+             *         ]
+             *       },
+             *       {
              *         "entity_type": "VEHICLE_PARTY",
              *         "wizard": false,
              *         "required_fields": [
@@ -13056,6 +13536,35 @@ export interface components {
              *           "external_id",
              *           "vehicle_external_id",
              *           "kind"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "VEHICLE_NOTICE",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "vehicle_external_id",
+             *           "type",
+             *           "title",
+             *           "status"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "LEGACY_OPEN_ITEM",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "customer_external_id",
+             *           "legal_entity_code",
+             *           "doc_type",
+             *           "doc_no",
+             *           "doc_date",
+             *           "currency",
+             *           "original_amount",
+             *           "remaining_amount",
+             *           "balance_as_of",
+             *           "instalments",
+             *           "legal_hold"
              *         ]
              *       },
              *       {
@@ -13076,6 +13585,18 @@ export interface components {
              *           "name",
              *           "unit",
              *           "retail_price"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "STOCK_OPENING_BALANCE",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "part_external_id",
+             *           "site_code",
+             *           "bin_code",
+             *           "quantity",
+             *           "unit_cost"
              *         ]
              *       },
              *       {
@@ -13218,8 +13739,6 @@ export interface components {
             winterSwapDay: number;
             dueForSwapDays: number;
         };
-        /** @enum {string} */
-        TyreSeason: "SUMMER" | "WINTER" | "ALL_SEASON";
         /** @enum {string} */
         TyreRimType: "NONE" | "STEEL" | "ALLOY";
         /** @enum {string} */
@@ -13864,6 +14383,36 @@ export interface components {
             /** @example Kopie: Offene Rechnungen */
             name?: string;
         };
+        OnlineBookingSettingsResponseDto: {
+            enabled: boolean;
+            publicSlug: string | null;
+            siteId: string | null;
+        };
+        UpdateOnlineBookingSettingsDto: {
+            enabled?: boolean;
+            /** @example werkstatt-wien */
+            publicSlug?: string;
+        };
+        WorkshopAppointmentTypeResponseDto: {
+            id: string;
+            name: string;
+            defaultDurationMinutes: number;
+            isOnlineBookable: boolean;
+            isActive: boolean;
+            sortOrder: number;
+        };
+        CreateWorkshopAppointmentTypeDto: {
+            name: string;
+            defaultDurationMinutes: number;
+            /** @default false */
+            isOnlineBookable: boolean;
+        };
+        UpdateWorkshopAppointmentTypeDto: {
+            name?: string;
+            defaultDurationMinutes?: number;
+            isOnlineBookable?: boolean;
+            isActive?: boolean;
+        };
         WorkshopCommandPositionLineDto: {
             preset_key?: string;
             /** @enum {string} */
@@ -14110,7 +14659,7 @@ export interface components {
              * @example acp_live_3f9a2c1b
              */
             keyPrefix: string;
-            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read")[];
+            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read" | "appointments:write")[];
             /** @enum {string} */
             status: "ACTIVE" | "REVOKED" | "EXPIRED";
             /** Format: date-time */
@@ -14130,8 +14679,8 @@ export interface components {
         CreateTenantApiKeyDto: {
             /** @description Label shown in the key list. */
             name: string;
-            /** @description Read scopes granted to the key. Write scopes are not available in v1. */
-            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read")[];
+            /** @description Scopes granted to the key. A write scope needs the public_api_write flag and a creator who holds its permissions at every active site. */
+            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read" | "appointments:write")[];
             /**
              * Format: date-time
              * @description Optional expiry. Must be in the future.
@@ -14147,7 +14696,7 @@ export interface components {
              * @example acp_live_3f9a2c1b
              */
             keyPrefix: string;
-            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read")[];
+            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read" | "appointments:write")[];
             /** @enum {string} */
             status: "ACTIVE" | "REVOKED" | "EXPIRED";
             /** Format: date-time */
@@ -15148,14 +15697,23 @@ export interface operations {
     PurchaseController_findAll: {
         parameters: {
             query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: number;
                 page?: number;
                 pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
                 status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "all";
             };
-            header?: never;
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -15166,9 +15724,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
-                        data?: components["schemas"]["PurchaseOrderResponseDto"][];
-                    };
+                    "application/json": components["schemas"]["PurchaseOrderPaginatedResponseDto"] | components["schemas"]["PurchaseOrderCursorPageResponseDto"];
                 };
             };
         };
@@ -15238,6 +15794,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_cappedCount: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                page?: number;
+                pageSize?: number;
+                pagination?: "offset" | "cursor";
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                sortField?: string;
+                status?: string;
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
                 };
             };
         };
@@ -16164,13 +16753,22 @@ export interface operations {
     VendorController_findAll: {
         parameters: {
             query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: number;
                 page?: number;
                 pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
             };
-            header?: never;
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -16181,9 +16779,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
-                        data?: components["schemas"]["VendorResponseDto"][];
-                    };
+                    "application/json": components["schemas"]["VendorPaginatedResponseDto"] | components["schemas"]["VendorCursorPageResponseDto"];
                 };
             };
         };
@@ -16207,6 +16803,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorResponseDto"];
+                };
+            };
+        };
+    };
+    VendorController_cappedCount: {
+        parameters: {
+            query: {
+                page: string;
+                pageSize: string;
+                search?: string;
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
                 };
             };
         };
@@ -17781,6 +18402,73 @@ export interface operations {
             };
         };
     };
+    LegacyOpenItemController_list: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                /** @description Only items past their due date */
+                overdue?: boolean;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemListResponseDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemController_exportCsv: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                /** @description Only items past their due date */
+                overdue?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LegacyOpenItemController_customerSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemCustomerSummaryDto"];
+                };
+            };
+        };
+    };
     BankReconciliationController_listSuggestions: {
         parameters: {
             query?: never;
@@ -18883,6 +19571,38 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkshopTaskResponseDto"];
                 };
+            };
+        };
+    };
+    WorkshopController_addNoticeTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddWorkshopNoticeTaskDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopTaskResponseDto"];
+                };
+            };
+            /** @description Notice resolved or already planned */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -22417,6 +23137,7 @@ export interface operations {
     LaborController_search: {
         parameters: {
             query: {
+                makeBrandId?: number;
                 q: string;
                 workshopOrderId: string;
             };
@@ -22445,6 +23166,8 @@ export interface operations {
                 isActive?: boolean;
                 /** @description Items per page */
                 limit?: number;
+                /** @description Only operations of this make (and make-less ones) */
+                makeBrandId?: number;
                 /** @description Page number (1-based) */
                 page?: number;
                 /** @description Search term matching code or description */
@@ -22560,6 +23283,32 @@ export interface operations {
             };
         };
     };
+    LaborController_getResolvedOperation: {
+        parameters: {
+            query?: {
+                /** @description Customer whose price group selects the hourly rate */
+                customerId?: string;
+                /** @description Vehicle that selects the fitment time */
+                vehicleId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedLaborOperationResponseDto"];
+                };
+            };
+        };
+    };
     LaborController_getCategories: {
         parameters: {
             query?: never;
@@ -22649,6 +23398,7 @@ export interface operations {
     CatalogController_search: {
         parameters: {
             query: {
+                makeBrandId?: number;
                 q: string;
                 workshopOrderId: string;
             };
@@ -23317,6 +24067,182 @@ export interface operations {
                 content?: never;
             };
             /** @description Invalid end date */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleNoticeController_listOpen: {
+        parameters: {
+            query?: {
+                /** @description Campaign code, case-insensitive part. */
+                external_ref?: string;
+                limit?: number;
+                /** @description Vehicle make, case-insensitive. */
+                make?: string;
+                page?: number;
+                type?: components["schemas"]["VehicleActionNoticeType"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenVehicleNoticesResponseDto"];
+                };
+            };
+        };
+    };
+    VehicleNoticeController_list: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["VehicleNoticeStatus"];
+            };
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNoticesResponseDto"];
+                };
+            };
+            /** @description Vehicle was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleNoticeController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateVehicleNoticeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNoticeResponseDto"];
+                };
+            };
+            /** @description Role may not modify notices */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleNoticeController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateVehicleNoticeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNoticeResponseDto"];
+                };
+            };
+            /** @description Role may not modify notices */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Notice is not editable */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    VehicleNoticeController_resolve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                noticeId: string;
+                vehicleId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ResolveVehicleNoticeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VehicleNoticeResponseDto"];
+                };
+            };
+            /** @description Role may not modify notices */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description The notice is already resolved */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Order belongs to another vehicle */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -24953,7 +25879,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -24988,7 +25914,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -25060,7 +25986,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 sourceSystem: string;
             };
             header?: never;
@@ -26457,6 +27383,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedViewDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingController_getSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineBookingSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingController_updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOnlineBookingSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineBookingSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingController_listAppointmentTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"][];
+                };
+            };
+        };
+    };
+    OnlineBookingController_createAppointmentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkshopAppointmentTypeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingController_updateAppointmentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkshopAppointmentTypeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"];
                 };
             };
         };

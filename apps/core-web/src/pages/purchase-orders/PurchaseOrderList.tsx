@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { useDeletePurchaseOrder, usePurchaseOrders } from '@/api/purchase-orders'
+import { useDeletePurchaseOrder } from '@/api/purchase-orders'
+import { usePurchaseOrderListState } from '@/api/purchase-order-list'
 import { Button } from '@/components/ui/button'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -40,38 +41,28 @@ function OrderNumberCell({ order, onDismiss }: { order: PurchaseOrder; onDismiss
     )
 }
 
-const EMPTY_ORDERS: PurchaseOrder[] = []
-
 function getPurchaseOrderTableLoadingState(
-    hasLoadedOrders: boolean,
-    isLoading: boolean,
+    tableProps: { isLoading?: boolean; hasUsableData?: boolean },
     pendingRowsLength: number,
     dataLength: number,
 ) {
     const hasPendingRows = pendingRowsLength !== dataLength
     return {
-        isLoading: isLoading && !hasPendingRows,
-        hasUsableData: hasLoadedOrders || hasPendingRows,
-        bypassSkeleton: hasPendingRows || hasLoadedOrders,
+        isLoading: Boolean(tableProps.isLoading) && !hasPendingRows,
+        hasUsableData: Boolean(tableProps.hasUsableData) || hasPendingRows,
+        bypassSkeleton: hasPendingRows || Boolean(tableProps.hasUsableData),
     }
 }
 
 export default function PurchaseOrderList() {
     const { t, rowBehaviourFor } = useFinanceRemovableList(createPurchaseOrderListActions, '/purchase-orders')
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-    const { data: responseData, isLoading, dataUpdatedAt } = usePurchaseOrders(queryParams)
+    const list = usePurchaseOrderListState(queryParams)
     const deleteMutation = useDeletePurchaseOrder()
 
-    const data: PurchaseOrder[] = Array.isArray(responseData) ? responseData : responseData?.data ?? EMPTY_ORDERS
-    const hasLoadedOrders = responseData !== undefined
-    const pageCount = Array.isArray(responseData) ? 1 : responseData?.meta?.pageCount ?? 1
-    const pending = usePurchaseOrderPendingCreate(data, dataUpdatedAt)
-    const tableLoading = getPurchaseOrderTableLoadingState(
-        hasLoadedOrders,
-        isLoading,
-        pending.rows.length,
-        data.length,
-    )
+    const data = list.orders
+    const pending = usePurchaseOrderPendingCreate(data, list.dataUpdatedAt)
+    const tableLoading = getPurchaseOrderTableLoadingState(list.tableProps, pending.rows.length, data.length)
 
     const handleDelete = async (id: string) => {
         try {
@@ -133,7 +124,7 @@ export default function PurchaseOrderList() {
                 data={pending.rows}
                 saveViewTitle={t('purchaseOrders.list.saveViewTitle')}
                 dashboardSource={DASHBOARD_WIDGET_SOURCE_PURCHASE_ORDERS}
-                pageCount={pageCount}
+                {...list.tableProps}
                 isLoading={tableLoading.isLoading}
                 hasUsableData={tableLoading.hasUsableData}
                 bypassSkeleton={tableLoading.bypassSkeleton}

@@ -146,6 +146,7 @@ describe('SettingsPage characterization: overview visibility by role', () => {
       '/settings/labor',
       '/settings/locations',
       '/settings/vehicle-data',
+      '/settings/online-booking',
       '/settings/finance',
       '/settings/revenue-groups',
       '/settings/margin-rules',

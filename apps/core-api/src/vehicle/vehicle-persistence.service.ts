@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   ImportEntityType,
   Prisma,
+  VehicleNoticeStatus,
   VehicleRecordSource,
   WorkshopOrderStatus,
 } from '@prisma/client';
@@ -23,7 +24,7 @@ import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-s
 import {
   activeOnDay,
   OPEN_DUE_DATE_LIMIT,
-  OPEN_SERVICE_DUE,
+  OPEN_NOTICE_DETAIL_LIMIT,
 } from './vehicle-party.query.js';
 import { dayToDate } from './vehicle-party-date.util.js';
 import { withPlateNormalized } from './vehicle-plate.util.js';
@@ -244,11 +245,14 @@ export class VehiclePersistenceService {
           include: { customer: PARTY_CUSTOMER_SUMMARY },
         },
         notices: {
-          where: { tenant_id: tenantId, ...OPEN_SERVICE_DUE },
+          where: { tenant_id: tenantId, status: VehicleNoticeStatus.OPEN },
           orderBy: [{ due_date: 'asc' }, { id: 'asc' }],
-          take: OPEN_DUE_DATE_LIMIT,
+          take: OPEN_NOTICE_DETAIL_LIMIT,
           select: {
             id: true,
+            type: true,
+            body: true,
+            resolved_workshop_order_id: true,
             title: true,
             due_date: true,
             due_mileage: true,

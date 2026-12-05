@@ -138,6 +138,13 @@ export type InvoiceSnapshotV2Margin = {
   calculation_profile: string;
 };
 
+export type InvoiceSnapshotOrderingCustomer = {
+  type: CustomerType;
+  company_name: string | null;
+  first_name: string;
+  last_name: string;
+};
+
 export type InvoiceSnapshotV2 = {
   schema_version: typeof INVOICE_SNAPSHOT_SCHEMA_VERSION;
   document_kind: 'INVOICE';
@@ -171,6 +178,8 @@ export type InvoiceSnapshotV2 = {
     vin: string | null;
     plate: string | null;
   };
+  /** Order customer (Auftraggeber), set only when the invoice is issued to a different bill-to customer. */
+  ordering_customer?: InvoiceSnapshotOrderingCustomer;
   date: string;
   due_date: string;
   supply_date_from: string;
@@ -213,6 +222,7 @@ type BuildInvoiceSnapshotV2Input = {
   lineAllocations: LineAllocationInput[];
   margin?: InvoiceSnapshotV2Margin;
   branding?: InvoiceSnapshotV2Branding;
+  orderingCustomer?: Customer | null;
   committedAt?: Date;
   documentLocale?: DisplayLanguage;
   legalTextVersion?: string | null;
@@ -574,6 +584,22 @@ function buildCustomerSnapshot(
   };
 }
 
+function buildOrderingCustomerSnapshot(customer: Customer | null | undefined): {
+  ordering_customer?: InvoiceSnapshotOrderingCustomer;
+} {
+  if (!customer) {
+    return {};
+  }
+  return {
+    ordering_customer: {
+      type: customer.type,
+      company_name: customer.company_name ?? null,
+      first_name: customer.first_name,
+      last_name: customer.last_name,
+    },
+  };
+}
+
 function buildSnapshotAmounts(
   invoice: Pick<Invoice, 'tax_mode' | 'total_gross'>,
   items: InvoiceSnapshotV2Item[],
@@ -708,6 +734,7 @@ export function buildInvoiceSnapshotV2(
           plate: invoice.vehicle.plate ?? null,
         }
       : null,
+    ...buildOrderingCustomerSnapshot(input.orderingCustomer),
     date: calendarDateInTimeZone(invoice.date, timeZone),
     due_date: calendarDateInTimeZone(invoice.due_date, timeZone),
     supply_date_from: calendarDateInTimeZone(supplyFrom, timeZone),

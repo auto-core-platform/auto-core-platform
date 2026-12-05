@@ -36,7 +36,7 @@ export class CreateTenantApiKeyDto {
     enum: PUBLIC_API_SCOPES,
     minItems: 1,
     description:
-      'Read scopes granted to the key. Write scopes are not available in v1.',
+      'Scopes granted to the key. A write scope needs the public_api_write flag and a creator who holds its permissions at every active site.',
   })
   @IsArray()
   @ArrayNotEmpty()

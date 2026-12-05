@@ -193,6 +193,7 @@ describe('vehicle response mapper', () => {
           notices: [
             {
               id: 'notice-1',
+              type: 'SERVICE_DUE',
               title: 'Service',
               body: null,
               due_date: new Date('2027-01-15T00:00:00.000Z'),
@@ -226,6 +227,7 @@ describe('vehicle response mapper', () => {
           source: 'LEGACY_IMPORT',
         },
       ]);
+      expect(response.open_notices).toEqual([]);
       expect(response).not.toHaveProperty('notices');
     });
   });

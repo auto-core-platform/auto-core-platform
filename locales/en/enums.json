@@ -183,11 +183,15 @@
     "SUPPLIER_PRICE_LIST": "Supplier price list",
     "LABOR_OPERATION": "Labor operations",
     "VEHICLE_PARTY": "Vehicle parties",
+    "LEGACY_OPEN_ITEM": "Legacy open items",
     "VEHICLE_DUE_DATE": "Vehicle due dates",
     "TYRE_SET": "Tyre sets",
     "VENDOR": "Vendor",
     "PART": "Parts",
-    "LABOR_PRICE_GROUP": "Labor price groups"
+    "LABOR_STANDARD_TIME": "Labor standard times",
+    "LABOR_PRICE_GROUP": "Labor price groups",
+    "VEHICLE_NOTICE": "Vehicle notices",
+    "STOCK_OPENING_BALANCE": "Opening stock"
   },
   "importField": {
     "customer": {
@@ -502,5 +506,17 @@
     },
     "workshop_order_ready": "Order ready for pickup",
     "generic": "Email template"
+  },
+  "vehicleNoticeType": {
+    "CAMPAIGN": "Campaign",
+    "RECALL": "Recall",
+    "REMARK": "Remark",
+    "WARNING": "Warning",
+    "SERVICE_DUE": "Service due"
+  },
+  "vehicleNoticeStatus": {
+    "OPEN": "Open",
+    "DONE": "Done",
+    "DISMISSED": "Dismissed"
   }
 }

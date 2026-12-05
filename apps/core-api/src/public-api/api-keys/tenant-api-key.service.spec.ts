@@ -54,6 +54,7 @@ function storedKey(overrides: Record<string, unknown> = {}) {
 function createHarness(
   user: ReturnType<typeof ownerUser> | undefined,
   effectiveRole = user?.role,
+  { writeEnabled = true, memberSites = ['site-a', 'site-b'] } = {},
 ) {
   const tenantApiKey = {
     create: jest.fn(),
@@ -75,6 +76,17 @@ function createHarness(
         ),
     },
     user: { findFirst: jest.fn().mockResolvedValue({ id: DB_USER_ID }) },
+    tenant: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ public_api_write_enabled: writeEnabled }),
+    },
+    site: {
+      findMany: jest.fn().mockResolvedValue([{ id: 'site-a' }, { id: 'site-b' }]),
+    },
+    siteMembership: {
+      findMany: jest.fn().mockResolvedValue(memberSites.map((id) => ({ site_id: id }))),
+    },
     $transaction: jest.fn(async (callback: (client: typeof transactionClient) => unknown) =>
       callback(transactionClient),
     ),
@@ -156,6 +168,65 @@ describe('TenantApiKeyService', () => {
       await expect(service.list(NOW)).resolves.toEqual({
         data: [expect.objectContaining({ id: KEY_ID, status: 'ACTIVE' })],
       });
+    });
+  });
+
+  describe('create with write scopes (ADR-0042)', () => {
+    function stubCreate(harness: ReturnType<typeof createHarness>) {
+      harness.transactionClient.tenantApiKey.create.mockImplementation(
+        async ({ data }: { data: Record<string, unknown> }) =>
+          storedKey({ id: data.id, scopes: data.scopes, created_at: NOW }),
+      );
+    }
+
+    it('stores the write scope when the flag is on and the creator holds it at every active site', async () => {
+      const harness = createHarness(ownerUser());
+      stubCreate(harness);
+
+      const created = await harness.service.create(
+        { name: 'Booking agent', scopes: ['appointments:write'] },
+        NOW,
+      );
+
+      expect(created.scopes).toEqual(['appointments:write']);
+    });
+
+    it('refuses a write scope with PUBLIC_API_WRITE_DISABLED when the flag is off', async () => {
+      const harness = createHarness(ownerUser(), 'OWNER', { writeEnabled: false });
+
+      await expect(
+        harness.service.create({ name: 'x', scopes: ['appointments:write'] }, NOW),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'PUBLIC_API_WRITE_DISABLED' }),
+      });
+      expect(harness.tenantApiKey.create).not.toHaveBeenCalled();
+    });
+
+    it('refuses with API_KEY_SCOPE_EXCEEDS_CREATOR when the creator is not a member of every active site', async () => {
+      const harness = createHarness(ownerUser('ADMIN'), 'ADMIN', {
+        memberSites: ['site-a'],
+      });
+
+      await expect(
+        harness.service.create({ name: 'x', scopes: ['appointments:write'] }, NOW),
+      ).rejects.toMatchObject({
+        response: expect.objectContaining({ code: 'API_KEY_SCOPE_EXCEEDS_CREATOR' }),
+      });
+      expect(harness.tenantApiKey.create).not.toHaveBeenCalled();
+      expect(harness.prisma.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('does not check the flag or sites for read-only keys', async () => {
+      const harness = createHarness(ownerUser(), 'OWNER', {
+        writeEnabled: false,
+        memberSites: [],
+      });
+      stubCreate(harness);
+
+      await expect(
+        harness.service.create({ name: 'x', scopes: ['customers:read'] }, NOW),
+      ).resolves.toEqual(expect.objectContaining({ scopes: ['customers:read'] }));
+      expect(harness.prisma.tenant.findFirst).not.toHaveBeenCalled();
     });
   });
 

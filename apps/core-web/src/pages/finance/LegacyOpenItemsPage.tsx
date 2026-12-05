@@ -1,0 +1,53 @@
+import { useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
+import { useLegacyOpenItems } from '@/api/useLegacyOpenItems'
+import { useAccess } from '@/access/use-access'
+import { PageHeader } from '@/components/layout/PageHeader'
+import { Alert, AlertDescription } from '@/components/ui/alert'
+import {
+  ExportCsvButton,
+  LegacyOpenItemFilters,
+  LegacyOpenItemsBody,
+  useLegacyOpenItemFilter,
+} from '@/components/finance/legacy-open-items-controls'
+import { formatDateShort } from '@/lib/format'
+import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { canReadLegacyOpenItems } from '@/lib/legacy-open-items-access'
+
+export default function LegacyOpenItemsPage() {
+  const { t } = useTranslation('finance')
+  useEffect(() => {
+    void ensureNamespaceLoaded('finance')
+  }, [])
+  const access = useAccess()
+  const state = useLegacyOpenItemFilter()
+  const list = useLegacyOpenItems(state.filter, state.page)
+  const asOf = list.data?.as_of
+
+  if (access.ready && !canReadLegacyOpenItems(access)) {
+    return (
+      <Alert>
+        <AlertDescription>{t('legacyOpenItems.forbidden')}</AlertDescription>
+      </Alert>
+    )
+  }
+
+  return (
+    <div className='space-y-4 pb-20 sm:pb-0'>
+      <PageHeader
+        className='mb-0'
+        title={t('legacyOpenItems.title')}
+        description={asOf ? t('legacyOpenItems.asOf', { date: formatDateShort(asOf) }) : t('legacyOpenItems.readOnly')}
+        actions={<ExportCsvButton filter={state.filter} hasItems={Boolean(list.data?.items.length)} access={access} />}
+      />
+      <LegacyOpenItemFilters state={state} customers={list.data?.customers ?? []} />
+      <LegacyOpenItemsBody
+        data={list.data}
+        isPending={list.isPending}
+        isError={list.isError}
+        page={state.page}
+        onPageChange={state.setPage}
+      />
+    </div>
+  )
+}

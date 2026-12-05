@@ -1,5 +1,6 @@
 import { lazyWithRetry } from '@/lib/lazyWithRetry'
 
+export const OpenCampaignsList = lazyWithRetry(() => import('@/pages/vehicles/OpenCampaignsList'))
 export const PickerlDueList = lazyWithRetry(() => import('@/pages/vehicles/PickerlDueList'))
 export const GewaehrleistungDueList = lazyWithRetry(() => import('@/pages/vehicles/GewaehrleistungDueList'))
 export const NotFoundPage = lazyWithRetry(() => import('@/pages/NotFoundPage'))
@@ -28,6 +29,7 @@ export const PurchaseBillDetailPage = lazyWithRetry(() => import('@/pages/purcha
 export const PurchaseBillCreatePage = lazyWithRetry(() => import('@/pages/purchase-bills/PurchaseBillCreatePage'))
 export const CreditNotesPage = lazyWithRetry(() => import('@/pages/finance/CreditNotesPage'))
 export const CreditNoteDetailPage = lazyWithRetry(() => import('@/pages/finance/CreditNoteDetailPage'))
+export const LegacyOpenItemsPage = lazyWithRetry(() => import('@/pages/finance/LegacyOpenItemsPage'))
 export const AccountingExportReadinessPage = lazyWithRetry(() => import('@/pages/finance/AccountingExportReadinessPage'))
 export const BankReconciliationPage = lazyWithRetry(() => import('@/pages/finance/BankReconciliationPage'))
 export const SettingsPage = lazyWithRetry(() => import('@/pages/SettingsPage'))

@@ -29,6 +29,10 @@ const TARGET_LOOKUPS: Partial<Record<ImportEntityType, TargetLookup>> = {
         where: { tenant_id: tenantId, id },
       }),
     ),
+  [ImportEntityType.LABOR_STANDARD_TIME]: async (tx, tenantId, id) =>
+    found(
+      await tx.laborFitment.findFirst({ where: { tenant_id: tenantId, id } }),
+    ),
   [ImportEntityType.VEHICLE_PARTY]: async (tx, tenantId, id) =>
     found(
       await tx.vehicleParty.findFirst({ where: { tenant_id: tenantId, id } }),
@@ -42,6 +46,10 @@ const TARGET_LOOKUPS: Partial<Record<ImportEntityType, TargetLookup>> = {
     ]);
     return found(record) || found(notice);
   },
+  [ImportEntityType.VEHICLE_NOTICE]: async (tx, tenantId, id) =>
+    found(
+      await tx.vehicleNotice.findFirst({ where: { tenant_id: tenantId, id } }),
+    ),
   [ImportEntityType.TYRE_SET]: async (tx, tenantId, id) =>
     found(await tx.tyreSet.findFirst({ where: { tenant_id: tenantId, id } })),
   [ImportEntityType.VENDOR]: async (tx, tenantId, id) =>

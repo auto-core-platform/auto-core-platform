@@ -1,4 +1,4 @@
-import { AlertTriangle, Info } from 'lucide-react'
+import { AlertTriangle, Database } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import type { CatalogProviderOemConcern } from '@/api/types'
 import {
@@ -25,7 +25,7 @@ export function CatalogSourceBanner({
   compact = false,
 }: CatalogSourceBannerProps) {
   const copy = getCatalogSourceBannerCopy(metadata, oemConcernCode)
-  const Icon = metadata.fallbackReason === 'ERROR' ? AlertTriangle : Info
+  const Icon = metadata.fallbackReason === 'ERROR' ? AlertTriangle : Database
 
   if (compact) {
     return (

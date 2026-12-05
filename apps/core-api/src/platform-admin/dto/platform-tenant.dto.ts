@@ -99,6 +99,11 @@ export class UpdatePlatformTenantDto {
   @IsOptional()
   @IsBoolean()
   customFieldsEnabled?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  publicApiWriteEnabled?: boolean;
 }
 
 export class PlatformTenantResponseDto {
@@ -116,6 +121,9 @@ export class PlatformTenantResponseDto {
 
   @ApiProperty()
   customFieldsEnabled!: boolean;
+
+  @ApiProperty()
+  publicApiWriteEnabled!: boolean;
 
   @ApiProperty()
   memberCount!: number;

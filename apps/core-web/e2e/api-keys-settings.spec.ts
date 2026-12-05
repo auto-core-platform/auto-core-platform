@@ -197,6 +197,51 @@ test.describe("Blueprint: API keys settings", () => {
     });
   });
 
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    for (const writeEnabled of [false, true]) {
+      test(`write-scope picker is ${writeEnabled ? "shown" : "hidden"} when public_api_write is ${writeEnabled ? "on" : "off"} (${viewport.name}px)`, async ({ page }, testInfo) => {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height });
+        await page.addInitScript((enabled) => {
+          window.localStorage.setItem("e2e-public-api-write-enabled", enabled ? "true" : "false");
+        }, writeEnabled);
+        await mockSettingsBootstrap(page);
+        await mockApiKeys(page, [seededKey]);
+
+        const corePage = new AutoCorePage(page, DE_SETTINGS.page.title);
+        await corePage.navigate("/settings/api-keys");
+        await page.getByRole("button", { name: DE_SETTINGS.apiKeys.createButton }).click();
+        const createDialog = page.getByRole("dialog", { name: DE_SETTINGS.apiKeys.createDialog.title });
+        await expect(createDialog).toBeVisible();
+
+        const writeScope = createDialog.getByRole("checkbox", {
+          name: DE_SETTINGS.apiKeys.scopes.appointments_write.label,
+          exact: true,
+        });
+        await expect(
+          createDialog.getByRole("checkbox", { name: DE_SETTINGS.apiKeys.scopes.customers_read.label, exact: true }),
+        ).toBeVisible();
+        if (writeEnabled) {
+          await expect(writeScope).toBeVisible();
+        } else {
+          await expect(writeScope).toHaveCount(0);
+        }
+
+        const overflow = await page.evaluate(
+          () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+        );
+        expect(overflow).toBe(false);
+
+        await testInfo.attach(`api-key-write-scope-${writeEnabled ? "on" : "off"}-de-${viewport.name}`, {
+          body: await page.screenshot(),
+          contentType: "image/png",
+        });
+      });
+    }
+  }
+
   test("keeps the API keys tab away from SALES users", async ({ page }) => {
     await page.addInitScript(() => {
       window.localStorage.setItem("e2e-active-role", "SALES");

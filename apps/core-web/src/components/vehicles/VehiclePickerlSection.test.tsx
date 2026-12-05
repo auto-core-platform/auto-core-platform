@@ -94,7 +94,9 @@ describe('VehiclePickerlSection', () => {
       </MemoryRouter>,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Hinweise zur §57a-Berechnung anzeigen' }))
+    const warningsTrigger = screen.getByRole('button', { name: 'Hinweise zur §57a-Berechnung anzeigen' })
+    expect(warningsTrigger.className).toContain('text-warning')
+    fireEvent.click(warningsTrigger)
     expect(screen.getByText(/Die Fahrzeugklasse ist nicht gespeichert/)).toBeInTheDocument()
     expect(screen.getByText(/Intervall- und Toleranztabellen folgen den WKO-Hinweisseiten/)).toBeInTheDocument()
     expect(screen.getByText(/Übergang 2027/)).toBeInTheDocument()

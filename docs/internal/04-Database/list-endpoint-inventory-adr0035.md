@@ -51,6 +51,15 @@ The legacy AUT-795 Load more contract (`pageSize`, legacy `cursor`, `{ data, met
 
 The offset contracts (`page` / `limit` on credit notes, `page` / `pageSize` / `sortBy` / `order` on incoming bills, `{ data, meta: { total, page, pageSize, pageCount } }`) stay the default and are unchanged. Credit-note `credit_number` (nullable) and incoming-bill `status` and `total_amount` stay offset. In cursor mode `page` returns 400 `LIST_CURSOR_PARAM_FORBIDDEN` on credit notes. Visibility is the offset resolver: credit notes by tenant, active site, `search` (credit number, reason) and `originalInvoiceId`; incoming bills by tenant, `vendorId` and `status` (incoming bills have no site column, so the active site only binds the cursor). The cursor binds tenant, active site, sort, direction, the filter hash and the Scope Context digest. Scope Context (ADR-0038) is required on list and count from the first release: missing header 428 `CONTEXT_REQUIRED`, stale or foreign context 412 `CONTEXT_MISMATCH`, checked in one REPEATABLE READ snapshot with the data read. An unknown incoming-bill `status` returns 400 `LIST_STATUS_INVALID`. Permissions: `credit_note.read` (site, `site_membership`; TECH gets 403) and `purchase.invoice.read` (site; TECH gets 403). No new error codes. Indexes: migration `20261204170000_aut960_credit_notes_purchase_invoices_cursor_indexes`. Plans: [aut960-credit-notes-purchase-invoices-explain-evidence.md](./aut960-credit-notes-purchase-invoices-explain-evidence.md).
 
+## Purchase orders and suppliers (AUT-961)
+
+| Endpoint | Sort field | ASC cursor | DESC cursor | Default / cap | Capped count |
+| --- | --- | --- | --- | --- | --- |
+| `GET /api/purchase-orders?pagination=cursor` | `createdAt` (default, newest first), `order_number`; `id` tiebreaker in the same direction | yes | yes | 50 / 100 | `GET /api/purchase-orders/capped-count` |
+| `GET /api/vendors?pagination=cursor` | `name` (default, A to Z), `createdAt`; `id` tiebreaker in the same direction | yes | yes | 50 / 100 | `GET /api/vendors/capped-count` |
+
+The offset contracts (`page` / `pageSize` / `sortField` / `sortDirection`, `{ data, meta: { total, page, pageSize, pageCount } }`) stay the default and are unchanged. Purchase order `status` and the vendor name (relation) and supplier `email` and `account_number` sorts stay offset. In cursor mode `page` / `pageSize` return 400 `LIST_CURSOR_PARAM_FORBIDDEN`. Visibility is the offset resolver: purchase orders by tenant, active site, `status` (`open` is draft, sent and partial; `all` is no filter) and `search` (order number, supplier name); suppliers by tenant and `search` (name, email, account number). The cursor binds tenant, active site, sort, direction, the filter hash and the Scope Context digest. Scope Context (ADR-0038) is required on list and count from the first release: missing header 428 `CONTEXT_REQUIRED`, stale or foreign context 412 `CONTEXT_MISMATCH`, checked in one REPEATABLE READ snapshot with the data read. Permissions: `purchase.order.read` (site; TECH gets 403) and `vendor.read` (tenant; TECH gets 403). No new error codes. Indexes: migration `20261205120000_aut961_purchase_orders_vendors_cursor_indexes`. Plans: [aut961-purchase-orders-vendors-explain-evidence.md](./aut961-purchase-orders-vendors-explain-evidence.md).
+
 ## Customers & customer vehicles (AUT-957)
 
 | Endpoint | Sort field | ASC cursor | DESC cursor | Default / cap | Capped count |
@@ -74,6 +83,8 @@ Offset contracts stay the default and are unchanged (`company_name`, `email`, `a
 | `GET /api/workshop/estimates` | `apps/core-web` `workshopEstimateKeys` / Estimates (KVA) list | Infinite list (AUT-959) on `sent_at` or no sort; other sorts stay on legacy Load more |
 | `GET /api/credit-notes` | `apps/core-web` `creditNoteKeys` / Credit note list | Infinite list (AUT-960) on `date` or no sort; any other sort stays offset |
 | `GET /api/purchase-invoices` | `apps/core-web` `purchaseInvoiceKeys` / Incoming bill list | Infinite list (AUT-960) on `due_date`, `invoice_date`, `vendor_invoice_number` or no sort; vendor, status and total sort stay offset |
+| `GET /api/purchase-orders` | `apps/core-web` `purchaseOrderKeys` / Purchase order list | Infinite list (AUT-961) on `createdAt`, `order_number` or no sort; vendor and status sorts stay offset |
+| `GET /api/vendors` | `apps/core-web` `vendorKeys` / Supplier list | Infinite list (AUT-961) on `name` or no sort; email and account number sorts stay offset |
 | `GET /api/workshop/orders` | `apps/core-web` `workshopKeys` / Workshop order list | Infinite list (AUT-956) on `createdAt` or no sort; `order_number`, `status`, `customer`, `vehicle` sorts stay offset |
 | `GET /api/customers` | `apps/core-web` `customerKeys` / Customer list | Infinite list (AUT-957) on `createdAt` or no sort; `company_name`, `email`, `address_city` sorts stay offset |
 | `GET /api/vehicles` | `apps/core-web` `vehicleKeys` / Customer vehicle list | Infinite list (AUT-957) on `createdAt` or no sort; `vehicle`, `year`, `vin`, `plate`, `customer` sorts stay offset |
@@ -110,6 +121,8 @@ Cursor payload binds a hash of normalized filter context plus tenant and active 
 | `WorkshopOrder` | `workshopKeys` | Cursor list is marked stale without refetch; "Liste aktualisieren" (AUT-956) |
 | `CreditNote` | `creditNoteKeys.all` | Cursor list is marked stale without refetch; "Liste aktualisieren" (AUT-960) |
 | `PurchaseInvoice` | `purchaseInvoiceKeys.all` | Cursor list is marked stale without refetch; "Liste aktualisieren" (AUT-960) |
+| `PurchaseOrder` | `purchaseOrderKeys.all` | Cursor list is marked stale without refetch; "Liste aktualisieren" (AUT-961) |
+| `Vendor` | `vendorKeys.all` | Cursor list is marked stale without refetch; "Liste aktualisieren" (AUT-961) |
 
 ## Index migrations (additive)
 

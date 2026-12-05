@@ -1,0 +1,263 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  VehicleNoticeStatus,
+  VehicleNoticeType,
+  VehicleRecordSource,
+} from '@prisma/client';
+import { Type } from 'class-transformer';
+import {
+  IsEnum,
+  IsIn,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  IsUUID,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+
+/** Note types a user can write by hand; campaigns and recalls come from import or the manufacturer. */
+export const MANUAL_NOTICE_TYPES = [
+  VehicleNoticeType.REMARK,
+  VehicleNoticeType.WARNING,
+] as const;
+
+export class CreateVehicleNoticeDto {
+  @ApiProperty({
+    enum: MANUAL_NOTICE_TYPES,
+    enumName: 'VehicleNoticeManualType',
+  })
+  @IsIn(MANUAL_NOTICE_TYPES)
+  type!: (typeof MANUAL_NOTICE_TYPES)[number];
+
+  @ApiProperty({ maxLength: 255 })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  title!: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 4000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  body?: string | null;
+}
+
+export class UpdateVehicleNoticeDto {
+  @ApiPropertyOptional({ maxLength: 255 })
+  @IsOptional()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(255)
+  title?: string;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 4000 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  body?: string | null;
+}
+
+export class ResolveVehicleNoticeDto {
+  @ApiPropertyOptional({
+    description:
+      'Workshop order that did the work. Same vehicle only. Omitted keeps the planned order, null links none.',
+    type: String,
+    format: 'uuid',
+    nullable: true,
+  })
+  @IsOptional()
+  @IsUUID()
+  workshop_order_id?: string | null;
+
+  @ApiPropertyOptional({
+    enum: [VehicleNoticeStatus.DONE, VehicleNoticeStatus.DISMISSED],
+    enumName: 'VehicleNoticeResolution',
+    description: 'DONE by default. DISMISSED never links an order.',
+  })
+  @IsOptional()
+  @IsIn([VehicleNoticeStatus.DONE, VehicleNoticeStatus.DISMISSED])
+  status?: 'DONE' | 'DISMISSED';
+}
+
+export class ListVehicleNoticesQueryDto {
+  @ApiPropertyOptional({
+    enum: VehicleNoticeStatus,
+    enumName: 'VehicleNoticeStatus',
+  })
+  @IsOptional()
+  @IsEnum(VehicleNoticeStatus)
+  status?: VehicleNoticeStatus;
+}
+
+export class ListOpenVehicleNoticesQueryDto {
+  @ApiPropertyOptional({ description: 'Campaign code, case-insensitive part.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  external_ref?: string;
+
+  @ApiPropertyOptional({ description: 'Vehicle make, case-insensitive.' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  make?: string;
+
+  @ApiPropertyOptional({
+    enum: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL],
+    enumName: 'VehicleActionNoticeType',
+  })
+  @IsOptional()
+  @IsIn([VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL])
+  type?: 'CAMPAIGN' | 'RECALL';
+
+  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({ default: 50, minimum: 1, maximum: 100 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+}
+
+export class VehicleNoticeResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  vehicle_id!: string;
+
+  @ApiProperty({ enum: VehicleNoticeType, enumName: 'VehicleNoticeType' })
+  type!: VehicleNoticeType;
+
+  @ApiProperty()
+  title!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  body!: string | null;
+
+  @ApiProperty({ enum: VehicleNoticeStatus, enumName: 'VehicleNoticeStatus' })
+  status!: VehicleNoticeStatus;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  due_date!: string | null;
+
+  @ApiProperty({ type: Number, nullable: true })
+  due_mileage!: number | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Campaign code for CAMPAIGN and RECALL.',
+  })
+  external_ref!: string | null;
+
+  @ApiProperty({ enum: VehicleRecordSource, enumName: 'VehicleRecordSource' })
+  source!: VehicleRecordSource;
+
+  @ApiProperty({ type: String, format: 'date-time', nullable: true })
+  resolved_at!: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work.',
+  })
+  workshop_order_id!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  workshop_order_number!: string | null;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  createdAt!: Date;
+
+  @ApiProperty({ type: String, format: 'date-time' })
+  updatedAt!: Date;
+}
+
+export class VehicleNoticesResponseDto {
+  @ApiProperty({
+    type: [VehicleNoticeResponseDto],
+    description: 'Open notices first, then resolved ones, newest first.',
+  })
+  data!: VehicleNoticeResponseDto[];
+
+  @ApiProperty({ description: 'Number of OPEN notices.' })
+  open_count!: number;
+}
+
+export class OpenVehicleNoticeVehicleDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  make!: string;
+
+  @ApiProperty()
+  model!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  plate!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  vin!: string | null;
+}
+
+export class OpenVehicleNoticeItemDto extends VehicleNoticeResponseDto {
+  @ApiProperty({ type: () => OpenVehicleNoticeVehicleDto })
+  vehicle!: OpenVehicleNoticeVehicleDto;
+}
+
+export class OpenVehicleNoticesResponseDto {
+  @ApiProperty({ type: [OpenVehicleNoticeItemDto] })
+  data!: OpenVehicleNoticeItemDto[];
+
+  @ApiProperty()
+  total!: number;
+
+  @ApiProperty()
+  page!: number;
+
+  @ApiProperty()
+  limit!: number;
+}
+
+export class VehicleOpenNoticeDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty({ enum: VehicleNoticeType, enumName: 'VehicleNoticeType' })
+  type!: VehicleNoticeType;
+
+  @ApiProperty()
+  title!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  body!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  external_ref!: string | null;
+
+  @ApiProperty({ type: String, format: 'date', nullable: true })
+  due_date!: string | null;
+
+  @ApiProperty({ enum: VehicleRecordSource, enumName: 'VehicleRecordSource' })
+  source!: VehicleRecordSource;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Workshop order that already carries the campaign task.',
+  })
+  workshop_order_id!: string | null;
+}

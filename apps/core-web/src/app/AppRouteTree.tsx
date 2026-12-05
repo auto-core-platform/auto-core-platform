@@ -73,6 +73,14 @@ export function AppRoutes() {
                   }
                 />
                 <Route
+                  path={APP_ROUTE_PATHS.vehicleOpenCampaigns}
+                  element={
+                    <React.Suspense fallback={<PageLoader />}>
+                      <Lazy.OpenCampaignsList />
+                    </React.Suspense>
+                  }
+                />
+                <Route
                   path={APP_ROUTE_PATHS.vehicleGewaehrleistungDue}
                   element={
                     <React.Suspense fallback={<PageLoader />}>
@@ -133,6 +141,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.purchaseBillDetail} element={<Lazy.PurchaseBillDetailPage />} />
                 <Route path={APP_ROUTE_PATHS.creditNotes} element={<RequirePermission anyOf={['credit_note.read']}><Lazy.CreditNotesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.creditNoteDetail} element={<Lazy.CreditNoteDetailPage />} />
+                <Route path={APP_ROUTE_PATHS.legacyOpenItems} element={<RequirePermission anyOf={['legacy_open_item.read']}><Lazy.LegacyOpenItemsPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.accountingExportReadiness} element={<RequirePermission anyOf={['accounting_export.preview']}><Lazy.AccountingExportReadinessPage /></RequirePermission>} />
                 <Route
                   path={APP_ROUTE_PATHS.bankReconciliation}

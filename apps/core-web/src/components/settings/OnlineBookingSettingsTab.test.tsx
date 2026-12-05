@@ -1,0 +1,146 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
+import { OnlineBookingSettingsTab } from './OnlineBookingSettingsTab'
+
+const mockFetchJsonWithAuth = vi.fn()
+const mockSession = { role: 'ADMIN' as FixtureRole }
+
+vi.mock('@/api/api-error', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/api-error')>()
+  return { ...actual, fetchJsonWithAuth: (...args: unknown[]) => mockFetchJsonWithAuth(...args) }
+})
+
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(mockSession.role),
+  useRetryAccess: vi.fn(),
+}))
+
+const type57a = {
+  id: 'type-1',
+  name: '§57a-Begutachtung',
+  defaultDurationMinutes: 60,
+  isOnlineBookable: true,
+  isActive: true,
+  sortOrder: 1,
+}
+
+function serve(settings: { enabled: boolean; publicSlug: string | null }, types = [type57a]) {
+  mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string }) => {
+    if (url === '/api/online-booking/settings') {
+      return { ...settings, siteId: settings.enabled ? 'site-1' : null }
+    }
+    if (url === '/api/online-booking/appointment-types' && init?.method === 'POST') {
+      return { ...type57a, id: 'type-2' }
+    }
+    return types
+  })
+}
+
+function renderTab() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <OnlineBookingSettingsTab />
+    </QueryClientProvider>,
+  )
+}
+
+describe('OnlineBookingSettingsTab', () => {
+  beforeEach(() => {
+    mockSession.role = 'ADMIN'
+  })
+  afterEach(() => {
+    cleanup()
+    mockFetchJsonWithAuth.mockReset()
+  })
+
+  it('shows only the switch while online booking is off', async () => {
+    serve({ enabled: false, publicSlug: null })
+    renderTab()
+
+    const toggle = await screen.findByRole('checkbox', { name: 'Online-Buchung aktiv' })
+    expect(toggle).not.toBeChecked()
+    expect(screen.queryByTestId('online-booking-link')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('online-booking-types')).not.toBeInTheDocument()
+  })
+
+  it('sends enabled=true when an admin flips the switch', async () => {
+    serve({ enabled: false, publicSlug: null })
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Online-Buchung aktiv' }))
+
+    await waitFor(() => {
+      const patch = mockFetchJsonWithAuth.mock.calls.find(
+        (call) => (call[2] as { method?: string } | undefined)?.method === 'PATCH',
+      )
+      expect(JSON.parse((patch?.[2] as { body: string }).body)).toEqual({ enabled: true })
+    })
+  })
+
+  it('shows the booking link and the types when on', async () => {
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+    renderTab()
+
+    expect(await screen.findByTestId('online-booking-link-value')).toHaveTextContent('/book/werkstatt-ab12cd')
+    expect(await screen.findByText('§57a-Begutachtung')).toBeVisible()
+    expect(screen.getByText('60 Min.')).toBeVisible()
+  })
+
+  it('creates a type from the dialog', async () => {
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+    renderTab()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Terminart' }))
+    fireEvent.change(await screen.findByLabelText('Name'), { target: { value: '§57a' } })
+    fireEvent.change(screen.getByLabelText('Dauer (Min.)'), { target: { value: '60' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      const post = mockFetchJsonWithAuth.mock.calls.find(
+        (call) => (call[2] as { method?: string } | undefined)?.method === 'POST',
+      )
+      expect(JSON.parse((post?.[2] as { body: string }).body)).toEqual({
+        name: '§57a',
+        defaultDurationMinutes: 60,
+        isOnlineBookable: false,
+      })
+    })
+  })
+
+  it('lets an admin set the slug of a site that has none yet', async () => {
+    serve({ enabled: true, publicSlug: null })
+    renderTab()
+
+    fireEvent.change(await screen.findByLabelText('Kennung'), { target: { value: 'zweitstandort' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      const patch = mockFetchJsonWithAuth.mock.calls.find(
+        (call) => (call[2] as { method?: string } | undefined)?.method === 'PATCH',
+      )
+      expect(JSON.parse((patch?.[2] as { body: string }).body)).toEqual({ publicSlug: 'zweitstandort' })
+    })
+    expect(screen.queryByTestId('online-booking-link-value')).not.toBeInTheDocument()
+  })
+
+  it('keeps the switch and slug editor read-only for advisors', async () => {
+    mockSession.role = 'SALES'
+    serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
+    renderTab()
+
+    expect(await screen.findByRole('checkbox', { name: 'Online-Buchung aktiv' })).toBeDisabled()
+    await screen.findByTestId('online-booking-link-value')
+    expect(screen.queryByLabelText('Kennung')).not.toBeInTheDocument()
+  })
+
+  it('shows a retry state when loading fails', async () => {
+    mockFetchJsonWithAuth.mockRejectedValue(new Error('boom'))
+    renderTab()
+
+    expect(await screen.findByText('Online-Buchung konnte nicht geladen werden.')).toBeVisible()
+  })
+})

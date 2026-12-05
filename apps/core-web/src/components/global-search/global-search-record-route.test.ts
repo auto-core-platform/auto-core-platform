@@ -113,7 +113,10 @@ describe('parseGlobalSearchRecordRef', () => {
     expect(parseGlobalSearchRecordRef('/vehicle-stock/reports')).toBeNull()
     expect(parseGlobalSearchRecordRef('/vehicle-stock/purchases/new')).toBeNull()
     expect(parseGlobalSearchRecordRef('/vehicle-stock/sales/new')).toBeNull()
-    expect(parseGlobalSearchRecordRef('/vehicle-stock/veh-1/listing')).toBeNull()
+    expect(parseGlobalSearchRecordRef('/vehicle-stock/veh-1/listing')).toEqual({
+      entity: 'vehicle_listing',
+      id: 'veh-1',
+    })
   })
 
   it('reads purchase order detail and focused list rows but not create or list-only paths', () => {

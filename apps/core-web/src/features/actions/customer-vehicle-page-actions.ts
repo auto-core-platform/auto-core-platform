@@ -150,6 +150,7 @@ export function createVehiclePageActions(t: TFunction<'vehicles'>) {
     startService: dialogAction(ids.vehicleStartService, t('detail.serviceOrder'), vehiclePath, canOpenVehicle, Wrench),
     changeCustomer: dialogAction(ids.vehicleChangeCustomer, t('detail.changeCustomer'), vehiclePath, canOpenVehicle),
     addParty: dialogAction(ids.vehicleAddParty, t('parties.add'), vehiclePath, canManageVehicleParties, Plus),
+    addNotice: dialogAction(ids.vehicleNoticeAdd, t('notices.add'), vehiclePath, canManageVehicleParties, Plus),
     back,
   }
 }

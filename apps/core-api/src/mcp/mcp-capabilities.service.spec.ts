@@ -1,6 +1,9 @@
 import { ForbiddenException } from '@nestjs/common';
 import type { ResolvedAgentPolicyRule } from '../agent-policy/agent-policy.types.js';
-import { MCP_NEVER_EXPOSED_ACTIONS, MCP_READ_TOOL_NAMES } from './mcp.constants.js';
+import {
+  MCP_NEVER_EXPOSED_ACTIONS,
+  MCP_READ_TOOL_NAMES,
+} from './mcp.constants.js';
 import {
   McpCapabilitiesService,
   type McpCapabilitiesPage,
@@ -19,7 +22,7 @@ import {
 } from './mcp-capabilities.service.spec.support.js';
 
 // Visible tools: every read tool plus 16 write tools (release_reservation is HUMAN_ONLY).
-const VISIBLE_TOOL_COUNT = MCP_READ_TOOL_NAMES.length + 16;
+const VISIBLE_TOOL_COUNT = MCP_READ_TOOL_NAMES.length + 17;
 
 function byTool(data: McpCapability[]): Map<string, McpCapability> {
   return new Map(data.map((entry) => [entry.tool, entry]));
@@ -169,6 +172,7 @@ describe('McpCapabilitiesService.getCapabilities', () => {
       'propose_customer_update',
       'propose_vehicle_create',
       'propose_vehicle_update',
+      'propose_vehicle_notice_create',
       'generate_weekly_report_pdf',
     ]);
     expect(page.meta).toEqual({

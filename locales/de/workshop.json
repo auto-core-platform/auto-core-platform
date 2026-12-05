@@ -424,6 +424,10 @@
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
       "toastScheduled": "Werkstattauftrag geplant.",
       "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden"
+    },
+    "tyre": {
+      "urgent": "Dringend",
+      "open": "Reifensatz {{label}} öffnen"
     }
   },
   "resumeWaitingTasks": {
@@ -1219,6 +1223,11 @@
     "searching": "Suche…",
     "qtyPlaceholder": "Menge",
     "add": "+ Hinzufügen",
+    "resolvedHint": {
+      "fitment": "Zeit nach Fahrzeug",
+      "priceGroup": "Preisgruppe",
+      "both": "Fahrzeugzeit · Preisgruppe"
+    },
     "loadingLaborMeta": "Arbeitsmetadaten werden geladen…",
     "colType": "Typ",
     "colItemNo": "Pos.-Nr.",
@@ -1744,6 +1753,7 @@
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}"
   },
   "orderParties": {
+    "billToBlocked": "Rechnungsempfänger gesperrt",
     "orderingCustomer": "Auftraggeber",
     "billTo": "Rechnungsempfänger",
     "none": "Wie Auftraggeber",
@@ -1755,5 +1765,14 @@
     "saveFailed": "Rechnungsempfänger nicht gespeichert",
     "change": "Ändern",
     "set": "Rechnungsempfänger festlegen"
+  },
+  "vehicleNotices": {
+    "title_one": "{{count}} offener Hinweis am Fahrzeug",
+    "title_other": "{{count}} offene Hinweise am Fahrzeug",
+    "addTask": "Aktionsaufgabe hinzufügen",
+    "taskAdded": "Aufgabe im Auftrag",
+    "plannedElsewhere": "In anderem Auftrag geplant",
+    "taskAddedToast": "Aufgabe hinzugefügt.",
+    "taskFailed": "Aufgabe konnte nicht hinzugefügt werden."
   }
 }

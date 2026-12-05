@@ -258,8 +258,20 @@ export const CANONICAL_EN_MESSAGES = {
     'The model year is invalid. Enter a year between 1900 and 2100.',
   LABOR_CATEGORY_UNKNOWN:
     'The labor category was not found. Check the category; the row is imported without it.',
+  INVOICE_BILL_TO_CHANGED:
+    'The bill-to customer of the order changed after the draft was created. Create the draft again.',
+  CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN:
+    'The bill-to customer was not found. Check the ID; the customer is imported without a bill-to.',
+  LABOR_FITMENT_KEY_CONFLICT:
+    'The external ID is already linked to a fitment with another make, model, years or engine. Check the row.',
+  LABOR_FITMENT_STANDARD_AW_INVALID:
+    'The standard time must be greater than zero (max. 2 decimals).',
+  LABOR_OPERATION_UNKNOWN:
+    'The labor operation was not found. Check make and code or import the operation first.',
   LABOR_PRICE_GROUP_UNKNOWN:
     'The labor price group was not found. Check the code; the customer is imported without a group.',
+  API_KEY_SCOPE_EXCEEDS_CREATOR:
+    'You can only grant rights you hold yourself at every active site.',
   PRICE_JUMP_EXCEEDED:
     'The price change exceeds the allowed threshold. Check the new price.',
   RRP_MISSING_FOR_MARGIN_RULE:
@@ -331,4 +343,13 @@ export const CANONICAL_EN_MESSAGES = {
     'No payment term is set for the customer or the business. Please add a payment term.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
+  VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',
+  VEHICLE_NOTICE_NOT_EDITABLE: 'Only open remarks and warnings can be edited.',
+  VEHICLE_NOTICE_NOT_OPEN: 'This notice is already closed.',
+  VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH: 'The workshop order belongs to a different vehicle.',
+  VEHICLE_NOTICE_WRITE_FORBIDDEN: 'Your role cannot change notices of this vehicle.',
+  WORKSHOP_NOTICE_TASK_ALREADY_PLANNED: 'A task is already planned for this notice.',
+  WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN: 'This notice is already closed.',
+  WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE: 'Only campaigns and recalls can become a task.',
+  WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH: 'The notice belongs to a different vehicle.',
 }

@@ -1,4 +1,8 @@
 import {
+  assertNoticeTaskTitleKept,
+  completeNoticesForOrder,
+} from '../vehicle/vehicle-notice-order-completion.js';
+import {
   BadRequestException,
   ConflictException,
   NotFoundException,
@@ -631,6 +635,7 @@ export async function executeApplyDerivedOrderStatus(params: {
     if (onOrderCompleted) {
       await onOrderCompleted(tx, tenantId, siteId, orderId);
     }
+    await completeNoticesForOrder(tx, tenantId, orderId);
   }
   return true;
 }
@@ -702,6 +707,7 @@ export async function executeTaskUpdateTransaction(params: {
   if (dto.status === WorkshopTaskStatus.DONE) {
     await assertTaskNotBlockedByParts(tx, tenantId, taskId);
   }
+  await assertNoticeTaskTitleKept(tx, tenantId, orderId, task.title, dto.title);
 
   await executeTaskUpdate({
     tx,

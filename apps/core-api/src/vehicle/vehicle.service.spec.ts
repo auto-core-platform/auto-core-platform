@@ -263,6 +263,7 @@ describe('VehicleService', () => {
       sales: [],
       parties: [],
       open_due_dates: [],
+      open_notices: [],
       pickerl_due: expect.objectContaining({
         status: 'UNKNOWN',
         due_month: null,

@@ -45,6 +45,10 @@
       "public": true,
       "params": []
     },
+    "API_KEY_SCOPE_EXCEEDS_CREATOR": {
+      "public": true,
+      "params": []
+    },
     "AT_RECIPIENT_UID_REQUIRED": {
       "public": false,
       "params": []
@@ -373,6 +377,10 @@
     },
     "CUSTOMER_BILL_TO_CHAIN": {
       "public": true,
+      "params": []
+    },
+    "CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN": {
+      "public": false,
       "params": []
     },
     "CUSTOMER_BILL_TO_NOT_FOUND": {
@@ -1327,6 +1335,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_BILL_TO_CHANGED": {
+      "public": false,
+      "params": []
+    },
     "INVOICE_BRANDING_WRITER_DISABLED": {
       "public": true,
       "params": []
@@ -1355,7 +1367,19 @@
       "public": false,
       "params": []
     },
+    "LABOR_FITMENT_KEY_CONFLICT": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_FITMENT_STANDARD_AW_INVALID": {
+      "public": false,
+      "params": []
+    },
     "LABOR_NOT_AVAILABLE": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_OPERATION_UNKNOWN": {
       "public": false,
       "params": []
     },
@@ -1699,6 +1723,22 @@
       "public": false,
       "params": []
     },
+    "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_SLUG_TAKEN": {
+      "public": true,
+      "params": []
+    },
     "OPERATION_FENCED": {
       "public": true,
       "params": []
@@ -1781,6 +1821,10 @@
     },
     "PROVIDER_READ_FAILED": {
       "public": false,
+      "params": []
+    },
+    "PUBLIC_API_WRITE_DISABLED": {
+      "public": true,
       "params": []
     },
     "PUSH_MESSAGE_REJECTED": {
@@ -2262,6 +2306,26 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_NOTICE_DISMISS_WITH_ORDER": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_NOTICE_NOT_EDITABLE": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_NOTICE_NOT_OPEN": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_NOTICE_WRITE_FORBIDDEN": {
+      "public": false,
+      "params": []
+    },
     "VEHICLE_NOVA_CLASS_INVALID": {
       "public": false,
       "params": []
@@ -2363,6 +2427,22 @@
       "params": []
     },
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": {
+      "public": false,
+      "params": []
+    },
+    "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
+      "public": false,
+      "params": []
+    },
+    "WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN": {
+      "public": false,
+      "params": []
+    },
+    "WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE": {
+      "public": false,
+      "params": []
+    },
+    "WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH": {
       "public": false,
       "params": []
     },

@@ -18,6 +18,11 @@ import { VehicleLedgerService } from '../vehicle-stock/vehicle-ledger.service.js
 import { WorkshopPositionPlanService } from './workshop-position-plan.service.js';
 
 export const mockPrisma = {
+  vehicleNotice: {
+    findMany: jest.fn(),
+    updateMany: jest.fn(),
+  },
+  auditLog: { create: jest.fn() },
   financeSettings: {
     upsert: jest.fn(),
     update: jest.fn(),
@@ -88,6 +93,13 @@ export const mockPrisma = {
   },
   employee: {
     findFirst: jest.fn(),
+  },
+  tyreSet: {
+    findMany: jest.fn(),
+  },
+  tyreMeasurement: {
+    groupBy: jest.fn(),
+    findMany: jest.fn(),
   },
   storageLocation: {
     findUnique: jest.fn(),
@@ -212,6 +224,7 @@ export function resetWorkshopMocks() {
   // setOwnerInTx: vehicle row lock, empty OWNER timeline, a created OWNER row.
   mockPrisma.vehicle.updateMany.mockResolvedValue({ count: 1 });
   mockPrisma.vehicleParty.findMany.mockResolvedValue([]);
+  mockPrisma.vehicleNotice.findMany.mockResolvedValue([]);
   mockPrisma.vehicleParty.create.mockImplementation(
     ({ data }: { data: object }) => ({ id: 'p-new', ...data }),
   );

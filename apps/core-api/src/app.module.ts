@@ -29,6 +29,7 @@ import { SalesModule } from './sales/sales.module.js';
 import { CustomerModule } from './customer/customer.module.js';
 import { CustomerConsentModule } from './customer-consent/customer-consent.module.js';
 import { FinanceModule } from './finance/finance.module.js';
+import { LegacyOpenItemModule } from './legacy-document/legacy-open-item.module.js';
 import { BankReconciliationModule } from './bank-reconciliation/bank-reconciliation.module.js';
 import { BrandModule } from './brand/brand.module.js';
 import { SalesOrderModule } from './sales/sales-order/sales-order.module.js';
@@ -81,6 +82,7 @@ import { SettlementModule } from './settlement/settlement.module.js';
 import { SearchModule } from './search/search.module.js';
 import { SavedViewsModule } from './saved-views/saved-views.module.js';
 import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
+import { OnlineBookingModule } from './online-booking/online-booking.module.js';
 import { isSchedulerEnabled } from './scheduler/scheduler-enabled.js';
 import { SchedulerModule } from './scheduler/scheduler.module.js';
 
@@ -104,6 +106,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     CustomerConsentModule,
     CustomerModule,
     FinanceModule,
+    LegacyOpenItemModule,
     BankReconciliationModule,
     BrandModule,
     SalesOrderModule,
@@ -146,6 +149,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     SearchModule,
     SavedViewsModule,
     CustomFieldsModule,
+    OnlineBookingModule,
     AgentPolicyModule,
     AgentProposalModule,
     WorkshopCommandModule,

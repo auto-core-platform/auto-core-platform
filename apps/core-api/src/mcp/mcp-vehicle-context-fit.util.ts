@@ -49,7 +49,7 @@ type VehicleContextIdentitySectionResult =
 
 export type VehicleContextSections = {
   [K in McpVehicleContextSection]?: K extends
-    'identity' | 'parties' | 'due_dates'
+    'identity' | 'parties' | 'due_dates' | 'notices'
     ? VehicleContextIdentitySectionResult
     : VehicleContextPaginatedSectionResult;
 };

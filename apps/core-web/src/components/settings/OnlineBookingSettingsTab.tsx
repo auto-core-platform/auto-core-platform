@@ -1,0 +1,237 @@
+import * as React from 'react'
+import { useTranslation } from 'react-i18next'
+import { Copy, Pencil, Plus } from 'lucide-react'
+import { toast } from 'sonner'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
+import {
+  useAppointmentTypes,
+  useOnlineBookingSettings,
+  useUpdateAppointmentType,
+  useUpdateOnlineBookingSettings,
+  type AppointmentType,
+} from '@/api/online-booking'
+import { getErrorMessage } from '@/lib/error-utils'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { InfoHint } from '@/components/ui/info-hint'
+import { AppointmentTypeDialog } from './AppointmentTypeDialog'
+import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab-shared'
+
+function BookingLinkCard({ slug, canManage }: { slug: string | null; canManage: boolean }) {
+  const { t } = useTranslation(['settings'])
+  const updateMutation = useUpdateOnlineBookingSettings()
+  const [draft, setDraft] = React.useState(slug ?? '')
+  React.useEffect(() => setDraft(slug ?? ''), [slug])
+  const link = slug ? `${window.location.origin}/book/${slug}` : null
+
+  const handleCopy = async () => {
+    if (!link) return
+    try {
+      await navigator.clipboard.writeText(link)
+      toast.success(t('settings:onlineBooking.link.copied'))
+    } catch {
+      toast.error(t('settings:onlineBooking.link.copyFailed'))
+    }
+  }
+
+  const handleSaveSlug = async () => {
+    try {
+      await updateMutation.mutateAsync({ publicSlug: draft.trim() })
+      toast.success(t('settings:onlineBooking.link.saved'))
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('settings:onlineBooking.saveFailed')))
+    }
+  }
+
+  return (
+    <section className="space-y-3" data-testid="online-booking-link">
+      <div className="flex items-center gap-1">
+        <h3 className="text-sm font-semibold">{t('settings:onlineBooking.link.title')}</h3>
+        <InfoHint label={t('settings:onlineBooking.link.info')}>{t('settings:onlineBooking.link.info')}</InfoHint>
+      </div>
+      {link && (
+      <div className="flex flex-wrap items-center gap-2">
+        <code
+          data-testid="online-booking-link-value"
+          className="min-w-0 flex-1 break-all rounded-md border border-border bg-muted px-3 py-2 text-sm"
+        >
+          {link}
+        </code>
+        <Button type="button" variant="outline" className="max-sm:min-h-11" onClick={handleCopy}>
+          <Copy className="mr-2 h-4 w-4" />
+          {t('settings:onlineBooking.link.copy')}
+        </Button>
+      </div>
+      )}
+      {canManage && (
+        <div className="flex flex-wrap items-end gap-2">
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <Label htmlFor="online-booking-slug">{t('settings:onlineBooking.link.slug')}</Label>
+            <Input
+              id="online-booking-slug"
+              value={draft}
+              maxLength={48}
+              className="max-sm:min-h-11"
+              onChange={(e) => setDraft(e.target.value.toLowerCase())}
+            />
+          </div>
+          <Button
+            type="button"
+            className="max-sm:min-h-11"
+            disabled={updateMutation.isPending || draft.trim() === (slug ?? '') || draft.trim().length < 3}
+            onClick={handleSaveSlug}
+          >
+            {t('settings:onlineBooking.link.save')}
+          </Button>
+        </div>
+      )}
+    </section>
+  )
+}
+
+function AppointmentTypesCard() {
+  const { t } = useTranslation(['settings'])
+  const { data: types = [], isLoading, isError, refetch } = useAppointmentTypes()
+  const updateMutation = useUpdateAppointmentType()
+  const [dialogOpen, setDialogOpen] = React.useState(false)
+  const [editing, setEditing] = React.useState<AppointmentType | null>(null)
+
+  const handleActiveToggle = async (type: AppointmentType) => {
+    try {
+      await updateMutation.mutateAsync({ id: type.id, data: { isActive: !type.isActive } })
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('settings:onlineBooking.saveFailed')))
+    }
+  }
+
+  return (
+    <section className="space-y-3" data-testid="online-booking-types">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-semibold">{t('settings:onlineBooking.types.title')}</h3>
+        <Button
+          type="button"
+          className="max-sm:min-h-11"
+          onClick={() => {
+            setEditing(null)
+            setDialogOpen(true)
+          }}
+        >
+          <Plus className="mr-2 h-4 w-4" />
+          {t('settings:onlineBooking.types.add')}
+        </Button>
+      </div>
+      {isLoading ? (
+        <SettingsTabLoadingState className="py-6" />
+      ) : isError ? (
+        <SettingsLoadFailedState message={t('settings:onlineBooking.loadFailed')} onRetry={() => void refetch()} />
+      ) : types.length === 0 ? (
+        <Empty className="py-6">
+          <EmptyDescription>{t('settings:onlineBooking.types.empty')}</EmptyDescription>
+        </Empty>
+      ) : (
+        <ul className="divide-y divide-border rounded-md border border-border">
+          {types.map((type) => (
+            <li key={type.id} className="flex flex-wrap items-center justify-between gap-3 p-3">
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="break-words text-sm font-medium">{type.name}</span>
+                  <Badge variant="secondary" className="text-xs">
+                    {t('settings:onlineBooking.types.minutes', { count: type.defaultDurationMinutes })}
+                  </Badge>
+                  {type.isOnlineBookable && (
+                    <Badge variant="outline" className="text-xs">
+                      {t('settings:onlineBooking.types.bookableBadge')}
+                    </Badge>
+                  )}
+                  {!type.isActive && (
+                    <Badge variant="outline" className="text-xs text-muted-foreground">
+                      {t('settings:onlineBooking.types.inactiveBadge')}
+                    </Badge>
+                  )}
+                </div>
+              </div>
+              <div className="flex items-center gap-1">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="max-sm:min-h-11 max-sm:min-w-11"
+                  aria-label={t('settings:onlineBooking.types.edit')}
+                  onClick={() => {
+                    setEditing(type)
+                    setDialogOpen(true)
+                  }}
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="max-sm:min-h-11"
+                  disabled={updateMutation.isPending}
+                  onClick={() => handleActiveToggle(type)}
+                >
+                  {type.isActive
+                    ? t('settings:onlineBooking.types.deactivate')
+                    : t('settings:onlineBooking.types.activate')}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      <AppointmentTypeDialog open={dialogOpen} onOpenChange={setDialogOpen} editing={editing} />
+    </section>
+  )
+}
+
+export function OnlineBookingSettingsTab() {
+  const { t } = useTranslation(['settings'])
+  const access = useAccess()
+  const canManage = can(access, 'online_booking.settings.manage')
+  const { data: settings, isLoading, isError, refetch } = useOnlineBookingSettings()
+  const updateMutation = useUpdateOnlineBookingSettings()
+
+  const handleToggle = async (enabled: boolean) => {
+    try {
+      await updateMutation.mutateAsync({ enabled })
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('settings:onlineBooking.saveFailed')))
+    }
+  }
+
+  if (isLoading) {
+    return <SettingsTabLoadingState className="py-12" />
+  }
+  if (isError || !settings) {
+    return <SettingsLoadFailedState message={t('settings:onlineBooking.loadFailed')} onRetry={() => void refetch()} />
+  }
+
+  return (
+    <div className="space-y-6 rounded-lg border border-border bg-card p-4 shadow-sm sm:p-6">
+      <div className="flex min-h-11 items-center gap-3">
+        <Checkbox
+          id="online-booking-enabled"
+          checked={settings.enabled}
+          disabled={!canManage || updateMutation.isPending}
+          onCheckedChange={(value) => void handleToggle(value === true)}
+          className="h-5 w-5"
+        />
+        <Label htmlFor="online-booking-enabled">{t('settings:onlineBooking.enabled')}</Label>
+        <InfoHint label={t('settings:onlineBooking.enabledHint')}>{t('settings:onlineBooking.enabledHint')}</InfoHint>
+      </div>
+      {settings.enabled && (
+        <>
+          {(settings.publicSlug || canManage) && <BookingLinkCard slug={settings.publicSlug} canManage={canManage} />}
+          <AppointmentTypesCard />
+        </>
+      )}
+    </div>
+  )
+}

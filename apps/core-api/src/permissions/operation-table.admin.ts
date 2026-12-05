@@ -376,6 +376,31 @@ export const ADMIN_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'OnlineBookingController.getSettings': op(
+    'online_booking.settings.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'OnlineBookingController.updateSettings': op(
+    'online_booking.settings.manage',
+    ADMINS,
+    'site',
+  ),
+  'OnlineBookingController.listAppointmentTypes': op(
+    'online_booking.appointment_type.read',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'OnlineBookingController.createAppointmentType': op(
+    'online_booking.appointment_type.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'OnlineBookingController.updateAppointmentType': op(
+    'online_booking.appointment_type.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'SearchController.search': op('search.global', EVERY_ROLE, 'site'),
   'SearchController.stream': op('search.global', EVERY_ROLE, 'site'),
 };

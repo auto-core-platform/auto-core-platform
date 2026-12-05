@@ -111,6 +111,25 @@ export const VEHICLE_DUE_DATE_TEMPLATE: ImportTemplateDefinition = {
     'external_id;vehicle_external_id;kind;inspected_on;plaketten_valid_until_year;plaketten_valid_until_month;due_date;due_mileage;external_ref;station_name;notes',
 };
 
+export const VEHICLE_NOTICE_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.VEHICLE_NOTICE,
+  fields: [
+    { key: 'external_id', label_de: 'Hinweis-Nr', required: true },
+    { key: 'vehicle_external_id', label_de: 'Fahrzeug-Nr', required: true },
+    { key: 'type', label_de: 'Art', required: true },
+    { key: 'title', label_de: 'Titel', required: true },
+    { key: 'body', label_de: 'Text', required: false },
+    { key: 'status', label_de: 'Status', required: true },
+    { key: 'due_date', label_de: 'Fällig am', required: false },
+    { key: 'due_mileage', label_de: 'Fällig bei km', required: false },
+    { key: 'external_ref', label_de: 'Aktionscode', required: false },
+    { key: 'created_at', label_de: 'Erstellt am', required: false },
+    { key: 'resolved_at', label_de: 'Erledigt am', required: false },
+  ],
+  csv_header:
+    'external_id;vehicle_external_id;type;title;body;status;due_date;due_mileage;external_ref;created_at;resolved_at',
+};
+
 export const SUPPLIER_PRICE_LIST_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.SUPPLIER_PRICE_LIST,
   fields: [
@@ -157,6 +176,43 @@ export const TYRE_SET_TEMPLATE: ImportTemplateDefinition = {
     'external_id;customer_external_id;vehicle_external_id;site_code;bin_code;bin_label;label;season;tyre_count;rim_type;brand;model;dimension;positions_json;condition_notes;status;stored_since;last_change_on;planned_swap_on',
 };
 
+export const LEGACY_OPEN_ITEM_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.LEGACY_OPEN_ITEM,
+  fields: [
+    { key: 'external_id', label_de: 'Posten-Nr', required: true },
+    { key: 'document_external_id', label_de: 'Beleg-Nr', required: false },
+    { key: 'customer_external_id', label_de: 'Kunden-Nr', required: true },
+    { key: 'legal_entity_code', label_de: 'Gesellschaft', required: true },
+    { key: 'site_code', label_de: 'Standort-Code', required: false },
+    { key: 'doc_type', label_de: 'Belegart', required: true },
+    { key: 'doc_no', label_de: 'Belegnummer', required: true },
+    { key: 'doc_date', label_de: 'Belegdatum', required: true },
+    { key: 'due_date', label_de: 'Fälligkeit', required: false },
+    { key: 'currency', label_de: 'Währung', required: true },
+    { key: 'original_amount', label_de: 'Ursprungsbetrag', required: true },
+    { key: 'remaining_amount', label_de: 'Restbetrag', required: true },
+    { key: 'balance_as_of', label_de: 'Stichtag', required: true },
+    { key: 'instalments', label_de: 'Raten (JSON)', required: true },
+    { key: 'legal_hold', label_de: 'Aufbewahrungssperre', required: true },
+  ],
+  csv_header:
+    'external_id;document_external_id;customer_external_id;legal_entity_code;site_code;doc_type;doc_no;doc_date;due_date;currency;original_amount;remaining_amount;balance_as_of;instalments;legal_hold',
+};
+
+export const STOCK_OPENING_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.STOCK_OPENING_BALANCE,
+  fields: [
+    { key: 'external_id', label_de: 'Bestandszeile-Nr', required: true },
+    { key: 'part_external_id', label_de: 'Teile-Nr', required: true },
+    { key: 'site_code', label_de: 'Standort-Code', required: true },
+    { key: 'bin_code', label_de: 'Lagerplatz-Code', required: true },
+    { key: 'quantity', label_de: 'Menge', required: true },
+    { key: 'unit_cost', label_de: 'Einstandspreis', required: true },
+  ],
+  csv_header:
+    'external_id;part_external_id;site_code;bin_code;quantity;unit_cost',
+};
+
 export const LABOR_PRICE_GROUP_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.LABOR_PRICE_GROUP,
   fields: [
@@ -167,6 +223,22 @@ export const LABOR_PRICE_GROUP_TEMPLATE: ImportTemplateDefinition = {
     { key: 'is_active', label_de: 'Aktiv', required: false },
   ],
   csv_header: 'external_id;code;name;hourly_rate;is_active',
+};
+
+export const LABOR_STANDARD_TIME_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.LABOR_STANDARD_TIME,
+  fields: [
+    { key: 'external_id', label_de: 'Zeit-Nr', required: true },
+    { key: 'make', label_de: 'Marke', required: true },
+    { key: 'code', label_de: 'Code', required: true },
+    { key: 'model', label_de: 'Modell', required: true },
+    { key: 'year_from', label_de: 'Baujahr von', required: false },
+    { key: 'year_to', label_de: 'Baujahr bis', required: false },
+    { key: 'engine_code', label_de: 'Motorcode', required: false },
+    { key: 'standard_aw', label_de: 'Vorgabezeit', required: true },
+  ],
+  csv_header:
+    'external_id;make;code;model;year_from;year_to;engine_code;standard_aw',
 };
 
 export const VENDOR_TEMPLATE: ImportTemplateDefinition = {

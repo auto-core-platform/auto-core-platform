@@ -35,6 +35,7 @@ import { VehicleDataSettingsPanel } from "@/components/settings/vehicle-data-set
 import { MarginRulesTab } from "@/components/settings/MarginRulesTab"
 import { DataImportSettingsTab } from "@/components/settings/data-import/DataImportSettingsTab"
 import { CustomFieldsSettingsTab } from "@/components/settings/CustomFieldsSettingsTab"
+import { OnlineBookingSettingsTab } from "@/components/settings/OnlineBookingSettingsTab"
 import { cn } from "@/lib/utils"
 import { getErrorMessage } from "@/lib/error-utils"
 import { ensureNamespaceLoaded } from "@/lib/i18n"
@@ -42,7 +43,7 @@ import { APP_ROUTE_PATHS } from "@/lib/app-route-paths"
 import type { Brand } from "@/api/types"
 import { FinanceSettingsTab, LockDateAlertDialog, useFinanceSettingsForm } from "./settings-finance-tab"
 import {
-    getVisibleTabs,
+    getVisibleTabsForSession,
     resolveLegacySettingsRedirect,
     SETTINGS_SECTION_META,
     type SettingsTab,
@@ -358,6 +359,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "margin-rules": () => <MarginRulesTab />,
     "data-import": () => <DataImportSettingsTab />,
     "custom-fields": () => <CustomFieldsSettingsTab />,
+    "online-booking": () => <OnlineBookingSettingsTab />,
     "team": () => <TeamSettingsTab />,
     "api-keys": () => <ApiKeysSettingsTab />,
     "audit-logs": () => (
@@ -402,8 +404,7 @@ export default function SettingsPage() {
     }
 
     const canManageTeam = can(access, 'member.update')
-    const customFieldsEnabled = Boolean(sessionQuery.data?.customFieldsEnabled)
-    const visibleTabs = getVisibleTabs(canManageTeam, customFieldsEnabled)
+    const visibleTabs = getVisibleTabsForSession(sessionQuery.data, access, canManageTeam)
 
     if (!section) {
         return <SettingsOverview visibleTabs={visibleTabs} />

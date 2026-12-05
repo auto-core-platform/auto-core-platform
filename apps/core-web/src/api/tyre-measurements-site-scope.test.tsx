@@ -36,6 +36,9 @@ const session = {
   locale: null, effectiveLocale: 'de' as const, defaultLocale: 'de' as const, formatLocale: 'de-AT',
   effectiveCapabilities: null,
   bankReconciliationEnabled: false,
+  tyreQrScanEnabled: false,
+  tyrePrepareListEnabled: false,
+  tyreStorageReceiptEnabled: false,
 }
 
 const techPermissions = {

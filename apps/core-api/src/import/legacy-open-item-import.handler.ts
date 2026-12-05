@@ -1,0 +1,116 @@
+import { createHash } from 'node:crypto';
+import {
+  ImportEntityType,
+  ImportJobStatus,
+  ImportRowAction,
+  MigrationRunStatus,
+  type Prisma,
+} from '@prisma/client';
+import type { ParsedCsv } from './csv-parse.util.js';
+import type { SerializedImportJob } from './import-job.serializer.js';
+import type {
+  ImportApplyInput,
+  ImportApplyRow,
+  ImportDryRunInput,
+} from './import-type-handler.js';
+import type { DryRunRowResult } from './import.types.js';
+import {
+  applyLegacyOpenItemRow,
+  publishOpenItemSnapshot,
+} from './legacy-open-item-import.apply.js';
+import { planLegacyOpenItemDryRun } from './legacy-open-item-import.dry-run.js';
+import type { NormalizedOpenItemRow } from './legacy-open-item-import.logic.js';
+import { RowByRowImportHandler } from './row-by-row-import.handler.js';
+
+/** Legacy open items (canonical open_items.csv): a read-only snapshot per run, never invoices or payments. */
+export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
+  readonly entityType = ImportEntityType.LEGACY_OPEN_ITEM;
+
+  planDryRun(
+    input: ImportDryRunInput,
+    parsed: ParsedCsv,
+  ): Promise<DryRunRowResult[]> {
+    return planLegacyOpenItemDryRun(this.prisma, input, parsed);
+  }
+
+  protected writeRow(
+    tx: Prisma.TransactionClient,
+    row: ImportApplyRow,
+    input: ImportApplyInput,
+  ): Promise<void> {
+    return applyLegacyOpenItemRow(
+      tx,
+      {
+        tenantId: input.tenantId,
+        job: input.job,
+        actorUserId: input.actorUserId,
+        audit: this.audit,
+      },
+      row,
+    );
+  }
+
+  /** Creates the migration run that owns this job's snapshot (once per job). */
+  private async ensureRun(input: ImportApplyInput): Promise<string | null> {
+    const { tenantId, job } = input;
+    const stored = await this.prisma.importJob.findFirst({
+      where: { id: job.id, tenant_id: tenantId },
+      select: { migration_run_id: true, file_sha256: true, file_name: true },
+    });
+    if (!stored || stored.migration_run_id) {
+      return stored?.migration_run_id ?? null;
+    }
+    const items = input.rows
+      .filter((row) => row.action === ImportRowAction.CREATE)
+      .map((row) => row.normalized_json as unknown as NormalizedOpenItemRow);
+    if (items.length === 0) {
+      return null;
+    }
+    const manifest = {
+      kind: 'open_items_snapshot',
+      open_items_as_of: items[0].balance_as_of,
+    };
+    const run = await this.prisma.migrationRun.create({
+      data: {
+        tenant_id: tenantId,
+        source_system: job.source_system,
+        legal_entity_id: items[0].legal_entity_id as string,
+        name: `Open items ${items[0].balance_as_of}`,
+        cutover_date: new Date(
+          `${(job.options_json as { cutover_date?: string } | null)?.cutover_date ?? items[0].balance_as_of}T00:00:00.000Z`,
+        ),
+        status: MigrationRunStatus.DRY_RUN_DONE,
+        manifest_json: manifest,
+        manifest_sha256: createHash('sha256')
+          .update(stored.file_sha256)
+          .digest('hex'),
+      },
+    });
+    await this.prisma.importJob.updateMany({
+      where: { id: job.id, tenant_id: tenantId },
+      data: { migration_run_id: run.id },
+    });
+    return run.id;
+  }
+
+  async apply(input: ImportApplyInput): Promise<SerializedImportJob> {
+    const runId = await this.ensureRun(input);
+    const result = await super.apply(input);
+    if (runId && result.status === ImportJobStatus.APPLIED) {
+      const failed = await this.prisma.importJobRow.count({
+        where: {
+          tenant_id: input.tenantId,
+          import_job_id: input.job.id,
+          action: ImportRowAction.ERROR,
+        },
+      });
+      // A snapshot with a blocked row is incomplete and never replaces the current one.
+      if (failed === 0) {
+        await this.prisma.$transaction((tx) =>
+          publishOpenItemSnapshot(tx, input.tenantId, runId),
+        );
+      }
+    }
+    return result;
+  }
+}

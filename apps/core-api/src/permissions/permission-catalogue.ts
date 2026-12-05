@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 10;
+export const PERMISSION_CATALOGUE_VERSION = 11;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -336,6 +336,16 @@ const DEFINITIONS = [
   ],
   ['labor.read', 'Arbeitspositionen ansehen', 'View labor operations'],
   [
+    'legacy_open_item.export',
+    'Offene Posten Vorsystem exportieren',
+    'Export legacy open items',
+  ],
+  [
+    'legacy_open_item.read',
+    'Offene Posten Vorsystem ansehen',
+    'View legacy open items',
+  ],
+  [
     'legal_entity.accounting_profile.read',
     'Buchhaltungsprofil ansehen',
     'View accounting profile',
@@ -428,6 +438,26 @@ const DEFINITIONS = [
     'notification.outbox.replay',
     'Fehlgeschlagene Benachrichtigungen wiederholen',
     'Replay failed notifications',
+  ],
+  [
+    'online_booking.appointment_type.manage',
+    'Terminarten verwalten',
+    'Manage appointment types',
+  ],
+  [
+    'online_booking.appointment_type.read',
+    'Terminarten ansehen',
+    'View appointment types',
+  ],
+  [
+    'online_booking.settings.manage',
+    'Online-Buchung einstellen',
+    'Manage online booking',
+  ],
+  [
+    'online_booking.settings.read',
+    'Online-Buchung ansehen',
+    'View online booking',
   ],
   [
     'parts.requisition.create',
@@ -627,6 +657,13 @@ const DEFINITIONS = [
     'Prüfprotokoll ändern',
     'Edit inspection record',
   ],
+  [
+    'vehicle.notice.manage',
+    'Fahrzeughinweise verwalten',
+    'Manage vehicle notices',
+  ],
+  ['vehicle.notice.plan', 'Offene Aktionen planen', 'Plan open campaigns'],
+  ['vehicle.notice.read', 'Fahrzeughinweise ansehen', 'View vehicle notices'],
   ['vehicle.nova.calculate', 'NoVA berechnen', 'Calculate NoVA'],
   [
     'vehicle.party.manage',
@@ -644,6 +681,7 @@ const DEFINITIONS = [
   ['vehicle.update', 'Fahrzeug ändern', 'Edit vehicle'],
   ['vehicle.valuation.create', 'Bewertung anlegen', 'Create valuation'],
   ['vehicle.valuation.read', 'Bewertungen ansehen', 'View valuations'],
+  ['vehicle_notice.create', 'Fahrzeughinweis anlegen', 'Create vehicle notice'],
   [
     'vehicle_purchase.cancel',
     'Fahrzeugankauf stornieren',

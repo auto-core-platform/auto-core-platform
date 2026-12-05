@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useTranslation } from 'react-i18next'
-import { useDeleteVendor, useVendors } from '@/api/vendors'
+import { useDeleteVendor } from '@/api/vendors'
+import { useVendorListState } from '@/api/vendor-list'
 import { VendorDialog } from './VendorDialog'
 import { Badge } from '@/components/ui/badge'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
@@ -83,28 +84,16 @@ function useVendorDelete(t: ReturnType<typeof useTranslation<'finance'>>['t']) {
     }
 }
 
-function parseVendorListData(responseData: ReturnType<typeof useVendors>['data']): {
-    data: Vendor[]
-    pageCount: number
-} {
-    if (Array.isArray(responseData)) {
-        return { data: responseData, pageCount: 1 }
-    }
-    return {
-        data: responseData?.data ?? [],
-        pageCount: responseData?.meta?.pageCount ?? 1,
-    }
-}
-
 export default function VendorList() {
     const { t, access, listActions, rowBehaviourFor } = useFinanceRemovableList(createVendorListActions, '/vendors')
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
-    const { data: responseData, isLoading, dataUpdatedAt } = useVendors(queryParams)
+    const list = useVendorListState(queryParams)
     const handleDelete = useVendorDelete(t)
     const { open: isDialogOpen, onOpenChange: setIsDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.vendorCreate)
 
-    const { data, pageCount } = parseVendorListData(responseData)
-    const pending = useVendorPendingCreate(data, dataUpdatedAt)
+    const data = list.vendors
+    const pending = useVendorPendingCreate(data, list.dataUpdatedAt)
+    const hasPendingRows = pending.rows.length !== data.length
     const columns = useVendorColumns(pending.dismiss, t)
 
     return (
@@ -128,9 +117,9 @@ export default function VendorList() {
                 data={pending.rows}
                 saveViewTitle={t('vendors.list.saveViewTitle')}
                 dashboardSource={DASHBOARD_WIDGET_SOURCE_VENDORS}
-                pageCount={pageCount}
-                isLoading={isLoading && pending.rows.length === data.length}
-                bypassSkeleton={pending.rows.length !== data.length}
+                {...list.tableProps}
+                isLoading={list.tableProps.isLoading && !hasPendingRows}
+                bypassSkeleton={hasPendingRows}
                 searchColumn="name"
                 searchPlaceholder={t('vendors.list.searchPlaceholder')}
                 rowBehaviour={rowBehaviourFor({ onDelete: handleDelete })}

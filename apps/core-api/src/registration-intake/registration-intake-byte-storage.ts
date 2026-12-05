@@ -1,5 +1,6 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
-import { Storage } from '@google-cloud/storage';
+import { InternalServerErrorException } from '@nestjs/common';
+import { createObjectStorage } from '../common/storage/object-storage.factory.js';
+import type { ObjectStoragePort } from '../common/storage/object-storage.port.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
 
 export const REGISTRATION_INTAKE_BYTE_STORAGE = Symbol(
@@ -22,9 +23,10 @@ export interface RegistrationIntakeByteStorage {
   intakeObjectPrefix(tenantId: string, intakeId: string): string;
 }
 
-@Injectable()
-export class GcsRegistrationIntakeByteStorage implements RegistrationIntakeByteStorage {
-  private readonly storage = new Storage();
+export class ObjectRegistrationIntakeByteStorage implements RegistrationIntakeByteStorage {
+  constructor(
+    private readonly storage: ObjectStoragePort = createObjectStorage(),
+  ) {}
 
   intakeObjectPrefix(tenantId: string, intakeId: string): string {
     return `registration-intakes/${tenantId}/${intakeId}/`;
@@ -53,14 +55,11 @@ export class GcsRegistrationIntakeByteStorage implements RegistrationIntakeByteS
     SideEffectGuard.assertAllowed('GCS_WRITE');
     const bucketName = this.resolveBucket();
     const objectKey = `${this.intakeObjectPrefix(params.tenantId, params.intakeId)}page-${params.page}`;
-    const file = this.storage.bucket(bucketName).file(objectKey);
-    await file.save(params.bytes, {
-      resumable: false,
-      validation: 'crc32c',
-      metadata: {
-        contentType: params.contentType,
-        cacheControl: 'private, no-store',
-      },
+    await this.storage.putObject({
+      bucket: bucketName,
+      key: objectKey,
+      body: params.bytes,
+      contentType: params.contentType,
     });
   }
 
@@ -71,19 +70,13 @@ export class GcsRegistrationIntakeByteStorage implements RegistrationIntakeByteS
     SideEffectGuard.assertAllowed('GCS_WRITE');
     const bucketName = this.resolveBucket();
     const prefix = this.intakeObjectPrefix(params.tenantId, params.intakeId);
-    const [files] = await this.storage.bucket(bucketName).getFiles({ prefix });
-    await Promise.all(
-      files.map((file) => file.delete({ ignoreNotFound: true })),
-    );
+    await this.storage.deletePrefix({ bucket: bucketName, prefix });
   }
 
   async deleteTenantPrefix(tenantId: string): Promise<void> {
     SideEffectGuard.assertAllowed('GCS_WRITE');
     const bucketName = this.resolveBucket();
     const prefix = `registration-intakes/${tenantId}/`;
-    const [files] = await this.storage.bucket(bucketName).getFiles({ prefix });
-    await Promise.all(
-      files.map((file) => file.delete({ ignoreNotFound: true })),
-    );
+    await this.storage.deletePrefix({ bucket: bucketName, prefix });
   }
 }

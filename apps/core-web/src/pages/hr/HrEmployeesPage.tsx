@@ -3,6 +3,7 @@ import { useEffect, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
+import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
 import { EmployeeTable } from '@/components/hr/EmployeeTable'
 import { createHrEmployeeActions } from '@/features/actions/hr-actions'
@@ -44,6 +45,7 @@ export default function HrEmployeesPage() {
       </div>
 
       <EmployeeTable
+        canEditHr={can(access, 'hr.leave_balance.update')}
         createOpen={createOpen}
         onCreateOpenChange={setCreateOpen}
       />

@@ -36,7 +36,7 @@ for (const width of [1280, 375] as const) {
   test.describe(`Settings overview and navigation at ${width}px (AUT-1051)`, () => {
     test.use({ viewport: { width, height: 900 } })
 
-    test('admin sees all 18 tiles in 4 groups, search filters them, and clicking a tile opens the subpage with breadcrumb', async ({ page }, testInfo) => {
+    test('admin sees all 19 tiles in 4 groups, search filters them, and clicking a tile opens the subpage with breadcrumb', async ({ page }, testInfo) => {
       await mockApi(page)
       await new AutoCorePage(page, '').navigate('/settings')
 
@@ -51,7 +51,7 @@ for (const width of [1280, 375] as const) {
       }
 
       const tiles = page.locator('[data-testid^="settings-group-"] a')
-      await expect(tiles).toHaveCount(18)
+      await expect(tiles).toHaveCount(19)
 
       if (width === 375) {
         const firstBox = (await tiles.first().boundingBox())!
@@ -74,7 +74,7 @@ for (const width of [1280, 375] as const) {
           contentType: 'image/png',
         })
         await search.fill('')
-        await expect(tiles).toHaveCount(18)
+        await expect(tiles).toHaveCount(19)
       }
 
       await page.getByRole('link', { name: new RegExp(deSettings.tabs.hours) }).click()

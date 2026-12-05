@@ -1,0 +1,382 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { VehicleNoticeStatus, VehicleNoticeType } from '@prisma/client';
+import {
+  VEHICLE_NOTICE_ERROR_CODES,
+  VehicleNoticeService,
+} from './vehicle-notice.service.js';
+
+const tenantId = 'tenant-1';
+const vehicleId = 'vehicle-1';
+const noticeId = 'notice-1';
+
+function noticeRow(overrides: Record<string, unknown> = {}) {
+  return {
+    id: noticeId,
+    tenant_id: tenantId,
+    vehicle_id: vehicleId,
+    type: VehicleNoticeType.CAMPAIGN,
+    title: 'Airbag inflator',
+    body: null,
+    status: VehicleNoticeStatus.OPEN,
+    due_date: null,
+    due_mileage: null,
+    external_ref: 'CAMP-1',
+    source: 'LEGACY_IMPORT',
+    resolved_at: null,
+    resolved_workshop_order_id: null,
+    resolved_workshop_order: null,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  };
+}
+
+function buildService(role: string | undefined = 'OWNER') {
+  const tx = {
+    vehicleNotice: {
+      create: jest.fn(),
+      update: jest.fn(),
+      updateMany: jest.fn(),
+      findFirst: jest.fn(),
+    },
+    workshopOrder: { findFirst: jest.fn() },
+    auditLog: { create: jest.fn() },
+  };
+  const prisma = {
+    vehicle: { findFirst: jest.fn().mockResolvedValue({ id: vehicleId }) },
+    vehicleNotice: { findMany: jest.fn(), count: jest.fn() },
+    $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
+  };
+  const tenantContext = {
+    getTenantId: jest.fn().mockResolvedValue(tenantId),
+    getAuthenticatedUser: jest
+      .fn()
+      .mockReturnValue(role ? { userId: 'user-1', role } : null),
+  };
+  const service = new VehicleNoticeService(
+    prisma as never,
+    tenantContext as never,
+  );
+  return { service, prisma, tx };
+}
+
+describe('VehicleNoticeService', () => {
+  describe('list', () => {
+    it('returns the notices of the vehicle with the open count', async () => {
+      const { service, prisma } = buildService();
+      prisma.vehicleNotice.findMany.mockResolvedValue([
+        noticeRow(),
+        noticeRow({ id: 'notice-2', status: VehicleNoticeStatus.DONE }),
+      ]);
+
+      const result = await service.list(vehicleId);
+
+      expect(result.open_count).toBe(1);
+      expect(result.data.map((row) => row.id)).toEqual([noticeId, 'notice-2']);
+      expect(prisma.vehicleNotice.findMany.mock.calls[0][0].where).toEqual({
+        tenant_id: tenantId,
+        vehicle_id: vehicleId,
+      });
+    });
+
+    it('returns an empty list for a vehicle without notices', async () => {
+      const { service, prisma } = buildService();
+      prisma.vehicleNotice.findMany.mockResolvedValue([]);
+
+      await expect(service.list(vehicleId)).resolves.toEqual({
+        data: [],
+        open_count: 0,
+      });
+    });
+
+    it('throws NotFound for a vehicle outside the tenant', async () => {
+      const { service, prisma } = buildService();
+      prisma.vehicle.findFirst.mockResolvedValue(null);
+
+      await expect(service.list(vehicleId)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('listOpen', () => {
+    it('filters open campaigns and recalls by campaign code and make', async () => {
+      const { service, prisma } = buildService();
+      prisma.vehicleNotice.findMany.mockResolvedValue([]);
+      prisma.vehicleNotice.count.mockResolvedValue(0);
+
+      const result = await service.listOpen({
+        external_ref: 'camp',
+        make: 'Skoda',
+        page: 2,
+        limit: 10,
+      });
+
+      const args = prisma.vehicleNotice.findMany.mock.calls[0][0];
+      expect(args.where).toEqual({
+        tenant_id: tenantId,
+        status: VehicleNoticeStatus.OPEN,
+        type: { in: [VehicleNoticeType.CAMPAIGN, VehicleNoticeType.RECALL] },
+        external_ref: { contains: 'camp', mode: 'insensitive' },
+        vehicle: { make: { equals: 'Skoda', mode: 'insensitive' } },
+      });
+      expect(args.skip).toBe(10);
+      expect(args.take).toBe(10);
+      expect(result).toEqual({ data: [], total: 0, page: 2, limit: 10 });
+    });
+
+    it('defaults to the first page of 50', async () => {
+      const { service, prisma } = buildService();
+      prisma.vehicleNotice.findMany.mockResolvedValue([]);
+      prisma.vehicleNotice.count.mockResolvedValue(0);
+
+      await service.listOpen({});
+
+      const args = prisma.vehicleNotice.findMany.mock.calls[0][0];
+      expect(args.skip).toBe(0);
+      expect(args.take).toBe(50);
+    });
+  });
+
+  describe('create', () => {
+    it('creates a manual remark with an audit row', async () => {
+      const { service, tx } = buildService('SALES');
+      tx.vehicleNotice.create.mockResolvedValue(
+        noticeRow({ type: VehicleNoticeType.REMARK, source: 'MANUAL' }),
+      );
+
+      const result = await service.create(vehicleId, {
+        type: 'REMARK',
+        title: '  Key is at the front desk ',
+        body: '',
+      } as never);
+
+      expect(tx.vehicleNotice.create.mock.calls[0][0].data).toMatchObject({
+        tenant_id: tenantId,
+        vehicle_id: vehicleId,
+        type: 'REMARK',
+        title: 'Key is at the front desk',
+        body: null,
+        source: 'MANUAL',
+        created_by_user_id: 'user-1',
+      });
+      expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+      expect(result.type).toBe('REMARK');
+    });
+
+    it.each(['TECH', 'ADVISOR', 'DEMO'])(
+      'rejects the role %s with 403',
+      async (role) => {
+        const { service, tx } = buildService(role);
+
+        await expect(
+          service.create(vehicleId, { type: 'WARNING', title: 'x' } as never),
+        ).rejects.toMatchObject({
+          constructor: ForbiddenException,
+          response: { code: VEHICLE_NOTICE_ERROR_CODES.WRITE_FORBIDDEN },
+        });
+        expect(tx.vehicleNotice.create).not.toHaveBeenCalled();
+      },
+    );
+  });
+
+  describe('update', () => {
+    it('edits an open warning and audits the change', async () => {
+      const { service, tx } = buildService();
+      const before = noticeRow({ type: VehicleNoticeType.WARNING });
+      tx.vehicleNotice.findFirst.mockResolvedValue(before);
+      tx.vehicleNotice.update.mockResolvedValue({ ...before, title: 'New' });
+
+      const result = await service.update(vehicleId, noticeId, {
+        title: ' New ',
+      });
+
+      expect(tx.vehicleNotice.update.mock.calls[0][0].data).toEqual({
+        title: 'New',
+      });
+      expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+      expect(result.title).toBe('New');
+    });
+
+    it('rejects editing a campaign with 422', async () => {
+      const { service, tx } = buildService();
+      tx.vehicleNotice.findFirst.mockResolvedValue(noticeRow());
+
+      await expect(
+        service.update(vehicleId, noticeId, { title: 'x' }),
+      ).rejects.toMatchObject({
+        constructor: UnprocessableEntityException,
+        response: { code: VEHICLE_NOTICE_ERROR_CODES.NOT_EDITABLE },
+      });
+    });
+
+    it('throws NotFound for an unknown notice', async () => {
+      const { service, tx } = buildService();
+      tx.vehicleNotice.findFirst.mockResolvedValue(null);
+
+      await expect(
+        service.update(vehicleId, noticeId, { title: 'x' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('resolve', () => {
+    it('marks a campaign done and links the workshop order of the same vehicle', async () => {
+      const { service, tx } = buildService('ADMIN');
+      const before = noticeRow();
+      tx.vehicleNotice.findFirst
+        .mockResolvedValueOnce(before)
+        .mockResolvedValueOnce({
+          ...before,
+          status: VehicleNoticeStatus.DONE,
+          resolved_workshop_order_id: 'order-1',
+        });
+      tx.workshopOrder.findFirst.mockResolvedValue({ vehicle_id: vehicleId });
+      tx.vehicleNotice.updateMany.mockResolvedValue({ count: 1 });
+
+      const result = await service.resolve(
+        vehicleId,
+        noticeId,
+        {
+          status: 'DONE',
+          workshop_order_id: 'order-1',
+        } as never,
+        ['site-1'],
+      );
+
+      expect(tx.vehicleNotice.updateMany.mock.calls[0][0].data).toMatchObject({
+        status: VehicleNoticeStatus.DONE,
+        resolved_by_user_id: 'user-1',
+        resolved_workshop_order_id: 'order-1',
+      });
+      expect(tx.workshopOrder.findFirst.mock.calls[0][0].where.site_id).toEqual(
+        {
+          in: ['site-1'],
+        },
+      );
+      expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+      expect(result.status).toBe('DONE');
+      expect(result.workshop_order_id).toBe('order-1');
+    });
+
+    it('rejects an order of another vehicle with 422', async () => {
+      const { service, tx } = buildService();
+      tx.vehicleNotice.findFirst.mockResolvedValue(noticeRow());
+      tx.workshopOrder.findFirst.mockResolvedValue({ vehicle_id: 'other' });
+
+      await expect(
+        service.resolve(
+          vehicleId,
+          noticeId,
+          {
+            status: 'DONE',
+            workshop_order_id: 'order-1',
+          } as never,
+          ['site-1'],
+        ),
+      ).rejects.toMatchObject({
+        constructor: UnprocessableEntityException,
+        response: { code: VEHICLE_NOTICE_ERROR_CODES.ORDER_VEHICLE_MISMATCH },
+      });
+      expect(tx.vehicleNotice.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects dismissing with an order link with 422', async () => {
+      const { service } = buildService();
+
+      await expect(
+        service.resolve(
+          vehicleId,
+          noticeId,
+          {
+            status: 'DISMISSED',
+            workshop_order_id: 'order-1',
+          } as never,
+          ['site-1'],
+        ),
+      ).rejects.toMatchObject({
+        response: { code: VEHICLE_NOTICE_ERROR_CODES.DISMISS_WITH_ORDER },
+      });
+    });
+
+    it('rejects an already resolved notice with 409', async () => {
+      const { service, tx } = buildService();
+      tx.vehicleNotice.findFirst.mockResolvedValue(
+        noticeRow({ status: VehicleNoticeStatus.DONE }),
+      );
+
+      await expect(
+        service.resolve(vehicleId, noticeId, { status: 'DONE' } as never, [
+          'site-1',
+        ]),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('rejects a lost race with 409', async () => {
+      const { service, tx } = buildService();
+      tx.vehicleNotice.findFirst.mockResolvedValue(noticeRow());
+      tx.vehicleNotice.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.resolve(vehicleId, noticeId, { status: 'DISMISSED' } as never, [
+          'site-1',
+        ]),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('links no order when the caller sends an explicit null, even for a planned notice', async () => {
+      const { service, tx } = buildService('ADMIN');
+      const before = noticeRow({ resolved_workshop_order_id: 'order-9' });
+      tx.vehicleNotice.findFirst
+        .mockResolvedValueOnce(before)
+        .mockResolvedValueOnce({
+          ...before,
+          status: VehicleNoticeStatus.DONE,
+          resolved_workshop_order_id: null,
+        });
+      tx.vehicleNotice.updateMany.mockResolvedValue({ count: 1 });
+
+      await service.resolve(
+        vehicleId,
+        noticeId,
+        { status: 'DONE', workshop_order_id: null } as never,
+        ['site-1'],
+      );
+
+      expect(tx.workshopOrder.findFirst).not.toHaveBeenCalled();
+      expect(
+        tx.vehicleNotice.updateMany.mock.calls[0][0].data
+          .resolved_workshop_order_id,
+      ).toBeNull();
+    });
+  });
+
+  it.each([
+    [
+      'create',
+      (service: VehicleNoticeService) =>
+        service.create(vehicleId, { type: 'REMARK', title: 'x' } as never),
+    ],
+    [
+      'update',
+      (service: VehicleNoticeService) =>
+        service.update(vehicleId, noticeId, { title: 'x' }),
+    ],
+    [
+      'resolve',
+      (service: VehicleNoticeService) =>
+        service.resolve(vehicleId, noticeId, { status: 'DONE' } as never, [
+          'site-1',
+        ]),
+    ],
+  ])('rejects a non-writer role on %s with 403', async (_name, call) => {
+    const { service } = buildService('TECH');
+
+    await expect(call(service)).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});

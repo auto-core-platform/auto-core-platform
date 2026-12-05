@@ -92,6 +92,21 @@ describe('order parties (AUT-638)', () => {
       expect(screen.getByRole('button', { name: deWorkshop.orderParties.change })).toBeInTheDocument()
     })
 
+    it('warns when the payer is blocked for invoicing, with the reason', () => {
+      const blocked = { ...LEASING, block_level: 'INVOICING', block_reason: 'Offener Saldo' }
+      render(<OrderBillToField order={order({ ...withBillTo, bill_to_customer: blocked })} />)
+
+      expect(screen.getByTestId('order-bill-to-blocked')).toHaveTextContent(
+        `${deWorkshop.orderParties.billToBlocked}: Offener Saldo`,
+      )
+    })
+
+    it.each([['NONE'], [undefined]])('shows no warning for a payer with block level %s', (blockLevel) => {
+      render(<OrderBillToField order={order({ ...withBillTo, bill_to_customer: { ...LEASING, block_level: blockLevel } })} />)
+
+      expect(screen.queryByTestId('order-bill-to-blocked')).not.toBeInTheDocument()
+    })
+
     it('offers only a set button when no payer is set and renders no picker', () => {
       render(<OrderBillToField order={order()} />)
 

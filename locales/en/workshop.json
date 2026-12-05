@@ -424,6 +424,10 @@
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
       "toastScheduled": "Workshop order scheduled.",
       "toastCreateFailed": "Failed to create workshop order"
+    },
+    "tyre": {
+      "urgent": "Urgent",
+      "open": "Open tyre set {{label}}"
     }
   },
   "resumeWaitingTasks": {
@@ -1219,6 +1223,11 @@
     "searching": "Searching...",
     "qtyPlaceholder": "Qty",
     "add": "+ Add",
+    "resolvedHint": {
+      "fitment": "Time by vehicle",
+      "priceGroup": "Price group",
+      "both": "Vehicle time · price group"
+    },
     "loadingLaborMeta": "Loading labor metadata...",
     "colType": "Type",
     "colItemNo": "Item No.",
@@ -1744,6 +1753,7 @@
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}"
   },
   "orderParties": {
+    "billToBlocked": "Bill-to blocked",
     "orderingCustomer": "Ordering customer",
     "billTo": "Bill-to customer",
     "none": "Same as ordering customer",
@@ -1755,5 +1765,14 @@
     "saveFailed": "Bill-to customer not saved",
     "change": "Change",
     "set": "Set bill-to customer"
+  },
+  "vehicleNotices": {
+    "title_one": "{{count}} open notice on this vehicle",
+    "title_other": "{{count}} open notices on this vehicle",
+    "addTask": "Add campaign task",
+    "taskAdded": "Task on this order",
+    "plannedElsewhere": "Planned on another order",
+    "taskAddedToast": "Task added.",
+    "taskFailed": "The task could not be added."
   }
 }

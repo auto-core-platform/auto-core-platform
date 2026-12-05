@@ -5,8 +5,6 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 
-import { can } from '@/access/access'
-import { useAccess } from '@/access/use-access'
 import {
   type Employee,
   type EmployeeRole,
@@ -60,6 +58,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = ['MECHANIC', 'SERVICE_ADVISOR', 'PARTS_CLERK']
 
 type EmployeeTableProps = {
+  canEditHr: boolean
   createOpen: boolean
   onCreateOpenChange: (open: boolean) => void
 }
@@ -267,7 +266,7 @@ function EditableLeaveMinutesField({ ariaLabel, canEdit, initialValue, onSave }:
   )
 }
 
-export function EmployeeTable({ createOpen, onCreateOpenChange }: EmployeeTableProps) {
+export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: EmployeeTableProps) {
   const { t } = useTranslation(['hr', 'common'])
   React.useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 
@@ -295,8 +294,7 @@ export function EmployeeTable({ createOpen, onCreateOpenChange }: EmployeeTableP
     return averageExpectedMinutesPerWorkday(current.days)
   }, [sheetScheduleQuery.data])
 
-  const access = useAccess()
-  const hasHrEditAccess = can(access, 'hr.leave_balance.update')
+  const hasHrEditAccess = canEditHr
   const employees = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
 
   const filteredEmployees = React.useMemo(() => {

@@ -1323,6 +1323,25 @@
         "operationId": "PurchaseController_findAll",
         "parameters": [
           {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1338,6 +1357,19 @@
             "schema": {
               "minimum": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "description": "Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
             }
           },
           {
@@ -1383,6 +1415,15 @@
                 "all"
               ]
             }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": false,
+            "in": "header",
+            "description": "Required in cursor mode (ADR-0038).",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1391,19 +1432,12 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
+                  "oneOf": [
                     {
-                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                      "$ref": "#/components/schemas/PurchaseOrderPaginatedResponseDto"
                     },
                     {
-                      "properties": {
-                        "data": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/PurchaseOrderResponseDto"
-                          }
-                        }
-                      }
+                      "$ref": "#/components/schemas/PurchaseOrderCursorPageResponseDto"
                     }
                   ]
                 }
@@ -1481,6 +1515,121 @@
             }
           }
         },
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
+    "/api/purchase-orders/capped-count": {
+      "get": {
+        "operationId": "PurchaseController_cappedCount",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CappedListCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bounded match count for the purchase order list (ADR-0035)",
         "tags": [
           "Purchase"
         ]
@@ -2954,6 +3103,25 @@
         "operationId": "VendorController_findAll",
         "parameters": [
           {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -2969,6 +3137,19 @@
             "schema": {
               "type": "integer",
               "minimum": 1
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "description": "Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
             }
           },
           {
@@ -2998,6 +3179,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": false,
+            "in": "header",
+            "description": "Required in cursor mode (ADR-0038).",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3006,19 +3196,12 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
+                  "oneOf": [
                     {
-                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                      "$ref": "#/components/schemas/VendorPaginatedResponseDto"
                     },
                     {
-                      "properties": {
-                        "data": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/VendorResponseDto"
-                          }
-                        }
-                      }
+                      "$ref": "#/components/schemas/VendorCursorPageResponseDto"
                     }
                   ]
                 }
@@ -3026,6 +3209,61 @@
             }
           }
         },
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
+    "/api/vendors/capped-count": {
+      "get": {
+        "operationId": "VendorController_cappedCount",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CappedListCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bounded match count for the supplier list (ADR-0035)",
         "tags": [
           "Vendor"
         ]
@@ -5758,6 +5996,130 @@
         ]
       }
     },
+    "/api/finance/legacy-open-items": {
+      "get": {
+        "operationId": "LegacyOpenItemController_list",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "Only items past their due date",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
+    "/api/finance/legacy-open-items/export": {
+      "get": {
+        "operationId": "LegacyOpenItemController_exportCsv",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "Only items past their due date",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
+    "/api/finance/legacy-open-items/customers/{customerId}/summary": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerSummary",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemCustomerSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions/{id}/suggestions": {
       "get": {
         "operationId": "BankReconciliationController_listSuggestions",
@@ -7522,6 +7884,50 @@
           }
         },
         "summary": "",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/notice-tasks": {
+      "post": {
+        "operationId": "WorkshopController_addNoticeTask",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWorkshopNoticeTaskDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopTaskResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Notice resolved or already planned"
+          }
+        },
+        "summary": "Add the task of an open campaign or recall notice to the order",
         "tags": [
           "Workshop"
         ]
@@ -13306,6 +13712,14 @@
         "operationId": "LaborController_search",
         "parameters": [
           {
+            "name": "makeBrandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
             "name": "q",
             "required": true,
             "in": "query",
@@ -13370,6 +13784,15 @@
             "schema": {
               "minimum": 1,
               "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "makeBrandId",
+            "required": false,
+            "in": "query",
+            "description": "Only operations of this make (and make-less ones)",
+            "schema": {
               "type": "number"
             }
           },
@@ -13564,6 +13987,54 @@
         ]
       }
     },
+    "/api/labor/operations/{id}/resolved": {
+      "get": {
+        "operationId": "LaborController_getResolvedOperation",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "description": "Customer whose price group selects the hourly rate",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": false,
+            "in": "query",
+            "description": "Vehicle that selects the fitment time",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedLaborOperationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
     "/api/labor/categories": {
       "get": {
         "operationId": "LaborController_getCategories",
@@ -13679,6 +14150,14 @@
       "get": {
         "operationId": "CatalogController_search",
         "parameters": [
+          {
+            "name": "makeBrandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
           {
             "name": "q",
             "required": true,
@@ -14922,6 +15401,273 @@
         "summary": "End an open-ended vehicle party",
         "tags": [
           "VehicleParty"
+        ]
+      }
+    },
+    "/api/vehicle-notices/open": {
+      "get": {
+        "operationId": "VehicleNoticeController_listOpen",
+        "parameters": [
+          {
+            "name": "external_ref",
+            "required": false,
+            "in": "query",
+            "description": "Campaign code, case-insensitive part.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "make",
+            "required": false,
+            "in": "query",
+            "description": "Vehicle make, case-insensitive.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "type",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VehicleActionNoticeType"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenVehicleNoticesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List open campaigns and recalls across vehicles for planning",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/notices": {
+      "get": {
+        "operationId": "VehicleNoticeController_list",
+        "parameters": [
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/VehicleNoticeStatus"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNoticesResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Vehicle was not found"
+          }
+        },
+        "summary": "List vehicle notices, open ones first",
+        "tags": [
+          "Vehicles"
+        ]
+      },
+      "post": {
+        "operationId": "VehicleNoticeController_create",
+        "parameters": [
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateVehicleNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNoticeResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role may not modify notices"
+          }
+        },
+        "summary": "Add a remark or warning to a vehicle",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/notices/{noticeId}": {
+      "patch": {
+        "operationId": "VehicleNoticeController_update",
+        "parameters": [
+          {
+            "name": "noticeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateVehicleNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNoticeResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role may not modify notices"
+          },
+          "422": {
+            "description": "Notice is not editable"
+          }
+        },
+        "summary": "Edit an open remark or warning",
+        "tags": [
+          "Vehicles"
+        ]
+      }
+    },
+    "/api/vehicles/{vehicleId}/notices/{noticeId}/resolve": {
+      "post": {
+        "operationId": "VehicleNoticeController_resolve",
+        "parameters": [
+          {
+            "name": "noticeId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveVehicleNoticeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VehicleNoticeResponseDto"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role may not modify notices"
+          },
+          "409": {
+            "description": "The notice is already resolved"
+          },
+          "422": {
+            "description": "Order belongs to another vehicle"
+          }
+        },
+        "summary": "Mark a notice done or dismissed, linking the workshop order",
+        "tags": [
+          "Vehicles"
         ]
       }
     },
@@ -17460,10 +18206,14 @@
                       "SUPPLIER_PRICE_LIST",
                       "LABOR_OPERATION",
                       "LABOR_PRICE_GROUP",
+                      "LABOR_STANDARD_TIME",
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
+                      "VEHICLE_NOTICE",
+                      "LEGACY_OPEN_ITEM",
                       "VENDOR",
                       "PART",
+                      "STOCK_OPENING_BALANCE",
                       "TYRE_SET"
                     ]
                   },
@@ -17515,10 +18265,14 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "LABOR_PRICE_GROUP",
+                "LABOR_STANDARD_TIME",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
+                "VEHICLE_NOTICE",
+                "LEGACY_OPEN_ITEM",
                 "VENDOR",
                 "PART",
+                "STOCK_OPENING_BALANCE",
                 "TYRE_SET"
               ],
               "type": "string"
@@ -17673,10 +18427,14 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "LABOR_PRICE_GROUP",
+                "LABOR_STANDARD_TIME",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
+                "VEHICLE_NOTICE",
+                "LEGACY_OPEN_ITEM",
                 "VENDOR",
                 "PART",
+                "STOCK_OPENING_BALANCE",
                 "TYRE_SET"
               ],
               "type": "string"
@@ -19865,6 +20623,154 @@
         ]
       }
     },
+    "/api/online-booking/settings": {
+      "get": {
+        "operationId": "OnlineBookingController_getSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineBookingSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Online booking flag and public slug of the site",
+        "tags": [
+          "online-booking"
+        ]
+      },
+      "patch": {
+        "operationId": "OnlineBookingController_updateSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOnlineBookingSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineBookingSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Toggle online booking or change the public slug",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/appointment-types": {
+      "get": {
+        "operationId": "OnlineBookingController_listAppointmentTypes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkshopAppointmentTypeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List appointment types of the tenant",
+        "tags": [
+          "online-booking"
+        ]
+      },
+      "post": {
+        "operationId": "OnlineBookingController_createAppointmentType",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkshopAppointmentTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentTypeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create an appointment type",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/appointment-types/{id}": {
+      "patch": {
+        "operationId": "OnlineBookingController_updateAppointmentType",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkshopAppointmentTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentTypeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update an appointment type",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/workshop/commands/interpret": {
       "post": {
         "description": "Local resolution only. No provider call and no domain write; one replay row is stored for the command.",
@@ -21097,8 +22003,24 @@
           "bankReconciliationEnabled": {
             "type": "boolean"
           },
+          "tyreQrScanEnabled": {
+            "type": "boolean"
+          },
+          "tyrePrepareListEnabled": {
+            "type": "boolean"
+          },
+          "tyreStorageReceiptEnabled": {
+            "type": "boolean"
+          },
           "customFieldsEnabled": {
             "type": "boolean"
+          },
+          "onlineBookingEnabled": {
+            "type": "boolean"
+          },
+          "publicApiWriteEnabled": {
+            "type": "boolean",
+            "description": "Tenant flag public_api_write (default off). Gates the write-scope picker for API keys."
           }
         },
         "required": [
@@ -21113,7 +22035,10 @@
           "defaultLocale",
           "formatLocale",
           "effectiveCapabilities",
-          "bankReconciliationEnabled"
+          "bankReconciliationEnabled",
+          "tyreQrScanEnabled",
+          "tyrePrepareListEnabled",
+          "tyreStorageReceiptEnabled"
         ]
       },
       "SwitchTenantDto": {
@@ -22644,6 +23569,42 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "PurchaseOrderPaginatedResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "PurchaseOrderCursorPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "UpdatePurchaseOrderDto": {
@@ -24195,6 +25156,42 @@
         "type": "object",
         "properties": {}
       },
+      "VendorPaginatedResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "VendorCursorPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
       "UpdateVendorDto": {
         "type": "object",
         "properties": {}
@@ -24805,6 +25802,69 @@
           "source"
         ]
       },
+      "VehicleNoticeType": {
+        "type": "string",
+        "enum": [
+          "CAMPAIGN",
+          "RECALL",
+          "REMARK",
+          "WARNING",
+          "SERVICE_DUE"
+        ]
+      },
+      "VehicleOpenNoticeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeType"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "nullable": true
+          },
+          "external_ref": {
+            "type": "string",
+            "nullable": true
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleRecordSource"
+              }
+            ]
+          },
+          "workshop_order_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order that already carries the campaign task."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "title",
+          "body",
+          "external_ref",
+          "due_date",
+          "source",
+          "workshop_order_id"
+        ]
+      },
       "VehicleResponseDto": {
         "type": "object",
         "properties": {
@@ -24947,6 +26007,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VehicleOpenDueDateDto"
+            }
+          },
+          "open_notices": {
+            "description": "Detail only: open campaigns, recalls, remarks and warnings for the intake banner.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenNoticeDto"
             }
           },
           "last_contacted_at": {
@@ -28178,6 +29245,191 @@
           "meta"
         ]
       },
+      "LegacyOpenItemCustomerOptionDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer_name"
+        ]
+      },
+      "LegacyOpenItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "doc_type": {
+            "type": "string"
+          },
+          "doc_no": {
+            "type": "string"
+          },
+          "doc_date": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "original_amount": {
+            "type": "string"
+          },
+          "remaining_amount": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "customer_id",
+          "customer_name",
+          "doc_type",
+          "doc_no",
+          "doc_date",
+          "due_date",
+          "currency",
+          "original_amount",
+          "remaining_amount",
+          "overdue"
+        ]
+      },
+      "LegacyOpenItemCustomerTotalDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "remaining_amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer_name",
+          "count",
+          "remaining_amount"
+        ]
+      },
+      "LegacyOpenItemTotalsDto": {
+        "type": "object",
+        "properties": {
+          "remaining_amount": {
+            "type": "string"
+          },
+          "by_customer": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemCustomerTotalDto"
+            }
+          }
+        },
+        "required": [
+          "remaining_amount",
+          "by_customer"
+        ]
+      },
+      "LegacyOpenItemListResponseDto": {
+        "type": "object",
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "page": {
+            "type": "number"
+          },
+          "page_size": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number",
+            "description": "Items in the filtered snapshot"
+          },
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemCustomerOptionDto"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemResponseDto"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/LegacyOpenItemTotalsDto"
+          }
+        },
+        "required": [
+          "as_of",
+          "page",
+          "page_size",
+          "total",
+          "customers",
+          "items",
+          "totals"
+        ]
+      },
+      "LegacyOpenItemCustomerSummaryDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number"
+          },
+          "overdue_count": {
+            "type": "number"
+          },
+          "net_open_amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "as_of",
+          "count",
+          "overdue_count",
+          "net_open_amount",
+          "currency"
+        ]
+      },
       "BankMatchReasonDto": {
         "type": "object",
         "properties": {
@@ -29307,6 +30559,54 @@
           "year"
         ]
       },
+      "TyreSeason": {
+        "type": "string",
+        "enum": [
+          "SUMMER",
+          "WINTER",
+          "ALL_SEASON"
+        ]
+      },
+      "PlannerTyreSetDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "season": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSeason"
+              }
+            ]
+          },
+          "locationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "binLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "worstStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "GOOD",
+              "RECOMMENDED",
+              "URGENT"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "season"
+        ]
+      },
       "PlannerBookingDto": {
         "type": "object",
         "properties": {
@@ -29361,6 +30661,13 @@
           },
           "vehicle": {
             "$ref": "#/components/schemas/PlannerVehicleDto"
+          },
+          "tyreSets": {
+            "description": "Stored tyre sets of the vehicle; only with tyre.set.read.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerTyreSetDto"
+            }
           }
         },
         "required": [
@@ -29798,6 +31105,13 @@
               "$ref": "#/components/schemas/VehicleOpenDueDateDto"
             }
           },
+          "open_notices": {
+            "description": "Detail only: open campaigns, recalls, remarks and warnings for the intake banner.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenNoticeDto"
+            }
+          },
           "last_contacted_at": {
             "type": "string",
             "format": "date-time",
@@ -29985,6 +31299,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/VehicleOpenDueDateDto"
+            }
+          },
+          "open_notices": {
+            "description": "Detail only: open campaigns, recalls, remarks and warnings for the intake banner.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleOpenNoticeDto"
             }
           },
           "last_contacted_at": {
@@ -30710,6 +32031,57 @@
           "last_name"
         ]
       },
+      "WorkshopBillToCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "COMPANY"
+            ]
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "block_level": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "INVOICING",
+              "ALL"
+            ]
+          },
+          "block_reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "first_name",
+          "last_name"
+        ]
+      },
       "WorkshopVehicleSummaryDto": {
         "type": "object",
         "properties": {
@@ -31155,7 +32527,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/WorkshopCustomerSummaryDto"
+                "$ref": "#/components/schemas/WorkshopBillToCustomerDto"
               }
             ]
           },
@@ -31305,6 +32677,19 @@
         },
         "required": [
           "title"
+        ]
+      },
+      "AddWorkshopNoticeTaskDto": {
+        "type": "object",
+        "properties": {
+          "notice_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Open campaign or recall notice of the order vehicle."
+          }
+        },
+        "required": [
+          "notice_id"
         ]
       },
       "AddWorkshopTaskLineFromCatalogDto": {
@@ -38325,6 +39710,37 @@
           "meta"
         ]
       },
+      "ResolvedLaborOperationResponseDto": {
+        "type": "object",
+        "properties": {
+          "standardAw": {
+            "type": "number"
+          },
+          "hourlyRate": {
+            "type": "number"
+          },
+          "timeSource": {
+            "type": "string",
+            "enum": [
+              "FITMENT",
+              "OPERATION"
+            ]
+          },
+          "rateSource": {
+            "type": "string",
+            "enum": [
+              "PRICE_GROUP",
+              "OPERATION"
+            ]
+          }
+        },
+        "required": [
+          "standardAw",
+          "hourlyRate",
+          "timeSource",
+          "rateSource"
+        ]
+      },
       "LaborOperationFitmentDto": {
         "type": "object",
         "properties": {
@@ -39998,6 +41414,357 @@
             "type": "string",
             "format": "date",
             "description": "Exclusive end day. Defaults to today."
+          }
+        }
+      },
+      "VehicleActionNoticeType": {
+        "type": "string",
+        "enum": [
+          "CAMPAIGN",
+          "RECALL"
+        ]
+      },
+      "VehicleNoticeStatus": {
+        "type": "string",
+        "enum": [
+          "OPEN",
+          "DONE",
+          "DISMISSED"
+        ]
+      },
+      "OpenVehicleNoticeVehicleDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "make": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "vin": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "make",
+          "model",
+          "plate",
+          "vin"
+        ]
+      },
+      "OpenVehicleNoticeItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeType"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeStatus"
+              }
+            ]
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "due_mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "external_ref": {
+            "type": "string",
+            "nullable": true,
+            "description": "Campaign code for CAMPAIGN and RECALL."
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleRecordSource"
+              }
+            ]
+          },
+          "resolved_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "workshop_order_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work."
+          },
+          "workshop_order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/OpenVehicleNoticeVehicleDto"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "type",
+          "title",
+          "body",
+          "status",
+          "due_date",
+          "due_mileage",
+          "external_ref",
+          "source",
+          "resolved_at",
+          "workshop_order_id",
+          "workshop_order_number",
+          "createdAt",
+          "updatedAt",
+          "vehicle"
+        ]
+      },
+      "OpenVehicleNoticesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/OpenVehicleNoticeItemDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "limit"
+        ]
+      },
+      "VehicleNoticeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "vehicle_id": {
+            "type": "string"
+          },
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeType"
+              }
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "body": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeStatus"
+              }
+            ]
+          },
+          "due_date": {
+            "type": "string",
+            "format": "date",
+            "nullable": true
+          },
+          "due_mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "external_ref": {
+            "type": "string",
+            "nullable": true,
+            "description": "Campaign code for CAMPAIGN and RECALL."
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleRecordSource"
+              }
+            ]
+          },
+          "resolved_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "workshop_order_id": {
+            "type": "string",
+            "nullable": true,
+            "description": "Workshop order of the campaign task. While OPEN the task is planned; once DONE the order did the work."
+          },
+          "workshop_order_number": {
+            "type": "string",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "vehicle_id",
+          "type",
+          "title",
+          "body",
+          "status",
+          "due_date",
+          "due_mileage",
+          "external_ref",
+          "source",
+          "resolved_at",
+          "workshop_order_id",
+          "workshop_order_number",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "VehicleNoticesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "description": "Open notices first, then resolved ones, newest first.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VehicleNoticeResponseDto"
+            }
+          },
+          "open_count": {
+            "type": "number",
+            "description": "Number of OPEN notices."
+          }
+        },
+        "required": [
+          "data",
+          "open_count"
+        ]
+      },
+      "VehicleNoticeManualType": {
+        "type": "string",
+        "enum": [
+          "REMARK",
+          "WARNING"
+        ]
+      },
+      "CreateVehicleNoticeDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeManualType"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "body": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4000
+          }
+        },
+        "required": [
+          "type",
+          "title"
+        ]
+      },
+      "UpdateVehicleNoticeDto": {
+        "type": "object",
+        "properties": {
+          "title": {
+            "type": "string",
+            "maxLength": 255
+          },
+          "body": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 4000
+          }
+        }
+      },
+      "VehicleNoticeResolution": {
+        "type": "string",
+        "enum": [
+          "DONE",
+          "DISMISSED"
+        ],
+        "description": "DONE by default. DISMISSED never links an order."
+      },
+      "ResolveVehicleNoticeDto": {
+        "type": "object",
+        "properties": {
+          "workshop_order_id": {
+            "type": "string",
+            "description": "Workshop order that did the work. Same vehicle only. Omitted keeps the planned order, null links none.",
+            "format": "uuid",
+            "nullable": true
+          },
+          "status": {
+            "description": "DONE by default. DISMISSED never links an order.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/VehicleNoticeResolution"
+              }
+            ]
           }
         }
       },
@@ -42569,6 +44336,9 @@
           "customFieldsEnabled": {
             "type": "boolean"
           },
+          "publicApiWriteEnabled": {
+            "type": "boolean"
+          },
           "memberCount": {
             "type": "number"
           },
@@ -42587,6 +44357,7 @@
           "slug",
           "isActive",
           "customFieldsEnabled",
+          "publicApiWriteEnabled",
           "memberCount",
           "createdAt",
           "updatedAt"
@@ -42662,6 +44433,9 @@
             "type": "boolean"
           },
           "customFieldsEnabled": {
+            "type": "boolean"
+          },
+          "publicApiWriteEnabled": {
             "type": "boolean"
           }
         }
@@ -43189,6 +44963,28 @@
           "UNDOING"
         ]
       },
+      "ImportStockValueTotalsDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "string",
+            "description": "Planned stock value in EUR (two decimals)."
+          },
+          "control": {
+            "type": "string",
+            "nullable": true
+          },
+          "difference": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "total",
+          "control",
+          "difference"
+        ]
+      },
       "ImportJobTotalsDto": {
         "type": "object",
         "properties": {
@@ -43209,6 +45005,9 @@
           },
           "flagged_jumps": {
             "type": "number"
+          },
+          "stock_value": {
+            "$ref": "#/components/schemas/ImportStockValueTotalsDto"
           },
           "custom_field_counts": {
             "type": "object",
@@ -43677,10 +45476,14 @@
           "SUPPLIER_PRICE_LIST",
           "LABOR_OPERATION",
           "LABOR_PRICE_GROUP",
+          "LABOR_STANDARD_TIME",
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
+          "VEHICLE_NOTICE",
+          "LEGACY_OPEN_ITEM",
           "VENDOR",
           "PART",
+          "STOCK_OPENING_BALANCE",
           "TYRE_SET"
         ]
       },
@@ -43765,6 +45568,17 @@
                 ]
               },
               {
+                "entity_type": "LABOR_STANDARD_TIME",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "make",
+                  "code",
+                  "model",
+                  "standard_aw"
+                ]
+              },
+              {
                 "entity_type": "VEHICLE_PARTY",
                 "wizard": false,
                 "required_fields": [
@@ -43781,6 +45595,35 @@
                   "external_id",
                   "vehicle_external_id",
                   "kind"
+                ]
+              },
+              {
+                "entity_type": "VEHICLE_NOTICE",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "vehicle_external_id",
+                  "type",
+                  "title",
+                  "status"
+                ]
+              },
+              {
+                "entity_type": "LEGACY_OPEN_ITEM",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "customer_external_id",
+                  "legal_entity_code",
+                  "doc_type",
+                  "doc_no",
+                  "doc_date",
+                  "currency",
+                  "original_amount",
+                  "remaining_amount",
+                  "balance_as_of",
+                  "instalments",
+                  "legal_hold"
                 ]
               },
               {
@@ -43801,6 +45644,18 @@
                   "name",
                   "unit",
                   "retail_price"
+                ]
+              },
+              {
+                "entity_type": "STOCK_OPENING_BALANCE",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "part_external_id",
+                  "site_code",
+                  "bin_code",
+                  "quantity",
+                  "unit_cost"
                 ]
               },
               {
@@ -44294,14 +46149,6 @@
           "winterSwapMonth",
           "winterSwapDay",
           "dueForSwapDays"
-        ]
-      },
-      "TyreSeason": {
-        "type": "string",
-        "enum": [
-          "SUMMER",
-          "WINTER",
-          "ALL_SEASON"
         ]
       },
       "TyreRimType": {
@@ -46270,6 +48117,112 @@
           }
         }
       },
+      "OnlineBookingSettingsResponseDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "publicSlug": {
+            "type": "string",
+            "nullable": true
+          },
+          "siteId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "enabled",
+          "publicSlug",
+          "siteId"
+        ]
+      },
+      "UpdateOnlineBookingSettingsDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "publicSlug": {
+            "type": "string",
+            "example": "werkstatt-wien"
+          }
+        }
+      },
+      "WorkshopAppointmentTypeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "defaultDurationMinutes": {
+            "type": "number"
+          },
+          "isOnlineBookable": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "defaultDurationMinutes",
+          "isOnlineBookable",
+          "isActive",
+          "sortOrder"
+        ]
+      },
+      "CreateWorkshopAppointmentTypeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "defaultDurationMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "isOnlineBookable": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "name",
+          "defaultDurationMinutes"
+        ]
+      },
+      "UpdateWorkshopAppointmentTypeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "defaultDurationMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "isOnlineBookable": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
       "WorkshopCommandPositionLineDto": {
         "type": "object",
         "properties": {
@@ -47089,7 +49042,8 @@
                 "vehicles:read",
                 "invoices:read",
                 "workshop-orders:read",
-                "stock:read"
+                "stock:read",
+                "appointments:write"
               ]
             }
           },
@@ -47160,7 +49114,7 @@
           "scopes": {
             "type": "array",
             "minItems": 1,
-            "description": "Read scopes granted to the key. Write scopes are not available in v1.",
+            "description": "Scopes granted to the key. A write scope needs the public_api_write flag and a creator who holds its permissions at every active site.",
             "items": {
               "type": "string",
               "enum": [
@@ -47168,7 +49122,8 @@
                 "vehicles:read",
                 "invoices:read",
                 "workshop-orders:read",
-                "stock:read"
+                "stock:read",
+                "appointments:write"
               ]
             }
           },
@@ -47207,7 +49162,8 @@
                 "vehicles:read",
                 "invoices:read",
                 "workshop-orders:read",
-                "stock:read"
+                "stock:read",
+                "appointments:write"
               ]
             }
           },

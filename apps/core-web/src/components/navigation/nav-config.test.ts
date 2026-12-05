@@ -36,6 +36,7 @@ const FORMER_SIDEBAR_ROUTES = [
   '/purchase-orders',
   '/finance/credit-notes',
   '/finance/accounting-export-readiness',
+  '/finance/legacy-open-items',
   '/purchase-bills',
   '/settings/finance',
   '/settings',
@@ -68,11 +69,13 @@ const UNGATED_ROUTES = [
 ]
 
 const AGENT = '/agent/supervision'
+const CAMPAIGNS = '/vehicles/open-campaigns'
 const KPI = '/workshop/reports/kpis'
 const ESTIMATES = '/workshop/estimates'
 const HR = '/hr/employees'
 const CREDIT_NOTES = '/finance/credit-notes'
 const EXPORT_READINESS = '/finance/accounting-export-readiness'
+const LEGACY_OPEN_ITEMS = '/finance/legacy-open-items'
 const PLATFORM = '/platform/tenants'
 
 type RoleCase = {
@@ -90,33 +93,33 @@ const ROLE_CASES: RoleCase[] = [
     role: 'OWNER',
     platformRole: null,
     agentFlag: true,
-    gated: [AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
+    gated: [CAMPAIGNS, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'OWNER, agent flag off',
     role: 'OWNER',
     platformRole: null,
     agentFlag: false,
-    gated: [KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
+    gated: [CAMPAIGNS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'ADMIN, agent flag on',
     role: 'ADMIN',
     platformRole: null,
     agentFlag: true,
-    gated: [AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
+    gated: [CAMPAIGNS, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'ADMIN, agent flag off',
     role: 'ADMIN',
     platformRole: null,
     agentFlag: false,
-    gated: [KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
+    gated: [CAMPAIGNS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
-  { name: 'SALES, agent flag on', role: 'SALES', platformRole: null, agentFlag: true, gated: [KPI, ESTIMATES, HR, CREDIT_NOTES] },
-  { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [KPI, ESTIMATES, HR, CREDIT_NOTES] },
-  { name: 'DEMO, agent flag on', role: 'DEMO', platformRole: null, agentFlag: true, gated: [HR] },
-  { name: 'DEMO, agent flag off', role: 'DEMO', platformRole: null, agentFlag: false, gated: [HR] },
+  { name: 'SALES, agent flag on', role: 'SALES', platformRole: null, agentFlag: true, gated: [CAMPAIGNS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
+  { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [CAMPAIGNS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
+  { name: 'DEMO, agent flag on', role: 'DEMO', platformRole: null, agentFlag: true, gated: [CAMPAIGNS, HR] },
+  { name: 'DEMO, agent flag off', role: 'DEMO', platformRole: null, agentFlag: false, gated: [CAMPAIGNS, HR] },
   { name: 'TECH, agent flag on', role: 'TECH', platformRole: null, agentFlag: true, gated: [] },
   { name: 'TECH, agent flag off', role: 'TECH', platformRole: null, agentFlag: false, gated: [] },
   {
@@ -124,14 +127,14 @@ const ROLE_CASES: RoleCase[] = [
     role: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: true,
-    gated: [PLATFORM, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
+    gated: [CAMPAIGNS, PLATFORM, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'SUPER_ADMIN (tenant ADMIN), agent flag off',
     role: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: false,
-    gated: [PLATFORM, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
+    gated: [CAMPAIGNS, PLATFORM, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
 ]
 
@@ -154,14 +157,15 @@ describe('nav config: no route lost', () => {
     expect(ALL_ITEMS.map((item) => item.to)).toContain(route)
   })
 
-  it('adds the stock reports, estimates and bank reconciliation entries and keeps one entry per route', () => {
+  it('adds the stock reports, estimates, bank reconciliation and open campaigns entries and keeps one entry per route', () => {
     const routes = ALL_ITEMS.map((item) => item.to)
 
     expect(routes).toContain('/vehicle-stock/reports')
     expect(routes).toContain('/workshop/estimates')
     expect(routes).toContain('/finance/bank-reconciliation')
+    expect(routes).toContain(CAMPAIGNS)
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 3)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 4)
   })
 })
 

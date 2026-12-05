@@ -97,6 +97,12 @@ export type McpCatalogListRow = {
   type: McpCatalogItemType;
   unit: string;
   price_net: string;
+  /** Labor rows only: the make the operation is scoped to, or null. */
+  make_brand_id?: number | null;
+  /** Labor rows with a vehicle or customer: the resolved time and its source. */
+  standard_aw?: string;
+  time_source?: 'FITMENT' | 'OPERATION';
+  rate_source?: 'PRICE_GROUP' | 'OPERATION';
 };
 
 export function toMcpPartListRow(record: {
@@ -116,19 +122,38 @@ export function toMcpPartListRow(record: {
   };
 }
 
-export function toMcpLaborListRow(record: {
-  id: string;
-  code: string;
-  description: string;
-  hourly_rate: Decimal;
-}): McpCatalogListRow {
+export function toMcpLaborListRow(
+  record: {
+    id: string;
+    code: string;
+    description: string;
+    hourly_rate: Decimal;
+    make_brand_id: number | null;
+  },
+  resolved?: {
+    standardAw: number;
+    hourlyRate: number;
+    timeSource: 'FITMENT' | 'OPERATION';
+    rateSource: 'PRICE_GROUP' | 'OPERATION';
+  },
+): McpCatalogListRow {
   return {
     id: record.id,
     sku: record.code,
     name: record.description,
     type: 'labor',
     unit: LABOR_UNIT,
-    price_net: toDecimalString(record.hourly_rate),
+    price_net: resolved
+      ? resolved.hourlyRate.toFixed(2)
+      : toDecimalString(record.hourly_rate),
+    make_brand_id: record.make_brand_id,
+    ...(resolved
+      ? {
+          standard_aw: resolved.standardAw.toFixed(2),
+          time_source: resolved.timeSource,
+          rate_source: resolved.rateSource,
+        }
+      : {}),
   };
 }
 

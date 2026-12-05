@@ -35,6 +35,9 @@ const ids = {
   oilLabor: '00000000-0000-4000-8000-0000000000d1',
   retiredLabor: '00000000-0000-4000-8000-0000000000d2',
   otherLabor: '00000000-0000-4000-8000-0000000000d9',
+  vehicle: '00000000-0000-4000-8000-0000000000aa',
+  customer: '00000000-0000-4000-8000-0000000000ab',
+  otherVehicle: '00000000-0000-4000-8000-0000000000ac',
   jobSep: '00000000-0000-4000-8000-0000000000e1',
   jobAug: '00000000-0000-4000-8000-0000000000e2',
   jobDryRun: '00000000-0000-4000-8000-0000000000e3',
@@ -320,7 +323,9 @@ function buildTables() {
       tenant_id: TENANT_A,
       code: 'OIL-SERVICE',
       description: 'Oil service',
+      standard_aw: dec('1.5'),
       hourly_rate: dec('95'),
+      make_brand_id: null,
       is_active: true,
     },
     {
@@ -328,7 +333,9 @@ function buildTables() {
       tenant_id: TENANT_A,
       code: 'OLD-JOB',
       description: 'Retired job',
+      standard_aw: dec('1'),
       hourly_rate: dec('80'),
+      make_brand_id: 4,
       is_active: false,
     },
     {
@@ -336,8 +343,49 @@ function buildTables() {
       tenant_id: TENANT_B,
       code: 'OIL-SERVICE',
       description: 'Other oil service',
+      standard_aw: dec('1'),
       hourly_rate: dec('1'),
+      make_brand_id: null,
       is_active: true,
+    },
+  ];
+
+  const vehicles: Row[] = [
+    {
+      id: ids.vehicle,
+      tenant_id: TENANT_A,
+      make: 'Skoda',
+      model: 'Octavia',
+      year: 2019,
+      engine_code: null,
+    },
+    {
+      id: ids.otherVehicle,
+      tenant_id: TENANT_B,
+      make: 'Skoda',
+      model: 'Octavia',
+      year: 2019,
+      engine_code: null,
+    },
+  ];
+  const customers: Row[] = [
+    {
+      id: ids.customer,
+      tenant_id: TENANT_A,
+      labor_price_group: { hourly_rate: dec('70'), is_active: true },
+    },
+  ];
+  const laborFitments: Row[] = [
+    {
+      id: 'fit-1',
+      tenant_id: TENANT_A,
+      labor_operation_id: ids.oilLabor,
+      make: 'SKODA',
+      model: 'octavia',
+      year_from: 2015,
+      year_to: null,
+      engine_code: null,
+      standard_aw: dec('2.25'),
     },
   ];
 
@@ -605,6 +653,9 @@ function buildTables() {
   return {
     catalogItems: parts,
     laborOperations,
+    vehicles,
+    customers,
+    laborFitments,
     importJobs,
     marginRules,
     catalogPriceHistory: priceHistory,
@@ -626,6 +677,9 @@ function createService(
   const prisma = {
     catalogItem: delegate(tables.catalogItems),
     laborOperation: delegate(tables.laborOperations),
+    vehicle: delegate(tables.vehicles),
+    customer: delegate(tables.customers),
+    laborFitment: delegate(tables.laborFitments),
     importJob: delegate(tables.importJobs),
     marginRule: delegate(tables.marginRules),
     catalogPriceHistory: delegate(tables.catalogPriceHistory),
@@ -723,6 +777,7 @@ describe('McpCatalogReadService', () => {
           type: 'labor',
           unit: 'h',
           price_net: '95.00',
+          make_brand_id: null,
         },
         {
           id: ids.retiredLabor,
@@ -731,9 +786,62 @@ describe('McpCatalogReadService', () => {
           type: 'labor',
           unit: 'h',
           price_net: '80.00',
+          make_brand_id: 4,
         },
       ]);
       expect(page.data.every((row) => row.id !== ids.otherLabor)).toBe(true);
+    });
+
+    it('limits labor to a make and make-less operations with make_brand_id', async () => {
+      const { service } = createService();
+
+      expect(
+        skus(
+          await service.listCatalogItems({ type: 'labor', make_brand_id: 4 }),
+        ),
+      ).toEqual(['OIL-SERVICE', 'OLD-JOB']);
+      expect(
+        skus(
+          await service.listCatalogItems({ type: 'labor', make_brand_id: 5 }),
+        ),
+      ).toEqual(['OIL-SERVICE']);
+    });
+
+    it('returns the resolved time and rate with a vehicle and customer', async () => {
+      const { service } = createService();
+
+      const page = await service.listCatalogItems({
+        type: 'labor',
+        query: 'oil',
+        vehicle_id: ids.vehicle,
+        customer_id: ids.customer,
+      });
+
+      expect(page.data).toEqual([
+        {
+          id: ids.oilLabor,
+          sku: 'OIL-SERVICE',
+          name: 'Oil service',
+          type: 'labor',
+          unit: 'h',
+          price_net: '70.00',
+          make_brand_id: null,
+          standard_aw: '2.25',
+          time_source: 'FITMENT',
+          rate_source: 'PRICE_GROUP',
+        },
+      ]);
+    });
+
+    it("rejects another tenant's vehicle", async () => {
+      const { service } = createService();
+
+      await expect(
+        service.listCatalogItems({
+          type: 'labor',
+          vehicle_id: ids.otherVehicle,
+        }),
+      ).rejects.toThrow(NotFoundException);
     });
 
     it('walks every labor operation of this tenant once across pages of one, in code order', async () => {
