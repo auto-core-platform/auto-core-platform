@@ -61,8 +61,8 @@ function receipt(overrides: Partial<TyreReceiptData> = {}): TyreReceiptData {
 
 /** Text content of the rendered HTML, whitespace collapsed. */
 function text(html: string): string {
-  return html
-    .replace(/<style[\s\S]*?<\/style>/g, '')
+  const body = html.slice(html.indexOf('<body>'));
+  return body
     .replace(/<[^>]+>/g, ' ')
     .replace(/&#39;/g, "'")
     .replace(/&amp;/g, '&')

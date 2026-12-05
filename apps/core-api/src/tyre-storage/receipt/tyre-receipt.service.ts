@@ -85,6 +85,7 @@ const EVENT_SELECT = {
       vehicle: {
         select: { plate: true, make: true, model: true, vin: true },
       },
+      site_id: true,
       site: { select: { legal_entity_id: true } },
     },
   },
@@ -325,7 +326,11 @@ export class TyreReceiptService {
   ): Promise<TyreReceiptData> {
     // Event-linked measurement only: never the set's latest or current values.
     const measurement = await this.prisma.tyreMeasurement.findFirst({
-      where: { tenant_id: tenantId, tyre_set_event_id: event.id },
+      where: {
+        tenant_id: tenantId,
+        site_id: event.tyre_set.site_id,
+        tyre_set_event_id: event.id,
+      },
       orderBy: [{ measured_at: 'desc' }, { id: 'desc' }],
       include: {
         wheels: {
