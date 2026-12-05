@@ -24,7 +24,7 @@ RUN npm run build
 RUN test -d dist/locales
 RUN test -f dist/locales/de/seedMaster.json
 
-# Slimmer Chromium-only worker image (AUT-1038): starts from the exact .nvmrc Node 26.13.1-slim digest
+# Slimmer Chromium-only worker image (AUT-1038): starts from the exact .nvmrc Node 26.14.0-slim digest
 # instead of the multi-browser Playwright image (which bundles Firefox, WebKit, and full Chromium).
 FROM node:26.14.0-slim@sha256:0266f6c9d930c7e62881a56f737231ea23fc02b0e96703da0784a09032f71389 AS worker
 
