@@ -6686,6 +6686,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/webhook-endpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WebhookEndpointController_list"];
+        put?: never;
+        post: operations["WebhookEndpointController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhook-endpoints/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WebhookEndpointController_rotate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhook-endpoints/{id}/test-ping": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WebhookEndpointController_testPing"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/webhook-endpoints/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["WebhookEndpointController_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/v1/customers": {
         parameters: {
             query?: never;
@@ -15459,6 +15523,65 @@ export interface components {
              * @example acp_live_3f9a2c1b-7d4e-4f2a-9b8c-1234567890ab_<64 hex characters>
              */
             token: string;
+        };
+        WebhookEndpointResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            url: string;
+            eventTypes: string[];
+            enabled: boolean;
+            /** @enum {string} */
+            status: "ACTIVE" | "REVOKED";
+            /** @description True while the previous secret is still accepted after a rotation. */
+            previousSecretActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdByEmail: string | null;
+            /** Format: date-time */
+            secretRotatedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+        };
+        WebhookEndpointListResponseDto: {
+            data: components["schemas"]["WebhookEndpointResponseDto"][];
+        };
+        CreateWebhookEndpointDto: {
+            name: string;
+            /**
+             * @description HTTPS URL on port 443. Private and local targets are refused.
+             * @example https://partner.example.com/hooks
+             */
+            url: string;
+            /** @description Event type filters. Empty or omitted means all events. */
+            eventTypes?: string[];
+        };
+        WebhookEndpointWithSecretResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            url: string;
+            eventTypes: string[];
+            enabled: boolean;
+            /** @enum {string} */
+            status: "ACTIVE" | "REVOKED";
+            /** @description True while the previous secret is still accepted after a rotation. */
+            previousSecretActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            createdByEmail: string | null;
+            /** Format: date-time */
+            secretRotatedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            /** @description Signing secret (`whsec_...`). Shown once, at create and rotate. It cannot be read again. */
+            secret: string;
+        };
+        WebhookTestPingResponseDto: {
+            delivered: boolean;
+            /** @enum {string} */
+            outcome: "DELIVERED" | "HTTP_ERROR" | "REDIRECT_NOT_FOLLOWED" | "BLOCKED_TARGET" | "PAYLOAD_TOO_LARGE" | "TIMEOUT" | "NETWORK_ERROR";
+            statusCode: number | null;
         };
         PublicAddressDto: {
             street?: string | null;
@@ -29256,6 +29379,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TenantApiKeyResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointListResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWebhookEndpointDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointWithSecretResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_rotate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointWithSecretResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_testPing: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookTestPingResponseDto"];
+                };
+            };
+        };
+    };
+    WebhookEndpointController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WebhookEndpointResponseDto"];
                 };
             };
         };
