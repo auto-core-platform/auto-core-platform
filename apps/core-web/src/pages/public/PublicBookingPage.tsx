@@ -78,7 +78,7 @@ export function PublicBookingPage({ slug }: { slug: string }) {
         {state.kind === 'notFound' && (
           <div role='alert' data-testid='booking-not-found' className='space-y-1 py-10 text-center'>
             <h1 className='text-xl font-semibold'>{t('publicBooking.notFoundTitle')}</h1>
-            <p className='text-sm text-slate-600'>{t('publicBooking.notFound')}</p>
+            <div className='text-sm text-slate-600'>{t('publicBooking.notFound')}</div>
           </div>
         )}
         {state.kind === 'error' && (
@@ -94,8 +94,8 @@ export function PublicBookingPage({ slug }: { slug: string }) {
         {state.kind === 'ready' && (
           <div className='space-y-5'>
             <header className='space-y-0.5'>
-              <h1 className='text-xl font-semibold break-words'>{t('publicBooking.title')}</h1>
               <p className='text-sm text-slate-600 break-words'>{state.profile.workshopName}</p>
+              <h1 className='text-xl font-semibold break-words'>{t('publicBooking.title')}</h1>
             </header>
             <BookingFlow slug={slug} profile={state.profile} />
           </div>
