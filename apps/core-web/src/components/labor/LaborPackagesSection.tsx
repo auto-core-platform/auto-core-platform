@@ -49,7 +49,7 @@ export function LaborPackagesSection() {
     }
   }
 
-  const items = packages.data?.pages.flatMap((page) => page.items) ?? []
+  const items = packages.data?.pages.flatMap((page) => page.items ?? []) ?? []
   return (
     <section className="space-y-3" aria-labelledby="labor-packages-heading" data-testid="labor-packages-section">
       <div className="flex flex-wrap items-center justify-between gap-2">
