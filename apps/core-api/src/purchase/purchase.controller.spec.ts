@@ -178,7 +178,7 @@ describe('PurchaseController', () => {
         { data: [sampleOrder], total: 1 },
         query,
       );
-      expect(result.meta.page).toBe(2);
+      expect(result).toMatchObject({ meta: { page: 2 } });
     });
 
     it('uses legacy list path for open/all status without other filters', async () => {

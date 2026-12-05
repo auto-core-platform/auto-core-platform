@@ -364,9 +364,12 @@ describe('Purchase orders cursor list (AUT-961 e2e)', () => {
   it('binds the cursor to its search and filters', async () => {
     await seedOrders([{}, {}, {}]);
     const first = await list({ limit: '1', status: 'DRAFT' }).expect(200);
+    expect(first.body.meta.hasNextPage).toBe(true);
     const cursor = first.body.meta.nextCursor as string;
-    expect(cursor).toBeTruthy();
-    await list({ limit: '1', status: 'SENT', cursor }).expect(400);
+    const rejected = await list({ limit: '1', status: 'SENT', cursor }).expect(
+      400,
+    );
+    expect(rejected.body.code).toBe('LIST_CURSOR_INVALID');
   });
 
   // Regression: cursor list or count served without, or with a stale, Scope Context; offset mode unchanged.
