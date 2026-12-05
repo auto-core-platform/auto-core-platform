@@ -2,12 +2,14 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma, SalesOrderStatus } from '@prisma/client';
 import {
   assertSalesOrderStatusTransition,
   formatSalesOrderItem,
   persistSalesOrderUpdate,
+  assertNoDuplicateItemIds,
   prepareReplacementItems,
   reconcileSalesOrderItems,
   sumSalesOrderItemTotals,
@@ -114,42 +116,122 @@ describe('sales-order-update.helpers', () => {
   describe('reconcileSalesOrderItems', () => {
     const tx = {
       salesOrderItem: {
+        findMany: jest.fn(),
         deleteMany: jest.fn(),
+        updateMany: jest.fn(),
         createMany: jest.fn(),
       },
     };
+    const make = (id: string, quantity: number) => ({
+      ...formatSalesOrderItem('tenant-1', {
+        catalog_item_id: 'item-1',
+        description: 'Oil Filter',
+        quantity,
+        unit_price: 10,
+      }),
+      id,
+    });
+
+    const stored = (id: string, quantity: number) => ({
+      id,
+      catalog_item_id: 'item-1',
+      description: 'Oil Filter',
+      quantity: new Prisma.Decimal(quantity),
+      unit_price: new Prisma.Decimal(10),
+      tax_rate: new Prisma.Decimal(20),
+    });
 
     beforeEach(() => {
       jest.clearAllMocks();
     });
 
-    it('replaces sales order items atomically', async () => {
-      const items = [
-        formatSalesOrderItem('tenant-1', {
-          catalog_item_id: 'item-1',
-          description: 'Oil Filter',
-          quantity: 2,
-          unit_price: 10,
-        }),
-      ];
+    it('updates matching ids, inserts new ids and deletes missing ones', async () => {
+      tx.salesOrderItem.findMany.mockResolvedValue([
+        stored('keep', 2),
+        stored('gone', 1),
+      ]);
+      const release = jest.fn();
 
       await reconcileSalesOrderItems(tx as never, {
         salesOrderId: 'so-1',
         tenantId: 'tenant-1',
-        items,
+        items: [make('keep', 1), { ...make('new', 1), generatedId: true }],
+        releaseLines: release,
       });
 
       expect(tx.salesOrderItem.deleteMany).toHaveBeenCalledWith({
-        where: { sales_order_id: 'so-1', tenant_id: 'tenant-1' },
+        where: {
+          sales_order_id: 'so-1',
+          tenant_id: 'tenant-1',
+          id: { in: ['gone'] },
+        },
       });
-      expect(tx.salesOrderItem.createMany).toHaveBeenCalledWith({
-        data: [
-          expect.objectContaining({
+      expect(tx.salesOrderItem.updateMany).toHaveBeenCalledTimes(1);
+      expect(tx.salesOrderItem.updateMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id: 'keep',
             sales_order_id: 'so-1',
-            catalog_item_id: 'item-1',
-          }),
-        ],
+            tenant_id: 'tenant-1',
+          },
+        }),
+      );
+      expect(tx.salesOrderItem.createMany).toHaveBeenCalledWith({
+        data: [expect.objectContaining({ id: 'new', sales_order_id: 'so-1' })],
       });
+      expect(release).toHaveBeenCalledWith(tx, [
+        expect.objectContaining({ id: 'gone' }),
+        expect.objectContaining({ id: 'keep' }),
+      ]);
+    });
+
+    it('skips the update for a line that did not change', async () => {
+      tx.salesOrderItem.findMany.mockResolvedValue([stored('keep', 1)]);
+
+      await reconcileSalesOrderItems(tx as never, {
+        salesOrderId: 'so-1',
+        tenantId: 'tenant-1',
+        items: [make('keep', 1)],
+      });
+
+      expect(tx.salesOrderItem.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('does not release when quantity grows', async () => {
+      tx.salesOrderItem.findMany.mockResolvedValue([
+        stored('keep', 1),
+      ]);
+      const release = jest.fn();
+
+      await reconcileSalesOrderItems(tx as never, {
+        salesOrderId: 'so-1',
+        tenantId: 'tenant-1',
+        items: [make('keep', 3)],
+        releaseLines: release,
+      });
+
+      expect(release).not.toHaveBeenCalled();
+      expect(tx.salesOrderItem.deleteMany).not.toHaveBeenCalled();
+      expect(tx.salesOrderItem.createMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects an id that belongs to another order with 422', async () => {
+      tx.salesOrderItem.findMany.mockResolvedValue([]);
+
+      await expect(
+        reconcileSalesOrderItems(tx as never, {
+          salesOrderId: 'so-1',
+          tenantId: 'tenant-1',
+          items: [make('foreign', 1)],
+        }),
+      ).rejects.toThrow(UnprocessableEntityException);
+      expect(tx.salesOrderItem.createMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects duplicate ids', () => {
+      expect(() =>
+        assertNoDuplicateItemIds([{ id: 'a' }, { id: 'a' }]),
+      ).toThrow(UnprocessableEntityException);
     });
   });
 

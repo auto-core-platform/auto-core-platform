@@ -37,6 +37,7 @@ type CursorListTable =
   | 'purchaseInvoice'
   | 'purchaseOrder'
   | 'salesOrder'
+  | 'tyreSet'
   | 'vehicle'
   | 'vendor'
   | 'workshopEstimateVersion'

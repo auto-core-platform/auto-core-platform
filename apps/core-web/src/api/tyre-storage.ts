@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import { fetchWithAuth } from './client'
 import { fetchJsonWithAuth } from './api-error'
@@ -7,6 +7,9 @@ import { i18n } from '@/lib/i18n'
 import { throwHttpError } from '@/lib/error-utils'
 import { tyreMeasurementKeys } from './tyre-measurement-keys'
 import { workshopKeys } from './workshop'
+import type { CursorListQueryParams } from './cursor-list'
+import { readOffsetPage } from './cursor-recovery'
+import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 
 export type TyreSet = components['schemas']['TyreSetResponseDto']
 export type TyreSetListResponse = {
@@ -16,8 +19,15 @@ export type TyreSetListResponse = {
 
 export const tyreStorageKeys = {
   all: ['tyre-sets'] as const,
+  lists: () => [...tyreStorageKeys.all, 'list'] as const,
   list: (params: Record<string, string | number | undefined>) =>
-    [...tyreStorageKeys.all, 'list', params] as const,
+    [...tyreStorageKeys.lists(), params] as const,
+  /** Cursor chain, separate from the offset list so a page refresh never restarts the other mode. */
+  cursorLists: () => [...tyreStorageKeys.all, 'cursor'] as const,
+  cursorList: (params: CursorListQueryParams) =>
+    [...tyreStorageKeys.cursorLists(), params] as const,
+  cappedCount: (filters: CursorListQueryParams) =>
+    [...tyreStorageKeys.all, 'capped-count', filters] as const,
   detail: (id: string) => [...tyreStorageKeys.all, 'detail', id] as const,
   byCustomer: (customerId: string) =>
     [...tyreStorageKeys.all, 'by-customer', customerId] as const,
@@ -27,7 +37,7 @@ export const tyreStorageKeys = {
   settings: () => [...tyreStorageKeys.all, 'settings'] as const,
 }
 
-export function useTyreSets(params: {
+export type TyreSetOffsetListParams = {
   search?: string
   status?: string
   season?: string
@@ -37,7 +47,13 @@ export function useTyreSets(params: {
   dueTo?: string
   page?: number
   pageSize?: number
-}) {
+}
+
+export function useTyreSets(
+  params: TyreSetOffsetListParams,
+  /** Offset fallback under the scope gate. Cursor mode leaves this idle. */
+  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
+) {
   const query = new URLSearchParams()
   if (params.search) query.set('vehicleSearch', params.search)
   if (params.status) query.set('status', params.status)
@@ -48,16 +64,23 @@ export function useTyreSets(params: {
   if (params.dueTo) query.set('dueTo', params.dueTo)
   if (params.page) query.set('page', String(params.page))
   if (params.pageSize) query.set('pageSize', String(params.pageSize))
+  const scopeDigest = options?.scopeDigest
 
   return useQuery<TyreSetListResponse>({
-    queryKey: tyreStorageKeys.list(params),
-    queryFn: async () => {
-      const response = await fetchWithAuth(`/api/tyre-sets?${query.toString()}`)
-      if (!response.ok) {
-        await throwHttpError(response, 'Failed to load tyre sets')
-      }
-      return response.json()
-    },
+    queryKey: scopedOffsetKey(tyreStorageKeys.list(params), scopeDigest),
+    enabled: options?.enabled ?? true,
+    ...(options?.fresh ? { staleTime: 0 } : {}),
+    placeholderData: keepPreviousData,
+    queryFn: () =>
+      readScopedOffset(scopeDigest, () =>
+        readOffsetPage(options?.offsetEpisodeKey, params.page, async () => {
+          const response = await fetchWithAuth(`/api/tyre-sets?${query.toString()}`)
+          if (!response.ok) {
+            await throwHttpError(response, 'Failed to load tyre sets')
+          }
+          return response.json()
+        }),
+      ),
   })
 }
 

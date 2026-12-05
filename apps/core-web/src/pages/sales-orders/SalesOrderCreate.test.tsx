@@ -166,4 +166,34 @@ describe('SalesOrderCreate autosave', () => {
     )
     expect(mockNavigate).toHaveBeenCalledWith('/sales-orders/so-1')
   })
+
+  it('keeps the focus in a quantity input when a save assigns line ids', async () => {
+    let resolveCreate: (value: unknown) => void = () => undefined
+    const createMutation = vi.fn().mockReturnValue(new Promise((resolve) => (resolveCreate = resolve)))
+    asMock(salesOrdersApi.useCreateSalesOrder).mockReturnValue({
+      mutateAsync: createMutation,
+      isPending: false,
+    })
+    asMock(inventoryApi.useInventory).mockReturnValue({
+      data: { data: [{ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 }] },
+      isLoading: false,
+    })
+
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.addLine }))
+    fireEvent.click(await screen.findByText('OIL-1'))
+    fireEvent.click(screen.getByRole('button', { name: deSales.orders.create.selectCustomer }))
+    await waitFor(() => expect(createMutation).toHaveBeenCalledTimes(1), { timeout: 3000 })
+
+    const quantity = screen.getAllByRole('spinbutton')[0]
+    quantity.focus()
+    expect(quantity).toHaveFocus()
+
+    await act(async () => {
+      resolveCreate({ id: 'so-1', items: [{ id: 'line-1' }] })
+    })
+
+    expect(quantity.isConnected).toBe(true)
+    expect(quantity).toHaveFocus()
+  })
 })

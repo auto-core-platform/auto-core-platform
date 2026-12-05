@@ -5,12 +5,19 @@ import { SiteModule } from '../site/site.module.js';
 import { TyreStorageController } from './tyre-storage.controller.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { TyreSetListReadService } from './tyre-set-list-read.service.js';
+import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
+import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { TyreStorageService } from './tyre-storage.service.js';
 
 @Module({
-  imports: [PrismaModule, CommonModule, SiteModule],
+  imports: [PrismaModule, CommonModule, SiteModule, ScopeContextModule],
   controllers: [TyreStorageController],
-  providers: [TyreStorageService, TyreSetListReadService, TyreStorageClock],
+  providers: [
+    TyreStorageService,
+    TyreSetListReadService,
+    TyreSetCursorListService,
+    TyreStorageClock,
+  ],
   exports: [TyreStorageService, TyreSetListReadService, TyreStorageClock],
 })
 export class TyreStorageModule {}

@@ -8,6 +8,7 @@ import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrict
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { PermissionId } from './permission-catalogue.js';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
+import { SCANNER_OPERATION_TABLE } from './operation-table.scanner.js';
 import type {
   ApiKeyOperation,
   ClassifiedOperation,
@@ -44,6 +45,7 @@ const PERMISSIONS_BY_ROLE: Readonly<Record<LegacyRole, Set<PermissionId>>> =
 for (const entry of [
   ...Object.values(OPERATION_TABLE),
   ...Object.values(MCP_TOOL_TABLE),
+  ...Object.values(SCANNER_OPERATION_TABLE).map((scanner) => scanner.operation),
 ]) {
   if (entry.kind === 'protected') {
     for (const role of entry.legacy) {

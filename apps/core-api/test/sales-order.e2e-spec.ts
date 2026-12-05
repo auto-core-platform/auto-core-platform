@@ -4,7 +4,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createTenantAwarePrisma, createTestAuthToken, createTestTenant, resolveTestMainSiteId } from './tenant-test-utils.js';
+import { createMemberBearer, createTenantAwarePrisma, createTestAuthToken, createTestTenant, resolveTestMainSiteId, type TestTenantResult } from './tenant-test-utils.js';
 import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
@@ -15,6 +15,8 @@ describe('Sales Order Workflow (e2e)', () => {
   let app: INestApplication;
   let authToken: string;
   let prisma: PrismaService;
+  let basePrisma: PrismaService;
+  let tenant: TestTenantResult;
   let customerId: string;
   let catalogItemId: string;
   let locationId: string;
@@ -24,7 +26,9 @@ describe('Sales Order Workflow (e2e)', () => {
 
     prisma = app.get<PrismaService>(PrismaService);
 
+    basePrisma = prisma;
     const testTenant = await createTestTenant(prisma);
+    tenant = testTenant;
     prisma = createTenantAwarePrisma(prisma, testTenant.tenantId);
     authToken = createTestAuthToken(app.get(AuthService), testTenant);
 
@@ -171,6 +175,112 @@ describe('Sales Order Workflow (e2e)', () => {
       where: { id: orderId },
     });
     expect(finalOrder.status).toBe('INVOICED');
+  });
+
+  describe('diff-based item update (AUT-1202)', () => {
+    const line = (description: string, quantity: number) => ({
+      catalog_item_id: catalogItemId,
+      description,
+      quantity,
+      unit_price: 10,
+      tax_rate: 20,
+    });
+
+    const createOrder = async (lines: ReturnType<typeof line>[]) => {
+      const res = await request(app.getHttpServer())
+        .post('/api/sales-orders')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ customer_id: customerId, items: lines })
+        .expect(201);
+      return res.body as {
+        id: string;
+        items: Array<{ id: string; description: string }>;
+      };
+    };
+
+    const patchItems = (orderId: string, items: unknown[]) =>
+      request(app.getHttpServer())
+        .patch(`/api/sales-orders/${orderId}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ items });
+
+    it('keeps the ids of untouched lines when one quantity changes', async () => {
+      const order = await createOrder([line('A', 1), line('B', 2), line('C', 3)]);
+      const [a, b, c] = order.items;
+
+      const res = await patchItems(order.id, [
+        { id: a.id, ...line('A', 1) },
+        { id: b.id, ...line('B', 5) },
+        { id: c.id, ...line('C', 3) },
+      ]).expect(200);
+
+      expect(res.body.items.map((i: { id: string }) => i.id)).toEqual([
+        a.id,
+        b.id,
+        c.id,
+      ]);
+      expect(res.body.items[1].quantity).toBe('5');
+      expect(res.body.total_amount).toBe('90');
+    });
+
+    it('deletes only removed lines and inserts only new ones', async () => {
+      const order = await createOrder([line('A', 1), line('B', 2)]);
+      const [a, b] = order.items;
+
+      const res = await patchItems(order.id, [
+        { id: a.id, ...line('A', 1) },
+        line('New', 4),
+      ]).expect(200);
+
+      const ids = res.body.items.map((i: { id: string }) => i.id);
+      expect(ids[0]).toBe(a.id);
+      expect(ids).not.toContain(b.id);
+      expect(res.body.items[1].description).toBe('New');
+      expect(
+        await prisma.salesOrderItem.count({ where: { sales_order_id: order.id } }),
+      ).toBe(2);
+    });
+
+    it('403 for a TECH member patching items by id and leaves the lines unchanged', async () => {
+      const order = await createOrder([line('A', 1)]);
+      const techBearer = await createMemberBearer(
+        basePrisma,
+        app.get(AuthService),
+        tenant,
+        'TECH',
+      );
+
+      await request(app.getHttpServer())
+        .patch(`/api/sales-orders/${order.id}`)
+        .set('Authorization', techBearer)
+        .send({ items: [{ id: order.items[0].id, ...line('A', 9) }] })
+        .expect(403);
+
+      const stored = await prisma.salesOrderItem.findMany({
+        where: { sales_order_id: order.id },
+      });
+      expect(stored.map((i) => i.id)).toEqual([order.items[0].id]);
+      expect(Number(stored[0].quantity)).toBe(1);
+    });
+
+    it('rejects an item id of another order with 422 and changes nothing', async () => {
+      const order = await createOrder([line('A', 1)]);
+      const other = await createOrder([line('Other', 1)]);
+
+      await patchItems(order.id, [
+        { id: other.items[0].id, ...line('Stolen', 9) },
+      ]).expect(422);
+
+      const mine = await prisma.salesOrderItem.findMany({
+        where: { sales_order_id: order.id },
+      });
+      expect(mine.map((i) => i.id)).toEqual([order.items[0].id]);
+      const theirs = await prisma.salesOrderItem.findFirstOrThrow({
+        where: { id: other.items[0].id },
+      });
+      expect(theirs.sales_order_id).toBe(other.id);
+      expect(theirs.description).toBe('Other');
+    });
   });
 
   it('should prevent deleting non-draft orders', async () => {

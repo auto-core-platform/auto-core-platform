@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import type { Server as HttpServer } from 'node:http';
+import { request as httpRequest, type Server as HttpServer } from 'node:http';
 import { createConnection, type Socket as NetSocket } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -8,6 +8,7 @@ import {
   DASHBOARD_ENTITY_UPDATED_EVENT,
   type DashboardEntityUpdatedPayload,
 } from '../src/dashboard-realtime/dashboard-events.types.js';
+import { DASHBOARD_MAX_HTTP_BUFFER_SIZE } from '../src/dashboard-realtime/dashboard.gateway.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp, createE2eTenant } from './helpers/e2e-suite.js';
 import {
@@ -47,13 +48,67 @@ async function abortUpgradeOnUnrelatedPath(
   );
 }
 
+const POLLING_PATH = '/api/socket.io/?EIO=4&transport=polling';
+
+async function openPollingSession(baseUrl: string): Promise<string> {
+  const response = await fetch(`${baseUrl}${POLLING_PATH}`);
+  const body = await response.text();
+  // Open packet: `0{"sid":"..."}`
+  return (JSON.parse(body.slice(1)) as { sid: string }).sid;
+}
+
+/**
+ * POSTs a polling payload; resolves with the status, or null when the server
+ * hung up. `chunked` sends it without Content-Length (streaming accumulation).
+ */
+function postPollingChunks(
+  baseUrl: string,
+  sid: string,
+  chunks: string[],
+  chunked: boolean,
+): Promise<number | null> {
+  const url = new URL(`${baseUrl}${POLLING_PATH}&sid=${sid}`);
+  return new Promise((resolve) => {
+    const headers: Record<string, string | number> = {
+      'Content-Type': 'text/plain;charset=UTF-8',
+    };
+    if (!chunked) {
+      headers['Content-Length'] = Buffer.byteLength(chunks.join(''));
+    }
+    const req = httpRequest(url, { method: 'POST', headers }, (res) => {
+      res.resume();
+      res.on('end', () => resolve(res.statusCode ?? null));
+      res.on('error', () => resolve(null));
+    });
+    req.on('error', () => resolve(null));
+    for (const chunk of chunks) {
+      req.write(chunk);
+    }
+    req.end();
+  });
+}
+
+/** The size limit answers 413 or hangs up, and the engine session is gone afterwards. */
+async function expectSizeLimitRejection(
+  baseUrl: string,
+  sid: string,
+  status: number | null,
+): Promise<void> {
+  expect([413, null]).toContain(status);
+  const poll = await fetch(`${baseUrl}${POLLING_PATH}&sid=${sid}`);
+  expect(poll.status).toBe(400);
+}
+
 async function connectRealtimeSocket(
   baseUrl: string,
   token?: string,
+  transport: 'websocket' | 'polling' = 'websocket',
 ): Promise<Socket> {
   const socket = io(`${baseUrl}/dashboard-realtime`, {
     path: '/api/socket.io',
-    transports: ['websocket'],
+    // The web app's default (Hosting) mode is polling-only, so the JWT handshake is a polling POST.
+    transports: [transport],
+    ...(transport === 'polling' ? { upgrade: false } : {}),
     reconnection: false,
     ...(token !== undefined ? { auth: { token } } : {}),
   });
@@ -129,6 +184,39 @@ describe('Dashboard realtime authenticated socket (e2e)', () => {
     if (app) {
       await teardownTestApp(app, prisma);
     }
+  });
+
+  it.each([
+    ['single request with Content-Length', false, 1],
+    ['multi-chunk request without Content-Length', true, 6],
+  ])(
+    'rejects a polling POST over the buffer limit (%s)',
+    async (_label, chunked, parts) => {
+      const sid = await openPollingSession(baseUrl);
+      // A valid engine.io message packet ("4" prefix), so only its size is wrong.
+      const total = '4' + 'a'.repeat(DASHBOARD_MAX_HTTP_BUFFER_SIZE + 1024);
+      const size = Math.ceil(total.length / parts);
+      const chunks = Array.from({ length: parts }, (_, i) =>
+        total.slice(i * size, (i + 1) * size),
+      );
+      const status = await postPollingChunks(baseUrl, sid, chunks, chunked);
+      await expectSizeLimitRejection(baseUrl, sid, status);
+    },
+  );
+
+  it('keeps health and polling handshake working after oversized POSTs', async () => {
+    const sid = await openPollingSession(baseUrl);
+    const status = await postPollingChunks(
+      baseUrl,
+      sid,
+      ['4' + 'a'.repeat(DASHBOARD_MAX_HTTP_BUFFER_SIZE * 2)],
+      true,
+    );
+    await expectSizeLimitRejection(baseUrl, sid, status);
+
+    const health = await fetch(`${baseUrl}/api/health`);
+    expect(health.status).toBe(200);
+    expect(await openPollingSession(baseUrl)).toEqual(expect.any(String));
   });
 
   it('rejects unauthenticated or invalid JWT handshakes', async () => {
@@ -271,7 +359,9 @@ describe('Dashboard realtime authenticated socket (e2e)', () => {
     );
   });
 
-  it('accepts a gateway upgrade and emits events after an aborted upgrade on another path', async () => {
+  it.each(['websocket', 'polling'] as const)(
+    'accepts a gateway upgrade and emits events over %s after an aborted upgrade on another path',
+    async (transport) => {
     let releaseWarning: ((message: string) => void) | undefined;
     const warningLogged = new Promise<string>((resolve) => {
       releaseWarning = resolve;
@@ -289,7 +379,11 @@ describe('Dashboard realtime authenticated socket (e2e)', () => {
     expect(warning).toContain('ECONNABORTED');
     expect(warning).not.toContain('127.0.0.1');
 
-    const socket = await connectRealtimeSocket(baseUrl, tenantA.authToken);
+    const socket = await connectRealtimeSocket(
+      baseUrl,
+      tenantA.authToken,
+      transport,
+    );
     openSockets.push(socket);
 
     const emittedEvent = waitForMatchingEvent(
@@ -310,5 +404,6 @@ describe('Dashboard realtime authenticated socket (e2e)', () => {
     const payload = await emittedEvent;
 
     expect(payload.entityId).toBe(customer.id);
-  });
+    },
+  );
 });
