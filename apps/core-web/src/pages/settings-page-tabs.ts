@@ -4,6 +4,7 @@ import {
     Building2,
     Car,
     CalendarCheck,
+    CircleDot,
     Clock,
     FileUp,
     Hammer,
@@ -23,12 +24,12 @@ import {
 } from "lucide-react"
 import type settings from "../../../../locales/de/settings.json"
 
-const SETTINGS_TABS = ["finance", "voice-translation", "revenue-groups", "brands", "legal-entities", "sites", "locations", "employees", "bays", "hours", "labor", "vehicle-data", "margin-rules", "data-import", "custom-fields", "online-booking", "team", "api-keys", "audit-logs", "notifications"] as const
+const SETTINGS_TABS = ["finance", "voice-translation", "revenue-groups", "brands", "legal-entities", "sites", "locations", "employees", "bays", "hours", "labor", "vehicle-data", "margin-rules", "data-import", "custom-fields", "online-booking", "tyre-storage", "team", "api-keys", "audit-logs", "notifications"] as const
 export type SettingsTab = typeof SETTINGS_TABS[number]
 
 const SETTINGS_TAB_SET: ReadonlySet<string> = new Set(SETTINGS_TABS)
 
-export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "vehicle-data", "margin-rules", "data-import", "custom-fields", "team", "api-keys", "audit-logs"])
+export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "vehicle-data", "margin-rules", "data-import", "custom-fields", "tyre-storage", "team", "api-keys", "audit-logs"])
 
 /** Owners and admins always see the switch; advisors only once online booking is on; mechanics never. */
 export function canSeeOnlineBookingTab(role: string | null | undefined, onlineBookingEnabled: boolean): boolean {
@@ -97,7 +98,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDefinition[] = [
     {
         id: "workshop",
         labelKey: "groups.workshop",
-        tabs: ["bays", "hours", "labor", "locations", "vehicle-data", "online-booking"],
+        tabs: ["bays", "hours", "labor", "locations", "vehicle-data", "online-booking", "tyre-storage"],
     },
     {
         id: "finance",
@@ -137,5 +138,6 @@ export const SETTINGS_SECTION_META: Record<SettingsTab, SettingsSectionMeta> = {
     "audit-logs": { labelKey: "tabs.auditLogs", descriptionKey: "descriptions.auditLogs", icon: ScrollText },
     "notifications": { labelKey: "tabs.notifications", descriptionKey: "descriptions.notifications", icon: Bell },
     "custom-fields": { labelKey: "tabs.customFields", descriptionKey: "descriptions.customFields", icon: SlidersHorizontal },
+    "tyre-storage": { labelKey: "tabs.tyreStorage", descriptionKey: "descriptions.tyreStorage", icon: CircleDot },
     "online-booking": { labelKey: "tabs.onlineBooking", descriptionKey: "descriptions.onlineBooking", icon: CalendarCheck },
 }

@@ -31,6 +31,7 @@ const SETTINGS_TAB_LABEL_KEYS: Record<SettingsTab, `tabs.${keyof typeof settings
   'data-import': 'tabs.dataImport',
   'custom-fields': 'tabs.customFields',
   'online-booking': 'tabs.onlineBooking',
+  'tyre-storage': 'tabs.tyreStorage',
   team: 'tabs.team',
   'api-keys': 'tabs.apiKeys',
   'audit-logs': 'tabs.auditLogs',

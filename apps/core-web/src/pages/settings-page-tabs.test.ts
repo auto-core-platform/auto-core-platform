@@ -20,3 +20,10 @@ describe('online booking settings tab visibility', () => {
     expect(getVisibleTabs(false, false, true)).toContain('online-booking')
   })
 })
+
+describe('tyre storage settings tab visibility', () => {
+  it('is offered to managers and hidden from other roles', () => {
+    expect(getVisibleTabs(true)).toContain('tyre-storage')
+    expect(getVisibleTabs(false)).not.toContain('tyre-storage')
+  })
+})
