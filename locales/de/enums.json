@@ -189,7 +189,8 @@
     "PART": "Teile",
     "LABOR_STANDARD_TIME": "Vorgabezeiten",
     "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
-    "VEHICLE_NOTICE": "Fahrzeughinweise"
+    "VEHICLE_NOTICE": "Fahrzeughinweise",
+    "STOCK_OPENING_BALANCE": "Eröffnungsbestand"
   },
   "importField": {
     "customer": {

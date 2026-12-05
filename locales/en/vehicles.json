@@ -409,7 +409,6 @@
     "dismissConfirmDescription": "The notice stops showing as open. It is not marked as done.",
     "resolveDialog": {
       "title": "Close notice",
-      "description": "Optional: the order in which the work was done.",
       "order": "Order",
       "noOrder": "No order",
       "confirm": "Done",

@@ -176,6 +176,20 @@ export const TYRE_SET_TEMPLATE: ImportTemplateDefinition = {
     'external_id;customer_external_id;vehicle_external_id;site_code;bin_code;bin_label;label;season;tyre_count;rim_type;brand;model;dimension;positions_json;condition_notes;status;stored_since;last_change_on;planned_swap_on',
 };
 
+export const STOCK_OPENING_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.STOCK_OPENING_BALANCE,
+  fields: [
+    { key: 'external_id', label_de: 'Bestandszeile-Nr', required: true },
+    { key: 'part_external_id', label_de: 'Teile-Nr', required: true },
+    { key: 'site_code', label_de: 'Standort-Code', required: true },
+    { key: 'bin_code', label_de: 'Lagerplatz-Code', required: true },
+    { key: 'quantity', label_de: 'Menge', required: true },
+    { key: 'unit_cost', label_de: 'Einstandspreis', required: true },
+  ],
+  csv_header:
+    'external_id;part_external_id;site_code;bin_code;quantity;unit_cost',
+};
+
 export const LABOR_PRICE_GROUP_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.LABOR_PRICE_GROUP,
   fields: [
