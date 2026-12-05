@@ -1,8 +1,7 @@
 /** AUT-1079 / AUT-1073 Vorgaben 1-4: dunning settings limits and legally fixed values. */
 
-/** Level 0 is the fee-free payment reminder; levels 1..5 are reminders (default 3 reminders). */
+/** Level 0 is the fee-free payment reminder; levels 1..5 are reminders (default: 3 reminders, see DEFAULT_DUNNING_LEVELS). */
 export const MAX_DUNNING_LEVEL = 5;
-export const DEFAULT_REMINDER_COUNT = 3;
 
 /** B2B flat fee under § 458 UGB: one fixed amount, applied once per invoice, never per level. */
 export const B2B_FLAT_FEE_AMOUNT = 40;

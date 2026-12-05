@@ -11,6 +11,7 @@ import {
   createTestTenant,
   runWithTenantContext,
 } from './tenant-test-utils.js';
+import type { TenantMemberRole } from '@prisma/client';
 import { teardownTestApp } from './test-lifecycle.js';
 
 type LevelBody = Record<string, unknown>;
@@ -57,58 +58,39 @@ describe('Dunning settings (e2e, AUT-1079)', () => {
   }
 
   beforeAll(async () => {
-    const moduleFixture: TestingModule = await Test.createTestingModule({
-      imports: [AppModule],
-    }).compile();
-    app = moduleFixture.createNestApplication();
+    app = (
+      await Test.createTestingModule({ imports: [AppModule] }).compile()
+    ).createNestApplication();
     app.setGlobalPrefix('api');
     app.useGlobalPipes(createGlobalValidationPipe());
     await app.init();
 
     basePrisma = app.get(PrismaService);
-    const authService = app.get(AuthService);
     const suffix = Date.now();
-    const tenantA = await createTestTenant(basePrisma, `dunning-a-${suffix}`);
-    const tenantB = await createTestTenant(basePrisma, `dunning-b-${suffix}`);
+    const [tenantA, tenantB] = await Promise.all(
+      ['a', 'b'].map((key) =>
+        createTestTenant(basePrisma, `dunning-${key}-${suffix}`),
+      ),
+    );
     tenantAId = tenantA.tenantId;
     tenantBId = tenantB.tenantId;
     prismaA = createTenantAwarePrisma(basePrisma, tenantAId);
-    const prismaB = createTenantAwarePrisma(basePrisma, tenantBId);
 
-    ownerA = await createMemberBearer(
-      basePrisma,
-      authService,
-      tenantA,
-      'OWNER',
-    );
-    adminA = await createMemberBearer(
-      basePrisma,
-      authService,
-      tenantA,
-      'ADMIN',
-    );
-    accountingA = await createMemberBearer(
-      basePrisma,
-      authService,
-      tenantA,
-      'ACCOUNTING',
-    );
-    salesA = await createMemberBearer(
-      basePrisma,
-      authService,
-      tenantA,
-      'SALES',
-    );
-    techA = await createMemberBearer(basePrisma, authService, tenantA, 'TECH');
-    ownerB = await createMemberBearer(
-      basePrisma,
-      authService,
-      tenantB,
-      'OWNER',
-    );
+    const bearer = (tenant: typeof tenantA, role: TenantMemberRole) =>
+      createMemberBearer(basePrisma, app.get(AuthService), tenant, role);
+    ownerA = await bearer(tenantA, 'OWNER');
+    adminA = await bearer(tenantA, 'ADMIN');
+    accountingA = await bearer(tenantA, 'ACCOUNTING');
+    salesA = await bearer(tenantA, 'SALES');
+    techA = await bearer(tenantA, 'TECH');
+    ownerB = await bearer(tenantB, 'OWNER');
 
     await setFlag(prismaA, tenantAId, false);
-    await setFlag(prismaB, tenantBId, false);
+    await setFlag(
+      createTenantAwarePrisma(basePrisma, tenantBId),
+      tenantBId,
+      false,
+    );
   });
 
   afterAll(async () => {
@@ -147,27 +129,20 @@ describe('Dunning settings (e2e, AUT-1079)', () => {
   });
 
   it('answers 404 on every dunning settings endpoint when the flag is off, 200 when on', async () => {
-    await setFlag(prismaA, tenantAId, false);
-    await request(app.getHttpServer())
-      .get(URL)
-      .set('Authorization', ownerA)
-      .expect(404);
-    await request(app.getHttpServer())
-      .put(URL)
-      .set('Authorization', ownerA)
-      .send({ levels: [level(0), level(1)] })
-      .expect(404);
-
-    await setFlag(prismaA, tenantAId, true);
-    await request(app.getHttpServer())
-      .get(URL)
-      .set('Authorization', ownerA)
-      .expect(200);
-    await request(app.getHttpServer())
-      .put(URL)
-      .set('Authorization', ownerA)
-      .send({ levels: [level(0), level(1)] })
-      .expect(200);
+    const body = { levels: [level(0), level(1)] };
+    for (const [flag, status] of [
+      [false, 404],
+      [true, 200],
+    ] as const) {
+      await setFlag(prismaA, tenantAId, flag);
+      const http = request(app.getHttpServer());
+      await http.get(URL).set('Authorization', ownerA).expect(status);
+      await http
+        .put(URL)
+        .set('Authorization', ownerA)
+        .send(body)
+        .expect(status);
+    }
   });
 
   it('seeds default levels: no fee ladder, level 0 fee 0, postage empty, B2B flat fee 40 once', async () => {
@@ -319,17 +294,14 @@ describe('Dunning settings (e2e, AUT-1079)', () => {
   });
 
   it('removes levels beyond the submitted set and stores up to five reminders', async () => {
-    const six = [0, 1, 2, 3, 4, 5].map((n) => level(n));
-    await request(app.getHttpServer())
-      .put(URL)
-      .set('Authorization', ownerA)
-      .send({ levels: six })
-      .expect(200);
-    const res = await request(app.getHttpServer())
-      .put(URL)
-      .set('Authorization', ownerA)
-      .send({ levels: [level(0), level(1)] })
-      .expect(200);
+    const put = (levels: LevelBody[]) =>
+      request(app.getHttpServer())
+        .put(URL)
+        .set('Authorization', ownerA)
+        .send({ levels })
+        .expect(200);
+    await put([0, 1, 2, 3, 4, 5].map((n) => level(n)));
+    const res = await put([level(0), level(1)]);
     expect(res.body.levels).toHaveLength(2);
   });
 
