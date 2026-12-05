@@ -187,41 +187,54 @@ export class BayService {
       return { id: updated.id, isActive: updated.is_active };
     }
 
-    await this.prisma.$transaction(async (tx) => {
-      // Row lock blocks concurrent FK assignments until commit, so the
-      // reference counts below cannot go stale before the delete.
-      // eslint-disable-next-line no-restricted-syntax -- bay row lock serializes hard delete against FK assignments (tenant/site scoped).
-      const locked = await tx.$queryRaw<{ id: string }[]>`
-        SELECT id
-        FROM bays
-        WHERE id = ${id} AND tenant_id = ${tenantId} AND site_id = ${siteId}
-        FOR UPDATE
-      `;
-      if (locked.length === 0) {
-        throw new NotFoundException(`Bay with ID ${id} not found`);
-      }
+    await this.hardDelete(id, tenantId, siteId);
+    return { id, deleted: true };
+  }
 
-      const where = { bay_id: id, tenant_id: tenantId };
-      const [orders, tasks, bookingRequests] = await Promise.all([
-        tx.workshopOrder.count({ where: { ...where, site_id: siteId } }),
-        tx.workshopTask.count({ where }),
-        tx.workshopBookingRequest.count({ where }),
-      ]);
-      if (orders + tasks + bookingRequests > 0) {
-        const parts = [
-          orders > 0 ? `${orders} workshop orders` : null,
-          tasks > 0 ? `${tasks} workshop tasks` : null,
-          bookingRequests > 0 ? `${bookingRequests} booking requests` : null,
-        ].filter((part): part is string => part !== null);
+  /**
+   * Counts references and deletes in one serializable transaction: a
+   * concurrent assignment of the bay to an order, task or booking request
+   * aborts one side (P2034 -> 409) instead of the FK silently nulling
+   * `bay_id` on a workshop order.
+   */
+  private async hardDelete(id: string, tenantId: string, siteId: string) {
+    try {
+      await this.prisma.$transaction(
+        async (tx) => {
+          const where = { bay_id: id, tenant_id: tenantId };
+          const [orders, tasks, bookingRequests] = await Promise.all([
+            tx.workshopOrder.count({ where: { ...where, site_id: siteId } }),
+            tx.workshopTask.count({ where }),
+            tx.workshopBookingRequest.count({ where }),
+          ]);
+          const parts = [
+            [orders, 'workshop orders'],
+            [tasks, 'workshop tasks'],
+            [bookingRequests, 'booking requests'],
+          ]
+            .filter(([count]) => (count as number) > 0)
+            .map(([count, label]) => `${count as number} ${label as string}`);
+          if (parts.length > 0) {
+            throw new ConflictException(
+              `Cannot delete bay with linked ${parts.join(', ')}`,
+            );
+          }
+          await tx.bay.deleteMany({
+            where: { id, tenant_id: tenantId, site_id: siteId },
+          });
+        },
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      );
+    } catch (error) {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2034'
+      ) {
         throw new ConflictException(
-          `Cannot delete bay with linked ${parts.join(', ')}`,
+          'Bay is being referenced concurrently; retry the delete',
         );
       }
-
-      await tx.bay.deleteMany({
-        where: { id, tenant_id: tenantId, site_id: siteId },
-      });
-    });
-    return { id, deleted: true };
+      throw error;
+    }
   }
 }

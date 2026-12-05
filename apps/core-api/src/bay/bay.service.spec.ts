@@ -26,7 +26,6 @@ const mockPrisma = {
   workshopBookingRequest: {
     count: jest.fn(),
   },
-  $queryRaw: jest.fn(),
   $transaction: jest.fn(),
 };
 
@@ -54,7 +53,6 @@ describe('BayService', () => {
     mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
       fn(mockPrisma),
     );
-    mockPrisma.$queryRaw.mockResolvedValue([{ id: 'bay-1' }]);
     mockPrisma.workshopOrder.count.mockResolvedValue(0);
     mockPrisma.workshopTask.count.mockResolvedValue(0);
     mockPrisma.workshopBookingRequest.count.mockResolvedValue(0);
@@ -206,12 +204,12 @@ describe('BayService', () => {
       expect(mockPrisma.bay.deleteMany).not.toHaveBeenCalled();
     });
 
-    it('locks the bay row before counting and scopes counts by tenant', async () => {
+    it('counts inside a serializable transaction scoped by tenant', async () => {
       await service.remove('bay-1');
 
-      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
-      expect(mockPrisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
-        mockPrisma.workshopTask.count.mock.invocationCallOrder[0],
+      expect(mockPrisma.$transaction).toHaveBeenCalledWith(
+        expect.any(Function),
+        { isolationLevel: 'Serializable' },
       );
       expect(mockPrisma.workshopTask.count).toHaveBeenCalledWith({
         where: { bay_id: 'bay-1', tenant_id: 'tenant-1' },
@@ -219,13 +217,18 @@ describe('BayService', () => {
       expect(mockPrisma.workshopBookingRequest.count).toHaveBeenCalledWith({
         where: { bay_id: 'bay-1', tenant_id: 'tenant-1' },
       });
+      expect(mockPrisma.bay.deleteMany).toHaveBeenCalledTimes(1);
     });
 
-    it('throws NotFound when the lock finds no row', async () => {
-      mockPrisma.$queryRaw.mockResolvedValue([]);
+    it('maps a serialization conflict to 409', async () => {
+      mockPrisma.$transaction.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('conflict', {
+          code: 'P2034',
+          clientVersion: '0',
+        }),
+      );
 
-      await expect(service.remove('bay-1')).rejects.toThrow(NotFoundException);
-      expect(mockPrisma.bay.deleteMany).not.toHaveBeenCalled();
+      await expect(service.remove('bay-1')).rejects.toThrow(ConflictException);
     });
   });
 });
