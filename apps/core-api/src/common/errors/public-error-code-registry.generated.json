@@ -375,6 +375,10 @@
       "public": true,
       "params": []
     },
+    "CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN": {
+      "public": false,
+      "params": []
+    },
     "CUSTOMER_BILL_TO_NOT_FOUND": {
       "public": true,
       "params": []

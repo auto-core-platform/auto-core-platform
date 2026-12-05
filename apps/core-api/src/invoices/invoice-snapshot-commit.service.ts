@@ -56,6 +56,7 @@ export type InvoiceWithRelations = Invoice & {
   items: InvoiceItem[];
   customer: Customer;
   vehicle: Vehicle | null;
+  workshop_order?: { customer_id: string | null } | null;
 };
 
 export type CommitInvoiceSnapshotInput = {
@@ -93,6 +94,21 @@ export async function lockInvoiceRowForUpdate(
   if (invoiceRows.length !== 1) {
     throw new NotFoundException('Invoice not found');
   }
+}
+
+/** The order customer (Auftraggeber) when the invoice is issued to a different bill-to customer, else null. */
+export async function loadOrderingCustomer(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  invoice: InvoiceWithRelations,
+): Promise<Customer | null> {
+  const orderCustomerId = invoice.workshop_order?.customer_id ?? null;
+  if (!orderCustomerId || orderCustomerId === invoice.customer_id) {
+    return null;
+  }
+  return tx.customer.findFirst({
+    where: { id: orderCustomerId, tenant_id: tenantId },
+  });
 }
 
 @Injectable()
@@ -218,7 +234,9 @@ export class InvoiceSnapshotCommitService {
       invoice.customer,
       tenantDefaultLocale,
     );
+    const orderingCustomer = await loadOrderingCustomer(tx, tenantId, invoice);
     const snapshot = buildInvoiceSnapshotV2({
+      orderingCustomer,
       invoice: {
         ...invoice,
         invoice_number: invoiceNumber,

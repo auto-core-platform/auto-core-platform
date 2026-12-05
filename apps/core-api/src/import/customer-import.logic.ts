@@ -48,6 +48,10 @@ export type CustomerMatchContext = {
   emailSeenInFile: Map<string, number>;
   /** Tenant price group codes; absent where the caller does not resolve price groups. */
   priceGroupCodes?: ReadonlySet<string>;
+  /** External ids of the uploaded file, so a bill-to may point at a later row. */
+  fileExternalIds?: ReadonlySet<string>;
+  /** Payers that a row earlier in the file names as bill-to. */
+  payersWithEarlierDependents?: ReadonlySet<string>;
 };
 
 function cellValue(
@@ -163,6 +167,62 @@ function resolvePriceGroupField(
   return { labor_price_group_code: raw };
 }
 
+/** A row's own id as bill-to is an error; a known id is kept for the second pass. */
+function resolveBillToField(
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  externalId: string,
+  issues: ImportRowIssue[],
+): { bill_to_external_id?: string } {
+  const raw = cellValue(record, mapping, 'bill_to_external_id');
+  if (!raw) {
+    return {};
+  }
+  if (raw === externalId) {
+    issues.push({
+      code: 'CUSTOMER_BILL_TO_SELF',
+      message: 'A customer cannot be its own bill-to customer',
+      field: 'bill_to_external_id',
+    });
+    return {};
+  }
+  return { bill_to_external_id: raw };
+}
+
+/** Drops a bill-to id that neither the file nor the tenant's earlier imports know, with a row warning. */
+export function warnOnUnknownBillTo(
+  row: NormalizedCustomerRow,
+  context: CustomerMatchContext,
+  warnings: ImportRowIssue[],
+): NormalizedCustomerRow {
+  const billTo = row.bill_to_external_id;
+  if (
+    !billTo ||
+    context.mappingByExternalId.has(billTo) ||
+    context.fileExternalIds?.has(billTo)
+  ) {
+    return row;
+  }
+  warnings.push({
+    code: 'CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN',
+    message: `Bill-to customer "${billTo}" not found; imported without bill-to`,
+    field: 'bill_to_external_id',
+  });
+  const withoutBillTo = { ...row };
+  delete withoutBillTo.bill_to_external_id;
+  return withoutBillTo;
+}
+
+/** Marks a payer that earlier rows of the file point at, so apply knows to link them afterwards. */
+export function markPayerWithEarlierDependents(
+  row: NormalizedCustomerRow,
+  context: CustomerMatchContext,
+): NormalizedCustomerRow {
+  return context.payersWithEarlierDependents?.has(row.external_id)
+    ? { ...row, has_deferred_bill_to_dependents: true }
+    : row;
+}
+
 export function normalizeCustomerRow(
   record: Record<string, string>,
   mapping: Record<string, string>,
@@ -261,6 +321,7 @@ export function normalizeCustomerRow(
     address_country: country || null,
     custom_fields: customFields,
     ...priceGroupField,
+    ...resolveBillToField(record, mapping, externalId, issues),
     ...gdprNormalizedFields(gdpr),
   };
 
@@ -276,6 +337,7 @@ const NON_PROFILE_PAYLOAD_KEYS = new Set([
   'legacy_restricted_reason',
   'privacy_objection',
   'mail_stop',
+  'has_deferred_bill_to_dependents',
 ]);
 
 export function customerComparableForUpdate(
@@ -304,6 +366,12 @@ function buildCustomerPayload(row: NormalizedCustomerRow) {
     address_country: row.address_country,
     ...(row.labor_price_group_code
       ? { labor_price_group_code: row.labor_price_group_code }
+      : {}),
+    ...(row.bill_to_external_id
+      ? { bill_to_external_id: row.bill_to_external_id }
+      : {}),
+    ...(row.has_deferred_bill_to_dependents
+      ? { has_deferred_bill_to_dependents: true }
       : {}),
     ...(row.custom_fields ? { custom_fields: row.custom_fields } : {}),
     ...(row.legacy_restricted !== undefined

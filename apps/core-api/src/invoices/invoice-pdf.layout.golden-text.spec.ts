@@ -231,4 +231,61 @@ describe('invoice-pdf.layout golden text', () => {
       pdfLocaleString(enPdf, 'invoice.title'),
     );
   });
+
+  const orderingCustomer = {
+    type: 'COMPANY' as const,
+    company_name: 'Synthetic Orderer GmbH',
+    first_name: 'Synthetic',
+    last_name: 'Orderer',
+  };
+
+  it.each([
+    ['de', dePdf],
+    ['en', enPdf],
+  ] as const)(
+    'shows recipient, ordering customer and vehicle for a bill-to invoice (%s)',
+    (locale, pdf) => {
+      const snapshot = {
+        ...createV2Snapshot(),
+        ordering_customer: orderingCustomer,
+      };
+      const text = extractVisibleTextFromHtml(renderInvoice(snapshot, locale));
+      expect(text).toContain(pdfLocaleString(pdf, 'invoice.recipientLabel'));
+      expect(text).toContain('Ada Lovelace');
+      expect(text).toContain(
+        `${pdfLocaleString(pdf, 'invoice.orderedByLabel')}: Synthetic Orderer GmbH`,
+      );
+      expect(text).toContain(
+        pdfLocaleString(pdf, 'invoice.vehicleSectionTitle'),
+      );
+      expect(text).toContain('W-12345A');
+    },
+  );
+
+  it('shows the ordering customer on the legacy path', () => {
+    const snapshot = {
+      ...createV2Snapshot(),
+      ordering_customer: orderingCustomer,
+    };
+    const html = buildInvoiceHtmlDocument(
+      snapshot,
+      'RE-2026-0042',
+      escapeHtml,
+      createInvoicePdfDateFormatter(snapshot),
+    );
+    expect(extractVisibleTextFromHtml(html)).toContain(
+      'Auftraggeber: Synthetic Orderer GmbH',
+    );
+  });
+
+  it.each(['de', 'en'] as const)(
+    'omits the ordering customer without a bill-to (%s)',
+    (locale) => {
+      const text = extractVisibleTextFromHtml(
+        renderInvoice(createV2Snapshot(), locale),
+      );
+      expect(text).not.toContain('Auftraggeber');
+      expect(text).not.toContain('Ordered by');
+    },
+  );
 });

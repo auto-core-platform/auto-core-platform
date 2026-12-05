@@ -9129,6 +9129,9 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+            /** @enum {string} */
+            block_level?: "NONE" | "INVOICING" | "ALL";
+            block_reason?: string | null;
         };
         WorkshopVehicleSummaryDto: {
             id: string;

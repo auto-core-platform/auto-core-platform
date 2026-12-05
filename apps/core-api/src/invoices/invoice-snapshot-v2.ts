@@ -128,6 +128,13 @@ export type InvoiceSnapshotV2Margin = {
   calculation_profile: string;
 };
 
+export type InvoiceSnapshotOrderingCustomer = {
+  type: CustomerType;
+  company_name: string | null;
+  first_name: string;
+  last_name: string;
+};
+
 export type InvoiceSnapshotV2 = {
   schema_version: typeof INVOICE_SNAPSHOT_SCHEMA_VERSION;
   document_kind: 'INVOICE';
@@ -150,6 +157,8 @@ export type InvoiceSnapshotV2 = {
     address_zip: string | null;
     address_country: string | null;
   };
+  /** Order customer (Auftraggeber), set only when the invoice is issued to a different bill-to customer. */
+  ordering_customer?: InvoiceSnapshotOrderingCustomer;
   vehicle: null | {
     make: string;
     model: string;
@@ -200,6 +209,7 @@ type BuildInvoiceSnapshotV2Input = {
   lineAllocations: LineAllocationInput[];
   margin?: InvoiceSnapshotV2Margin;
   branding?: InvoiceSnapshotV2Branding;
+  orderingCustomer?: Customer | null;
   committedAt?: Date;
   documentLocale?: DisplayLanguage;
   legalTextVersion?: string | null;
@@ -683,6 +693,16 @@ export function buildInvoiceSnapshotV2(
     currency: 'EUR',
     seller: buildSellerSnapshot(seller),
     customer: buildCustomerSnapshot(invoice.customer),
+    ...(input.orderingCustomer
+      ? {
+          ordering_customer: {
+            type: input.orderingCustomer.type,
+            company_name: input.orderingCustomer.company_name ?? null,
+            first_name: input.orderingCustomer.first_name,
+            last_name: input.orderingCustomer.last_name,
+          },
+        }
+      : {}),
     vehicle: invoice.vehicle
       ? {
           make: invoice.vehicle.make,

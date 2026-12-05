@@ -96,6 +96,7 @@
     "CRUISE_CONTROL": "Cruise control.",
     "CURRENCY_UNSUPPORTED": "Currency unsupported.",
     "CUSTOMER_BILL_TO_CHAIN": "The bill-to customer already has its own bill-to or is already a bill-to.",
+    "CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN": "The bill-to customer was not found. Check the ID; the customer is imported without a bill-to.",
     "CUSTOMER_BILL_TO_NOT_FOUND": "Bill-to customer not found.",
     "CUSTOMER_BILL_TO_SELF": "A customer cannot be its own bill-to.",
     "CUSTOMER_BLOCKED_INVOICING": "Customer is blocked for invoicing.",

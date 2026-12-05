@@ -44,6 +44,8 @@ export const BILL_TO_CUSTOMER_SUMMARY_SELECT = {
   last_name: true,
   email: true,
   phone: true,
+  block_level: true,
+  block_reason: true,
 } as const;
 
 export const ORDER_WITH_INVOICE_RELATIONS = {

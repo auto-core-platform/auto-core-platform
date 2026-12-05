@@ -96,6 +96,7 @@
     "CRUISE_CONTROL": "Tempomat.",
     "CURRENCY_UNSUPPORTED": "Währung wird nicht unterstützt.",
     "CUSTOMER_BILL_TO_CHAIN": "Der Rechnungsempfänger hat selbst einen Rechnungsempfänger oder ist schon Rechnungsempfänger.",
+    "CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN": "Der Rechnungsempfänger wurde nicht gefunden. Bitte prüfen Sie die Nummer; der Kunde wird ohne Rechnungsempfänger importiert.",
     "CUSTOMER_BILL_TO_NOT_FOUND": "Rechnungsempfänger nicht gefunden.",
     "CUSTOMER_BILL_TO_SELF": "Der Kunde kann nicht sein eigener Rechnungsempfänger sein.",
     "CUSTOMER_BLOCKED_INVOICING": "Für diesen Kunden dürfen keine Rechnungen ausgestellt werden, da eine Rechnungssperre aktiv ist.",
