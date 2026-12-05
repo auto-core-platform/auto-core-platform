@@ -6327,6 +6327,26 @@ export interface paths {
         patch: operations["OnlineBookingController_updateAppointmentType"];
         trace?: never;
     };
+    "/api/public/online-booking/{slug}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Free start times of one appointment type
+         * @description Start and end times only. Window of at most 8 days. Unknown slug, disabled online booking and unknown type all answer 404.
+         */
+        get: operations["PublicOnlineBookingController_listSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/commands/interpret": {
         parameters: {
             query?: never;
@@ -14386,6 +14406,21 @@ export interface components {
             defaultDurationMinutes?: number;
             isOnlineBookable?: boolean;
             isActive?: boolean;
+        };
+        PublicAppointmentTypeDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            durationMinutes: number;
+        };
+        PublicSlotDto: {
+            startAt: string;
+            endAt: string;
+        };
+        PublicSlotsResponseDto: {
+            timezone: string;
+            appointmentType: components["schemas"]["PublicAppointmentTypeDto"];
+            slots: components["schemas"]["PublicSlotDto"][];
         };
         WorkshopCommandPositionLineDto: {
             preset_key?: string;
@@ -27448,6 +27483,54 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"];
                 };
+            };
+        };
+    };
+    PublicOnlineBookingController_listSlots: {
+        parameters: {
+            query: {
+                appointmentTypeId: string;
+                /** @description Range start as an ISO-8601 instant */
+                from: string;
+                /** @description Range end as an ISO-8601 instant, at most 8 days after from */
+                to: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSlotsResponseDto"];
+                };
+            };
+            /** @description The window is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not available. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

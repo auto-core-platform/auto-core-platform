@@ -20749,6 +20749,74 @@
         ]
       }
     },
+    "/api/public/online-booking/{slug}/slots": {
+      "get": {
+        "description": "Start and end times only. Window of at most 8 days. Unknown slug, disabled online booking and unknown type all answer 404.",
+        "operationId": "PublicOnlineBookingController_listSlots",
+        "parameters": [
+          {
+            "name": "appointmentTypeId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "Range start as an ISO-8601 instant",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "Range end as an ISO-8601 instant, at most 8 days after from",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSlotsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The window is invalid."
+          },
+          "404": {
+            "description": "Not available."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Free start times of one appointment type",
+        "tags": [
+          "public-online-booking"
+        ]
+      }
+    },
     "/api/workshop/commands/interpret": {
       "post": {
         "description": "Local resolution only. No provider call and no domain write; one replay row is stored for the command.",
@@ -48184,6 +48252,63 @@
             "type": "boolean"
           }
         }
+      },
+      "PublicAppointmentTypeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "durationMinutes"
+        ]
+      },
+      "PublicSlotDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string"
+          },
+          "endAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt"
+        ]
+      },
+      "PublicSlotsResponseDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "appointmentType": {
+            "$ref": "#/components/schemas/PublicAppointmentTypeDto"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSlotDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "appointmentType",
+          "slots"
+        ]
       },
       "WorkshopCommandPositionLineDto": {
         "type": "object",

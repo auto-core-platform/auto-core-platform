@@ -435,6 +435,7 @@
     "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": "Eine Terminart mit diesem Namen existiert bereits.",
     "ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND": "Die Terminart wurde nicht gefunden.",
     "ONLINE_BOOKING_DISABLED": "Die Online-Terminbuchung ist nicht aktiviert.",
+    "ONLINE_BOOKING_NOT_FOUND": "Diese Seite ist nicht verfügbar.",
     "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben.",
     "OPERATION_FENCED": "Der Vorgang wurde als nicht angewendet markiert.",
     "OPERATION_UNRESOLVED": "Der Vorgang ist noch nicht abgeschlossen.",

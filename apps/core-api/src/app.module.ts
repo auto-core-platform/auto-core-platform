@@ -17,6 +17,7 @@ import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
 import { AUTH_THROTTLER_OPTIONS } from './auth/auth-throttling.js';
 import { LANDING_DEMO_THROTTLER_OPTIONS } from './landing-demo-access/landing-demo-access.constants.js';
 import { LandingDemoAccessModule } from './landing-demo-access/landing-demo-access.module.js';
+import { ONLINE_BOOKING_THROTTLER_OPTIONS } from './online-booking/online-booking.constants.js';
 import { ESTIMATE_APPROVAL_THROTTLER_OPTIONS } from './workshop/public-estimate-approval/public-estimate-approval.constants.js';
 import { CONSENT_UNSUBSCRIBE_THROTTLER_OPTIONS } from './customer-consent/public-customer-consent-unsubscribe.constants.js';
 import { PublicEstimateApprovalHeadersMiddleware } from './workshop/public-estimate-approval/public-estimate-approval.headers.middleware.js';
@@ -94,6 +95,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     ThrottlerModule.forRoot([
       AUTH_THROTTLER_OPTIONS,
       ESTIMATE_APPROVAL_THROTTLER_OPTIONS,
+      ONLINE_BOOKING_THROTTLER_OPTIONS,
       CONSENT_UNSUBSCRIBE_THROTTLER_OPTIONS,
       LANDING_DEMO_THROTTLER_OPTIONS,
     ]),

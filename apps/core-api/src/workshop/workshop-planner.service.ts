@@ -121,7 +121,13 @@ export class WorkshopPlannerService {
     return effectiveHoursForDate(isoDate, holidays, openings);
   }
 
+  /**
+   * Slot lookup for one site. Tenant and site are always explicit: this method never reads the request
+   * context, so a caller without a session (the public booking route) cannot pick up an ambient tenant.
+   */
   async listAvailableSlots(input: {
+    tenantId: string;
+    siteId: string;
     from: string;
     to: string;
     durationMinutes: number;
@@ -134,10 +140,7 @@ export class WorkshopPlannerService {
     slots: WorkshopSlotCandidate[];
   }> {
     const range = parsePlannerRange({ from: input.from, to: input.to });
-    const [tenantId, siteId] = await Promise.all([
-      this.tenantContext.getTenantId(),
-      this.siteContext.getSiteId(),
-    ]);
+    const { tenantId, siteId } = input;
     const [bays, settings, holidays, orders] = await Promise.all([
       this.prisma.bay.findMany({
         where: {

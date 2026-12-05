@@ -435,6 +435,7 @@
     "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": "An appointment type with this name already exists.",
     "ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND": "Appointment type not found.",
     "ONLINE_BOOKING_DISABLED": "Online booking is not enabled.",
+    "ONLINE_BOOKING_NOT_FOUND": "Online booking is not available here.",
     "ONLINE_BOOKING_SLUG_TAKEN": "This booking link is already in use.",
     "OPERATION_FENCED": "Operation fenced.",
     "OPERATION_UNRESOLVED": "Operation unresolved.",

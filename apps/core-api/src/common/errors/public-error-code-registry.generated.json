@@ -1735,6 +1735,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_SLUG_TAKEN": {
       "public": true,
       "params": []

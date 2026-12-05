@@ -68,6 +68,9 @@ describe('McpAvailabilityReadService', () => {
         pageSize: 1,
       });
 
+      expect(workshopPlanner.listAvailableSlots).toHaveBeenCalledWith(
+        expect.objectContaining({ tenantId: TENANT_ID, siteId: SITE_ID }),
+      );
       expect(result.availability_note).toBe(MCP_AVAILABILITY_SNAPSHOT_NOTE);
       expect(result.data).toHaveLength(1);
       expect(result.meta.next_cursor).not.toBeNull();
