@@ -89,6 +89,11 @@ export function canOpenBackOfficeDetail(access: Access | null | undefined): bool
   return can(access, 'invoice.read')
 }
 
+/** Vehicle stock reports: the report read permission of the catalogue. */
+export function canViewVehicleStockReports(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle_stock.report.read')
+}
+
 export function canCheckInWorkshopOrder(access: Access | null | undefined): boolean {
   return can(access, 'workshop.order.update')
 }

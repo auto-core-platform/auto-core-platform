@@ -92,6 +92,37 @@ describe('buildInvoiceSnapshotV2', () => {
     expect(snapshot.translation_bundle_version).toBeTruthy();
   });
 
+  it('AUT-1168: freezes salutation fields only when set, and a later customer edit does not change the snapshot', () => {
+    const build = (row: typeof customer) =>
+      buildInvoiceSnapshotV2({
+        invoice: buildInvoice({ customer: row }),
+        seller,
+        siteId: 'site-1',
+        legalEntityId: seller.id,
+        lineAllocations: [buildLineAllocation()],
+        documentLocale: 'de',
+      });
+    const plain = build(customer);
+    expect(plain.customer).not.toHaveProperty('salutation');
+    expect(plain.customer).not.toHaveProperty('title');
+
+    const edited = {
+      ...customer,
+      salutation: 'MR' as const,
+      title: 'Dr.',
+      title_suffix: 'BSc',
+    };
+    const frozen = build(edited);
+    expect(frozen.customer).toMatchObject({
+      salutation: 'MR',
+      title: 'Dr.',
+      title_suffix: 'BSc',
+    });
+    const stored = JSON.stringify(frozen);
+    edited.title = 'Prof.';
+    expect(JSON.stringify(frozen)).toBe(stored);
+  });
+
   it('freezes seller, ownership and accounting allocation on v2 snapshot', () => {
     const snapshot = buildInvoiceSnapshotV2({
       invoice: {
@@ -499,6 +530,57 @@ describe('buildInvoiceSnapshotV2', () => {
     });
 
     expect(snapshot.payment_terms.days).toBe(30);
+  });
+
+  it('prefers customer payment_terms_text over the seller text', () => {
+    const snapshot = buildInvoiceSnapshotV2({
+      invoice: buildInvoice({
+        customer: {
+          ...buildInvoice().customer,
+          payment_terms_text: '  Zahlbar sofort ohne Abzug.  ',
+        },
+      }),
+      seller,
+      siteId: 'site-1',
+      legalEntityId: seller.id,
+      lineAllocations: [buildLineAllocation()],
+    });
+
+    expect(snapshot.payment_terms.text).toBe('Zahlbar sofort ohne Abzug.');
+  });
+
+  it.each([null, '', '   '])(
+    'falls back to the seller payment_terms_text when the customer text is %j',
+    (customerText) => {
+      const snapshot = buildInvoiceSnapshotV2({
+        invoice: buildInvoice({
+          customer: {
+            ...buildInvoice().customer,
+            payment_terms_text: customerText,
+          },
+        }),
+        seller,
+        siteId: 'site-1',
+        legalEntityId: seller.id,
+        lineAllocations: [buildLineAllocation()],
+      });
+
+      expect(snapshot.payment_terms.text).toBe(seller.payment_terms_text);
+    },
+  );
+
+  it('keeps 0 customer days as 0 instead of falling back to the seller days', () => {
+    const snapshot = buildInvoiceSnapshotV2({
+      invoice: buildInvoice({
+        customer: { ...buildInvoice().customer, payment_terms_days: 0 },
+      }),
+      seller,
+      siteId: 'site-1',
+      legalEntityId: seller.id,
+      lineAllocations: [buildLineAllocation()],
+    });
+
+    expect(snapshot.payment_terms.days).toBe(0);
   });
 
   it('throws 422 INVOICE_PAYMENT_TERMS_MISSING when neither customer nor seller has payment terms', () => {

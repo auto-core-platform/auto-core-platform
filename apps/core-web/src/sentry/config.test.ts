@@ -101,4 +101,19 @@ describe('createSentryOptions', () => {
 
     expect(event).toMatchObject({ tags: { chunk_load_recovered: 'true' } })
   })
+
+  it('drops anonymous-only stack events and keeps events with an app frame', () => {
+    const options = createSentryOptions({ MODE: 'production' })
+    const withFrames = (filenames: string[]) =>
+      ({
+        exception: {
+          values: [{ type: 'TypeError', stacktrace: { frames: filenames.map((filename) => ({ filename })) } }],
+        },
+      }) as unknown as ErrorEvent
+    const anonymousOnly = withFrames(['<anonymous>'])
+    const mixed = withFrames(['<anonymous>', 'https://app.example.com/assets/index-a1.js'])
+
+    expect(options.beforeSend?.(anonymousOnly, {})).toBeNull()
+    expect(options.beforeSend?.(mixed, {})).toBe(mixed)
+  })
 })
