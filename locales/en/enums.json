@@ -188,7 +188,8 @@
     "VENDOR": "Vendor",
     "PART": "Parts",
     "LABOR_STANDARD_TIME": "Labor standard times",
-    "LABOR_PRICE_GROUP": "Labor price groups"
+    "LABOR_PRICE_GROUP": "Labor price groups",
+    "STOCK_OPENING_BALANCE": "Opening stock"
   },
   "importField": {
     "customer": {

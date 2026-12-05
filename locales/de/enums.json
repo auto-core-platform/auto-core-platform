@@ -188,7 +188,8 @@
     "VENDOR": "Lieferant",
     "PART": "Teile",
     "LABOR_STANDARD_TIME": "Vorgabezeiten",
-    "LABOR_PRICE_GROUP": "Arbeitspreisgruppen"
+    "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
+    "STOCK_OPENING_BALANCE": "Eröffnungsbestand"
   },
   "importField": {
     "customer": {
