@@ -47,6 +47,8 @@ describe('import entity types from the core-api registry', () => {
   it('keeps the API-only types out of the wizard', () => {
     expect(apiOnlyEntries.map((entry) => entry.entity_type).sort()).toEqual([
       'LABOR_PRICE_GROUP',
+      'LEGACY_INVOICE',
+      'LEGACY_SERVICE_ORDER',
       'VEHICLE_DUE_DATE',
       'VEHICLE_PARTY',
     ])

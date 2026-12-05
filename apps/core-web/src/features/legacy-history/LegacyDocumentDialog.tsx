@@ -1,20 +1,16 @@
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
+import { useAuthSession } from '@/api/auth-session'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import {
-  fetchLegacyDocumentPdf,
-  useLegacyDocument,
-  type LegacyDocumentDetail,
-  type LegacyDocumentJob,
-} from '@/api/legacy-documents'
-import { triggerBlobDownload } from '@/lib/download'
+import { useLegacyDocument, type LegacyDocumentDetail, type LegacyDocumentJob } from '@/api/legacy-documents'
 import { formatDate } from '@/lib/format'
 import { formatCurrency } from '@/lib/format/display'
 import { translateEnum } from '@/lib/i18n/enum-labels'
-import { buildLegacyCorrectionPath, signedGross } from './legacy-history-model'
+import { createLegacyDocumentActions } from './legacy-document-actions'
+import { signedGross } from './legacy-history-model'
 
 function JobBlock({ job }: { job: LegacyDocumentJob }) {
   const { t } = useTranslation()
@@ -45,10 +41,9 @@ function JobBlock({ job }: { job: LegacyDocumentJob }) {
 
 function DocumentBody({ doc }: { doc: LegacyDocumentDetail }) {
   const { t } = useTranslation()
+  const { data: session } = useAuthSession()
   const navigate = useNavigate()
-  const downloadPdf = async () => {
-    triggerBlobDownload(await fetchLegacyDocumentPdf(doc.id), `${doc.doc_no}.pdf`)
-  }
+  const actions = createLegacyDocumentActions(t)
   return (
     <div className='space-y-3'>
       <p className='text-sm font-medium'>{t('legacyHistory.banner')}</p>
@@ -67,14 +62,20 @@ function DocumentBody({ doc }: { doc: LegacyDocumentDetail }) {
         doc.jobs.map((job) => <JobBlock key={job.job_no ?? 'none'} job={job} />)
       )}
       <div className='flex flex-wrap gap-2'>
-        {doc.has_pdf ? (
-          <Button variant='outline' className='min-h-11' onClick={() => void downloadPdf()}>
-            {t('legacyHistory.pdf')}
-          </Button>
-        ) : null}
-        <Button variant='outline' className='min-h-11' onClick={() => navigate(buildLegacyCorrectionPath(doc))}>
-          {t('legacyHistory.correction')}
-        </Button>
+        <RegistryActionButton
+          className='min-h-11'
+          action={actions.downloadPdf}
+          record={doc}
+          runContext={undefined}
+          role={session?.activeRole}
+        />
+        <RegistryActionButton
+          className='min-h-11'
+          action={actions.createCorrection}
+          record={doc}
+          runContext={navigate}
+          role={session?.activeRole}
+        />
       </div>
     </div>
   )
@@ -88,7 +89,7 @@ export function LegacyDocumentDialog({ id, onClose }: { id: string | null; onClo
       <DialogContent className='max-h-[90vh] overflow-y-auto sm:max-w-2xl'>
         <DialogHeader>
           <DialogTitle>{query.data ? query.data.doc_no : t('legacyHistory.title')}</DialogTitle>
-          <DialogDescription>{t('legacyHistory.readOnly')}</DialogDescription>
+          <DialogDescription className='sr-only'>{t('legacyHistory.readOnly')}</DialogDescription>
         </DialogHeader>
         {query.isPending ? <Skeleton className='h-24' /> : null}
         {query.isError ? (
