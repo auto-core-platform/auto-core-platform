@@ -23,13 +23,12 @@ describe('InfoHint', () => {
     expect(trigger.className).toContain('sm:m-0')
   })
 
-  it('opens on Enter or Space, closes on Escape and returns focus to the trigger', async () => {
+  it('opens on click, closes on Escape and returns focus to the trigger', async () => {
     renderHint()
     const trigger = screen.getByRole('button', { name: 'More info' })
     act(() => trigger.focus())
 
-    // Radix triggers a native button's click on Enter/Space; jsdom does not, so the key press is followed by its click.
-    fireEvent.keyDown(trigger, { key: 'Enter' })
+    // jsdom does not turn Enter/Space into a click; the real keyboard path is covered in e2e/info-hint.spec.ts.
     fireEvent.click(trigger)
     const popover = await screen.findByRole('dialog')
     expect(popover).toHaveTextContent('Hint text')
@@ -37,10 +36,6 @@ describe('InfoHint', () => {
     fireEvent.keyDown(popover, { key: 'Escape' })
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
     expect(trigger).toHaveFocus()
-
-    fireEvent.keyDown(trigger, { key: ' ' })
-    fireEvent.click(trigger)
-    expect(await screen.findByRole('dialog')).toHaveTextContent('Hint text')
   })
 
   it('closes on outside click', async () => {

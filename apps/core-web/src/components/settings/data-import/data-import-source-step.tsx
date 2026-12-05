@@ -148,7 +148,7 @@ export function DataImportSourceStep(props: DataImportSourceStepProps) {
         ) : null}
       </div>
       <div className="flex flex-wrap gap-2">
-        <div className="flex items-center gap-1">
+        <div className="flex items-center gap-1 max-sm:gap-4">
           <Button type="button" variant="outline" onClick={props.onDownloadTemplate}>
             <Download className="mr-2 h-4 w-4" />
             {t('dataImport.source.downloadTemplate')}

@@ -77,3 +77,28 @@ for (const { width, height } of [{ width: 375, height: 812 }, { width: 1280, hei
     }
   })
 }
+
+test.describe('InfoHint keyboard at 1280px (AUT-854)', () => {
+  test.use({ viewport: { width: 1280, height: 800 } })
+
+  for (const key of ['Enter', 'Space']) {
+    test(`settings-margin-rules: ${key} opens the popover, Escape closes it and returns focus`, async ({ page }, testInfo) => {
+      const entry = pages[0]
+      await entry.mock(page)
+      await new AutoCorePage(page, '').navigate(entry.path)
+      await entry.ready(page)
+
+      const trigger = page.getByRole('button', { name: entry.label })
+      await trigger.focus()
+      await expect(trigger).toBeFocused()
+      await page.keyboard.press(key)
+      const dialog = page.getByRole('dialog')
+      await expect(dialog.getByText(entry.text)).toBeVisible()
+      await testInfo.attach(`info-hint-keyboard-${key.toLowerCase()}-open-1280`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.keyboard.press('Escape')
+      await expect(dialog).toHaveCount(0)
+      await expect(trigger).toBeFocused()
+    })
+  }
+})
