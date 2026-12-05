@@ -524,6 +524,7 @@ export async function cleanupTestTenantGraph(
       });
     });
   });
+  await tenantPrisma.webhookEndpoint.deleteMany({});
   await tenantPrisma.scannerRequestLog.deleteMany({});
   await tenantPrisma.scannerStorageMapping.deleteMany({});
   await tenantPrisma.scannerUserLink.deleteMany({});

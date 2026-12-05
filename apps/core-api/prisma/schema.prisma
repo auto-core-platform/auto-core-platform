@@ -228,6 +228,7 @@ model Tenant {
   catalogPriceHistories            CatalogPriceHistory[]
   tenantApiKeys                    TenantApiKey[]
   scannerIntegrations              ScannerIntegration[]
+  webhookEndpoints                 WebhookEndpoint[]
   scannerInstallations             ScannerInstallation[]
   scannerStorageMappings           ScannerStorageMapping[]
   scannerUserLinks                 ScannerUserLink[]
@@ -368,6 +369,8 @@ model User {
   requestedDocumentBrandExtractions DocumentBrandExtraction[]    @relation("DocumentBrandExtractionRequestedBy")
   capturedRegistrationIntakes       RegistrationDocumentIntake[] @relation("RegistrationIntakeCapturedBy")
   createdTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyCreatedBy")
+  createdWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointCreatedBy")
+  revokedWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointRevokedBy")
   scannerUserLinks                  ScannerUserLink[]
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
@@ -1735,6 +1738,36 @@ model TenantApiKey {
 
   @@index([tenant_id, created_at])
   @@map("tenant_api_keys")
+}
+
+/// AUT-1156 (N2-3a) partner webhook endpoint. Secrets are envelope-encrypted (AES-256-GCM, per-secret DEK
+/// wrapped by SECRET_ENCRYPTION_KEY), never hashed: Standard Webhooks signing needs the key material back.
+/// Two slots support rotation: the current secret and the previous one until `previous_secret_expires_at`.
+model WebhookEndpoint {
+  id                         String    @id @default(uuid())
+  tenant_id                  String
+  tenant                     Tenant    @relation(fields: [tenant_id], references: [id])
+  name                       String
+  url                        String
+  /// Event type filters. Empty means all events (fan-out itself is N2-3b).
+  event_types                String[]  @default([])
+  enabled                    Boolean   @default(true)
+  /// Envelope blob of the current signing secret. Never plaintext.
+  secret_current_envelope    String
+  /// Envelope blob of the previous secret during rotation, otherwise null.
+  secret_previous_envelope   String?
+  previous_secret_expires_at DateTime?
+  secret_rotated_at          DateTime?
+  created_by_user_id         String?
+  created_by                 User?     @relation("WebhookEndpointCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  revoked_by_user_id         String?
+  revoked_by                 User?     @relation("WebhookEndpointRevokedBy", fields: [revoked_by_user_id], references: [id], onDelete: SetNull)
+  created_at                 DateTime  @default(now())
+  revoked_at                 DateTime?
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, created_at])
+  @@map("webhook_endpoints")
 }
 
 enum ScannerProvider {
@@ -4597,6 +4630,10 @@ enum NotificationEventType {
   PUSH_TEST
   LANDING_DEMO_MAGIC_LINK
   LANDING_DEMO_OPERATOR_ALERT
+  /// AUT-1155 ADR-0041 §8: appointment confirmed to the customer of an online booking request.
+  ONLINE_BOOKING_ACCEPTED
+  /// AUT-1155 ADR-0041 §8: neutral notice that a request was rejected or its hold expired.
+  ONLINE_BOOKING_REJECTED
 }
 
 enum NotificationChannel {

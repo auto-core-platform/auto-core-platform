@@ -22280,6 +22280,146 @@
         ]
       }
     },
+    "/api/webhook-endpoints": {
+      "get": {
+        "operationId": "WebhookEndpointController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      },
+      "post": {
+        "operationId": "WebhookEndpointController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookEndpointDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointWithSecretResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
+    "/api/webhook-endpoints/{id}/rotate": {
+      "post": {
+        "operationId": "WebhookEndpointController_rotate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointWithSecretResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
+    "/api/webhook-endpoints/{id}/test-ping": {
+      "post": {
+        "operationId": "WebhookEndpointController_testPing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookTestPingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
+    "/api/webhook-endpoints/{id}/revoke": {
+      "post": {
+        "operationId": "WebhookEndpointController_revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
     "/api/public/v1/customers": {
       "get": {
         "operationId": "PublicCustomersController_list",
@@ -40935,11 +41075,21 @@
             "items": {
               "$ref": "#/components/schemas/AuditLogResponseDto"
             }
+          },
+          "logsTruncated": {
+            "type": "boolean",
+            "description": "True when more log rows exist than returned."
+          },
+          "auditEntriesTruncated": {
+            "type": "boolean",
+            "description": "True when more audit rows exist than returned."
           }
         },
         "required": [
           "logs",
-          "auditEntries"
+          "auditEntries",
+          "logsTruncated",
+          "auditEntriesTruncated"
         ]
       },
       "NotificationOutboxReplayRequestDto": {
@@ -52310,6 +52460,212 @@
           "status",
           "createdAt",
           "token"
+        ]
+      },
+      "WebhookEndpointResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "previousSecretActive": {
+            "type": "boolean",
+            "description": "True while the previous secret is still accepted after a rotation."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdByEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "secretRotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "eventTypes",
+          "enabled",
+          "status",
+          "previousSecretActive",
+          "createdAt",
+          "createdByEmail",
+          "secretRotatedAt",
+          "revokedAt"
+        ]
+      },
+      "WebhookEndpointListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookEndpointResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateWebhookEndpointDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "example": "https://partner.example.com/hooks",
+            "description": "HTTPS URL on port 443. Private and local targets are refused."
+          },
+          "eventTypes": {
+            "description": "Event type filters. Empty or omitted means all events.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ]
+      },
+      "WebhookEndpointWithSecretResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "previousSecretActive": {
+            "type": "boolean",
+            "description": "True while the previous secret is still accepted after a rotation."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdByEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "secretRotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "secret": {
+            "type": "string",
+            "description": "Signing secret (`whsec_...`). Shown once, at create and rotate. It cannot be read again."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "eventTypes",
+          "enabled",
+          "status",
+          "previousSecretActive",
+          "createdAt",
+          "createdByEmail",
+          "secretRotatedAt",
+          "revokedAt",
+          "secret"
+        ]
+      },
+      "WebhookTestPingResponseDto": {
+        "type": "object",
+        "properties": {
+          "delivered": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "DELIVERED",
+              "HTTP_ERROR",
+              "REDIRECT_NOT_FOLLOWED",
+              "BLOCKED_TARGET",
+              "PAYLOAD_TOO_LARGE",
+              "TIMEOUT",
+              "NETWORK_ERROR"
+            ]
+          },
+          "statusCode": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "delivered",
+          "outcome",
+          "statusCode"
         ]
       },
       "PublicAddressDto": {

@@ -165,4 +165,20 @@ describe('buildEffectiveSummary', () => {
       }),
     ).toEqual({ target_type: 'Invoice', target_id: 'inv-2', amount_eur: null });
   });
+
+  it('shows the order and price the executor writes, and null for ambiguous payloads', () => {
+    expect(
+      buildEffectiveSummary('workshop_order.add_line', {
+        workshop_order_id: 'B',
+        order_id: 'B',
+        line_item: { unit_price: 10, unit_price_cents: 1000, quantity: 3 },
+      }),
+    ).toEqual({ target_type: 'WorkshopOrder', target_id: 'B', amount_eur: 30 });
+    expect(
+      buildEffectiveSummary('workshop_order.add_line', {
+        order_id: 'A',
+        line_item: { unit_price: 1, unit_price_cents: 5000000 },
+      }).amount_eur,
+    ).toBeNull();
+  });
 });

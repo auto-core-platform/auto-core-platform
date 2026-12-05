@@ -6,6 +6,7 @@ import { accessForRole } from '@/access/test-access'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TyreMeasurementSection } from './TyreMeasurementSection'
 import { measurement } from './tyre-report.test-fixtures'
+import { fillTreads, selectSeason } from './tyre-report.test-helpers'
 
 const mocks = vi.hoisted(() => ({ role: 'TECH' as FixtureRole | null, loading: false, create: vi.fn(), list: vi.fn(), uploadOrderMedia: vi.fn() }))
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role) }))
@@ -38,10 +39,10 @@ describe('TyreMeasurementSection placements', () => {
 
     mocks.loading = false
     view.rerender(section())
-    expect(screen.getByLabelText('Vorne links Marke')).toHaveValue('Example')
-    fireEvent.change(screen.getByLabelText('Vorne links Marke'), { target: { value: 'Edited' } })
+    expect(screen.getByLabelText('Vorderachse Marke')).toHaveValue('Example')
+    fireEvent.change(screen.getByLabelText('Vorderachse Marke'), { target: { value: 'Edited' } })
     view.rerender(section())
-    expect(screen.getByLabelText('Vorne links Marke')).toHaveValue('Edited')
+    expect(screen.getByLabelText('Vorderachse Marke')).toHaveValue('Edited')
   })
 
   it('delays the report skeleton so a quick response does not flash', () => {
@@ -59,22 +60,21 @@ describe('TyreMeasurementSection placements', () => {
     show(kind)
     expect(screen.getAllByText('Reifengutachten').length).toBeGreaterThan(0)
     expect(mocks.list).toHaveBeenCalledWith({ kind, id: kind === 'order' ? 'order-1' : 'check-in-1' }, true)
-    for (const position of ['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts']) {
-      for (const point of ['Innen', 'Mitte', 'Außen']) fireEvent.change(screen.getByLabelText(`${position} ${point}`), { target: { value: '6' } })
-    }
+    selectSeason()
+    fillTreads('6')
     fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
-    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ wheels: expect.arrayContaining([expect.objectContaining({ position: 'FL', treadInnerMm: 6 })]) })))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ wheels: expect.arrayContaining([expect.objectContaining({ position: 'FL', treadMiddleMm: 6 })]) })))
   })
 
   it('does not show edit or the registry action for a member without permission', () => {
     show('order', null)
     expect(screen.queryByRole('button', { name: 'Reifenmessung erfassen' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
   it('preserves completed check-in read-only behavior', () => {
     show('check-in', 'TECH', true)
-    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
   it.each(['TECH', 'ADMIN'] as const)('offers one-tap photo upload in the work-order dialog for %s without a draft check-in', (role) => {

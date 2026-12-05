@@ -19,7 +19,6 @@ const CHECK_IN_ENDPOINT = `/api/workshop-check-ins/${CHECK_IN_ID}/tyre-measureme
 const HOTEL_ENDPOINT = `/api/tyre-sets/${TYRE_SET_ID}/inspect`
 const report = deWorkshop.tyreReport
 const POSITIONS = ['FL', 'FR', 'RL', 'RR'] as const
-const POINTS = ['treadInnerMm', 'treadMiddleMm', 'treadOuterMm'] as const
 
 type Measurement = typeof measurement
 type Submission = { endpoint: string; body: { weightClass: string; wheels: Array<Record<string, unknown>> } }
@@ -40,6 +39,7 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
     vehicleId: VEHICLE_ID, measuredByName: 'Synthetic inspector',
   }
   let hotelStatus = 'IN_STORAGE'
+  let failSaves = false
   const submissions: Submission[] = []
   const forbiddenOrderFetches: string[] = []
   const completions: unknown[] = []
@@ -78,6 +78,7 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
     if ([ORDER_ENDPOINT, CHECK_IN_ENDPOINT, HOTEL_ENDPOINT].includes(endpoint) && method === 'POST') {
       const body = route.request().postDataJSON() as Submission['body']
       submissions.push({ endpoint, body })
+      if (failSaves) return json({ statusCode: 500, message: 'Internal server error' }, 500)
       if (body.wheels.some((wheel) => wheel.dot === '5420')) {
         return json({ statusCode: 400, code: 'TYRE_DOT_INVALID_WEEK', params: { position: 'FL' } }, 400)
       }
@@ -144,7 +145,7 @@ async function mockTyreReport(page: Page, role = 'ADMIN', signed = false, hasChe
     return json(createMockListResponse([]))
   })
   await page.route('**/socket.io/**', (route) => route.fulfill({ status: 403, body: '' }))
-  return { submissions, completions, forbiddenOrderFetches, requestedPaths, setHotelStatus: (status: string) => { hotelStatus = status },
+  return { submissions, completions, forbiddenOrderFetches, requestedPaths, setFailSaves: (fail: boolean) => { failSaves = fail }, setHotelStatus: (status: string) => { hotelStatus = status },
     setDamages: (position: string, damages: string[]) => {
       latest = { ...latest, wheels: latest.wheels.map((wheel) => (wheel.position === position ? { ...wheel, damages } : wheel)) }
     },
@@ -164,14 +165,18 @@ async function navigateToPlacement(page: Page, placement: 'order' | 'check-in' |
   await expect(page.getByTestId('tyre-wheel-layout')).toBeVisible()
 }
 
+function treadInput(scope: Locator | Page, position: keyof typeof report.positions) {
+  return scope.getByRole('textbox', { name: `${report.positions[position]} ${report.treadLabel}`, exact: true })
+}
+
+async function fillTreads(scope: Locator) {
+  for (const position of POSITIONS) await treadInput(scope, position).fill('4,25')
+}
+
 async function fillMeasurement(scope: Locator) {
-  for (const position of POSITIONS) {
-    for (const point of POINTS) {
-      await scope.getByRole('spinbutton', { name: `${report.positions[position]} ${report.fields[point]}`, exact: true }).fill('4.25')
-    }
-    await scope.getByRole('textbox', { name: `${report.positions[position]} ${report.fields.dot}`, exact: true }).fill('1220')
-    await scope.getByRole('textbox', { name: `${report.positions[position]} ${report.fields.brand}`, exact: true }).fill('Saved synthetic brand')
-  }
+  await fillTreads(scope)
+  await scope.getByRole('textbox', { name: `${report.axles.front} ${report.fields.dot}`, exact: true }).fill('1220')
+  await scope.getByRole('textbox', { name: `${report.axles.front} ${report.fields.brand}`, exact: true }).fill('Saved synthetic brand')
 }
 
 async function openMeasurement(page: Page, entity: 'workOrder' | 'tyreSet') {
@@ -192,7 +197,8 @@ function assertSubmission(submission: Submission, endpoint: string) {
   expect(submission.body.weightClass).toBe('UP_TO_3500_KG')
   expect(submission.body.wheels.map((wheel) => wheel.position)).toEqual(POSITIONS)
   for (const wheel of submission.body.wheels) {
-    expect(wheel).toMatchObject({ treadInnerMm: 4.25, treadMiddleMm: 4.25, treadOuterMm: 4.25, dot: '1220' })
+    expect(wheel).toMatchObject({ treadMiddleMm: 4.25, dot: '1220', season: 'SUMMER' })
+    expect(wheel).not.toHaveProperty('treadInnerMm')
   }
 }
 
@@ -221,7 +227,7 @@ test.describe('Synthetic tyre reports', () => {
         if (placement !== 'check-in') {
           const dialog = await openMeasurement(page, placement === 'hotel' ? 'tyreSet' : 'workOrder')
           await assertNoOverflow(dialog)
-          await expect(dialog.getByRole('spinbutton', { name: `${report.positions.FL} ${report.fields.treadInnerMm}`, exact: true })).toBeVisible()
+          await expect(treadInput(dialog, 'FL')).toBeVisible()
         }
       })
     }
@@ -232,7 +238,7 @@ test.describe('Synthetic tyre reports', () => {
     await navigateToPlacement(page, 'order')
     const dialog = await openMeasurement(page, 'workOrder')
     await fillMeasurement(dialog)
-    const dot = dialog.getByRole('textbox', { name: `${report.positions.FL} ${report.fields.dot}`, exact: true })
+    const dot = dialog.getByRole('textbox', { name: `${report.axles.front} ${report.fields.dot}`, exact: true })
     await dot.fill('5420')
     await dialog.getByRole('button', { name: report.save, exact: true }).click()
     await expect(dot).toHaveAttribute('aria-invalid', 'true')
@@ -258,7 +264,7 @@ test.describe('Synthetic tyre reports', () => {
     await expect(page.getByTestId('check-in-step-review')).toBeVisible()
     await expect(form).toBeHidden()
     await page.getByRole('button', { name: deWorkshop.checkIn.actions.back, exact: true }).click()
-    await expect(form.getByRole('spinbutton', { name: `${report.positions.FL} ${report.fields.treadInnerMm}`, exact: true })).toHaveValue('4.25')
+    await expect(treadInput(form, 'FL')).toHaveValue('4,25')
     await form.getByRole('button', { name: report.save, exact: true }).click()
     await expect(page.getByTestId('tyre-report-set-summary')).toContainText('Saved synthetic brand')
     expect(state.submissions).toHaveLength(1)
@@ -270,6 +276,7 @@ test.describe('Synthetic tyre reports', () => {
     await navigateToPlacement(page, 'order')
     const dialog = await openMeasurement(page, 'workOrder')
     await fillMeasurement(dialog)
+    await dialog.getByRole('button', { name: report.singleWheel, exact: true }).first().click()
     await dialog.getByRole('textbox', { name: `${report.positions.FL} ${report.fields.dot}`, exact: true }).fill('DOT ABC4 1220')
     await dialog.getByRole('textbox', { name: `${report.positions.FR} ${report.fields.dot}`, exact: true }).fill('DOT ABC4 120')
     await dialog.getByRole('button', { name: report.save, exact: true }).click()
@@ -296,7 +303,7 @@ test.describe('Synthetic tyre reports', () => {
       } else {
         await form.getByRole('button', { name: report.discard, exact: true }).click()
         await page.getByRole('alertdialog').getByRole('button', { name: report.confirmDiscard, exact: true }).click()
-        await expect(form.getByRole('spinbutton').first()).toHaveValue('')
+        await expect(treadInput(form, 'FL')).toHaveValue('')
       }
       await page.getByTestId('check-in-next').click()
       await expect(page.getByTestId('check-in-complete')).toBeEnabled()
@@ -330,7 +337,7 @@ test.describe('Synthetic tyre reports', () => {
       await navigateToPlacement(page, placement)
       const entity = placement === 'hotel' ? 'tyreSet' : 'workOrder'
       const dialog = await openMeasurement(page, entity)
-      await expect(dialog.getByRole('spinbutton', { name: `${report.positions.FL} ${report.fields.treadInnerMm}`, exact: true })).toBeVisible()
+      await expect(treadInput(dialog, 'FL')).toBeVisible()
       await page.keyboard.press('Escape')
       await expect(dialog).not.toBeVisible()
       await page.keyboard.press('ControlOrMeta+k')
@@ -341,7 +348,7 @@ test.describe('Synthetic tyre reports', () => {
       await expect(page).toHaveURL(/action=recordTyreMeasurement/)
       if (placement === 'hotel') {
         await dialog.getByRole('checkbox', { name: report.record, exact: true }).check()
-        await expect(dialog.getByRole('spinbutton', { name: `${report.positions.FL} ${report.fields.treadInnerMm}`, exact: true })).toBeVisible()
+        await expect(treadInput(dialog, 'FL')).toBeVisible()
         await page.keyboard.press('Escape')
         if (role === 'TECH') {
           await expect(page.getByRole('button', { name: deInventory.actions.checkOut, exact: true })).toHaveCount(0)
@@ -673,14 +680,12 @@ test.describe('Single tread value per wheel', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await navigateToPlacement(page, 'order')
     const dialog = await openMeasurement(page, 'workOrder')
-    const middle = dialog.getByRole('spinbutton', { name: `${report.positions.FL} ${report.fields.treadMiddleMm}`, exact: true })
+    const middle = treadInput(dialog, 'FL')
     await expect(middle).toHaveClass(/min-h-11/)
-    await expect(dialog.getByRole('spinbutton', { name: `${report.positions.FL} ${report.fields.treadInnerMm}`, exact: true })).not.toHaveAttribute('required', '')
-    for (const position of POSITIONS) {
-      await dialog.getByRole('spinbutton', { name: `${report.positions[position]} ${report.fields.treadMiddleMm}`, exact: true }).fill('3.5')
-    }
+    await expect(dialog.getByRole('textbox', { name: `${report.positions.FL} ${report.fields.treadInnerMm}`, exact: true })).toHaveCount(0)
+    for (const position of POSITIONS) await treadInput(dialog, position).fill('3,5')
     const save = dialog.getByRole('button', { name: report.save, exact: true })
-    const lastMiddle = dialog.getByRole('spinbutton', { name: `${report.positions.RR} ${report.fields.treadMiddleMm}`, exact: true })
+    const lastMiddle = treadInput(dialog, 'RR')
     // The last wheel's detail fields sit between Mitte and Speichern, so 812px hides one of them.
     await page.setViewportSize({ width: 375, height: 1400 })
     await lastMiddle.evaluate((element) => {
@@ -699,9 +704,7 @@ test.describe('Single tread value per wheel', () => {
     await expect(save).toBeEnabled()
     await expect(save).toBeInViewport()
     await expect(lastMiddle).toBeInViewport()
-    await expect(lastMiddle).toHaveValue('3.5')
-    await expect(dialog.getByRole('spinbutton', { name: `${report.positions.RR} ${report.fields.treadInnerMm}`, exact: true })).toHaveValue('')
-    await expect(dialog.getByRole('spinbutton', { name: `${report.positions.RR} ${report.fields.treadOuterMm}`, exact: true })).toHaveValue('')
+    await expect(lastMiddle).toHaveValue('3,5')
     await assertNoOverflow(dialog)
     await testInfo.attach('tyre-minimum-form-de-375', {
       body: await page.screenshot(),
@@ -792,5 +795,121 @@ test.describe('Tyre set number and wheel damages (AUT-1199)', () => {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
+  })
+})
+
+// AUT-1129: per-axle measurement form. Titles tagged @mobile run in the `chromium-mobile` project (375x812, touch), the rest at 1280.
+test.describe('Per-axle tyre measurement form (AUT-1129)', () => {
+  async function openHotelForm(page: Page) {
+    const state = await mockTyreReport(page)
+    await navigateToPlacement(page, 'hotel')
+    const dialog = await openMeasurement(page, 'tyreSet')
+    return { state, dialog }
+  }
+
+  test('@mobile WHEN Enter is pressed in each tread field THEN focus goes FL → FR → RL → RR → Reserve and nothing is submitted', async ({ page }, testInfo) => {
+    const { state, dialog } = await openHotelForm(page)
+    await dialog.getByRole('checkbox', { name: report.includeSpare, exact: true }).check()
+    const order = ['FL', 'FR', 'RL', 'RR', 'SPARE'] as const
+    await treadInput(dialog, order[0]).click()
+    for (const [index, position] of order.entries()) {
+      const input = treadInput(dialog, position)
+      await expect(input).toBeFocused()
+      await expect(input).toHaveAttribute('enterkeyhint', index === order.length - 1 ? 'done' : 'next')
+      await expect(input).toHaveAttribute('inputmode', 'decimal')
+      await input.fill('6,5')
+      await page.keyboard.press('Enter')
+    }
+    await expect(treadInput(dialog, 'SPARE')).not.toBeFocused()
+    await expect(dialog).toBeVisible()
+    expect(state.submissions).toHaveLength(0)
+    expect(state.requestedPaths).not.toContain(HOTEL_ENDPOINT)
+    await assertNoOverflow(dialog)
+    await testInfo.attach('tyre-enter-moves-to-next-field-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('@mobile WHEN the last field is focused with the keyboard open THEN the save button stays inside the viewport', async ({ page }, testInfo) => {
+    const { dialog } = await openHotelForm(page)
+    await fillMeasurement(dialog)
+    const last = treadInput(dialog, 'RR')
+    await last.focus()
+    // Playwright cannot raise the iOS keyboard; shrinking the viewport is what Android's resizes-content does.
+    await page.setViewportSize({ width: 375, height: 480 })
+    const save = dialog.getByRole('button', { name: report.save, exact: true })
+    await expect.poll(() => dialog.evaluate((element) => element.getBoundingClientRect().height)).toBeLessThanOrEqual(480)
+    await expect(save).toBeInViewport()
+    // A real browser scrolls the focused field into view after the resize.
+    await last.scrollIntoViewIfNeeded()
+    await expect(last).toBeInViewport()
+    const lastBox = await last.boundingBox()
+    const box = await save.boundingBox()
+    expect((lastBox?.y ?? 0) + (lastBox?.height ?? 0)).toBeLessThanOrEqual((box?.y ?? 0) + 1)
+    expect(box?.height).toBeGreaterThanOrEqual(44)
+    expect((box?.y ?? 0) + (box?.height ?? 0)).toBeLessThanOrEqual(480)
+    await assertNoOverflow(dialog)
+    await testInfo.attach('tyre-save-above-keyboard-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('@mobile WHEN the front axle is entered once THEN left and right treads sit side by side and one Rad einzeln link exists per axle', async ({ page }, testInfo) => {
+    const { dialog } = await openHotelForm(page)
+    const left = await treadInput(dialog, 'FL').boundingBox()
+    const right = await treadInput(dialog, 'FR').boundingBox()
+    expect(left && right && Math.abs(left.y - right.y) < 2 && right.x > left.x + left.width - 1).toBe(true)
+    expect(left?.height).toBeGreaterThanOrEqual(44)
+    await expect(dialog.getByRole('button', { name: report.singleWheel, exact: true })).toHaveCount(1)
+    await expect(dialog.getByRole('textbox', { name: `${report.axles.rear} ${report.fields.dot}`, exact: true })).toHaveCount(0)
+    await assertNoOverflow(dialog)
+    await testInfo.attach('tyre-axle-form-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  for (const mobile of [true, false]) {
+    test(`${mobile ? '@mobile ' : ''}WHEN save returns 500 THEN all entered values remain and focus is on the error`, async ({ page }, testInfo) => {
+      if (!mobile) await page.setViewportSize({ width: 1280, height: 800 })
+      const { state, dialog } = await openHotelForm(page)
+      state.setFailSaves(true)
+      await fillMeasurement(dialog)
+      await dialog.getByRole('button', { name: report.save, exact: true }).click()
+      const alert = dialog.getByRole('alert')
+      await expect(alert).toBeVisible()
+      await expect(alert).toBeFocused()
+      await expect(dialog).toBeVisible()
+      for (const position of POSITIONS) await expect(treadInput(dialog, position)).toHaveValue('4,25')
+      await expect(dialog.getByRole('textbox', { name: `${report.axles.front} ${report.fields.dot}`, exact: true })).toHaveValue('1220')
+      expect(state.submissions).toHaveLength(1)
+      await testInfo.attach(`tyre-save-error-keeps-values-de-${mobile ? 375 : 1280}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN 3,5 is typed on a winter set THEN the warning shows as text and 3.5 is posted as the single value', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const state = await mockTyreReport(page)
+    await navigateToPlacement(page, 'order')
+    const dialog = await openMeasurement(page, 'workOrder')
+    await dialog.getByLabel(report.fields.season, { exact: true }).selectOption('WINTER')
+    await fillTreads(dialog)
+    await treadInput(dialog, 'FL').fill('3,5')
+    await expect(dialog.getByText(report.reasons.AT_WINTER_TREAD_INSUFFICIENT.replace('{{value}}', '4'))).toBeVisible()
+    await testInfo.attach('tyre-winter-warning-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: report.save, exact: true }).click()
+    await expect(dialog).toBeHidden()
+    expect(state.submissions[0].body.wheels[0]).toMatchObject({ treadMiddleMm: 3.5, season: 'WINTER' })
+  })
+
+  test('WHEN Rad einzeln is on and FR gets its own DOT THEN only FR is posted with it and the report footnote sits behind an info icon', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    const state = await mockTyreReport(page)
+    await navigateToPlacement(page, 'hotel')
+    await page.getByTestId('tyre-report-footnote').click()
+    await expect(page.getByText(report.footnote, { exact: true })).toBeVisible()
+    await page.keyboard.press('Escape')
+    const dialog = await openMeasurement(page, 'tyreSet')
+    await fillMeasurement(dialog)
+    await dialog.getByRole('button', { name: report.singleWheel, exact: true }).click()
+    await dialog.getByRole('textbox', { name: `${report.positions.FR} ${report.fields.dot}`, exact: true }).fill('1822')
+    await testInfo.attach('tyre-rad-einzeln-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+    await dialog.getByRole('button', { name: report.save, exact: true }).click()
+    await expect(dialog).toBeHidden()
+    const dots = state.submissions[0].body.wheels.map((wheel) => wheel.dot)
+    expect(dots).toEqual(['1220', '1822', '1220', '1220'])
   })
 })

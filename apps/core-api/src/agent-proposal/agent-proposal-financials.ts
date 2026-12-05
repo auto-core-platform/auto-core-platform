@@ -6,18 +6,20 @@ export interface LineItemFinancials {
   quantity: number;
 }
 
-/** Accepted payload keys for a unit price, with the divisor that converts each to EUR. */
-const UNIT_PRICE_FIELDS: ReadonlyArray<
+/** Accepted payload keys for a unit price (executor priority: cents first), with the divisor that converts each to EUR. */
+export const UNIT_PRICE_FIELDS: ReadonlyArray<
   readonly [key: string, divisor: number]
 > = [
+  ['unit_price_cents', 100],
   ['unit_price', 1],
   ['unitPrice', 1],
-  ['unit_price_cents', 100],
   ['unitPriceCents', 100],
 ];
 
 /** Accepted payload keys for a line total, with the divisor that converts each to EUR. */
-const AMOUNT_FIELDS: ReadonlyArray<readonly [key: string, divisor: number]> = [
+export const AMOUNT_FIELDS: ReadonlyArray<
+  readonly [key: string, divisor: number]
+> = [
   ['amount_eur', 1],
   ['amountEur', 1],
   ['amount', 1],

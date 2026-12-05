@@ -34,6 +34,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.inventoryCountSequence.deleteMany(),
   },
   {
+    table: 'webhook_endpoints',
+    clean: (p) => p.webhookEndpoint.deleteMany(),
+  },
+  {
     table: 'scanner_request_logs',
     clean: (p) => p.scannerRequestLog.deleteMany(),
   },
