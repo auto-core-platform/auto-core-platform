@@ -1782,7 +1782,7 @@
   "bookingRequests": {
     "title": "Buchungsanfragen",
     "hintLabel": "Info zu Buchungsanfragen",
-    "hint": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
+    "infoText": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
     "type": "Terminart",
     "slot": "Termin",
     "holdUntil": "Reserviert bis",

@@ -140,7 +140,7 @@ function RequestList({
   const { t } = useTranslation('workshop')
   if (requests.isError && !requests.data) {
     return (
-      <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">
+      <div role="alert" className="rounded-xl border p-6 text-sm text-destructive">
         <p>{t('bookingRequests.loadFailed')}</p>
       </div>
     )
@@ -179,7 +179,10 @@ function AcceptDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('bookingRequests.acceptTitle')}</DialogTitle>
-          <DialogDescription>{target ? bookingRequestLabel(target) : ''}</DialogDescription>
+          <DialogDescription className="sr-only">{target ? bookingRequestLabel(target) : ''}</DialogDescription>
+          <p aria-hidden="true" className="text-sm font-medium">
+            {target ? bookingRequestLabel(target) : ''}
+          </p>
         </DialogHeader>
         <DialogFooter className="gap-2">
           <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
@@ -215,7 +218,10 @@ function RejectDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>{t('bookingRequests.rejectTitle')}</DialogTitle>
-          <DialogDescription>{target ? bookingRequestLabel(target) : ''}</DialogDescription>
+          <DialogDescription className="sr-only">{target ? bookingRequestLabel(target) : ''}</DialogDescription>
+          <p aria-hidden="true" className="text-sm font-medium">
+            {target ? bookingRequestLabel(target) : ''}
+          </p>
         </DialogHeader>
         <div className="space-y-2">
           <Label htmlFor="booking-request-reason">{t('bookingRequests.reason')}</Label>
@@ -306,7 +312,7 @@ export default function BookingRequestsPage() {
         title={t('bookingRequests.title')}
         actions={
           <InfoHint label={t('bookingRequests.hintLabel')} data-testid="booking-requests-info" align="end">
-            {t('bookingRequests.hint')}
+            {t('bookingRequests.infoText')}
           </InfoHint>
         }
       />

@@ -1782,7 +1782,7 @@
   "bookingRequests": {
     "title": "Booking requests",
     "hintLabel": "About booking requests",
-    "hint": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.",
+    "infoText": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.",
     "type": "Type",
     "slot": "Slot",
     "holdUntil": "Held until",

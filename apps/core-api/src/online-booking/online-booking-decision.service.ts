@@ -8,16 +8,21 @@ import {
   WorkshopBookingRequestReason,
   WorkshopBookingRequestStatus,
   WorkshopOrderPurpose,
+  VehicleRecordSource,
   WorkshopOrderStatus,
   type WorkshopBookingRequest,
 } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { normalizePhone } from '../customer/customer-phone.util.js';
+import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import {
+  partyWriteContext,
+  setOwnerInTx,
+} from '../vehicle/vehicle-party.writer.js';
 import { validateCreatePrerequisites } from '../workshop/workshop-intake-create.helpers.js';
 import { executeCreateOrder } from '../workshop/workshop-intake-insert.helpers.js';
 import { generateNextWorkshopOrderNumber } from '../workshop/workshop-intake-number.helpers.js';
@@ -304,14 +309,13 @@ export class OnlineBookingDecisionService {
     }
     const { first, last } = splitName(request.customer_name);
     const created = await tx.customer.create({
-      data: {
+      data: withPhoneDigits({
         tenant_id: tenantId,
         first_name: first,
         last_name: last,
         email: request.email_normalized,
         phone: request.phone,
-        phone_digits: normalizePhone(request.phone),
-      },
+      }),
       select: { id: true },
     });
     return created.id;
@@ -341,7 +345,6 @@ export class OnlineBookingDecisionService {
     const created = await tx.vehicle.create({
       data: {
         tenant_id: tenantId,
-        customer_id: customerId,
         make: request.vehicle_label ?? 'Unknown',
         model: request.vehicle_label ?? 'Unknown',
         year: request.scheduled_start_at.getUTCFullYear(),
@@ -350,6 +353,13 @@ export class OnlineBookingDecisionService {
       },
       select: { id: true },
     });
+    await setOwnerInTx(
+      tx,
+      partyWriteContext(tenantId),
+      created.id,
+      customerId,
+      VehicleRecordSource.MANUAL,
+    );
     return created.id;
   }
 }
