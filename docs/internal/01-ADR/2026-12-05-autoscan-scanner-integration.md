@@ -1,7 +1,7 @@
 ---
 title: "ADR-0044: autoscan Warehouse Scanner Integration via the DMS SOAP Contract"
 date: "2026-12-05"
-status: proposed
+status: accepted
 deciders: "Product Owner, Engineering Team"
 tags:
   - adr
@@ -17,9 +17,9 @@ tags:
 
 ## Status
 
-**Proposed — 2026-12-05.** Fit review and target design, revised after an architecture review of the open questions (see "Review resolutions"). This ADR changes no product code; section 13 splits the work into tickets.
+**Accepted — 2026-12-05** (Product Owner). Fit review and target design, revised after an architecture review of the open questions (see "Review resolutions") and autoscan's answers. This ADR changes no product code; section 13 splits the work into tickets, and engineering may build the phases behind the integration's module flags.
 
-**Amends (only when accepted):**
+**Amends:**
 
 - [ADR-0022](2026-08-31-site-operational-scope.md) ruling 7: a scanner request runs in a site chosen by server-side configuration, not by the session's active site (section 3).
 - [Tyre storage spec](../02-Feature-Specs/Workshop/tyre-storage.md): "barcode scanning" leaves the non-goals (section 9).
@@ -90,7 +90,7 @@ Operations in **bold** are the ones autoscan requires for the minimal version of
 
 ## Decision
 
-The open questions of the first draft were discussed in an architecture review on 2026-12-05. The answers are written into the sections below. "Review resolutions" at the end summarises them; the product owner can still override any of them.
+The open questions of the first draft were discussed in an architecture review on 2026-12-05. The answers are written into the sections below. "Review resolutions" at the end summarises them; the product owner accepted them with this ADR.
 
 ### 1. One inbound SOAP endpoint, as an adapter over existing services
 
@@ -374,7 +374,7 @@ Each phase ships on its own, behind the integration's module flags.
 
 ## Review resolutions
 
-Discussed on 2026-12-05 (architecture review of the first draft). The product owner can override any of them.
+Discussed on 2026-12-05 (architecture review of the first draft) and accepted with this ADR.
 
 1. **Location to location** means another warehouse or stock area in the same site: a plain bin move (section 6). Moves to another site are refused on the scanner; branch supply comes in P6 through the transfer's own pick and receive steps.
 2. **Count posting** is always back-office review, with an informational effective date, a recount trail and per-counter finish (section 8). No auto-posting on scanner finish.
