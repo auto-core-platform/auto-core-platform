@@ -276,6 +276,14 @@ export const CANONICAL_EN_MESSAGES = {
     'The model year is invalid. Enter a year between 1900 and 2100.',
   LABOR_CATEGORY_UNKNOWN:
     'The labor category was not found. Check the category; the row is imported without it.',
+  COST_BEARER_PAYER_MISSING:
+    'No payer is set for this cost bearer. Set one in the finance settings.',
+  COST_BEARER_PAYER_AMBIGUOUS:
+    'Several payers are set for this cost bearer. Clean up the finance settings.',
+  SPLIT_INVOICING_DISABLED:
+    'Split invoicing is not enabled. Only the cost bearer customer is possible.',
+  SPLIT_INVOICING_USE_APP:
+    'The order has lines with a cost bearer other than customer. Create the invoices in the app.',
   INVOICE_BILL_TO_CHANGED:
     'The bill-to customer of the order changed after the draft was created. Create the draft again.',
   CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN:

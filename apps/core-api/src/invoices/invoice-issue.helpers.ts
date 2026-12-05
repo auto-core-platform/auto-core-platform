@@ -3,7 +3,12 @@ import {
   ConflictException,
   NotFoundException,
 } from '@nestjs/common';
-import { InvoiceStatus, Prisma, WorkshopOrderStatus } from '@prisma/client';
+import {
+  CostBearer,
+  InvoiceStatus,
+  Prisma,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import {
   assertInvoiceHasSourceDocument,
   type InvoiceSnapshotCommitService,
@@ -47,13 +52,18 @@ export const INVOICE_BILL_TO_CHANGED_CODE = 'INVOICE_BILL_TO_CHANGED';
 /** The draft was made out to the payer of that moment; it must still be the order's payer when it is issued. */
 export function assertInvoicePayerMatchesOrder(invoice: {
   customer_id: string;
+  cost_bearer?: CostBearer | null;
   workshop_order?: {
     customer_id: string | null;
     bill_to_customer_id: string | null;
   } | null;
 }): void {
   const order = invoice.workshop_order;
-  if (!order) {
+  // AUT-640: warranty/goodwill invoices go to the configured payer, not the order's bill-to.
+  if (
+    !order ||
+    (invoice.cost_bearer && invoice.cost_bearer !== CostBearer.CUSTOMER)
+  ) {
     return;
   }
   const payerId = order.bill_to_customer_id ?? order.customer_id;
@@ -175,20 +185,32 @@ export async function executeIssueInvoice(
 
   await snapshotCommit.persistV2Snapshot(tx, tenantId, invoiceId, prepared);
 
-  await guardedStatusUpdate(bindStatusUpdateMany(tx.workshopOrder), {
-    id: invoice.workshop_order_id!,
-    tenantId,
-    from: WorkshopOrderStatus.COMPLETED,
-    to: WorkshopOrderStatus.INVOICED,
-    conflictMessage:
-      'Workshop order was already invoiced or is no longer COMPLETED',
+  // AUT-640: the order is invoiced once every billable cost bearer has an issued invoice,
+  // i.e. when no other draft invoice of the order is left (always true for a single invoice).
+  const openSiblingDrafts = await tx.invoice.count({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: invoice.workshop_order_id,
+      id: { not: invoiceId },
+      status: InvoiceStatus.DRAFT,
+    },
   });
-  // ADR-0025 §10: sent estimates of an invoiced order keep the longer retention period.
-  await extendEstimateRetentionForInvoicedOrder(
-    tx,
-    tenantId,
-    invoice.workshop_order_id!,
-  );
+  if (openSiblingDrafts === 0) {
+    await guardedStatusUpdate(bindStatusUpdateMany(tx.workshopOrder), {
+      id: invoice.workshop_order_id!,
+      tenantId,
+      from: WorkshopOrderStatus.COMPLETED,
+      to: WorkshopOrderStatus.INVOICED,
+      conflictMessage:
+        'Workshop order was already invoiced or is no longer COMPLETED',
+    });
+    // ADR-0025 §10: sent estimates of an invoiced order keep the longer retention period.
+    await extendEstimateRetentionForInvoicedOrder(
+      tx,
+      tenantId,
+      invoice.workshop_order_id!,
+    );
+  }
 
   const updated = await tx.invoice.findFirst({
     where: { id: invoiceId, tenant_id: tenantId },

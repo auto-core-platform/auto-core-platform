@@ -694,7 +694,9 @@
       "technicianUnassigned": "Mechanikerzuweisung entfernt",
       "technicianAssignFailed": "Mechaniker konnte nicht zugewiesen werden",
       "vehicleIdentityResolved": "Fahrzeugidentität aktualisiert",
-      "vehicleIdentityResolveFailed": "Fahrzeugidentität konnte nicht aktualisiert werden"
+      "vehicleIdentityResolveFailed": "Fahrzeugidentität konnte nicht aktualisiert werden",
+      "costBearerUpdateFailed": "Kostenträger konnte nicht geändert werden",
+      "invoicesCreated": "{{count}} Rechnungen erstellt"
     }
   },
   "estimateSend": {
@@ -1226,7 +1228,9 @@
     "mechanicNotesPlaceholder": "Beobachtungen, Messwerte und Servicenotizen…",
     "mechanicNotesEmpty": "Mechaniker-Notizen hinzufügen",
     "mechanicNotesAria": "Mechaniker-Notizen",
-    "statusAria": "Aufgabenstatus"
+    "statusAria": "Aufgabenstatus",
+    "costBearer": "Kostenträger",
+    "costBearerHint": "Der Kunde sieht nur seinen Anteil. Garantie und Kulanz gehen an den hinterlegten Empfänger."
   },
   "taskLineEditor": {
     "searchPlaceholder": "Arbeit oder Teilenummer suchen…",

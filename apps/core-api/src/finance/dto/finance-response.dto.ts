@@ -42,6 +42,9 @@ export class FinanceSettingsResponseDto {
 
   @ApiProperty()
   bank_reconciliation_enabled!: boolean;
+
+  @ApiProperty()
+  split_invoicing_enabled!: boolean;
 }
 
 export class RevenueGroupResponseDto {

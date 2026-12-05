@@ -1715,6 +1715,38 @@ export interface paths {
         patch: operations["FinanceController_updateSettings"];
         trace?: never;
     };
+    "/api/finance/cost-bearer-payers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["FinanceController_listCostBearerPayers"];
+        put: operations["FinanceController_upsertCostBearerPayer"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/cost-bearer-payers/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["FinanceController_deleteCostBearerPayer"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/revenue-groups": {
         parameters: {
             query?: never;
@@ -8686,6 +8718,11 @@ export interface components {
         };
         /** @enum {string} */
         InvoiceStatus: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
+        /**
+         * @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on.
+         * @enum {string}
+         */
+        CostBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
         InvoiceTaxBucketDto: {
             /** @example 20.00 */
             rate: string;
@@ -8733,6 +8770,10 @@ export interface components {
             status: components["schemas"]["InvoiceStatus"];
             sales_order_id?: string | null;
             workshop_order_id?: string | null;
+            /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
+            cost_bearer?: components["schemas"]["CostBearer"];
+            /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */
+            warranty_claim_id?: string | null;
             /** Format: date-time */
             date: string;
             /** Format: date-time */
@@ -8782,6 +8823,69 @@ export interface components {
         CreateDraftInvoiceDto: {
             /** @example workshop-order-id */
             workshopOrderId: string;
+        };
+        InternalSettlementSummaryDto: {
+            lineCount: number;
+            /** @example 120.00 */
+            totalNet: string;
+        };
+        CreateDraftInvoiceResponseDto: {
+            customer_id: string;
+            customer: components["schemas"]["CustomerResponseDto"];
+            vehicle_id?: string | null;
+            vehicle?: components["schemas"]["VehicleResponseDto"] | null;
+            id: string;
+            invoice_number?: string | null;
+            /** @example RE-D-1042 */
+            draft_number?: string;
+            status: components["schemas"]["InvoiceStatus"];
+            sales_order_id?: string | null;
+            workshop_order_id?: string | null;
+            /** @description Who bears the invoiced lines (AUT-640). CUSTOMER unless split invoicing is on. */
+            cost_bearer?: components["schemas"]["CostBearer"];
+            /** @description Warranty claim shown on WARRANTY/GOODWILL invoices. */
+            warranty_claim_id?: string | null;
+            /** Format: date-time */
+            date: string;
+            /** Format: date-time */
+            due_date: string;
+            /** @example 100.00 */
+            total_net: string;
+            /** @example 20.00 */
+            total_tax: string;
+            /** @example 120.00 */
+            total_gross: string;
+            /**
+             * @description Settled payment total from the shared invoice balance calculation (omitted on drafts and cancelled invoices).
+             * @example 50.00
+             */
+            paid_amount?: string;
+            /**
+             * @description Remaining outstanding receivable amount after finalized credit notes and settled payments (omitted on drafts and cancelled invoices).
+             * @example 70.00
+             */
+            outstanding_amount?: string;
+            /**
+             * @description Frozen rounding adjustment included in the issued gross total.
+             * @example 0.01
+             */
+            rounding_amount?: string;
+            tax_breakdown?: components["schemas"]["InvoiceTaxBucketDto"][];
+            payment_terms?: components["schemas"]["InvoicePaymentTermsDto"] | null;
+            tax_mode?: components["schemas"]["InvoiceTaxMode"];
+            global_discount_type?: components["schemas"]["DiscountType"] | null;
+            global_discount_value?: string | null;
+            notes?: string | null;
+            internal_notes?: string | null;
+            pdf_generated_at?: string | null;
+            pdf_generation_error?: string | null;
+            items: components["schemas"]["InvoiceItemResponseDto"][];
+            /** @description Country-specific margin-scheme legal notice for on-screen invoice display. */
+            margin_scheme_legal_note?: string | null;
+            /** @description All draft invoices created for the order (AUT-640, split invoicing ON): one per cost bearer and payer. The fields above describe the first (customer) invoice. */
+            invoices?: components["schemas"]["InvoiceResponseDto"][];
+            /** @description Internal work of the order: no invoice, no number, not exported (AUT-640). */
+            internal_settlement?: components["schemas"]["InternalSettlementSummaryDto"] | null;
         };
         UpdateInvoiceDiscountLineDto: {
             /** Format: uuid */
@@ -9306,6 +9410,7 @@ export interface components {
             next_vehicle_sale_number: number;
             vehicle_sale_prefix: string;
             bank_reconciliation_enabled: boolean;
+            split_invoicing_enabled: boolean;
         };
         UpdateFinanceSettingsDto: {
             fiscal_year_start_month?: number;
@@ -9313,6 +9418,27 @@ export interface components {
             next_invoice_number?: number;
             invoice_prefix?: string;
             bank_reconciliation_enabled?: boolean;
+            /** @description Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only. */
+            split_invoicing_enabled?: boolean;
+        };
+        CostBearerPayerResponseDto: {
+            id: string;
+            /** @enum {string} */
+            cost_bearer: "WARRANTY" | "GOODWILL";
+            brand_id: number | null;
+            payer_customer_id: string;
+            payer_name: string | null;
+            labor_price_group_id: string | null;
+        };
+        UpsertCostBearerPayerDto: {
+            /** @enum {string} */
+            cost_bearer: "WARRANTY" | "GOODWILL";
+            /** @description Vehicle make (brand). Omitted = default payer for all makes. */
+            brand_id?: number | null;
+            /** @description Customer record of the importer/manufacturer. */
+            payer_customer_id: string;
+            /** @description Labor price group (e.g. warranty rate) applied to the lines. */
+            labor_price_group_id?: string | null;
         };
         RevenueGroupResponseDto: {
             id: number;
@@ -10328,6 +10454,9 @@ export interface components {
             standardAw?: number | null;
             actualHours?: number | null;
             internalCostRate?: number | null;
+            /** @enum {string|null} */
+            costBearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL" | null;
+            customerSharePct?: number | null;
             packageVersionId?: string | null;
             /** @description Lines added by one package share this id. */
             packageGroupId?: string | null;
@@ -10341,6 +10470,9 @@ export interface components {
             mechanic_notes?: string | null;
             mechanicNotes?: string | null;
             done: boolean;
+            /** @enum {string} */
+            cost_bearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+            warranty_claim_id?: string | null;
             line_items?: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             lineItems: components["schemas"]["WorkshopTaskLineItemResponseDto"][];
             /** Format: date-time */
@@ -10351,6 +10483,10 @@ export interface components {
         WorkshopInvoiceSummaryDto: {
             id: string;
             invoice_number?: string | null;
+            /** @enum {string} */
+            status?: "DRAFT" | "FINALIZED" | "ISSUED" | "PAID" | "CANCELLED";
+            /** @enum {string} */
+            cost_bearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
         };
         WorkshopOrderLoanerBookingSummaryDto: {
             id: string;
@@ -10424,6 +10560,8 @@ export interface components {
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
+            /** @description All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice. */
+            invoices?: components["schemas"]["WorkshopInvoiceSummaryDto"][];
             loanerBooking?: components["schemas"]["WorkshopOrderLoanerBookingSummaryDto"] | null;
             /** @description Labor margin and efficiency of the order detail (AUT-40). Null-safe: no cost rate or no hours yields null, not 0. */
             labor_summary?: components["schemas"]["WorkshopLaborSummaryDto"];
@@ -10542,7 +10680,18 @@ export interface components {
             transferGroupId: string;
             movedLines: components["schemas"]["PickWorkshopPartMovedLineResponseDto"][];
         };
-        UpdateWorkshopTaskDto: Record<string, never>;
+        UpdateWorkshopTaskDto: {
+            /**
+             * @description Cost bearer of the task lines (AUT-640). Anything but CUSTOMER needs split invoicing.
+             * @enum {string}
+             */
+            costBearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+            /**
+             * Format: uuid
+             * @description Warranty claim of the order this task belongs to.
+             */
+            warrantyClaimId?: string | null;
+        };
         WorkshopInspectionItemResponseDto: {
             /** Format: uuid */
             id: string;
@@ -10586,6 +10735,13 @@ export interface components {
             standardAw?: number;
             actualHours?: number;
             internalCostRate?: number;
+            /**
+             * @description Cost bearer of this line (AUT-640). Null/omitted = the task cost bearer.
+             * @enum {string|null}
+             */
+            costBearer?: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL" | null;
+            /** @description Share in percent the customer pays of a GOODWILL line. */
+            customerSharePct?: Record<string, never> | null;
         };
         ReplaceWorkshopTaskLineItemsDto: {
             /** @description Version read before applying the patch. */
@@ -13297,8 +13453,6 @@ export interface components {
             vat: string;
             gross: string;
         };
-        /** @enum {string} */
-        CostBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
         /** @enum {string} */
         LegacyDocumentLineType: "LABOR" | "PART" | "EXTERNAL_SERVICE" | "FEE" | "TEXT";
         LegacyDocumentLineDto: {
@@ -18715,7 +18869,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InvoiceResponseDto"];
+                    "application/json": components["schemas"]["CreateDraftInvoiceResponseDto"];
                 };
             };
         };
@@ -19810,6 +19964,67 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["FinanceSettingsResponseDto"];
                 };
+            };
+        };
+    };
+    FinanceController_listCostBearerPayers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostBearerPayerResponseDto"][];
+                };
+            };
+        };
+    };
+    FinanceController_upsertCostBearerPayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpsertCostBearerPayerDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CostBearerPayerResponseDto"];
+                };
+            };
+        };
+    };
+    FinanceController_deleteCostBearerPayer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -21158,7 +21373,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["InvoiceResponseDto"];
+                    "application/json": components["schemas"]["CreateDraftInvoiceResponseDto"];
                 };
             };
         };

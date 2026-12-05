@@ -337,6 +337,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'labor_package_versions',
     clean: (p) => p.laborPackageVersion.deleteMany(),
   },
+  {
+    table: 'cost_bearer_payers',
+    clean: (p) => p.costBearerPayer.deleteMany(),
+  },
   { table: 'labor_packages', clean: (p) => p.laborPackage.deleteMany() },
   { table: 'catalog_items', clean: (p) => p.catalogItem.deleteMany() },
   {
@@ -491,7 +495,6 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   { table: 'saved_views', clean: (p) => p.savedView.deleteMany() },
   { table: 'saved_view_imports', clean: (p) => p.savedViewImport.deleteMany() },
   { table: 'tenant_members', clean: (p) => p.tenantMember.deleteMany() },
-  { table: 'warranty_claims', clean: (p) => p.warrantyClaim.deleteMany() },
   {
     table: 'workshop_command_presets',
     clean: (p) => p.workshopCommandPreset.deleteMany(),
@@ -555,6 +558,7 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.workshopVoiceNoteDraft.deleteMany(),
   },
   { table: 'workshop_tasks', clean: (p) => p.workshopTask.deleteMany() },
+  { table: 'warranty_claims', clean: (p) => p.warrantyClaim.deleteMany() },
   { table: 'workshop_orders', clean: (p) => p.workshopOrder.deleteMany() },
   { table: 'vehicles', clean: (p) => p.vehicle.deleteMany() },
   {

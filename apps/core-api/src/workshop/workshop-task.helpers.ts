@@ -24,6 +24,10 @@ import {
 import { formatLocalDate, parseLocalDate } from './workshop-planner.time.js';
 import { isTaskBlockedByParts } from '../parts-requisition/parts-requisition.helpers.js';
 import type { CreateWorkshopTaskDto } from './dto/create-workshop-task.dto.js';
+import {
+  assertSplitInvoicingAllowedFor,
+  assertWarrantyClaimBelongsToOrder,
+} from './workshop-cost-bearer.helpers.js';
 import type { UpdateWorkshopTaskDto } from './dto/update-workshop-task.dto.js';
 import type { ReplaceWorkshopTaskLineItemsDto } from './dto/replace-workshop-task-line-items.dto.js';
 import {
@@ -62,7 +66,7 @@ export async function findTaskAndAssertEditable(
         select: {
           status: true,
           purpose: true,
-          invoice: { select: { id: true, invoice_number: true } },
+          invoices: { select: { id: true }, take: 1 },
         },
       },
     },
@@ -92,13 +96,19 @@ export async function validateTaskForLineItemReplacement(
 
 export function buildTaskUpdateFieldData(
   dto: UpdateWorkshopTaskDto,
-): Prisma.WorkshopTaskUpdateManyMutationInput {
-  const fieldData: Prisma.WorkshopTaskUpdateManyMutationInput = {};
+): Prisma.WorkshopTaskUncheckedUpdateManyInput {
+  const fieldData: Prisma.WorkshopTaskUncheckedUpdateManyInput = {};
   if (dto.title !== undefined) {
     fieldData.title = dto.title;
   }
   if (dto.mechanicNotes !== undefined) {
     fieldData.mechanic_notes = dto.mechanicNotes;
+  }
+  if (dto.costBearer !== undefined) {
+    fieldData.cost_bearer = dto.costBearer;
+  }
+  if (dto.warrantyClaimId !== undefined) {
+    fieldData.warranty_claim_id = dto.warrantyClaimId;
   }
   return fieldData;
 }
@@ -116,7 +126,7 @@ export interface ExecuteTaskUpdateParams {
 async function performGuardedTaskStatusUpdate(
   params: ExecuteTaskUpdateParams,
   nextStatus: WorkshopTaskStatus,
-  fieldData: Prisma.WorkshopTaskUpdateManyMutationInput,
+  fieldData: Prisma.WorkshopTaskUncheckedUpdateManyInput,
 ): Promise<void> {
   await guardedStatusUpdate(bindStatusUpdateMany(params.tx.workshopTask), {
     id: params.taskId,
@@ -268,7 +278,7 @@ export async function executeTaskCreation(params: ExecuteTaskCreationParams) {
     where: { id: orderId, tenant_id: tenantId, site_id: siteId },
     include: {
       tasks: true,
-      invoice: { select: { id: true, invoice_number: true } },
+      invoices: { select: { id: true }, take: 1 },
     },
   });
 
@@ -400,7 +410,7 @@ export async function executeTaskDeletion(params: ExecuteTaskDeletionParams) {
     siteId,
   });
 
-  if (task.workshop_order.invoice) {
+  if (task.workshop_order.invoices.length > 0) {
     throw new BadRequestException(
       'Workshop order already has an invoice; tasks cannot be deleted',
     );
@@ -507,6 +517,11 @@ export async function executeLineItemReplacement(
     existingItems,
     submittedIds,
     reservationHistory,
+  );
+  await assertSplitInvoicingAllowedFor(
+    tx,
+    tenantId,
+    dto.items.map((item) => item.costBearer),
   );
   await createNewTaskLineItems(tx, tenantId, taskId, dto.items);
   await updateExistingTaskLineItems(
@@ -708,6 +723,13 @@ export async function executeTaskUpdateTransaction(params: {
     await assertTaskNotBlockedByParts(tx, tenantId, taskId);
   }
   await assertNoticeTaskTitleKept(tx, tenantId, orderId, task.title, dto.title);
+  await assertSplitInvoicingAllowedFor(tx, tenantId, [dto.costBearer]);
+  await assertWarrantyClaimBelongsToOrder(
+    tx,
+    tenantId,
+    orderId,
+    dto.warrantyClaimId,
+  );
 
   await executeTaskUpdate({
     tx,

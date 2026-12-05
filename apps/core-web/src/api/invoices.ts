@@ -4,7 +4,7 @@ import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
 import { fetchWithAuth } from './client'
 import { invoiceKeys } from './sales'
-import type { DiscountType, Invoice } from './types'
+import type { CreateDraftInvoiceResponse, DiscountType, Invoice } from './types'
 import { workshopKeys } from './workshop'
 
 const INVOICES_API = '/api/invoices'
@@ -35,7 +35,7 @@ export function useCreateDraftInvoice() {
       if (!response.ok) {
         await throwHttpError(response, i18n.t('common:apiErrors.invoices.createDraftFailed'))
       }
-      return response.json() as Promise<Invoice>
+      return response.json() as Promise<CreateDraftInvoiceResponse>
     },
     onSuccess: (_invoice, orderId) => {
       queryClient.invalidateQueries({ queryKey: invoiceKeys.all })

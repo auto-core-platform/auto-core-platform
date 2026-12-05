@@ -43,4 +43,12 @@ export class UpdateFinanceSettingsDto {
   @IsOptional()
   @IsBoolean()
   bank_reconciliation_enabled?: boolean;
+
+  @ApiPropertyOptional({
+    description:
+      'Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  split_invoicing_enabled?: boolean;
 }

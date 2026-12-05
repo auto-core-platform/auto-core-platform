@@ -187,7 +187,10 @@ export class FinanceService {
 
   async updateSettings(data: UpdateFinanceSettingsDto) {
     assertTenantAdmin(this.tenantContext);
-    if (data.bank_reconciliation_enabled !== undefined) {
+    if (
+      data.bank_reconciliation_enabled !== undefined ||
+      data.split_invoicing_enabled !== undefined
+    ) {
       assertTenantOwner(this.tenantContext);
     }
     const tenantId = await this.tenantContext.getTenantId();

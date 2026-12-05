@@ -1,4 +1,5 @@
 import {
+  CostBearer,
   Prisma,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
@@ -74,6 +75,48 @@ describe('workshop estimate lines', () => {
       tax: '36.00',
       gross: '216.00',
     });
+  });
+
+  it('shows the customer only the customer share (warranty/internal left out, goodwill cut)', () => {
+    const base = {
+      type: WorkshopLineItemType.LABOR,
+      item_no: 'L',
+      part_execution_status: null,
+      package_version_id: null,
+      unit_price: new Prisma.Decimal(100),
+    };
+    const lines = collectEstimateSourceLines([
+      {
+        cost_bearer: CostBearer.CUSTOMER,
+        line_items: [
+          { ...base, id: 'own', description: 'own', quantity: new Prisma.Decimal(1) },
+          {
+            ...base,
+            id: 'war',
+            description: 'war',
+            quantity: new Prisma.Decimal(1),
+            cost_bearer: CostBearer.WARRANTY,
+          },
+          {
+            ...base,
+            id: 'int',
+            description: 'int',
+            quantity: new Prisma.Decimal(1),
+            cost_bearer: CostBearer.INTERNAL,
+          },
+          {
+            ...base,
+            id: 'good',
+            description: 'good',
+            quantity: new Prisma.Decimal(2),
+            cost_bearer: CostBearer.GOODWILL,
+            customer_share_pct: new Prisma.Decimal(50),
+          },
+        ],
+      },
+    ]);
+    expect(lines.map((line) => line.id)).toEqual(['own', 'good']);
+    expect(lines[1].quantity.toFixed(3)).toBe('1.000');
   });
 
   it('rounds the line tax half-up to cents', () => {

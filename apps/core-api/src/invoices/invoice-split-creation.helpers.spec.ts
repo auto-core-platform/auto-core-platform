@@ -1,0 +1,329 @@
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  CostBearer,
+  InvoiceStatus,
+  Prisma,
+  WorkshopOrderStatus,
+} from '@prisma/client';
+import { executeCreateDraftInvoice } from './invoice-split-creation.helpers.js';
+
+const D = (value: number | string) => new Prisma.Decimal(value);
+
+function lineItem(
+  id: string,
+  over: Record<string, unknown> = {},
+): Record<string, unknown> {
+  return {
+    id,
+    type: 'LABOR',
+    description: `line ${id}`,
+    quantity: D(1),
+    unit_price: D(100),
+    part_execution_status: null,
+    catalog_item_id: null,
+    cost_bearer: null,
+    customer_share_pct: null,
+    parts_reservations: [],
+    ...over,
+  };
+}
+
+function order(over: Record<string, unknown> = {}) {
+  return {
+    id: 'wo-1',
+    site_id: 'site-1',
+    status: WorkshopOrderStatus.COMPLETED,
+    customer_id: 'cust-1',
+    bill_to_customer_id: null,
+    vehicle_id: 'veh-1',
+    notes: null,
+    invoices: [],
+    vehicle: { make_brand_id: 7 },
+    customer: { id: 'cust-1' },
+    bill_to_customer: null,
+    tasks: [
+      {
+        id: 't1',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        cost_bearer: CostBearer.CUSTOMER,
+        warranty_claim_id: null,
+        line_items: [lineItem('a1')],
+      },
+    ],
+    ...over,
+  };
+}
+
+type CreateData = {
+  customer_id: string;
+  cost_bearer: CostBearer;
+  warranty_claim_id: string | null;
+  total_net: Prisma.Decimal;
+};
+
+function setup(opts: {
+  splitEnabled: boolean;
+  order: ReturnType<typeof order>;
+  payers?: Array<Record<string, unknown>>;
+}) {
+  let seq = 0;
+  const tx = {
+    $queryRaw: jest.fn().mockResolvedValue([]),
+    workshopOrder: { findFirst: jest.fn().mockResolvedValue(opts.order) },
+    financeSettings: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ split_invoicing_enabled: opts.splitEnabled }),
+    },
+    site: {
+      findFirst: jest
+        .fn()
+        .mockResolvedValue({ id: 'site-1', legal_entity_id: 'le-1' }),
+    },
+    legalEntity: { findFirst: jest.fn().mockResolvedValue(null) },
+    costBearerPayer: {
+      findMany: jest.fn().mockResolvedValue(opts.payers ?? []),
+    },
+    invoice: {
+      create: jest.fn(async ({ data }: { data: CreateData }) => ({
+        id: `inv-${++seq}`,
+        snapshot: null,
+        ...data,
+        items: [],
+        customer: { id: data.customer_id },
+        vehicle: null,
+        workshop_order: null,
+      })),
+    },
+  };
+  const prisma = { $transaction: (cb: (t: typeof tx) => unknown) => cb(tx) };
+  const run = () =>
+    executeCreateDraftInvoice(prisma as never, 'tenant-1', 'site-1', {
+      workshopOrderId: 'wo-1',
+    });
+  return { tx, run };
+}
+
+describe('executeCreateDraftInvoice split invoicing (AUT-640)', () => {
+  const warrantyPayer = {
+    brand_id: null,
+    payer_customer_id: 'importer-1',
+    labor_price_group: null,
+  };
+
+  it('flag ON: customer + warranty + internal lines make 2 invoices and an internal summary', async () => {
+    const wo = order({
+      tasks: [
+        {
+          id: 't1',
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          cost_bearer: CostBearer.CUSTOMER,
+          warranty_claim_id: null,
+          line_items: [lineItem('a1')],
+        },
+        {
+          id: 't2',
+          createdAt: new Date('2026-01-02T00:00:00Z'),
+          cost_bearer: CostBearer.WARRANTY,
+          warranty_claim_id: 'claim-1',
+          line_items: [lineItem('b1', { unit_price: D(60) })],
+        },
+        {
+          id: 't3',
+          createdAt: new Date('2026-01-03T00:00:00Z'),
+          cost_bearer: CostBearer.INTERNAL,
+          warranty_claim_id: null,
+          line_items: [lineItem('c1', { unit_price: D(40) })],
+        },
+      ],
+    });
+    const { tx, run } = setup({
+      splitEnabled: true,
+      order: wo,
+      payers: [warrantyPayer],
+    });
+
+    const result = (await run()) as Awaited<ReturnType<typeof run>> & {
+      invoices?: unknown[];
+      internal_settlement?: unknown;
+    };
+
+    expect(tx.invoice.create).toHaveBeenCalledTimes(2);
+    const [customerCall, warrantyCall] = tx.invoice.create.mock.calls.map(
+      ([arg]) => arg.data,
+    );
+    expect(customerCall).toMatchObject({
+      cost_bearer: CostBearer.CUSTOMER,
+      customer_id: 'cust-1',
+      status: InvoiceStatus.DRAFT,
+    });
+    expect(warrantyCall).toMatchObject({
+      cost_bearer: CostBearer.WARRANTY,
+      customer_id: 'importer-1',
+      warranty_claim_id: 'claim-1',
+    });
+    expect(warrantyCall.total_net.toFixed(2)).toBe('60.00');
+    expect(result.invoices).toHaveLength(2);
+    expect(result.id).toBe('inv-1');
+    expect(result.internal_settlement).toEqual({
+      lineCount: 1,
+      totalNet: '40.00',
+    });
+  });
+
+  it('flag ON: goodwill 50/50 bills half to the customer and half to the payer', async () => {
+    const wo = order({
+      tasks: [
+        {
+          id: 't1',
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          cost_bearer: CostBearer.CUSTOMER,
+          warranty_claim_id: null,
+          line_items: [
+            lineItem('g1', {
+              cost_bearer: CostBearer.GOODWILL,
+              customer_share_pct: D(50),
+              quantity: D(2),
+              unit_price: D(100),
+            }),
+          ],
+        },
+      ],
+    });
+    const { tx, run } = setup({
+      splitEnabled: true,
+      order: wo,
+      payers: [warrantyPayer],
+    });
+
+    await run();
+
+    const [customerCall, goodwillCall] = tx.invoice.create.mock.calls.map(
+      ([arg]) => arg.data,
+    );
+    expect(customerCall.total_net.toFixed(2)).toBe('100.00');
+    expect(goodwillCall.cost_bearer).toBe(CostBearer.GOODWILL);
+    expect(goodwillCall.total_net.toFixed(2)).toBe('100.00');
+  });
+
+  it('flag ON: blocks when no payer is configured for warranty lines', async () => {
+    const wo = order({
+      tasks: [
+        {
+          id: 't1',
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          cost_bearer: CostBearer.WARRANTY,
+          warranty_claim_id: null,
+          line_items: [lineItem('b1')],
+        },
+      ],
+    });
+    const { run } = setup({ splitEnabled: true, order: wo, payers: [] });
+    await expect(run()).rejects.toThrow(ConflictException);
+  });
+
+  it('flag ON: an order with only internal work creates no invoice', async () => {
+    const wo = order({
+      tasks: [
+        {
+          id: 't1',
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          cost_bearer: CostBearer.INTERNAL,
+          warranty_claim_id: null,
+          line_items: [lineItem('c1')],
+        },
+      ],
+    });
+    const { tx, run } = setup({ splitEnabled: true, order: wo });
+    await expect(run()).rejects.toThrow(BadRequestException);
+    expect(tx.invoice.create).not.toHaveBeenCalled();
+  });
+
+  it('flag ON: creates only the missing bearer when the customer invoice already exists', async () => {
+    const wo = order({
+      invoices: [
+        {
+          id: 'inv-old',
+          invoice_number: null,
+          status: InvoiceStatus.DRAFT,
+          cost_bearer: CostBearer.CUSTOMER,
+          customer_id: 'cust-1',
+        },
+      ],
+      tasks: [
+        {
+          id: 't1',
+          createdAt: new Date('2026-01-01T00:00:00Z'),
+          cost_bearer: CostBearer.CUSTOMER,
+          warranty_claim_id: null,
+          line_items: [
+            lineItem('a1'),
+            lineItem('b1', { cost_bearer: CostBearer.WARRANTY }),
+          ],
+        },
+      ],
+    });
+    const { tx, run } = setup({
+      splitEnabled: true,
+      order: wo,
+      payers: [warrantyPayer],
+    });
+    await run();
+    expect(tx.invoice.create).toHaveBeenCalledTimes(1);
+    expect(tx.invoice.create.mock.calls[0][0].data.cost_bearer).toBe(
+      CostBearer.WARRANTY,
+    );
+  });
+
+  it('flag ON: refuses when every bearer already has an active invoice, a cancelled one keeps its group (never recycled)', async () => {
+    const existing = {
+      id: 'inv-old',
+      invoice_number: 'RE-1',
+      cost_bearer: CostBearer.CUSTOMER,
+      customer_id: 'cust-1',
+    };
+    const active = setup({
+      splitEnabled: true,
+      order: order({
+        invoices: [{ ...existing, status: InvoiceStatus.ISSUED }],
+      }),
+    });
+    await expect(active.run()).rejects.toThrow('already invoiced');
+
+    const cancelled = setup({
+      splitEnabled: true,
+      order: order({
+        invoices: [{ ...existing, status: InvoiceStatus.CANCELLED }],
+      }),
+    });
+    await expect(cancelled.run()).rejects.toThrow('already invoiced');
+    expect(cancelled.tx.invoice.create).not.toHaveBeenCalled();
+  });
+
+  it('flag OFF: exactly one customer invoice as before, no cost bearer columns written', async () => {
+    const { tx, run } = setup({ splitEnabled: false, order: order() });
+    const result = await run();
+    expect(tx.invoice.create).toHaveBeenCalledTimes(1);
+    const data = tx.invoice.create.mock.calls[0][0].data;
+    expect(data).not.toHaveProperty('cost_bearer');
+    expect(data.customer_id).toBe('cust-1');
+    expect(result).not.toHaveProperty('invoices');
+  });
+
+  it('flag OFF: any existing invoice, even a cancelled one, still blocks', async () => {
+    const { run } = setup({
+      splitEnabled: false,
+      order: order({
+        invoices: [
+          {
+            id: 'inv-old',
+            status: InvoiceStatus.CANCELLED,
+            cost_bearer: CostBearer.CUSTOMER,
+            customer_id: 'cust-1',
+          },
+        ],
+      }),
+    });
+    await expect(run()).rejects.toThrow('already invoiced');
+  });
+});
