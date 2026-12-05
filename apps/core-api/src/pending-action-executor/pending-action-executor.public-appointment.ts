@@ -190,41 +190,20 @@ export async function applyPublicAppointment(
     input,
     commandKey,
   );
-  try {
-    const result = await deps.workshopBookingPackage.applyPackage(
-      {
-        customer_id: customer.id,
-        vehicle_id: vehicle.id,
-        bay_id: input.bay_id,
-        scheduled_start_at: input.scheduled_start_at,
-        scheduled_end_at: input.scheduled_end_at,
-        reported_issue: input.reported_issue,
-      },
-      context,
-    );
-    return result;
-  } catch (error) {
-    await discardCreated(deps, tenantId, customer, vehicle);
-    throw error;
-  }
-}
-
-async function discardCreated(
-  deps: PublicAppointmentExecutorDeps,
-  tenantId: string,
-  customer: Linked,
-  vehicle: Linked,
-): Promise<void> {
-  if (vehicle.created) {
-    await deps.prisma.vehicle
-      .deleteMany({ where: { id: vehicle.id, tenant_id: tenantId } })
-      .catch(() => undefined);
-  }
-  if (customer.created) {
-    await deps.prisma.customer
-      .deleteMany({ where: { id: customer.id, tenant_id: tenantId } })
-      .catch(() => undefined);
-  }
+  // The apply runs in the approval transaction: a taken bay throws here and the customer and vehicle created
+  // above roll back with it. A manual delete would fail on the vehicle party FK and abort that transaction.
+  const result = await deps.workshopBookingPackage.applyPackage(
+    {
+      customer_id: customer.id,
+      vehicle_id: vehicle.id,
+      bay_id: input.bay_id,
+      scheduled_start_at: input.scheduled_start_at,
+      scheduled_end_at: input.scheduled_end_at,
+      reported_issue: input.reported_issue,
+    },
+    context,
+  );
+  return result;
 }
 
 export function publicAppointmentExecutor(

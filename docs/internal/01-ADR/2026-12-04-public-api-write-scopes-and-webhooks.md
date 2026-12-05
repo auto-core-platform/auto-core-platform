@@ -300,6 +300,8 @@ AUT-1152 implements the public appointment request (`POST /public/v1/appointment
 - **Dry run.** `dry_run=true` is handled by the pipeline itself (`@DryRunSelfHandled()` opts out of the generic interceptor) and writes no order, proposal, receipt or DomainEvent.
 - **Slots.** `GET /public/v1/appointments/slots` is covered by the `appointments:write` scope; the bay is never exposed.
 - **Conflicts.** 409 `PUBLIC_API_SLOT_UNAVAILABLE` at submit and again at apply (`assertCanBook`); 422 `PUBLIC_API_APPOINTMENT_INVALID` for window and input errors.
+- **Bay at submit.** The bay is chosen at submit and reused at apply. If it is taken meanwhile, apply answers 409 even when another bay is free (no holds).
+- **Key only.** Both routes reject a signed-in session member with 403; only an API key may call them.
 - **Proposal expiry** is min(7 days, requested start).
 - **Not implemented** (follow-ups): reschedule/cancel, `order-status:read`, source key on the order, approver link, batch-apply decision input, expiry/anonymisation sweeper, per-key proposal limit, realtime emit, owner scope check, webhook delivery rows.
 

@@ -13,7 +13,11 @@ const input = {
   duration_minutes: 60,
   scheduled_start_at: '2026-12-10T11:00:00.000Z',
   scheduled_end_at: '2026-12-10T12:00:00.000Z',
-  customer: { name: 'Erika Beispiel', email: 'erika@example.com', phone: '+43 1 2' },
+  customer: {
+    name: 'Erika Beispiel',
+    email: 'erika@example.com',
+    phone: '+43 1 2',
+  },
   vehicle: { plate: 'W 12345 X' },
   reported_issue: 'Bremsen quietschen',
 };
@@ -43,12 +47,14 @@ describe('public appointment executor', () => {
 
   it('rejects unknown fields so a partner cannot send bay, mechanic or price data through', () => {
     expect(
-      publicAppointmentInputSchema.safeParse({ ...input, mechanic_id: randomUUID() })
-        .success,
+      publicAppointmentInputSchema.safeParse({
+        ...input,
+        mechanic_id: randomUUID(),
+      }).success,
     ).toBe(false);
   });
 
-  it('removes the customer and vehicle it created when the slot is taken', async () => {
+  it('rethrows the bay conflict and does not delete linked customer or vehicle records', async () => {
     const customerDelete = jest.fn().mockResolvedValue({ count: 1 });
     const vehicleDelete = jest.fn().mockResolvedValue({ count: 1 });
     const prisma = {

@@ -113,7 +113,11 @@ describe('Public appointment API via the MCP write pipeline (e2e, AUT-1152)', ()
 
   function post(
     payload: unknown,
-    options: { key?: CreatedKey; idempotencyKey?: string; dryRun?: boolean } = {},
+    options: {
+      key?: CreatedKey;
+      idempotencyKey?: string;
+      dryRun?: boolean;
+    } = {},
   ) {
     const req = request(app.getHttpServer())
       .post(`${APPOINTMENTS}${options.dryRun ? '?dry_run=true' : ''}`)
@@ -126,8 +130,12 @@ describe('Public appointment API via the MCP write pipeline (e2e, AUT-1152)', ()
 
   async function counts() {
     const [orders, proposals, receipts, events, customers] = await Promise.all([
-      tenantPrisma.workshopOrder.count({ where: { tenant_id: tenant.tenantId } }),
-      tenantPrisma.agentProposal.count({ where: { tenant_id: tenant.tenantId } }),
+      tenantPrisma.workshopOrder.count({
+        where: { tenant_id: tenant.tenantId },
+      }),
+      tenantPrisma.agentProposal.count({
+        where: { tenant_id: tenant.tenantId },
+      }),
       tenantPrisma.mcpWriteCommandReceipt.count({
         where: { tenant_id: tenant.tenantId },
       }),
@@ -171,7 +179,10 @@ describe('Public appointment API via the MCP write pipeline (e2e, AUT-1152)', ()
     });
     expect(logs).toHaveLength(1);
     expect(logs[0]).toEqual(
-      expect.objectContaining({ actor_type: 'API_KEY', api_key_id: writeKey.id }),
+      expect.objectContaining({
+        actor_type: 'API_KEY',
+        api_key_id: writeKey.id,
+      }),
     );
   });
 
@@ -232,7 +243,9 @@ describe('Public appointment API via the MCP write pipeline (e2e, AUT-1152)', ()
     const start = slotStart(4);
     const payload = body({ scheduled_start_at: start });
 
-    const first = await post(payload, { idempotencyKey: commandId }).expect(202);
+    const first = await post(payload, { idempotencyKey: commandId }).expect(
+      202,
+    );
     const ordersBefore = await tenantPrisma.workshopOrder.count({
       where: { tenant_id: tenant.tenantId },
     });
@@ -259,7 +272,9 @@ describe('Public appointment API via the MCP write pipeline (e2e, AUT-1152)', ()
     expect(order.status).toBe('SCHEDULED');
     expect(order.bay_id).toBe(bayId);
 
-    const replay = await post(payload, { idempotencyKey: commandId }).expect(202);
+    const replay = await post(payload, { idempotencyKey: commandId }).expect(
+      202,
+    );
     expect(replay.body.command_id).toBe(commandId);
     expect(replay.body.pending_action_id).toBe(first.body.pending_action_id);
     expect(replay.body.replayed).toBe(true);
@@ -283,10 +298,30 @@ describe('Public appointment API via the MCP write pipeline (e2e, AUT-1152)', ()
       .post(`/agent-proposals/${a.body.pending_action_id}/apply`)
       .set('Authorization', admin)
       .expect(200);
+    const before = {
+      customers: await tenantPrisma.customer.count({
+        where: { tenant_id: tenant.tenantId },
+      }),
+      vehicles: await tenantPrisma.vehicle.count({
+        where: { tenant_id: tenant.tenantId },
+      }),
+    };
     const second = await request(app.getHttpServer())
       .post(`/agent-proposals/${b.body.pending_action_id}/apply`)
       .set('Authorization', admin);
     expect(second.status).toBe(409);
+    expect(second.body.message).toMatch(/Bay is already occupied/);
+    // The failed apply leaves no customer or vehicle behind.
+    expect(
+      await tenantPrisma.customer.count({
+        where: { tenant_id: tenant.tenantId },
+      }),
+    ).toBe(before.customers);
+    expect(
+      await tenantPrisma.vehicle.count({
+        where: { tenant_id: tenant.tenantId },
+      }),
+    ).toBe(before.vehicles);
 
     const submitted = await post(body({ scheduled_start_at: start }), {
       idempotencyKey: randomUUID(),
@@ -320,7 +355,9 @@ describe('Public appointment API via the MCP write pipeline (e2e, AUT-1152)', ()
   it('reports one reason for an invalid request and 422 for an unknown site', async () => {
     const key = () => ({ idempotencyKey: randomUUID() });
     const tooSoon = await post(
-      body({ scheduled_start_at: new Date(Date.now() + 30 * 60_000).toISOString() }),
+      body({
+        scheduled_start_at: new Date(Date.now() + 30 * 60_000).toISOString(),
+      }),
       key(),
     ).expect(422);
     expect(tooSoon.body).toEqual(
@@ -340,7 +377,11 @@ describe('Public appointment API via the MCP write pipeline (e2e, AUT-1152)', ()
     ).expect(422);
     expect(offGrid.body.reason).toBe('OFF_GRID');
     const outside = await post(
-      body({ scheduled_start_at: new Date(`${slotStart(8).slice(0, 10)}T02:00:00.000Z`).toISOString() }),
+      body({
+        scheduled_start_at: new Date(
+          `${slotStart(8).slice(0, 10)}T02:00:00.000Z`,
+        ).toISOString(),
+      }),
       key(),
     ).expect(422);
     expect(outside.body.reason).toBe('OUTSIDE_HOURS');
@@ -355,7 +396,9 @@ describe('Public appointment API via the MCP write pipeline (e2e, AUT-1152)', ()
 
   it('lists free slots without exposing a bay', async () => {
     const from = slotStart(9);
-    const to = new Date(new Date(from).getTime() + 3 * 60 * 60_000).toISOString();
+    const to = new Date(
+      new Date(from).getTime() + 3 * 60 * 60_000,
+    ).toISOString();
     const res = await request(app.getHttpServer())
       .get(`${APPOINTMENTS}/slots`)
       .query({ site_id: siteId, from, to, duration_minutes: 60 })
@@ -371,24 +414,67 @@ describe('Public appointment API via the MCP write pipeline (e2e, AUT-1152)', ()
   });
 
   describe('gates', () => {
-    it('answers 403 without the write scope', async () => {
+    const slotsQuery = () => ({
+      site_id: siteId,
+      from: slotStart(3),
+      to: slotStart(4),
+      duration_minutes: 60,
+    });
+    const routes = [
+      {
+        name: 'POST appointments',
+        call: (authorization?: string) => {
+          const req = request(app.getHttpServer()).post(APPOINTMENTS);
+          if (authorization) req.set('Authorization', authorization);
+          return req.set('Idempotency-Key', randomUUID()).send(body());
+        },
+      },
+      {
+        name: 'GET appointments/slots',
+        call: (authorization?: string) => {
+          const req = request(app.getHttpServer())
+            .get(`${APPOINTMENTS}/slots`)
+            .query(slotsQuery());
+          if (authorization) req.set('Authorization', authorization);
+          return req;
+        },
+      },
+    ];
+
+    it.each(routes)('$name: 403 without the write scope', async ({ call }) => {
       const readKey = await createKey(['customers:read']);
-      await post(body(), {
-        key: readKey,
-        idempotencyKey: randomUUID(),
-      }).expect(403);
+      await call(auth(readKey)).expect(403);
     });
 
-    it('answers 403 PUBLIC_API_WRITE_DISABLED while the flag is off, live and dry run', async () => {
+    it.each(routes)('$name: 401 for an anonymous request', async ({ call }) => {
+      await call().expect(401);
+    });
+
+    it.each(routes)(
+      '$name: 403 PUBLIC_API_WRITE_DISABLED while the flag is off',
+      async ({ call }) => {
+        await prisma.tenant.update({
+          where: { id: tenant.tenantId },
+          data: { public_api_write_enabled: false },
+        });
+        try {
+          const res = await call(auth(writeKey)).expect(403);
+          expect(res.body.code).toBe('PUBLIC_API_WRITE_DISABLED');
+        } finally {
+          await prisma.tenant.update({
+            where: { id: tenant.tenantId },
+            data: { public_api_write_enabled: true },
+          });
+        }
+      },
+    );
+
+    it('answers 403 PUBLIC_API_WRITE_DISABLED for a dry run while the flag is off', async () => {
       await prisma.tenant.update({
         where: { id: tenant.tenantId },
         data: { public_api_write_enabled: false },
       });
       try {
-        const live = await post(body(), {
-          idempotencyKey: randomUUID(),
-        }).expect(403);
-        expect(live.body.code).toBe('PUBLIC_API_WRITE_DISABLED');
         await post(body(), { dryRun: true }).expect(403);
       } finally {
         await prisma.tenant.update({
@@ -398,8 +484,13 @@ describe('Public appointment API via the MCP write pipeline (e2e, AUT-1152)', ()
       }
     });
 
-    it('rejects an anonymous request', async () => {
-      await request(app.getHttpServer()).post(APPOINTMENTS).send(body()).expect(401);
-    });
+    it.each(routes)(
+      '$name: 403 for a signed-in session member, not a server error',
+      async ({ call }) => {
+        await call(admin).expect(403);
+        const mechanic = `Bearer ${createTestAuthToken(authService, tenant, { role: 'MECHANIC' })}`;
+        await call(mechanic).expect(403);
+      },
+    );
   });
 });

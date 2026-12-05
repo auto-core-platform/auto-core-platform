@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  ForbiddenException,
   Get,
   Headers,
   HttpCode,
@@ -39,6 +40,15 @@ import { PublicAppointmentsService } from './public-appointments.service.js';
 
 function isDryRun(query: string | undefined, header: string | undefined) {
   return query === 'true' || header?.trim().toLowerCase() === 'true';
+}
+
+/** Session members can pass the permission guard on key operations; only an API key may call these routes. */
+function requireApiKeyId(request: ApiKeyRequest): string {
+  const principal = request.apiKeyPrincipal;
+  if (!principal) {
+    throw new ForbiddenException('This endpoint requires a tenant API key.');
+  }
+  return principal.apiKeyId;
 }
 
 /**
@@ -93,7 +103,7 @@ export class PublicAppointmentsController {
     if (dryRun) {
       response.status(200);
     }
-    return this.appointments.request(request.apiKeyPrincipal!.apiKeyId, body, {
+    return this.appointments.request(requireApiKeyId(request), body, {
       dryRun,
       idempotencyKey,
     });
@@ -107,8 +117,10 @@ export class PublicAppointmentsController {
   })
   @ApiOkResponse({ type: PublicAppointmentSlotsDto })
   slots(
+    @Req() request: ApiKeyRequest,
     @Query() query: PublicAppointmentSlotsQueryDto,
   ): Promise<PublicAppointmentSlotsDto> {
+    requireApiKeyId(request);
     return this.appointments.listSlots(query);
   }
 }
