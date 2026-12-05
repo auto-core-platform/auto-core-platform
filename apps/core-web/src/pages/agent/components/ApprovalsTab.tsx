@@ -16,14 +16,19 @@ import {
   useAgentSupervisionTriage,
   type AgentSupervisionTriageItem,
 } from '@/api/agent-supervision-triage'
-import { ProposalCard } from './ApprovalsTab.proposalCard'
-import { TriageCard } from './ApprovalsTab.triageCard'
+import { BatchSelectionBar } from './ApprovalsTab.groups'
+import { ApprovalsRows } from './ApprovalsTab.rows'
+import { useApprovalRows } from './use-batch-approval'
 import { RejectProposalDialog } from './RejectProposalDialog'
 import { AgentLoadingState } from '@/components/agent/agent-tab-parts'
 
 interface ApprovalsTabProps {
   onSelectTraceId?: (traceId: string) => void
 }
+
+type DisplayRow =
+  | { type: 'proposal'; proposal: AgentProposal }
+  | { type: 'triage'; item: AgentSupervisionTriageItem }
 
 export function ApprovalsTab({
   onSelectTraceId,
@@ -105,11 +110,7 @@ export function ApprovalsTab({
     void refetchTriage()
   }
 
-  type DisplayRow =
-    | { type: 'proposal'; proposal: AgentProposal }
-    | { type: 'triage'; item: AgentSupervisionTriageItem }
-
-  const displayRows: DisplayRow[] = pendingOnly
+  const flatRows: DisplayRow[] = pendingOnly
     ? triageItems.flatMap((item): DisplayRow[] => {
         if (item.kind === 'PENDING_APPROVAL') {
           const proposal = proposalById.get(item.entity_id)
@@ -118,6 +119,7 @@ export function ApprovalsTab({
         return [{ type: 'triage', item }]
       })
     : proposals.map((proposal) => ({ type: 'proposal' as const, proposal }))
+  const { rows: displayRows, batch, canBatch } = useApprovalRows(flatRows, pendingOnly)
 
   const showEmptyInboxState =
     !isLoading &&
@@ -271,34 +273,25 @@ export function ApprovalsTab({
       )}
 
 
+      <BatchSelectionBar batch={batch} />
+
       {/* Proposal Cards */}
       {!isLoading && !isError && displayRows.length > 0 && (
         <div
           className="space-y-4"
           data-testid={pendingOnly ? 'triage-inbox-list' : 'proposals-list'}
         >
-          {displayRows.map((row) =>
-            row.type === 'triage' ? (
-              <TriageCard
-                key={`${row.item.kind}-${row.item.entity_id}`}
-                item={row.item}
-              />
-            ) : (
-              <ProposalCard
-                key={row.proposal.id}
-                proposal={row.proposal}
-                isExpanded={expandedId === row.proposal.id}
-                isActionPending={
-                  approveMutation.isPending &&
-                  approveMutation.variables === row.proposal.id
-                }
-                onExpandedChange={setExpandedId}
-                onApprove={handleApprove}
-                onReject={setRejectingProposal}
-                onSelectTraceId={onSelectTraceId}
-              />
-            ),
-          )}
+          <ApprovalsRows
+            rows={displayRows}
+            batch={batch}
+            canBatch={canBatch}
+            expandedId={expandedId}
+            approve={approveMutation}
+            onExpandedChange={setExpandedId}
+            onApprove={handleApprove}
+            onReject={setRejectingProposal}
+            onSelectTraceId={onSelectTraceId}
+          />
         </div>
       )}
 

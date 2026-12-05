@@ -90,6 +90,8 @@ export const ENTITY_ACTION_IDS = {
   loanerBookingProtocol: 'loanerBooking.protocol',
   loanerBookingCancel: 'loanerBooking.cancel',
   loanerBookingPrint: 'loanerBooking.print',
+  agentProposalBatchApprove: 'agentProposal.batchApprove',
+  agentProposalClearSelection: 'agentProposal.clearSelection',
   bookingRequestAccept: 'bookingRequest.accept',
   bookingRequestReject: 'bookingRequest.reject',
   vehicleOpen: 'vehicle.open',
