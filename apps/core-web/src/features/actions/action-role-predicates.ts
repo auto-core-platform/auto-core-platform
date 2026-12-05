@@ -89,6 +89,11 @@ export function canOpenBackOfficeDetail(role: string | null | undefined): boolea
   return role !== '' && role !== 'TECH'
 }
 
+/** Vehicle stock reports are open to every signed-in role (nav item and route have no role guard). */
+export function canViewVehicleStockReports(role: string | null | undefined): boolean {
+  return role !== ''
+}
+
 export function canCheckInWorkshopOrder(role: string | null | undefined): boolean {
   return role !== ''
 }
