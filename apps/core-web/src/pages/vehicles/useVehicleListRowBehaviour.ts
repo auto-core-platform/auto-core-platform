@@ -6,7 +6,7 @@ import type { NavigateFunction } from 'react-router-dom'
 import { vehicleDetailQueryOptions } from '@/api/vehicles'
 import { canOpenVehicle } from '@/features/actions/action-role-predicates'
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
-import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import {
   createVehicleRowActions,
   type VehicleListRow,
@@ -21,7 +21,7 @@ export function useVehicleListRowBehaviour(
   openPeek: (id: string) => void,
   records: VehicleListRow[],
 ) {
-  const role = useAuthRole()
+  const access = useActionAccess()
   const queryClient = useQueryClient()
   const vehicleActionDefinitions = useMemo(() => {
     const { edit, startService, changeCustomer, addParty } = createVehiclePageActions(t)
@@ -30,36 +30,36 @@ export function useVehicleListRowBehaviour(
 
   const prefetchVehicleDetail = useCallback(
     (row: VehicleListRow) => {
-      if (!canOpenVehicle(role)) return
+      if (!canOpenVehicle(access)) return
       scheduleDetailPrefetch(queryClient, vehicleDetailQueryOptions(row.id))
     },
-    [queryClient, role],
+    [queryClient, access],
   )
 
   const tableRowBehaviour = useMemo(
     () => ({
       getRowHref: (row: VehicleListRow) =>
-        canOpenVehicle(role) ? `/vehicles/${row.id}` : undefined,
+        canOpenVehicle(access) ? `/vehicles/${row.id}` : undefined,
       getRowAccessibleName: (row: VehicleListRow) => t('list.rowAria', { vehicle: row.vehicle }),
       onRowClick: (row: VehicleListRow) => {
-        if (canOpenVehicle(role)) openPeek(row.id)
+        if (canOpenVehicle(access)) openPeek(row.id)
       },
       onRowPrefetch: prefetchVehicleDetail,
     }),
-    [openPeek, prefetchVehicleDetail, role, t],
+    [openPeek, prefetchVehicleDetail, access, t],
   )
 
   const runContext = useMemo(() => ({ navigate, t }), [navigate, t])
 
   useRegistryRowShortcuts({
-    role,
+    access,
     definitions: vehicleActionDefinitions,
     runContext,
     records,
   })
 
   return useRegistryRowBehaviour({
-    role,
+    access,
     definitions: vehicleActionDefinitions,
     runContext,
     tableBehaviour: tableRowBehaviour,

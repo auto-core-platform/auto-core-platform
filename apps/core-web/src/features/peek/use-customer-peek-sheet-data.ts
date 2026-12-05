@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
 import { useCustomer } from '@/api/customers'
-import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import {
   createCustomerRowActions,
   getCustomerListRowLabel,
@@ -15,7 +15,7 @@ export function useCustomerPeekSheetData(peekId: string | null, closePeek: () =>
   const { t } = useTranslation('customers')
   const navigate = useNavigate()
   const { data: customer, isLoading } = useCustomer(peekId ?? '')
-  const role = useAuthRole()
+  const access = useActionAccess()
   const handleDelete = useCustomerDeleteHandler({ onDeleted: closePeek })
   const definitions = useMemo(() => createCustomerRowActions(t), [t])
   const runContext = useMemo(
@@ -33,7 +33,7 @@ export function useCustomerPeekSheetData(peekId: string | null, closePeek: () =>
     t,
     customer,
     isLoading,
-    role,
+    access,
     definitions,
     runContext,
     openInFullHref,

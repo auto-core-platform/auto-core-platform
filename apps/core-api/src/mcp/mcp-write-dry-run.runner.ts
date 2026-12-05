@@ -1,6 +1,10 @@
 import { AgentPolicyTier } from '@prisma/client';
+import { writeLogActor } from './mcp-write-pipeline.actor.js';
 import type { AgentActionLogService } from '../agent-action-log/agent-action-log.service.js';
-import type { McpWriteToolName } from './mcp.constants.js';
+import type {
+  McpWriteExecutionName,
+  McpWriteToolContext,
+} from './mcp-write-pipeline.types.js';
 import type { WouldChangeItem } from '../dry-run/dry-run.types.js';
 import {
   buildMcpWriteDryRunResult,
@@ -8,15 +12,12 @@ import {
 } from './mcp-write-dry-run.util.js';
 
 export type McpWriteDryRunCall = {
-  toolName: McpWriteToolName;
+  toolName: McpWriteExecutionName;
   actionType: string;
   tier: AgentPolicyTier;
   reasons: string[];
-  inputSummary: { tool: McpWriteToolName; args: unknown };
-  context: {
-    agentId: string;
-    onBehalfOfUserId: string;
-  };
+  inputSummary: { tool: McpWriteExecutionName; args: unknown };
+  context: McpWriteToolContext;
 };
 
 export type McpWriteDryRunSimulation = {
@@ -49,9 +50,7 @@ export async function executeMcpWriteDryRun(
   });
   try {
     const record = await agentActionLog.record({
-      actorType: 'AGENT',
-      agentId: call.context.agentId,
-      onBehalfOfUserId: call.context.onBehalfOfUserId,
+      ...writeLogActor(call.context),
       actionType: call.actionType,
       tier: call.tier,
       status: 'DRY_RUN',

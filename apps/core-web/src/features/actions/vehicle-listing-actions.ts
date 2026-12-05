@@ -265,7 +265,7 @@ function simpleAction(
     kind: 'run',
     label,
     icon,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled,
     run,
   }
@@ -283,7 +283,7 @@ function childGroup(
     kind: 'run',
     label,
     icon,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled,
     children,
     run: () => undefined,
@@ -296,7 +296,7 @@ export function createVehicleListingActions(t: TFunction<'vehicleStock'>) {
     kind: 'navigate',
     label: t('listing.backToStock'),
     icon: ArrowLeft,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: () => true,
     run: (record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.vehicleStockDetail.replace(':vehicleId', record.id))

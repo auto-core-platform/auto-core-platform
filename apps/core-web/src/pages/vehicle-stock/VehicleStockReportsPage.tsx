@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -99,11 +100,11 @@ function exportReportCsv(
 
 type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
 
-function AgeBucketButtons({ actions, record, runContext, role, bucket, summary }: {
+function AgeBucketButtons({ actions, record, runContext, access, bucket, summary }: {
   actions: ReportActions['buckets']
   record: VehicleStockReportsActionRecord
   runContext: VehicleStockReportsActionContext
-  role: string | undefined
+  access: Access
   bucket: string
   summary: { over_90_count: number; bucket_counts: Record<string, number> } | undefined
 }) {
@@ -111,7 +112,7 @@ function AgeBucketButtons({ actions, record, runContext, role, bucket, summary }
     const value = VEHICLE_STOCK_REPORT_AGE_BUCKETS[index]
     const count = value === 'over_90' ? summary?.over_90_count ?? 0 : summary?.bucket_counts[value] ?? 0
     return (
-      <RegistryActionButton key={value} action={action} record={record} runContext={runContext} role={role} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} label={`${action.label} (${count})`} />
+      <RegistryActionButton key={value} action={action} record={record} runContext={runContext} access={access} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} label={`${action.label} (${count})`} />
     )
   })
 }
@@ -177,7 +178,7 @@ export default function VehicleStockReportsPage() {
     setBucket: (next) => { setBucket(next); setPage(1) },
     changePage: (delta) => setPage((current) => current + delta),
   }
-  const { role, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
+  const { access, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
   usePublishVehicleStockReportsRecord(tab, page, totalPages)
 
   const ageHeaders = [
@@ -213,21 +214,21 @@ export default function VehicleStockReportsPage() {
           <p className="text-muted-foreground">{t('reports.description')}</p>
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
-          <RegistryActionButton action={reportActions.stock} record={actionRecord} runContext={actionContext} role={role} showIcon={false} variant="outline" />
-          <RegistryActionButton action={reportActions.exportCsv} record={actionRecord} runContext={actionContext} role={role} variant="default" />
+          <RegistryActionButton action={reportActions.stock} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
+          <RegistryActionButton action={reportActions.exportCsv} record={actionRecord} runContext={actionContext} access={access} variant="default" />
         </div>
       </div>
 
       <div className="flex gap-2" role="tablist" aria-label={t('reports.tabsAria')}>
-        <RegistryActionButton action={reportActions.showAge} record={actionRecord} runContext={actionContext} role={role} showIcon={false} ariaRole="tab" aria-selected={tab === 'age'} variant={tab === 'age' ? 'default' : 'outline'} />
-        <RegistryActionButton action={reportActions.showMargin} record={actionRecord} runContext={actionContext} role={role} showIcon={false} ariaRole="tab" aria-selected={tab === 'margin'} variant={tab === 'margin' ? 'default' : 'outline'} />
+        <RegistryActionButton action={reportActions.showAge} record={actionRecord} runContext={actionContext} access={access} showIcon={false} ariaRole="tab" aria-selected={tab === 'age'} variant={tab === 'age' ? 'default' : 'outline'} />
+        <RegistryActionButton action={reportActions.showMargin} record={actionRecord} runContext={actionContext} access={access} showIcon={false} ariaRole="tab" aria-selected={tab === 'margin'} variant={tab === 'margin' ? 'default' : 'outline'} />
       </div>
 
       {tab === 'age' ? (
         <>
           <div className="flex flex-wrap gap-2" aria-label={t('reports.ageFilterAria')}>
-            <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} role={role} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} />
-            <AgeBucketButtons actions={reportActions.buckets} record={actionRecord} runContext={actionContext} role={role} bucket={bucket} summary={ageReport.data?.summary} />
+            <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} access={access} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} />
+            <AgeBucketButtons actions={reportActions.buckets} record={actionRecord} runContext={actionContext} access={access} bucket={bucket} summary={ageReport.data?.summary} />
             <Select value={inventoryRole} onValueChange={(value) => { setInventoryRole(value); setPage(1) }}>
               <SelectTrigger className="w-44" aria-label={t('reports.inventoryRolePlaceholder')}><SelectValue placeholder={t('reports.inventoryRolePlaceholder')} /></SelectTrigger>
               <SelectContent>
@@ -296,8 +297,8 @@ export default function VehicleStockReportsPage() {
       <div className="flex items-center justify-between text-sm">
         <span>{t('reports.pageSummary', { page, total: totalPages })}</span>
         <div className="flex gap-2">
-          <RegistryActionButton action={reportActions.previousPage} record={actionRecord} runContext={actionContext} role={role} showIcon={false} variant="outline" />
-          <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} role={role} showIcon={false} variant="outline" />
+          <RegistryActionButton action={reportActions.previousPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
+          <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} access={access} showIcon={false} variant="outline" />
         </div>
       </div>
       {activeRows.length === 0 && !isLoading ? (

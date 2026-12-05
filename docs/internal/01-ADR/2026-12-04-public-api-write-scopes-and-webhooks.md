@@ -290,6 +290,21 @@ New codes go into `client-safe-http-error-codes` and the public registry: `API_K
 | H5 | Revoking a key disables its endpoints and stops its queued deliveries. | N2-3b |
 | H6 | `workshop_order.status_changed` is delivered only for orders whose `source_api_key_id` is the endpoint's key. | N2-5 |
 
+## Implementation notes (AUT-1152)
+
+AUT-1152 implements the public appointment request (`POST /public/v1/appointments`) through the existing MCP write pipeline. Deviations and clarifications:
+
+- **One pipeline.** `McpPublicApiWriteService` calls `runMcpWritePipeline` with the execution name `public_api_appointment` (not a second MCP tool). The pending-action executor is `workshop.public_appointment`. Its platform default is PROPOSE; an AUTO result for an API-key principal is clamped to PROPOSE.
+- **Principal.** `api_key:<id>` is the agent id on proposals, receipts and audit. Receipts and proposals carry `api_key_id`; `on_behalf_of_user_id` is nullable with a CHECK that exactly one of both is set.
+- **Idempotency.** `Idempotency-Key` (UUID) is the `command_id`. A replay returns the stored receipt; another key or another site gets 409 `MCP_COMMAND_IDEMPOTENCY_CONFLICT`. Live calls without a key get 400 `IDEMPOTENCY_KEY_REQUIRED`.
+- **Dry run.** `dry_run=true` is handled by the pipeline itself (`@DryRunSelfHandled()` opts out of the generic interceptor) and writes no order, proposal, receipt or DomainEvent.
+- **Slots.** `GET /public/v1/appointments/slots` is covered by the `appointments:write` scope; the bay is never exposed.
+- **Conflicts.** 409 `PUBLIC_API_SLOT_UNAVAILABLE` at submit and again at apply (`assertCanBook`); 422 `PUBLIC_API_APPOINTMENT_INVALID` for window and input errors.
+- **Bay at submit.** The bay is chosen at submit and reused at apply. If it is taken meanwhile, apply answers 409 even when another bay is free (no holds).
+- **Key only.** Both routes reject a signed-in session member with 403; only an API key may call them.
+- **Proposal expiry** is min(7 days, requested start).
+- **Not implemented** (follow-ups): reschedule/cancel, `order-status:read`, source key on the order, approver link, batch-apply decision input, expiry/anonymisation sweeper, per-key proposal limit, realtime emit, owner scope check, webhook delivery rows.
+
 ## Consequences
 
 **Positive**

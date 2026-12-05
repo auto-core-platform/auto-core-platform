@@ -4,11 +4,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { AuthSession } from '@/api/auth-session'
 import { AppRoutes } from './AppRouteTree'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../locales/de/common.json'
 
 registerGermanUiForTests()
 
 const mocks = vi.hoisted(() => ({
+  role: null as 'ADMIN' | 'OWNER' | 'SALES' | null,
+  accessReady: true,
   sessionQuery: {
     data: undefined as Partial<AuthSession> | undefined,
     isPending: true,
@@ -20,6 +23,11 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/auth-session')>()),
   useAuthSession: () => mocks.sessionQuery,
 }))
+
+vi.mock('@/access/use-access', async () => {
+  const { NO_ACCESS } = await import('@/access/access')
+  return { useAccess: () => (mocks.accessReady ? accessForRole(mocks.role) : NO_ACCESS) }
+})
 
 vi.mock('@/features/i18n/LazyNamespaceLayout', async () => {
   const { Outlet } = await import('react-router-dom')
@@ -41,6 +49,8 @@ vi.mock('./lazy-app-pages', async (importOriginal) => {
 afterEach(() => {
   cleanup()
   mocks.sessionQuery = { data: undefined, isPending: true, isLoading: false }
+  mocks.role = null
+  mocks.accessReady = true
 })
 
 function renderRoute(path: string) {
@@ -63,10 +73,11 @@ describe('AppRouteTree session/flag gates (AUT-1089)', () => {
   })
 
   it.each([
-    ['flag is off', { bankReconciliationEnabled: false, activeRole: 'ADMIN' as const }],
-    ['role is not ADMIN or OWNER', { bankReconciliationEnabled: true, activeRole: 'SALES' as const }],
-  ])('shows 404 on /finance/bank-reconciliation when session is settled and %s', (_case, session) => {
+    ['flag is off', { bankReconciliationEnabled: false }, 'ADMIN' as const],
+    ['role lacks bank_reconciliation.read', { bankReconciliationEnabled: true }, 'SALES' as const],
+  ])('shows 404 on /finance/bank-reconciliation when session is settled and %s', (_case, session, role) => {
     mocks.sessionQuery = { data: session, isPending: false, isLoading: false }
+    mocks.role = role
 
     renderRoute('/finance/bank-reconciliation')
 
@@ -76,9 +87,10 @@ describe('AppRouteTree session/flag gates (AUT-1089)', () => {
 
   it.each(['ADMIN' as const, 'OWNER' as const])(
     'renders BankReconciliationPage when session is settled, flag is on, and role is %s',
-    async (activeRole) => {
+    async (role) => {
+      mocks.role = role
       mocks.sessionQuery = {
-        data: { bankReconciliationEnabled: true, activeRole },
+        data: { bankReconciliationEnabled: true },
         isPending: false,
         isLoading: false,
       }
@@ -89,6 +101,16 @@ describe('AppRouteTree session/flag gates (AUT-1089)', () => {
       expect(screen.queryByText('Seite nicht gefunden')).not.toBeInTheDocument()
     },
   )
+
+  it('shows loading state on /finance/bank-reconciliation while access is not ready, never 404', () => {
+    mocks.accessReady = false
+    mocks.sessionQuery = { data: { bankReconciliationEnabled: true }, isPending: false, isLoading: false }
+
+    renderRoute('/finance/bank-reconciliation')
+
+    expect(screen.getByText(deCommon.pageLoader.loading)).toBeInTheDocument()
+    expect(screen.queryByText('Seite nicht gefunden')).not.toBeInTheDocument()
+  })
 
   it('shows loading state on /vehicles/pickerl-due while session is pending, never 404', () => {
     mocks.sessionQuery = { data: undefined, isPending: true, isLoading: false }

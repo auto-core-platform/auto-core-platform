@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { renderHook, act } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 
 import * as workshopApi from '@/api/workshop'
-import * as authSessionApi from '@/api/auth-session'
 import { toast } from 'sonner'
 import { toastSuccessWithUndo } from '@/lib/toast-actions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -25,9 +25,7 @@ vi.mock('@/api/workshop', () => ({
   useUndoWorkshopOrderNotes: vi.fn(),
 }))
 
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: vi.fn(),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
 vi.mock('@/features/interaction/use-run-workshop-order-notes-undo', () => ({
   useRunWorkshopOrderNotesUndo: vi.fn(),
@@ -51,9 +49,6 @@ describe('useWorkshopOrderActions notes undo pilot', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(useRunWorkshopOrderNotesUndo).mockReturnValue(runNotesUndo)
-    vi.mocked(authSessionApi.useAuthSession).mockReturnValue({
-      data: { activeRole: 'ADMIN' },
-    } as ReturnType<typeof authSessionApi.useAuthSession>)
     vi.mocked(workshopApi.useUpdateWorkshopOrderNotes).mockReturnValue({
       mutateAsync: vi.fn().mockResolvedValue({
         ...order,
@@ -101,9 +96,6 @@ describe('useWorkshopOrderActions optimistic notes and reported issue', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     vi.mocked(useRunWorkshopOrderNotesUndo).mockReturnValue(vi.fn())
-    vi.mocked(authSessionApi.useAuthSession).mockReturnValue({
-      data: { activeRole: 'ADMIN' },
-    } as ReturnType<typeof authSessionApi.useAuthSession>)
     mutateAsync = vi.fn()
     vi.mocked(workshopApi.useUpdateWorkshopOrderNotes).mockReturnValue({
       mutateAsync,

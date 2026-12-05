@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 
 import deEnums from '../../../../../locales/de/enums.json'
 import deHr from '../../../../../locales/de/hr.json'
@@ -17,7 +18,7 @@ const eventPause = deEnums.attendanceEventType.PAUSE
 const eventOut = deEnums.attendanceEventType.CLOCK_OUT
 
 const apiMocks = vi.hoisted(() => ({
-  useAuthSession: vi.fn(),
+  useAccess: vi.fn(),
   useHrMe: vi.fn(),
   useHrMeClock: vi.fn(),
   usePunchClock: vi.fn(),
@@ -27,9 +28,7 @@ const apiMocks = vi.hoisted(() => ({
   useEmployees: vi.fn(),
 }))
 
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: apiMocks.useAuthSession,
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
 
 vi.mock('@/api/hr', () => ({
   useHrMe: apiMocks.useHrMe,
@@ -130,13 +129,11 @@ function createQueryResult<T>(data: T, overrides: Record<string, unknown> = {}) 
   }
 }
 
-function setupMocks(activeRole: 'OWNER' | 'ADMIN' | 'SALES' = 'SALES') {
+function setupMocks(role: 'OWNER' | 'ADMIN' | 'SALES' = 'SALES') {
   const punchClock = vi.fn()
   const punchEmployeeClock = vi.fn()
 
-  apiMocks.useAuthSession.mockReturnValue(
-    createQueryResult({ activeRole }),
-  )
+  apiMocks.useAccess.mockReturnValue(accessForRole(role))
   apiMocks.useHrMe.mockReturnValue(
     createQueryResult({
       employee: linkedEmployee,

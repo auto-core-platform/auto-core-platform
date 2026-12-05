@@ -22,7 +22,7 @@ export function createVehicleNoticeActions(t: TFunction<'vehicles'>) {
     id: ids.vehicleNoticeEdit,
     kind: 'run',
     label: t('notices.edit'),
-    isAllowedForRole: canManageVehicleParties,
+    isAllowed: canManageVehicleParties,
     isEnabled: (notice) => notice.status === 'OPEN' && (notice.type === 'REMARK' || notice.type === 'WARNING'),
     run: (notice, { onEdit }) => onEdit(notice),
   } satisfies NoticeAction
@@ -30,7 +30,7 @@ export function createVehicleNoticeActions(t: TFunction<'vehicles'>) {
     id: ids.vehicleNoticeMarkDone,
     kind: 'run',
     label: t('notices.markDone'),
-    isAllowedForRole: canManageVehicleParties,
+    isAllowed: canManageVehicleParties,
     isEnabled: (notice) => notice.status === 'OPEN' && (notice.type === 'CAMPAIGN' || notice.type === 'RECALL'),
     run: (notice, { onResolve }) => onResolve(notice, 'DONE'),
   } satisfies NoticeAction
@@ -44,7 +44,7 @@ export function createVehicleNoticeActions(t: TFunction<'vehicles'>) {
       description: t('notices.dismissConfirmDescription'),
       confirmLabel: t('notices.dismiss'),
     },
-    isAllowedForRole: canManageVehicleParties,
+    isAllowed: canManageVehicleParties,
     isEnabled: (notice) => notice.status === 'OPEN',
     run: (notice, { onResolve }) => onResolve(notice, 'DISMISSED'),
   } satisfies NoticeAction
@@ -57,7 +57,7 @@ export function createOpenCampaignsPagerActions(t: TFunction<'vehicles'>) {
     id: ids.vehicleOpenCampaignsPrevious,
     kind: 'run',
     label: t('openCampaigns.previous'),
-    isAllowedForRole: canOpenVehicle,
+    isAllowed: canOpenVehicle,
     isEnabled: () => true,
     run: (_record, { onPage }) => onPage(-1),
   } satisfies PagerAction
@@ -65,7 +65,7 @@ export function createOpenCampaignsPagerActions(t: TFunction<'vehicles'>) {
     id: ids.vehicleOpenCampaignsNext,
     kind: 'run',
     label: t('openCampaigns.next'),
-    isAllowedForRole: canOpenVehicle,
+    isAllowed: canOpenVehicle,
     isEnabled: () => true,
     run: (_record, { onPage }) => onPage(1),
   } satisfies PagerAction
@@ -80,7 +80,7 @@ type PaletteVehicle = { id: string }
 type PaletteAction = EntityActionDefinition<PaletteVehicle, RecordActionNavigation>
 
 function noticePaletteAction(
-  base: Pick<NoticeAction, 'id' | 'label' | 'isAllowedForRole' | 'isEnabled'>,
+  base: Pick<NoticeAction, 'id' | 'label' | 'isAllowed' | 'isEnabled'>,
   notices: readonly VehicleNotice[],
 ): PaletteAction {
   const targets = notices.filter((notice) => base.isEnabled(notice))
@@ -88,7 +88,7 @@ function noticePaletteAction(
     id: base.id,
     label: base.label,
     kind: 'dialog',
-    isAllowedForRole: base.isAllowedForRole,
+    isAllowed: base.isAllowed,
     isEnabled: () => targets.length > 0,
     children: () =>
       targets.map((notice) => {

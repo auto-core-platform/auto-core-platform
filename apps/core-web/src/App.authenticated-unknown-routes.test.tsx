@@ -2,6 +2,7 @@
  * AUT-222: Authenticated unknown routes show a 404 page inside the app shell.
  */
 
+import { accessForRole } from '@/access/test-access'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -13,6 +14,7 @@ const mockUseAuth = vi.fn()
 const mockUseAuthSession = vi.fn()
 const mockUseSwitchTenant = vi.fn()
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => mockUseAuth(),
 }))

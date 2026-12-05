@@ -1,3 +1,4 @@
+import { can, type Access } from '@/access/access'
 import { getVisibleNavGroups, type NavAccessContext, type NavItem } from './nav-config'
 
 /**
@@ -21,22 +22,22 @@ export const PHONE_NAV_DESTINATIONS: Record<PhoneNavVariant, readonly PhoneNavDe
     { id: 'workshop-orders', labelKey: 'phoneNav.orders' },
     { id: 'workshop-planner', labelKey: 'phoneNav.appointments' },
   ],
-  // Every other role: Dashboard and Orders.
+  // Every other profile: Dashboard and Orders.
   default: [
     { id: 'dashboard', labelKey: 'phoneNav.dashboard' },
     { id: 'workshop-orders', labelKey: 'phoneNav.orders' },
   ],
 }
 
-/** `SALES` is the front-desk tenant role; the generated role enum has no separate service advisor. */
-export function getPhoneNavVariant(activeRole: string | null): PhoneNavVariant {
-  return activeRole === 'SALES' ? 'advisor' : 'default'
+/** The front-desk profile issues invoices but does not manage finance settings; the role enum has no separate service advisor. */
+export function getPhoneNavVariant(access: Access): PhoneNavVariant {
+  return can(access, 'invoice.issue') && !can(access, 'finance.settings.update') ? 'advisor' : 'default'
 }
 
 /** The visible sidebar entries the role shows as bottom bar destinations, in bar order. */
 export function getPhoneNavDestinations(context: NavAccessContext): (NavItem & { phoneLabelKey: PhoneNavDestination['labelKey'] })[] {
   const items = getVisibleNavGroups(context).flatMap((group) => group.items)
-  return PHONE_NAV_DESTINATIONS[getPhoneNavVariant(context.activeRole)].flatMap(({ id, labelKey }) => {
+  return PHONE_NAV_DESTINATIONS[getPhoneNavVariant(context.access)].flatMap(({ id, labelKey }) => {
     const item = items.find((candidate) => candidate.id === id)
     return item ? [{ ...item, phoneLabelKey: labelKey }] : []
   })

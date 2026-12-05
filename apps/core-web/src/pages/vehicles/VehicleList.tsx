@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
@@ -143,7 +143,7 @@ function VehicleListCreate({ onCreate }: Pick<ComponentProps<typeof VehicleDialo
   const actions = createVehiclePageActions(t)
   const actionNavigation = useRecordActionNavigation()
   const { open: createDialogOpen, onOpenChange: setCreateDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.vehicleCreate)
-  const role = useAuthRole()
+  const access = useActionAccess()
 
   return (
     <>
@@ -151,7 +151,7 @@ function VehicleListCreate({ onCreate }: Pick<ComponentProps<typeof VehicleDialo
         <div className="min-w-0 max-sm:w-full">
           <h1 className="text-2xl font-semibold tracking-tight">{t('list.title')}</h1>
         </div>
-        <RegistryActionButton variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} role={role} />
+        <RegistryActionButton variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} access={access} />
       </div>
 
       <VehicleDialog open={createDialogOpen} onOpenChange={setCreateDialogOpen} onCreate={onCreate} />

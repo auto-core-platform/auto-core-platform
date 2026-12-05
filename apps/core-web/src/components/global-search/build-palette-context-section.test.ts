@@ -3,6 +3,8 @@ import type { TFunction } from 'i18next'
 import { createElement } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import type { LoanerBooking } from '@/api/loaner-vehicles'
 import type { TyreSet } from '@/api/tyre-storage'
 import type { WarrantyClaim, WorkshopOrder } from '@/api/types'
@@ -61,11 +63,13 @@ const translations = {
   vehicleStock: i18n.getFixedT('de', 'vehicleStock') as TFunction<'vehicleStock'>,
 }
 
-function buildSection(role: string | undefined, record: TyreSet = tyreSet, query = '') {
+type TestRole = FixtureRole | null | undefined
+
+function buildSection(role: TestRole, record: TyreSet = tyreSet, query = '') {
   const navigate = vi.fn()
   const section = buildPaletteContextSection(
     { entity: 'tyre_set', id: record.id },
-    role,
+    accessForRole(role),
     query,
     { tyreSet: record },
     translations,
@@ -85,16 +89,16 @@ function buildSection(role: string | undefined, record: TyreSet = tyreSet, query
 afterEach(cleanup)
 
 describe('tyre set palette context', () => {
-  it.each(['OWNER', 'ADMIN', 'SALES', 'TECH'])('offers the same registered page and palette action to %s', (role) => {
+  it.each(['OWNER', 'ADMIN', 'SALES', 'TECH'] as const)('offers the same registered page and palette action to %s', (role) => {
     const { section, navigate } = buildSection(role)
     expect(section?.items.map((item) => item.id)).toEqual(['tyreSet.recordTyreMeasurement'])
     const action = section!.items[0]
     expect(isRegisteredEntityActionId(action.id)).toBe(true)
     expect(action.label).toBe('Reifenmessung erfassen')
     const definition = createTyreSetTyreMeasurementAction(translations.workshop)
-    expect(definition.isAllowedForRole).toBe(canRecordTyreMeasurement)
+    expect(definition.isAllowed).toBe(canRecordTyreMeasurement)
     render(createElement(RegistryActionButton<TyreSet, TyreSetRowActionContext>, {
-      action: definition, record: tyreSet, runContext: { navigate }, role,
+      action: definition, record: tyreSet, runContext: { navigate }, access: accessForRole(role),
     }))
     const button = screen.getByRole('button', { name: 'Reifenmessung erfassen' })
     expect(button).toHaveAttribute('data-action-id', 'tyreSet.recordTyreMeasurement')
@@ -106,8 +110,8 @@ describe('tyre set palette context', () => {
     ])
   })
 
-  it.each(['ACCOUNTANT', 'SERVICE_ADVISOR', 'MECHANIC', 'SUPER_ADMIN', 'owner', '', undefined])(
-    'hides measurement from unsupported role %s',
+  it.each(['ACCOUNTING', 'DEMO', null, undefined] as const)(
+    'hides measurement from role %s without the permission',
     (role) => expect(buildSection(role).section).toBeNull(),
   )
 
@@ -146,13 +150,13 @@ describe('work order measurement page and palette parity', () => {
     createdAt: '2026-01-01T12:00:00Z',
   }
 
-  it.each(['OWNER', 'ADMIN', 'SALES', 'TECH', 'ACCOUNTANT', 'MECHANIC', undefined])(
+  it.each(['OWNER', 'ADMIN', 'SALES', 'TECH', 'ACCOUNTING', 'DEMO', null, undefined] as const)(
     'uses identical role gating and deep links for an invoiced order (%s)',
     (role) => {
       const navigate = vi.fn()
       const workshop = { navigate, generatePdf: {} as never, t: translations.workshop }
       const section = buildPaletteContextSection(
-        { entity: 'workshop_order', id: order.id }, role, '', { order }, translations,
+        { entity: 'workshop_order', id: order.id }, accessForRole(role), '', { order }, translations,
         {
           workshop,
           customer: { navigate, onDelete: vi.fn(), t: translations.customers },
@@ -165,9 +169,9 @@ describe('work order measurement page and palette parity', () => {
       )
       const action = section?.items.find((item) => item.id === 'workOrder.recordTyreMeasurement')
       const definition = createWorkshopOrderTyreMeasurementAction(translations.workshop)
-      expect(definition.isAllowedForRole).toBe(canRecordTyreMeasurement)
+      expect(definition.isAllowed).toBe(canRecordTyreMeasurement)
       render(createElement(RegistryActionButton<WorkshopOrderListRow, WorkshopOrderRowActionContext>, {
-        action: definition, record: workshopOrderToListRow(order), runContext: workshop, role,
+        action: definition, record: workshopOrderToListRow(order), runContext: workshop, access: accessForRole(role),
       }))
       const button = screen.queryByRole('button', { name: 'Reifenmessung erfassen' })
       if (role === 'OWNER' || role === 'ADMIN' || role === 'SALES' || role === 'TECH') {
@@ -225,7 +229,7 @@ describe('work order notes undo palette context', () => {
     }
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: openOrder.id },
-      'ADMIN',
+      accessForRole('ADMIN'),
       '',
       { order: openOrder },
       translations,
@@ -263,7 +267,7 @@ describe('work order notes undo palette context', () => {
     const staleOrder = { ...openOrder, updatedAt: '2026-11-05T13:00:00.000Z' }
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: staleOrder.id },
-      'ADMIN',
+      accessForRole('ADMIN'),
       '',
       { order: staleOrder },
       translations,
@@ -311,7 +315,7 @@ describe('work order reschedule and task status in Cmd+K', () => {
     updatedAt: '2026-08-21T06:00:00.000Z',
   }
 
-  function sectionFor(role: string) {
+  function sectionFor(role: FixtureRole) {
     const updateTaskStatus = vi.fn()
     const reschedule = vi.fn()
     const navigate = vi.fn()
@@ -324,7 +328,7 @@ describe('work order reschedule and task status in Cmd+K', () => {
     }
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: order.id },
-      role,
+      accessForRole(role),
       '',
       { order },
       translations,
@@ -377,7 +381,7 @@ describe('work order reschedule and task status in Cmd+K', () => {
     const { section } = sectionFor('ADMIN')
     const inProgress = buildPaletteContextSection(
       { entity: 'workshop_order', id: order.id },
-      'ADMIN',
+      accessForRole('ADMIN'),
       '',
       { order: { ...order, status: 'IN_PROGRESS' } },
       translations,
@@ -422,12 +426,12 @@ describe('credit note print page and palette parity', () => {
     }
   }
 
-  function buildCreditNoteSection(role: string | undefined, note: CreditNoteResponseDto) {
+  function buildCreditNoteSection(role: TestRole, note: CreditNoteResponseDto) {
     const navigate = vi.fn()
     const generateAndDownload = vi.fn().mockResolvedValue(true)
     const section = buildPaletteContextSection(
       { entity: 'credit_note', id: note.id },
-      role,
+      accessForRole(role),
       '',
       { creditNote: note },
       translations,
@@ -455,10 +459,10 @@ describe('credit note print page and palette parity', () => {
     ['SALES', '2026-03-02T00:00:00.000Z', true],
     ['SALES', null, false],
     ['TECH', '2026-03-02T00:00:00.000Z', false],
-  ])('offers the same registered print action to %s (pdfGeneratedAt=%s)', (role, pdfGeneratedAt, visible) => {
+  ] as const)('offers the same registered print action to %s (pdfGeneratedAt=%s)', (role, pdfGeneratedAt, visible) => {
     const { section } = buildCreditNoteSection(role, makeCreditNote({ pdfGeneratedAt }))
     const definition = createCreditNotePrintAction(translations.finance)
-    expect(definition.isAllowedForRole).toBe(canPrintCreditNote)
+    expect(definition.isAllowed).toBe(canPrintCreditNote)
     if (!visible) {
       expect(section).toBeNull()
       return
@@ -469,9 +473,9 @@ describe('credit note print page and palette parity', () => {
     expect(action.label).toBe('Drucken')
     render(createElement(RegistryActionButton<CreditNoteActionRecord, CreditNoteRowActionContext>, {
       action: definition,
-      record: creditNoteToActionRecord(makeCreditNote({ pdfGeneratedAt }), role),
+      record: creditNoteToActionRecord(makeCreditNote({ pdfGeneratedAt }), accessForRole(role)),
       runContext: { t: translations.finance, generateAndDownload: vi.fn() },
-      role,
+      access: accessForRole(role),
     }))
     expect(screen.getByRole('button', { name: 'Drucken' })).toHaveAttribute(
       'data-action-id',
@@ -539,11 +543,11 @@ describe('work order page actions in the palette (AUT-703)', () => {
     updatedAt: '2026-11-20T10:00:00.000Z',
   } as unknown as WarrantyClaim
 
-  function sectionFor(role: string, cancelLoanerBooking?: (bookingId: string) => void) {
+  function sectionFor(role: FixtureRole, cancelLoanerBooking?: (bookingId: string) => void) {
     const navigate = vi.fn()
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: completedOrder.id },
-      role,
+      accessForRole(role),
       '',
       { order: completedOrder, warrantyClaims: [draftClaim] },
       translations,
@@ -624,11 +628,11 @@ describe('loaner booking protocol print in Cmd+K', () => {
     loanerVehicle: { id: 'loaner-1', displayName: 'VW Golf' },
   } as unknown as LoanerBooking
 
-  function printSection(role: string) {
+  function printSection(role: FixtureRole) {
     const navigate = vi.fn()
     return buildPaletteContextSection(
       { entity: 'loaner_booking', id: booking.id },
-      role,
+      accessForRole(role),
       '',
       { loanerBooking: booking },
       translations,
@@ -715,11 +719,11 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     overrun_threshold_pct: '15.00',
   }
 
-  function buildOrderSection(role: string | undefined, workOrderEstimate: WorkshopEstimate | null = null) {
+  function buildOrderSection(role: TestRole, workOrderEstimate: WorkshopEstimate | null = null) {
     const navigate = vi.fn()
     const section = buildPaletteContextSection(
       { entity: 'workshop_order', id: openOrder.id },
-      role,
+      accessForRole(role),
       '',
       { order: openOrder, workOrderEstimate },
       translations,
@@ -793,7 +797,7 @@ describe('vehicle notices in Cmd+K (AUT-642)', () => {
     const navigate = vi.fn()
     const section = buildPaletteContextSection(
       { entity: 'vehicle', id: 'veh-1' },
-      role,
+      accessForRole(role as FixtureRole),
       '',
       { vehicle, vehicleNotices } as never,
       translations,
@@ -851,7 +855,7 @@ describe('vehicle notices in Cmd+K (AUT-642)', () => {
     const build = (noticeTargets: { id: string; label: string }[]) => {
       const navigate = vi.fn()
       const section = buildPaletteContextSection(
-        { entity: 'workshop_order', id: order.id }, 'SALES', '', { order, noticeTargets },
+        { entity: 'workshop_order', id: order.id }, accessForRole('SALES'), '', { order, noticeTargets },
         translations,
         {
           workshop: { navigate, generatePdf: {} as never, t: translations.workshop },

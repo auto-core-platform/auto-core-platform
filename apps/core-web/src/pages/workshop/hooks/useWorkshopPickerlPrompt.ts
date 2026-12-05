@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { useVehicleInspectionRecords } from '@/api/vehicle-inspection-records'
 import type { WorkshopOrder, WorkshopTask } from '@/api/types'
@@ -12,13 +13,14 @@ import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
  */
 export function useWorkshopPickerlPrompt(order: WorkshopOrder, tasks: WorkshopTask[]) {
   const sessionQuery = useAuthSession()
+  const access = useAccess()
   const pickerlAvailable = selectEffectiveCapabilities(sessionQuery.data)?.pickerl57a === true
   const inspectionRecordsQuery = useVehicleInspectionRecords(order.vehicle.id, pickerlAvailable)
   const [open, setOpen] = useState(false)
   const [inspectedOn, setInspectedOn] = useState<string>()
   const promptedTaskIds = useRef(new Set<string>())
 
-  const canManagePickerl = pickerlAvailable && canRecordVehicleInspection(sessionQuery.data?.activeRole)
+  const canManagePickerl = pickerlAvailable && canRecordVehicleInspection(access)
   const completedPickerlTask = tasks.find(
     (task) => task.title === PICKERL_TASK_TITLE && task.status === 'DONE',
   )

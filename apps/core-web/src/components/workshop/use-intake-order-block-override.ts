@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isLegacyOwner } from '@/access/legacy-roles'
 import type { Customer } from '@/api/types'
 import { useAuthSession } from '@/api/auth-session'
 import type { IntakeCustomerMode, IntakeTab } from '@/features/workshop/intake-form'
@@ -21,7 +22,7 @@ export function useIntakeOrderBlockOverride(params: {
         : null
 
   const blockedForOrders = activeCustomer?.block_level === 'ALL'
-  const isOwner = activeRole === 'OWNER'
+  const isOwner = isLegacyOwner(activeRole)
   const preventsSubmit =
     blockedForOrders && (!isOwner || !overrideEnabled || !overrideReason.trim())
 

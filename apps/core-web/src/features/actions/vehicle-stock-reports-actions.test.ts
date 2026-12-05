@@ -1,3 +1,4 @@
+import { accessForRole } from '@/access/test-access'
 import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
 
@@ -38,7 +39,7 @@ describe('Vehicle stock reports registry actions (AUT-1167)', () => {
     const actions = listVehicleStockReportsActions(t)
     const palette = (rec: VehicleStockReportsActionRecord) =>
       Object.fromEntries(
-        mapRegistryActionsToPalette(actions, 'ADMIN', rec, makeContext(), () => '').map((item) => [item.id, !item.disabled]),
+        mapRegistryActionsToPalette(actions, accessForRole('ADMIN'), rec, makeContext(), () => '').map((item) => [item.id, !item.disabled]),
       )
     const first = palette(record({ page: 1, pageCount: 3 }))
     expect(first['vehicleStockReports.previousPage']).toBe(false)
@@ -68,11 +69,12 @@ describe('Vehicle stock reports registry actions (AUT-1167)', () => {
     expect(context.navigate).toHaveBeenCalledWith('/vehicle-stock')
   })
 
-  it('keeps every action for each signed-in role and hides it only without a role', () => {
+  it('keeps every action for each signed-in role and hides it only without access', () => {
     const actions = listVehicleStockReportsActions(t)
-    expect(filterEntityActions(actions, 'TECH', record({ page: 2 }))).toHaveLength(actions.length)
-    expect(filterEntityActions(actions, 'ADMIN', record({ page: 2 }))).toHaveLength(actions.length)
-    expect(filterEntityActions(actions, '', record())).toEqual([])
-    expect(mapRegistryActionsToPalette(actions, '', record(), makeContext(), () => '')).toEqual([])
+    expect(filterEntityActions(actions, accessForRole('SALES'), record({ page: 2 }))).toHaveLength(actions.length)
+    expect(filterEntityActions(actions, accessForRole('ADMIN'), record({ page: 2 }))).toHaveLength(actions.length)
+    expect(filterEntityActions(actions, accessForRole('TECH'), record({ page: 2 }))).toHaveLength(actions.length)
+    expect(filterEntityActions(actions, accessForRole(null), record())).toEqual([])
+    expect(mapRegistryActionsToPalette(actions, accessForRole(null), record(), makeContext(), () => '')).toEqual([])
   })
 })

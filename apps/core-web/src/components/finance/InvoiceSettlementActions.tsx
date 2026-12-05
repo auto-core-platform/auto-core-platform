@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import type { Access } from '@/access/access'
 import {
   useCancelFiscalReceipt,
   useInvoiceSettlement,
@@ -26,7 +27,7 @@ import { useSettlementToasts } from './useSettlementToasts'
 type Props = {
   invoiceId: string
   invoiceStatus: string
-  activeRole: string | undefined
+  access: Access
 }
 
 function ExternalReceiptFields({
@@ -68,7 +69,7 @@ function ExternalReceiptFields({
 
 type SettlementActionProps = {
   invoiceId: string
-  role: string | undefined
+  access: Access
   action: ReturnType<typeof createInvoiceSettlementActions>[keyof ReturnType<typeof createInvoiceSettlementActions>]
   run: (method?: 'CASH' | 'CARD') => void
   pending: boolean
@@ -78,19 +79,19 @@ type SettlementActionProps = {
 }
 
 function SettlementActionButton({
-  invoiceId, role, action, run, pending, paletteEnabled = true, variant, size,
+  invoiceId, access, action, run, pending, paletteEnabled = true, variant, size,
 }: SettlementActionProps) {
   const record = { id: invoiceId }
   const runContext = { run }
   usePublishCurrentRecordActions(
-    'invoice', record, !pending && paletteEnabled ? [action] : [], runContext, role, '',
+    'invoice', record, !pending && paletteEnabled ? [action] : [], runContext, access, '',
   )
   return (
     <RegistryActionButton
       action={action}
       record={record}
       runContext={runContext}
-      role={role}
+      access={access}
       variant={variant}
       size={size}
       disabled={pending}
@@ -101,8 +102,8 @@ function SettlementActionButton({
 }
 
 function RecordControls({
-  invoiceId, role, form,
-}: Pick<SettlementActionProps, 'invoiceId' | 'role'> & { form: ReturnType<typeof useRecordSettlementForm> }) {
+  invoiceId, access, form,
+}: Pick<SettlementActionProps, 'invoiceId' | 'access'> & { form: ReturnType<typeof useRecordSettlementForm> }) {
   const { t } = useTranslation('finance')
 
   return (
@@ -118,7 +119,7 @@ function RecordControls({
       </Select>
       <SettlementActionButton
         invoiceId={invoiceId}
-        role={role}
+        access={access}
         action={createInvoiceSettlementActions(t).record}
         run={form.submit}
         pending={form.isPending}
@@ -130,8 +131,8 @@ function RecordControls({
 }
 
 function ReconcileButton({
-  invoiceId, role, idempotencyKey,
-}: Pick<SettlementActionProps, 'invoiceId' | 'role'> & { idempotencyKey: string | undefined }) {
+  invoiceId, access, idempotencyKey,
+}: Pick<SettlementActionProps, 'invoiceId' | 'access'> & { idempotencyKey: string | undefined }) {
   const { t } = useTranslation('finance')
   const toasts = useSettlementToasts()
   const reconcile = useReconcileSettlement(invoiceId, idempotencyKey)
@@ -139,7 +140,7 @@ function ReconcileButton({
   return (
     <SettlementActionButton
       invoiceId={invoiceId}
-      role={role}
+      access={access}
       action={createInvoiceSettlementActions(t).reconcile}
       size="sm"
       pending={reconcile.isPending}
@@ -149,8 +150,8 @@ function ReconcileButton({
 }
 
 function CancelReceiptButton({
-  invoiceId, role, receiptId,
-}: Pick<SettlementActionProps, 'invoiceId' | 'role'> & { receiptId: string }) {
+  invoiceId, access, receiptId,
+}: Pick<SettlementActionProps, 'invoiceId' | 'access'> & { receiptId: string }) {
   const { t } = useTranslation('finance')
   const toasts = useSettlementToasts()
   const cancel = useCancelFiscalReceipt(invoiceId)
@@ -158,7 +159,7 @@ function CancelReceiptButton({
   return (
     <SettlementActionButton
       invoiceId={invoiceId}
-      role={role}
+      access={access}
       action={createInvoiceSettlementActions(t).cancel}
       size="sm"
       pending={cancel.isPending}
@@ -176,7 +177,7 @@ type SettlementUiState = ReturnType<typeof settlementState>
 
 type InvoiceSettlementActionsBodyProps = {
   invoiceId: string
-  role: string | undefined
+  access: Access
   needsExternalReceipt: boolean
   form: ReturnType<typeof useRecordSettlementForm>
   payment: Parameters<typeof settlementState>[1]
@@ -184,7 +185,7 @@ type InvoiceSettlementActionsBodyProps = {
 
 function InvoiceSettlementActionsBody({
   invoiceId,
-  role,
+  access,
   needsExternalReceipt,
   form,
   payment,
@@ -208,18 +209,18 @@ function InvoiceSettlementActionsBody({
         {showRecord ? (
           <RecordControls
             invoiceId={invoiceId}
-            role={role}
+            access={access}
             form={form}
           />
         ) : null}
         {showReconcile ? (
           <ReconcileButton
             invoiceId={invoiceId}
-            role={role}
+            access={access}
             idempotencyKey={hasOpenReceipt ? payment?.idempotencyKey : undefined}
           />
         ) : null}
-        {showCancel && signedNormal ? <CancelReceiptButton invoiceId={invoiceId} role={role} receiptId={signedNormal.id} /> : null}
+        {showCancel && signedNormal ? <CancelReceiptButton invoiceId={invoiceId} access={access} receiptId={signedNormal.id} /> : null}
       </div>
     </div>
   )
@@ -236,7 +237,7 @@ export function InvoiceSettlementActions(props: Props) {
 function InvoiceSettlementActionsLoaded({
   invoiceId,
   invoiceStatus,
-  activeRole: role,
+  access,
 }: Props) {
   const { data } = useInvoiceSettlement(invoiceId)
   const rksvMode = data?.rksvMode
@@ -249,14 +250,14 @@ function InvoiceSettlementActionsLoaded({
     data?.outstanding,
   )
 
-  const visibility = settlementVisibility(canManageCreditNotes(role), rksvMode, invoiceStatus)
+  const visibility = settlementVisibility(canManageCreditNotes(access), rksvMode, invoiceStatus)
   if (visibility === 'hidden') return null
   if (visibility === 'fiscalOff') return <SettlementFiscalOffNotice />
 
   return (
     <InvoiceSettlementActionsBody
       invoiceId={invoiceId}
-      role={role}
+      access={access}
       needsExternalReceipt={needsExternalReceipt}
       form={form}
       payment={payment}

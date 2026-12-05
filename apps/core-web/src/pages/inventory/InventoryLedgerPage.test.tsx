@@ -2,17 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import InventoryLedgerPage from './InventoryLedgerPage'
 
 registerGermanUiForTests()
 
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({
-    data: { activeRole: 'ADMIN' },
-  }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
 vi.mock('@/api/inventory', () => ({
   useInventoryItem: () => ({

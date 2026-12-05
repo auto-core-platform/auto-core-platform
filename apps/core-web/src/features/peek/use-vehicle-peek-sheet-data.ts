@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
 import { useVehicle } from '@/api/vehicles'
-import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { createVehicleRowActions } from '@/features/actions/vehicle-row-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { vehicleToListRow } from './VehiclePeekContent'
@@ -12,7 +12,7 @@ export function useVehiclePeekSheetData(peekId: string | null) {
   const { t } = useTranslation('vehicles')
   const navigate = useNavigate()
   const { data: vehicle, isLoading } = useVehicle(peekId ?? '')
-  const role = useAuthRole()
+  const access = useActionAccess()
 
   const listRow = useMemo(() => (vehicle ? vehicleToListRow(vehicle) : null), [vehicle])
   const actionDefinitions = useMemo(() => createVehicleRowActions(t), [t])
@@ -30,7 +30,7 @@ export function useVehiclePeekSheetData(peekId: string | null) {
     t,
     vehicle,
     isLoading,
-    role,
+    access,
     listRow,
     actionDefinitions,
     runContext,

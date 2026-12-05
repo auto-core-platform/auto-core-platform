@@ -19,7 +19,8 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { canManageCustomerNotes } from '@/features/actions/action-role-predicates'
-import { useAuthSession } from '@/api/auth-session'
+import type { Access } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { formatDateTime } from '@/lib/format'
 import { formatTenantMemberRole } from '@/lib/i18n'
 
@@ -141,14 +142,14 @@ function CustomerNoteEditForm({
 function CustomerNoteRow({
   note,
   customerId,
-  role,
+  access,
   onSaveEdit,
   isSavingEdit,
   mutations,
 }: {
   note: CustomerNote
   customerId: string
-  role: string | undefined
+  access: Access
   onSaveEdit: (noteId: string, body: string) => Promise<boolean>
   isSavingEdit: boolean
   mutations: ReturnType<typeof useCustomerNoteActionMutations>
@@ -162,7 +163,7 @@ function CustomerNoteRow({
   const buttonClass = 'h-8 w-8 max-sm:min-h-11 max-sm:min-w-11 [&_svg]:mr-0'
 
   useActionParamOpen(customerNoteEditId(note.id), () => {
-    if (edit.isAllowedForRole(role)) setIsEditing(true)
+    if (edit.isAllowed(access)) setIsEditing(true)
   })
 
   async function handleSave(trimmed: string) {
@@ -203,9 +204,9 @@ function CustomerNoteRow({
               {note.author_role ? ` · ${formatTenantMemberRole(note.author_role)}` : ''}
             </span>
             <div className='flex items-center gap-1'>
-              <RegistryActionButton variant='ghost' size='icon' className={buttonClass} aria-label={pin.label} label='' action={pin} record={note} runContext={mutations} role={role} />
-              <RegistryActionButton variant='ghost' size='icon' className={buttonClass} aria-label={edit.label} label='' action={edit} record={note} runContext={navigation} role={role} />
-              <RegistryActionButton variant='ghost' size='icon' className={buttonClass + ' text-destructive hover:text-destructive'} aria-label={actions.remove.label} label='' action={actions.remove} record={note} runContext={mutations} role={role} />
+              <RegistryActionButton variant='ghost' size='icon' className={buttonClass} aria-label={pin.label} label='' action={pin} record={note} runContext={mutations} access={access} />
+              <RegistryActionButton variant='ghost' size='icon' className={buttonClass} aria-label={edit.label} label='' action={edit} record={note} runContext={navigation} access={access} />
+              <RegistryActionButton variant='ghost' size='icon' className={buttonClass + ' text-destructive hover:text-destructive'} aria-label={actions.remove.label} label='' action={actions.remove} record={note} runContext={mutations} access={access} />
             </div>
           </div>
         </>
@@ -216,9 +217,8 @@ function CustomerNoteRow({
 
 export function CustomerNotesCard({ customerId }: { customerId: string }) {
   const { t } = useTranslation('customers')
-  const { data: session } = useAuthSession()
-  const role = session?.activeRole
-  const canManage = canManageCustomerNotes(role)
+  const access = useAccess()
+  const canManage = canManageCustomerNotes(access)
   const { data, isLoading, error, refetch } = useCustomerNotes(customerId)
   const updateNote = useUpdateCustomerNote(customerId)
   const mutations = useCustomerNoteActionMutations(customerId)
@@ -272,7 +272,7 @@ export function CustomerNotesCard({ customerId }: { customerId: string }) {
               <CustomerNoteRow
                 key={note.id}
                 note={note}
-                role={role}
+                access={access}
                 customerId={customerId}
                 onSaveEdit={handleSaveEdit}
                 isSavingEdit={updateNote.isPending}

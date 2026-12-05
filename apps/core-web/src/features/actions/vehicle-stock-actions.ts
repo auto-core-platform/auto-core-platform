@@ -78,7 +78,7 @@ export function createVehicleStockListActions(t: TFunction<'vehicleStock'>) {
     kind: 'navigate',
     label: t('stockList.reports'),
     icon: BarChart3,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: () => true,
     run: (_record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.vehicleStockReports)
@@ -90,7 +90,7 @@ export function createVehicleStockListActions(t: TFunction<'vehicleStock'>) {
     kind: 'navigate',
     label: t('stockList.addVehicle'),
     icon: Plus,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: () => true,
     run: (_record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.vehicleStockPurchaseNew)
@@ -114,7 +114,7 @@ export function createVehicleStockDeleteDraftAction(
       description: t('stockList.deleteDraftConfirm'),
       confirmLabel: t('shared.delete'),
     },
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: (row) => Boolean(row.draft_purchase_id),
     run: (row, { onDeleteDraft }) => {
       if (row.draft_purchase_id) {
@@ -130,7 +130,7 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     kind: 'navigate',
     label: t('stockDetail.backAria'),
     icon: ArrowLeft,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: () => true,
     run: (_record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.vehicleStock)
@@ -142,7 +142,7 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     kind: 'navigate',
     label: t('listing.title'),
     icon: Megaphone,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: () => true,
     run: (record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.vehicleStockListing.replace(':vehicleId', record.id))
@@ -154,7 +154,7 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     kind: 'run',
     label: t('stockDetail.stockPrep'),
     icon: Wrench,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: (record) => isVehicleStockSellable(record),
     whenUnavailable: 'disable',
     run: (record, { startPrep }) => startPrep(record),
@@ -165,7 +165,7 @@ export function createVehicleStockDetailActions(t: TFunction<'vehicleStock'>) {
     kind: 'navigate',
     label: t('stockDetail.sell'),
     icon: BadgeEuro,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: (record) => isVehicleStockSellable(record),
     whenUnavailable: 'disable',
     run: (record, { navigate }) => {
@@ -182,7 +182,7 @@ export function createVehiclePurchaseActions(t: TFunction<'vehicleStock'>) {
     kind: 'navigate',
     label: t('purchase.backAria'),
     icon: ArrowLeft,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: () => true,
     run: (_record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.vehicleStock)
@@ -194,7 +194,7 @@ export function createVehiclePurchaseActions(t: TFunction<'vehicleStock'>) {
     kind: 'run',
     label: t('purchase.receive'),
     icon: PackageCheck,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: (record) => Boolean(record.id) && record.isDraft,
     whenUnavailable: 'disable',
     run: (record, { receive: receiveFn }) => receiveFn(record.id),
@@ -214,7 +214,7 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     label: t('sale.backAria'),
     labelFor: (record) => vehicleSaleBackLabel(t, record.vehicleId),
     icon: ArrowLeft,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: () => true,
     run: (record, { navigate }) => {
       navigate(record.vehicleId ? `/vehicle-stock/${record.vehicleId}` : APP_ROUTE_PATHS.vehicleStock)
@@ -226,7 +226,7 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     kind: 'run',
     label: t('sale.downloadKaufvertrag'),
     icon: Download,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: (record) =>
       Boolean(record.id) &&
       !record.isFinalizing &&
@@ -242,7 +242,7 @@ export function createVehicleSaleActions(t: TFunction<'vehicleStock'>) {
     kind: 'run',
     label: t('sale.finalizeInvoice'),
     icon: CheckCircle2,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: (record) =>
       Boolean(record.id) && record.isDraft && !record.isFinalizing && !record.isSaving,
     whenUnavailable: 'disable',

@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../../locales/de/common.json'
 import deFinance from '../../../../../locales/de/finance.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -22,6 +23,7 @@ const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
 
 const navigateMock = vi.hoisted(() => vi.fn())
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/purchase-orders')
 vi.mock('@/api/inventory')
 vi.mock('@/api/usePurchaseInvoices')

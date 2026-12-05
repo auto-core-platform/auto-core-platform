@@ -1,3 +1,4 @@
+import type { FixtureRole } from '@/access/role-permissions'
 import { cleanup, fireEvent, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -18,6 +19,11 @@ vi.mock('react-router-dom', async () => {
 
 vi.mock('@/hooks/useGlobalSearch')
 vi.mock('@/api/auth-session', async (original) => ({ ...await original<typeof import('@/api/auth-session')>(), useAuthSession: vi.fn() }))
+const accessState = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole(accessState.role) }
+})
 vi.mock('@/api/sites', () => ({
   useMySites: () => ({ data: [{ id: 'site-1', code: 'W', name: 'Wien', legalEntityId: 'le-1' }] }),
 }))
@@ -78,6 +84,7 @@ const customer = {
 }
 
 function mockSession(activeRole: 'ADMIN' | 'SALES' | 'TECH' = 'ADMIN') {
+  accessState.role = activeRole
   vi.mocked(authSession.useAuthSession).mockReturnValue({
     data: {
       userId: 'user-1',

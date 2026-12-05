@@ -8,7 +8,7 @@ import { useRecordActionNavigation } from '@/features/actions/use-record-action-
 import { useTranslation } from 'react-i18next'
 import type { components } from '@/api/generated/openapi'
 import { useOpenPickerlWorkshopOrder } from '@/api/vehicles'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { useVehicleInspectionRecords } from '@/api/vehicle-inspection-records'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { StatusBadge } from '@/components/status/StatusBadge'
@@ -82,9 +82,8 @@ export function VehiclePickerlSection({
   const connectionsQuery = useInspectionSourceConnections()
   const primaryConnectionId = connectionsQuery.data?.data[0]?.id
   const actionNavigation = useRecordActionNavigation()
-  const sessionQuery = useAuthSession()
-  const role = sessionQuery.data?.activeRole
-  const canRecord = canRecordVehicleInspection(role)
+  const access = useAccess()
+  const canRecord = canRecordVehicleInspection(access)
   const { data: records = [], isLoading } = useVehicleInspectionRecords(vehicleId)
   const openOrderQuery = useOpenPickerlWorkshopOrder(vehicleId)
   const actions = createVehicleInspectionActions(t)
@@ -136,10 +135,10 @@ export function VehiclePickerlSection({
           </div>
         </div>
         <div className='flex flex-wrap gap-2'>
-          <RegistryActionButton size='sm' variant='default' action={actions.record} record={record} runContext={actionNavigation} role={role} />
-          <RegistryActionButton size='sm' action={actions.import} record={record} runContext={actionNavigation} role={role} />
-          <RegistryActionButton size='sm' action={actions.openOrder} record={record} runContext={actionNavigation} role={role} />
-          <RegistryActionButton size='sm' action={actions.createOrder} record={record} runContext={actionNavigation} role={role} />
+          <RegistryActionButton size='sm' variant='default' action={actions.record} record={record} runContext={actionNavigation} access={access} />
+          <RegistryActionButton size='sm' action={actions.import} record={record} runContext={actionNavigation} access={access} />
+          <RegistryActionButton size='sm' action={actions.openOrder} record={record} runContext={actionNavigation} access={access} />
+          <RegistryActionButton size='sm' action={actions.createOrder} record={record} runContext={actionNavigation} access={access} />
           {canRecord && !openOrderQuery.data && openOrderQuery.data !== null ? (
             <Button size='sm' variant='outline' disabled>
               {t('pickerlSection.checkingOrder')}

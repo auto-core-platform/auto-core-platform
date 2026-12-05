@@ -38,6 +38,11 @@ describe('agent-policy-rule.load loadEffectiveRules', () => {
         'platform',
         'code-default:vehicle_notice.create',
       ],
+      [
+        'workshop.public_appointment',
+        'platform',
+        'code-default:workshop.public_appointment',
+      ],
     ]);
   });
 });

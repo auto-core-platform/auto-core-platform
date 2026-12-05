@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import { i18n } from '@/lib/i18n'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
@@ -10,7 +12,7 @@ import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { CustomerNotesCard } from './CustomerNotesCard'
 
 const mocks = vi.hoisted(() => ({
-  role: 'SALES',
+  role: 'SALES' as FixtureRole,
   notesData: [
     {
       id: 'note-unpinned',
@@ -42,8 +44,8 @@ const mocks = vi.hoisted(() => ({
   pinMutateAsync: vi.fn().mockResolvedValue({}),
 }))
 
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: mocks.role } }),
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(mocks.role),
 }))
 
 vi.mock('@/api/customers', () => ({
@@ -140,11 +142,11 @@ describe('CustomerNotesCard', () => {
   })
 
   it('hides customer notes for ACCOUNTING, TECH, and DEMO roles', () => {
-    expect(canReadCustomerNotes('ACCOUNTING')).toBe(false)
-    expect(canReadCustomerNotes('TECH')).toBe(false)
-    expect(canReadCustomerNotes('DEMO')).toBe(false)
-    expect(canReadCustomerNotes('SALES')).toBe(true)
-    expect(canReadCustomerNotes('ADMIN')).toBe(true)
-    expect(canReadCustomerNotes('OWNER')).toBe(true)
+    expect(canReadCustomerNotes(accessForRole('ACCOUNTING'))).toBe(false)
+    expect(canReadCustomerNotes(accessForRole('TECH'))).toBe(false)
+    expect(canReadCustomerNotes(accessForRole('DEMO'))).toBe(false)
+    expect(canReadCustomerNotes(accessForRole('SALES'))).toBe(true)
+    expect(canReadCustomerNotes(accessForRole('ADMIN'))).toBe(true)
+    expect(canReadCustomerNotes(accessForRole('OWNER'))).toBe(true)
   })
 })

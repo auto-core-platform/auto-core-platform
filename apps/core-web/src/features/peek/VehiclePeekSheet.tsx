@@ -11,7 +11,7 @@ export function VehiclePeekSheet({ peekId, isPeekOpen, closePeek }: VehiclePeekS
     t,
     vehicle,
     isLoading,
-    role,
+    access,
     listRow,
     actionDefinitions,
     runContext,
@@ -31,7 +31,7 @@ export function VehiclePeekSheet({ peekId, isPeekOpen, closePeek }: VehiclePeekS
       isLoading={Boolean(peekId) && isLoading}
       isNotFound={Boolean(peekId) && !isLoading && !vehicle}
       notFoundTitle={t('peek.notFound')}
-      moreActions={listRow ? buildPeekMenuActions(actionDefinitions, role, listRow, runContext) : []}
+      moreActions={listRow ? buildPeekMenuActions(actionDefinitions, access, listRow, runContext) : []}
     >
       {vehicle ? <VehiclePeekContent vehicle={vehicle} t={t} /> : null}
     </EntityPeekSheet>

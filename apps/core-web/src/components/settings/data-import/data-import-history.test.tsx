@@ -4,10 +4,12 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import type { ImportJobListItem } from '@/api/imports'
 import * as importsApi from '@/api/imports'
 import { useTenantMembers } from '@/api/tenant-members'
-import * as authRole from '@/features/actions/use-auth-role'
+import * as authRole from '@/features/actions/use-action-access'
 
 import { changeUiLanguage } from '@/lib/i18n'
 import deCommon from '../../../../../../locales/de/common.json'
@@ -37,7 +39,7 @@ vi.mock('@/api/imports', async (importOriginal) => {
   }
 })
 vi.mock('@/api/tenant-members', () => ({ useTenantMembers: vi.fn() }))
-vi.mock('@/features/actions/use-auth-role', () => ({ useAuthRole: vi.fn() }))
+vi.mock('@/features/actions/use-action-access', () => ({ useActionAccess: vi.fn() }))
 
 const jobs: ImportJobListItem[] = [
   {
@@ -71,7 +73,7 @@ const jobs: ImportJobListItem[] = [
 ]
 
 function renderHistory(
-  role = 'ADMIN',
+  role: FixtureRole = 'ADMIN',
   jobsQueryResult: {
     data?: { data: ImportJobListItem[]; meta: { total: number; page: number; limit: number } }
     isLoading: boolean
@@ -82,7 +84,7 @@ function renderHistory(
     isError: false,
   },
 ) {
-  ;(authRole.useAuthRole as Mock).mockReturnValue(role)
+  ;(authRole.useActionAccess as Mock).mockReturnValue(accessForRole(role))
   ;(importsApi.useImportJobs as Mock).mockReturnValue(jobsQueryResult)
   ;(importsApi.useCancelImportJob as Mock).mockReturnValue({ mutate: vi.fn() })
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

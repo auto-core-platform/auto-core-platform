@@ -3,6 +3,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 import type { InventoryItem } from '@/api/types'
 import * as inventoryApi from '@/api/inventory'
 import * as locationsApi from '@/api/locations'
@@ -25,10 +27,11 @@ vi.mock('@/api/locations', () => ({
   useLocations: vi.fn(),
 }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
-const { authRole, fetchWithAuth } = vi.hoisted(() => ({ authRole: { current: 'ADMIN' }, fetchWithAuth: vi.fn() }))
-vi.mock('@/auth/AuthProvider', () => ({
-  useAuth: () => ({ claims: { role: authRole.current } }),
+const { authRole, fetchWithAuth } = vi.hoisted(() => ({
+  authRole: { current: 'ADMIN' as FixtureRole },
+  fetchWithAuth: vi.fn(),
 }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authRole.current) }))
 // Only the transport is replaced, so the real bulk hook decides which requests are sent.
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/client')>()),

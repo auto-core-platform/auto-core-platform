@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import CustomerDetail from './CustomerDetail'
 import { deCustomers } from '@/test/de-customers'
 import * as customersApi from '@/api/customers'
@@ -36,9 +37,7 @@ vi.mock('@/api/customers', async (importOriginal) => {
     })),
   }
 })
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: 'ADMIN' } }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),

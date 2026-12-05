@@ -21,7 +21,7 @@ import { LegacyOpenItemsBadge } from '@/components/customers/LegacyOpenItemsBadg
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { CustomerStartService } from './CustomerStartService'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { getCustomerDisplayName, type CustomerDetailResponse } from './customer-detail-model'
 
 export default function CustomerDetail() {
@@ -58,11 +58,11 @@ export default function CustomerDetail() {
 
 function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
-  const role = useAuthSession().data?.activeRole
-  const showNotes = canReadCustomerNotes(role)
+  const access = useAccess()
+  const showNotes = canReadCustomerNotes(access)
   const { salesOrder } = createCustomerPageActions(t)
   const liftRestrictionAction = useLiftCustomerLegacyRestrictionAction()
-  const newSalesOrder = salesOrder.isAllowedForRole(role) && (
+  const newSalesOrder = salesOrder.isAllowed(access) && (
     <Button asChild>
       <Link data-action-id={salesOrder.id} to={salesOrder.href(customer)}>
         <Package className='mr-2 h-4 w-4' />
@@ -101,7 +101,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
                   action={liftRestrictionAction}
                   record={customer}
                   runContext={undefined}
-                  role={role}
+                  access={access}
                 />
               ) : null}
               {newSalesOrder}

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { isLegacyOwner } from '@/access/legacy-roles'
 import { useTranslation } from 'react-i18next'
 import { useAuthSession } from '@/api/auth-session'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -85,7 +86,7 @@ export function customerBlockOf(customer: object | null | undefined): {
 }
 
 export function useCustomerBlockOverrideDraft() {
-  const isOwner = useAuthSession().data?.activeRole === 'OWNER'
+  const isOwner = isLegacyOwner(useAuthSession().data?.activeRole)
   const [overrideEnabled, setOverrideEnabled] = useState(false)
   const [overrideReason, setOverrideReason] = useState('')
 
