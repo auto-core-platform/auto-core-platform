@@ -153,6 +153,11 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'LaborController.getOperation': op('labor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'LaborController.getResolvedOperation': op(
+    'labor.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
   'LaborController.createOperation': op(
     'labor.operation.manage',
     BACK_OFFICE,

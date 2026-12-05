@@ -22,7 +22,11 @@ const mockPrisma = {
   laborFitment: {
     deleteMany: jest.fn(),
     createMany: jest.fn(),
+    findMany: jest.fn(),
   },
+  vehicle: { findFirst: jest.fn() },
+  customer: { findFirst: jest.fn() },
+  workshopTaskLineItem: { updateMany: jest.fn(), update: jest.fn() },
   laborCategory: {
     findUnique: jest.fn(),
     findFirst: jest.fn(),
@@ -450,6 +454,53 @@ describe('LaborService', () => {
       );
     });
 
+    it('limits to the given make and make-less operations (makeBrandId)', async () => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        vehicle: { ...vehicle, make_brand_id: 7 },
+      });
+      mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+      mockPrisma.laborOperation.count.mockResolvedValue(0);
+
+      await service.search('oil', 'wo-1', 9);
+
+      expect(mockPrisma.laborOperation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            AND: [{ OR: [{ make_brand_id: 9 }, { make_brand_id: null }] }],
+          }),
+        }),
+      );
+    });
+
+    it('defaults the make filter to the vehicle make', async () => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        vehicle: { ...vehicle, make_brand_id: 7 },
+      });
+      mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+      mockPrisma.laborOperation.count.mockResolvedValue(0);
+
+      await service.search('oil', 'wo-1');
+
+      expect(mockPrisma.laborOperation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            AND: [{ OR: [{ make_brand_id: 7 }, { make_brand_id: null }] }],
+          }),
+        }),
+      );
+    });
+
+    it('applies no make filter without makeBrandId or vehicle make brand', async () => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({ vehicle });
+      mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+      mockPrisma.laborOperation.count.mockResolvedValue(0);
+
+      await service.search('oil', 'wo-1');
+
+      const call = mockPrisma.laborOperation.findMany.mock.calls[0][0];
+      expect(call.where).not.toHaveProperty('AND');
+    });
+
     it('throws BadRequestException when q is empty', async () => {
       await expect(service.search('', 'wo-1')).rejects.toThrow(
         new BadRequestException('q is required'),
@@ -479,6 +530,203 @@ describe('LaborService', () => {
 
       await expect(service.search('oil', 'wo-missing')).rejects.toThrow(
         NotFoundException,
+      );
+    });
+  });
+
+  // ── resolve (fitment time, price-group rate) ──────────────────────────
+
+  describe('resolve', () => {
+    const operation = { id: 'op-1', standard_aw: 1.5, hourly_rate: 100 };
+    const vehicle = {
+      make: 'Škoda',
+      model: 'Octavia',
+      year: 2019,
+      engine_code: null,
+    };
+    const fitment = (overrides: Record<string, unknown>) => ({
+      id: 'fit-1',
+      labor_operation_id: 'op-1',
+      make: 'SKODA',
+      model: 'octavia',
+      year_from: null,
+      year_to: null,
+      engine_code: null,
+      standard_aw: 2.2,
+      ...overrides,
+    });
+
+    beforeEach(() => {
+      mockPrisma.laborOperation.findFirst.mockResolvedValue(operation);
+      mockPrisma.laborFitment.findMany.mockResolvedValue([]);
+    });
+
+    it('uses the fitment time when make, model and year match', async () => {
+      mockPrisma.vehicle.findFirst.mockResolvedValue(vehicle);
+      mockPrisma.laborFitment.findMany.mockResolvedValue([
+        fitment({ year_from: 2015, year_to: 2020 }),
+      ]);
+
+      const result = await service.resolve('op-1', 'veh-1', undefined);
+
+      expect(result).toEqual({
+        standardAw: 2.2,
+        hourlyRate: 100,
+        timeSource: 'FITMENT',
+        rateSource: 'OPERATION',
+      });
+    });
+
+    it('falls back to the operation time without a matching fitment', async () => {
+      mockPrisma.vehicle.findFirst.mockResolvedValue(vehicle);
+      mockPrisma.laborFitment.findMany.mockResolvedValue([
+        fitment({ model: 'Fabia' }),
+        fitment({ id: 'fit-2', year_from: 2021 }),
+        fitment({ id: 'fit-3', engine_code: 'CAXA' }),
+      ]);
+
+      const result = await service.resolve('op-1', 'veh-1', undefined);
+
+      expect(result.standardAw).toBe(1.5);
+      expect(result.timeSource).toBe('OPERATION');
+    });
+
+    it('queries only fitments that carry a standard time, in this tenant', async () => {
+      mockPrisma.vehicle.findFirst.mockResolvedValue(vehicle);
+
+      await service.resolve('op-1', 'veh-1', undefined);
+
+      expect(mockPrisma.laborFitment.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-1',
+            standard_aw: { not: null },
+          }),
+        }),
+      );
+    });
+
+    it('prefers the fitment with more set fields, then the lowest id', async () => {
+      mockPrisma.vehicle.findFirst.mockResolvedValue({
+        ...vehicle,
+        engine_code: 'CAXA',
+      });
+      mockPrisma.laborFitment.findMany.mockResolvedValue([
+        fitment({ id: 'fit-b', standard_aw: 3 }),
+        fitment({ id: 'fit-a', standard_aw: 4 }),
+        fitment({ id: 'fit-z', engine_code: 'caxa', standard_aw: 5 }),
+      ]);
+
+      expect((await service.resolve('op-1', 'veh-1')).standardAw).toBe(5);
+
+      mockPrisma.laborFitment.findMany.mockResolvedValue([
+        fitment({ id: 'fit-b', standard_aw: 3 }),
+        fitment({ id: 'fit-a', standard_aw: 4 }),
+      ]);
+
+      expect((await service.resolve('op-1', 'veh-1')).standardAw).toBe(4);
+    });
+
+    it("uses the customer's active price group rate", async () => {
+      mockPrisma.customer.findFirst.mockResolvedValue({
+        labor_price_group: { hourly_rate: 88, is_active: true },
+      });
+
+      const result = await service.resolve('op-1', undefined, 'cus-1');
+
+      expect(result).toEqual({
+        standardAw: 1.5,
+        hourlyRate: 88,
+        timeSource: 'OPERATION',
+        rateSource: 'PRICE_GROUP',
+      });
+    });
+
+    it.each([
+      ['inactive', { hourly_rate: 88, is_active: false }],
+      ['missing', null],
+    ])('uses the operation rate when the price group is %s', async (_n, group) => {
+      mockPrisma.customer.findFirst.mockResolvedValue({
+        labor_price_group: group,
+      });
+
+      const result = await service.resolve('op-1', undefined, 'cus-1');
+
+      expect(result.hourlyRate).toBe(100);
+      expect(result.rateSource).toBe('OPERATION');
+    });
+
+    it('equals the operation values without vehicle and customer', async () => {
+      const result = await service.resolve('op-1');
+
+      expect(result).toEqual({
+        standardAw: 1.5,
+        hourlyRate: 100,
+        timeSource: 'OPERATION',
+        rateSource: 'OPERATION',
+      });
+      expect(mockPrisma.laborFitment.findMany).not.toHaveBeenCalled();
+    });
+
+    it("never reads another tenant's vehicle, customer or operation", async () => {
+      mockPrisma.vehicle.findFirst.mockResolvedValue(null);
+      mockPrisma.customer.findFirst.mockResolvedValue(null);
+
+      await expect(service.resolve('op-1', 'veh-x')).rejects.toThrow(
+        NotFoundException,
+      );
+      await expect(service.resolve('op-1', undefined, 'cus-x')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockPrisma.vehicle.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'veh-x', tenant_id: 'tenant-1' },
+        }),
+      );
+      expect(mockPrisma.customer.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 'cus-x', tenant_id: 'tenant-1' },
+        }),
+      );
+
+      mockPrisma.laborOperation.findFirst.mockResolvedValue(null);
+      await expect(service.resolve('op-other')).rejects.toThrow(
+        NotFoundException,
+      );
+      expect(mockPrisma.laborOperation.findFirst).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          where: { id: 'op-other', tenant_id: 'tenant-1' },
+        }),
+      );
+    });
+
+    it('never writes stored lines', async () => {
+      mockPrisma.vehicle.findFirst.mockResolvedValue(vehicle);
+      mockPrisma.customer.findFirst.mockResolvedValue({
+        labor_price_group: { hourly_rate: 88, is_active: true },
+      });
+
+      await service.resolve('op-1', 'veh-1', 'cus-1');
+
+      expect(mockPrisma.workshopTaskLineItem.updateMany).not.toHaveBeenCalled();
+      expect(mockPrisma.workshopTaskLineItem.update).not.toHaveBeenCalled();
+      expect(mockPrisma.laborOperation.updateMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findAll makeBrandId', () => {
+    it('limits to the given make and make-less operations', async () => {
+      mockPrisma.laborOperation.findMany.mockResolvedValue([]);
+      mockPrisma.laborOperation.count.mockResolvedValue(0);
+
+      await service.findAll({ makeBrandId: 4 });
+
+      expect(mockPrisma.laborOperation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            AND: [{ OR: [{ make_brand_id: 4 }, { make_brand_id: null }] }],
+          }),
+        }),
       );
     });
   });
