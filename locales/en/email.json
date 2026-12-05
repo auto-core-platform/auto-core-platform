@@ -33,5 +33,31 @@
       "closing": "Kind regards",
       "senderName": "Auto Core Platform"
     }
+  },
+  "onlineBooking": {
+    "accepted": {
+      "subject": "Appointment confirmation {{when}}",
+      "intro": "Your appointment at {{workshop}} is confirmed.",
+      "when": "Time: {{when}}",
+      "type": "Type: {{type}}",
+      "place": "Address: {{address}}",
+      "phone": "Phone: {{phone}}",
+      "cancel": "To cancel or change it, call us or reply to this email.",
+      "note": "This confirms an appointment, not a repair order."
+    },
+    "rejected": {
+      "subject": "Your appointment request at {{workshop}}",
+      "intro": "we cannot confirm your appointment request.",
+      "contact": "Please call us: {{phone}}",
+      "contactNoPhone": "Please contact us directly.",
+      "reason": {
+        "NO_CAPACITY": "No slot is free at that time.",
+        "SERVICE_NOT_OFFERED": "This service cannot be booked online.",
+        "CONTACT_US": "We would like to talk it through in person.",
+        "OTHER": "The request could not be accepted.",
+        "EXPIRED": "The reservation has expired.",
+        "ONLINE_BOOKING_DISABLED": "Online booking is currently unavailable."
+      }
+    }
   }
 }

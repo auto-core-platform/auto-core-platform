@@ -35,6 +35,56 @@ describe('AgentProposalService', () => {
     });
   });
 
+  describe('batchApplyProposals ordering, dedupe and error text', () => {
+    it('runs approvals sequentially in request order', async () => {
+      const events: string[] = [];
+      jest.spyOn(service, 'approveProposal').mockImplementation(async (id) => {
+        events.push(`start:${id}`);
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        events.push(`end:${id}`);
+        return createMockProposal({ id }) as any;
+      });
+
+      await service.batchApplyProposals({ ids: ['a', 'b'] });
+
+      expect(events).toEqual(['start:a', 'end:a', 'start:b', 'end:b']);
+    });
+
+    it('approves duplicate ids once and returns one entry per requested id', async () => {
+      jest
+        .spyOn(service, 'approveProposal')
+        .mockImplementation(async (id) => createMockProposal({ id }) as any);
+
+      const result = await service.batchApplyProposals({
+        ids: ['a', 'b', 'a'],
+      });
+
+      expect(service.approveProposal).toHaveBeenCalledTimes(2);
+      expect(result.results.map((r) => r.id)).toEqual(['a', 'b', 'a']);
+      expect(result.results[2]).toBe(result.results[0]);
+    });
+
+    it('continues after a failure and hides non-HTTP error details', async () => {
+      jest.spyOn(service, 'approveProposal').mockImplementation(async (id) => {
+        if (id === 'raw') {
+          throw new Error('Invalid prisma.x.create() invocation at /srv/app');
+        }
+        if (id === 'conflict') throw new ConflictException('version moved');
+        return createMockProposal({ id }) as any;
+      });
+
+      const result = await service.batchApplyProposals({
+        ids: ['raw', 'conflict', 'ok'],
+      });
+
+      expect(result.results).toEqual([
+        { id: 'raw', status: 'failed', error: 'Apply failed' },
+        { id: 'conflict', status: 'failed', error: 'version moved' },
+        expect.objectContaining({ id: 'ok', status: 'applied' }),
+      ]);
+    });
+  });
+
   describe('resolveLineItemFinancials', () => {
     it('throws BadRequestException for negative unit_price', () => {
       expect(() =>

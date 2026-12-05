@@ -13,9 +13,9 @@ describe('extractPolicyContext', () => {
     expect(extractPolicyContext(payload, 'workshop_order.add_line')).toEqual({
       amount_eur: 60,
     });
-    expect(extractPolicyContext(payload, 'workshop_order.propose_line')).toEqual(
-      { amount_eur: 60 },
-    );
+    expect(
+      extractPolicyContext(payload, 'workshop_order.propose_line'),
+    ).toEqual({ amount_eur: 60 });
   });
 
   it('reads the amount from the accepted keys and converts cents', () => {
@@ -86,5 +86,48 @@ describe('extractPolicyContext', () => {
     expect(
       extractPolicyContext({ context: { amount_eur: 7 } }, 'customer.update'),
     ).toEqual({ amount_eur: 7 });
+  });
+
+  it.each([
+    [
+      'conflicting price aliases',
+      {
+        order_id: 'A',
+        line_item: { unit_price: 1, unit_price_cents: 5000000 },
+      },
+      'conflicting unit price fields',
+    ],
+    [
+      'conflicting order ids',
+      { order_id: 'A', workshop_order_id: 'B', unit_price: 1 },
+      'conflicting workshop order ids',
+    ],
+    [
+      'an amount-only payload',
+      { order_id: 'A', amount_eur: 50 },
+      'unit_price or unit_price_cents',
+    ],
+  ])('rejects add_line with %s (400)', (_name, payload, message) => {
+    expect(() =>
+      extractPolicyContext(payload, 'workshop_order.add_line'),
+    ).toThrow(message);
+  });
+
+  it('ignores a top-level quantity when line_item is present, like the executor', () => {
+    expect(
+      extractPolicyContext(
+        { order_id: 'A', quantity: 0.01, line_item: { unit_price: 100000 } },
+        'workshop_order.add_line',
+      ),
+    ).toEqual({ amount_eur: 100000 });
+  });
+
+  it('uses the executor price (cents first) as policy amount', () => {
+    expect(
+      extractPolicyContext(
+        { order_id: 'A', unit_price: 50, unit_price_cents: 5000, quantity: 2 },
+        'workshop_order.add_line',
+      ),
+    ).toEqual({ amount_eur: 100 });
   });
 });

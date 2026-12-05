@@ -1,4 +1,5 @@
 import {
+  assertUnambiguousAddLinePayload,
   getOriginatingAgentId,
   isPlainRecord,
   isWorkshopOrderLineAction,
@@ -90,5 +91,83 @@ describe('agent-proposal payload helpers', () => {
         readExecutionSiteId({ execution_context: { site_id: 9 } }),
       ).toBeUndefined();
     });
+  });
+
+  describe('assertUnambiguousAddLinePayload', () => {
+    const line = (extra: Record<string, unknown>) => ({
+      type: 'PART',
+      description: 'x',
+      quantity: 1,
+      ...extra,
+    });
+
+    it.each([
+      [
+        'conflicting price aliases',
+        {
+          order_id: 'A',
+          line_item: line({ unit_price: 1, unit_price_cents: 5000000 }),
+        },
+        'conflicting unit price fields',
+      ],
+      [
+        'conflicting order aliases',
+        {
+          order_id: 'A',
+          workshop_order_id: 'B',
+          line_item: line({ unit_price: 1 }),
+        },
+        'conflicting workshop order ids',
+      ],
+      [
+        'amount-only payload',
+        { order_id: 'A', amount_eur: 50 },
+        'unit_price or unit_price_cents',
+      ],
+      [
+        'unitPriceCents-only line item',
+        { order_id: 'A', line_item: line({ unitPriceCents: 5000 }) },
+        'unit_price or unit_price_cents',
+      ],
+      [
+        'order id the executor does not read',
+        { orderId: 'A', unit_price: 1 },
+        'workshop_order_id or order_id',
+      ],
+    ])('rejects %s', (_name, payload, message) => {
+      expect(() => assertUnambiguousAddLinePayload(payload)).toThrow(
+        new RegExp(message),
+      );
+    });
+
+    it.each([
+      [
+        'price aliases within 0.01 EUR',
+        {
+          order_id: 'A',
+          line_item: line({ unit_price: 12.5, unit_price_cents: 1250 }),
+        },
+      ],
+      [
+        'identical order aliases',
+        { order_id: 'A', workshop_order_id: 'A', unit_price: 1 },
+      ],
+      ['a payload without any price', { order_id: 'A' }],
+      [
+        'a top-level price the executor ignores next to a line_item',
+        { order_id: 'A', unit_price: 1, line_item: line({}) },
+      ],
+    ])('accepts %s', (_name, payload) => {
+      expect(() => assertUnambiguousAddLinePayload(payload)).not.toThrow();
+    });
+  });
+
+  it('resolves the target order with executor priority (workshop_order_id first)', () => {
+    expect(
+      resolveWorkshopOrderId('workshop_order.add_line', {
+        workshop_order_id: 'B',
+        order_id: 'A',
+      }),
+    ).toBe('B');
   });
 });
