@@ -1,0 +1,424 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  Optional,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import type { DisplayLanguage } from '@prisma/client';
+import { createHash } from 'node:crypto';
+import type { Readable } from 'node:stream';
+import { PdfStorage } from '../../common/index.js';
+import {
+  loadTenantDefaultLocale,
+  resolveCustomerDocumentLanguage,
+} from '../../common/i18n/customer-document-language.js';
+import { resolvePdfStorageBucket } from '../../common/pdf/pdf-bucket.js';
+import { renderAndUploadPdf } from '../../common/pdf/pdf-render-upload.js';
+import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { DocumentBrandingAssetStorage } from '../../document-branding/document-branding-asset-storage.js';
+import { resolveLegalEntityBrandingAndLogo } from '../../invoices/invoice-pdf-branding.helpers.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import { SiteContextService } from '../../site/site-context.service.js';
+import { reencodeCheckInSignaturePng } from '../../workshop/workshop-check-in-signature-upload.js';
+import {
+  assertTyreStorageRead,
+  assertTyreStorageWrite,
+} from '../tyre-storage-access.js';
+import {
+  publishTyreReceiptIfUnset,
+  publishTyreReceiptObject,
+  readTyreReceiptSignatureObject,
+  tyreReceiptPdfKey,
+  tyreReceiptSignatureKey,
+} from './tyre-receipt.archive.js';
+import {
+  TYRE_RECEIPT_ACKNOWLEDGEMENT_VERSION,
+  TYRE_RECEIPT_LEGAL_VERSION,
+} from './tyre-receipt.constants.js';
+import type {
+  TyreReceiptResponseDto,
+  TyreReceiptSignatureDto,
+  TyreReceiptSignatureResponseDto,
+} from './tyre-receipt.dto.js';
+import {
+  tyreReceiptAcknowledgementText,
+  type TyreReceiptData,
+} from './tyre-receipt.html.js';
+import { TyreReceiptLegalConfig } from './tyre-receipt.legal-config.js';
+import { lowestTreadMm } from './tyre-receipt.min-tread.js';
+import { TyreReceiptRenderer } from './tyre-receipt.renderer.js';
+
+const EVENT_SELECT = {
+  id: true,
+  tenant_id: true,
+  event_type: true,
+  occurred_at: true,
+  odometer: true,
+  note: true,
+  bin_label: true,
+  receipt_pdf_storage_bucket: true,
+  receipt_pdf_storage_key: true,
+  receipt_pdf_sha256: true,
+  receipt_pdf_generated_at: true,
+  receipt_legal_version: true,
+  signed_by_name: true,
+  signed_at: true,
+  signature_storage_key: true,
+  acknowledgement_text: true,
+  to_location: { select: { code: true } },
+  employee: { select: { name: true } },
+  tyre_set: {
+    select: {
+      label: true,
+      season: true,
+      rim_type: true,
+      tyre_count: true,
+      customer: {
+        select: {
+          company_name: true,
+          first_name: true,
+          last_name: true,
+          preferred_language: true,
+        },
+      },
+      vehicle: {
+        select: { plate: true, make: true, model: true, vin: true },
+      },
+      site: { select: { legal_entity_id: true } },
+    },
+  },
+} as const;
+
+@Injectable()
+export class TyreReceiptService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
+    private readonly storage: PdfStorage,
+    private readonly renderer: TyreReceiptRenderer,
+    private readonly legalConfig: TyreReceiptLegalConfig,
+    @Optional() private readonly brandingStorage?: DocumentBrandingAssetStorage,
+  ) {}
+
+  /** Generate (idempotent): the first call freezes, later calls return it. */
+  async generate(
+    tyreSetId: string,
+    eventId: string,
+  ): Promise<TyreReceiptResponseDto> {
+    assertTyreStorageWrite(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.assertReceiptsEnabled(tenantId);
+    this.assertLegalBundle();
+    const event = await this.loadCheckInEvent(tenantId, tyreSetId, eventId);
+    if (event.receipt_pdf_sha256) return toReceiptResponse(event);
+
+    const bucket = resolvePdfStorageBucket();
+    const upload = await this.renderAndPublish(tenantId, event, bucket);
+
+    const generatedAt = new Date();
+    await this.prisma.$transaction((tx) =>
+      publishTyreReceiptIfUnset(tx, {
+        tenantId,
+        eventId: event.id,
+        bucket,
+        key: upload.key,
+        sha256: upload.sha256,
+        generatedAt,
+        legalVersion: TYRE_RECEIPT_LEGAL_VERSION,
+        signatureStorageKey: event.signature_storage_key,
+      }),
+    );
+    const stored = await this.loadCheckInEvent(tenantId, tyreSetId, eventId);
+    if (!stored.receipt_pdf_sha256) {
+      throw new ConflictException({
+        code: 'TYRE_SET_STATE_CHANGED',
+        message: 'Receipt changed concurrently. Please retry.',
+      });
+    }
+    return toReceiptResponse(stored);
+  }
+
+  private async renderAndPublish(
+    tenantId: string,
+    event: Awaited<ReturnType<TyreReceiptService['loadCheckInEvent']>>,
+    bucket: string,
+  ): Promise<{ key: string; sha256: string }> {
+    const locale = await this.resolveLocale(tenantId, event);
+    const { branding, logoPng } = await resolveLegalEntityBrandingAndLogo(
+      this.prisma,
+      this.brandingStorage,
+      tenantId,
+      event.tyre_set.site.legal_entity_id,
+    );
+    const data = await this.buildReceiptData(tenantId, event, bucket);
+    let published = { key: '', sha256: '' };
+    await renderAndUploadPdf({
+      render: () =>
+        this.renderer.render(data, {
+          documentLocale: locale,
+          branding,
+          logoPng,
+        }),
+      upload: async (pdf) => {
+        published = await publishTyreReceiptObject({
+          storage: this.storage,
+          bucket,
+          tenantId,
+          eventId: event.id,
+          key: tyreReceiptPdfKey(tenantId, event.id),
+          kind: 'TYRE_RECEIPT',
+          body: pdf,
+          contentType: 'application/pdf',
+        });
+        return { bucket, key: published.key, etag: null };
+      },
+    });
+    return published;
+  }
+
+  async download(
+    tyreSetId: string,
+    eventId: string,
+  ): Promise<{
+    stream: Readable;
+    filename: string;
+    contentLength: number | null;
+  }> {
+    assertTyreStorageRead(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.assertReceiptsEnabled(tenantId);
+    const event = await this.loadCheckInEvent(tenantId, tyreSetId, eventId);
+    if (!event.receipt_pdf_storage_key) {
+      throw new NotFoundException('Receipt has not been generated');
+    }
+    const pdf = await this.storage.getPdfStream({
+      bucket: event.receipt_pdf_storage_bucket ?? undefined,
+      key: event.receipt_pdf_storage_key,
+    });
+    return {
+      stream: pdf.stream,
+      filename: `einlagerungsschein-${receiptNumber(event.id)}.pdf`,
+      contentLength: pdf.contentLength,
+    };
+  }
+
+  /** Optional customer signature; only before the receipt is frozen. */
+  async addSignature(
+    tyreSetId: string,
+    eventId: string,
+    dto: TyreReceiptSignatureDto,
+  ): Promise<TyreReceiptSignatureResponseDto> {
+    assertTyreStorageWrite(this.tenantContext);
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.assertReceiptsEnabled(tenantId);
+    this.assertLegalBundle();
+    const event = await this.loadCheckInEvent(tenantId, tyreSetId, eventId);
+    if (event.receipt_pdf_sha256) throw frozenError();
+
+    const png = await this.normalizeSignature(dto.signaturePngBase64);
+    const sha = createHash('sha256').update(png).digest('hex');
+    const bucket = resolvePdfStorageBucket();
+    const stored = await publishTyreReceiptObject({
+      storage: this.storage,
+      bucket,
+      tenantId,
+      eventId: event.id,
+      key: tyreReceiptSignatureKey(tenantId, event.id, sha),
+      kind: 'TYRE_RECEIPT_SIGNATURE',
+      body: png,
+      contentType: 'image/png',
+    });
+    const locale = await this.resolveLocale(tenantId, event);
+    const signedAt = new Date();
+    const { count } = await this.prisma.tyreSetEvent.updateMany({
+      where: {
+        tenant_id: tenantId,
+        id: event.id,
+        event_type: 'CHECK_IN',
+        receipt_pdf_sha256: null,
+      },
+      data: {
+        signed_by_name: dto.signerName.trim(),
+        signed_at: signedAt,
+        signature_storage_key: stored.key,
+        acknowledgement_version: TYRE_RECEIPT_ACKNOWLEDGEMENT_VERSION,
+        acknowledgement_text: tyreReceiptAcknowledgementText(locale),
+      },
+    });
+    if (count === 0) throw frozenError();
+    return {
+      eventId: event.id,
+      signed: true,
+      signedAt: signedAt.toISOString(),
+      acknowledgementVersion: TYRE_RECEIPT_ACKNOWLEDGEMENT_VERSION,
+    };
+  }
+
+  private async normalizeSignature(base64: string): Promise<Buffer> {
+    try {
+      const raw = Buffer.from(
+        base64.replace(/^data:image\/png;base64,/, ''),
+        'base64',
+      );
+      return await reencodeCheckInSignaturePng(raw);
+    } catch {
+      throw new UnprocessableEntityException({
+        code: 'TYRE_RECEIPT_SIGNATURE_INVALID',
+      });
+    }
+  }
+
+  private async assertReceiptsEnabled(tenantId: string): Promise<void> {
+    const settings = await this.prisma.tyreStorageSettings.findFirst({
+      where: { tenant_id: tenantId },
+      select: { tyre_storage_receipt_enabled: true },
+    });
+    if (!settings?.tyre_storage_receipt_enabled) {
+      throw new NotFoundException('Tyre storage receipt is not enabled');
+    }
+  }
+
+  private assertLegalBundle(): void {
+    if (this.legalConfig.configuredVersion() !== TYRE_RECEIPT_LEGAL_VERSION) {
+      throw new ConflictException({ code: 'TYRE_RECEIPT_LEGAL_TEXT_MISSING' });
+    }
+  }
+
+  private async loadCheckInEvent(
+    tenantId: string,
+    tyreSetId: string,
+    eventId: string,
+  ) {
+    const siteId = await this.siteContext.getSiteId();
+    const event = await this.prisma.tyreSetEvent.findFirst({
+      where: {
+        id: eventId,
+        tenant_id: tenantId,
+        tyre_set_id: tyreSetId,
+        tyre_set: { site_id: siteId },
+      },
+      select: EVENT_SELECT,
+    });
+    if (!event || event.event_type !== 'CHECK_IN') {
+      throw new NotFoundException('Check-in event not found');
+    }
+    return event;
+  }
+
+  private async resolveLocale(
+    tenantId: string,
+    event: Awaited<ReturnType<TyreReceiptService['loadCheckInEvent']>>,
+  ): Promise<DisplayLanguage> {
+    const tenantDefault = await loadTenantDefaultLocale(this.prisma, tenantId);
+    return resolveCustomerDocumentLanguage(
+      event.tyre_set.customer,
+      tenantDefault,
+    );
+  }
+
+  private async buildReceiptData(
+    tenantId: string,
+    event: Awaited<ReturnType<TyreReceiptService['loadCheckInEvent']>>,
+    bucket: string,
+  ): Promise<TyreReceiptData> {
+    // Event-linked measurement only: never the set's latest or current values.
+    const measurement = await this.prisma.tyreMeasurement.findFirst({
+      where: { tenant_id: tenantId, tyre_set_event_id: event.id },
+      orderBy: [{ measured_at: 'desc' }, { id: 'desc' }],
+      include: {
+        wheels: {
+          where: { tenant_id: tenantId },
+          orderBy: { position: 'asc' },
+        },
+      },
+    });
+    const { customer, vehicle, label, season, rim_type, tyre_count } =
+      event.tyre_set;
+    const signature = await this.loadSignature(tenantId, event, bucket);
+    return {
+      receiptNo: receiptNumber(event.id),
+      occurredAt: event.occurred_at,
+      customerName:
+        customer.company_name?.trim() ||
+        `${customer.first_name} ${customer.last_name}`.trim(),
+      vehicle: vehicle
+        ? {
+            plate: vehicle.plate,
+            makeModel: `${vehicle.make} ${vehicle.model}`.trim(),
+            vin: vehicle.vin,
+          }
+        : null,
+      set: { label, season, rimType: rim_type, tyreCount: tyre_count },
+      wheels: (measurement?.wheels ?? []).map((wheel) => ({
+        position: wheel.position,
+        tyre: [wheel.brand, wheel.model].filter(Boolean).join(' '),
+        size: wheel.size ?? '',
+        dot: wheel.dot ?? '',
+        lowestTreadMm: lowestTreadMm(wheel),
+      })),
+      conditionNotes: event.note,
+      storage:
+        [event.to_location?.code, event.bin_label]
+          .filter(Boolean)
+          .join(' · ') || null,
+      odometerKm: event.odometer,
+      employeeName: event.employee?.name ?? null,
+      signature,
+    };
+  }
+
+  private async loadSignature(
+    tenantId: string,
+    event: Awaited<ReturnType<TyreReceiptService['loadCheckInEvent']>>,
+    bucket: string,
+  ): Promise<TyreReceiptData['signature']> {
+    if (
+      !event.signature_storage_key ||
+      !event.signed_by_name ||
+      !event.signed_at ||
+      !event.acknowledgement_text
+    ) {
+      return null;
+    }
+    const png = await readTyreReceiptSignatureObject({
+      storage: this.storage,
+      bucket,
+      tenantId,
+      eventId: event.id,
+      key: event.signature_storage_key,
+    });
+    return {
+      signerName: event.signed_by_name,
+      signedAt: event.signed_at,
+      acknowledgementText: event.acknowledgement_text,
+      pngDataUrl: `data:image/png;base64,${png.toString('base64')}`,
+    };
+  }
+}
+
+function receiptNumber(eventId: string): string {
+  return `ES-${eventId.slice(0, 8).toUpperCase()}`;
+}
+
+function frozenError(): ConflictException {
+  return new ConflictException({ code: 'TYRE_RECEIPT_FROZEN' });
+}
+
+function toReceiptResponse(event: {
+  id: string;
+  receipt_pdf_sha256: string | null;
+  receipt_pdf_generated_at: Date | null;
+  receipt_legal_version: string | null;
+  signature_storage_key: string | null;
+}): TyreReceiptResponseDto {
+  return {
+    eventId: event.id,
+    receiptNo: receiptNumber(event.id),
+    sha256: event.receipt_pdf_sha256 ?? '',
+    generatedAt: (event.receipt_pdf_generated_at ?? new Date()).toISOString(),
+    legalVersion: event.receipt_legal_version ?? TYRE_RECEIPT_LEGAL_VERSION,
+    signed: event.signature_storage_key !== null,
+  };
+}

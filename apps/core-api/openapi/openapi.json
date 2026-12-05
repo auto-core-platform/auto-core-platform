@@ -19594,6 +19594,132 @@
         ]
       }
     },
+    "/api/tyre-sets/{id}/events/{eventId}/receipt": {
+      "post": {
+        "operationId": "TyreReceiptController_generate",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreReceiptResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Generate the frozen Einlagerungsschein PDF (idempotent)",
+        "tags": [
+          "tyre-sets"
+        ]
+      },
+      "get": {
+        "operationId": "TyreReceiptController_download",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Download the frozen Einlagerungsschein PDF",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/events/{eventId}/receipt/signature": {
+      "post": {
+        "operationId": "TyreReceiptController_addSignature",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TyreReceiptSignatureDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreReceiptSignatureResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Attach the optional customer signature (before the receipt is generated)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/workshop-orders/{id}/tyre-measurements": {
       "post": {
         "operationId": "TyreMeasurementController_createForOrder",
@@ -47029,6 +47155,82 @@
             "format": "date-time"
           }
         }
+      },
+      "TyreReceiptResponseDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "receiptNo": {
+            "type": "string"
+          },
+          "sha256": {
+            "type": "string",
+            "description": "sha256 of the frozen PDF bytes"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "legalVersion": {
+            "type": "string",
+            "example": "tyre-storage-receipt-v1.0"
+          },
+          "signed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "eventId",
+          "receiptNo",
+          "sha256",
+          "generatedAt",
+          "legalVersion",
+          "signed"
+        ]
+      },
+      "TyreReceiptSignatureDto": {
+        "type": "object",
+        "properties": {
+          "signerName": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "signaturePngBase64": {
+            "type": "string",
+            "description": "PNG image of the signature, base64 encoded (no stroke data)"
+          }
+        },
+        "required": [
+          "signerName",
+          "signaturePngBase64"
+        ]
+      },
+      "TyreReceiptSignatureResponseDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "signed": {
+            "type": "boolean"
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acknowledgementVersion": {
+            "type": "string",
+            "example": "tyre-storage-receipt-ack-v1.0"
+          }
+        },
+        "required": [
+          "eventId",
+          "signed",
+          "signedAt",
+          "acknowledgementVersion"
+        ]
       },
       "CreateTyreMeasurementDto": {
         "type": "object",

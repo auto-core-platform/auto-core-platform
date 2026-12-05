@@ -163,6 +163,14 @@ Approved T1 rules for [Tyre measurement](internal/02-Feature-Specs/Workshop/tyre
 - Existing retarget helpers stay unchanged. Composite FK restrictions alone prevent parent changes that would invalidate evidence bindings; measurements are never automatically reattached or rewritten.
 - T1 introduces no expiry, historical backfill or purge workflow. Any separately authorized purge must remove wheel readings and measurements before their protected media/parents; ordinary APIs cannot use purge as a deletion exception.
 
+## AUT-1139 — Einlagerungsschein (tyre storage receipt)
+
+- The frozen receipt PDF (`tyre_set_events.receipt_pdf_*`) and the optional signature image (`signature_storage_key`, PNG only, no stroke data) live in the PDF bucket under `tyre-receipts/{tenant}/{event}/`. They are not WorkshopMedia.
+- Retention: storage duration plus 3 years after pickup (CHECK_OUT) or contract end (Memo 17 §9.5; stated to the customer in the receipt GDPR notice, L5).
+- Keep longer while a dispute flag is set or the receipt is linked to an invoice file.
+- Receipt rows are immutable after the first generate; a later signature needs a new CHECK_IN event.
+- A purge job is a follow-up; the existing deletion machinery does not cover these objects yet.
+
 ## ADR-0026 — Tenant API keys (AUT-411)
 
 - `TenantApiKey` is never hard-deleted through an API. Revocation sets `revoked_at` and takes effect on the next request. Expiry is a time-based state (`expires_at`), not a deletion.

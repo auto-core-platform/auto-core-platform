@@ -4863,6 +4863,21 @@ model TyreSetEvent {
   created_by_user_id  String?
   createdAt           DateTime         @default(now())
 
+  /// Fach at event time (never the set's current value).
+  bin_label                  String?
+  /// Frozen Einlagerungsschein PDF (CHECK_IN only), set once on first generate.
+  receipt_pdf_storage_bucket String?
+  receipt_pdf_storage_key    String?
+  receipt_pdf_sha256         String?   @db.Char(64)
+  receipt_pdf_generated_at   DateTime?
+  receipt_legal_version      String?
+  /// Optional customer signature, only before the receipt is frozen.
+  signed_by_name             String?
+  signed_at                  DateTime?
+  signature_storage_key      String?
+  acknowledgement_version    String?
+  acknowledgement_text       String?
+
   tyre_measurements TyreMeasurement[]
 
   @@unique([tenant_id, tyre_set_id, id])

@@ -1,0 +1,423 @@
+import { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import sharp from 'sharp';
+import request from 'supertest';
+import { Readable } from 'node:stream';
+import { AppModule } from '../src/app.module.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import { createGlobalValidationPipe } from '../src/common/index.js';
+import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createInMemoryPdfArchive } from './support/in-memory-pdf-archive.js';
+import {
+  cleanupTestTenantGraph,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+const LEGAL_ENV = 'TYRE_STORAGE_RECEIPT_LEGAL_VERSION';
+
+describe('Tyre storage receipt (e2e)', () => {
+  let app: INestApplication;
+  let prisma: PrismaService;
+  let tenantPrisma: PrismaService;
+  let authToken: string;
+  let tenantId: string;
+  let userId: string;
+  let siteId: string;
+  let customerId: string;
+  let vehicleId: string;
+  let rackId: string;
+  let rack2Id: string;
+  let previousBucket: string | undefined;
+  const archive = createInMemoryPdfArchive('e2e-tyre-receipt');
+  const storage = {
+    ...archive,
+    async getPdfStream(params: { key: string }) {
+      const stored = archive.objectsByKey.get(params.key)?.[0];
+      if (!stored) throw new Error('missing object');
+      return {
+        bucket: stored.bucket,
+        key: stored.key,
+        stream: Readable.from(stored.body),
+        contentType: 'application/pdf',
+        contentLength: stored.body.length,
+      };
+    },
+  };
+
+  const api = () => request(app.getHttpServer());
+  const auth = () => ({ Authorization: `Bearer ${authToken}` });
+
+  async function setFlag(enabled: boolean) {
+    await tenantPrisma.tyreStorageSettings.upsert({
+      where: { tenant_id: tenantId },
+      create: { tenant_id: tenantId, tyre_storage_receipt_enabled: enabled },
+      update: { tyre_storage_receipt_enabled: enabled },
+    });
+  }
+
+  async function withRole<T>(role: 'TECH' | 'ADMIN', run: () => Promise<T>) {
+    await tenantPrisma.tenantMember.updateMany({
+      where: { tenant_id: tenantId, user_id: userId },
+      data: { role },
+    });
+    try {
+      return await run();
+    } finally {
+      await tenantPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        data: { role: 'ADMIN' },
+      });
+    }
+  }
+
+  async function checkedInSet(label: string, binLabel = 'a-3') {
+    const created = await api()
+      .post('/api/tyre-sets')
+      .set(auth())
+      .send({ customerId, vehicleId, label, season: 'WINTER' })
+      .expect(201);
+    const setId: string = created.body.id;
+    await api()
+      .post(`/api/tyre-sets/${setId}/check-in`)
+      .set(auth())
+      .send({
+        locationId: rackId,
+        binLabel,
+        odometer: 45210,
+        note: 'Kratzer an Felge',
+        wheels: (['FL', 'FR', 'RL', 'RR'] as const).map((position) => ({
+          position,
+          treadInnerMm: 6,
+          treadMiddleMm: 4.5,
+          treadOuterMm: 3.2,
+          season: 'WINTER',
+        })),
+      })
+      .expect(200);
+    const event = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: {
+        tenant_id: tenantId,
+        tyre_set_id: setId,
+        event_type: 'CHECK_IN',
+      },
+    });
+    return { setId, eventId: event.id };
+  }
+
+  const receiptUrl = (setId: string, eventId: string) =>
+    `/api/tyre-sets/${setId}/events/${eventId}/receipt`;
+
+  const generate = (setId: string, eventId: string) =>
+    api().post(receiptUrl(setId, eventId)).set(auth()).send({});
+
+  const download = (setId: string, eventId: string) =>
+    api()
+      .get(receiptUrl(setId, eventId))
+      .set(auth())
+      .buffer(true)
+      .parse((res, callback) => {
+        const chunks: Buffer[] = [];
+        res.on('data', (chunk: Buffer) => chunks.push(chunk));
+        res.on('end', () => callback(null, Buffer.concat(chunks)));
+      });
+
+  async function signaturePngBase64(): Promise<string> {
+    const png = await sharp({
+      create: {
+        width: 200,
+        height: 80,
+        channels: 4,
+        background: { r: 255, g: 255, b: 255, alpha: 1 },
+      },
+    })
+      .png()
+      .toBuffer();
+    return png.toString('base64');
+  }
+
+  beforeAll(async () => {
+    previousBucket = process.env.INVOICE_PDF_BUCKET;
+    process.env.INVOICE_PDF_BUCKET = 'e2e-tyre-receipt';
+    delete process.env[LEGAL_ENV];
+
+    const moduleFixture = await Test.createTestingModule({
+      imports: [AppModule],
+    })
+      .overrideProvider(PdfStorage)
+      .useValue(storage)
+      .compile();
+    app = moduleFixture.createNestApplication();
+    app.setGlobalPrefix('api');
+    app.useGlobalPipes(createGlobalValidationPipe());
+    await app.init();
+
+    prisma = app.get(PrismaService);
+    const tenant = await createTestTenant(prisma, 'tyre-receipt');
+    tenantId = tenant.tenantId;
+    tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    authToken = createTestAuthToken(app.get(AuthService), tenant);
+    userId = (
+      await prisma.user.findUniqueOrThrow({
+        where: { firebaseUid: tenant.firebaseUid },
+        select: { id: true },
+      })
+    ).id;
+    siteId = (
+      await tenantPrisma.site.findFirstOrThrow({
+        where: { tenant_id: tenantId, code: 'MAIN' },
+      })
+    ).id;
+    customerId = (
+      await tenantPrisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Pilot',
+          last_name: 'Customer',
+          email: `receipt-${tenantId}@example.com`,
+          type: 'PRIVATE',
+          phone: '+43123456789',
+        },
+      })
+    ).id;
+    vehicleId = (
+      await tenantPrisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          make: 'VW',
+          model: 'Golf',
+          year: 2020,
+          plate: 'W-RCPT-1',
+          vin: 'WVWZZZ1KZAW000001',
+          inventory_role: 'CUSTOMER',
+        },
+      })
+    ).id;
+    rackId = (
+      await tenantPrisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          code: 'RCPT-RACK',
+          name: 'Receipt rack',
+          type: 'customer_storage',
+        },
+      })
+    ).id;
+    rack2Id = (
+      await tenantPrisma.storageLocation.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          code: 'RCPT-RACK-2',
+          name: 'Receipt rack 2',
+          type: 'customer_storage',
+        },
+      })
+    ).id;
+    await setFlag(true);
+  });
+
+  afterAll(async () => {
+    delete process.env[LEGAL_ENV];
+    if (previousBucket === undefined) delete process.env.INVOICE_PDF_BUCKET;
+    else process.env.INVOICE_PDF_BUCKET = previousBucket;
+    await cleanupTestTenantGraph(prisma, tenantId);
+    await teardownTestApp(app);
+  });
+
+  it('stores the Fach on CHECK_IN, MOVED and CHECK_OUT events', async () => {
+    const { setId, eventId } = await checkedInSet('Bin label events');
+    await api()
+      .post(`/api/tyre-sets/${setId}/move`)
+      .set(auth())
+      .send({ locationId: rack2Id, binLabel: 'b-9' })
+      .expect(200);
+    await api()
+      .post(`/api/tyre-sets/${setId}/check-out`)
+      .set(auth())
+      .send({})
+      .expect(200);
+    const events = await tenantPrisma.tyreSetEvent.findMany({
+      where: { tenant_id: tenantId, tyre_set_id: setId },
+      orderBy: { occurred_at: 'asc' },
+    });
+    expect(events.map((e) => [e.event_type, e.bin_label])).toEqual([
+      ['CHECK_IN', 'A-3'],
+      ['MOVED', 'B-9'],
+      ['CHECK_OUT', 'B-9'],
+    ]);
+    expect(events[0].id).toBe(eventId);
+  });
+
+  it('generates a frozen PDF for a CHECK_IN and reprints the identical bytes', async () => {
+    const { setId, eventId } = await checkedInSet('Frozen receipt');
+    const first = await generate(setId, eventId).expect(200);
+    expect(first.body).toMatchObject({
+      eventId,
+      legalVersion: 'tyre-storage-receipt-v1.0',
+      signed: false,
+    });
+    expect(first.body.sha256).toMatch(/^[0-9a-f]{64}$/);
+
+    const stored = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: { id: eventId },
+    });
+    expect(stored.receipt_legal_version).toBe('tyre-storage-receipt-v1.0');
+    expect(stored.receipt_pdf_sha256).toBe(first.body.sha256);
+
+    const again = await generate(setId, eventId).expect(200);
+    expect(again.body.sha256).toBe(first.body.sha256);
+
+    const pdf = await download(setId, eventId).expect(200);
+    expect(pdf.headers['content-type']).toContain('application/pdf');
+    expect((pdf.body as Buffer).subarray(0, 4).toString()).toBe('%PDF');
+  });
+
+  it('keeps one archive and one sha256 for parallel generates', async () => {
+    const { setId, eventId } = await checkedInSet('Parallel receipt');
+    const [a, b] = await Promise.all([
+      generate(setId, eventId),
+      generate(setId, eventId),
+    ]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(a.body.sha256).toBe(b.body.sha256);
+    const keys = [...archive.objectsByKey.keys()].filter((key) =>
+      key.endsWith(`${eventId}/receipt.pdf`),
+    );
+    expect(keys).toHaveLength(1);
+  });
+
+  it('reprints the same bytes after the set moved to another Fach', async () => {
+    const { setId, eventId } = await checkedInSet('Moved after receipt');
+    const first = await generate(setId, eventId).expect(200);
+    const before = await download(setId, eventId).expect(200);
+    await api()
+      .post(`/api/tyre-sets/${setId}/move`)
+      .set(auth())
+      .send({ locationId: rack2Id, binLabel: 'z-1' })
+      .expect(200);
+    const after = await download(setId, eventId).expect(200);
+    expect((after.body as Buffer).equals(before.body as Buffer)).toBe(true);
+    const row = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: { id: eventId },
+    });
+    expect(row.bin_label).toBe('A-3');
+    expect(row.receipt_pdf_sha256).toBe(first.body.sha256);
+  });
+
+  it('accepts a signature before generate and refuses it after the freeze', async () => {
+    const { setId, eventId } = await checkedInSet('Signed receipt');
+    const signature = await api()
+      .post(`${receiptUrl(setId, eventId)}/signature`)
+      .set(auth())
+      .send({
+        signerName: 'Erika Muster',
+        signaturePngBase64: await signaturePngBase64(),
+      })
+      .expect(200);
+    expect(signature.body.acknowledgementVersion).toBe(
+      'tyre-storage-receipt-ack-v1.0',
+    );
+    const generated = await generate(setId, eventId).expect(200);
+    expect(generated.body.signed).toBe(true);
+
+    const row = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: { id: eventId },
+    });
+    expect(row).toMatchObject({
+      signed_by_name: 'Erika Muster',
+      acknowledgement_version: 'tyre-storage-receipt-ack-v1.0',
+    });
+    expect(row.acknowledgement_text).toContain('Text v1.0');
+    const stored = archive.objectsByKey.get(row.signature_storage_key!)![0];
+    expect(stored.body.subarray(1, 4).toString()).toBe('PNG');
+
+    const late = await api()
+      .post(`${receiptUrl(setId, eventId)}/signature`)
+      .set(auth())
+      .send({
+        signerName: 'Erika Muster',
+        signaturePngBase64: await signaturePngBase64(),
+      })
+      .expect(409);
+    expect(late.body.code).toBe('TYRE_RECEIPT_FROZEN');
+  });
+
+  it('rejects a signature that is not a PNG', async () => {
+    const { setId, eventId } = await checkedInSet('Bad signature');
+    const res = await api()
+      .post(`${receiptUrl(setId, eventId)}/signature`)
+      .set(auth())
+      .send({
+        signerName: 'Erika Muster',
+        signaturePngBase64: Buffer.from('not a png').toString('base64'),
+      })
+      .expect(422);
+    expect(res.body.code).toBe('TYRE_RECEIPT_SIGNATURE_INVALID');
+  });
+
+  it('answers 404 while the flag is off and 409 while the legal bundle is unset', async () => {
+    const { setId, eventId } = await checkedInSet('Gated receipt');
+    await setFlag(false);
+    try {
+      await generate(setId, eventId).expect(404);
+      await download(setId, eventId).expect(404);
+    } finally {
+      await setFlag(true);
+    }
+    process.env[LEGAL_ENV] = '';
+    try {
+      const res = await generate(setId, eventId).expect(409);
+      expect(res.body.code).toBe('TYRE_RECEIPT_LEGAL_TEXT_MISSING');
+    } finally {
+      delete process.env[LEGAL_ENV];
+    }
+  });
+
+  it('lets TECH download but not generate', async () => {
+    const { setId, eventId } = await checkedInSet('Tech receipt');
+    await generate(setId, eventId).expect(200);
+    await withRole('TECH', async () => {
+      await generate(setId, eventId).expect(403);
+      await download(setId, eventId).expect(200);
+    });
+  });
+
+  it('has no receipt for a CHECK_OUT event', async () => {
+    const { setId } = await checkedInSet('No receipt on checkout');
+    await api()
+      .post(`/api/tyre-sets/${setId}/check-out`)
+      .set(auth())
+      .send({})
+      .expect(200);
+    const checkOut = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: { tyre_set_id: setId, event_type: 'CHECK_OUT' },
+    });
+    await generate(setId, checkOut.id).expect(404);
+  });
+
+  it('shows only the IN_STORAGE set for a Fach that a checked-out set left', async () => {
+    const old = await checkedInSet('Old occupant', 'q-7');
+    await api()
+      .post(`/api/tyre-sets/${old.setId}/check-out`)
+      .set(auth())
+      .send({})
+      .expect(200);
+    const fresh = await checkedInSet('New occupant', 'q-7');
+    const planner = await prisma.tyreSet.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        bin_label: 'Q-7',
+        status: 'IN_STORAGE',
+      },
+      select: { id: true },
+    });
+    expect(planner.map((set) => set.id)).toEqual([fresh.setId]);
+  });
+});
