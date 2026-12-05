@@ -106,7 +106,7 @@ describe('Dunning settings (e2e, AUT-1079)', () => {
     });
   });
 
-  it('new tenants have the flag off after the migration default', async () => {
+  it('a new tenant starts with the flag off and the endpoint hidden', async () => {
     const fresh = await createTestTenant(
       basePrisma,
       `dunning-fresh-${Date.now()}`,
@@ -166,25 +166,30 @@ describe('Dunning settings (e2e, AUT-1079)', () => {
     expect(res.body.levels[1].days_after_previous).toBe(14);
   });
 
-  it('isolates tenants: another tenant never sees or changes these levels', async () => {
+  it('isolates tenants: a write by tenant B leaves tenant A rows unchanged', async () => {
     await runWithTenantContext(tenantBId, async () => {
       await basePrisma.financeSettings.update({
         where: { tenant_id: tenantBId },
         data: { dunning_enabled: true },
       });
     });
-    await request(app.getHttpServer())
-      .put(URL)
-      .set('Authorization', ownerA)
-      .send({ levels: [level(0, { text_de: 'nur A' }), level(1)] })
-      .expect(200);
-    const res = await request(app.getHttpServer())
-      .get(URL)
-      .set('Authorization', ownerB)
-      .expect(200);
-    expect(
-      res.body.levels.map((l: { text_de: string }) => l.text_de),
-    ).not.toContain('nur A');
+    const texts = async (header: string, text?: string) => {
+      const http = request(app.getHttpServer());
+      if (text) {
+        await http
+          .put(URL)
+          .set('Authorization', header)
+          .send({ levels: [level(0, { text_de: text }), level(1)] })
+          .expect(200);
+      }
+      const res = await http.get(URL).set('Authorization', header).expect(200);
+      return res.body.levels.map((l: { text_de: string }) => l.text_de);
+    };
+    await texts(ownerA, 'nur A');
+    expect(await texts(ownerB, 'nur B')).toContain('nur B');
+    const afterB = await texts(ownerA);
+    expect(afterB).toContain('nur A');
+    expect(afterB).not.toContain('nur B');
     await runWithTenantContext(tenantBId, async () => {
       await basePrisma.financeSettings.update({
         where: { tenant_id: tenantBId },

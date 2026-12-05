@@ -48,16 +48,14 @@ describe('validateDunningLevels', () => {
     });
   });
 
-  it('rejects gaps, a single level and more than five reminders with 422', () => {
-    expect(() => validateDunningLevels([level(0), level(2)])).toThrow(
+  it.each([
+    ['a gap', [level(0), level(2)]],
+    ['a single level', [level(0)]],
+    ['more than five reminders', [0, 1, 2, 3, 4, 5, 6].map((n) => level(n))],
+  ])('rejects %s with 422', (_name, levels) => {
+    expect(() => validateDunningLevels(levels)).toThrow(
       UnprocessableEntityException,
     );
-    expect(() => validateDunningLevels([level(0)])).toThrow(
-      UnprocessableEntityException,
-    );
-    expect(() =>
-      validateDunningLevels([0, 1, 2, 3, 4, 5, 6].map((n) => level(n))),
-    ).toThrow(UnprocessableEntityException);
   });
 
   it('rejects a fee on level 0 with 422', () => {

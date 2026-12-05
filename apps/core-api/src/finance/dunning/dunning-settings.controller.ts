@@ -10,7 +10,7 @@ import {
 
 @ApiTags('finance-dunning')
 @Controller('finance/dunning')
-@UseGuards(PermissionGuard, DunningEnabledGuard)
+@UseGuards(DunningEnabledGuard, PermissionGuard)
 export class DunningSettingsController {
   constructor(private readonly settings: DunningSettingsService) {}
 
