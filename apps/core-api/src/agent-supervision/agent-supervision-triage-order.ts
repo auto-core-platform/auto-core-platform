@@ -4,7 +4,8 @@ import type { SupervisionTriageKind } from './dto/agent-supervision-triage.dto.j
 export interface SupervisionTriageCandidate {
   kind: SupervisionTriageKind;
   entity_id: string;
-  site_id: string;
+  /** `null` for tenant-wide items without a site (e.g. customer.update). */
+  site_id: string | null;
   reason: string;
   created_at: Date;
   due_at: Date | null;
@@ -117,7 +118,7 @@ function cursorToCandidate(
   return {
     kind: cursor.kind,
     entity_id: cursor.entity_id,
-    site_id: '',
+    site_id: null,
     reason: '',
     created_at: new Date(cursor.created_at),
     due_at: cursor.due_at ? new Date(cursor.due_at) : null,

@@ -9,9 +9,11 @@ import { loadTenantUserContacts } from '../common/services/tenant-user-contact.u
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
+import { isSiteBoundPendingAction } from './site-bound-pending-actions.js';
 import { assertSupervisorAccess } from './agent-proposal.authorization.js';
 import { expirePendingProposal } from './agent-proposal-decision-lifecycle.js';
 import {
+  isWorkshopOrderLineAction,
   readExecutionSiteId,
   resolveWorkshopOrderId,
 } from './agent-proposal-payload.js';
@@ -28,6 +30,29 @@ import type {
   AgentProposalWorkshopOrderSummaryDto,
   QueryAgentProposalsDto,
 } from './dto/agent-proposal.dto.js';
+
+/**
+ * Site of a pending proposal for triage: the order's site, else the preview site.
+ * `null` = tenant-wide action without any site binding; `undefined` = not resolvable.
+ */
+function resolveTriageSiteId(
+  actionType: string,
+  orderId: string | null,
+  orderSiteById: ReadonlyMap<string, string>,
+  preview: unknown,
+): string | null | undefined {
+  if (orderId) {
+    return orderSiteById.get(orderId);
+  }
+  const previewSiteId = readExecutionSiteId(preview);
+  if (previewSiteId) {
+    return previewSiteId;
+  }
+  return isSiteBoundPendingAction(actionType) ||
+    isWorkshopOrderLineAction(actionType)
+    ? undefined
+    : null;
+}
 
 /** Read paths for proposals: list and detail, with lazy expiry and display context. */
 @Injectable()
@@ -178,6 +203,8 @@ export class AgentProposalReadService {
       select: {
         id: true,
         order_number: true,
+        customer_id: true,
+        vehicle_id: true,
         customer: {
           select: {
             type: true,
@@ -271,10 +298,13 @@ export class AgentProposalReadService {
     for (const proposal of proposals) {
       const payload = (proposal.payload_json ?? {}) as Record<string, unknown>;
       const orderId = resolveWorkshopOrderId(proposal.action_type, payload);
-      const siteId = orderId
-        ? orderSiteById.get(orderId)
-        : readExecutionSiteId(proposal.preview_json);
-      if (!siteId || !authorizedSites.has(siteId)) {
+      const siteId = resolveTriageSiteId(
+        proposal.action_type,
+        orderId,
+        orderSiteById,
+        proposal.preview_json,
+      );
+      if (siteId === undefined || (siteId && !authorizedSites.has(siteId))) {
         continue;
       }
       items.push({

@@ -65,6 +65,7 @@ model Tenant {
   altchaChallenges                 WorkshopAltchaChallenge[]
   revenueGroups                    RevenueGroup[]
   financeSettings                  FinanceSettings?
+  dunningLevels                    DunningLevel[]
   voiceTranslationSettings         VoiceTranslationSettings?
   brands                           Brand[]
   catalogItems                     CatalogItem[]
@@ -161,6 +162,9 @@ model Tenant {
   employeeWorkScheduleDays         EmployeeWorkScheduleDay[]
   laborCategories                  LaborCategory[]
   laborPriceGroups                 LaborPriceGroup[]
+  laborPackages                    LaborPackage[]
+  laborPackageVersions             LaborPackageVersion[]
+  laborPackageItems                LaborPackageItem[]
   laborOperations                  LaborOperation[]
   laborFitments                    LaborFitment[]
   laborEntries                     LaborEntry[]
@@ -185,6 +189,10 @@ model Tenant {
   sites                            Site[]
   stockTransfers                   StockTransfer[]
   stockTransferLines               StockTransferLine[]
+  inventoryCounts                  InventoryCount[]
+  inventoryCountLines              InventoryCountLine[]
+  inventoryCountEntries            InventoryCountEntry[]
+  inventoryCountSequences          InventoryCountSequence[]
   stockTransferCommands            StockTransferCommand[]
   documentBrandProfiles            DocumentBrandProfile[]
   documentBrandAssets              DocumentBrandAsset[]
@@ -227,6 +235,7 @@ model Tenant {
   webhookEndpoints                 WebhookEndpoint[]
   scannerInstallations             ScannerInstallation[]
   scannerStorageMappings           ScannerStorageMapping[]
+  catalogItemDefaultLocations      CatalogItemDefaultLocation[]
   scannerUserLinks                 ScannerUserLink[]
   scannerRequestLogs               ScannerRequestLog[]
   pushDevices                      PushDevice[]
@@ -359,6 +368,8 @@ model User {
   transfersApproved                 StockTransfer[]              @relation("StockTransferApprovedBy")
   transfersShipped                  StockTransfer[]              @relation("StockTransferShippedBy")
   transfersReceived                 StockTransfer[]              @relation("StockTransferReceivedBy")
+  inventoryCountsCreated            InventoryCount[]             @relation("InventoryCountCreatedBy")
+  inventoryCountEntries             InventoryCountEntry[]        @relation("InventoryCountEntryCountedBy")
   confirmedDocumentBrandProfiles    DocumentBrandProfile[]       @relation("DocumentBrandConfirmedBy")
   requestedDocumentBrandExtractions DocumentBrandExtraction[]    @relation("DocumentBrandExtractionRequestedBy")
   capturedRegistrationIntakes       RegistrationDocumentIntake[] @relation("RegistrationIntakeCapturedBy")
@@ -569,6 +580,11 @@ model LegalEntity {
   representatives                  String?
   payment_terms_days               Int                                   @default(14)
   payment_terms_text               String?
+  shop_supplies_enabled            Boolean                               @default(false)
+  shop_supplies_percent            Decimal?                              @db.Decimal(5, 2)
+  shop_supplies_base               ShopSuppliesBase                      @default(BOTH)
+  shop_supplies_cap_net            Decimal?                              @db.Decimal(10, 2)
+  shop_supplies_revenue_group      String?
   rksv_mode                        RksvMode                              @default(OFF)
   sites                            Site[]
   fiscal_registers                 FiscalRegister[]
@@ -1023,6 +1039,7 @@ model Site {
   bays                           Bay[]
   storageLocations               StorageLocation[]
   scannerStorageMappings         ScannerStorageMapping[]
+  catalogItemDefaultLocations    CatalogItemDefaultLocation[]
   scannerRequestLogs             ScannerRequestLog[]
   workshopOrders                 WorkshopOrder[]
   registrationDocumentIntakes    RegistrationDocumentIntake[]
@@ -1041,6 +1058,7 @@ model Site {
   inspectionMeasurements         InspectionMeasurement[]
   outboundTransfers              StockTransfer[]                       @relation("StockTransferFromSite")
   inboundTransfers               StockTransfer[]                       @relation("StockTransferToSite")
+  inventoryCounts                InventoryCount[]
   salesOrders                    SalesOrder[]
   purchaseOrders                 PurchaseOrder[]
   vehiclePurchases               VehiclePurchase[]
@@ -1136,12 +1154,39 @@ model FinanceSettings {
   price_jump_threshold_percent   Decimal?  @default(20) @db.Decimal(5, 2)
   estimate_overrun_threshold_pct Decimal   @default(15) @db.Decimal(5, 2)
   bank_reconciliation_enabled    Boolean   @default(false)
+  dunning_enabled                Boolean   @default(false)
+  // AUT-1079: one B2B flat fee (40 EUR, § 458 UGB) applied once per invoice; the amount is not configurable.
+  dunning_b2b_flat_fee_enabled   Boolean   @default(true)
 
   updatedAt DateTime @updatedAt
 
   @@unique([tenant_id]) // tenant-scoped
   @@index([tenant_id])
   @@map("finance_settings")
+}
+
+// AUT-1079: dunning level 0 = payment reminder, 1..5 = reminders. Days are cumulative after the due date.
+// No interest fields (AUT-1073 Vorgabe 4). Fees are nullable; level 0 never carries a fee.
+model DunningLevel {
+  id                         String   @id @default(uuid())
+  tenant_id                  String
+  tenant                     Tenant   @relation(fields: [tenant_id], references: [id])
+  level                      Int
+  days_after_due             Int
+  payment_deadline_days      Int
+  min_amount                 Decimal  @default(0) @db.Decimal(12, 2)
+  fee_amount_private         Decimal? @db.Decimal(12, 2)
+  postage_amount_private     Decimal? @db.Decimal(12, 2)
+  consumer_fee_agb_confirmed Boolean  @default(false)
+  fee_amount_company         Decimal? @db.Decimal(12, 2)
+  text_de                    String   @default("")
+  text_en                    String   @default("")
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  @@unique([tenant_id, level])
+  @@index([tenant_id])
+  @@map("dunning_levels")
 }
 
 model VoiceTranslationSettings {
@@ -1183,6 +1228,7 @@ model Brand {
   partsRequisitions        PartsRequisition[]
   marginRules              MarginRule[]
   laborOperationsMakeBrand LaborOperation[]        @relation("LaborOperationMakeBrand")
+  laborPackages            LaborPackage[]
 
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, normalized_name]) // tenant-scoped canonical name
@@ -1308,39 +1354,43 @@ model InventoryPriceOperation {
 }
 
 model CatalogItem {
-  id                       String                 @id @default(uuid())
+  id                       String                       @id @default(uuid())
   tenant_id                String
-  tenant                   Tenant                 @relation(fields: [tenant_id], references: [id])
+  tenant                   Tenant                       @relation(fields: [tenant_id], references: [id])
   sku                      String
   name                     String
-  cost_price               Decimal?               @db.Decimal(10, 2)
-  retail_price             Decimal                @db.Decimal(10, 2)
-  unit                     String                 @default("pcs")
+  cost_price               Decimal?                     @db.Decimal(10, 2)
+  retail_price             Decimal                      @db.Decimal(10, 2)
+  unit                     String                       @default("pcs")
   source_system            String?
   external_article_id      String?
   ean                      String?
   oem_numbers              Json?
   specs                    Json?
   superseded_by_id         String?
-  superseded_by            CatalogItem?           @relation("Supersession", fields: [superseded_by_id], references: [id])
-  supersedes               CatalogItem[]          @relation("Supersession")
+  superseded_by            CatalogItem?                 @relation("Supersession", fields: [superseded_by_id], references: [id])
+  supersedes               CatalogItem[]                @relation("Supersession")
   revenue_group_id         Int?
-  revenue_group            RevenueGroup?          @relation(fields: [revenue_group_id], references: [id])
-  brand_id                 Int?                   @map("brand_id")
-  brand                    Brand?                 @relation(fields: [brand_id], references: [id])
+  revenue_group            RevenueGroup?                @relation(fields: [revenue_group_id], references: [id])
+  brand_id                 Int?                         @map("brand_id")
+  brand                    Brand?                       @relation(fields: [brand_id], references: [id])
   stocks                   InventoryStock[]
+  defaultLocations         CatalogItemDefaultLocation[]
   transactions             InventoryTransaction[]
   purchase_order_items     PurchaseOrderItem[]
   invoice_items            InvoiceItem[]
   sales_order_items        SalesOrderItem[]
   workshop_task_line_items WorkshopTaskLineItem[]
   stock_transfer_lines     StockTransferLine[]
+  inventory_count_lines    InventoryCountLine[]
   vendorArticles           VendorArticle[]
   catalogPriceHistories    CatalogPriceHistory[]
   inventoryValuations      InventoryValuation[]
-  revision                 BigInt                 @default(0)
-  createdAt                DateTime               @default(now())
-  updatedAt                DateTime               @updatedAt
+  revision                 BigInt                       @default(0)
+  createdAt                DateTime                     @default(now())
+  updatedAt                DateTime                     @updatedAt
+
+  laborPackageItems LaborPackageItem[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
@@ -1370,32 +1420,36 @@ enum LegalEntityCountry {
 }
 
 model StorageLocation {
-  id                       String                  @id @default(uuid())
+  id                       String                       @id @default(uuid())
   tenant_id                String
-  tenant                   Tenant                  @relation(fields: [tenant_id], references: [id])
+  tenant                   Tenant                       @relation(fields: [tenant_id], references: [id])
   site_id                  String
-  site                     Site                    @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  site                     Site                         @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   code                     String
   name                     String
   type                     LocationType
-  is_system                Boolean                 @default(false)
+  is_system                Boolean                      @default(false)
   parent_id                String?
-  parent                   StorageLocation?        @relation("Hierarchy", fields: [tenant_id, site_id, parent_id], references: [tenant_id, site_id, id])
-  children                 StorageLocation[]       @relation("Hierarchy")
+  parent                   StorageLocation?             @relation("Hierarchy", fields: [tenant_id, site_id, parent_id], references: [tenant_id, site_id, id])
+  children                 StorageLocation[]            @relation("Hierarchy")
   stocks                   InventoryStock[]
   transactions             InventoryTransaction[]
-  stagingWorkshopOrders    WorkshopOrder[]         @relation("WorkshopOrderStagingLocation")
-  parkedVehicles           Vehicle[]               @relation("VehicleLot")
+  stagingWorkshopOrders    WorkshopOrder[]              @relation("WorkshopOrderStagingLocation")
+  parkedVehicles           Vehicle[]                    @relation("VehicleLot")
   partsReservations        PartsReservation[]
   tyreSets                 TyreSet[]
-  tyreSetEventsFrom        TyreSetEvent[]          @relation("TyreSetEventFromLocation")
-  tyreSetEventsTo          TyreSetEvent[]          @relation("TyreSetEventToLocation")
-  transferSourceLines      StockTransferLine[]     @relation("StockTransferSourceLocation")
-  transferDestLines        StockTransferLine[]     @relation("StockTransferDestLocation")
-  scannerWarehouseMappings ScannerStorageMapping[] @relation("ScannerMappingWarehouse")
-  scannerReceivingMappings ScannerStorageMapping[] @relation("ScannerMappingReceivingBin")
-  createdAt                DateTime                @default(now())
-  updatedAt                DateTime                @updatedAt
+  tyreSetEventsFrom        TyreSetEvent[]               @relation("TyreSetEventFromLocation")
+  tyreSetEventsTo          TyreSetEvent[]               @relation("TyreSetEventToLocation")
+  transferSourceLines      StockTransferLine[]          @relation("StockTransferSourceLocation")
+  transferDestLines        StockTransferLine[]          @relation("StockTransferDestLocation")
+  inventoryCountRoots      InventoryCount[]             @relation("InventoryCountWarehouse")
+  inventoryCountLines      InventoryCountLine[]
+  scannerWarehouseMappings ScannerStorageMapping[]      @relation("ScannerMappingWarehouse")
+  scannerReceivingMappings ScannerStorageMapping[]      @relation("ScannerMappingReceivingBin")
+  defaultLocationRoots     CatalogItemDefaultLocation[] @relation("DefaultLocationWarehouseRoot")
+  defaultLocationBins      CatalogItemDefaultLocation[] @relation("DefaultLocationBin")
+  createdAt                DateTime                     @default(now())
+  updatedAt                DateTime                     @updatedAt
   deletedAt                DateTime?
 
   @@unique([tenant_id, id])
@@ -1424,6 +1478,29 @@ model InventoryStock {
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@map("inventory_stocks")
+}
+
+/// Default bin of an article (ADR-0044 section 6): per warehouse root, or site-wide when `warehouse_root_id` is null.
+/// A site-wide row is unique per (tenant, site, item) through a partial unique index in the migration.
+model CatalogItemDefaultLocation {
+  id                String           @id @default(uuid())
+  tenant_id         String
+  tenant            Tenant           @relation(fields: [tenant_id], references: [id])
+  site_id           String
+  site              Site             @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  warehouse_root_id String?
+  warehouse_root    StorageLocation? @relation("DefaultLocationWarehouseRoot", fields: [tenant_id, site_id, warehouse_root_id], references: [tenant_id, site_id, id], onDelete: NoAction)
+  catalog_item_id   String
+  catalog_item      CatalogItem      @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id])
+  location_id       String
+  location          StorageLocation  @relation("DefaultLocationBin", fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: NoAction)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  @@unique([tenant_id, site_id, warehouse_root_id, catalog_item_id])
+  @@index([tenant_id, catalog_item_id])
+  @@index([tenant_id, site_id, location_id])
+  @@map("catalog_item_default_locations")
 }
 
 enum TransactionType {
@@ -3855,6 +3932,7 @@ model InvoiceItem {
   line_total          Decimal?      @db.Decimal(10, 2)
   revenue_group_name  String? // Snapshot for accounting export
   accounting_snapshot Json?
+  is_shop_supplies    Boolean       @default(false)
 
   credit_note_items CreditNoteItem[]
 
@@ -4232,19 +4310,19 @@ enum WorkshopVoiceNoteDraftStatus {
 }
 
 model Bay {
-  id             String          @id @default(uuid())
-  tenant_id      String
-  tenant         Tenant          @relation(fields: [tenant_id], references: [id])
-  site_id        String
-  site           Site            @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
-  name           String
-  is_active      Boolean         @default(true)
-  sort_order     Int             @default(0)
-  workshopOrders WorkshopOrder[]
-  workshopTasks  WorkshopTask[]  @relation("WorkshopTaskBay")
+  id              String                   @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant                   @relation(fields: [tenant_id], references: [id])
+  site_id         String
+  site            Site                     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  name            String
+  is_active       Boolean                  @default(true)
+  sort_order      Int                      @default(0)
+  workshopOrders  WorkshopOrder[]
+  workshopTasks   WorkshopTask[]           @relation("WorkshopTaskBay")
   bookingRequests WorkshopBookingRequest[]
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, name])
@@ -4998,23 +5076,23 @@ model TyreStorageSettings {
 }
 
 model TyreSet {
-  id                  String            @id @default(uuid())
+  id                  String               @id @default(uuid())
   tenant_id           String
-  tenant              Tenant            @relation(fields: [tenant_id], references: [id])
+  tenant              Tenant               @relation(fields: [tenant_id], references: [id])
   /// TS-NNNNNN, sequential per tenant, never reused (TyreSetSequence).
   number              String
   customer_id         String
-  customer            Customer          @relation(fields: [customer_id], references: [id])
+  customer            Customer             @relation(fields: [customer_id], references: [id])
   vehicle_id          String?
-  vehicle             Vehicle?          @relation(fields: [vehicle_id], references: [id])
+  vehicle             Vehicle?             @relation(fields: [vehicle_id], references: [id])
   site_id             String
-  site                Site              @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  site                Site                 @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   location_id         String?
-  location            StorageLocation?  @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: SetNull)
+  location            StorageLocation?     @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: SetNull)
   label               String
   season              TyreSeason
-  tyre_count          Int               @default(4)
-  rim_type            TyreRimType       @default(NONE)
+  tyre_count          Int                  @default(4)
+  rim_type            TyreRimType          @default(NONE)
   brand               String?
   model               String?
   dimension           String?
@@ -5022,19 +5100,19 @@ model TyreSet {
   tread_depth_mm_json Json?
   positions_json      Json?
   condition_notes     String?
-  status              TyreSetStatus     @default(IN_STORAGE)
-  stored_since        DateTime?         @db.Date
-  last_change_on      DateTime?         @db.Date
-  planned_swap_on     DateTime?         @db.Date
+  status              TyreSetStatus        @default(IN_STORAGE)
+  stored_since        DateTime?            @db.Date
+  last_change_on      DateTime?            @db.Date
+  planned_swap_on     DateTime?            @db.Date
   bin_label           String?
   created_by_user_id  String?
-  idempotency_key     String?           @db.VarChar(128)
-  request_hash        String?           @db.Char(64)
+  idempotency_key     String?              @db.VarChar(128)
+  request_hash        String?              @db.Char(64)
   events              TyreSetEvent[]
   preparations        TyreSetPreparation[]
   tyre_measurements   TyreMeasurement[]
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, number])
@@ -5259,6 +5337,9 @@ model WorkshopTaskLineItem {
   actual_hours              Decimal?                         @db.Decimal(10, 2)
   internal_cost_rate        Decimal?                         @db.Decimal(10, 2)
   deferred_part_reservation Boolean                          @default(false)
+  package_version_id        String?                          @db.Uuid
+  package_version           LaborPackageVersion?             @relation(fields: [tenant_id, package_version_id], references: [tenant_id, id], onDelete: Restrict)
+  package_group_id          String?                          @db.Uuid
   parts_reservations        PartsReservation[]
   warranty_claim_lines      WarrantyClaimLine[]
   invoice_items             InvoiceItem[]
@@ -5270,6 +5351,7 @@ model WorkshopTaskLineItem {
   @@index([labor_operation_id])
   @@index([catalog_item_id])
   @@index([labor_category_id])
+  @@index([tenant_id, package_version_id])
   @@index([tenant_id, type, part_execution_status], map: "idx_workshop_task_line_items_part_status")
   @@map("workshop_task_line_items")
 }
@@ -5708,6 +5790,7 @@ model LaborOperation {
   is_active       Boolean                @default(true)
   fitments        LaborFitment[]
   task_line_items WorkshopTaskLineItem[]
+  package_items   LaborPackageItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -5765,6 +5848,94 @@ enum ImportEntityType {
   VEHICLE_NOTICE
   LABOR_STANDARD_TIME
   LABOR_PRICE_GROUP
+  LABOR_PACKAGE
+}
+
+enum ShopSuppliesBase {
+  LABOR
+  PARTS
+  BOTH
+}
+
+enum LaborPackageItemType {
+  LABOR
+  PART
+  TEXT
+}
+
+model LaborPackage {
+  id            String                @id @default(uuid()) @db.Uuid
+  tenant_id     String
+  tenant        Tenant                @relation(fields: [tenant_id], references: [id])
+  code          String
+  name          String
+  make_brand_id Int?
+  makeBrand     Brand?                @relation(fields: [tenant_id, make_brand_id], references: [tenant_id, id], onDelete: SetNull, onUpdate: Cascade)
+  description   String?
+  is_active     Boolean               @default(true)
+  versions      LaborPackageVersion[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, code])
+  @@index([tenant_id])
+  @@index([make_brand_id])
+  @@map("labor_packages")
+}
+
+model LaborPackageVersion {
+  id              String                 @id @default(uuid()) @db.Uuid
+  tenant_id       String
+  tenant          Tenant                 @relation(fields: [tenant_id], references: [id])
+  package_id      String                 @db.Uuid
+  package         LaborPackage           @relation(fields: [tenant_id, package_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: Cascade)
+  version         Int
+  valid_from      DateTime               @db.Date
+  valid_to        DateTime?              @db.Date
+  fixed_price_net Decimal?               @db.Decimal(10, 2)
+  fit_make        String?
+  fit_model       String?
+  fit_year_from   Int?
+  fit_year_to     Int?
+  items           LaborPackageItem[]
+  task_lines      WorkshopTaskLineItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, package_id, version])
+  @@index([tenant_id])
+  @@index([package_id, valid_from])
+  @@map("labor_package_versions")
+}
+
+model LaborPackageItem {
+  id                 String               @id @default(uuid()) @db.Uuid
+  tenant_id          String
+  tenant             Tenant               @relation(fields: [tenant_id], references: [id])
+  version_id         String               @db.Uuid
+  version            LaborPackageVersion  @relation(fields: [tenant_id, version_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: Cascade)
+  sort_order         Int                  @default(0)
+  type               LaborPackageItemType
+  description        String?
+  labor_operation_id String?              @db.Uuid
+  labor_operation    LaborOperation?      @relation(fields: [tenant_id, labor_operation_id], references: [tenant_id, id], onDelete: Restrict)
+  catalog_item_id    String?
+  catalog_item       CatalogItem?         @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: SetNull, onUpdate: Cascade)
+  quantity           Decimal              @default(1) @db.Decimal(10, 3)
+  unit_price         Decimal?             @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenant_id])
+  @@index([version_id])
+  @@index([labor_operation_id])
+  @@index([catalog_item_id])
+  @@map("labor_package_items")
 }
 
 enum ImportJobStatus {
@@ -6370,7 +6541,7 @@ model WorkshopAppointmentType {
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
 
-  bookingRequests          WorkshopBookingRequest[]
+  bookingRequests WorkshopBookingRequest[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
@@ -6380,27 +6551,27 @@ model WorkshopAppointmentType {
 
 /// AUT-1147 ADR-0041 §3: per-site online booking settings (public slug only in N1-2a).
 model WorkshopOnlineBookingSettings {
-  id          String   @id @default(uuid())
-  tenant_id   String
-  tenant      Tenant   @relation(fields: [tenant_id], references: [id])
-  site_id     String
-  site        Site     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  id                   String   @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant   @relation(fields: [tenant_id], references: [id])
+  site_id              String
+  site                 Site     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   /// Globally unique through a raw-SQL index in the migration (ADR-0041 §3); the schema lint forbids a global @unique.
-  public_slug String   @db.VarChar(48)
+  public_slug          String   @db.VarChar(48)
   /// AUT-1151 ADR-0041 §6: max online bookings per local day at this site.
-  daily_online_cap     Int @default(4)
+  daily_online_cap     Int      @default(4)
   /// Max unexpired HELD requests at this site.
-  max_open_holds       Int @default(20)
+  max_open_holds       Int      @default(20)
   /// Max share (1-100) of the day's bookable bay-minutes that online bookings may occupy.
-  online_share_percent Int @default(50)
+  online_share_percent Int      @default(50)
   /// Lifetime of a verified hold (2-72 hours).
-  hold_ttl_hours       Int @default(24)
+  hold_ttl_hours       Int      @default(24)
   /// Earliest bookable slot start relative to now.
-  min_lead_hours       Int @default(24)
+  min_lead_hours       Int      @default(24)
   /// Booking horizon in days.
-  max_days_ahead       Int @default(42)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  max_days_ahead       Int      @default(42)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
   @@unique([tenant_id, site_id])
   @@unique([tenant_id, public_slug])
@@ -6507,4 +6678,118 @@ model WorkshopAltchaChallenge {
   @@unique([tenant_id, challenge_hash])
   @@index([expires_at])
   @@map("workshop_altcha_challenges")
+}
+
+enum InventoryCountStatus {
+  DRAFT
+  OPEN
+  COUNTING
+  COMPLETED
+  POSTED
+  CANCELLED
+}
+
+enum InventoryCountScope {
+  SITE
+  WAREHOUSE
+  LOCATION_SUBTREE
+  ITEM_LIST
+}
+
+/// IV-YYYY-NNNN counter per tenant and calendar year (ADR-0009 pattern).
+model InventoryCountSequence {
+  id        String @id @default(uuid())
+  tenant_id String
+  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  year      Int
+  current   Int    @default(0)
+
+  @@unique([tenant_id, year])
+  @@index([tenant_id])
+  @@map("inventory_count_sequences")
+}
+
+/// Stocktake (ADR-0044 section 8). `effective_date` is informational; the posting is dated now.
+model InventoryCount {
+  id                   String               @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant               @relation(fields: [tenant_id], references: [id])
+  site_id              String
+  site                 Site                 @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  count_number         String
+  description          String?
+  scope                InventoryCountScope
+  /// Root location of a WAREHOUSE / LOCATION_SUBTREE scope.
+  root_location_id     String?
+  root_location        StorageLocation?     @relation("InventoryCountWarehouse", fields: [tenant_id, site_id, root_location_id], references: [tenant_id, site_id, id])
+  /// Catalog items of an ITEM_LIST scope.
+  item_ids             String[]
+  effective_date       DateTime             @db.Date
+  blind_count          Boolean              @default(false)
+  status               InventoryCountStatus @default(DRAFT)
+  version              Int                  @default(1)
+  created_by_user_id   String?
+  created_by           User?                @relation("InventoryCountCreatedBy", fields: [created_by_user_id], references: [id])
+  opened_at            DateTime?
+  completed_at         DateTime?
+  posted_at            DateTime?
+  cancelled_at         DateTime?
+  lines                InventoryCountLine[]
+  finished_counter_ids String[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, count_number])
+  @@index([tenant_id, site_id, status])
+  @@map("inventory_counts")
+}
+
+model InventoryCountLine {
+  id                    String                @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant                @relation(fields: [tenant_id], references: [id])
+  count_id              String
+  count                 InventoryCount        @relation(fields: [tenant_id, count_id], references: [tenant_id, id], onDelete: Cascade)
+  site_id               String
+  catalog_item_id       String
+  catalog_item          CatalogItem           @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id])
+  location_id           String
+  location              StorageLocation       @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id])
+  expected_qty_snapshot Decimal               @db.Decimal(10, 3)
+  added_on_scanner      Boolean               @default(false)
+  /// Latest entry quantity; null until counted.
+  counted_qty           Decimal?              @db.Decimal(10, 3)
+  entries               InventoryCountEntry[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, count_id, catalog_item_id, location_id])
+  @@index([tenant_id, count_id])
+  @@map("inventory_count_lines")
+}
+
+/// Append-only: a DB trigger blocks UPDATE and DELETE (recounts add rows).
+model InventoryCountEntry {
+  id                  String             @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant             @relation(fields: [tenant_id], references: [id])
+  line_id             String
+  line                InventoryCountLine @relation(fields: [tenant_id, line_id], references: [tenant_id, id], onDelete: Cascade)
+  quantity            Decimal            @db.Decimal(10, 3)
+  counted_at          DateTime           @default(now())
+  counted_by_user_id  String?
+  counted_by          User?              @relation("InventoryCountEntryCountedBy", fields: [counted_by_user_id], references: [id], onDelete: Restrict)
+  /// autoscan InstallationId when the entry came from a scanner.
+  installation_id     String?
+  /// Highest tenant ledger seq at count time; posting diffs against on-hand at this position.
+  ledger_seq_at_count BigInt
+
+  createdAt DateTime @default(now())
+
+  @@index([tenant_id, line_id, counted_at])
+  @@map("inventory_count_entries")
 }

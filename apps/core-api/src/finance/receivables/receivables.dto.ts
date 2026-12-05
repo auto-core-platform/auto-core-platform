@@ -144,7 +144,7 @@ export class ReceivableRowDto {
   overpayment!: boolean;
 }
 
-export class ReceivablesListMetaDto extends ListCursorPageMetaDto {
+class ReceivablesListMetaDto extends ListCursorPageMetaDto {
   @ApiProperty({ description: 'Exact number of rows matching the filters.' })
   totalCount!: number;
 }
@@ -154,7 +154,7 @@ export class ListReceivablesResponseDto {
   @ApiProperty({ type: ReceivablesListMetaDto }) meta!: ReceivablesListMetaDto;
 }
 
-export class ReceivableBucketAmountsDto {
+class ReceivableBucketAmountsDto {
   @ApiProperty({ example: '0.00' }) notDue!: string;
   @ApiProperty({ example: '0.00' }) days1To30!: string;
   @ApiProperty({ example: '0.00' }) days31To60!: string;
@@ -183,7 +183,7 @@ export class ListReceivableCustomersResponseDto {
   @ApiProperty({ type: ListCursorPageMetaDto }) meta!: ListCursorPageMetaDto;
 }
 
-export class ReceivableSummaryBucketDto {
+class ReceivableSummaryBucketDto {
   @ApiProperty({ enum: RECEIVABLE_BUCKETS, enumName: 'ReceivableBucket' })
   bucket!: ReceivableBucket;
   @ApiProperty() invoiceCount!: number;

@@ -1,0 +1,92 @@
+import { InventoryCountStatus, Prisma } from '@prisma/client';
+import type {
+  InventoryCountEntryResponseDto,
+  InventoryCountLineResponseDto,
+  InventoryCountResponseDto,
+} from './dto/inventory-count-response.dto.js';
+
+export const INVENTORY_COUNT_INCLUDE = {
+  lines: {
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    include: {
+      catalog_item: { select: { sku: true, name: true } },
+      location: { select: { code: true } },
+      entries: { orderBy: [{ counted_at: 'asc' }, { createdAt: 'asc' }] },
+    },
+  },
+} satisfies Prisma.InventoryCountInclude;
+
+export type InventoryCountWithLines = Prisma.InventoryCountGetPayload<{
+  include: typeof INVENTORY_COUNT_INCLUDE;
+}>;
+
+type LineRow = InventoryCountWithLines['lines'][number];
+
+/** A blind count hides the expected quantity until counting is over. */
+function isExpectedHidden(count: InventoryCountWithLines): boolean {
+  return (
+    count.blind_count &&
+    (count.status === InventoryCountStatus.DRAFT ||
+      count.status === InventoryCountStatus.OPEN ||
+      count.status === InventoryCountStatus.COUNTING)
+  );
+}
+
+function serializeEntry(
+  entry: LineRow['entries'][number],
+): InventoryCountEntryResponseDto {
+  return {
+    id: entry.id,
+    quantity: entry.quantity.toString(),
+    countedAt: entry.counted_at.toISOString(),
+    countedByUserId: entry.counted_by_user_id,
+    installationId: entry.installation_id,
+    ledgerSeqAtCount: entry.ledger_seq_at_count.toString(),
+  };
+}
+
+function serializeLine(
+  line: LineRow,
+  hideExpected: boolean,
+): InventoryCountLineResponseDto {
+  return {
+    id: line.id,
+    catalogItemId: line.catalog_item_id,
+    sku: line.catalog_item.sku,
+    itemName: line.catalog_item.name,
+    locationId: line.location_id,
+    locationCode: line.location.code,
+    expectedQtySnapshot: hideExpected
+      ? null
+      : line.expected_qty_snapshot.toString(),
+    addedOnScanner: line.added_on_scanner,
+    countedQty: line.counted_qty?.toString() ?? null,
+    entries: line.entries.map(serializeEntry),
+  };
+}
+
+export function serializeInventoryCount(
+  count: InventoryCountWithLines,
+): InventoryCountResponseDto {
+  const hideExpected = isExpectedHidden(count);
+  return {
+    id: count.id,
+    countNumber: count.count_number,
+    siteId: count.site_id,
+    description: count.description,
+    scope: count.scope,
+    rootLocationId: count.root_location_id,
+    itemIds: count.item_ids,
+    effectiveDate: count.effective_date.toISOString().slice(0, 10),
+    blindCount: count.blind_count,
+    status: count.status,
+    version: count.version,
+    finishedCounterIds: count.finished_counter_ids,
+    openedAt: count.opened_at?.toISOString() ?? null,
+    completedAt: count.completed_at?.toISOString() ?? null,
+    postedAt: count.posted_at?.toISOString() ?? null,
+    cancelledAt: count.cancelled_at?.toISOString() ?? null,
+    createdAt: count.createdAt.toISOString(),
+    lines: count.lines.map((line) => serializeLine(line, hideExpected)),
+  };
+}

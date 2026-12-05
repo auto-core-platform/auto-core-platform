@@ -11,7 +11,7 @@ import {
 } from '../../common/list-cursor/list-cursor.constants.js';
 import { hashListFilterContext } from '../../common/list-cursor/list-cursor.filter-hash.js';
 
-export type ReceivablesSortField = 'dueDate' | 'daysOverdue' | 'outstanding';
+type ReceivablesSortField = 'dueDate' | 'daysOverdue' | 'outstanding';
 export type SortDirection = 'asc' | 'desc';
 
 export type ReceivablesSort = {

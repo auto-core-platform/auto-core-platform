@@ -8,13 +8,17 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   useAgentProposals,
   useAgentProposalsByIds,
   useApproveAgentProposal,
+  useBatchApplyAgentProposals,
   useRejectAgentProposal,
 } from '@/api/agent-proposals'
+import { getSelectionPaletteSection } from '@/features/actions/selection-palette-store'
+import { accessForRole } from '@/access/test-access'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useAgentSupervisionTriage } from '@/api/agent-supervision-triage'
 import { statusClassMap } from '@/components/status/status-class-map'
 import { formatStatusLabel } from '@/components/status/StatusBadge'
@@ -31,7 +35,12 @@ vi.mock('sonner', () => ({
   toast: { success: vi.fn(), error: vi.fn() },
 }))
 
+vi.mock('@/features/actions/use-action-access', () => ({
+  useActionAccess: vi.fn(),
+}))
+
 vi.mock('@/api/agent-proposals', () => ({
+  useBatchApplyAgentProposals: vi.fn(),
   useAgentProposals: vi.fn(),
   useAgentProposalsByIds: vi.fn(),
   useApproveAgentProposal: vi.fn(),
@@ -44,6 +53,7 @@ vi.mock('@/api/agent-supervision-triage', () => ({
 
 const mutateApprove = vi.fn()
 const mutateReject = vi.fn()
+const mutateBatch = vi.fn()
 const refetchProposals = vi.fn()
 const refetchTriage = vi.fn()
 const fetchMoreTriage = vi.fn()
@@ -120,6 +130,8 @@ interface SetupOptions {
   all?: Overrides
   approve?: Overrides
   reject?: Overrides
+  batch?: Overrides
+  role?: Parameters<typeof accessForRole>[0]
 }
 
 function setupHooks({
@@ -130,7 +142,15 @@ function setupHooks({
   all = {},
   approve = {},
   reject = {},
+  batch = {},
+  role = 'OWNER',
 }: SetupOptions = {}) {
+  vi.mocked(useActionAccess).mockReturnValue(accessForRole(role))
+  vi.mocked(useBatchApplyAgentProposals).mockReturnValue({
+    mutateAsync: mutateBatch,
+    isPending: false,
+    ...batch,
+  } as unknown as ReturnType<typeof useBatchApplyAgentProposals>)
   vi.mocked(useAgentSupervisionTriage).mockReturnValue({
     data: { data: triageItems, next_cursor: null },
     isLoading: false,
@@ -210,6 +230,23 @@ describe('ApprovalsTab characterization', () => {
         status: 'PENDING',
         enabled: false,
       })
+    })
+
+    it('shows pending proposals whose triage row has no site', () => {
+      renderTab({
+        proposals: [proposal({ id: 'p-tenant' })],
+        triageItems: [
+          triageItem({
+            kind: 'PENDING_APPROVAL',
+            entity_id: 'p-tenant',
+            site_id: null,
+            reason: 'AGENT_PROPOSAL_PENDING',
+          }),
+        ],
+      })
+      expect(screen.getByTestId('proposal-card-p-tenant')).toBeInTheDocument()
+      expect(screen.getByTestId('approve-btn-p-tenant')).toBeEnabled()
+      expect(screen.getByTestId('reject-btn-p-tenant')).toBeEnabled()
     })
 
     it('switches to the all-status list and back', () => {
@@ -459,13 +496,12 @@ describe('ApprovalsTab characterization', () => {
       renderTab({ proposals: [proposal({ created_by_agent: 'mcp:qa-agent' })] })
 
       const c = card('prop-1')
-      expect(c.getByText('sales_order.apply_discount')).toBeInTheDocument()
+      expect(c.getByText(deAgent.actionTypes.sales_order_apply_discount.label)).toBeInTheDocument()
+      expect(c.queryByText('sales_order.apply_discount')).not.toBeInTheDocument()
       expect(c.getByText(formatStatusLabel('PROPOSE'))).toBeInTheDocument()
       expect(c.getByText(formatStatusLabel('PENDING'))).toBeInTheDocument()
       expect(c.getByText('mcp:qa-agent')).toBeInTheDocument()
-      expect(c.getByTestId('proposal-id-prop-1')).toHaveTextContent(
-        `${deAgent.approvals.proposalId}: prop-1`,
-      )
+      expect(c.queryByTestId('proposal-id-prop-1')).not.toBeInTheDocument()
       expect(c.getByText(formatDateTime('2026-10-04T12:00:00.000Z'))).toBeInTheDocument()
     })
 
@@ -551,7 +587,7 @@ describe('ApprovalsTab characterization', () => {
   })
 
   describe('target and amount', () => {
-    it('shows the summary target type with the first eight characters of the id', () => {
+    it('shows the translated target type without any id fragment', () => {
       renderTab({
         proposals: [
           proposal({
@@ -560,7 +596,8 @@ describe('ApprovalsTab characterization', () => {
         ],
       })
 
-      expect(card('prop-1').getByText('Vehicle (12345678)')).toBeInTheDocument()
+      expect(card('prop-1').getByText(deAgent.changePreview.entities.Vehicle)).toBeInTheDocument()
+      expect(card('prop-1').queryByText(/12345678/)).not.toBeInTheDocument()
     })
 
     it('falls back to the payload entity when there is no summary', () => {
@@ -573,7 +610,7 @@ describe('ApprovalsTab characterization', () => {
         ],
       })
 
-      expect(card('prop-1').getByText('Vehicle (abcdefgh)')).toBeInTheDocument()
+      expect(card('prop-1').getByText(deAgent.changePreview.entities.Vehicle)).toBeInTheDocument()
     })
 
     it('shows the target type alone when no id is known and no target when the type is unknown', () => {
@@ -592,7 +629,7 @@ describe('ApprovalsTab characterization', () => {
         ],
       })
 
-      expect(card('type-only').getByText(/^Vehicle$/)).toBeInTheDocument()
+      expect(card('type-only').getByText(deAgent.changePreview.entities.Vehicle)).toBeInTheDocument()
       expect(card('no-target').queryByText(new RegExp(`${deAgent.approvals.target}:`))).not.toBeInTheDocument()
     })
 
@@ -630,11 +667,70 @@ describe('ApprovalsTab characterization', () => {
     })
   })
 
+  describe('plain-language title', () => {
+    it('names the order in the title of a line proposal', () => {
+      renderTab({ proposals: [lineProposal(
+        { description: 'Wiper' },
+        {
+          action_type: 'workshop_order.add_line',
+          workshop_order_summary: { id: 'order-1', order_number: 'WO-2026-0001', customer_name: null, vehicle_registration: null, vehicle_description: null },
+        },
+      )] })
+      const title = screen.getByTestId('proposal-title-line-prop')
+      expect(title).toHaveTextContent('Position zu WO-2026-0001 hinzufügen')
+      expect(title).not.toHaveTextContent('workshop_order')
+    })
+
+    it('falls back to the generic title for an unknown type and keeps the raw type in the details', () => {
+      renderTab({ proposals: [proposal({ action_type: 'brand_new.thing' })] })
+      const c = card('prop-1')
+      expect(c.getByText(deAgent.actionTypes.generic)).toBeInTheDocument()
+      expect(c.queryByText('brand_new.thing')).not.toBeInTheDocument()
+      fireEvent.click(c.getByTestId('toggle-preview-prop-1'))
+      expect(c.getByTestId('action-type-prop-1')).toHaveTextContent('brand_new.thing')
+    })
+
+    it('copies the proposal and trace id from the details', async () => {
+      const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+      onTestFinished(() => {
+        if (original) Object.defineProperty(navigator, 'clipboard', original)
+        else Reflect.deleteProperty(navigator, 'clipboard')
+      })
+      renderTab({ proposals: [proposal()] }, { onSelectTraceId: vi.fn() })
+      fireEvent.click(screen.getByTestId('toggle-preview-prop-1'))
+      fireEvent.click(screen.getByTestId('copy-proposal-id-prop-1'))
+      fireEvent.click(screen.getByTestId('copy-trace-id-prop-1'))
+      expect(writeText).toHaveBeenCalledWith('prop-1')
+      expect(writeText).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111')
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deAgent.approvals.copied))
+    })
+
+    it('toasts an error when copying fails', async () => {
+      const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+        configurable: true,
+      })
+      onTestFinished(() => {
+        if (original) Object.defineProperty(navigator, 'clipboard', original)
+        else Reflect.deleteProperty(navigator, 'clipboard')
+      })
+      renderTab({ proposals: [proposal()] })
+      fireEvent.click(screen.getByTestId('toggle-preview-prop-1'))
+      fireEvent.click(screen.getByTestId('copy-proposal-id-prop-1'))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deAgent.approvals.copyFailed))
+    })
+  })
+
   describe('trace link', () => {
     it('calls onSelectTraceId with the trace id', () => {
       const onSelectTraceId = vi.fn()
       renderTab({ proposals: [proposal()] }, { onSelectTraceId })
 
+      expect(screen.queryByTestId('trace-btn-prop-1')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByTestId('toggle-preview-prop-1'))
       const button = screen.getByTestId('trace-btn-prop-1')
       expect(button).toHaveTextContent('11111111-1111-1111-1111-111111111111')
       fireEvent.click(button)
@@ -644,10 +740,12 @@ describe('ApprovalsTab characterization', () => {
 
     it('hides the trace button without a callback or without a trace id', () => {
       renderTab({ proposals: [proposal()] })
+      fireEvent.click(screen.getByTestId('toggle-preview-prop-1'))
       expect(screen.queryByTestId('trace-btn-prop-1')).not.toBeInTheDocument()
       cleanup()
 
       renderTab({ proposals: [proposal({ trace_id: null })] }, { onSelectTraceId: vi.fn() })
+      fireEvent.click(screen.getByTestId('toggle-preview-prop-1'))
       expect(screen.queryByTestId('trace-btn-prop-1')).not.toBeInTheDocument()
     })
   })
@@ -948,5 +1046,159 @@ describe('ApprovalsTab characterization', () => {
       expect(screen.getByTestId('confirm-reject-btn')).toBeDisabled()
       expect(screen.getByTestId('confirm-reject-btn')).toHaveTextContent(deAgent.approvals.rejecting)
     })
+  })
+})
+
+const ORDER = {
+  id: 'order-1',
+  order_number: 'WO-2026-0001',
+  customer_name: 'Erika Muster',
+  vehicle_registration: 'W-12345X',
+  vehicle_description: 'VW Golf',
+}
+const orderLine = (id: string, amountEur: number, overrides: Overrides = {}) =>
+  proposal({
+    id,
+    action_type: 'workshop_order.add_line',
+    payload_json: { line_item: { description: id, type: 'PART', quantity: 1, unit_price_cents: amountEur * 100 } },
+    effective_summary: { target_type: 'WorkshopOrder', target_id: 'order-1', amount_eur: amountEur },
+    workshop_order_summary: ORDER,
+    ...overrides,
+  })
+const batchRes = (id: string, status: 'applied' | 'failed', error?: string) => ({ id, status, error })
+
+describe('ApprovalsTab bulk approval (AUT-1227)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+  afterEach(() => {
+    cleanup()
+  })
+
+  const two = () => [orderLine('line-labor', 193.5), orderLine('line-part', 89.9)]
+
+  it('groups two open lines of one order with order, customer, vehicle and sum', () => {
+    renderTab({ proposals: two() })
+
+    const header = within(screen.getByTestId('proposal-group-header-order-1'))
+    expect(header.getByText(/WO-2026-0001/)).toBeInTheDocument()
+    expect(header.getByText(/Erika Muster/)).toBeInTheDocument()
+    expect(header.getByText(/VW Golf/)).toBeInTheDocument()
+    const group = within(screen.getByTestId('proposal-group-order-1'))
+    expect(screen.getByTestId('proposal-group-total-order-1')).toHaveTextContent(
+      formattedCurrencyPattern(283.4),
+    )
+    expect(group.getByTestId('proposal-card-line-labor')).toBeInTheDocument()
+    expect(group.getByTestId('proposal-card-line-part')).toBeInTheDocument()
+  })
+
+  it('does not group in the all-status view or a single line', () => {
+    renderTab({ proposals: [orderLine('line-labor', 10)] })
+    expect(screen.queryByTestId('proposal-group-order-1')).not.toBeInTheDocument()
+    cleanup()
+    renderTab({ proposals: two() })
+    showAll()
+    expect(screen.queryByTestId('proposal-group-order-1')).not.toBeInTheDocument()
+  })
+
+  it('approves the whole group with one batch call', async () => {
+    mutateBatch.mockResolvedValue([batchRes('line-labor', 'applied'), batchRes('line-part', 'applied')])
+    renderTab({ proposals: two() })
+
+    fireEvent.click(screen.getByTestId('approve-group-order-1'))
+
+    await waitFor(() => expect(mutateBatch).toHaveBeenCalledWith(['line-labor', 'line-part']))
+    expect(mutateBatch).toHaveBeenCalledTimes(1)
+    expect(mutateApprove).not.toHaveBeenCalled()
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('2 genehmigt, 0 fehlgeschlagen'))
+  })
+
+  it('selects cards, shows the bar and approves only the selection', async () => {
+    mutateBatch.mockResolvedValue([batchRes('line-part', 'applied')])
+    renderTab({ proposals: [...two(), proposal({ id: 'other' })] })
+
+    expect(screen.queryByTestId('batch-selection-bar')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('select-line-part'))
+    expect(screen.getByTestId('batch-selection-bar')).toHaveTextContent('1 ausgewählt')
+
+    fireEvent.click(screen.getByTestId('batch-approve-selected'))
+    await waitFor(() => expect(mutateBatch).toHaveBeenCalledWith(['line-part']))
+  })
+
+  it('clears the selection from the bar', () => {
+    renderTab({ proposals: two() })
+    fireEvent.click(screen.getByTestId('select-line-part'))
+    fireEvent.click(screen.getByTestId('batch-clear-selection'))
+    expect(screen.queryByTestId('batch-selection-bar')).not.toBeInTheDocument()
+  })
+
+  it('never offers HUMAN_ONLY for selection and never sends it', async () => {
+    mutateBatch.mockResolvedValue([batchRes('line-labor', 'applied'), batchRes('line-part', 'applied')])
+    renderTab({
+      proposals: [...two(), orderLine('line-human', 5, { tier: 'HUMAN_ONLY' })],
+    })
+
+    expect(screen.queryByTestId('select-line-human')).not.toBeInTheDocument()
+    expect(screen.getByTestId('approve-group-order-1')).toHaveTextContent('(2)')
+    fireEvent.click(screen.getByTestId('approve-group-order-1'))
+    await waitFor(() => expect(mutateBatch).toHaveBeenCalledWith(['line-labor', 'line-part']))
+  })
+
+  it('reports a partial failure per card and keeps the failed card selected', async () => {
+    mutateBatch.mockResolvedValue([
+      batchRes('line-labor', 'applied'),
+      batchRes('line-part', 'failed', 'Proposal is in status EXECUTED and cannot be approved'),
+    ])
+    renderTab({ proposals: two() })
+    fireEvent.click(screen.getByTestId('select-line-labor'))
+    fireEvent.click(screen.getByTestId('select-line-part'))
+    fireEvent.click(screen.getByTestId('batch-approve-selected'))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('1 genehmigt, 1 fehlgeschlagen'))
+    expect(screen.getByTestId('batch-failure-line-part')).toHaveTextContent(deAgent.approvals.batch.reasonNotPending)
+    expect(screen.getByTestId('batch-failure-line-part')).not.toHaveTextContent(/Proposal is in status/)
+    expect(screen.queryByTestId('batch-failure-line-labor')).not.toBeInTheDocument()
+    expect(screen.getByTestId('batch-selection-bar')).toHaveTextContent('1 ausgewählt')
+  })
+
+  it('shows the error toast and leaves the cards when the request fails (403/network)', async () => {
+    mutateBatch.mockRejectedValue(new Error('Forbidden'))
+    renderTab({ proposals: two() })
+
+    fireEvent.click(screen.getByTestId('approve-group-order-1'))
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deAgent.approvals.batch.requestError))
+    expect(screen.getByTestId('proposal-card-line-labor')).toBeInTheDocument()
+    expect(screen.queryByTestId('batch-failure-line-labor')).not.toBeInTheDocument()
+  })
+
+  it.each(['SALES', 'TECH'] as const)('role matrix: %s sees groups but no bulk controls', (role) => {
+    renderTab({ proposals: two(), role })
+
+    expect(screen.getByTestId('proposal-group-order-1')).toBeInTheDocument()
+    expect(screen.queryByTestId('approve-group-order-1')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('select-line-part')).not.toBeInTheDocument()
+  })
+
+  it('publishes the bulk actions for Cmd+K and runs the group child', async () => {
+    mutateBatch.mockResolvedValue([batchRes('line-labor', 'applied'), batchRes('line-part', 'applied')])
+    renderTab({ proposals: two() })
+
+    const section = getSelectionPaletteSection()
+    expect(section?.items.map((item) => item.id)).toEqual(['agentProposal.batchApprove'])
+    const child = section?.items[0].children?.find((c) => c.id.endsWith('.order1'))
+    expect(child).toMatchObject({ id: expect.stringMatching(/\.order1$/) })
+    child!.onSelect()
+    await waitFor(() => expect(mutateBatch).toHaveBeenCalledWith(['line-labor', 'line-part']))
+  })
+
+  it('shows localized copy, never the raw English server text', async () => {
+    mutateBatch.mockResolvedValue([batchRes('line-part', 'failed', 'Apply failed')])
+    renderTab({ proposals: two() })
+    fireEvent.click(screen.getByTestId('approve-group-order-1'))
+
+    const reason = await screen.findByTestId('batch-failure-line-part')
+    expect(reason).toHaveTextContent(deAgent.approvals.batch.unknownError)
+    expect(reason).not.toHaveTextContent('Apply failed')
   })
 })

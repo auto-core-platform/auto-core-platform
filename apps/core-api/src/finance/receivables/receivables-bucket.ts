@@ -1,7 +1,7 @@
 import { calendarDateInTimeZone } from '../../sales/helpers/invoice-number.helpers.js';
 
 /** Receivables reference day: the Europe/Vienna calendar day, never server-local time (AUT-1075). */
-export const RECEIVABLES_TIME_ZONE = 'Europe/Vienna';
+const RECEIVABLES_TIME_ZONE = 'Europe/Vienna';
 
 export const RECEIVABLE_BUCKETS = [
   'NOT_DUE',
@@ -17,7 +17,7 @@ export function viennaToday(now: Date = new Date()): string {
   return calendarDateInTimeZone(now, RECEIVABLES_TIME_ZONE);
 }
 
-export function daysBetween(fromDay: string, toDay: string): number {
+function daysBetween(fromDay: string, toDay: string): number {
   const from = Date.parse(`${fromDay}T00:00:00.000Z`);
   const to = Date.parse(`${toDay}T00:00:00.000Z`);
   return Math.round((to - from) / 86_400_000);

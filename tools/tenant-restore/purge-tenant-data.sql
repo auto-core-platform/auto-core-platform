@@ -32,6 +32,7 @@ VALUES
   ('document_brand_quota_events'),
   ('document_brand_quota_locks'),
   ('domain_event_consumer_progress'),
+  ('dunning_levels'),
   ('employees'),
   ('ended_session_lineages'),
   ('finance_settings'),
@@ -39,6 +40,7 @@ VALUES
   ('import_sources'),
   ('inspection_catalogue_versions'),
   ('inspection_templates'),
+  ('inventory_count_sequences'),
   ('inventory_price_operations'),
   ('invoice_sequences'),
   ('labor_categories'),
@@ -79,6 +81,7 @@ VALUES
   ('inspection_catalogue_entries'),
   ('inspection_template_items'),
   ('labor_operations'),
+  ('labor_packages'),
   ('leave_requests'),
   ('legal_entity_accounting_profiles'),
   ('margin_rules'),
@@ -108,6 +111,7 @@ VALUES
   ('inspector_evidence_revisions'),
   ('inventory_valuations'),
   ('labor_fitments'),
+  ('labor_package_versions'),
   ('parts_requisition_lines'),
   ('purchase_orders'),
   ('scanner_request_logs'),
@@ -119,6 +123,7 @@ VALUES
   ('workshop_holidays'),
   ('workshop_online_booking_settings'),
   ('workshop_opening_hours'),
+  ('catalog_item_default_locations'),
   ('catalog_price_histories'),
   ('customer_consents'),
   ('document_brand_profiles'),
@@ -127,7 +132,9 @@ VALUES
   ('external_id_mappings'),
   ('import_job_rows'),
   ('inspection_device_evidence'),
+  ('inventory_counts'),
   ('inventory_stocks'),
+  ('labor_package_items'),
   ('purchase_order_items'),
   ('scanner_storage_mappings'),
   ('stock_transfer_commands'),
@@ -136,6 +143,7 @@ VALUES
   ('workshop_booking_requests'),
   ('inspection_exchange_imports'),
   ('inspection_report_identities'),
+  ('inventory_count_lines'),
   ('legacy_documents'),
   ('loaner_vehicles'),
   ('pickerl_contact_logs'),
@@ -151,6 +159,7 @@ VALUES
   ('external_inspection_results'),
   ('inspection_exchange_events'),
   ('inspection_measurement_identities'),
+  ('inventory_count_entries'),
   ('legacy_document_lines'),
   ('loaner_bookings'),
   ('notification_outbox'),
@@ -252,6 +261,11 @@ VALUES
   ('bays', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('bays', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('brands', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('catalog_item_default_locations', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('catalog_item_default_locations', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('catalog_item_default_locations', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'NO ACTION', 'CASCADE'),
+  ('catalog_item_default_locations', 'storage_locations', 'tenant_id,site_id,warehouse_root_id', 'tenant_id,site_id,id', 'NO ACTION', 'CASCADE'),
+  ('catalog_item_default_locations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('catalog_items', 'brands', 'brand_id', 'id', 'SET NULL', 'CASCADE'),
   ('catalog_items', 'catalog_items', 'superseded_by_id', 'id', 'SET NULL', 'CASCADE'),
   ('catalog_items', 'revenue_groups', 'revenue_group_id', 'id', 'SET NULL', 'CASCADE'),
@@ -315,6 +329,7 @@ VALUES
   ('domain_event_consumer_progress', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('domain_events', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('domain_events', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('dunning_levels', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('employee_leave_balances', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('employee_leave_balances', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('employee_work_schedule_days', 'employee_work_schedules', 'tenant_id,schedule_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -400,6 +415,18 @@ VALUES
   ('inspector_evidence_revisions', 'inspector_evidence_revisions', 'tenant_id,predecessor_revision_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('inspector_evidence_revisions', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('inspector_evidence_revisions', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_entries', 'inventory_count_lines', 'tenant_id,line_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('inventory_count_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_entries', 'users', 'counted_by_user_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_lines', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_lines', 'inventory_counts', 'tenant_id,count_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('inventory_count_lines', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_counts', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('inventory_counts', 'storage_locations', 'tenant_id,site_id,root_location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
+  ('inventory_counts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_counts', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('inventory_price_operations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('inventory_stocks', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('inventory_stocks', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
@@ -441,6 +468,14 @@ VALUES
   ('labor_operations', 'brands', 'make_brand_id', 'id', 'SET NULL', 'CASCADE'),
   ('labor_operations', 'labor_categories', 'category_id', 'id', 'RESTRICT', 'CASCADE'),
   ('labor_operations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('labor_package_items', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('labor_package_items', 'labor_operations', 'tenant_id,labor_operation_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('labor_package_items', 'labor_package_versions', 'tenant_id,version_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('labor_package_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('labor_package_versions', 'labor_packages', 'tenant_id,package_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('labor_package_versions', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('labor_packages', 'brands', 'tenant_id,make_brand_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('labor_packages', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('labor_price_groups', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('landing_demo_sign_in_grants', 'landing_demo_access_requests', 'access_request_id', 'id', 'RESTRICT', 'CASCADE'),
   ('landing_demo_sign_in_grants', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -746,6 +781,7 @@ VALUES
   ('workshop_task_line_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_task_line_items', 'labor_categories', 'labor_category_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_task_line_items', 'labor_operations', 'labor_operation_id', 'id', 'SET NULL', 'CASCADE'),
+  ('workshop_task_line_items', 'labor_package_versions', 'tenant_id,package_version_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_task_line_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_task_line_items', 'workshop_tasks', 'tenant_id,workshop_task_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('workshop_tasks', 'bays', 'tenant_id,bay_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1050,6 +1086,8 @@ DELETE FROM public."loaner_bookings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legacy_document_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."inventory_count_entries"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_measurement_identities"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_exchange_events"
@@ -1080,6 +1118,8 @@ DELETE FROM public."loaner_vehicles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legacy_documents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."inventory_count_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_report_identities"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_exchange_imports"
@@ -1096,7 +1136,11 @@ DELETE FROM public."scanner_storage_mappings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."labor_package_items"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_stocks"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."inventory_counts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_device_evidence"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1113,6 +1157,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_consents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."catalog_price_histories"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."catalog_item_default_locations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_opening_hours"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1135,6 +1181,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_orders"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."parts_requisition_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."labor_package_versions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."labor_fitments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1193,6 +1241,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legal_entity_accounting_profiles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."leave_requests"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."labor_packages"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."labor_operations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1275,6 +1325,8 @@ DELETE FROM public."invoice_sequences"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_price_operations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."inventory_count_sequences"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_templates"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_catalogue_versions"
@@ -1288,6 +1340,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."ended_session_lineages"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."employees"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."dunning_levels"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."domain_event_consumer_progress"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

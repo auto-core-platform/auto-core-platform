@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 12;
+export const PERMISSION_CATALOGUE_VERSION = 13;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -173,6 +173,15 @@ const DEFINITIONS = [
   ['employee.delete', 'Mitarbeiter löschen', 'Delete employee'],
   ['employee.read', 'Mitarbeiter ansehen', 'View employees'],
   ['employee.update', 'Mitarbeiter ändern', 'Edit employee'],
+  ['finance.dunning.approve', 'Mahnlauf freigeben', 'Approve dunning run'],
+  ['finance.dunning.block.update', 'Mahnsperre ändern', 'Edit dunning block'],
+  ['finance.dunning.read', 'Mahnwesen ansehen', 'View dunning'],
+  ['finance.dunning.run', 'Mahnlauf starten', 'Start dunning run'],
+  [
+    'finance.dunning.settings.update',
+    'Mahneinstellungen ändern',
+    'Edit dunning settings',
+  ],
   ['finance.receivables.read', 'Offene Posten ansehen', 'View receivables'],
   [
     'finance.revenue_analytics.read',
@@ -335,6 +344,7 @@ const DEFINITIONS = [
     'Arbeitspositionen verwalten',
     'Manage labor operations',
   ],
+  ['labor.price_group.manage', 'Preisgruppen verwalten', 'Manage price groups'],
   ['labor.read', 'Arbeitspositionen ansehen', 'View labor operations'],
   [
     'legacy_document.hold.manage',

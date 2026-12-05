@@ -993,6 +993,78 @@
         ]
       }
     },
+    "/api/inventory/{id}/move": {
+      "post": {
+        "operationId": "InventoryController_moveStock",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveInventoryStockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveInventoryStockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
+    "/api/inventory/{id}/default-location": {
+      "delete": {
+        "operationId": "InventoryController_clearDefaultLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "warehouseRootId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory": {
       "get": {
         "operationId": "InventoryController_findAll",
@@ -5676,6 +5748,56 @@
         },
         "tags": [
           "Finance"
+        ]
+      }
+    },
+    "/api/finance/dunning/settings": {
+      "get": {
+        "operationId": "DunningSettingsController_getSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      },
+      "put": {
+        "operationId": "DunningSettingsController_updateSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDunningSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
         ]
       }
     },
@@ -14642,6 +14764,432 @@
         ]
       }
     },
+    "/api/labor/price-groups": {
+      "get": {
+        "operationId": "LaborController_listPriceGroups",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPriceGroupsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      },
+      "post": {
+        "operationId": "LaborController_createPriceGroup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLaborPriceGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPriceGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/price-groups/{id}": {
+      "patch": {
+        "operationId": "LaborController_updatePriceGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLaborPriceGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPriceGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/packages": {
+      "get": {
+        "operationId": "LaborPackageController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Cursor from the previous page.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "description": "Include inactive packages.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size (1-200, default 100).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Matches code or name.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPackageListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      },
+      "post": {
+        "operationId": "LaborPackageController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLaborPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPackageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/packages/applicable": {
+      "get": {
+        "operationId": "LaborPackageController_applicable",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Matches code or name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicableLaborPackagesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/packages/{id}": {
+      "get": {
+        "operationId": "LaborPackageController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPackageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      },
+      "patch": {
+        "operationId": "LaborPackageController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLaborPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPackageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/packages/{id}/versions": {
+      "post": {
+        "operationId": "LaborPackageController_addVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaborPackageVersionInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPackageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/packages/{id}/versions/{versionId}": {
+      "patch": {
+        "operationId": "LaborPackageController_updateVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaborPackageVersionInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPackageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/tasks/{taskId}/package-lines": {
+      "post": {
+        "operationId": "WorkshopController_addTaskPackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWorkshopTaskPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddWorkshopTaskPackageResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Order cannot be edited"
+          }
+        },
+        "summary": "Add the lines of a labor package to a task",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/catalog/search": {
       "get": {
         "operationId": "CatalogController_search",
@@ -18393,6 +18941,337 @@
         ]
       }
     },
+    "/api/inventory-counts": {
+      "get": {
+        "operationId": "InventoryCountController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryCountResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List stocktakes of the active site",
+        "tags": [
+          "inventory-counts"
+        ]
+      },
+      "post": {
+        "operationId": "InventoryCountController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInventoryCountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a stocktake (IV-YYYY-NNNN, DRAFT)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}": {
+      "get": {
+        "operationId": "InventoryCountController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get a stocktake with lines and entries",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/open": {
+      "post": {
+        "operationId": "InventoryCountController_open",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open a draft stocktake and snapshot expected quantities",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/lines": {
+      "post": {
+        "operationId": "InventoryCountController_addLines",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddInventoryCountLinesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add count lines (items found outside the snapshot)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/lines/{lineId}/entries": {
+      "post": {
+        "operationId": "InventoryCountController_writeEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteInventoryCountEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Write an append-only count entry (recount adds a row)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/finish": {
+      "post": {
+        "operationId": "InventoryCountController_finishCounter",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Finish the caller counter session (no status change)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/complete": {
+      "post": {
+        "operationId": "InventoryCountController_complete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Complete counting (COUNTING to COMPLETED)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/post": {
+      "post": {
+        "operationId": "InventoryCountController_post",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Post differences as INVENTORY_COUNT adjustments, dated now",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/cancel": {
+      "post": {
+        "operationId": "InventoryCountController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel a stocktake that is not posted",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
     "/api/platform/tenants": {
       "get": {
         "operationId": "PlatformAdminController_findAll",
@@ -18876,6 +19755,7 @@
                       "SUPPLIER_PRICE_LIST",
                       "LABOR_OPERATION",
                       "LABOR_PRICE_GROUP",
+                      "LABOR_PACKAGE",
                       "LEGACY_INVOICE",
                       "LEGACY_SERVICE_ORDER",
                       "LABOR_STANDARD_TIME",
@@ -18937,6 +19817,7 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "LABOR_PRICE_GROUP",
+                "LABOR_PACKAGE",
                 "LEGACY_INVOICE",
                 "LEGACY_SERVICE_ORDER",
                 "LABOR_STANDARD_TIME",
@@ -19101,6 +19982,7 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "LABOR_PRICE_GROUP",
+                "LABOR_PACKAGE",
                 "LEGACY_INVOICE",
                 "LEGACY_SERVICE_ORDER",
                 "LABOR_STANDARD_TIME",
@@ -22074,6 +22956,44 @@
         "summary": "Reject a held booking request and free its slot",
         "tags": [
           "online-booking"
+        ]
+      }
+    },
+    "/api/public/online-booking/{slug}": {
+      "get": {
+        "description": "Workshop name, address and bookable types. Unknown slug and disabled online booking answer 404.",
+        "operationId": "PublicOnlineBookingController_getProfile",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSiteProfileDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not available."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Site profile and online-bookable appointment types",
+        "tags": [
+          "public-online-booking"
         ]
       }
     },
@@ -25238,6 +26158,10 @@
           "warehouse_location": {
             "type": "string"
           },
+          "default_location": {
+            "type": "string",
+            "nullable": true
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -25321,6 +26245,58 @@
           "locationId",
           "quantity",
           "reason"
+        ]
+      },
+      "MoveInventoryStockDto": {
+        "type": "object",
+        "properties": {
+          "fromLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001
+          },
+          "setAsDefault": {
+            "type": "boolean",
+            "description": "Make the target bin the default bin."
+          }
+        },
+        "required": [
+          "fromLocationId",
+          "toLocationId",
+          "quantity"
+        ]
+      },
+      "MoveInventoryStockResponseDto": {
+        "type": "object",
+        "properties": {
+          "movementGroupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "movementGroupId",
+          "fromLocationId",
+          "toLocationId",
+          "quantity"
         ]
       },
       "CatalogItemResponseDto": {
@@ -25443,6 +26419,10 @@
           },
           "warehouse_location": {
             "type": "string"
+          },
+          "default_location": {
+            "type": "string",
+            "nullable": true
           },
           "revision": {
             "type": "integer",
@@ -26757,6 +27737,29 @@
             "type": "string",
             "nullable": true
           },
+          "shop_supplies_enabled": {
+            "type": "boolean"
+          },
+          "shop_supplies_percent": {
+            "type": "string",
+            "nullable": true
+          },
+          "shop_supplies_base": {
+            "type": "string",
+            "enum": [
+              "LABOR",
+              "PARTS",
+              "BOTH"
+            ]
+          },
+          "shop_supplies_cap_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "shop_supplies_revenue_group": {
+            "type": "string",
+            "nullable": true
+          },
           "seller_readiness": {
             "$ref": "#/components/schemas/LegalEntitySellerReadinessDto"
           },
@@ -26777,6 +27780,8 @@
           "country_iso",
           "is_active",
           "payment_terms_days",
+          "shop_supplies_enabled",
+          "shop_supplies_base",
           "seller_readiness",
           "rksv_mode"
         ]
@@ -27258,6 +28263,34 @@
           "paymentTermsText": {
             "type": "string",
             "maxLength": 1000
+          },
+          "shopSuppliesEnabled": {
+            "type": "boolean",
+            "description": "Automatic shop supplies surcharge on drafts."
+          },
+          "shopSuppliesPercent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "shopSuppliesBase": {
+            "type": "string",
+            "enum": [
+              "LABOR",
+              "PARTS",
+              "BOTH"
+            ]
+          },
+          "shopSuppliesCapNet": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0
+          },
+          "shopSuppliesRevenueGroup": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80
           },
           "rksvMode": {
             "type": "string",
@@ -27777,6 +28810,10 @@
             "nullable": true
           },
           "default_bill_to_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "labor_price_group_id": {
             "type": "string",
             "nullable": true
           },
@@ -29703,6 +30740,12 @@
             "nullable": true,
             "description": "Different payer (bill-to customer); prefilled on new orders."
           },
+          "labor_price_group_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Labor price group (hourly rate); null clears it."
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true,
@@ -30402,6 +31445,12 @@
             "nullable": true,
             "description": "Different payer (bill-to customer); prefilled on new orders."
           },
+          "labor_price_group_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Labor price group (hourly rate); null clears it."
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true,
@@ -30789,6 +31838,9 @@
           },
           "bank_reconciliation_enabled": {
             "type": "boolean"
+          },
+          "dunning_enabled": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -30804,7 +31856,8 @@
           "vehicle_purchase_prefix",
           "next_vehicle_sale_number",
           "vehicle_sale_prefix",
-          "bank_reconciliation_enabled"
+          "bank_reconciliation_enabled",
+          "dunning_enabled"
         ]
       },
       "UpdateFinanceSettingsDto": {
@@ -30824,6 +31877,9 @@
             "type": "string"
           },
           "bank_reconciliation_enabled": {
+            "type": "boolean"
+          },
+          "dunning_enabled": {
             "type": "boolean"
           }
         }
@@ -30916,6 +31972,152 @@
           "data",
           "total",
           "period"
+        ]
+      },
+      "DunningLevelResponseDto": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "number"
+          },
+          "days_after_due": {
+            "type": "number"
+          },
+          "days_after_previous": {
+            "type": "number",
+            "nullable": true,
+            "description": "Derived: days since the previous level (null for level 0)."
+          },
+          "payment_deadline_days": {
+            "type": "number"
+          },
+          "min_amount": {
+            "type": "number"
+          },
+          "fee_amount_private": {
+            "type": "number",
+            "nullable": true
+          },
+          "postage_amount_private": {
+            "type": "number",
+            "nullable": true
+          },
+          "consumer_fee_agb_confirmed": {
+            "type": "boolean"
+          },
+          "fee_amount_company": {
+            "type": "number",
+            "nullable": true
+          },
+          "text_de": {
+            "type": "string"
+          },
+          "text_en": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "days_after_due",
+          "days_after_previous",
+          "payment_deadline_days",
+          "min_amount",
+          "fee_amount_private",
+          "postage_amount_private",
+          "consumer_fee_agb_confirmed",
+          "fee_amount_company",
+          "text_de",
+          "text_en"
+        ]
+      },
+      "DunningSettingsResponseDto": {
+        "type": "object",
+        "properties": {
+          "b2b_flat_fee_enabled": {
+            "type": "boolean"
+          },
+          "b2b_flat_fee_amount": {
+            "type": "number",
+            "description": "Fixed § 458 UGB flat fee, applied once per invoice."
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningLevelResponseDto"
+            }
+          }
+        },
+        "required": [
+          "b2b_flat_fee_enabled",
+          "b2b_flat_fee_amount",
+          "levels"
+        ]
+      },
+      "DunningLevelInputDto": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "days_after_due": {
+            "type": "number",
+            "description": "Days after the invoice due date (cumulative)."
+          },
+          "payment_deadline_days": {
+            "type": "number"
+          },
+          "min_amount": {
+            "type": "number"
+          },
+          "fee_amount_private": {
+            "type": "number",
+            "nullable": true
+          },
+          "postage_amount_private": {
+            "type": "number",
+            "nullable": true
+          },
+          "consumer_fee_agb_confirmed": {
+            "type": "boolean",
+            "description": "Required (true) when fee_amount_private is greater than 0."
+          },
+          "fee_amount_company": {
+            "type": "number",
+            "nullable": true
+          },
+          "text_de": {
+            "type": "string"
+          },
+          "text_en": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "days_after_due",
+          "payment_deadline_days",
+          "min_amount",
+          "text_de",
+          "text_en"
+        ]
+      },
+      "UpdateDunningSettingsDto": {
+        "type": "object",
+        "properties": {
+          "b2b_flat_fee_enabled": {
+            "type": "boolean"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningLevelInputDto"
+            }
+          }
+        },
+        "required": [
+          "levels"
         ]
       },
       "ReceivableBucket": {
@@ -32496,7 +33698,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"
@@ -32518,7 +33721,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"
@@ -34115,6 +35319,10 @@
             "type": "string",
             "nullable": true
           },
+          "labor_price_group_id": {
+            "type": "string",
+            "nullable": true
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -34872,6 +36080,15 @@
           "internalCostRate": {
             "type": "number",
             "nullable": true
+          },
+          "packageVersionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "packageGroupId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Lines added by one package share this id."
           }
         },
         "required": [
@@ -41249,6 +42466,16 @@
             "type": "string",
             "nullable": true
           },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "vehicle_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "vehicle_registration": {
             "type": "string",
             "nullable": true
@@ -41263,6 +42490,8 @@
           "id",
           "order_number",
           "customer_name",
+          "customer_id",
+          "vehicle_id",
           "vehicle_registration",
           "vehicle_description"
         ]
@@ -41613,7 +42842,13 @@
             ]
           },
           "conditions": {
-            "$ref": "#/components/schemas/AgentPolicyConditionsDto"
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentPolicyConditionsDto"
+              }
+            ]
           },
           "enabled": {
             "type": "boolean",
@@ -42797,6 +44032,564 @@
             "description": "Whether the category is active"
           }
         }
+      },
+      "LaborPriceGroupResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hourly_rate": {
+            "type": "number",
+            "description": "Hourly rate with two decimals"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "hourly_rate",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "LaborPriceGroupsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborPriceGroupResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateLaborPriceGroupDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Code, unique per tenant"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hourly_rate": {
+            "type": "number",
+            "minimum": 0
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "hourly_rate"
+        ]
+      },
+      "UpdateLaborPriceGroupDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hourly_rate": {
+            "type": "number",
+            "minimum": 0
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "LaborPackageItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "LABOR",
+              "PART",
+              "TEXT"
+            ]
+          },
+          "sort_order": {
+            "type": "number"
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          },
+          "labor_operation_id": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true
+          },
+          "labor_operation_code": {
+            "type": "object",
+            "nullable": true
+          },
+          "catalog_item_id": {
+            "type": "object",
+            "nullable": true
+          },
+          "catalog_item_sku": {
+            "type": "object",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Decimal string."
+          },
+          "unit_price": {
+            "type": "object",
+            "nullable": true,
+            "description": "Decimal string."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "sort_order",
+          "quantity"
+        ]
+      },
+      "LaborPackageVersionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "valid_from": {
+            "type": "string",
+            "example": "2026-01-01"
+          },
+          "valid_to": {
+            "type": "object",
+            "nullable": true,
+            "example": "2026-12-31"
+          },
+          "fixed_price_net": {
+            "type": "object",
+            "nullable": true,
+            "description": "Decimal string."
+          },
+          "fit_make": {
+            "type": "object",
+            "nullable": true
+          },
+          "fit_model": {
+            "type": "object",
+            "nullable": true
+          },
+          "fit_year_from": {
+            "type": "object",
+            "nullable": true
+          },
+          "fit_year_to": {
+            "type": "object",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborPackageItemResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "valid_from",
+          "items"
+        ]
+      },
+      "LaborPackageResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "make_brand_id": {
+            "type": "object",
+            "nullable": true
+          },
+          "make_brand_name": {
+            "type": "object",
+            "nullable": true
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborPackageVersionResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "is_active",
+          "versions"
+        ]
+      },
+      "LaborPackageListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborPackageResponseDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "ApplicableLaborPackageDto": {
+        "type": "object",
+        "properties": {
+          "package_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "fixed_price_net": {
+            "type": "object",
+            "nullable": true,
+            "description": "Decimal string."
+          }
+        },
+        "required": [
+          "package_id",
+          "code",
+          "name",
+          "version_id",
+          "version"
+        ]
+      },
+      "ApplicableLaborPackagesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicableLaborPackageDto"
+            }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "More matches exist; narrow with search."
+          }
+        },
+        "required": [
+          "items",
+          "hasMore"
+        ]
+      },
+      "LaborPackageItemInputDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "LABOR",
+              "PART",
+              "TEXT"
+            ]
+          },
+          "laborOperationId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true
+          },
+          "catalogItemId": {
+            "type": "object",
+            "nullable": true
+          },
+          "laborOperationCode": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 80,
+            "description": "Labor operation code; used when no id is given."
+          },
+          "catalogItemSku": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Part SKU; used when no id is given."
+          },
+          "description": {
+            "type": "object",
+            "maxLength": 500,
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Hours for labor, pieces for parts."
+          },
+          "unitPrice": {
+            "type": "object",
+            "minimum": 0,
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "quantity"
+        ]
+      },
+      "LaborPackageVersionInputDto": {
+        "type": "object",
+        "properties": {
+          "validFrom": {
+            "type": "string",
+            "example": "2026-01-01"
+          },
+          "validTo": {
+            "type": "object",
+            "example": "2026-12-31",
+            "nullable": true
+          },
+          "fixedPriceNet": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Fixed net price; null prices the package from its lines."
+          },
+          "fitMake": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 80
+          },
+          "fitModel": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 80
+          },
+          "fitYearFrom": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "fitYearTo": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborPackageItemInputDto"
+            }
+          }
+        },
+        "required": [
+          "validFrom",
+          "items"
+        ]
+      },
+      "CreateLaborPackageDto": {
+        "type": "object",
+        "properties": {
+          "makeBrandId": {
+            "type": "object",
+            "nullable": true
+          },
+          "description": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "version": {
+            "$ref": "#/components/schemas/LaborPackageVersionInputDto"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "version"
+        ]
+      },
+      "UpdateLaborPackageDto": {
+        "type": "object",
+        "properties": {
+          "makeBrandId": {
+            "type": "object",
+            "nullable": true
+          },
+          "description": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AddWorkshopTaskPackageDto": {
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Active labor package to expand."
+          }
+        },
+        "required": [
+          "packageId"
+        ]
+      },
+      "AddedPackageLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "LABOR",
+              "PART",
+              "FEE"
+            ]
+          },
+          "itemNo": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "unitPrice": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "itemNo",
+          "description",
+          "qty",
+          "unitPrice"
+        ]
+      },
+      "AddWorkshopTaskPackageResponseDto": {
+        "type": "object",
+        "properties": {
+          "packageVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packageVersion": {
+            "type": "number"
+          },
+          "packageGroupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddedPackageLineDto"
+            }
+          },
+          "lineItemsVersion": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "packageVersionId",
+          "packageVersion",
+          "packageGroupId",
+          "lines",
+          "lineItemsVersion"
+        ]
       },
       "CatalogExternalPartsItemDto": {
         "type": "object",
@@ -47484,6 +49277,282 @@
           "lines"
         ]
       },
+      "InventoryCountEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "countedAt": {
+            "type": "string"
+          },
+          "countedByUserId": {
+            "type": "object",
+            "nullable": true
+          },
+          "installationId": {
+            "type": "object",
+            "nullable": true
+          },
+          "ledgerSeqAtCount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "quantity",
+          "countedAt",
+          "ledgerSeqAtCount"
+        ]
+      },
+      "InventoryCountLineResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "catalogItemId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "expectedQtySnapshot": {
+            "type": "object",
+            "nullable": true,
+            "description": "Hidden (null) while a blind count is in progress."
+          },
+          "addedOnScanner": {
+            "type": "boolean"
+          },
+          "countedQty": {
+            "type": "object",
+            "nullable": true
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountEntryResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "catalogItemId",
+          "sku",
+          "itemName",
+          "locationId",
+          "locationCode",
+          "addedOnScanner",
+          "entries"
+        ]
+      },
+      "InventoryCountResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "countNumber": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SITE",
+              "WAREHOUSE",
+              "LOCATION_SUBTREE",
+              "ITEM_LIST"
+            ]
+          },
+          "rootLocationId": {
+            "type": "object",
+            "nullable": true
+          },
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectiveDate": {
+            "type": "string"
+          },
+          "blindCount": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "OPEN",
+              "COUNTING",
+              "COMPLETED",
+              "POSTED",
+              "CANCELLED"
+            ]
+          },
+          "version": {
+            "type": "number"
+          },
+          "finishedCounterIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "openedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "postedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountLineResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "countNumber",
+          "siteId",
+          "scope",
+          "itemIds",
+          "effectiveDate",
+          "blindCount",
+          "status",
+          "version",
+          "finishedCounterIds",
+          "createdAt",
+          "lines"
+        ]
+      },
+      "CreateInventoryCountDto": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SITE",
+              "WAREHOUSE",
+              "LOCATION_SUBTREE",
+              "ITEM_LIST"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "rootLocationId": {
+            "type": "string",
+            "description": "Root location of a WAREHOUSE / LOCATION_SUBTREE scope."
+          },
+          "itemIds": {
+            "description": "Catalog items of an ITEM_LIST scope.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectiveDate": {
+            "type": "string",
+            "example": "2027-01-31",
+            "description": "Informational stocktake date (YYYY-MM-DD); posting is dated now."
+          },
+          "blindCount": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "scope",
+          "effectiveDate"
+        ]
+      },
+      "AddInventoryCountLineDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "addedOnScanner": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "locationId"
+        ]
+      },
+      "AddInventoryCountLinesDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddInventoryCountLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "WriteInventoryCountEntryDto": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "number",
+            "example": 8,
+            "minimum": 0
+          },
+          "installationId": {
+            "type": "string",
+            "description": "autoscan InstallationId for scanner entries."
+          }
+        },
+        "required": [
+          "quantity"
+        ]
+      },
       "PlatformTenantResponseDto": {
         "type": "object",
         "properties": {
@@ -48114,7 +50183,8 @@
           "VEHICLE_DUE_DATE",
           "VEHICLE_NOTICE",
           "LABOR_STANDARD_TIME",
-          "LABOR_PRICE_GROUP"
+          "LABOR_PRICE_GROUP",
+          "LABOR_PACKAGE"
         ]
       },
       "ImportJobStatus": {
@@ -48730,6 +50800,7 @@
           "SUPPLIER_PRICE_LIST",
           "LABOR_OPERATION",
           "LABOR_PRICE_GROUP",
+          "LABOR_PACKAGE",
           "LEGACY_INVOICE",
           "LEGACY_SERVICE_ORDER",
           "LABOR_STANDARD_TIME",
@@ -48821,6 +50892,17 @@
                   "code",
                   "name",
                   "hourly_rate"
+                ]
+              },
+              {
+                "entity_type": "LABOR_PACKAGE",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "code",
+                  "name",
+                  "version",
+                  "valid_from"
                 ]
               },
               {
@@ -51973,6 +54055,59 @@
           "durationMinutes"
         ]
       },
+      "PublicSiteProfileDto": {
+        "type": "object",
+        "properties": {
+          "workshopName": {
+            "type": "string",
+            "description": "Workshop display name (the site name)"
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "maxDaysAhead": {
+            "type": "number",
+            "description": "Booking horizon in days"
+          },
+          "minLeadHours": {
+            "type": "number",
+            "description": "Earliest bookable start, hours from now"
+          },
+          "holdTtlHours": {
+            "type": "number",
+            "description": "How long a verified hold lasts, in hours"
+          },
+          "appointmentTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicAppointmentTypeDto"
+            }
+          }
+        },
+        "required": [
+          "workshopName",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "timezone",
+          "maxDaysAhead",
+          "minLeadHours",
+          "holdTtlHours",
+          "appointmentTypes"
+        ]
+      },
       "PublicSlotDto": {
         "type": "object",
         "properties": {
@@ -52761,7 +54896,8 @@
           },
           "site_id": {
             "type": "string",
-            "description": "Authorized site that owns this inbox item."
+            "nullable": true,
+            "description": "Authorized site that owns this inbox item; null for tenant-wide proposals without a site."
           },
           "reason": {
             "type": "string",

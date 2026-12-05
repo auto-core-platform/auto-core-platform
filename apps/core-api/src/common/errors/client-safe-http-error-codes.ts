@@ -139,6 +139,11 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'OPERATION_FENCED',
   'OPERATION_UNRESOLVED',
   'OUTCOME_UNAVAILABLE',
+  // AS-1e stock moves (AUT-1187). The move dialog shows the message inline.
+  'STOCK_MOVE_INVALID',
+  'STOCK_MOVE_INSUFFICIENT_AVAILABLE',
+  'STOCK_MOVE_CROSS_SITE',
+  'DEFAULT_LOCATION_HOLDS_STOCK',
   // Vehicle sale warranty 422s. The sale form shows the message inline on the Verkürzung checkbox.
   'GEWAEHRLEISTUNG_FIRST_REGISTRATION_REQUIRED',
   'GEWAEHRLEISTUNG_SHORTENING_VEHICLE_TOO_NEW',
@@ -513,6 +518,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SAVED_VIEW_DUPLICATE',
   'SAVED_VIEW_INVALID',
   'ALREADY_IMPORTED',
+  // Stocktake gates (AUT-1196).
+  'INVENTORY_COUNT_INVALID_STATE',
+  'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
 ]);
 
 export type ClientSafeHttpFieldIssue = {
@@ -574,6 +582,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
+  // Names the first line whose posting would take on-hand below reserved.
+  INVENTORY_COUNT_POSTING_BELOW_RESERVED: ['sku', 'locationCode'],
 };
 
 /** Allowlisted fields that may also report an explicit null, meaning there is nothing to report. */
