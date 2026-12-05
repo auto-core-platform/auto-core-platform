@@ -1375,6 +1375,17 @@
       "public": false,
       "params": []
     },
+    "INVENTORY_COUNT_INVALID_STATE": {
+      "public": true,
+      "params": []
+    },
+    "INVENTORY_COUNT_POSTING_BELOW_RESERVED": {
+      "public": true,
+      "params": [
+        "sku",
+        "locationCode"
+      ]
+    },
     "INVENTORY_REVISION_CONFLICT": {
       "public": true,
       "params": []
