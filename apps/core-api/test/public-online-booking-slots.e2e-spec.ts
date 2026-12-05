@@ -235,6 +235,38 @@ describe('Public online booking slots (AUT-1150 e2e)', () => {
     }
   });
 
+  it('AUT-1154: WHEN the public profile is read THEN it lists the workshop and bookable types only, and unknown slug and flag off are the same 404', async () => {
+    const profileUrl = (slug: string) => `/api/public/online-booking/${slug}`;
+    const res = await request(app.getHttpServer())
+      .get(profileUrl(a.slug))
+      .expect(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(typeof res.body.workshopName).toBe('string');
+    expect(res.body.appointmentTypes).toEqual([
+      { id: a.typeId, name: 'aut1150a 60', durationMinutes: 60 },
+    ]);
+    for (const secret of Object.values(PII)) {
+      expect(res.text).not.toContain(secret);
+    }
+
+    const unknown = await request(app.getHttpServer())
+      .get(profileUrl('no-such-shop-1154'))
+      .expect(404);
+    const dbA = createTenantAwarePrisma(basePrisma, a.tenantId);
+    await dbA.tenant.update({
+      where: { id: a.tenantId },
+      data: { online_booking_enabled: false },
+    });
+    const flagOff = await request(app.getHttpServer())
+      .get(profileUrl(a.slug))
+      .expect(404);
+    expect(flagOff.body).toEqual(unknown.body);
+    await dbA.tenant.update({
+      where: { id: a.tenantId },
+      data: { online_booking_enabled: true },
+    });
+  });
+
   it('WHEN there is no session THEN the public route answers and the staff settings route stays 401', async () => {
     await request(app.getHttpServer())
       .get('/api/online-booking/settings')
