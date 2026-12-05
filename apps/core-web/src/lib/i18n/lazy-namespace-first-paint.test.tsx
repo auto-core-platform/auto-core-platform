@@ -6,7 +6,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
-import { useDueTyreSets, useTyreSet, useTyreSets, useTyreSetsByCustomer, useTyreSetsByVehicle } from '@/api/tyre-storage'
+import { useDueTyreSets, useTyreSet, useTyreSetsByCustomer, useTyreSetsByVehicle } from '@/api/tyre-storage'
+import { useTyreSetListState } from '@/api/tyre-storage-list'
 import { useLocations } from '@/api/locations'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
@@ -48,7 +49,6 @@ vi.mock('@/api/auth-session', async (importOriginal) => {
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
 vi.mock('@/api/tyre-storage', () => ({
-  useTyreSets: vi.fn(),
   useDueTyreSets: vi.fn(),
   useTyreSet: vi.fn(),
   useTyreSetsByVehicle: vi.fn(),
@@ -57,6 +57,7 @@ vi.mock('@/api/tyre-storage', () => ({
   useCreateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
+vi.mock('@/api/tyre-storage-list', () => ({ useTyreSetListState: vi.fn() }))
 vi.mock('@/api/customers')
 vi.mock('@/pages/vehicles/useVehicleDetailMutations', () => ({
   useVehicleFieldSaves: () => ({
@@ -189,7 +190,7 @@ describe('lazy namespace first paint (AUT-945)', () => {
   })
 
   it('hard-reloads tyre storage with German copy, not raw inventory keys', async () => {
-    vi.mocked(useTyreSets).mockReturnValue({ data: { data: [], meta: { pageCount: 1 } }, isLoading: false } as never)
+    vi.mocked(useTyreSetListState).mockReturnValue({ rows: [], tableProps: { pageCount: 1, isLoading: false } } as never)
     vi.mocked(useDueTyreSets).mockReturnValue({ data: { data: [] }, isLoading: false } as never)
     vi.mocked(useLocations).mockReturnValue({ data: [] } as never)
 

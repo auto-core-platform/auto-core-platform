@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
-import { createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
+import { createMockCustomer, createMockInventoryItem, createMockListResponse, createMockSalesOrder } from './utils/mock-factories'
 import { mockCursorList } from './utils/cursor-list-mock'
 import { pageOverflow } from './utils/phone-layout'
 import deCommon from '../../../locales/de/common.json' with { type: 'json' }
@@ -193,5 +193,72 @@ test.describe('Sales orders infinite list (AUT-944)', () => {
       expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
       await testInfo.attach(viewport.shot, { body: await page.screenshot(), contentType: 'image/png' })
     }
+  })
+})
+
+test.describe('Sales order editor save (AUT-1202)', () => {
+  test.use({ viewport: PHONE })
+
+  test('editor keeps line ids across autosaves at 375px', async ({ page }, testInfo) => {
+    const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })
+    const part = createMockInventoryItem({ id: 'part-1', sku: 'OIL-1', name: 'Oil Filter', price: 10 })
+    const createBodies: Array<Record<string, unknown>> = []
+    const patchBodies: Array<{ items: Array<Record<string, unknown>> }> = []
+    const saved = () => ({
+      ...createMockSalesOrder({ id: 'so-edit-1', order_number: 'SO-2026-0600', status: 'DRAFT', customer }),
+      items: [{ id: 'line-1' }],
+    })
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) =>
+      route.fulfill({ json: createMockListResponse([customer]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+      route.fulfill({ json: createMockListResponse([part]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders'), async (route) => {
+      if (route.request().method() === 'POST') {
+        createBodies.push(route.request().postDataJSON())
+        await route.fulfill({ status: 201, json: saved() })
+        return
+      }
+      await route.fulfill({ json: createMockListResponse([]) })
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-edit-1'), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        patchBodies.push(route.request().postDataJSON())
+        await route.fulfill({ json: saved() })
+        return
+      }
+      await route.fulfill({ json: saved() })
+    })
+
+    const corePage = new AutoCorePage(page, deSales.orders.create.title)
+    await corePage.navigate('/sales-orders/new')
+
+    await page.getByRole('combobox').first().click()
+    await page.getByRole('option', { name: /Ada Lovelace/i }).click()
+
+    const created = page.waitForResponse(
+      (res) => res.request().method() === 'POST' && res.url().includes('/api/sales-orders'),
+    )
+    await page.getByRole('button', { name: deSales.orders.create.addLine }).click()
+    await page.getByRole('option', { name: /OIL-1/ }).click()
+    await created
+
+    const patched = page.waitForResponse(
+      (res) => res.request().method() === 'PATCH' && res.url().includes('/api/sales-orders/so-edit-1'),
+    )
+    await page.locator('input[type="number"]').first().fill('3')
+    await patched
+
+    expect(createBodies.length).toBeGreaterThan(0)
+    const last = patchBodies[patchBodies.length - 1]
+    expect(last.items).toHaveLength(1)
+    expect(last.items[0]).toMatchObject({ id: 'line-1', quantity: 3 })
+    expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
+    await testInfo.attach('sales-order-editor-saved-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
