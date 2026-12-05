@@ -212,7 +212,8 @@
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
       "bay": "Bay: {{name}}",
-      "scheduled": "Scheduled: {{date}}"
+      "scheduled": "Scheduled: {{date}}",
+      "scanLabel": "Scan label"
     },
     "taskDetail": {
       "loading": "Loading task…",

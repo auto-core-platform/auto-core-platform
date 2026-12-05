@@ -8,6 +8,7 @@ import { TyreStorageListFilters } from './TyreStorageListFilters'
 
 registerGermanUiForTests()
 
+vi.mock('@/features/tyre-qr/use-tyre-qr-scan-enabled', () => ({ useTyreQrScanEnabled: () => false }))
 vi.mock('@/components/sales/CustomerSearch', () => ({
   CustomerSearch: () => <div data-testid="customer-search" />,
 }))
