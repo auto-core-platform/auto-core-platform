@@ -107,14 +107,16 @@ describe('withCronJobLock in-process guard', () => {
       } as unknown as PoolClient;
     });
 
-    const first = withCronJobLock('concurrent-guard-test', async () => {});
-    const second = withCronJobLock('concurrent-guard-test', async () => {});
+    const work = jest.fn(async () => {});
+    const first = withCronJobLock('concurrent-guard-test', work);
+    const second = withCronJobLock('concurrent-guard-test', work);
 
     await Promise.resolve();
     expect(connect).toHaveBeenCalledTimes(1);
 
     releaseConnect();
-    await Promise.all([first, second]);
+    expect(await Promise.all([first, second])).toEqual([true, false]);
+    expect(work).toHaveBeenCalledTimes(1);
     expect(connect).toHaveBeenCalledTimes(1);
   });
 

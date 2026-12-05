@@ -201,3 +201,9 @@ variable "cron_recovery_schedule" {
   type        = string
   default     = "* * * * *"
 }
+
+variable "cron_scheduler_enabled" {
+  description = "Whether the Cloud Scheduler cron jobs run. Keep false until the core-api deploy sets SCHEDULER_MODE=http, CRON_OIDC_AUDIENCE and CRON_INVOKER_SA_EMAIL; otherwise every job gets 404."
+  type        = bool
+  default     = false
+}

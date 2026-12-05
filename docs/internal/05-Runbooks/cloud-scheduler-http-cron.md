@@ -20,5 +20,6 @@ Each job in `CORE_API_CRON_JOB_NAMES` has one `google_cloud_scheduler_job` in
 
 1. `terraform plan`: 20 scheduler jobs, invoker SA, IAM bindings.
 2. Set `SCHEDULER_MODE=http`, `CRON_OIDC_AUDIENCE`, `CRON_INVOKER_SA_EMAIL` on the core-api deploy (cloudbuild change needs Infra OK).
-3. Keep the worker service at `SCHEDULER_MODE=off`.
-4. Verify: each job's last run is visible in Cloud Scheduler / logs within one period and returns 200.
+3. Set `cron_scheduler_enabled = true` only after step 2 is deployed (jobs are created paused by default; otherwise they get 404).
+4. Keep the worker service at `SCHEDULER_MODE=off`.
+5. Verify: each job's last run is visible in Cloud Scheduler / logs within one period and returns 200.

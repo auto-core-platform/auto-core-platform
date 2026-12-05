@@ -67,6 +67,7 @@ resource "google_cloud_scheduler_job" "cron" {
   schedule         = each.value.schedule
   time_zone        = lookup(each.value, "time_zone", "Etc/UTC")
   attempt_deadline = "180s"
+  paused           = !var.cron_scheduler_enabled
 
   retry_config {
     retry_count          = 1
