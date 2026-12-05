@@ -1206,7 +1206,7 @@
             "name": "endDate",
             "required": false,
             "in": "query",
-            "description": "End date filter (ISO string)",
+            "description": "End date filter: YYYY-MM-DD or full ISO-8601 timestamp",
             "schema": {
               "type": "string"
             }
@@ -1265,7 +1265,7 @@
             "name": "startDate",
             "required": false,
             "in": "query",
-            "description": "Start date filter (ISO string)",
+            "description": "Start date filter: YYYY-MM-DD or full ISO-8601 timestamp",
             "schema": {
               "type": "string"
             }
@@ -32041,7 +32041,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"
@@ -32063,7 +32064,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"
@@ -52791,7 +52793,8 @@
           },
           "site_id": {
             "type": "string",
-            "description": "Authorized site that owns this inbox item."
+            "nullable": true,
+            "description": "Authorized site that owns this inbox item; null for tenant-wide proposals without a site."
           },
           "reason": {
             "type": "string",

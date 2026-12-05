@@ -15808,8 +15808,8 @@ export interface components {
             /** @enum {string} */
             kind: "PENDING_APPROVAL" | "CUSTOMER_WAITING" | "CUSTOMER_DECISION" | "OVERDUE_LOANER";
             entity_id: string;
-            /** @description Authorized site that owns this inbox item. */
-            site_id: string;
+            /** @description Authorized site that owns this inbox item; null for tenant-wide proposals without a site. */
+            site_id: string | null;
             /** @description Stable machine reason code for ordering and display. */
             reason: string;
             created_at: string;
@@ -17178,7 +17178,7 @@ export interface operations {
                 action?: "CREATE" | "UPDATE" | "DELETE";
                 /** @description Filter by actor user ID */
                 actorUserId?: string;
-                /** @description End date filter (ISO string) */
+                /** @description End date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 endDate?: string;
                 /** @description Filter by entity ID */
                 entityId?: string;
@@ -17190,7 +17190,7 @@ export interface operations {
                 page?: number;
                 /** @description Free-text search across entityId, actorEmail, and requestId */
                 search?: string;
-                /** @description Start date filter (ISO string) */
+                /** @description Start date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 startDate?: string;
             };
             header?: never;
