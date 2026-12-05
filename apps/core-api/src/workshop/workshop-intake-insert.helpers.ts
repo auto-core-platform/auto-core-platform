@@ -164,16 +164,28 @@ export async function reserveStockPrepVehicle(
   }
 }
 
+function parseOptionalDate(value: string | undefined): Date | undefined {
+  if (!value) {
+    return undefined;
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
+}
+
 /**
- * An unbooked order starts at intake; a provided mechanic or bay is stored right away, a booked one is scheduled into the slot.
+ * An unbooked order starts at intake; a provided mechanic, bay and start/end are stored right away, a booked one is scheduled into the slot.
  */
 function resolveOrderScheduleFields(
   booked: InsertWorkshopOrderParams['booked'],
   dto: CreateWorkshopOrderDto,
 ) {
   if (!booked) {
+    const start = parseOptionalDate(dto.scheduledStartAt);
+    const end = parseOptionalDate(dto.scheduledEndAt);
     return {
       status: WorkshopOrderStatus.INTAKE,
+      ...(start && { scheduled_start_at: start }),
+      ...(end && { scheduled_end_at: end }),
       ...(dto.mechanicId != null && { mechanic_id: dto.mechanicId }),
       ...(dto.bayId != null && { bay_id: dto.bayId }),
     };

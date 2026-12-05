@@ -45,6 +45,47 @@ describe('insertWorkshopOrder', () => {
     expect(data.scheduled_start_at).toBeUndefined();
   });
 
+  it('keeps a provided start and end on an unbooked intake order', async () => {
+    const tx = buildCreateTx();
+
+    await insertWorkshopOrder({
+      tx,
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      dto: {
+        ...baseDto,
+        status: WorkshopOrderStatus.INTAKE,
+        scheduledStartAt: '2026-10-20T08:00:00.000Z',
+        scheduledEndAt: '2026-10-20T10:00:00.000Z',
+      },
+      purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+      booked: null,
+      orderNumber: 'WO-1',
+    });
+
+    const { data } = tx.workshopOrder.create.mock.calls[0][0];
+    expect(data.status).toBe(WorkshopOrderStatus.INTAKE);
+    expect(data.scheduled_start_at).toEqual(new Date('2026-10-20T08:00:00Z'));
+    expect(data.scheduled_end_at).toEqual(new Date('2026-10-20T10:00:00Z'));
+  });
+
+  it('ignores an unparsable start on an unbooked intake order', async () => {
+    const tx = buildCreateTx();
+
+    await insertWorkshopOrder({
+      tx,
+      tenantId: 'tenant-1',
+      siteId: 'site-1',
+      dto: { ...baseDto, scheduledStartAt: 'not-a-date' },
+      purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+      booked: null,
+      orderNumber: 'WO-1',
+    });
+
+    const { data } = tx.workshopOrder.create.mock.calls[0][0];
+    expect(data.scheduled_start_at).toBeUndefined();
+  });
+
   it('schedules a booked order into the reserved bay, mechanic and slot', async () => {
     const tx = buildCreateTx();
     const start = new Date('2026-10-20T08:00:00Z');
