@@ -247,10 +247,12 @@ export class SalesOrderService {
     return totals;
   }
 
-  async update(id: string, updateDto: UpdateSalesOrderDto) {
-    const tenantId = await this.tenantContext.getTenantId();
-    const order = await this.findOne(id);
-
+  /** Concurrency, retarget, customer and vehicle checks that run before the update transaction. */
+  private async assertUpdateTargets(
+    tenantId: string,
+    order: Awaited<ReturnType<SalesOrderService['findOne']>>,
+    updateDto: UpdateSalesOrderDto,
+  ): Promise<boolean> {
     if (
       updateDto.expectedSiteId !== undefined &&
       order.site_id &&
@@ -295,6 +297,19 @@ export class SalesOrderService {
       );
     }
 
+    return isRetargeting;
+  }
+
+  async update(id: string, updateDto: UpdateSalesOrderDto) {
+    const tenantId = await this.tenantContext.getTenantId();
+    const order = await this.findOne(id);
+
+    const isRetargeting = await this.assertUpdateTargets(
+      tenantId,
+      order,
+      updateDto,
+    );
+
     const replacement = updateDto.items
       ? await prepareReplacementItems(this.prisma, tenantId, updateDto.items)
       : undefined;
@@ -328,13 +343,10 @@ export class SalesOrderService {
           persistedSiteId,
           updateDto.siteId!,
         ]);
+        // Picks sit on the old site's pick location, so they go back to their bins first.
+        await this.salesPicks.releaseForOrder(tx, id);
       } else if (statusChanging) {
         await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
-      }
-
-      if (isRetargeting) {
-        // Picks sit on the pick location of the old site, so they go back to their bins first.
-        await this.salesPicks.releaseForOrder(tx, id);
       }
 
       await persistSalesOrderUpdate(tx, {

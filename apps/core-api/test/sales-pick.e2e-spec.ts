@@ -12,16 +12,15 @@ import {
   activateTestSite,
   createRoleBearer,
   runInTestSession,
+  teardownTestSuite,
 } from './helpers/role-session.js';
 import {
-  cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
   resolveTestMainSiteId,
   type TestTenantResult,
 } from './tenant-test-utils.js';
-import { teardownTestApp } from './test-lifecycle.js';
 
 describe('Sales picks on the KOM pick location (AUT-1203, e2e)', () => {
   let app: INestApplication;
@@ -178,10 +177,7 @@ describe('Sales picks on the KOM pick location (AUT-1203, e2e)', () => {
   });
 
   afterAll(async () => {
-    await cleanupTestTenantGraph(prisma, tenant.tenantId).catch(
-      () => undefined,
-    );
-    await teardownTestApp(app, prisma);
+    await teardownTestSuite(app, prisma, tenant);
   });
 
   /** A fresh article per test (its ledger starts clean) with 5 units in R-12. */

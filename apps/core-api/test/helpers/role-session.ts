@@ -3,7 +3,9 @@ import { INestApplication } from '@nestjs/common';
 import { TenantMemberRole } from '@prisma/client';
 import { AuthService } from '../../src/auth/auth.service.js';
 import { PrismaService } from '../../src/prisma/prisma.service.js';
+import { teardownTestApp } from '../test-lifecycle.js';
 import {
+  cleanupTestTenantGraph,
   createTenantAwarePrisma,
   createTestAuthToken,
   runWithTenantContext,
@@ -72,4 +74,14 @@ export async function createRoleBearer(
     { ...tenant, firebaseUid, email, role },
     { role },
   );
+}
+
+/** Removes the suite's tenant data and closes the app. */
+export async function teardownTestSuite(
+  app: INestApplication,
+  prisma: PrismaService,
+  tenant: TestTenantResult,
+): Promise<void> {
+  await cleanupTestTenantGraph(prisma, tenant.tenantId).catch(() => undefined);
+  await teardownTestApp(app, prisma);
 }
