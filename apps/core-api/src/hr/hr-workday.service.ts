@@ -1,9 +1,9 @@
 import { BadRequestException, Injectable, Optional } from '@nestjs/common';
 import { WorkshopHoliday, WorkshopOpeningHour } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
+import { isShopFullyClosed } from '../common/calendar/working-days.js';
 import {
   addIsoDays,
-  isLeapYear,
   isoWeekdayFromUtcDate,
   parseLocalDate,
 } from '../workshop/workshop-planner.time.js';
@@ -156,7 +156,7 @@ export class HrWorkdayService {
       return 0;
     }
 
-    if (this.isShopFullyClosed(dateStr, year, month, day, hours, holidays)) {
+    if (isShopFullyClosed(dateStr, { openingHours: hours, holidays })) {
       return 0;
     }
 
@@ -186,38 +186,6 @@ export class HrWorkdayService {
       }
     }
     return resolved;
-  }
-
-  private isShopFullyClosed(
-    dateStr: string,
-    year: number,
-    month: number,
-    day: number,
-    hours: WorkshopOpeningHour[],
-    holidays: WorkshopHoliday[],
-  ): boolean {
-    const oneOff = holidays.find((h) => {
-      if (h.repeats_annually) return false;
-      return h.observed_on.toISOString().slice(0, 10) === dateStr;
-    });
-
-    const annual = holidays.find((h) => {
-      if (!h.repeats_annually) return false;
-      const obs = h.observed_on;
-      if (obs.getUTCMonth() + 1 === 2 && obs.getUTCDate() === 29) {
-        if (!isLeapYear(year)) return false;
-      }
-      return obs.getUTCMonth() + 1 === month && obs.getUTCDate() === day;
-    });
-
-    const holiday = oneOff ?? annual;
-    if (holiday) {
-      return holiday.is_closed;
-    }
-
-    const weekday = isoWeekdayFromUtcDate(year, month, day);
-    const opening = hours.find((h) => h.weekday === weekday);
-    return opening?.is_closed ?? true;
   }
 
   private toDateOnly(isoDate: string): Date {
