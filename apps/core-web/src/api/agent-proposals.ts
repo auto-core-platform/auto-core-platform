@@ -4,6 +4,7 @@ import {
   useQueries,
   useQuery,
   useQueryClient,
+  type QueryClient,
 } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import type { components } from './generated/openapi'
@@ -14,6 +15,7 @@ import { throwHttpError } from '@/lib/error-utils'
 
 export type AgentProposal = components['schemas']['AgentProposalResponseDto']
 export type AgentProposalListResponse = components['schemas']['AgentProposalListResponseDto']
+export type BatchApplyAgentProposalResult = components['schemas']['BatchApplyAgentProposalResultDto']
 
 export const MAX_AGENT_PROPOSAL_IDS_PER_REQUEST = 100
 
@@ -37,6 +39,12 @@ export const agentProposalKeys = {
   detail: (id: string) => [...agentProposalKeys.details(), id] as const,
 }
 
+
+function invalidateProposalQueries(queryClient: QueryClient) {
+  queryClient.invalidateQueries({ queryKey: agentProposalKeys.all })
+  queryClient.invalidateQueries({ queryKey: agentActionKeys.all })
+  queryClient.invalidateQueries({ queryKey: agentSupervisionTriageKeys.all })
+}
 
 export function chunkAgentProposalIds(
   ids: string[],
@@ -143,9 +151,47 @@ export function useApproveAgentProposal() {
       return response.json()
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: agentProposalKeys.all })
-      queryClient.invalidateQueries({ queryKey: agentActionKeys.all })
-      queryClient.invalidateQueries({ queryKey: agentSupervisionTriageKeys.all })
+      invalidateProposalQueries(queryClient)
+    },
+  })
+}
+
+async function postBatchApply(ids: string[]): Promise<BatchApplyAgentProposalResult[]> {
+  const response = await fetchWithAuth('/api/agent-proposals/batch-apply', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+
+  if (!response.ok) {
+    await throwHttpError(response, i18n.t('agent:approvals.batch.requestError'))
+  }
+
+  const body: components['schemas']['BatchApplyAgentProposalsResponseDto'] = await response.json()
+  return body.results
+}
+
+/** Approves several proposals with one request per 100 ids; every id gets its own outcome (a failure does not stop the others). */
+export function useBatchApplyAgentProposals() {
+  const queryClient = useQueryClient()
+
+  return useMutation<BatchApplyAgentProposalResult[], Error, string[]>({
+    mutationKey: ['agent-proposals', 'batch-apply'],
+    mutationFn: async (ids: string[]) => {
+      const results: BatchApplyAgentProposalResult[] = []
+      for (const chunk of chunkAgentProposalIds(ids)) {
+        try {
+          results.push(...(await postBatchApply(chunk)))
+        } catch (error) {
+          // Keep what earlier chunks already applied; only the failed chunk is reported as failed.
+          if (results.length === 0) throw error
+          results.push(...chunk.map((id) => ({ id, status: 'failed' as const })))
+        }
+      }
+      return results
+    },
+    onSettled: () => {
+      invalidateProposalQueries(queryClient)
     },
   })
 }
@@ -168,9 +214,7 @@ export function useRejectAgentProposal() {
       return response.json()
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: agentProposalKeys.all })
-      queryClient.invalidateQueries({ queryKey: agentActionKeys.all })
-      queryClient.invalidateQueries({ queryKey: agentSupervisionTriageKeys.all })
+      invalidateProposalQueries(queryClient)
     },
   })
 }

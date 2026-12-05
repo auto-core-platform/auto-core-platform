@@ -568,6 +568,13 @@
       "serverConfirmedReason": "Toggling online booking or the public slug enforces OWNER/ADMIN role, seeds the default appointment types on first enable, and rejects a slug already used by another workshop."
     },
     {
+      "operationId": "agentProposal.batchApply",
+      "owningHook": "useBatchApplyAgentProposals",
+      "sourceFile": "api/agent-proposals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Each proposal is re-evaluated against the current policy and applied in its own transaction on the server; the answer lists applied and failed ids with a reason."
+    },
+    {
       "operationId": "onlineBooking.acceptRequest",
       "owningHook": "useAcceptBookingRequest",
       "sourceFile": "api/online-booking.ts",

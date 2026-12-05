@@ -34,6 +34,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.inventoryCountSequence.deleteMany(),
   },
   {
+    table: 'dunning_levels',
+    clean: (p) => p.dunningLevel.deleteMany(),
+  },
+  {
     table: 'catalog_item_default_locations',
     clean: (p) => p.catalogItemDefaultLocation.deleteMany(),
   },
