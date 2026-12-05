@@ -73,6 +73,7 @@ model Tenant {
   purchaseOrders                   PurchaseOrder[]
   purchaseOrderItems               PurchaseOrderItem[]
   purchaseOrderSequences           PurchaseOrderSequence[]
+  tyreSetSequence                  TyreSetSequence?
   customers                        Customer[]
   customerContactPoints            CustomerContactPoint[]
   customerConsents                 CustomerConsent[]
@@ -189,6 +190,7 @@ model Tenant {
   documentBrandQuotaLocks          DocumentBrandQuotaLock[]
   tyreSets                         TyreSet[]
   tyreSetEvents                    TyreSetEvent[]
+  tyreSetPreparations              TyreSetPreparation[]
   tyreMeasurements                 TyreMeasurement[]
   tyreWheelReadings                TyreWheelReading[]
   tyreStorageSettings              TyreStorageSettings?
@@ -1040,6 +1042,7 @@ model Site {
   vehicleMedia                   VehicleMedia[]
   vehicleListings                VehicleListing[]
   tyreSets                       TyreSet[]
+  tyreSetPreparations            TyreSetPreparation[]
   tyre_measurements              TyreMeasurement[]
   invoices                       Invoice[]
   creditNotes                    CreditNote[]
@@ -1176,6 +1179,7 @@ model Brand {
 
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, normalized_name]) // tenant-scoped canonical name
+  @@unique([tenant_id, id])
   @@index([tenant_id])
   @@map("brands")
 }
@@ -1888,6 +1892,7 @@ model Vendor {
   createdAt         DateTime          @default(now())
   updatedAt         DateTime          @updatedAt
 
+  @@unique([tenant_id, id])
   @@index([tenant_id])
   @@index([tenant_id, name, id])
   @@index([tenant_id, createdAt, id])
@@ -2261,7 +2266,7 @@ model Vehicle {
   /// AUT-662: normalizePlate(plate), kept in sync by every plate write path; backs plate search.
   plate_normalized                String?
   make_brand_id                   Int?                            @map("make_brand_id")
-  makeBrand                       Brand?                          @relation("VehicleMakeBrand", fields: [make_brand_id], references: [id], onDelete: SetNull)
+  makeBrand                       Brand?                          @relation("VehicleMakeBrand", fields: [tenant_id, make_brand_id], references: [tenant_id, id], onDelete: SetNull)
   hsn                             String?
   tsn                             String?
   identity_keys                   Json?                           @map("identity_keys")
@@ -2272,7 +2277,7 @@ model Vehicle {
   fuel_type                       String?                         @map("fuel_type")
   power_kw                        Int?                            @map("power_kw")
   customer_id                     String?
-  customer                        Customer?                       @relation(fields: [customer_id], references: [id])
+  customer                        Customer?                       @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: SetNull)
   inventory_role                  VehicleInventoryRole            @default(CUSTOMER)
   stock_status                    VehicleStockStatus?
   stock_received_at               DateTime?
@@ -2293,7 +2298,7 @@ model Vehicle {
   location_id                     String?
   location                        StorageLocation?                @relation("VehicleLot", fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: Restrict)
   reserved_for_customer_id        String?
-  reserved_for_customer           Customer?                       @relation("VehicleStockReservation", fields: [reserved_for_customer_id], references: [id], onDelete: SetNull)
+  reserved_for_customer           Customer?                       @relation("VehicleStockReservation", fields: [tenant_id, reserved_for_customer_id], references: [tenant_id, id], onDelete: SetNull)
   invoices                        Invoice[]
   sales_orders                    SalesOrder[]
   workshop_orders                 WorkshopOrder[]
@@ -2683,12 +2688,12 @@ model VehiclePurchase {
   status                      VehiclePurchaseStatus          @default(DRAFT)
   seller_type                 VehiclePurchaseSellerType
   vendor_id                   String?
-  vendor                      Vendor?                        @relation(fields: [vendor_id], references: [id])
+  vendor                      Vendor?                        @relation(fields: [tenant_id, vendor_id], references: [tenant_id, id], onDelete: SetNull)
   customer_id                 String?
-  customer                    Customer?                      @relation("VehiclePurchaseSeller", fields: [customer_id], references: [id])
+  customer                    Customer?                      @relation("VehiclePurchaseSeller", fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: SetNull)
   acquisition_kind            VehicleAcquisitionKind         @default(DIRECT)
   vehicle_id                  String?
-  vehicle                     Vehicle?                       @relation(fields: [vehicle_id], references: [id])
+  vehicle                     Vehicle?                       @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id], onDelete: SetNull)
   vin                         String?
   make                        String
   model                       String
@@ -2727,9 +2732,9 @@ model VehicleSale {
   sale_number                          String
   status                               VehicleSaleStatus    @default(DRAFT)
   vehicle_id                           String
-  vehicle                              Vehicle              @relation(fields: [vehicle_id], references: [id])
+  vehicle                              Vehicle              @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
   customer_id                          String
-  customer                             Customer             @relation(fields: [customer_id], references: [id])
+  customer                             Customer             @relation(fields: [tenant_id, customer_id], references: [tenant_id, id])
   sale_price                           Decimal              @db.Decimal(12, 2)
   cost_basis_snapshot                  Decimal?             @db.Decimal(12, 2)
   margin_vat_snapshot                  Decimal?             @db.Decimal(12, 2)
@@ -2773,16 +2778,16 @@ model VehicleLedgerEntry {
   tenant_id           String
   tenant              Tenant                 @relation(fields: [tenant_id], references: [id])
   vehicle_id          String
-  vehicle             Vehicle                @relation(fields: [vehicle_id], references: [id])
+  vehicle             Vehicle                @relation(fields: [tenant_id, vehicle_id], references: [tenant_id, id])
   entry_type          VehicleLedgerEntryType
   amount              Decimal                @db.Decimal(12, 2)
   posting_date        DateTime
   vehicle_purchase_id String?
-  vehicle_purchase    VehiclePurchase?       @relation(fields: [vehicle_purchase_id], references: [id])
+  vehicle_purchase    VehiclePurchase?       @relation(fields: [tenant_id, vehicle_purchase_id], references: [tenant_id, id], onDelete: SetNull)
   vehicle_sale_id     String?
-  vehicle_sale        VehicleSale?           @relation(fields: [vehicle_sale_id], references: [id])
+  vehicle_sale        VehicleSale?           @relation(fields: [tenant_id, vehicle_sale_id], references: [tenant_id, id], onDelete: SetNull)
   workshop_order_id   String?
-  workshop_order      WorkshopOrder?         @relation(fields: [workshop_order_id], references: [id])
+  workshop_order      WorkshopOrder?         @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: SetNull)
   notes               String?
   createdAt           DateTime               @default(now())
 
@@ -4292,6 +4297,7 @@ model WorkshopOrder {
   vehicle_ledger_entries          VehicleLedgerEntry[]
   loaner_bookings                 LoanerBooking[]
   tyre_set_events                 TyreSetEvent[]
+  tyre_set_preparations           TyreSetPreparation[]
   tyre_measurements               TyreMeasurement[]
   warranty_claims                 WarrantyClaim[]
   appliedRegistrationIntakes      RegistrationDocumentIntake[]    @relation("RegistrationIntakeAppliedOrder")
@@ -4853,6 +4859,7 @@ enum TyreWeightClassSource {
 enum TyreMeasurementSource {
   CAPTURE
   LEGACY_TREAD_JSON
+  SCANNER
 }
 
 model TyreMeasurement {
@@ -4915,6 +4922,7 @@ model TyreWheelReading {
   media_id        String?
   media           WorkshopMedia?    @relation(fields: [tenant_id, media_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
   evaluation      Json
+  damages         String[]          @default([])
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, measurement_id, position])
@@ -4947,6 +4955,8 @@ model TyreSet {
   id                  String            @id @default(uuid())
   tenant_id           String
   tenant              Tenant            @relation(fields: [tenant_id], references: [id])
+  /// TS-NNNNNN, sequential per tenant, never reused (TyreSetSequence).
+  number              String
   customer_id         String
   customer            Customer          @relation(fields: [customer_id], references: [id])
   vehicle_id          String?
@@ -4975,11 +4985,13 @@ model TyreSet {
   idempotency_key     String?           @db.VarChar(128)
   request_hash        String?           @db.Char(64)
   events              TyreSetEvent[]
+  preparations        TyreSetPreparation[]
   tyre_measurements   TyreMeasurement[]
   createdAt           DateTime          @default(now())
   updatedAt           DateTime          @updatedAt
 
   @@unique([tenant_id, id])
+  @@unique([tenant_id, number])
   @@unique([tenant_id, site_id, vehicle_id, id])
   @@unique([tenant_id, created_by_user_id, idempotency_key], map: "tyre_sets_tenant_user_idempotency_key")
   @@index([tenant_id, status])
@@ -4988,6 +5000,16 @@ model TyreSet {
   @@index([tenant_id, planned_swap_on])
   @@index([tenant_id, site_id, updatedAt, id])
   @@map("tyre_sets")
+}
+
+/// TS-NNNNNN counter per tenant (PurchaseOrderSequence pattern); `current` only grows, so deleted sets leave gaps.
+model TyreSetSequence {
+  id        String @id @default(uuid())
+  tenant_id String @unique
+  tenant    Tenant @relation(fields: [tenant_id], references: [id])
+  current   Int    @default(0)
+
+  @@map("tyre_set_sequences")
 }
 
 model TyreSetEvent {
@@ -5019,6 +5041,29 @@ model TyreSetEvent {
   @@index([tenant_id, tyre_set_id])
   @@index([tenant_id, occurred_at])
   @@map("tyre_set_events")
+}
+
+/// AUT-1137 "Morgen vorbereiten": tick follows the order, not a day; kept out of the TyreSetEvent ledger.
+model TyreSetPreparation {
+  id                    String        @id @default(uuid())
+  tenant_id             String
+  tenant                Tenant        @relation(fields: [tenant_id], references: [id])
+  site_id               String
+  site                  Site          @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  tyre_set_id           String
+  tyre_set              TyreSet       @relation(fields: [tenant_id, tyre_set_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  workshop_order_id     String
+  workshop_order        WorkshopOrder @relation(fields: [tenant_id, workshop_order_id], references: [tenant_id, id], onDelete: Restrict, onUpdate: Restrict)
+  prepared_by_user_id   String
+  prepared_at           DateTime
+  unprepared_at         DateTime?
+  unprepared_by_user_id String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  @@unique([tenant_id, tyre_set_id, workshop_order_id])
+  @@index([tenant_id, site_id, workshop_order_id])
+  @@map("tyre_set_preparations")
 }
 
 enum WorkshopTaskStatus {

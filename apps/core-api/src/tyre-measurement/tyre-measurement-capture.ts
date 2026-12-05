@@ -33,6 +33,7 @@ export function captureTyreWheel(
       construction: wheel.construction ?? 'RADIAL',
       winter_marking: wheel.winterMarking ?? 'NONE',
       media_id: wheel.mediaId ?? null,
+      damages: wheel.damages ?? [],
       evaluation: evaluateTyreWheel(wheel, context),
     };
   } catch (error) {

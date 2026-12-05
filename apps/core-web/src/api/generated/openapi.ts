@@ -5847,6 +5847,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/prepare": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tyre jobs of the target day (Morgen vorbereiten) */
+        get: operations["TyreStorageController_prepareList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets/by-customer/{customerId}": {
         parameters: {
             query?: never;
@@ -5906,6 +5923,23 @@ export interface paths {
         get: operations["TyreStorageController_list"];
         put?: never;
         post: operations["TyreStorageController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve a scanned label URL, set UUID or 8-character code */
+        get: operations["TyreStorageController_resolve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6004,6 +6038,24 @@ export interface paths {
         /** Record a tyre condition inspection (technicians allowed) */
         post: operations["TyreStorageController_inspect"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/preparations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark a stored set as prepared for an order */
+        put: operations["TyreStorageController_tickPreparation"];
+        post?: never;
+        /** Undo the prepared mark (the row is kept) */
+        delete: operations["TyreStorageController_untickPreparation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6361,6 +6413,26 @@ export interface paths {
         patch: operations["OnlineBookingController_updateAppointmentType"];
         trace?: never;
     };
+    "/api/public/online-booking/{slug}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Free start times of one appointment type
+         * @description Start and end times only. Window of at most 8 days. Unknown slug, disabled online booking and unknown type all answer 404.
+         */
+        get: operations["PublicOnlineBookingController_listSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/commands/interpret": {
         parameters: {
             query?: never;
@@ -6676,6 +6748,22 @@ export interface paths {
         get: operations["PublicAppointmentsController_slots"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/autoscan/soap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AutoscanSoapController_handle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14081,6 +14169,7 @@ export interface components {
             dot: string | null;
             /** Format: uuid */
             mediaId: string | null;
+            damages: string[];
             evaluation: components["schemas"]["TyreEvaluationResponseDto"];
         };
         TyreMeasurementResponseDto: {
@@ -14109,7 +14198,7 @@ export interface components {
             /** @enum {string} */
             weightClassSource: "DEFAULT" | "CAPTURE";
             /** @enum {string} */
-            source: "CAPTURE" | "LEGACY_TREAD_JSON";
+            source: "CAPTURE" | "LEGACY_TREAD_JSON" | "SCANNER";
             sourceRef: string | null;
             /** @enum {string|null} */
             worstStatus: "GOOD" | "RECOMMENDED" | "URGENT" | null;
@@ -14125,6 +14214,8 @@ export interface components {
         };
         TyreSetResponseDto: {
             id: string;
+            /** @example TS-000042 */
+            number: string;
             customerId: string;
             vehicleId?: string | null;
             siteId: string;
@@ -14157,6 +14248,38 @@ export interface components {
         TyreSetListEnvelopeDto: {
             data: components["schemas"]["TyreSetResponseDto"][];
         };
+        TyrePrepareItemDto: {
+            workshopOrderId: string;
+            orderNumber: string;
+            scheduledStartAt: string;
+            bayName?: string | null;
+            plate?: string | null;
+            customerName: string;
+            tyreSetId: string;
+            setLabel: string;
+            season: components["schemas"]["TyreSeason"];
+            locationCode?: string | null;
+            binLabel?: string | null;
+            /**
+             * @description Worst wheel status of the latest measurement (urgency).
+             * @enum {string|null}
+             */
+            worstStatus?: "GOOD" | "RECOMMENDED" | "URGENT" | null;
+            dotWarning: boolean;
+            /** @enum {string} */
+            setSource: "ORDER_LINK" | "SEASON" | "ALL_STORED";
+            prepared: boolean;
+            /** @description Send back as expectedPreparedAt when unticking. */
+            preparedAt?: string | null;
+        };
+        TyrePrepareListResponseDto: {
+            /** @example 2026-12-07 */
+            targetDate: string;
+            leadWorkingDays: number;
+            /** @enum {string} */
+            state: "OK" | "TYRE_PREPARE_TOO_MANY";
+            items: components["schemas"]["TyrePrepareItemDto"][];
+        };
         TyreSetPaginatedResponseDto: {
             data: components["schemas"]["TyreSetResponseDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
@@ -14164,6 +14287,13 @@ export interface components {
         TyreSetCursorPageResponseDto: {
             data: components["schemas"]["TyreSetResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        TyreSetResolveResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            siteId: string;
+            siteName: string;
         };
         TreadDepthDto: {
             FL?: number;
@@ -14196,6 +14326,8 @@ export interface components {
             dot?: string | null;
             /** Format: uuid */
             mediaId?: string | null;
+            /** @description Free-text damage notes for this wheel. */
+            damages?: string[];
         };
         CreateTyreSetDto: {
             customerId: string;
@@ -14259,6 +14391,15 @@ export interface components {
             employeeId?: string;
             /** Format: date-time */
             occurredAt?: string;
+        };
+        TyrePrepareTickDto: {
+            workshopOrderId: string;
+        };
+        TyrePreparationResponseDto: {
+            tyreSetId: string;
+            workshopOrderId: string;
+            prepared: boolean;
+            preparedAt?: string | null;
         };
         CreateTyreMeasurementDto: {
             wheels: components["schemas"]["CreateTyreWheelDto"][];
@@ -14684,6 +14825,21 @@ export interface components {
             defaultDurationMinutes?: number;
             isOnlineBookable?: boolean;
             isActive?: boolean;
+        };
+        PublicAppointmentTypeDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            durationMinutes: number;
+        };
+        PublicSlotDto: {
+            startAt: string;
+            endAt: string;
+        };
+        PublicSlotsResponseDto: {
+            timezone: string;
+            appointmentType: components["schemas"]["PublicAppointmentTypeDto"];
+            slots: components["schemas"]["PublicSlotDto"][];
         };
         WorkshopCommandPositionLineDto: {
             preset_key?: string;
@@ -26956,6 +27112,28 @@ export interface operations {
             };
         };
     };
+    TyreStorageController_prepareList: {
+        parameters: {
+            query?: {
+                /** @description Target day (site time zone). Defaults to the lead time in working days. */
+                date?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyrePrepareListResponseDto"];
+                };
+            };
+        };
+    };
     TyreStorageController_byCustomer: {
         parameters: {
             query?: never;
@@ -27014,6 +27192,8 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 pagination?: "offset" | "cursor";
+                /** @description Tyre set number, e.g. TS-000042. */
+                search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
                 sortField?: "updatedAt";
@@ -27053,6 +27233,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Tyre set number, e.g. TS-000042. */
+                search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
                 sortField?: "updatedAt";
@@ -27108,6 +27290,28 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_resolve: {
+        parameters: {
+            query: {
+                /** @description Label URL (any origin), tyre set UUID or 8-character code */
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResolveResponseDto"];
                 };
             };
         };
@@ -27298,6 +27502,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_tickPreparation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TyrePrepareTickDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyrePreparationResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_untickPreparation: {
+        parameters: {
+            query: {
+                /** @description preparedAt as returned by the list. */
+                expectedPreparedAt: string;
+                workshopOrderId: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyrePreparationResponseDto"];
                 };
             };
         };
@@ -28065,6 +28319,54 @@ export interface operations {
             };
         };
     };
+    PublicOnlineBookingController_listSlots: {
+        parameters: {
+            query: {
+                appointmentTypeId: string;
+                /** @description Range start as an ISO-8601 instant */
+                from: string;
+                /** @description Range end as an ISO-8601 instant, at most 8 days after from */
+                to: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSlotsResponseDto"];
+                };
+            };
+            /** @description The window is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not available. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopCommandController_interpret: {
         parameters: {
             query?: never;
@@ -28710,6 +29012,23 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PublicAppointmentSlotsDto"];
                 };
+            };
+        };
+    };
+    AutoscanSoapController_handle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

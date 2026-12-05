@@ -73,6 +73,7 @@ export function TyreSetPrintTag({ tyreSet, siteName }: TyreSetPrintTagProps) {
     <div className="tyre-set-print-tag">
       <style>{PRINT_STYLES}</style>
       {siteName ? <p className="text-sm">{siteName}</p> : null}
+      <p className="font-mono text-lg font-bold">{t('tyreStorage.printTag.number', { value: tyreSet.number })}</p>
       {tyreSet.customerName ? <p className="text-lg font-semibold">{tyreSet.customerName}</p> : null}
       {tyreSet.vehiclePlate ? <p>{tyreSet.vehiclePlate}</p> : null}
       <p className="font-medium">{tyreSet.label}</p>

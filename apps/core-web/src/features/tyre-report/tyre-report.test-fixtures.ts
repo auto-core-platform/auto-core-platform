@@ -10,7 +10,7 @@ export const measurement: components['schemas']['TyreMeasurementResponseDto'] = 
   wheels: (['FL', 'FR', 'RL', 'RR'] as const).map((position) => ({
     id: position, position, treadInnerMm: 4, treadMiddleMm: 3.5, treadOuterMm: 4.5,
     season: 'SUMMER', construction: 'RADIAL', winterMarking: 'NONE',
-    brand: 'Example', model: 'Road', size: '205/55 R16', dot: '1220', mediaId: null,
+    brand: 'Example', model: 'Road', size: '205/55 R16', dot: '1220', mediaId: null, damages: [],
     evaluation: {
       version: 1, rulesVersion: 'AT_DE_2026_10', country: 'AT',
       evaluatedAt: '2026-10-29T12:00:00Z', weightClass: 'UP_TO_3500_KG',

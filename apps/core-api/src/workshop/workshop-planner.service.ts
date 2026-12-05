@@ -8,7 +8,6 @@ import type {
   PlannerGridResponseDto,
   PlannerQueryDto,
 } from './dto/workshop-planner.dto.js';
-import type { PlannerBookableOrder } from './workshop-planner.bookings.js';
 import { buildPlannerGrid } from './workshop-planner.grid.js';
 import {
   effectiveHours as effectiveHoursForDate,
@@ -30,6 +29,7 @@ import {
   plannerLeaveBounds,
   syntheticWindow,
 } from './workshop-planner.window.js';
+import { loadSiteSlotData } from './workshop-planner.slot-data.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 
 @Injectable()
@@ -121,7 +121,13 @@ export class WorkshopPlannerService {
     return effectiveHoursForDate(isoDate, holidays, openings);
   }
 
+  /**
+   * Slot lookup for one site. Tenant and site are always explicit: this method never reads the request
+   * context, so a caller without a session (the public booking route) cannot pick up an ambient tenant.
+   */
   async listAvailableSlots(input: {
+    tenantId: string;
+    siteId: string;
     from: string;
     to: string;
     durationMinutes: number;
@@ -134,69 +140,29 @@ export class WorkshopPlannerService {
     slots: WorkshopSlotCandidate[];
   }> {
     const range = parsePlannerRange({ from: input.from, to: input.to });
-    const [tenantId, siteId] = await Promise.all([
-      this.tenantContext.getTenantId(),
-      this.siteContext.getSiteId(),
-    ]);
-    const [bays, settings, holidays, orders] = await Promise.all([
-      this.prisma.bay.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          ...plannerBayFilter(input.bayId),
-        },
-        orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
-        select: { id: true, sort_order: true },
-      }),
-      this.settingsService.getSettingsForSite(tenantId, siteId),
-      this.prisma.workshopHoliday.findMany({
-        where: { tenant_id: tenantId, site_id: siteId },
-      }),
-      this.prisma.workshopOrder.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          ...plannerOrderFilter(range, input.bayId),
-        },
-        select: {
-          id: true,
-          order_number: true,
-          status: true,
-          bay_id: true,
-          mechanic_id: true,
-          scheduled_start_at: true,
-          scheduled_end_at: true,
-          vehicle: {
-            select: {
-              id: true,
-              make: true,
-              model: true,
-              year: true,
-            },
-          },
-        },
-      }),
-    ]);
+    const data = await loadSiteSlotData(
+      { prisma: this.prisma, settings: this.settingsService },
+      {
+        tenantId: input.tenantId,
+        siteId: input.siteId,
+        range,
+        bayId: input.bayId,
+      },
+    );
 
-    if (input.bayId && bays.length === 0) {
+    if (input.bayId && data.bays.length === 0) {
       throw new NotFoundException(`Bay ${input.bayId} not found`);
     }
 
     const slots = findWorkshopSlots({
-      timeZone: settings.timezone,
-      slotMinutes: settings.slot_minutes,
+      ...data,
       range,
       durationMinutes: input.durationMinutes,
-      bays,
-      holidays,
-      openingHours: settings.openingHours,
-      orders: orders as PlannerBookableOrder[],
-      now: new Date(),
     });
 
     return {
-      timezone: settings.timezone,
-      slotMinutes: settings.slot_minutes,
+      timezone: data.timeZone,
+      slotMinutes: data.slotMinutes,
       range: { from: range.from.toISOString(), to: range.to.toISOString() },
       durationMinutes: input.durationMinutes,
       slots,

@@ -350,6 +350,9 @@ export class TyreSetResponseDto {
   @ApiProperty()
   id!: string;
 
+  @ApiProperty({ example: 'TS-000042' })
+  number!: string;
+
   @ApiProperty()
   customerId!: string;
 

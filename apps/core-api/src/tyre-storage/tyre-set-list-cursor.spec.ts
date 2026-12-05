@@ -68,6 +68,7 @@ describe('tyre set list cursor helpers', () => {
     expect(tyreSetListFilterContext({ season: 'WINTER' })).toEqual({
       customerId: '',
       vehicleSearch: '',
+      search: '',
       locationId: '',
       season: 'WINTER',
       status: '',

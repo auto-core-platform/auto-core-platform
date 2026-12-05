@@ -1,0 +1,135 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { TyreSeason } from '@prisma/client';
+import {
+  IsDateString,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Matches,
+} from 'class-validator';
+
+export const TYRE_PREPARE_STATES = ['OK', 'TYRE_PREPARE_TOO_MANY'] as const;
+export type TyrePrepareState = (typeof TYRE_PREPARE_STATES)[number];
+
+export const TYRE_PREPARE_SET_SOURCES = [
+  'ORDER_LINK',
+  'SEASON',
+  'ALL_STORED',
+] as const;
+export type TyrePrepareSetSource = (typeof TYRE_PREPARE_SET_SOURCES)[number];
+
+export class TyrePrepareQueryDto {
+  @ApiPropertyOptional({
+    example: '2026-12-07',
+    description:
+      'Target day (site time zone). Defaults to the lead time in working days.',
+  })
+  @IsOptional()
+  @IsString()
+  @Matches(/^\d{4}-\d{2}-\d{2}$/)
+  date?: string;
+}
+
+export class TyrePrepareItemDto {
+  @ApiProperty()
+  workshopOrderId!: string;
+
+  @ApiProperty()
+  orderNumber!: string;
+
+  @ApiProperty()
+  scheduledStartAt!: string;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  bayName!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  plate!: string | null;
+
+  @ApiProperty()
+  customerName!: string;
+
+  @ApiProperty()
+  tyreSetId!: string;
+
+  @ApiProperty()
+  setLabel!: string;
+
+  @ApiProperty({ enum: TyreSeason, enumName: 'TyreSeason' })
+  season!: TyreSeason;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  locationCode!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  binLabel!: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    enum: ['GOOD', 'RECOMMENDED', 'URGENT'],
+    description: 'Worst wheel status of the latest measurement (urgency).',
+  })
+  worstStatus!: 'GOOD' | 'RECOMMENDED' | 'URGENT' | null;
+
+  @ApiProperty()
+  dotWarning!: boolean;
+
+  @ApiProperty({ enum: TYRE_PREPARE_SET_SOURCES })
+  setSource!: TyrePrepareSetSource;
+
+  @ApiProperty()
+  prepared!: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Send back as expectedPreparedAt when unticking.',
+  })
+  preparedAt!: string | null;
+}
+
+export class TyrePrepareListResponseDto {
+  @ApiProperty({ example: '2026-12-07' })
+  targetDate!: string;
+
+  @ApiProperty()
+  leadWorkingDays!: number;
+
+  @ApiProperty({ enum: TYRE_PREPARE_STATES })
+  state!: TyrePrepareState;
+
+  @ApiProperty({ type: [TyrePrepareItemDto] })
+  items!: TyrePrepareItemDto[];
+}
+
+export class TyrePrepareTickDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  workshopOrderId!: string;
+}
+
+export class TyrePrepareUntickQueryDto {
+  @ApiProperty()
+  @IsString()
+  @IsNotEmpty()
+  workshopOrderId!: string;
+
+  @ApiProperty({ description: 'preparedAt as returned by the list.' })
+  @IsDateString()
+  expectedPreparedAt!: string;
+}
+
+export class TyrePreparationResponseDto {
+  @ApiProperty()
+  tyreSetId!: string;
+
+  @ApiProperty()
+  workshopOrderId!: string;
+
+  @ApiProperty()
+  prepared!: boolean;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  preparedAt!: string | null;
+}

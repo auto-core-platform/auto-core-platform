@@ -21,6 +21,7 @@ import {
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { testTyreSetNumber } from './tyre-set-number-fixture.js';
 
 type Group = {
   type: string;
@@ -316,6 +317,7 @@ describe('Global search (e2e)', () => {
     ].entries()) {
       const ts = await prismaA.tyreSet.create({
         data: {
+          number: testTyreSetNumber(),
           tenant_id: tenantA.tenantId,
           site_id: mainSiteId,
           customer_id: customer.id,
@@ -333,6 +335,7 @@ describe('Global search (e2e)', () => {
     ids.tyreSetMainAll = tyreSetIdsMain.join(',');
     const foreignTyreSet = await prismaA.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: tenantA.tenantId,
         site_id: foreignSiteId,
         customer_id: customer.id,
@@ -568,6 +571,7 @@ describe('Global search (e2e)', () => {
 
     const umlautTyreSet = await prismaA.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: tenantA.tenantId,
         site_id: mainSiteId,
         customer_id: umlautCustomer.id,

@@ -54,6 +54,7 @@ VALUES
   ('scanner_integrations'),
   ('tenant_api_keys'),
   ('tenant_members'),
+  ('tyre_set_sequences'),
   ('tyre_storage_settings'),
   ('vehicle_equipment_options'),
   ('vehicle_listing_push_settings'),
@@ -152,6 +153,7 @@ VALUES
   ('registration_document_intakes'),
   ('sales_order_items'),
   ('tyre_set_events'),
+  ('tyre_set_preparations'),
   ('vehicle_equipment_free_text_items'),
   ('vehicle_equipment_selections'),
   ('vehicle_listings'),
@@ -589,6 +591,11 @@ VALUES
   ('tyre_set_events', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_set_events', 'tyre_sets', 'tenant_id,tyre_set_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('tyre_set_events', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('tyre_set_preparations', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_set_preparations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('tyre_set_preparations', 'tyre_sets', 'tenant_id,tyre_set_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_set_preparations', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'RESTRICT'),
+  ('tyre_set_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_sets', 'customers', 'customer_id', 'id', 'RESTRICT', 'CASCADE'),
   ('tyre_sets', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('tyre_sets', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'SET NULL', 'CASCADE'),
@@ -611,10 +618,10 @@ VALUES
   ('vehicle_inspection_records', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_inspection_records', 'vehicles', 'vehicle_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_ledger_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
-  ('vehicle_ledger_entries', 'vehicle_purchases', 'vehicle_purchase_id', 'id', 'SET NULL', 'CASCADE'),
-  ('vehicle_ledger_entries', 'vehicle_sales', 'vehicle_sale_id', 'id', 'SET NULL', 'CASCADE'),
-  ('vehicle_ledger_entries', 'vehicles', 'vehicle_id', 'id', 'RESTRICT', 'CASCADE'),
-  ('vehicle_ledger_entries', 'workshop_orders', 'workshop_order_id', 'id', 'SET NULL', 'CASCADE'),
+  ('vehicle_ledger_entries', 'vehicle_purchases', 'tenant_id,vehicle_purchase_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('vehicle_ledger_entries', 'vehicle_sales', 'tenant_id,vehicle_sale_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('vehicle_ledger_entries', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_ledger_entries', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('vehicle_listing_channel_dms_syncs', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_listing_channel_dms_syncs', 'vehicle_listing_channels', 'tenant_id,channel_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
   ('vehicle_listing_channels', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -639,22 +646,22 @@ VALUES
   ('vehicle_parties', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_parties', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_parties', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
-  ('vehicle_purchases', 'customers', 'customer_id', 'id', 'SET NULL', 'CASCADE'),
+  ('vehicle_purchases', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('vehicle_purchases', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_purchases', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
-  ('vehicle_purchases', 'vehicles', 'vehicle_id', 'id', 'SET NULL', 'CASCADE'),
-  ('vehicle_purchases', 'vendors', 'vendor_id', 'id', 'SET NULL', 'CASCADE'),
-  ('vehicle_sales', 'customers', 'customer_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_purchases', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('vehicle_purchases', 'vendors', 'tenant_id,vendor_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('vehicle_sales', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_sales', 'vehicle_purchases', 'tenant_id,trade_in_purchase_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
-  ('vehicle_sales', 'vehicles', 'vehicle_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('vehicle_sales', 'vehicles', 'tenant_id,vehicle_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_valuation_snapshots', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicle_valuation_snapshots', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vehicle_valuation_snapshots', 'vehicles', 'vehicle_id', 'id', 'CASCADE', 'CASCADE'),
-  ('vehicles', 'brands', 'make_brand_id', 'id', 'SET NULL', 'CASCADE'),
-  ('vehicles', 'customers', 'customer_id', 'id', 'SET NULL', 'CASCADE'),
-  ('vehicles', 'customers', 'reserved_for_customer_id', 'id', 'SET NULL', 'CASCADE'),
+  ('vehicles', 'brands', 'tenant_id,make_brand_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('vehicles', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
+  ('vehicles', 'customers', 'tenant_id,reserved_for_customer_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('vehicles', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
   ('vehicles', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('vendor_articles', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1014,6 +1021,8 @@ DELETE FROM public."vehicle_equipment_selections"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_equipment_free_text_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_set_preparations"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_set_events"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sales_order_items"
@@ -1210,6 +1219,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_equipment_options"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tyre_storage_settings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."tyre_set_sequences"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_members"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

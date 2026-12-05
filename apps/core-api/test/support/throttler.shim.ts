@@ -91,7 +91,10 @@ export class ThrottlerStorageService {
       totalHits: record.hits,
       timeToExpire: Math.max(0, Math.ceil((record.expiresAt - now) / 1000)),
       isBlocked,
-      timeToBlockExpire: Math.max(0, Math.ceil((record.expiresAt - now) / 1000)),
+      timeToBlockExpire: Math.max(
+        0,
+        Math.ceil((record.expiresAt - now) / 1000),
+      ),
     };
   }
 }
@@ -113,6 +116,15 @@ export class ThrottlerGuard implements CanActivate {
       ...opt,
       name: opt.name ?? 'default',
     }));
+  }
+
+  /** Same hook as the real guard: subclasses may track per user instead of per IP. */
+  protected getTracker(req: Record<string, unknown>): Promise<string> {
+    const ip = req?.ip as string | undefined;
+    const forwarded = (req?.headers as Record<string, string> | undefined)?.[
+      'x-forwarded-for'
+    ];
+    return Promise.resolve(ip || forwarded || '127.0.0.1');
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -144,8 +156,7 @@ export class ThrottlerGuard implements CanActivate {
           [handler, classRef],
         ) ?? throttler.ttl;
 
-      const tracker =
-        req?.ip || req?.headers?.['x-forwarded-for'] || '127.0.0.1';
+      const tracker = await this.getTracker(req);
       const key = `${throttler.name}:${tracker}:${req?.route?.path || req?.originalUrl || req?.url || ''}`;
 
       const { isBlocked } = await this.storageService.increment(

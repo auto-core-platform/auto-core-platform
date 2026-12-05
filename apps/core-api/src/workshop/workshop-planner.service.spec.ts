@@ -5,6 +5,7 @@ import { WorkshopPlannerService } from './workshop-planner.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import {
   mockPrisma,
+  mockSiteContext,
   mockTenantContext,
   resetWorkshopMocks,
   workshopPrismaProvider,
@@ -62,6 +63,45 @@ describe('WorkshopPlannerService', () => {
     mockPrisma.tyreSet.findMany.mockResolvedValue([]);
     mockPrisma.tyreMeasurement.groupBy.mockResolvedValue([]);
     mockPrisma.tyreMeasurement.findMany.mockResolvedValue([]);
+  });
+
+  it('lists slots for the explicit tenant and site without reading the request context', async () => {
+    const explicitTenant = '00000000-0000-0000-0000-0000000000aa';
+    const explicitSite = '00000000-0000-0000-0000-0000000000bb';
+    mockTenantContext.getTenantId.mockRejectedValue(new Error('implicit'));
+    mockSiteContext.getSiteId.mockRejectedValue(new Error('implicit'));
+
+    const result = await service.listAvailableSlots({
+      tenantId: explicitTenant,
+      siteId: explicitSite,
+      from: '2026-12-14T00:00:00.000Z',
+      to: '2026-12-15T00:00:00.000Z',
+      durationMinutes: 60,
+    });
+
+    expect(result.slots.length).toBeGreaterThan(0);
+    expect(mockTenantContext.getTenantId).not.toHaveBeenCalled();
+    expect(mockSiteContext.getSiteId).not.toHaveBeenCalled();
+    expect(settingsService.getSettingsForSite).toHaveBeenCalledWith(
+      explicitTenant,
+      explicitSite,
+    );
+    expect(mockPrisma.bay.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: explicitTenant,
+          site_id: explicitSite,
+        }),
+      }),
+    );
+    expect(mockPrisma.workshopOrder.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenant_id: explicitTenant,
+          site_id: explicitSite,
+        }),
+      }),
+    );
   });
 
   it('rejects a planner window wider than 8 days', async () => {
@@ -324,7 +364,13 @@ describe('WorkshopPlannerService', () => {
       scheduled_start_at: new Date('2026-12-01T08:00:00.000Z'),
       scheduled_end_at: new Date('2026-12-01T09:00:00.000Z'),
       customer: null,
-      vehicle: { id: 'v-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-1' },
+      vehicle: {
+        id: 'v-1',
+        make: 'VW',
+        model: 'Golf',
+        year: 2020,
+        plate: 'W-1',
+      },
     };
     const range = {
       from: '2026-12-01T00:00:00.000Z',
