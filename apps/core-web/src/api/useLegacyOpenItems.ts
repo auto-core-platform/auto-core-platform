@@ -25,15 +25,14 @@ export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter): string {
   const params = new URLSearchParams()
   if (filter.overdue) params.set('overdue', 'true')
   if (filter.customerId) params.set('customerId', filter.customerId)
-  const query = params.toString()
-  return query ? `?${query}` : ''
+  return params.toString()
 }
 
 export function useLegacyOpenItems(filter: LegacyOpenItemFilter) {
   return useQuery<LegacyOpenItemList>({
     queryKey: legacyOpenItemKeys.list(filter),
     queryFn: async () => {
-      const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}${buildLegacyOpenItemQuery(filter)}`)
+      const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}?${buildLegacyOpenItemQuery(filter)}`)
       if (!response.ok) {
         await throwHttpError(response, i18n.t('finance:legacyOpenItems.loadFailed'))
       }
@@ -59,7 +58,7 @@ export function useLegacyOpenItemCustomerSummary(customerId: string, enabled: bo
 }
 
 export async function fetchLegacyOpenItemsCsv(filter: LegacyOpenItemFilter): Promise<Blob> {
-  const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}/export${buildLegacyOpenItemQuery(filter)}`, {
+  const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}/export?${buildLegacyOpenItemQuery(filter)}`, {
     headers: { Accept: 'text/csv' },
   })
   if (!response.ok) {
