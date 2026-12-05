@@ -4,7 +4,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
 import { WorkshopPlannerService } from '../workshop/workshop-planner.service.js';
 import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
 import { roundUpToSlotGrid } from '../workshop/workshop-planner.slot-data.js';
-import type { PublicSlotsQueryDto } from './dto/public-online-booking.dto.js';
+import type {
+  PublicSiteProfileDto,
+  PublicSlotsQueryDto,
+} from './dto/public-online-booking.dto.js';
 import {
   ONLINE_BOOKING_NOT_FOUND,
   PUBLIC_SLUG_PATTERN,
@@ -94,6 +97,64 @@ export class PublicOnlineBookingService {
       slots: [...starts.entries()]
         .sort(([a], [b]) => a - b)
         .map(([, value]) => value),
+    };
+  }
+
+  /**
+   * Site profile for the booking page: workshop name and address, the online-bookable types and the limits the page
+   * needs to explain itself. No customer, order or capacity data (ADR-0041 §3).
+   */
+  async getProfile(slug: string): Promise<PublicSiteProfileDto> {
+    const site = PUBLIC_SLUG_PATTERN.test(slug)
+      ? await this.lookup.findBySlug(slug)
+      : null;
+    if (!site?.onlineBookingEnabled) {
+      throw this.notFound();
+    }
+    const { tenantId, siteId, limits } = site;
+    this.tenantContext.setPublicOnlineBookingTenant(tenantId);
+
+    const [row, types, siteSettings] = await Promise.all([
+      this.prisma.site.findFirst({
+        where: { id: siteId, tenant_id: tenantId },
+        select: {
+          name: true,
+          address_street: true,
+          address_zip: true,
+          address_city: true,
+        },
+      }),
+      this.prisma.workshopAppointmentType.findMany({
+        where: {
+          tenant_id: tenantId,
+          is_active: true,
+          is_online_bookable: true,
+        },
+        orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+        select: { id: true, name: true, default_duration_minutes: true },
+      }),
+      this.settings.getSettingsForSite(tenantId, siteId),
+    ]);
+    if (!row) {
+      throw this.notFound();
+    }
+    return {
+      workshopName: row.name,
+      addressStreet: row.address_street,
+      addressZip: row.address_zip,
+      addressCity: row.address_city,
+      timezone: siteSettings.timezone,
+      maxDaysAhead: limits.maxDaysAhead,
+      minLeadHours: limits.minLeadHours,
+      holdTtlHours: limits.holdTtlHours,
+      appointmentTypes: types.map((type) => ({
+        id: type.id,
+        name: type.name,
+        durationMinutes: roundUpToSlotGrid(
+          type.default_duration_minutes,
+          siteSettings.slot_minutes,
+        ),
+      })),
     };
   }
 

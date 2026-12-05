@@ -79,6 +79,16 @@ describe('scanner operation permissions (ADR-0044 section 2)', () => {
     ['RecordTireConditionsForDepotOrder', 'TECH', true],
     ['RecordTireConditionsForDepotOrder', 'SALES', true],
     ['RecordTireConditionsForDepotOrder', 'DEMO', false],
+    ['GetDepotOrders', 'SALES', true],
+    ['GetDepotOrderStorageInfo', 'ADMIN', true],
+    ['GetDepotOrders', 'TECH', false],
+    ['AssignStorageToDepotOrder', 'SALES', true],
+    ['AssignStorageToDepotOrder', 'TECH', false],
+    ['RemoveDepotOrderFromStorage', 'SALES', true],
+    ['RemoveDepotOrderFromStorage', 'TECH', false],
+    ['RemoveDepotOrderFromStorage', 'DEMO', false],
+    ['RecordWheelSetSpecificationForDepotOrder', 'SALES', true],
+    ['RecordWheelSetSpecificationForDepotOrder', 'TECH', false],
   ];
   it.each(matrix)('%s for %s -> %s', (operation, role, allowed) => {
     expect(isScannerOperationAllowed(operation, legacyAccess(role))).toBe(

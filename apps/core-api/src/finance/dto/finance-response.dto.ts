@@ -42,6 +42,9 @@ export class FinanceSettingsResponseDto {
 
   @ApiProperty()
   bank_reconciliation_enabled!: boolean;
+
+  @ApiProperty()
+  dunning_enabled!: boolean;
 }
 
 export class RevenueGroupResponseDto {

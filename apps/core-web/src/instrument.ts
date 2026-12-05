@@ -3,11 +3,14 @@ import * as Sentry from '@sentry/react'
 import { createRoutesFromChildren, matchRoutes, useLocation, useNavigationType } from 'react-router-dom'
 import { createSentryOptions } from '@/sentry/config'
 import { isPublicApprovalPath } from '@/lib/public-approval-path'
+import { isPublicBookingPath } from '@/lib/public-booking-path'
 
 const baseOptions = createSentryOptions(import.meta.env)
 
 // The approval page carries its token in the URL. It sends no replay, breadcrumbs or traces (ADR-0025 §7).
-const isPublicApprovalPage = isPublicApprovalPath(window.location.pathname)
+// The booking page collects name, email and plate: no replay or traces there either.
+const isPublicApprovalPage =
+  isPublicApprovalPath(window.location.pathname) || isPublicBookingPath(window.location.pathname)
 
 if (baseOptions.dsn && !isPublicApprovalPage) {
   Sentry.init({

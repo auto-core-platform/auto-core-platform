@@ -488,6 +488,28 @@ function ProposalDetailsPanel({
   )
 }
 
+/** Bulk selection of a card; absent for cards that cannot be selected (HUMAN_ONLY, not pending, no access). */
+export interface ProposalCardSelection {
+  checked: boolean
+  onChange: (checked: boolean) => void
+}
+
+function SelectBox({ proposal, selection }: { proposal: AgentProposal; selection: ProposalCardSelection }) {
+  const { t } = useTranslation('agent')
+  return (
+    <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+      <input
+        type="checkbox"
+        checked={selection.checked}
+        onChange={(event) => selection.onChange(event.target.checked)}
+        aria-label={t('approvals.batch.select', { id: proposal.id.slice(0, 8) })}
+        className="h-5 w-5 cursor-pointer accent-primary"
+        data-testid={`select-${proposal.id}`}
+      />
+    </label>
+  )
+}
+
 interface ProposalCardProps {
   proposal: AgentProposal
   isExpanded: boolean
@@ -496,6 +518,9 @@ interface ProposalCardProps {
   onApprove: (proposal: AgentProposal) => void
   onReject: (proposal: AgentProposal) => void
   onSelectTraceId?: (traceId: string) => void
+  selection?: ProposalCardSelection
+  /** Why the last bulk approval of this card failed. */
+  failureReason?: string
 }
 
 export function ProposalCard({
@@ -506,6 +531,8 @@ export function ProposalCard({
   onApprove,
   onReject,
   onSelectTraceId,
+  selection,
+  failureReason,
 }: ProposalCardProps) {
   const { t } = useTranslation('agent')
   const payload = (proposal.payload_json ?? {}) as Payload
@@ -522,11 +549,14 @@ export function ProposalCard({
       data-testid={`proposal-card-${proposal.id}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <ProposalSummary
-          proposal={proposal}
-          payload={payload}
-          isWorkshopOrderLine={isWorkshopOrderLine}
-        />
+        <div className="flex min-w-0 items-start gap-3">
+          {selection ? <SelectBox proposal={proposal} selection={selection} /> : null}
+          <ProposalSummary
+            proposal={proposal}
+            payload={payload}
+            isWorkshopOrderLine={isWorkshopOrderLine}
+          />
+        </div>
         <ProposalActions
           proposal={proposal}
           isActionPending={isActionPending}
@@ -534,6 +564,16 @@ export function ProposalCard({
           onReject={onReject}
         />
       </div>
+
+      {failureReason ? (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+          data-testid={`batch-failure-${proposal.id}`}
+        >
+          {t('approvals.batch.failed', { reason: failureReason })}
+        </div>
+      ) : null}
 
       {/* Human-only advisory banner */}
       {proposal.tier === 'HUMAN_ONLY' && (
