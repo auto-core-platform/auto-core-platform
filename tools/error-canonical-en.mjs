@@ -270,6 +270,24 @@ export const CANONICAL_EN_MESSAGES = {
     'The standard time must be greater than zero (max. 2 decimals).',
   LABOR_OPERATION_UNKNOWN:
     'The labor operation was not found. Check make and code or import the operation first.',
+  IMPORT_PACKAGE_VERSION_OVERLAP:
+    "The validity period overlaps another version of this package. Check the dates.",
+  IMPORT_UNKNOWN_PACKAGE_VERSION:
+    "The package version was not found. Import the package versions first.",
+  IMPORT_UNKNOWN_LABOR_OPERATION:
+    "The labor operation was not found. Check the external ID or import the operation first.",
+  IMPORT_UNKNOWN_PART:
+    "The part was not found. Check the external part ID or import the part first.",
+  LABOR_PACKAGE_CODE_TAKEN:
+    "A package with this code already exists.",
+  LABOR_PACKAGE_VERSION_OVERLAP:
+    "The validity period overlaps another version of this package.",
+  LABOR_PACKAGE_ITEMS_INVALID:
+    "The package items are invalid. Check operation, part, quantity and text.",
+  LABOR_PACKAGE_FITMENT_INVALID:
+    "The validity or vehicle limit of the package version is invalid.",
+  WORKSHOP_PACKAGE_NO_VALID_VERSION:
+    "No package version is valid for this vehicle today.",
   LABOR_PRICE_GROUP_UNKNOWN:
     'The labor price group was not found. Check the code; the customer is imported without a group.',
   API_KEY_SCOPE_EXCEEDS_CREATOR:

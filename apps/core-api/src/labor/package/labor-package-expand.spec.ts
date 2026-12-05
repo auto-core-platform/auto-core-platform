@@ -1,0 +1,137 @@
+import { LaborPackageItemType, Prisma } from '@prisma/client';
+import {
+  expandPackageItems,
+  type PackageItemSource,
+} from './labor-package-expand.js';
+import { distributeFixedPrice } from './labor-package-price.js';
+
+const dec = (value: string | number) => new Prisma.Decimal(value);
+const base = {
+  packageVersionId: '11111111-1111-4111-8111-111111111111',
+  packageGroupId: '22222222-2222-4222-8222-222222222222',
+  packageName: 'Service A',
+};
+
+function labor(hours: string, rate: string, order = 0): PackageItemSource {
+  return {
+    type: LaborPackageItemType.LABOR,
+    description: null,
+    quantity: dec(hours),
+    unit_price: null,
+    sort_order: order,
+    labor_operation: {
+      id: 'op-1',
+      code: 'SVC-A',
+      description: 'Inspection',
+      hourly_rate: dec(rate),
+      internal_cost: null,
+      category_id: null,
+    },
+    catalog_item: null,
+  };
+}
+
+function part(qty: string, price: string, order = 1): PackageItemSource {
+  return {
+    type: LaborPackageItemType.PART,
+    description: null,
+    quantity: dec(qty),
+    unit_price: null,
+    sort_order: order,
+    labor_operation: null,
+    catalog_item: {
+      id: 'cat-1',
+      sku: 'OIL-5W30',
+      name: 'Engine oil',
+      retail_price: dec(price),
+      cost_price: null,
+    },
+  };
+}
+
+function netTotal(lines: ReturnType<typeof expandPackageItems>) {
+  return lines.reduce(
+    (sum, line) =>
+      sum.add(
+        dec(line.quantity as Prisma.Decimal).mul(
+          dec(line.unit_price as Prisma.Decimal),
+        ),
+      ),
+    dec(0),
+  );
+}
+
+describe('expandPackageItems', () => {
+  it('keeps list prices without a fixed price and tags every line with the package', () => {
+    const lines = expandPackageItems(
+      [labor('1.5', '100'), part('4', '12.50')],
+      null,
+      base,
+    );
+    expect(lines.map((l) => l.item_no)).toEqual(['SVC-A', 'OIL-5W30']);
+    expect(netTotal(lines).toFixed(2)).toBe('200.00');
+    expect(lines.every((l) => l.package_group_id === base.packageGroupId)).toBe(
+      true,
+    );
+  });
+
+  it('distributes a fixed price so the package sums exactly', () => {
+    const lines = expandPackageItems(
+      [labor('1.5', '100'), part('4', '12.50')],
+      dec('149.00'),
+      base,
+    );
+    expect(netTotal(lines).toFixed(2)).toBe('149.00');
+  });
+
+  it('sums exactly for awkward quantities via a residual line', () => {
+    const lines = expandPackageItems(
+      [labor('0.333', '90'), part('3', '7.77'), part('7', '1.11', 2)],
+      dec('99.99'),
+      base,
+    );
+    expect(netTotal(lines).toFixed(2)).toBe('99.99');
+  });
+
+  it('supports an intentional free fixed price of 0.00', () => {
+    const lines = expandPackageItems([labor('1', '100')], dec('0.00'), base);
+    expect(netTotal(lines).toFixed(2)).toBe('0.00');
+  });
+
+  it('adds TEXT items as zero-price lines', () => {
+    const text: PackageItemSource = {
+      ...labor('0', '0', 2),
+      type: LaborPackageItemType.TEXT,
+      description: 'Includes oil filter',
+      labor_operation: null,
+    };
+    const lines = expandPackageItems(
+      [labor('1', '100'), text],
+      dec('80.00'),
+      base,
+    );
+    expect(new Prisma.Decimal(lines[1].unit_price ?? 0).toFixed(0)).toBe('0');
+    expect(netTotal(lines).toFixed(2)).toBe('80.00');
+  });
+});
+
+describe('distributeFixedPrice', () => {
+  it('uses equal shares when all list totals are zero', () => {
+    const { unitPrices, residual } = distributeFixedPrice(
+      [
+        { quantity: dec(1), unit_price: dec(0), priced: true },
+        { quantity: dec(1), unit_price: dec(0), priced: true },
+      ],
+      dec('10.01'),
+    );
+    expect(unitPrices.reduce((s, p) => s.add(p), dec(0)).toFixed(2)).toBe(
+      '10.01',
+    );
+    expect(residual.isZero()).toBe(true);
+  });
+
+  it('returns the whole price as residual when no line is priced', () => {
+    const { residual } = distributeFixedPrice([], dec('25.00'));
+    expect(residual.toFixed(2)).toBe('25.00');
+  });
+});

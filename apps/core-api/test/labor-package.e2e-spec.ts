@@ -1,0 +1,248 @@
+import { createE2eApp } from './helpers/e2e-suite.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import {
+  createMemberBearer,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  type TestTenantResult,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+const PREFIX = 'e2e-pkg-';
+
+/** Local calendar day, shifted by `offsetDays`, derived from the same clock as the API. */
+function isoDay(offsetDays: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toISOString().slice(0, 10);
+}
+
+describe('Labor packages (e2e)', () => {
+  let app: INestApplication;
+  let authToken: string;
+  let prisma: PrismaService;
+  let tenantId: string;
+  let testTenant: TestTenantResult;
+  let otherTenant: TestTenantResult;
+  let otherToken: string;
+  let techBearer: string;
+  const ts = Date.now();
+  const opCode = `${PREFIX}OP-${ts}`;
+
+  const version = (patch: Record<string, unknown> = {}) => ({
+    validFrom: isoDay(-30),
+    validTo: null,
+    fixedPriceNet: 100,
+    items: [
+      { type: 'LABOR', laborOperationCode: opCode, description: 'Arbeit', quantity: 1, unitPrice: 80 },
+      { type: 'TEXT', description: 'Hinweis', quantity: 0 },
+    ],
+    ...patch,
+  });
+
+  beforeAll(async () => {
+    app = await createE2eApp();
+    const base = app.get<PrismaService>(PrismaService);
+    testTenant = await createTestTenant(base);
+    otherTenant = await createTestTenant(base);
+    tenantId = testTenant.tenantId;
+    prisma = createTenantAwarePrisma(base, tenantId);
+    authToken = createTestAuthToken(app.get(AuthService), testTenant);
+    otherToken = createTestAuthToken(app.get(AuthService), otherTenant);
+    await prisma.laborOperation.create({
+      data: {
+        tenant_id: tenantId,
+        code: opCode,
+        description: 'Package operation',
+        standard_aw: 1,
+        hourly_rate: 80,
+      },
+    });
+    techBearer = await createMemberBearer(
+      app.get<PrismaService>(PrismaService),
+      app.get(AuthService),
+      testTenant,
+      'TECH',
+    );
+  });
+
+  afterAll(async () => {
+    await teardownTestApp(app, prisma);
+  });
+
+  it('creates a package with its first version → 201', async () => {
+    const res = await request(app.getHttpServer())
+      .post('/api/labor/packages')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ code: `${PREFIX}A-${ts}`, name: 'Paket A', version: version() })
+      .expect(201);
+    expect(res.body.versions).toHaveLength(1);
+    expect(res.body.versions[0].version).toBe(1);
+  });
+
+  it('rejects an overlapping version window', async () => {
+    const created = await request(app.getHttpServer())
+      .post('/api/labor/packages')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ code: `${PREFIX}B-${ts}`, name: 'Paket B', version: version() })
+      .expect(201);
+    const res = await request(app.getHttpServer())
+      .post(`/api/labor/packages/${created.body.id}/versions`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(version({ validFrom: isoDay(-5) }));
+    expect([409, 422]).toContain(res.status);
+  });
+
+  it('rejects a duplicate code', async () => {
+    const body = { code: `${PREFIX}C-${ts}`, name: 'Paket C', version: version() };
+    await request(app.getHttpServer())
+      .post('/api/labor/packages')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(body)
+      .expect(201);
+    const res = await request(app.getHttpServer())
+      .post('/api/labor/packages')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send(body);
+    expect([409, 422]).toContain(res.status);
+  });
+
+  it("does not expose another tenant's package → 404 and empty list", async () => {
+    const created = await request(app.getHttpServer())
+      .post('/api/labor/packages')
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ code: `${PREFIX}D-${ts}`, name: 'Paket D', version: version() })
+      .expect(201);
+    await request(app.getHttpServer())
+      .get(`/api/labor/packages/${created.body.id}`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .expect(404);
+    const list = await request(app.getHttpServer())
+      .get('/api/labor/packages?includeInactive=true')
+      .set('Authorization', `Bearer ${otherToken}`)
+      .expect(200);
+    expect(list.body.items).toEqual([]);
+  });
+
+  it('is 403 for a role without package permissions', async () => {
+    await request(app.getHttpServer())
+      .get('/api/labor/packages')
+      .set('Authorization', techBearer)
+      .expect(403);
+    await request(app.getHttpServer())
+      .post('/api/labor/packages')
+      .set('Authorization', techBearer)
+      .send({ code: `${PREFIX}E-${ts}`, name: 'Paket E', version: version() })
+      .expect(403);
+  });
+
+  describe('adding a package to a task', () => {
+    let orderId: string;
+    let taskId: string;
+    let vehicleId: string;
+
+    beforeAll(async () => {
+      const site = await prisma.site.findFirstOrThrow({ where: { code: 'MAIN' } });
+      const customer = await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Pkg',
+          last_name: 'Kunde',
+          email: `${PREFIX}${ts}@test.com`,
+        },
+      });
+      vehicleId = (
+        await prisma.vehicle.create({
+          data: {
+            tenant_id: tenantId,
+            vin: `${PREFIX}VIN-${ts}`,
+            make: 'Skoda',
+            model: 'Octavia',
+            year: 2019,
+          },
+        })
+      ).id;
+      orderId = (
+        await prisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: site.id,
+            customer_id: customer.id,
+            vehicle_id: vehicleId,
+            order_number: `WO-${PREFIX}${ts}`,
+            status: 'INTAKE',
+            odometer: 0,
+            fuel_level: 50,
+          },
+        })
+      ).id;
+      taskId = (
+        await prisma.workshopTask.create({
+          data: { tenant_id: tenantId, workshop_order_id: orderId, title: 'Paket' },
+        })
+      ).id;
+    });
+
+    it('inserts the items and the lines sum to the fixed price', async () => {
+      const created = await request(app.getHttpServer())
+        .post('/api/labor/packages')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          code: `${PREFIX}F-${ts}`,
+          name: 'Festpreis',
+          version: version({
+            fixedPriceNet: 99.99,
+            items: [
+              { type: 'LABOR', laborOperationCode: opCode, description: 'A', quantity: 1, unitPrice: 50 },
+              { type: 'LABOR', laborOperationCode: opCode, description: 'B', quantity: 1, unitPrice: 25 },
+              { type: 'LABOR', laborOperationCode: opCode, description: 'C', quantity: 1, unitPrice: 25 },
+            ],
+          }),
+        })
+        .expect(201);
+      await request(app.getHttpServer())
+        .post(`/api/workshop/orders/${orderId}/tasks/${taskId}/package-lines`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ packageId: created.body.id })
+        .expect(201);
+      const lines = await prisma.workshopTaskLineItem.findMany({
+        where: { workshop_task_id: taskId, package_version_id: { not: null } },
+      });
+      expect(lines.length).toBeGreaterThanOrEqual(3);
+      const sum = lines.reduce(
+        (acc, l) => acc + Number(l.quantity) * Number(l.unit_price),
+        0,
+      );
+      expect(Math.round(sum * 100)).toBe(9999);
+    });
+
+    it('is 422 when no version is valid today', async () => {
+      const created = await request(app.getHttpServer())
+        .post('/api/labor/packages')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          code: `${PREFIX}G-${ts}`,
+          name: 'Zukunft',
+          version: version({ validFrom: isoDay(10) }),
+        })
+        .expect(201);
+      await request(app.getHttpServer())
+        .post(`/api/workshop/orders/${orderId}/tasks/${taskId}/package-lines`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ packageId: created.body.id })
+        .expect(422);
+    });
+
+    it('is 403 for a role without line edit rights', async () => {
+      await request(app.getHttpServer())
+        .post(`/api/workshop/orders/${orderId}/tasks/${taskId}/package-lines`)
+        .set('Authorization', techBearer)
+        .send({ packageId: '00000000-0000-4000-8000-000000000000' })
+        .expect(403);
+    });
+  });
+});

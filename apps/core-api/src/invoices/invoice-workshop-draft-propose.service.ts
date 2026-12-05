@@ -25,6 +25,10 @@ import {
 } from './invoice-creation.helpers.js';
 import { InvoicesService } from './invoices.service.js';
 import {
+  loadShopSuppliesSettings,
+  type ShopSuppliesSettings,
+} from './shop-supplies.helpers.js';
+import {
   proposeInvoiceDraftFromOrderInputSchema,
   type ProposeInvoiceDraftFromOrderInput,
 } from './invoice-workshop-draft-propose.schema.js';
@@ -238,8 +242,18 @@ export class InvoiceWorkshopDraftProposeService {
         'Stock-prep workshop orders cannot be invoiced to a customer',
       );
     }
-    assertOrderInvoiceable(order);
-    const preview = this.buildPreviewFromOrder(order, tenantId, siteId);
+    const orderSiteId = assertOrderInvoiceable(order);
+    const shopSupplies = await loadShopSuppliesSettings(
+      this.prisma,
+      tenantId,
+      orderSiteId,
+    );
+    const preview = this.buildPreviewFromOrder(
+      order,
+      tenantId,
+      siteId,
+      shopSupplies,
+    );
     const digest = this.digestBillableLines(order, tenantId);
     return { preview, digest };
   }
@@ -248,6 +262,7 @@ export class InvoiceWorkshopDraftProposeService {
     order: WorkshopOrderForDraftInvoice,
     tenantId: string,
     siteId: string,
+    shopSupplies: ShopSuppliesSettings | null,
   ): InvoiceDraftProposePreview {
     const customer = order.bill_to_customer ?? order.customer;
     if (!customer?.id) {
@@ -257,6 +272,7 @@ export class InvoiceWorkshopDraftProposeService {
     const { lineItems, totals } = buildDraftInvoiceLinesFromOrder(
       order,
       tenantId,
+      shopSupplies,
     );
     const lines = lineItems.map((line) => mapLinePreview(line));
 

@@ -1,0 +1,196 @@
+import { randomUUID } from 'node:crypto';
+import {
+  ConflictException,
+  Inject,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  Prisma,
+  WorkshopOrderPurpose,
+  WorkshopOrderStatus,
+} from '@prisma/client';
+import { isRetryableTransactionError } from '../common/prisma/is-retryable-transaction-error.js';
+import { SiteContextService } from '../common/services/site-context.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { expandPackageItems } from '../labor/package/labor-package-expand.js';
+import { LABOR_PACKAGE_ERROR_CODES } from '../labor/package/labor-package.validation.js';
+import { selectPackageVersion } from '../labor/package/labor-package-version.select.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import type { AddWorkshopTaskPackageResponseDto } from './dto/add-workshop-task-package.dto.js';
+import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
+import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
+
+const MAX_ATTEMPTS = 2;
+
+/** Adds the lines of a labor package (version valid for the vehicle today) to a task. */
+@Injectable()
+export class WorkshopPackageLineService {
+  constructor(
+    @Inject(PrismaService) private readonly prisma: PrismaService,
+    @Inject(TenantContextService)
+    private readonly tenantContext: TenantContextService,
+    @Inject(SiteContextService)
+    private readonly siteContext: SiteContextService,
+  ) {}
+
+  async addPackage(
+    orderId: string,
+    taskId: string,
+    packageId: string,
+  ): Promise<AddWorkshopTaskPackageResponseDto> {
+    assertWorkshopTaskWriteRole(this.tenantContext, 'Adding a labor package');
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const result = await this.runWithRetry(() =>
+      this.prisma.$transaction(
+        (tx) =>
+          this.insert(tx, { tenantId, siteId, orderId, taskId, packageId }),
+        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      ),
+    );
+    await syncWorkshopEstimateOverrunAfterWrite(
+      this.prisma,
+      this.siteContext,
+      tenantId,
+      orderId,
+    );
+    return result;
+  }
+
+  private async runWithRetry<T>(run: () => Promise<T>): Promise<T> {
+    for (let attempt = 1; ; attempt += 1) {
+      try {
+        return await run();
+      } catch (error) {
+        if (!isRetryableTransactionError(error)) {
+          throw error;
+        }
+        if (attempt >= MAX_ATTEMPTS) {
+          throw new ConflictException(
+            'Package conflicted with another request; please retry',
+          );
+        }
+      }
+    }
+  }
+
+  private async insert(
+    tx: Prisma.TransactionClient,
+    ctx: {
+      tenantId: string;
+      siteId: string;
+      orderId: string;
+      taskId: string;
+      packageId: string;
+    },
+  ): Promise<AddWorkshopTaskPackageResponseDto> {
+    const { tenantId, siteId, orderId, taskId, packageId } = ctx;
+    const task = await tx.workshopTask.findFirst({
+      where: {
+        id: taskId,
+        tenant_id: tenantId,
+        workshop_order_id: orderId,
+        workshop_order: { site_id: siteId },
+      },
+      select: {
+        line_items_version: true,
+        workshop_order: {
+          select: {
+            status: true,
+            purpose: true,
+            vehicle: {
+              select: {
+                make: true,
+                model: true,
+                year: true,
+                make_brand_id: true,
+              },
+            },
+          },
+        },
+      },
+    });
+    if (!task) {
+      throw new NotFoundException(`Workshop task ${taskId} was not found`);
+    }
+    this.assertEditable(task.workshop_order);
+
+    const pkg = await tx.laborPackage.findFirst({
+      where: { id: packageId, tenant_id: tenantId, is_active: true },
+      include: {
+        versions: {
+          include: {
+            items: {
+              include: { labor_operation: true, catalog_item: true },
+            },
+          },
+        },
+      },
+    });
+    if (!pkg) {
+      throw new NotFoundException(`Labor package ${packageId} not found`);
+    }
+    const vehicle = task.workshop_order.vehicle;
+    const version =
+      pkg.make_brand_id !== null && pkg.make_brand_id !== vehicle.make_brand_id
+        ? null
+        : selectPackageVersion(pkg.versions, new Date(), vehicle);
+    if (!version) {
+      throw new UnprocessableEntityException({
+        code: LABOR_PACKAGE_ERROR_CODES.NO_VALID_VERSION,
+        message: 'No package version is valid for this vehicle today.',
+      });
+    }
+
+    const groupId = randomUUID();
+    const lines = expandPackageItems(version.items, version.fixed_price_net, {
+      packageVersionId: version.id,
+      packageGroupId: groupId,
+      packageName: pkg.name,
+    });
+    const created = [];
+    for (const line of lines) {
+      created.push(
+        await tx.workshopTaskLineItem.create({
+          data: { ...line, tenant_id: tenantId, workshop_task_id: taskId },
+        }),
+      );
+    }
+    const bumped = await tx.workshopTask.updateMany({
+      where: { id: taskId, tenant_id: tenantId },
+      data: { line_items_version: { increment: 1 } },
+    });
+    if (bumped.count !== 1) {
+      throw new ConflictException('Workshop task changed while adding package');
+    }
+    return {
+      packageVersionId: version.id,
+      packageVersion: version.version,
+      packageGroupId: groupId,
+      lines: created.map((line) => ({
+        id: line.id,
+        type: line.type,
+        itemNo: line.item_no,
+        description: line.description,
+        qty: Number(line.quantity),
+        unitPrice: Number(line.unit_price),
+      })),
+      lineItemsVersion: task.line_items_version + 1,
+    };
+  }
+
+  private assertEditable(order: {
+    status: WorkshopOrderStatus;
+    purpose: WorkshopOrderPurpose;
+  }): void {
+    if (
+      order.status === WorkshopOrderStatus.INVOICED ||
+      (order.purpose === WorkshopOrderPurpose.STOCK_PREP &&
+        order.status === WorkshopOrderStatus.COMPLETED)
+    ) {
+      throw new ConflictException('Workshop order cannot be edited');
+    }
+  }
+}

@@ -661,6 +661,55 @@
         "yearRange": "{{label}} muss zwischen {{min}} und {{max}} liegen",
         "yearToBeforeFrom": "Baujahr bis muss größer oder gleich Baujahr von sein"
       }
+    },
+    "packages": {
+      "title": "Arbeitspakete",
+      "create": "Paket anlegen",
+      "loading": "Lädt …",
+      "empty": "Noch keine Arbeitspakete",
+      "versionSummary": "Version {{version}} · {{count}} Version(en)",
+      "inactive": "inaktiv",
+      "newVersion": "Neue Version",
+      "newVersionFor": "Neue Version für {{code}}",
+      "activate": "Aktivieren",
+      "deactivate": "Deaktivieren",
+      "code": "Code",
+      "name": "Name",
+      "validFrom": "Gültig ab",
+      "validTo": "Gültig bis",
+      "fixedPrice": "Festpreis netto (€)",
+      "fitMake": "Marke",
+      "fitModel": "Modell",
+      "fitYearFrom": "Baujahr ab",
+      "fitYearTo": "Baujahr bis",
+      "items": "Positionen",
+      "itemType": "Art",
+      "types": {
+        "LABOR": "Arbeit",
+        "PART": "Teil",
+        "TEXT": "Text"
+      },
+      "partSku": "Teilenummer",
+      "operationCode": "Arbeitscode",
+      "textLabel": "Text",
+      "quantity": "Menge",
+      "unitPrice": "Preis",
+      "addItem": "Position hinzufügen",
+      "removeItem": "Entfernen",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "saved": "Paket gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "errors": {
+        "header": "Code und Name angeben",
+        "validFrom": "Gültig-ab angeben",
+        "range": "Gültig-bis liegt vor Gültig-ab",
+        "price": "Festpreis ungültig",
+        "years": "Baujahr bis liegt vor Baujahr ab",
+        "items": "Mindestens eine Position",
+        "quantity": "Menge muss größer 0 sein",
+        "ref": "Referenz (Arbeitscode, Teilenummer) bzw. Text angeben"
+      }
     }
   },
   "voiceTranslation": {
@@ -932,6 +981,33 @@
         "manualBu": "Manueller BU"
       },
       "version": "Profilversion: {{version}}"
+    },
+    "shopSupplies": {
+      "title": "Kleinmaterial-Pauschale",
+      "infoLabel": "Hinweis zur Kleinmaterial-Pauschale",
+      "info": "Wird beim Erstellen des Rechnungsentwurfs automatisch als Position ergänzt und kann vor dem Abschluss bearbeitet oder entfernt werden. Nicht für Garantie- und Intern-Aufträge.",
+      "enabled": "Automatisch berechnen",
+      "percent": "Prozentsatz (%)",
+      "base": "Berechnungsbasis",
+      "bases": {
+        "BOTH": "Arbeit und Teile",
+        "LABOR": "Nur Arbeit",
+        "PARTS": "Nur Teile"
+      },
+      "cap": "Obergrenze netto (€)",
+      "revenueGroup": "Erlösgruppe",
+      "save": "Speichern",
+      "saved": "Kleinmaterial-Einstellungen gespeichert",
+      "saveFailed": "Speichern fehlgeschlagen",
+      "errors": {
+        "percent": {
+          "required": "Prozentsatz angeben",
+          "range": "Wert zwischen 0 und 100"
+        },
+        "capNet": {
+          "range": "Wert ab 0 angeben"
+        }
+      }
     }
   },
   "accountingExport": {

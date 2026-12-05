@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import {
+  CostBearer,
   DiscountType,
   InvoiceStatus,
   Prisma,
@@ -21,6 +22,11 @@ import type { CreateDraftInvoiceDto } from './dto/create-draft-invoice.dto.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { defaultRevenueGroupNameForWorkshopLineType } from '../workshop/workshop-line-item-type.helpers.js';
 import { computeStandardInvoiceTotals } from './invoice-snapshot-v2.js';
+import {
+  loadShopSuppliesSettings,
+  withShopSupplies,
+  type ShopSuppliesSettings,
+} from './shop-supplies.helpers.js';
 
 export const DEFAULT_VAT_RATE = new Prisma.Decimal(
   process.env.DEFAULT_VAT_RATE ?? 20,
@@ -62,6 +68,8 @@ export interface DraftInvoiceLineItemInput {
   line_discount_type?: DiscountType | null;
   line_discount_value?: Prisma.Decimal | number | string | null;
   part_execution_status?: WorkshopPartLineExecutionStatus | null;
+  cost_bearer?: CostBearer | null;
+  is_shop_supplies?: boolean;
   tenant_id?: string;
 }
 
@@ -181,6 +189,7 @@ export function buildDraftInvoiceLineItem(
     line_discount_value: discountValue,
     line_total: net,
     revenue_group_name: revenueGroupName,
+    is_shop_supplies: item.is_shop_supplies === true,
   };
 }
 
@@ -407,11 +416,12 @@ export function buildDraftInvoiceLinesFromOrder(
     }>;
   },
   tenantId: string,
+  shopSupplies: ShopSuppliesSettings | null = null,
 ): DraftInvoiceLinesResult {
   const sortedTasks = [...(order.tasks ?? [])].sort(
     compareWorkshopTasksForInvoice,
   );
-  const lineItems = sortedTasks.flatMap((task) =>
+  const taskLines = sortedTasks.flatMap((task) =>
     [...(task.line_items ?? [])]
       .filter(
         (line) =>
@@ -421,11 +431,15 @@ export function buildDraftInvoiceLinesFromOrder(
       .sort(compareWorkshopLineItemsForInvoice),
   );
 
-  if (lineItems.length === 0) {
+  if (taskLines.length === 0) {
     throw new BadRequestException(
       'Cannot create invoice because no billable workshop lines exist on tasks',
     );
   }
+  const lineItems = withShopSupplies(
+    taskLines,
+    shopSupplies,
+  ) as DraftInvoiceLineItemInput[];
 
   const itemsData = lineItems.map((line, index) =>
     buildDraftInvoiceLineItem(line, index, tenantId),
@@ -542,9 +556,15 @@ export async function executeCreateDraftInvoice(
       dto.workshopOrderId,
     );
     const orderSiteId = assertOrderInvoiceable(order);
+    const shopSupplies = await loadShopSuppliesSettings(
+      tx,
+      tenantId,
+      orderSiteId,
+    );
     const { itemsData, totals } = buildDraftInvoiceLinesFromOrder(
       order,
       tenantId,
+      shopSupplies,
     );
     return persistDraftInvoice(tx, {
       order,

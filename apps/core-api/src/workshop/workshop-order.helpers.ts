@@ -94,6 +94,8 @@ export function normalizeWorkshopOrder(order: WorkshopOrderWithRelations) {
             catalogItemId: line.catalog_item_id,
             partExecutionStatus: line.part_execution_status,
             laborOperationId: line.labor_operation_id,
+            packageVersionId: line.package_version_id ?? null,
+            packageGroupId: line.package_group_id ?? null,
             standardAw:
               line.standard_aw != null ? Number(line.standard_aw) : null,
             actualHours:

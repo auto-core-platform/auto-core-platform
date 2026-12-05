@@ -601,6 +601,20 @@
       "sourceFile": "api/useBankReconciliation.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Undoing a bank reconciliation confirmation or ignore reverses the settlement allocation under version lock and restores invoice and transaction state on the server."
+    },
+    {
+      "operationId": "labor.package.save",
+      "owningHook": "usePackageMutation",
+      "sourceFile": "api/labor-packages.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Package and version writes are checked against validity overlaps and tenant references on the server; the list refreshes from the stored result."
+    },
+    {
+      "operationId": "workshop.task.addPackage",
+      "owningHook": "useAddTaskPackage",
+      "sourceFile": "api/labor-packages.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server picks the version valid today for the vehicle and distributes the fixed price over the lines; the client cannot predict the lines."
     }
   ]
 }

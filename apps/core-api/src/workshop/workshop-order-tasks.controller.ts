@@ -20,6 +20,8 @@ import {
 import { DryRunSupported } from '../dry-run/dry-run.decorators.js';
 import {
   AddWorkshopNoticeTaskDto,
+  AddWorkshopTaskPackageDto,
+  AddWorkshopTaskPackageResponseDto,
   AddWorkshopTaskLineFromCatalogDto,
   AddWorkshopTaskLineFromCatalogResponseDto,
   CreateWorkshopTaskDto,
@@ -35,6 +37,7 @@ import * as line from './workshop-catalog-line.service.js';
 import * as pick from './workshop-pick-parts.service.js';
 import * as task from './workshop-task.service.js';
 import { WorkshopNoticeTaskService } from './workshop-notice-task.service.js';
+import { WorkshopPackageLineService } from './workshop-package-line.service.js';
 import { WorkshopInspectionService } from './workshop-inspection.service.js';
 import {
   ApiWorkshopDeleteTaskResponses,
@@ -52,6 +55,7 @@ export class WorkshopOrderTasksController {
     private readonly pickPartsService: pick.WorkshopPickPartsService,
     private readonly taskService: task.WorkshopTaskService,
     private readonly noticeTasks: WorkshopNoticeTaskService,
+    private readonly packageLines: WorkshopPackageLineService,
   ) {}
 
   private logAction(action: string) {
@@ -96,6 +100,22 @@ export class WorkshopOrderTasksController {
   ) {
     this.logAction('addTaskLineFromCatalog');
     return this.catalogLineService.addLineFromCatalog(orderId, taskId, dto);
+  }
+
+  @Post('orders/:id/tasks/:taskId/package-lines')
+  @ApiOperation({
+    operationId: 'WorkshopController_addTaskPackage',
+    summary: 'Add the lines of a labor package to a task',
+  })
+  @ApiCreatedResponse({ type: AddWorkshopTaskPackageResponseDto })
+  @ApiConflictResponse({ description: 'Order cannot be edited' })
+  addTaskPackage(
+    @Param('id') orderId: string,
+    @Param('taskId') taskId: string,
+    @Body() dto: AddWorkshopTaskPackageDto,
+  ) {
+    this.logAction('addTaskPackage');
+    return this.packageLines.addPackage(orderId, taskId, dto.packageId);
   }
 
   @Post('orders/:id/pick-parts')

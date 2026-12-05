@@ -1,0 +1,219 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { LaborPackageItemType, Prisma } from '@prisma/client';
+import { WorkshopPackageLineService } from './workshop-package-line.service.js';
+
+const dec = (v: string | number) => new Prisma.Decimal(v);
+const day = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+const daysFromToday = (n: number) => {
+  const d = new Date();
+  d.setUTCDate(d.getUTCDate() + n);
+  return new Date(`${d.toISOString().slice(0, 10)}T00:00:00.000Z`);
+};
+
+function version(over: Record<string, unknown> = {}) {
+  return {
+    id: 'ver-1',
+    version: 1,
+    valid_from: daysFromToday(-30),
+    valid_to: null,
+    fixed_price_net: null,
+    fit_make: null,
+    fit_model: null,
+    fit_year_from: null,
+    fit_year_to: null,
+    items: [
+      {
+        type: LaborPackageItemType.LABOR,
+        description: null,
+        quantity: dec('1.5'),
+        unit_price: null,
+        sort_order: 0,
+        labor_operation: {
+          id: 'op-1',
+          code: 'SVC-A',
+          description: 'Service A labor',
+          hourly_rate: dec(100),
+          internal_cost: null,
+          category_id: null,
+        },
+        catalog_item: null,
+      },
+      {
+        type: LaborPackageItemType.PART,
+        description: null,
+        quantity: dec(4),
+        unit_price: null,
+        sort_order: 1,
+        labor_operation: null,
+        catalog_item: {
+          id: 'cat-1',
+          sku: 'OIL',
+          name: 'Oil',
+          retail_price: dec('12.50'),
+          cost_price: null,
+        },
+      },
+    ],
+    ...over,
+  };
+}
+
+function build(
+  opts: { versions?: unknown[]; role?: string; status?: string } = {},
+) {
+  const created: Array<Record<string, unknown>> = [];
+  const tx = {
+    workshopTask: {
+      findFirst: jest.fn().mockResolvedValue({
+        line_items_version: 3,
+        workshop_order: {
+          status: opts.status ?? 'IN_PROGRESS',
+          purpose: 'CUSTOMER',
+          vehicle: {
+            make: 'Volkswagen',
+            model: 'Golf',
+            year: 2019,
+            make_brand_id: 7,
+          },
+        },
+      }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    laborPackage: {
+      findFirst: jest.fn().mockResolvedValue({
+        id: 'pkg-1',
+        name: 'Service A',
+        make_brand_id: null,
+        versions: opts.versions ?? [version()],
+      }),
+    },
+    workshopTaskLineItem: {
+      create: jest.fn(({ data }: { data: Record<string, unknown> }) => {
+        const row = { id: `line-${created.length + 1}`, ...data };
+        created.push(row);
+        return Promise.resolve(row);
+      }),
+    },
+  };
+  const prisma = {
+    $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
+  };
+  const tenantContext = {
+    getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+    getAuthenticatedUser: jest
+      .fn()
+      .mockReturnValue({ userId: 'u', role: opts.role ?? 'OWNER' }),
+  };
+  const siteContext = { getSiteId: jest.fn().mockResolvedValue('site-1') };
+  const service = new WorkshopPackageLineService(
+    prisma as never,
+    tenantContext as never,
+    siteContext as never,
+  );
+  return { service, tx, created };
+}
+
+const total = (rows: Array<Record<string, unknown>>) =>
+  rows
+    .reduce(
+      (sum, r) =>
+        sum.add(dec(String(r.quantity)).mul(dec(String(r.unit_price)))),
+      dec(0),
+    )
+    .toFixed(2);
+
+describe('WorkshopPackageLineService', () => {
+  it('inserts list-priced lines tagged with the version and bumps the line version', async () => {
+    const { service, tx, created } = build();
+
+    const result = await service.addPackage('order-1', 'task-1', 'pkg-1');
+
+    expect(result.lines.map((l) => l.itemNo)).toEqual(['SVC-A', 'OIL']);
+    expect(total(created)).toBe('200.00');
+    expect(created.every((r) => r.package_version_id === 'ver-1')).toBe(true);
+    expect(new Set(created.map((r) => r.package_group_id)).size).toBe(1);
+    expect(result.lineItemsVersion).toBe(4);
+    expect(tx.workshopTask.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('prices the lines at the fixed package price', async () => {
+    const { service, created } = build({
+      versions: [version({ fixed_price_net: dec('149.00') })],
+    });
+
+    await service.addPackage('order-1', 'task-1', 'pkg-1');
+
+    expect(total(created)).toBe('149.00');
+  });
+
+  it('uses the version valid today, not an expired or future one', async () => {
+    const { service, created } = build({
+      versions: [
+        version({
+          id: 'old',
+          version: 1,
+          valid_from: day('2020-01-01'),
+          valid_to: daysFromToday(-1),
+          fixed_price_net: dec('10.00'),
+        }),
+        version({
+          id: 'current',
+          version: 2,
+          valid_from: daysFromToday(0),
+          valid_to: null,
+          fixed_price_net: dec('99.00'),
+        }),
+        version({
+          id: 'future',
+          version: 3,
+          valid_from: daysFromToday(30),
+          valid_to: null,
+          fixed_price_net: dec('1.00'),
+        }),
+      ],
+    });
+
+    const result = await service.addPackage('order-1', 'task-1', 'pkg-1');
+
+    expect(result.packageVersionId).toBe('current');
+    expect(total(created)).toBe('99.00');
+  });
+
+  it('rejects when no version is valid for the vehicle', async () => {
+    const { service, created } = build({
+      versions: [version({ fit_make: 'BMW' })],
+    });
+
+    await expect(
+      service.addPackage('order-1', 'task-1', 'pkg-1'),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    expect(created).toHaveLength(0);
+  });
+
+  it('throws NotFound for an unknown package or task', async () => {
+    const a = build();
+    a.tx.laborPackage.findFirst.mockResolvedValue(null);
+    await expect(a.service.addPackage('o', 't', 'p')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+    const b = build();
+    b.tx.workshopTask.findFirst.mockResolvedValue(null);
+    await expect(b.service.addPackage('o', 't', 'p')).rejects.toBeInstanceOf(
+      NotFoundException,
+    );
+  });
+
+  it('refuses an invoiced order and a role without task write access', async () => {
+    await expect(
+      build({ status: 'INVOICED' }).service.addPackage('o', 't', 'p'),
+    ).rejects.toBeInstanceOf(ConflictException);
+    await expect(
+      build({ role: 'TECH' }).service.addPackage('o', 't', 'p'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+});

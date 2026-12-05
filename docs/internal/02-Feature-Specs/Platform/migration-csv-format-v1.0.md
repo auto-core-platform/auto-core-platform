@@ -41,8 +41,8 @@ The extractor stays in a separate private repository. ACP code, fixtures, docume
 | `labor_operations.csv` | Defined | LABOR_OPERATION; AUT-637 |
 | `labor_standard_times.csv` | Defined | LABOR_STANDARD_TIME; AUT-637 |
 | `labor_price_groups.csv` | Defined | LABOR_PRICE_GROUP; AUT-637 |
-| `labor_packages.csv` | Defined | LABOR_PACKAGE headers/versions; AUT-643 |
-| `labor_package_items.csv` | Defined | LABOR_PACKAGE child rows; AUT-643 |
+| `labor_packages.csv` | Implemented | LABOR_PACKAGE headers/versions; AUT-643 |
+| `labor_package_items.csv` | Implemented | LABOR_PACKAGE child rows; AUT-643 |
 | `vehicle_parties.csv` | Outline | VEHICLE_PARTY; AUT-641 |
 | `vehicle_due_dates.csv` | Outline | VEHICLE_DUE_DATE; AUT-641 |
 | `vehicle_notices.csv` | Outline | VEHICLE_NOTICE; AUT-642 |
@@ -250,7 +250,7 @@ Each row describes one package version; logical package identity is `code`, row 
 | fitment_year_from | O year | Inclusive bound. |
 | fitment_year_to | O year | Inclusive bound; ordered if both supplied. |
 
-Reject overlapping validity intervals for versions of one package, regardless of fitment. Selection is one version valid on the order's business date whose make/model/year matches; do not pick an arbitrary version on ties. Existing package identity may be matched by unique tenant code only after conflict checks. Version/item storage and LABOR_PACKAGE mapping semantics are delivered in AUT-643, not present today.
+Reject overlapping validity intervals for versions of one package, regardless of fitment. Selection is one version valid on the order's business date whose make/model/year matches; do not pick an arbitrary version on ties. Existing package identity may be matched by unique tenant code only after conflict checks. Version/item storage and the LABOR_PACKAGE mapping are delivered in AUT-643: import `labor_packages.csv` first, then `labor_package_items.csv` (the importer tells the two files apart by the `package_version_external_id` column). A replay updates versions/items by external id and never appends duplicates. LABOR_PACKAGE has no undo.
 
 ### `labor_package_items.csv`
 
@@ -266,7 +266,7 @@ Reject overlapping validity intervals for versions of one package, regardless of
 | quantity | R qty | LABOR/PART > 0; LABOR quantity is hours. TEXT exactly 0.000. |
 | unit_price | O money | Optional net EUR per item unit/hour; null uses referenced current rate at package expansion, not at historical invoice rendering. TEXT must be blank. |
 
-Require exactly the reference appropriate to type; other reference columns must be blank. No nested packages. Every version has at least one LABOR/PART item. One replay must not append duplicate versions/items. Fixed-price allocation and shop-supplies behavior remain AUT-643 domain logic; the validator checks values/references without generating fiscal lines.
+Require exactly the reference appropriate to type; other reference columns must be blank. No nested packages. Every version has at least one LABOR/PART item. One replay must not append duplicate versions/items. Fixed-price allocation and shop-supplies behavior are AUT-643 domain logic (see `Labor/labor-packages-and-shop-supplies.md`); the importer checks values/references without generating fiscal lines.
 
 ## Reserved later-domain outlines
 

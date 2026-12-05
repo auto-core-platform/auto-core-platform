@@ -1,0 +1,487 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import { PrismaService } from '../../prisma/prisma.service.js';
+import type {
+  ApplicableLaborPackagesResponseDto,
+  CreateLaborPackageDto,
+  LaborPackageListResponseDto,
+  LaborPackageResponseDto,
+  LaborPackageVersionInputDto,
+  ListLaborPackagesQueryDto,
+  UpdateLaborPackageDto,
+} from '../dto/labor-package.dto.js';
+import {
+  packageInclude,
+  toLaborPackageResponse,
+} from './labor-package.mapper.js';
+import {
+  assertValidVersionInput,
+  LABOR_PACKAGE_ERROR_CODES,
+} from './labor-package.validation.js';
+import {
+  selectPackageVersion,
+  windowsOverlap,
+} from './labor-package-version.select.js';
+
+const toDay = (iso: string) => new Date(`${iso}T00:00:00.000Z`);
+const trimOrNull = (value: string | null | undefined) =>
+  value?.trim() ? value.trim() : null;
+
+@Injectable()
+export class LaborPackageService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+  ) {}
+
+  async list(
+    query: ListLaborPackagesQueryDto,
+  ): Promise<LaborPackageListResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const search = query.search?.trim();
+    const rows = await this.prisma.laborPackage.findMany({
+      where: {
+        tenant_id: tenantId,
+        ...(query.includeInactive === 'true' ? {} : { is_active: true }),
+        ...(search
+          ? {
+              OR: [
+                { code: { contains: search, mode: 'insensitive' } },
+                { name: { contains: search, mode: 'insensitive' } },
+              ],
+            }
+          : {}),
+      },
+      orderBy: [{ code: 'asc' }],
+      take: 500,
+      include: packageInclude,
+    });
+    return { items: rows.map(toLaborPackageResponse) };
+  }
+
+  async get(id: string): Promise<LaborPackageResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    return toLaborPackageResponse(await this.load(tenantId, id));
+  }
+
+  async applicable(
+    vehicleId: string,
+  ): Promise<ApplicableLaborPackagesResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const vehicle = await this.prisma.vehicle.findFirst({
+      where: { id: vehicleId, tenant_id: tenantId },
+      select: { make: true, model: true, year: true, make_brand_id: true },
+    });
+    if (!vehicle) {
+      throw new NotFoundException(`Vehicle ${vehicleId} not found`);
+    }
+    const packages = await this.prisma.laborPackage.findMany({
+      where: { tenant_id: tenantId, is_active: true },
+      orderBy: { code: 'asc' },
+      take: 500,
+      include: { versions: true },
+    });
+    const today = toDay(new Date().toISOString().slice(0, 10));
+    const items = packages.flatMap((pkg) => {
+      if (
+        pkg.make_brand_id !== null &&
+        pkg.make_brand_id !== vehicle.make_brand_id
+      ) {
+        return [];
+      }
+      const version = selectPackageVersion(pkg.versions, today, vehicle);
+      return version
+        ? [
+            {
+              package_id: pkg.id,
+              code: pkg.code,
+              name: pkg.name,
+              version_id: version.id,
+              version: version.version,
+              fixed_price_net: version.fixed_price_net?.toFixed(2) ?? null,
+            },
+          ]
+        : [];
+    });
+    return { items };
+  }
+
+  async create(dto: CreateLaborPackageDto): Promise<LaborPackageResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    assertValidVersionInput(dto.version);
+    try {
+      const id = await this.prisma.$transaction(async (tx) => {
+        const version = await this.resolveReferences(
+          tx,
+          tenantId,
+          dto.version,
+          dto.makeBrandId,
+        );
+        const created = await tx.laborPackage.create({
+          data: {
+            tenant_id: tenantId,
+            code: dto.code.trim(),
+            name: dto.name.trim(),
+            make_brand_id: dto.makeBrandId ?? null,
+            description: trimOrNull(dto.description),
+          },
+        });
+        await this.insertVersion(tx, tenantId, created.id, 1, version);
+        return created.id;
+      });
+      return toLaborPackageResponse(await this.load(tenantId, id));
+    } catch (error) {
+      this.rethrowCodeTaken(error);
+    }
+  }
+
+  async update(
+    id: string,
+    dto: UpdateLaborPackageDto,
+  ): Promise<LaborPackageResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.load(tenantId, id);
+    if (dto.makeBrandId != null) {
+      await this.assertBrand(this.prisma, tenantId, dto.makeBrandId);
+    }
+    await this.prisma.laborPackage.updateMany({
+      where: { id, tenant_id: tenantId },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name.trim() } : {}),
+        ...(dto.makeBrandId !== undefined
+          ? { make_brand_id: dto.makeBrandId }
+          : {}),
+        ...(dto.description !== undefined
+          ? { description: trimOrNull(dto.description) }
+          : {}),
+        ...(dto.isActive !== undefined ? { is_active: dto.isActive } : {}),
+      },
+    });
+    return toLaborPackageResponse(await this.load(tenantId, id));
+  }
+
+  async addVersion(
+    id: string,
+    dto: LaborPackageVersionInputDto,
+  ): Promise<LaborPackageResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    assertValidVersionInput(dto);
+    await this.prisma.$transaction(
+      async (tx) => {
+        await this.lockPackage(tx, tenantId, id);
+        const resolved = await this.resolveReferences(
+          tx,
+          tenantId,
+          dto,
+          undefined,
+        );
+        await this.assertNoOverlap(tx, tenantId, id, resolved, null);
+        const last = await tx.laborPackageVersion.aggregate({
+          where: { tenant_id: tenantId, package_id: id },
+          _max: { version: true },
+        });
+        await this.insertVersion(
+          tx,
+          tenantId,
+          id,
+          (last._max.version ?? 0) + 1,
+          resolved,
+        );
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+    return toLaborPackageResponse(await this.load(tenantId, id));
+  }
+
+  async updateVersion(
+    id: string,
+    versionId: string,
+    dto: LaborPackageVersionInputDto,
+  ): Promise<LaborPackageResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    assertValidVersionInput(dto);
+    await this.prisma.$transaction(
+      async (tx) => {
+        await this.lockPackage(tx, tenantId, id);
+        const existing = await tx.laborPackageVersion.findFirst({
+          where: { id: versionId, tenant_id: tenantId, package_id: id },
+          select: { id: true },
+        });
+        if (!existing) {
+          throw new NotFoundException(`Package version ${versionId} not found`);
+        }
+        const resolved = await this.resolveReferences(
+          tx,
+          tenantId,
+          dto,
+          undefined,
+        );
+        await this.assertNoOverlap(tx, tenantId, id, resolved, versionId);
+        await tx.laborPackageVersion.update({
+          where: { id: versionId },
+          data: this.versionData(resolved),
+        });
+        await tx.laborPackageItem.deleteMany({
+          where: { tenant_id: tenantId, version_id: versionId },
+        });
+        await this.insertItems(tx, tenantId, versionId, resolved);
+      },
+      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+    );
+    return toLaborPackageResponse(await this.load(tenantId, id));
+  }
+
+  private async load(tenantId: string, id: string) {
+    const record = await this.prisma.laborPackage.findFirst({
+      where: { id, tenant_id: tenantId },
+      include: packageInclude,
+    });
+    if (!record) {
+      throw new NotFoundException(`Labor package ${id} not found`);
+    }
+    return record;
+  }
+
+  private async lockPackage(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    id: string,
+  ) {
+    // A no-op update takes the row lock, serializing version numbering and
+    // overlap checks of one package until the transaction ends.
+    const lock = await tx.laborPackage.updateMany({
+      where: { id, tenant_id: tenantId },
+      data: { updatedAt: new Date() },
+    });
+    if (lock.count === 0) {
+      throw new NotFoundException(`Labor package ${id} not found`);
+    }
+  }
+
+  private versionData(dto: LaborPackageVersionInputDto) {
+    return {
+      valid_from: toDay(dto.validFrom),
+      valid_to: dto.validTo ? toDay(dto.validTo) : null,
+      fixed_price_net:
+        dto.fixedPriceNet == null
+          ? null
+          : new Prisma.Decimal(dto.fixedPriceNet),
+      fit_make: trimOrNull(dto.fitMake),
+      fit_model: trimOrNull(dto.fitModel),
+      fit_year_from: dto.fitYearFrom ?? null,
+      fit_year_to: dto.fitYearTo ?? null,
+    };
+  }
+
+  private async insertVersion(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    packageId: string,
+    version: number,
+    dto: LaborPackageVersionInputDto,
+  ) {
+    const created = await tx.laborPackageVersion.create({
+      data: {
+        tenant_id: tenantId,
+        package_id: packageId,
+        version,
+        ...this.versionData(dto),
+      },
+    });
+    await this.insertItems(tx, tenantId, created.id, dto);
+  }
+
+  private async insertItems(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    versionId: string,
+    dto: LaborPackageVersionInputDto,
+  ) {
+    await tx.laborPackageItem.createMany({
+      data: dto.items.map((item, index) => ({
+        tenant_id: tenantId,
+        version_id: versionId,
+        sort_order: index,
+        type: item.type,
+        description: trimOrNull(item.description),
+        labor_operation_id:
+          item.type === 'LABOR' ? item.laborOperationId : null,
+        catalog_item_id: item.type === 'PART' ? item.catalogItemId : null,
+        quantity: new Prisma.Decimal(item.quantity),
+        unit_price:
+          item.unitPrice == null ? null : new Prisma.Decimal(item.unitPrice),
+      })),
+    });
+  }
+
+  private async assertNoOverlap(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    packageId: string,
+    dto: LaborPackageVersionInputDto,
+    ignoreVersionId: string | null,
+  ) {
+    const others = await tx.laborPackageVersion.findMany({
+      where: {
+        tenant_id: tenantId,
+        package_id: packageId,
+        ...(ignoreVersionId ? { id: { not: ignoreVersionId } } : {}),
+      },
+      select: { valid_from: true, valid_to: true },
+    });
+    const next = {
+      valid_from: toDay(dto.validFrom),
+      valid_to: dto.validTo ? toDay(dto.validTo) : null,
+    };
+    if (others.some((other) => windowsOverlap(other, next))) {
+      throw new ConflictException({
+        code: LABOR_PACKAGE_ERROR_CODES.VERSION_OVERLAP,
+        message:
+          'The validity period overlaps another version of this package.',
+      });
+    }
+  }
+
+  private async assertBrand(
+    db: Pick<PrismaService, 'brand'> | Prisma.TransactionClient,
+    tenantId: string,
+    brandId: number,
+  ) {
+    const brand = await db.brand.findFirst({
+      where: { id: brandId, tenant_id: tenantId },
+      select: { id: true },
+    });
+    if (!brand) {
+      throw new NotFoundException(`Brand ${brandId} not found`);
+    }
+  }
+
+  /** Replaces operation codes and part SKUs by ids; every id must belong to the tenant. */
+  private async resolveReferences(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    dto: LaborPackageVersionInputDto,
+    makeBrandId: number | null | undefined,
+  ): Promise<LaborPackageVersionInputDto> {
+    if (makeBrandId != null) {
+      await this.assertBrand(tx, tenantId, makeBrandId);
+    }
+    const codes = [
+      ...new Set(
+        dto.items.flatMap((i) =>
+          !i.laborOperationId && i.laborOperationCode?.trim()
+            ? [i.laborOperationCode.trim()]
+            : [],
+        ),
+      ),
+    ];
+    const skus = [
+      ...new Set(
+        dto.items.flatMap((i) =>
+          !i.catalogItemId && i.catalogItemSku?.trim()
+            ? [i.catalogItemSku.trim()]
+            : [],
+        ),
+      ),
+    ];
+    const [ops, parts] = await Promise.all([
+      codes.length
+        ? tx.laborOperation.findMany({
+            where: { tenant_id: tenantId, code: { in: codes } },
+            select: { id: true, code: true },
+          })
+        : [],
+      skus.length
+        ? tx.catalogItem.findMany({
+            where: { tenant_id: tenantId, sku: { in: skus } },
+            select: { id: true, sku: true },
+          })
+        : [],
+    ]);
+    const opByCode = new Map(ops.map((o) => [o.code, o.id]));
+    const partBySku = new Map(parts.map((p) => [p.sku, p.id]));
+    const resolved = {
+      ...dto,
+      items: dto.items.map((item) => ({
+        ...item,
+        laborOperationId:
+          item.laborOperationId ??
+          opByCode.get(item.laborOperationCode?.trim() ?? '') ??
+          null,
+        catalogItemId:
+          item.catalogItemId ??
+          partBySku.get(item.catalogItemSku?.trim() ?? '') ??
+          null,
+      })),
+    };
+    await this.assertIdsExist(tx, tenantId, resolved);
+    return resolved;
+  }
+
+  private async assertIdsExist(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    dto: LaborPackageVersionInputDto,
+  ) {
+    const unresolved = dto.items.some(
+      (i) =>
+        (i.type === 'LABOR' && !i.laborOperationId) ||
+        (i.type === 'PART' && !i.catalogItemId),
+    );
+    if (unresolved) {
+      throw new UnprocessableEntityException({
+        code: LABOR_PACKAGE_ERROR_CODES.ITEMS_INVALID,
+        message: 'A referenced labor operation or part does not exist.',
+      });
+    }
+    const opIds = [
+      ...new Set(
+        dto.items.flatMap((i) =>
+          i.laborOperationId ? [i.laborOperationId] : [],
+        ),
+      ),
+    ];
+    const partIds = [
+      ...new Set(
+        dto.items.flatMap((i) => (i.catalogItemId ? [i.catalogItemId] : [])),
+      ),
+    ];
+    const [ops, parts] = await Promise.all([
+      opIds.length
+        ? tx.laborOperation.count({
+            where: { tenant_id: tenantId, id: { in: opIds } },
+          })
+        : 0,
+      partIds.length
+        ? tx.catalogItem.count({
+            where: { tenant_id: tenantId, id: { in: partIds } },
+          })
+        : 0,
+    ]);
+    if (ops !== opIds.length || parts !== partIds.length) {
+      throw new UnprocessableEntityException({
+        code: LABOR_PACKAGE_ERROR_CODES.ITEMS_INVALID,
+        message: 'A referenced labor operation or part does not exist.',
+      });
+    }
+  }
+
+  private rethrowCodeTaken(error: unknown): never {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      throw new ConflictException({
+        code: LABOR_PACKAGE_ERROR_CODES.CODE_TAKEN,
+        message: 'A package with this code already exists.',
+      });
+    }
+    throw error;
+  }
+}

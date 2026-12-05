@@ -15,6 +15,7 @@ import { formatCurrency } from '@/lib/utils'
 import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
+import { TaskPackagePicker } from '@/components/workshop/TaskPackagePicker'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
 import type { LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsSavingStatus } from '@/components/workshop/TaskLineItemsSavingStatus'
@@ -598,6 +599,12 @@ function TaskAccordionRow({
             onLineItemsChange={(items) => onTaskLineItemsChange(task.id, items)}
           />
           <TaskLineItemsSavingStatus taskId={task.id} />
+          <TaskPackagePicker
+            workshopOrderId={workshopOrderId}
+            taskId={task.id}
+            vehicleId={laborContext.vehicleId}
+            disabled={isLocked}
+          />
 
           <div className='space-y-2'>
             <div className='text-sm font-semibold'>{t('taskList.mechanicNotes')}</div>

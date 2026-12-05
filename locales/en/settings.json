@@ -661,6 +661,55 @@
         "yearRange": "{{label}} must be between {{min}} and {{max}}",
         "yearToBeforeFrom": "Year To must be greater than or equal to Year From"
       }
+    },
+    "packages": {
+      "title": "Labor packages",
+      "create": "Create package",
+      "loading": "Loading…",
+      "empty": "No labor packages yet",
+      "versionSummary": "Version {{version}} · {{count}} version(s)",
+      "inactive": "inactive",
+      "newVersion": "New version",
+      "newVersionFor": "New version for {{code}}",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "code": "Code",
+      "name": "Name",
+      "validFrom": "Valid from",
+      "validTo": "Valid to",
+      "fixedPrice": "Fixed net price (€)",
+      "fitMake": "Make",
+      "fitModel": "Model",
+      "fitYearFrom": "Year from",
+      "fitYearTo": "Year to",
+      "items": "Items",
+      "itemType": "Type",
+      "types": {
+        "LABOR": "Labor",
+        "PART": "Part",
+        "TEXT": "Text"
+      },
+      "partSku": "Part number",
+      "operationCode": "Labor code",
+      "textLabel": "Text",
+      "quantity": "Qty",
+      "unitPrice": "Price",
+      "addItem": "Add item",
+      "removeItem": "Remove",
+      "save": "Save",
+      "cancel": "Cancel",
+      "saved": "Package saved",
+      "saveFailed": "Saving failed",
+      "errors": {
+        "header": "Enter code and name",
+        "validFrom": "Enter valid-from",
+        "range": "Valid-to is before valid-from",
+        "price": "Invalid fixed price",
+        "years": "Year to is before year from",
+        "items": "At least one item",
+        "quantity": "Quantity must be above 0",
+        "ref": "Enter a reference (labor code, part number) or text"
+      }
     }
   },
   "voiceTranslation": {
@@ -932,6 +981,33 @@
         "manualBu": "Manual BU"
       },
       "version": "Profile version: {{version}}"
+    },
+    "shopSupplies": {
+      "title": "Shop supplies surcharge",
+      "infoLabel": "Shop supplies surcharge info",
+      "info": "Added automatically as a line when the invoice draft is created; it can be edited or removed before finalising. Not applied to warranty and internal orders.",
+      "enabled": "Calculate automatically",
+      "percent": "Percent (%)",
+      "base": "Base",
+      "bases": {
+        "BOTH": "Labor and parts",
+        "LABOR": "Labor only",
+        "PARTS": "Parts only"
+      },
+      "cap": "Net cap (€)",
+      "revenueGroup": "Revenue group",
+      "save": "Save",
+      "saved": "Shop supplies settings saved",
+      "saveFailed": "Saving failed",
+      "errors": {
+        "percent": {
+          "required": "Enter a percentage",
+          "range": "Value between 0 and 100"
+        },
+        "capNet": {
+          "range": "Enter a value of 0 or more"
+        }
+      }
     }
   },
   "accountingExport": {

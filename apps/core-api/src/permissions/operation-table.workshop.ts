@@ -131,6 +131,12 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     'site',
     ['document_site'],
   ),
+  'WorkshopOrderTasksController.addTaskPackage': op(
+    'workshop.task.lines.edit',
+    BACK_OFFICE_DEMO,
+    'site',
+    ['document_site'],
+  ),
   'WorkshopOrderTasksController.addTaskLineFromCatalog': op(
     'workshop.task.lines.edit',
     BACK_OFFICE_DEMO,
