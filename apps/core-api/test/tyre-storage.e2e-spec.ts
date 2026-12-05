@@ -1862,10 +1862,22 @@ describe('Tyre storage (e2e)', () => {
       await asRole('TECH', async () => {
         await list({ date: MON }).expect(403);
         await tick(setStored, orderMon).expect(200);
+        const row = await tenantPrisma.tyreSetPreparation.findFirstOrThrow({
+          where: { tyre_set_id: setStored, workshop_order_id: orderMon },
+        });
+        await untick(
+          setStored,
+          orderMon,
+          row.prepared_at.toISOString(),
+        ).expect(200);
+        await tick(setStored, orderMon).expect(200);
       });
       await asRole('ACCOUNTING', async () => {
         await list({ date: MON }).expect(403);
         await tick(setStored, orderMon).expect(403);
+        await untick(setStored, orderMon, new Date(0).toISOString()).expect(
+          403,
+        );
       });
     });
 
