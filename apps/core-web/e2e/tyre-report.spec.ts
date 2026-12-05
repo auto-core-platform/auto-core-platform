@@ -765,9 +765,13 @@ test.describe('Tyre set number and wheel damages (AUT-1199)', () => {
     }
   })
 
-  test('WHEN a reading has no damages THEN no damages block is rendered', async ({ page }) => {
+  test('WHEN a reading has no damages THEN no damages block is rendered', async ({ page }, testInfo) => {
     await mockTyreReport(page)
     await navigateToPlacement(page, 'hotel')
     await expect(page.getByTestId('tyre-wheel-damages')).toHaveCount(0)
+    await testInfo.attach('tyre-set-no-damages-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
   })
 })
