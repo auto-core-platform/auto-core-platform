@@ -24,6 +24,15 @@ describe('Cloud Scheduler drift guard (AUT-903)', () => {
     ).toEqual({ missing: [], unknown: [] });
   });
 
+  it('accepts null for a registry job that is deliberately not scheduled', () => {
+    expect(
+      findCronSchedulerDrift(['a-job', 'b-job'], {
+        'a-job': '0 * * * *',
+        'b-job': null,
+      }),
+    ).toEqual({ missing: [], unknown: [] });
+  });
+
   it('fails on a fixture with an unmatched registry job', () => {
     expect(
       findCronSchedulerDrift(['a-job', 'new-job'], { 'a-job': '0 * * * *' }),
@@ -41,6 +50,7 @@ describe('Cloud Scheduler drift guard (AUT-903)', () => {
 
   it('uses five-field cron expressions', () => {
     for (const expr of Object.values(CORE_API_CRON_SCHEDULER_SCHEDULES)) {
+      if (expr === null) continue;
       expect(expr.split(' ')).toHaveLength(5);
     }
   });

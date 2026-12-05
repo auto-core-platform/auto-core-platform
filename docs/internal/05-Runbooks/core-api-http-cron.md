@@ -31,7 +31,7 @@ Source: `CORE_API_CRON_SCHEDULER_SCHEDULES` in `apps/core-api/src/scheduler/core
 | `cron-workshop-check-in-orphan-upload-cleanup` | `*/20 * * * *` | Europe/Vienna |
 | `cron-workshop-command-session-purge` | `0 * * * *` | Europe/Vienna |
 
-The registry holds 20 names. QA currently runs 18 Scheduler jobs; Infra confirms which registry jobs are not scheduled there.
+The registry holds 20 names, but QA runs only 18 Scheduler jobs. **Open:** Infra still has to name the two registry jobs that are not scheduled on QA. Until then every row above is listed as scheduled. Once Infra confirms, set those two entries to `null` in `CORE_API_CRON_SCHEDULER_SCHEDULES` (the guard accepts `null` for "deliberately not scheduled"), and mark them "not scheduled on QA" in the table.
 
 ## Add a Scheduler job for a new registry job
 
@@ -39,12 +39,14 @@ The registry holds 20 names. QA currently runs 18 Scheduler jobs; Infra confirms
 2. Add the schedule to `CORE_API_CRON_SCHEDULER_SCHEDULES` (`core-api-cron-scheduler-jobs.ts`). `core-api-cron-scheduler-jobs.spec.ts` fails until you do (drift guard).
 3. Add the row to the table above.
 4. Ask Infra to create the Scheduler job after merge (same name `cron-<jobName>`, schedule, `Europe/Vienna`, target `<core-api URL>/api/internal/cron/<jobName>`, OIDC service account `cron-invoker`, audience = core-api URL).
-5. Release checklist: before tagging, confirm every row above exists as a Scheduler job (see [release.md](./release.md)).
+5. Release checklist: when the release diff touches `core-api-cron-job-names.ts`, confirm every row above that is scheduled on QA exists as a Scheduler job (see [release.md](./release.md)).
 
 ## Roll back to in-process mode
 
-1. In `cloudbuild.yaml` set `_SCHEDULER_MODE: in-process` (needs Infra's OK) or override the substitution on the trigger, then redeploy core-api.
+1. In `cloudbuild.yaml` set `_SCHEDULER_MODE: in-process` (any `cloudbuild*.yaml` change needs Infra's OK) or override the substitution on the trigger, then redeploy core-api.
 2. Pause (do not delete) the `cron-*` Scheduler jobs so nothing calls the internal endpoint twice. Jobs are guarded by an advisory lock, but pausing keeps the load predictable.
 3. Check in the logs that the in-process crons fire again.
+
+Time zone: the in-process `@Cron` decorators set no `timeZone`, so they run in container time (UTC on Cloud Run), while the Scheduler jobs run in `Europe/Vienna`. Daily jobs such as `hr-shift-close` (`59 23 * * *`) therefore fire at a different absolute time after a rollback.
 
 To go back to HTTP mode, set `_SCHEDULER_MODE: http` and resume the Scheduler jobs.

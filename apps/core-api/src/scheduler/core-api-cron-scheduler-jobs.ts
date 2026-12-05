@@ -3,7 +3,8 @@ import type { CoreApiCronJobName } from './core-api-cron-job-name.js';
 /**
  * Cloud Scheduler cron per registry job for `SCHEDULER_MODE=http` (AUT-903).
  * One entry per name in `core-api-cron-job-names.ts`; the spec fails when a registry
- * job has no entry here. Runbook: docs/internal/05-Runbooks/core-api-http-cron.md.
+ * job has no entry here. `null` marks a registry job that is deliberately not scheduled
+ * on QA. Runbook: docs/internal/05-Runbooks/core-api-http-cron.md.
  */
 export const CORE_API_CRON_SCHEDULER_TIME_ZONE = 'Europe/Vienna';
 
@@ -28,11 +29,11 @@ export const CORE_API_CRON_SCHEDULER_SCHEDULES = {
   'registration-intake-expiry': '0 * * * *',
   'workshop-check-in-orphan-upload-cleanup': '*/20 * * * *',
   'workshop-command-session-purge': '0 * * * *',
-} as const satisfies Record<CoreApiCronJobName, string>;
+} as const satisfies Record<CoreApiCronJobName, string | null>;
 
 export function findCronSchedulerDrift(
   registryNames: readonly string[],
-  schedules: Record<string, string>,
+  schedules: Record<string, string | null>,
 ): { missing: string[]; unknown: string[] } {
   return {
     missing: registryNames.filter((name) => !(name in schedules)),
