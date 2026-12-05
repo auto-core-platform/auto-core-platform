@@ -1,8 +1,15 @@
 import { randomBytes } from 'node:crypto';
-import { Injectable, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import type { DecodedIdToken } from 'firebase-admin/auth';
 import { getFirebaseAdminAuth } from './firebase-admin.js';
+import { getFirebaseErrorCode } from '../tenant-member/tenant-member.firebase.js';
+import { throwMappedFirebaseVerifyError } from './scope-context/scope-context-idp-firebase-errors.js';
 import { extractBearerTokenFromHeader } from './bearer-authorization.js';
 import { AuthSessionService } from './auth-session.service.js';
 import type {
@@ -27,6 +34,7 @@ type AuthenticateBearerTokenOptions = {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly testJwtSecret =
     process.env.NODE_ENV === 'test'
       ? process.env.TEST_JWT_SECRET || randomBytes(32).toString('hex')
@@ -106,9 +114,27 @@ export class AuthService {
       const decoded = await getFirebaseAdminAuth().verifyIdToken(token);
       return this.assertClaims(this.mapFirebaseClaims(decoded));
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      throw new UnauthorizedException(`Invalid or expired token: ${message}`);
+      if (error instanceof UnauthorizedException) {
+        throw error;
+      }
+      try {
+        throwMappedFirebaseVerifyError(error);
+      } catch (mapped) {
+        if (mapped instanceof ServiceUnavailableException) {
+          this.logVerifyFailure(error);
+        }
+        throw mapped;
+      }
     }
+  }
+
+  // Never log the token; only the error code and message.
+  private logVerifyFailure(error: unknown): void {
+    const code = getFirebaseErrorCode(error) ?? 'unknown';
+    const message = error instanceof Error ? error.message : String(error);
+    this.logger.error(
+      `Firebase token verification failed (${code}): ${message}`,
+    );
   }
 
   private async verifyTestToken(

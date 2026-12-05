@@ -11,3 +11,14 @@ export function stubFirebaseAdminAuthForCustomClaimsE2e(): void {
   jest.spyOn(firebaseAuth, 'setCustomUserClaims').mockResolvedValue(undefined);
   jest.spyOn(firebaseAuth, 'revokeRefreshTokens').mockResolvedValue(undefined);
 }
+
+/** Makes Firebase reject non-fixture bearer tokens as invalid (no IdP in CI). */
+export function stubFirebaseVerifyIdTokenInvalidE2e(): void {
+  jest
+    .spyOn(getFirebaseAdminAuth(), 'verifyIdToken')
+    .mockRejectedValue(
+      Object.assign(new Error('invalid token'), {
+        code: 'auth/invalid-id-token',
+      }),
+    );
+}
