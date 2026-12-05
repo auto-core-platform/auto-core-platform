@@ -404,4 +404,43 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
       await expect(page.getByText('RE-2026-0901').first()).toBeVisible();
     },
   },
+  {
+    name: 'legacy open items',
+    path: A11Y_SMOKE_PATHS_BY_NAME['legacy open items'],
+    mock: async (page) => {
+      await mockShellApis(page);
+      await mockApi(page, '/api/finance/legacy-open-items', {
+        as_of: '2026-11-01',
+        items: [
+          {
+            id: 'oi-a11y-1',
+            customer_id: 'cust-a11y-1',
+            customer_name: 'Muster GmbH',
+            doc_type: 'INVOICE',
+            doc_no: 'OLD-001',
+            doc_date: '2026-09-30',
+            due_date: '2026-10-14',
+            currency: 'EUR',
+            original_amount: '120.00',
+            remaining_amount: '70.00',
+            overdue: true,
+          },
+        ],
+        page: 1,
+        page_size: 50,
+        total: 1,
+        totals: {
+          remaining_amount: '70.00',
+          by_customer: [
+            { customer_id: 'cust-a11y-1', customer_name: 'Muster GmbH', count: 1, remaining_amount: '70.00' },
+          ],
+        },
+        customers: [{ customer_id: 'cust-a11y-1', customer_name: 'Muster GmbH' }],
+      });
+    },
+    ready: async (page) => {
+      await titleReady(financeDe.legacyOpenItems.title)(page);
+      await expect(page.locator('[data-testid^="legacy-open-item-"]:visible').first()).toBeVisible();
+    },
+  },
 ];

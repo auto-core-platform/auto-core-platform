@@ -34,6 +34,7 @@ const FORMER_SIDEBAR_ROUTES = [
   '/purchase-orders',
   '/finance/credit-notes',
   '/finance/accounting-export-readiness',
+  '/finance/legacy-open-items',
   '/purchase-bills',
   '/settings/finance',
   '/settings',
@@ -72,6 +73,7 @@ const ESTIMATES = '/workshop/estimates'
 const HR = '/hr/employees'
 const CREDIT_NOTES = '/finance/credit-notes'
 const EXPORT_READINESS = '/finance/accounting-export-readiness'
+const LEGACY_OPEN_ITEMS = '/finance/legacy-open-items'
 const PLATFORM = '/platform/tenants'
 
 type RoleCase = {
@@ -89,28 +91,28 @@ const ROLE_CASES: RoleCase[] = [
     activeRole: 'OWNER',
     platformRole: null,
     agentFlag: true,
-    gated: [CAMPAIGNS, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
+    gated: [CAMPAIGNS, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'OWNER, agent flag off',
     activeRole: 'OWNER',
     platformRole: null,
     agentFlag: false,
-    gated: [CAMPAIGNS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
+    gated: [CAMPAIGNS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'ADMIN, agent flag on',
     activeRole: 'ADMIN',
     platformRole: null,
     agentFlag: true,
-    gated: [CAMPAIGNS, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
+    gated: [CAMPAIGNS, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'ADMIN, agent flag off',
     activeRole: 'ADMIN',
     platformRole: null,
     agentFlag: false,
-    gated: [CAMPAIGNS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
+    gated: [CAMPAIGNS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   // ADVISOR is not in the generated TenantMemberRole enum, but the former rule lists it, so it stays.
   { name: 'ADVISOR, agent flag on', activeRole: 'ADVISOR', platformRole: null, agentFlag: true, gated: [CAMPAIGNS, AGENT, HR] },
@@ -124,14 +126,14 @@ const ROLE_CASES: RoleCase[] = [
     activeRole: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: true,
-    gated: [CAMPAIGNS, PLATFORM, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
+    gated: [CAMPAIGNS, PLATFORM, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'SUPER_ADMIN (tenant ADMIN), agent flag off',
     activeRole: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: false,
-    gated: [CAMPAIGNS, PLATFORM, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS],
+    gated: [CAMPAIGNS, PLATFORM, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
 ]
 

@@ -37,12 +37,12 @@ export default defineConfig({
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
       // login.spec.ts and landing-demo-email-link.spec.ts rewrite dev-server modules; they run on the dev server below.
-      testIgnore: /login\.spec\.ts$|landing-demo-email-link\.spec\.ts$|i18n-en-login\.spec\.ts$|pwa-shell\.spec\.ts$|\.visual\.spec\.ts$/,
+      testIgnore: /login\.spec\.ts$|landing-demo-email-link\.spec\.ts$|i18n-en-login\.spec\.ts$|login-smoke\.spec\.ts$|pwa-shell\.spec\.ts$|\.visual\.spec\.ts$/,
     },
     {
       name: 'chromium-dev-server',
       use: { ...devices['Desktop Chrome'], baseURL: 'http://localhost:5175' },
-      testMatch: /login\.spec\.ts$|landing-demo-email-link\.spec\.ts$|i18n-en-login\.spec\.ts$/,
+      testMatch: /login\.spec\.ts$|landing-demo-email-link\.spec\.ts$|i18n-en-login\.spec\.ts$|login-smoke\.spec\.ts$/,
     },
     {
       // pwa-shell.spec.ts needs the real production build (`npm run build:pwa`): the service worker is not registered in the e2e bundle.
@@ -86,7 +86,7 @@ export default defineConfig({
     },
     {
       command:
-        'cross-env VITE_E2E_SKIP_AUTH=true VITE_FEATURE_AGENT_SUPERVISION=true VITE_APP_VERSION=v1.0.0-e2e vite --port 5175 --strictPort',
+        'cross-env VITE_FIREBASE_API_KEY=e2e-fake-key VITE_FIREBASE_AUTH_DOMAIN=e2e.invalid VITE_FIREBASE_PROJECT_ID=e2e VITE_FIREBASE_APP_ID=1:1:web:e2e VITE_E2E_SKIP_AUTH=true VITE_FEATURE_AGENT_SUPERVISION=true VITE_APP_VERSION=v1.0.0-e2e vite --port 5175 --strictPort',
       url: 'http://localhost:5175',
       reuseExistingServer: !isCI,
       cwd: './',

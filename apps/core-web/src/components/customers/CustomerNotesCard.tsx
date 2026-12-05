@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
+import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
-import { Info, Loader2, Pin } from 'lucide-react'
+import { Loader2, Pin } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   useCreateCustomerNote,
@@ -17,7 +18,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { canManageCustomerNotes } from '@/features/actions/action-role-predicates'
 import { useAuthSession } from '@/api/auth-session'
 import { formatDateTime } from '@/lib/format'
@@ -28,41 +28,11 @@ const TEXTAREA_CLASS =
 
 function NotePrivacyHint() {
   const { t } = useTranslation('customers')
-  const [open, setOpen] = useState(false)
-  const isTapRef = useRef(false)
 
   return (
-    <Tooltip open={open} onOpenChange={setOpen}>
-      <TooltipTrigger asChild>
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon'
-          data-testid='customer-note-privacy-info'
-          className='h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground max-sm:min-h-11 max-sm:min-w-11'
-          aria-label={t('notes.privacyInfoAria')}
-          onPointerDown={(event) => {
-            // Radix ignores touch pointers for tooltips, so a tap has to open the hint itself.
-            isTapRef.current = event.pointerType === 'touch'
-            if (isTapRef.current) {
-              event.preventDefault()
-              setOpen(true)
-            }
-          }}
-          onClick={(event) => {
-            if (isTapRef.current) {
-              isTapRef.current = false
-              event.preventDefault()
-            }
-          }}
-        >
-          <Info className='h-4 w-4' aria-hidden='true' />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side='bottom' className='text-left'>
-        {t('notes.legalHint')}
-      </TooltipContent>
-    </Tooltip>
+    <InfoHint label={t('notes.privacyInfoAria')} data-testid='customer-note-privacy-info' side='bottom' contentClassName='text-left'>
+      {t('notes.legalHint')}
+    </InfoHint>
   )
 }
 

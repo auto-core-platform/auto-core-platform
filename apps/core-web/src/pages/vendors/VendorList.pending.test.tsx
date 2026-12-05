@@ -37,7 +37,10 @@ let listGate: { promise: Promise<Response>; resolve: (value: Response) => void }
 const pastSkeleton = () => act(() => new Promise((done) => setTimeout(done, 350)))
 const activatedSkeleton = () => document.querySelector('tbody .animate-pulse')
 
-function renderList(initialEntry = '/vendors') {
+/** A non-cursor sort keeps the paged offset list whose refetch lifecycle these tests cover (AUT-961). */
+const OFFSET_LIST = '/vendors?sortField=email&sortDirection=asc'
+
+function renderList(initialEntry = OFFSET_LIST) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={client}>
@@ -173,7 +176,7 @@ describe('VendorList create behind a pending row (ADR-0036 R1)', () => {
   })
 
   it('opens VendorDialog when ?action=vendor.create is present', async () => {
-    renderList('/vendors?action=vendor.create')
+    renderList(`${OFFSET_LIST}&action=vendor.create`)
     expect(await screen.findByRole('dialog')).toBeInTheDocument()
   })
 })

@@ -227,6 +227,52 @@ describe('Tyre storage (e2e)', () => {
     await teardownTestApp(app);
   });
 
+  it('AUT-1132: new settings rows default all tyre flags off and lead time 1; session reads them', async () => {
+    const missing = await request(app.getHttpServer())
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(missing.body).toMatchObject({
+      tyreQrScanEnabled: false,
+      tyrePrepareListEnabled: false,
+      tyreStorageReceiptEnabled: false,
+    });
+
+    const row = await tenantPrisma.tyreStorageSettings.create({
+      data: { tenant_id: tenantId },
+    });
+    expect(row).toMatchObject({
+      tyre_qr_scan_enabled: false,
+      tyre_prepare_list_enabled: false,
+      tyre_storage_receipt_enabled: false,
+      prepare_lead_working_days: 1,
+    });
+
+    await tenantPrisma.tyreStorageSettings.update({
+      where: { id: row.id },
+      data: { tyre_qr_scan_enabled: true },
+    });
+    const enabled = await request(app.getHttpServer())
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(enabled.body).toMatchObject({
+      tyreQrScanEnabled: true,
+      tyrePrepareListEnabled: false,
+      tyreStorageReceiptEnabled: false,
+    });
+
+    for (const invalid of [0, 11]) {
+      await expect(
+        tenantPrisma.tyreStorageSettings.update({
+          where: { id: row.id },
+          data: { prepare_lead_working_days: invalid },
+        }),
+      ).rejects.toThrow();
+    }
+    await tenantPrisma.tyreStorageSettings.delete({ where: { id: row.id } });
+  });
+
   it('creates a set, records events, and keeps state aligned with the ledger', async () => {
     const createRes = await request(app.getHttpServer())
       .post('/api/tyre-sets')

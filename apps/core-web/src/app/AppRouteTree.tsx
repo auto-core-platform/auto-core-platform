@@ -137,6 +137,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.purchaseBillDetail} element={<Lazy.PurchaseBillDetailPage />} />
                 <Route path={APP_ROUTE_PATHS.creditNotes} element={<Lazy.CreditNotesPage />} />
                 <Route path={APP_ROUTE_PATHS.creditNoteDetail} element={<Lazy.CreditNoteDetailPage />} />
+                <Route path={APP_ROUTE_PATHS.legacyOpenItems} element={<Lazy.LegacyOpenItemsPage />} />
                 <Route path={APP_ROUTE_PATHS.accountingExportReadiness} element={<Lazy.AccountingExportReadinessPage />} />
                 <Route
                   path={APP_ROUTE_PATHS.bankReconciliation}

@@ -1,5 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
+  CustomerBlockLevel,
   CustomerType,
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
@@ -28,6 +29,14 @@ export class WorkshopCustomerSummaryDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   phone?: string | null;
+}
+
+export class WorkshopBillToCustomerDto extends WorkshopCustomerSummaryDto {
+  @ApiProperty({ enum: CustomerBlockLevel, required: false })
+  block_level?: CustomerBlockLevel;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  block_reason?: string | null;
 }
 
 export class WorkshopVehicleSummaryDto {

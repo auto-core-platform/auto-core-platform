@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Info } from 'lucide-react'
+import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -11,7 +11,6 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { TARGET_LANGUAGE_CODES, formatTargetLanguage } from '@/constants/voice-languages'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -135,20 +134,9 @@ export function VoiceTranslationSettingsTab() {
               <Label htmlFor='voice-google-credential'>
                 {t('voiceTranslation.credential')}
               </Label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <button
-                    type='button'
-                    className='text-muted-foreground hover:text-foreground inline-flex items-center justify-center h-11 w-11 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-                    aria-label={t('voiceTranslation.credentialInfoAria')}
-                  >
-                    <Info className='h-4 w-4' />
-                  </button>
-                </PopoverTrigger>
-                <PopoverContent className='w-80 text-xs'>
+              <InfoHint label={t('voiceTranslation.credentialInfoAria')}>
                   {t('voiceTranslation.credentialInfo')}
-                </PopoverContent>
-              </Popover>
+                </InfoHint>
             </div>
             <textarea
               id='voice-google-credential'

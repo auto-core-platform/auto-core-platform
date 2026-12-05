@@ -4,6 +4,7 @@ import {
   ImportRowAction,
   Prisma,
 } from '@prisma/client';
+import { applyBillToLinks } from './customer-import.bill-to.js';
 import { resolveImportExternalId } from './import-apply.errors.js';
 import { pickCustomerAuditSnapshot } from './import-audit.util.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
@@ -74,6 +75,16 @@ function buildCustomerUpdateData(
     data.contact_email_ok = false;
   }
   return withPhoneDigits(data);
+}
+
+function billToContext(ctx: CustomerApplyContext) {
+  return {
+    tenantId: ctx.tenantId,
+    sourceSystem: ctx.job.source_system,
+    jobId: ctx.job.id,
+    actorUserId: ctx.actorUserId,
+    audit: ctx.audit,
+  };
 }
 
 function marketingFlags(payload: Record<string, unknown>) {
@@ -181,6 +192,14 @@ async function createCustomer(
     rowNo,
     created.id,
   );
+  await applyBillToLinks(
+    tx,
+    billToContext(ctx),
+    created.id,
+    externalId,
+    payload,
+    {},
+  );
   await ctx.audit.writeEntityAudit(
     tx,
     ctx.tenantId,
@@ -228,6 +247,7 @@ async function updateCustomer(
   const beforeSnapshot = {
     ...pickCustomerAuditSnapshot(before),
     ...priceGroup.before,
+    default_bill_to_customer_id: before.default_bill_to_customer_id,
     contact_email_ok: before.contact_email_ok,
     ...(writeCustomFields ? { custom_fields: before.custom_fields } : {}),
   };
@@ -256,6 +276,14 @@ async function updateCustomer(
     where: { id: entityId },
     data: updateData,
   });
+  await applyBillToLinks(
+    tx,
+    billToContext(ctx),
+    after.id,
+    externalId,
+    payload,
+    options,
+  );
   await upsertExternalMapping(
     tx,
     ctx.tenantId,

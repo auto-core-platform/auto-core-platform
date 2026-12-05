@@ -160,8 +160,10 @@ function containsPersonalContactData(markdown: string): boolean {
 }
 
 function findUnapprovedNameLikeData(markdown: string): string[] {
-  return Array.from(markdown.matchAll(NAME_LIKE_PATTERN), (match) => match[1])
-    .filter((name) => !APPROVED_PRODUCT_OR_FICTIONAL_NAMES.has(name));
+  return Array.from(
+    markdown.matchAll(NAME_LIKE_PATTERN),
+    (match) => match[1],
+  ).filter((name) => !APPROVED_PRODUCT_OR_FICTIONAL_NAMES.has(name));
 }
 
 describe('MCP agent-facing instructions', () => {
@@ -230,8 +232,9 @@ describe('MCP agent-facing instructions', () => {
 
   it('describes the reserve cap, catalog line, and bin in the tool schema', () => {
     expect(reservePartInputSchema.description).toContain('EUR 250');
-    expect(reservePartInputSchema.shape.workshop_task_line_item_id.description)
-      .toMatch(/catalog-backed PART line item/);
+    expect(
+      reservePartInputSchema.shape.workshop_task_line_item_id.description,
+    ).toMatch(/catalog-backed PART line item/);
     expect(reservePartInputSchema.shape.location_id.description).toMatch(
       /bin storage location/,
     );
@@ -395,6 +398,53 @@ describe('MCP agent-facing instructions', () => {
     expect(
       requiredHeadings.filter((heading) => !instructions.includes(heading)),
     ).toEqual([]);
+  });
+
+  it('structures the instructions by shop job with the agent rules', () => {
+    const instructions = readFileSync(
+      new URL('./AGENTS.md', import.meta.url),
+      'utf8',
+    );
+    const jobHeadings = [
+      '## Jobs by shop task',
+      '### Annahme',
+      '### Werkstatt',
+      '### KVA/Kunde',
+      '### Teile',
+      '### Leihwagen',
+      '### Verkauf',
+      '### Berichte',
+      '### Stammdaten',
+      '### Forbidden actions',
+    ];
+
+    expect(
+      jobHeadings.filter((heading) => !instructions.includes(heading)),
+    ).toEqual([]);
+    expect(instructions).toMatch(/\*\*dry_run first\.\*\*/);
+    expect(instructions).toMatch(/Consent check before any customer contact/);
+    expect(instructions).toContain('`check_contact_permission`');
+    expect(instructions).toContain('`DUPLICATE_CUSTOMER`');
+    expect(instructions).toContain('`DUPLICATE_VEHICLE`');
+  });
+
+  it('points the skill to the jobs, the consent check, and dry_run first', () => {
+    const skill = readFileSync(new URL('./SKILL.md', import.meta.url), 'utf8');
+
+    expect(skill).toContain('check_contact_permission');
+    expect(skill).toContain('dry_run: true');
+    for (const job of [
+      'Annahme',
+      'Werkstatt',
+      'KVA/Kunde',
+      'Teile',
+      'Leihwagen',
+      'Verkauf',
+      'Berichte',
+      'Stammdaten',
+    ]) {
+      expect(skill).toContain(`**${job}**`);
+    }
   });
 
   it('contains no customer contact details', () => {

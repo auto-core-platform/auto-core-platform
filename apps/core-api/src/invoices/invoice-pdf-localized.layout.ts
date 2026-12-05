@@ -3,6 +3,7 @@ import { findCountryPack } from '../common/country-pack/country-pack.registry.js
 import type { EscapeHtml, FormatDate } from './invoice-pdf.layout.js';
 import {
   buildCustomerName,
+  buildOrderingCustomerName,
   buildInvoiceDocumentStyles,
   buildInvoiceHtmlDocument,
   buildInvoiceSellerSection,
@@ -109,6 +110,7 @@ function localizedCustomerSection(
       ${cityLine ? `<div>${escapeHtml(cityLine)}</div>` : ''}
       ${snapshot.customer.address_country ? `<div>${escapeHtml(snapshot.customer.address_country)}</div>` : ''}
       ${snapshot.customer.vat_id ? `<div>${escapeHtml(vatLabel)}: ${escapeHtml(snapshot.customer.vat_id)}</div>` : ''}
+      ${snapshot.ordering_customer ? `<div style="margin-top: 6px;">${escapeHtml(t('invoice.orderedByLabel'))}: ${escapeHtml(buildOrderingCustomerName(snapshot.ordering_customer))}</div>` : ''}
     </div>
   `;
 }

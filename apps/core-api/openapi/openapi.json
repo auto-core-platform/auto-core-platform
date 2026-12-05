@@ -1323,6 +1323,25 @@
         "operationId": "PurchaseController_findAll",
         "parameters": [
           {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -1338,6 +1357,19 @@
             "schema": {
               "minimum": 1,
               "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "description": "Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
             }
           },
           {
@@ -1383,6 +1415,15 @@
                 "all"
               ]
             }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": false,
+            "in": "header",
+            "description": "Required in cursor mode (ADR-0038).",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -1391,19 +1432,12 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
+                  "oneOf": [
                     {
-                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                      "$ref": "#/components/schemas/PurchaseOrderPaginatedResponseDto"
                     },
                     {
-                      "properties": {
-                        "data": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/PurchaseOrderResponseDto"
-                          }
-                        }
-                      }
+                      "$ref": "#/components/schemas/PurchaseOrderCursorPageResponseDto"
                     }
                   ]
                 }
@@ -1481,6 +1515,121 @@
             }
           }
         },
+        "tags": [
+          "Purchase"
+        ]
+      }
+    },
+    "/api/purchase-orders/capped-count": {
+      "get": {
+        "operationId": "PurchaseController_cappedCount",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CappedListCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bounded match count for the purchase order list (ADR-0035)",
         "tags": [
           "Purchase"
         ]
@@ -2954,6 +3103,25 @@
         "operationId": "VendorController_findAll",
         "parameters": [
           {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor from meta.nextCursor of the previous cursor page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Cursor mode only. Default 50, maximum 100.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          {
             "name": "page",
             "required": false,
             "in": "query",
@@ -2969,6 +3137,19 @@
             "schema": {
               "type": "integer",
               "minimum": 1
+            }
+          },
+          {
+            "name": "pagination",
+            "required": false,
+            "in": "query",
+            "description": "Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "offset",
+                "cursor"
+              ]
             }
           },
           {
@@ -2998,6 +3179,15 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": false,
+            "in": "header",
+            "description": "Required in cursor mode (ADR-0038).",
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -3006,19 +3196,12 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "allOf": [
+                  "oneOf": [
                     {
-                      "$ref": "#/components/schemas/PaginatedResponseDto"
+                      "$ref": "#/components/schemas/VendorPaginatedResponseDto"
                     },
                     {
-                      "properties": {
-                        "data": {
-                          "type": "array",
-                          "items": {
-                            "$ref": "#/components/schemas/VendorResponseDto"
-                          }
-                        }
-                      }
+                      "$ref": "#/components/schemas/VendorCursorPageResponseDto"
                     }
                   ]
                 }
@@ -3026,6 +3209,61 @@
             }
           }
         },
+        "tags": [
+          "Vendor"
+        ]
+      }
+    },
+    "/api/vendors/capped-count": {
+      "get": {
+        "operationId": "VendorController_cappedCount",
+        "parameters": [
+          {
+            "name": "page",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-ACP-Scope-Context",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CappedListCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Bounded match count for the supplier list (ADR-0035)",
         "tags": [
           "Vendor"
         ]
@@ -5755,6 +5993,130 @@
         },
         "tags": [
           "AccountingExportReadiness"
+        ]
+      }
+    },
+    "/api/finance/legacy-open-items": {
+      "get": {
+        "operationId": "LegacyOpenItemController_list",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "Only items past their due date",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
+    "/api/finance/legacy-open-items/export": {
+      "get": {
+        "operationId": "LegacyOpenItemController_exportCsv",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "Only items past their due date",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
+    "/api/finance/legacy-open-items/customers/{customerId}/summary": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerSummary",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemCustomerSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
         ]
       }
     },
@@ -17753,6 +18115,7 @@
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
                       "VEHICLE_NOTICE",
+                      "LEGACY_OPEN_ITEM",
                       "VENDOR",
                       "PART",
                       "STOCK_OPENING_BALANCE",
@@ -17811,6 +18174,7 @@
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VEHICLE_NOTICE",
+                "LEGACY_OPEN_ITEM",
                 "VENDOR",
                 "PART",
                 "STOCK_OPENING_BALANCE",
@@ -17972,6 +18336,7 @@
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VEHICLE_NOTICE",
+                "LEGACY_OPEN_ITEM",
                 "VENDOR",
                 "PART",
                 "STOCK_OPENING_BALANCE",
@@ -21395,6 +21760,15 @@
           "bankReconciliationEnabled": {
             "type": "boolean"
           },
+          "tyreQrScanEnabled": {
+            "type": "boolean"
+          },
+          "tyrePrepareListEnabled": {
+            "type": "boolean"
+          },
+          "tyreStorageReceiptEnabled": {
+            "type": "boolean"
+          },
           "customFieldsEnabled": {
             "type": "boolean"
           }
@@ -21411,7 +21785,10 @@
           "defaultLocale",
           "formatLocale",
           "effectiveCapabilities",
-          "bankReconciliationEnabled"
+          "bankReconciliationEnabled",
+          "tyreQrScanEnabled",
+          "tyrePrepareListEnabled",
+          "tyreStorageReceiptEnabled"
         ]
       },
       "SwitchTenantDto": {
@@ -22942,6 +23319,42 @@
         },
         "required": [
           "items"
+        ]
+      },
+      "PurchaseOrderPaginatedResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "PurchaseOrderCursorPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PurchaseOrderResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
         ]
       },
       "UpdatePurchaseOrderDto": {
@@ -24492,6 +24905,42 @@
       "CreateVendorDto": {
         "type": "object",
         "properties": {}
+      },
+      "VendorPaginatedResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/PaginationMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "VendorCursorPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/VendorResponseDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
       },
       "UpdateVendorDto": {
         "type": "object",
@@ -28546,6 +28995,191 @@
           "meta"
         ]
       },
+      "LegacyOpenItemCustomerOptionDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer_name"
+        ]
+      },
+      "LegacyOpenItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "doc_type": {
+            "type": "string"
+          },
+          "doc_no": {
+            "type": "string"
+          },
+          "doc_date": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "original_amount": {
+            "type": "string"
+          },
+          "remaining_amount": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "customer_id",
+          "customer_name",
+          "doc_type",
+          "doc_no",
+          "doc_date",
+          "due_date",
+          "currency",
+          "original_amount",
+          "remaining_amount",
+          "overdue"
+        ]
+      },
+      "LegacyOpenItemCustomerTotalDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "remaining_amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer_name",
+          "count",
+          "remaining_amount"
+        ]
+      },
+      "LegacyOpenItemTotalsDto": {
+        "type": "object",
+        "properties": {
+          "remaining_amount": {
+            "type": "string"
+          },
+          "by_customer": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemCustomerTotalDto"
+            }
+          }
+        },
+        "required": [
+          "remaining_amount",
+          "by_customer"
+        ]
+      },
+      "LegacyOpenItemListResponseDto": {
+        "type": "object",
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "page": {
+            "type": "number"
+          },
+          "page_size": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number",
+            "description": "Items in the filtered snapshot"
+          },
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemCustomerOptionDto"
+            }
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemResponseDto"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/LegacyOpenItemTotalsDto"
+          }
+        },
+        "required": [
+          "as_of",
+          "page",
+          "page_size",
+          "total",
+          "customers",
+          "items",
+          "totals"
+        ]
+      },
+      "LegacyOpenItemCustomerSummaryDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number"
+          },
+          "overdue_count": {
+            "type": "number"
+          },
+          "net_open_amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "as_of",
+          "count",
+          "overdue_count",
+          "net_open_amount",
+          "currency"
+        ]
+      },
       "BankMatchReasonDto": {
         "type": "object",
         "properties": {
@@ -31092,6 +31726,57 @@
           "last_name"
         ]
       },
+      "WorkshopBillToCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "COMPANY"
+            ]
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "block_level": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "INVOICING",
+              "ALL"
+            ]
+          },
+          "block_reason": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "first_name",
+          "last_name"
+        ]
+      },
       "WorkshopVehicleSummaryDto": {
         "type": "object",
         "properties": {
@@ -31537,7 +32222,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/WorkshopCustomerSummaryDto"
+                "$ref": "#/components/schemas/WorkshopBillToCustomerDto"
               }
             ]
           },
@@ -44404,6 +45089,7 @@
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
           "VEHICLE_NOTICE",
+          "LEGACY_OPEN_ITEM",
           "VENDOR",
           "PART",
           "STOCK_OPENING_BALANCE",
@@ -44529,6 +45215,24 @@
                   "type",
                   "title",
                   "status"
+                ]
+              },
+              {
+                "entity_type": "LEGACY_OPEN_ITEM",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "customer_external_id",
+                  "legal_entity_code",
+                  "doc_type",
+                  "doc_no",
+                  "doc_date",
+                  "currency",
+                  "original_amount",
+                  "remaining_amount",
+                  "balance_as_of",
+                  "instalments",
+                  "legal_hold"
                 ]
               },
               {

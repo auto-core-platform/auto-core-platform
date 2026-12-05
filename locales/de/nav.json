@@ -78,7 +78,8 @@
     "purchaseBills": "Eingangsrechnungen",
     "finance": "Finanzeinstellungen",
     "settings": "Einstellungen",
-    "openCampaigns": "Offene Aktionen"
+    "openCampaigns": "Offene Aktionen",
+    "legacyOpenItems": "Offene Posten Vorsystem"
   },
   "search": {
     "label": "Suche",

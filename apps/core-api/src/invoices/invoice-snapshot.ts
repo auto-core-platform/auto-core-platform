@@ -9,6 +9,7 @@ import {
 } from '@prisma/client';
 import type { DocumentSnapshotLocaleFields } from '../common/i18n/document-snapshot-locale.js';
 import type {
+  InvoiceSnapshotOrderingCustomer,
   InvoiceSnapshotV2Branding,
   InvoiceSnapshotV2Seller,
   InvoiceSnapshotV2TaxBucket,
@@ -49,6 +50,8 @@ export type InvoiceSnapshot = {
     vin: string | null;
     plate: string | null;
   };
+
+  ordering_customer?: InvoiceSnapshotOrderingCustomer;
 
   items: Array<{
     description: string;

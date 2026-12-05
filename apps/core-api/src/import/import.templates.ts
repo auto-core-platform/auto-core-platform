@@ -176,6 +176,29 @@ export const TYRE_SET_TEMPLATE: ImportTemplateDefinition = {
     'external_id;customer_external_id;vehicle_external_id;site_code;bin_code;bin_label;label;season;tyre_count;rim_type;brand;model;dimension;positions_json;condition_notes;status;stored_since;last_change_on;planned_swap_on',
 };
 
+export const LEGACY_OPEN_ITEM_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.LEGACY_OPEN_ITEM,
+  fields: [
+    { key: 'external_id', label_de: 'Posten-Nr', required: true },
+    { key: 'document_external_id', label_de: 'Beleg-Nr', required: false },
+    { key: 'customer_external_id', label_de: 'Kunden-Nr', required: true },
+    { key: 'legal_entity_code', label_de: 'Gesellschaft', required: true },
+    { key: 'site_code', label_de: 'Standort-Code', required: false },
+    { key: 'doc_type', label_de: 'Belegart', required: true },
+    { key: 'doc_no', label_de: 'Belegnummer', required: true },
+    { key: 'doc_date', label_de: 'Belegdatum', required: true },
+    { key: 'due_date', label_de: 'Fälligkeit', required: false },
+    { key: 'currency', label_de: 'Währung', required: true },
+    { key: 'original_amount', label_de: 'Ursprungsbetrag', required: true },
+    { key: 'remaining_amount', label_de: 'Restbetrag', required: true },
+    { key: 'balance_as_of', label_de: 'Stichtag', required: true },
+    { key: 'instalments', label_de: 'Raten (JSON)', required: true },
+    { key: 'legal_hold', label_de: 'Aufbewahrungssperre', required: true },
+  ],
+  csv_header:
+    'external_id;document_external_id;customer_external_id;legal_entity_code;site_code;doc_type;doc_no;doc_date;due_date;currency;original_amount;remaining_amount;balance_as_of;instalments;legal_hold',
+};
+
 export const STOCK_OPENING_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.STOCK_OPENING_BALANCE,
   fields: [

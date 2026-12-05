@@ -1744,6 +1744,7 @@
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}"
   },
   "orderParties": {
+    "billToBlocked": "Bill-to blocked",
     "orderingCustomer": "Ordering customer",
     "billTo": "Bill-to customer",
     "none": "Same as ordering customer",
