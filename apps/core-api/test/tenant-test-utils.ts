@@ -506,6 +506,11 @@ export async function cleanupTestTenantGraph(
 ): Promise<void> {
   const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
 
+  await tenantPrisma.scannerRequestLog.deleteMany({});
+  await tenantPrisma.scannerStorageMapping.deleteMany({});
+  await tenantPrisma.scannerUserLink.deleteMany({});
+  await tenantPrisma.scannerInstallation.deleteMany({});
+  await tenantPrisma.scannerIntegration.deleteMany({});
   await tenantPrisma.tyreWheelReading.deleteMany({});
   await tenantPrisma.tyreMeasurement.deleteMany({});
   await tenantPrisma.vehicleParty.deleteMany({});

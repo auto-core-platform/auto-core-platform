@@ -3,7 +3,7 @@ import * as path from 'node:path';
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..');
 const MINIMUM_WS_VERSION = '8.23.0';
-const PINNED_ENGINE_IO_VERSION = '6.6.12';
+const PINNED_ENGINE_IO_VERSION = '6.6.13';
 
 interface LockfilePackage {
   version?: string;
@@ -41,7 +41,7 @@ function compareVersions(left: string, right: string): number {
   return 0;
 }
 
-describe('Socket.IO gateway dependency versions (AUT-1142)', () => {
+describe('Socket.IO gateway dependency versions (AUT-1142, AUT-1178)', () => {
   it('resolves engine.io to a single pinned copy', () => {
     expect(new Set(lockedVersions('engine.io'))).toEqual(
       new Set([PINNED_ENGINE_IO_VERSION]),
