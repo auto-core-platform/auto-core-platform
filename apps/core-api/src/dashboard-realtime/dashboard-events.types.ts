@@ -28,7 +28,8 @@ export type DashboardEntityType =
   | 'CREDIT_NOTE'
   | 'PAYMENT'
   | 'FISCAL_RECEIPT'
-  | 'SAVED_VIEW';
+  | 'SAVED_VIEW'
+  | 'TYRE_SET';
 
 export type DashboardEntityAction = 'CREATED' | 'UPDATED' | 'DELETED';
 

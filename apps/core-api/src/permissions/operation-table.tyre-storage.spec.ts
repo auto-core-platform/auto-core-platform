@@ -12,3 +12,22 @@ describe('tyre storage operation table', () => {
     },
   );
 });
+
+describe('tyre prepare operation table (AUT-1137)', () => {
+  it.each([
+    ['prepareList', 'tyre.set.read'],
+    ['tickPreparation', 'tyre.set.inspect'],
+    ['untickPreparation', 'tyre.set.inspect'],
+  ])(
+    'maps TyreStorageController.%s to %s without a new key',
+    (handler, key) => {
+      const entry = OPERATION_TABLE[`TyreStorageController.${handler}`];
+      expect(entry).toMatchObject({ kind: 'protected', permissions: [key] });
+      expect(entry.kind === 'protected' ? entry.legacy : []).toEqual(
+        handler === 'prepareList'
+          ? expect.not.arrayContaining(['TECH'])
+          : expect.arrayContaining(['TECH']),
+      );
+    },
+  );
+});
