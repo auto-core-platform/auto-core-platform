@@ -1,0 +1,41 @@
+import type { WorkshopLineItemType } from '@/api/types'
+
+interface EditableLineItem {
+  id: string
+  type: WorkshopLineItemType
+  itemNo: string
+  qty: number
+  unitPrice: number
+}
+
+/** Adds a line, or adds its quantity to the line with the same type and item number. */
+export function mergeLineItem<T extends EditableLineItem>(
+  lineItems: T[],
+  next: T,
+): { items: T[]; mergedId: string | null } {
+  const existing = lineItems.find(
+    (item) => item.type === next.type && item.itemNo.toLowerCase() === next.itemNo.toLowerCase(),
+  )
+  if (!existing) return { items: [...lineItems, next], mergedId: null }
+  return {
+    items: patchLineItem(lineItems, existing.id, { qty: existing.qty + next.qty } as Partial<T>),
+    mergedId: existing.id,
+  }
+}
+
+export function patchLineItem<T extends { id: string }>(
+  lineItems: T[],
+  id: string,
+  patch: Partial<T>,
+): T[] {
+  return lineItems.map((item) => (item.id === id ? { ...item, ...patch } : item))
+}
+
+export function sumLineItems(
+  lineItems: EditableLineItem[],
+  type: WorkshopLineItemType,
+): number {
+  return lineItems
+    .filter((item) => item.type === type)
+    .reduce((acc, item) => acc + item.qty * item.unitPrice, 0)
+}
