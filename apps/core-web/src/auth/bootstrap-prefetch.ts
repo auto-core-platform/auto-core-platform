@@ -4,6 +4,7 @@ import { fetchMePermissions, mePermissionKeys } from '@/api/me-permissions'
 import { fetchSavedViews, savedViewKeys } from '@/api/saved-views'
 import { fetchMySites, siteKeys } from '@/api/sites'
 import { useAuth } from '@/auth/AuthProvider'
+import { isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 
 type BootstrapPrefetchInput = {
   queryClient: QueryClient
@@ -25,10 +26,13 @@ export function prefetchBootstrapQueries({ queryClient, userKey, tenantId }: Boo
     queryFn: fetchMySites,
   })
 
-  void queryClient.prefetchQuery({
-    queryKey: mePermissionKeys.member(tenantId, userKey),
-    queryFn: ({ signal }) => fetchMePermissions(signal),
-  })
+  // The e2e session derives the permission set from its role; a network prefetch would only fail and delay the shell.
+  if (!isE2EAuthBypassEnabled() || isE2ETestTokenAuthEnabled()) {
+    void queryClient.prefetchQuery({
+      queryKey: mePermissionKeys.member(tenantId, userKey),
+      queryFn: ({ signal }) => fetchMePermissions(signal),
+    })
+  }
 
   void queryClient.prefetchQuery({
     queryKey: savedViewKeys.list(tenantId, userKey),
