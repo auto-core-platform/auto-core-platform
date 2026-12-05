@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { type AgentActionLog, type Prisma } from '@prisma/client';
@@ -42,6 +43,7 @@ export type AgentActionRecordResult<T> = {
 
 @Injectable()
 export class AgentActionLogService {
+  private readonly logger = new Logger(AgentActionLogService.name);
   private readonly prisma: PrismaService;
   private readonly tenantContext: TenantContextService;
   private readonly requestContext: RequestContextService;
@@ -71,20 +73,33 @@ export class AgentActionLogService {
     setActiveSpanAttributes({ 'agent.trace_id': traceId });
 
     const outcome = await this.runWork(traceId, work);
-    const created = await this.prisma.agentActionLog.create({
-      data: buildAgentActionLogCreateData(
-        parsed,
-        { tenantId, traceId },
-        resolveWorkRecordFields(parsed, outcome, metadataFromResult),
-      ),
-    });
+    let logId: string | undefined;
+    try {
+      const created = await this.prisma.agentActionLog.create({
+        data: buildAgentActionLogCreateData(
+          parsed,
+          { tenantId, traceId },
+          resolveWorkRecordFields(parsed, outcome, metadataFromResult),
+        ),
+      });
+      logId = created.id;
+    } catch (logError) {
+      if (!outcome.failed) {
+        // Fail closed: an agent action without a log row never gets a success response.
+        throw logError;
+      }
+      // The work error is the cause the caller needs; log only the name and trace id of the follow-up.
+      this.logger.error(
+        `Agent action log write failed after failed work (${logError instanceof Error ? logError.name : typeof logError}, traceId ${traceId})`,
+      );
+    }
 
-    if (outcome.failed) {
+    if (outcome.failed || logId === undefined) {
       throw outcome.error instanceof Error
         ? outcome.error
         : new Error(describeWorkError(outcome.error));
     }
-    return { id: created.id, traceId, workResult: outcome.result };
+    return { id: logId, traceId, workResult: outcome.result };
   }
 
   async recordInTransaction<T = never>(
@@ -183,10 +198,7 @@ export class AgentActionLogService {
     };
   }
 
-  /**
-   * Runs the work inside the audit trace. A thrown value counts as a failure only when it is truthy,
-   * which is how the record has always treated it.
-   */
+  /** Runs the work inside the audit trace. Any rejection is a failure, even a falsy thrown value. */
   private async runWork<T>(
     traceId: string,
     work?: () => Promise<T>,
@@ -201,7 +213,7 @@ export class AgentActionLogService {
         result: await runWithAgentAuditTrace(traceId, work),
       };
     } catch (error) {
-      return { failed: Boolean(error), error, result: undefined };
+      return { failed: true, error, result: undefined };
     }
   }
 
