@@ -1,9 +1,7 @@
 import { NotFoundException } from '@nestjs/common';
 import { ONLINE_BOOKING_NOT_FOUND } from './online-booking.constants.js';
-import {
-  PublicOnlineBookingService,
-  roundUpToSlotGrid,
-} from './public-online-booking.service.js';
+import { roundUpToSlotGrid } from '../workshop/workshop-planner.slot-data.js';
+import { PublicOnlineBookingService } from './public-online-booking.service.js';
 
 const TENANT_ID = '00000000-0000-4000-8000-000000000001';
 const SITE_ID = '00000000-0000-4000-8000-0000000000a9';

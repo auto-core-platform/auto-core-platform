@@ -3,6 +3,7 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { PrismaService } from '../prisma/prisma.service.js';
 import { WorkshopPlannerService } from '../workshop/workshop-planner.service.js';
 import { WorkshopSettingsService } from '../workshop/workshop-settings.service.js';
+import { roundUpToSlotGrid } from '../workshop/workshop-planner.slot-data.js';
 import type { PublicSlotsQueryDto } from './dto/public-online-booking.dto.js';
 import {
   ONLINE_BOOKING_NOT_FOUND,
@@ -15,14 +16,6 @@ export type PublicSlotsView = {
   appointmentType: { id: string; name: string; durationMinutes: number };
   slots: { startAt: string; endAt: string }[];
 };
-
-/** Appointment duration rounded up to the site slot grid (ADR-0041 §2). */
-export function roundUpToSlotGrid(
-  durationMinutes: number,
-  slotMinutes: number,
-): number {
-  return Math.ceil(durationMinutes / slotMinutes) * slotMinutes;
-}
 
 /**
  * Public, unauthenticated slot list of one site (ADR-0041 §3, §6.6). The slug resolves to `{ tenantId, siteId }`
