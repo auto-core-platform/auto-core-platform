@@ -11997,6 +11997,10 @@ export interface components {
         AgentActionTraceDetailResponseDto: {
             logs: components["schemas"]["AgentActionLogResponseDto"][];
             auditEntries: components["schemas"]["AuditLogResponseDto"][];
+            /** @description True when more log rows exist than returned. */
+            logsTruncated: boolean;
+            /** @description True when more audit rows exist than returned. */
+            auditEntriesTruncated: boolean;
         };
         NotificationOutboxReplayRequestDto: {
             /** @description Outbox row ids in FAILED status to send again. */
