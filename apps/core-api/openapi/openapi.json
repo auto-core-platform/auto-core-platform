@@ -17897,6 +17897,337 @@
         ]
       }
     },
+    "/api/inventory-counts": {
+      "get": {
+        "operationId": "InventoryCountController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InventoryCountResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List stocktakes of the active site",
+        "tags": [
+          "inventory-counts"
+        ]
+      },
+      "post": {
+        "operationId": "InventoryCountController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateInventoryCountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create a stocktake (IV-YYYY-NNNN, DRAFT)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}": {
+      "get": {
+        "operationId": "InventoryCountController_detail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Get a stocktake with lines and entries",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/open": {
+      "post": {
+        "operationId": "InventoryCountController_open",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open a draft stocktake and snapshot expected quantities",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/lines": {
+      "post": {
+        "operationId": "InventoryCountController_addLines",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddInventoryCountLinesDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Add count lines (items found outside the snapshot)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/lines/{lineId}/entries": {
+      "post": {
+        "operationId": "InventoryCountController_writeEntry",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "lineId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WriteInventoryCountEntryDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Write an append-only count entry (recount adds a row)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/finish": {
+      "post": {
+        "operationId": "InventoryCountController_finishCounter",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Finish the caller counter session (no status change)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/complete": {
+      "post": {
+        "operationId": "InventoryCountController_complete",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Complete counting (COUNTING to COMPLETED)",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/post": {
+      "post": {
+        "operationId": "InventoryCountController_post",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Post differences as INVENTORY_COUNT adjustments, dated now",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
+    "/api/inventory-counts/{id}/cancel": {
+      "post": {
+        "operationId": "InventoryCountController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InventoryCountResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Cancel a stocktake that is not posted",
+        "tags": [
+          "inventory-counts"
+        ]
+      }
+    },
     "/api/platform/tenants": {
       "get": {
         "operationId": "PlatformAdminController_findAll",
@@ -46240,6 +46571,282 @@
           "expectedVersion",
           "idempotencyKey",
           "lines"
+        ]
+      },
+      "InventoryCountEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "countedAt": {
+            "type": "string"
+          },
+          "countedByUserId": {
+            "type": "object",
+            "nullable": true
+          },
+          "installationId": {
+            "type": "object",
+            "nullable": true
+          },
+          "ledgerSeqAtCount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "quantity",
+          "countedAt",
+          "ledgerSeqAtCount"
+        ]
+      },
+      "InventoryCountLineResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "catalogItemId": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "itemName": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "locationCode": {
+            "type": "string"
+          },
+          "expectedQtySnapshot": {
+            "type": "object",
+            "nullable": true,
+            "description": "Hidden (null) while a blind count is in progress."
+          },
+          "addedOnScanner": {
+            "type": "boolean"
+          },
+          "countedQty": {
+            "type": "object",
+            "nullable": true
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountEntryResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "catalogItemId",
+          "sku",
+          "itemName",
+          "locationId",
+          "locationCode",
+          "addedOnScanner",
+          "entries"
+        ]
+      },
+      "InventoryCountResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "countNumber": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string"
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SITE",
+              "WAREHOUSE",
+              "LOCATION_SUBTREE",
+              "ITEM_LIST"
+            ]
+          },
+          "rootLocationId": {
+            "type": "object",
+            "nullable": true
+          },
+          "itemIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectiveDate": {
+            "type": "string"
+          },
+          "blindCount": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "OPEN",
+              "COUNTING",
+              "COMPLETED",
+              "POSTED",
+              "CANCELLED"
+            ]
+          },
+          "version": {
+            "type": "number"
+          },
+          "finishedCounterIds": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "openedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "completedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "postedAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "cancelledAt": {
+            "type": "object",
+            "nullable": true
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/InventoryCountLineResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "countNumber",
+          "siteId",
+          "scope",
+          "itemIds",
+          "effectiveDate",
+          "blindCount",
+          "status",
+          "version",
+          "finishedCounterIds",
+          "createdAt",
+          "lines"
+        ]
+      },
+      "CreateInventoryCountDto": {
+        "type": "object",
+        "properties": {
+          "scope": {
+            "type": "string",
+            "enum": [
+              "SITE",
+              "WAREHOUSE",
+              "LOCATION_SUBTREE",
+              "ITEM_LIST"
+            ]
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "rootLocationId": {
+            "type": "string",
+            "description": "Root location of a WAREHOUSE / LOCATION_SUBTREE scope."
+          },
+          "itemIds": {
+            "description": "Catalog items of an ITEM_LIST scope.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "effectiveDate": {
+            "type": "string",
+            "example": "2027-01-31",
+            "description": "Informational stocktake date (YYYY-MM-DD); posting is dated now."
+          },
+          "blindCount": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "scope",
+          "effectiveDate"
+        ]
+      },
+      "AddInventoryCountLineDto": {
+        "type": "object",
+        "properties": {
+          "catalogItemId": {
+            "type": "string"
+          },
+          "locationId": {
+            "type": "string"
+          },
+          "addedOnScanner": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "catalogItemId",
+          "locationId"
+        ]
+      },
+      "AddInventoryCountLinesDto": {
+        "type": "object",
+        "properties": {
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddInventoryCountLineDto"
+            }
+          }
+        },
+        "required": [
+          "lines"
+        ]
+      },
+      "WriteInventoryCountEntryDto": {
+        "type": "object",
+        "properties": {
+          "quantity": {
+            "type": "number",
+            "example": 8,
+            "minimum": 0
+          },
+          "installationId": {
+            "type": "string",
+            "description": "autoscan InstallationId for scanner entries."
+          }
+        },
+        "required": [
+          "quantity"
         ]
       },
       "PlatformTenantResponseDto": {

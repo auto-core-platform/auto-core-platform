@@ -44,6 +44,8 @@
   "BRAND_IMAGE_MEMORY_LIMIT": "Das Bild im Briefpapier ist zu groß für die weitere Verarbeitung.",
   "BRAND_IMAGE_PIXELS_INVALID": "Das Bild im Briefpapier hat eine nicht unterstützte Auflösung.",
   "BRAND_IMAGE_PROCESS_TIMEOUT": "Das Bild im Briefpapier konnte nicht schnell genug verarbeitet werden. Bitte versuchen Sie es erneut.",
+  "INVENTORY_COUNT_INVALID_STATE": "Die Inventur hat den Status {{status}} und erlaubt diese Aktion nicht.",
+  "INVENTORY_COUNT_POSTING_BELOW_RESERVED": "Buchen nicht möglich: Der Bestand von {{sku}} in {{locationCode}} fiele unter den reservierten Bestand.",
   "BRAND_LOGO_TOO_LARGE": "Das Logo ist zu groß. Maximale Größe: {{maxMiB}} MiB.",
   "BRAND_PDF_ACTIONS": "Dieses PDF enthält Aktionen, die nicht unterstützt werden.",
   "BRAND_PDF_EMBEDDED_FILE": "Dieses PDF enthält eingebettete Dateien. Bitte verwenden Sie ein Briefpapier ohne Anhänge.",

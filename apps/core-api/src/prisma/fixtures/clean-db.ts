@@ -21,6 +21,19 @@ export interface TableCleaner {
  */
 export const TABLE_CLEANERS: TableCleaner[] = [
   {
+    table: 'inventory_count_entries',
+    clean: (p) => p.inventoryCountEntry.deleteMany(),
+  },
+  {
+    table: 'inventory_count_lines',
+    clean: (p) => p.inventoryCountLine.deleteMany(),
+  },
+  { table: 'inventory_counts', clean: (p) => p.inventoryCount.deleteMany() },
+  {
+    table: 'inventory_count_sequences',
+    clean: (p) => p.inventoryCountSequence.deleteMany(),
+  },
+  {
     table: 'scanner_request_logs',
     clean: (p) => p.scannerRequestLog.deleteMany(),
   },
