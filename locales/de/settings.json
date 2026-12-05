@@ -1809,7 +1809,6 @@
     "secretDialog": {
       "createdTitle": "Neues Webhook-Secret",
       "rotatedTitle": "Secret erneuert",
-      "description": "Dieses Secret wird nur einmal angezeigt.",
       "label": "Secret",
       "copy": "Kopieren",
       "done": "Fertig"

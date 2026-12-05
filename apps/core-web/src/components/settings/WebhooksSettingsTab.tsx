@@ -126,7 +126,7 @@ export function WebhooksSettingsTab() {
       </div>
 
       {error ? (
-        <div className='flex items-center justify-between gap-4 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive'>
+        <div className='flex items-center justify-between gap-4 rounded-lg border border-destructive px-4 py-3 text-sm text-destructive'>
           <span>{getErrorMessage(error, t('webhooks.loadFailed'))}</span>
           <Button variant='outline' size='sm' className={WEBHOOK_BUTTON_CLASS} onClick={() => void refetch()}>
             {t('webhooks.retry')}

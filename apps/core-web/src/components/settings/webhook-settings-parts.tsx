@@ -183,7 +183,6 @@ export function WebhookSecretDialog(props: {
               {t('webhooks.secretDialog.copy')}
             </Button>
           </div>
-          <p className='text-xs text-muted-foreground'>{t('webhooks.secretDialog.description')}</p>
         </div>
         <DialogFooter>
           <Button className={WEBHOOK_BUTTON_CLASS} onClick={props.onClose}>

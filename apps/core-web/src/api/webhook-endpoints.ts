@@ -39,36 +39,45 @@ export function useWebhookEndpoints(enabled = true) {
   })
 }
 
-function useInvalidatingMutation<TVariables, TResult>(mutationFn: (variables: TVariables) => Promise<TResult>) {
+export function useCreateWebhookEndpoint() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn,
+    mutationKey: [...webhookEndpointKeys.all, 'create'],
+    mutationFn: (payload: CreateWebhookEndpointPayload) =>
+      postJson<WebhookEndpointWithSecret>('/api/webhook-endpoints', 'Failed to create webhook endpoint', payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: webhookEndpointKeys.all })
     },
   })
 }
 
-export function useCreateWebhookEndpoint() {
-  return useInvalidatingMutation((payload: CreateWebhookEndpointPayload) =>
-    postJson<WebhookEndpointWithSecret>('/api/webhook-endpoints', 'Failed to create webhook endpoint', payload),
-  )
-}
-
 export function useRotateWebhookEndpoint() {
-  return useInvalidatingMutation((id: string) =>
-    postJson<WebhookEndpointWithSecret>(`/api/webhook-endpoints/${id}/rotate`, 'Failed to rotate webhook secret'),
-  )
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...webhookEndpointKeys.all, 'rotate'],
+    mutationFn: (id: string) =>
+      postJson<WebhookEndpointWithSecret>(`/api/webhook-endpoints/${id}/rotate`, 'Failed to rotate webhook secret'),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: webhookEndpointKeys.all })
+    },
+  })
 }
 
 export function useRevokeWebhookEndpoint() {
-  return useInvalidatingMutation((id: string) =>
-    postJson<WebhookEndpoint>(`/api/webhook-endpoints/${id}/revoke`, 'Failed to revoke webhook endpoint'),
-  )
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: [...webhookEndpointKeys.all, 'revoke'],
+    mutationFn: (id: string) =>
+      postJson<WebhookEndpoint>(`/api/webhook-endpoints/${id}/revoke`, 'Failed to revoke webhook endpoint'),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: webhookEndpointKeys.all })
+    },
+  })
 }
 
 export function useTestPingWebhookEndpoint() {
   return useMutation({
+    mutationKey: [...webhookEndpointKeys.all, 'test-ping'],
     mutationFn: (id: string) =>
       postJson<WebhookTestPingResult>(`/api/webhook-endpoints/${id}/test-ping`, 'Failed to send test ping'),
   })
