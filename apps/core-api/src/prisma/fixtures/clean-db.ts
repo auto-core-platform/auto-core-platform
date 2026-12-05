@@ -21,6 +21,10 @@ export interface TableCleaner {
  */
 export const TABLE_CLEANERS: TableCleaner[] = [
   {
+    table: 'webhook_deliveries',
+    clean: (p) => p.webhookDelivery.deleteMany(),
+  },
+  {
     table: 'webhook_endpoints',
     clean: (p) => p.webhookEndpoint.deleteMany(),
   },

@@ -6,10 +6,15 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
 } from '@nestjs/common';
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import {
   CreateWebhookEndpointDto,
+  ListWebhookDeliveriesQueryDto,
+  ReplayWebhookDeliveriesDto,
+  WebhookDeliveryListResponseDto,
+  WebhookReplayResponseDto,
   WebhookEndpointListResponseDto,
   WebhookEndpointResponseDto,
   WebhookEndpointWithSecretResponseDto,
@@ -55,6 +60,34 @@ export class WebhookEndpointController {
     @Param('id', ParseUUIDPipe) id: string,
   ): Promise<WebhookTestPingResponseDto> {
     return this.endpoints.testPing(id);
+  }
+
+  @Post(':id/enable')
+  @HttpCode(200)
+  @ApiOkResponse({ type: WebhookEndpointResponseDto })
+  enable(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<WebhookEndpointResponseDto> {
+    return this.endpoints.enable(id);
+  }
+
+  @Get(':id/deliveries')
+  @ApiOkResponse({ type: WebhookDeliveryListResponseDto })
+  listDeliveries(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ListWebhookDeliveriesQueryDto,
+  ): Promise<WebhookDeliveryListResponseDto> {
+    return this.endpoints.listDeliveries(id, query.status);
+  }
+
+  @Post(':id/replay')
+  @HttpCode(200)
+  @ApiOkResponse({ type: WebhookReplayResponseDto })
+  replay(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: ReplayWebhookDeliveriesDto,
+  ): Promise<WebhookReplayResponseDto> {
+    return this.endpoints.replay(id, dto);
   }
 
   @Post(':id/revoke')

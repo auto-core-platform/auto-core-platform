@@ -7,7 +7,11 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import { AuditLogAction, type WebhookEndpoint } from '@prisma/client';
+import {
+  AuditLogAction,
+  type WebhookDeliveryStatus,
+  type WebhookEndpoint,
+} from '@prisma/client';
 import { AuditService } from '../../audit/audit.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import type { PermissionId } from '../../permissions/permission-catalogue.js';
@@ -15,6 +19,9 @@ import { PermissionResolver } from '../../permissions/permission-resolver.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type {
   CreateWebhookEndpointDto,
+  ReplayWebhookDeliveriesDto,
+  WebhookDeliveryListResponseDto,
+  WebhookReplayResponseDto,
   WebhookEndpointListResponseDto,
   WebhookEndpointResponseDto,
   WebhookEndpointWithSecretResponseDto,
@@ -25,7 +32,13 @@ import {
   encryptWebhookSecret,
   generateWebhookSecret,
   resolveWebhookKek,
+  webhookEnvelopeContext,
 } from './webhook-secret-envelope.js';
+import {
+  WEBHOOK_DISABLED_REASONS,
+  webhookEventTypeMatches,
+  type WebhookDisabledReason,
+} from './webhook-delivery.policy.js';
 import { WebhookSenderService } from './webhook-sender.service.js';
 import { checkWebhookUrl } from './webhook-target-policy.js';
 
@@ -33,6 +46,12 @@ export const WEBHOOK_ENDPOINT_AUDIT_ENTITY_TYPE = 'WebhookEndpoint';
 export const WEBHOOK_ENDPOINT_AUDIT_SOURCE = 'webhook-endpoints';
 /** How long the previous secret keeps signing and verifying after a rotation. */
 export const WEBHOOK_PREVIOUS_SECRET_GRACE_MS = 24 * 60 * 60 * 1000;
+
+/** Events one replay call covers; the response carries `nextFromSequence` for the rest. */
+export const REPLAY_MAX_EVENTS = 1000;
+/** ADR-0042: replay covers events from the last 30 days. */
+export const REPLAY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+const DELIVERY_LIST_LIMIT = 100;
 
 const DENIED_MESSAGE = 'Only tenant owners and admins can manage webhooks.';
 const CREATOR_INCLUDE = { created_by: { select: { email: true } } } as const;
@@ -82,8 +101,13 @@ export class WebhookEndpointService {
     const id = randomUUID();
     const secret = generateWebhookSecret();
     const row = await this.prisma.$transaction(async (tx) => {
+      const latest = await tx.domainEvent.aggregate({
+        where: { tenant_id: tenantId },
+        _max: { sequence: true },
+      });
       const created = await tx.webhookEndpoint.create({
         data: {
+          start_sequence: latest._max.sequence ?? BigInt(0),
           id,
           tenant_id: tenantId,
           name: dto.name.trim(),
@@ -91,7 +115,7 @@ export class WebhookEndpointService {
           event_types: dto.eventTypes ?? [],
           secret_current_envelope: encryptWebhookSecret(
             secret,
-            envelopeContext(tenantId, id),
+            webhookEnvelopeContext(tenantId, id),
             kek,
           ),
           created_by_user_id: actorUserId,
@@ -125,7 +149,7 @@ export class WebhookEndpointService {
         data: {
           secret_current_envelope: encryptWebhookSecret(
             secret,
-            envelopeContext(tenantId, id),
+            webhookEnvelopeContext(tenantId, id),
             kek,
           ),
           secret_previous_envelope: existing.secret_current_envelope,
@@ -158,7 +182,7 @@ export class WebhookEndpointService {
     const kek = requireKek();
     const endpoint = await this.findActive(tenantId, id);
 
-    const context = envelopeContext(tenantId, id);
+    const context = webhookEnvelopeContext(tenantId, id);
     const envelopes = [endpoint.secret_current_envelope];
     if (previousActive(endpoint, now) && endpoint.secret_previous_envelope) {
       envelopes.push(endpoint.secret_previous_envelope);
@@ -174,6 +198,157 @@ export class WebhookEndpointService {
 
     const result = await this.sender.send(endpoint.url, secrets, body, now);
     return { ...result, delivered: result.outcome === 'DELIVERED' };
+  }
+
+  /** Clears an automatic or manual disable. Pending deliveries resume in sequence order. */
+  async enable(
+    id: string,
+    now: Date = new Date(),
+  ): Promise<WebhookEndpointResponseDto> {
+    const { tenantId, actorUserId } =
+      await this.assertManager('api_key.create');
+    await this.assertWriteEnabled(tenantId);
+    const existing = await this.findActive(tenantId, id);
+    if (existing.enabled) {
+      return toResponse(existing, now);
+    }
+    const row = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.webhookEndpoint.update({
+        where: { tenant_id_id: { tenant_id: tenantId, id } },
+        data: {
+          enabled: true,
+          disabled_reason: null,
+          disabled_at: null,
+        },
+        include: CREATOR_INCLUDE,
+      });
+      await this.recordAudit(tx, id, actorUserId, AuditLogAction.UPDATE, {
+        before: { enabled: false, disabledReason: existing.disabled_reason },
+        after: { enabled: true },
+      });
+      return updated;
+    });
+    return toResponse(row, now);
+  }
+
+  /** Latest deliveries of one endpoint, newest event first. */
+  async listDeliveries(
+    id: string,
+    status?: WebhookDeliveryStatus,
+  ): Promise<WebhookDeliveryListResponseDto> {
+    const { tenantId } = await this.assertManager('api_key.read');
+    await this.findEndpoint(tenantId, id);
+    const rows = await this.prisma.webhookDelivery.findMany({
+      where: {
+        tenant_id: tenantId,
+        endpoint_id: id,
+        ...(status ? { status } : {}),
+      },
+      orderBy: { event_sequence: 'desc' },
+      take: DELIVERY_LIST_LIMIT,
+    });
+    return {
+      data: rows.map((row) => ({
+        id: row.id,
+        eventId: row.domain_event_id,
+        sequence: row.event_sequence.toString(),
+        eventType: row.event_type,
+        status: row.status,
+        attempts: row.attempt_count,
+        nextAttemptAt: row.next_attempt_at,
+        lastOutcome: row.last_outcome,
+        lastStatusCode: row.last_status_code,
+        deadReason: row.dead_reason,
+        deliveredAt: row.delivered_at,
+      })),
+    };
+  }
+
+  /**
+   * Replays events from a sequence for one endpoint. Events without a delivery get one, dead-lettered
+   * deliveries are queued again, delivered ones are never touched. The dispatcher sends pending rows in
+   * sequence order, so a replay cannot reorder what the endpoint receives.
+   */
+  async replay(
+    id: string,
+    dto: ReplayWebhookDeliveriesDto,
+    now: Date = new Date(),
+  ): Promise<WebhookReplayResponseDto> {
+    const { tenantId } = await this.assertManager('api_key.create');
+    await this.assertWriteEnabled(tenantId);
+    const endpoint = await this.findActive(tenantId, id);
+
+    const events = await this.prisma.domainEvent.findMany({
+      where: {
+        tenant_id: tenantId,
+        sequence: { gte: BigInt(dto.fromSequence) },
+        occurred_at: { gte: new Date(now.getTime() - REPLAY_WINDOW_MS) },
+      },
+      orderBy: [{ sequence: 'asc' }, { id: 'asc' }],
+      take: REPLAY_MAX_EVENTS + 1,
+      select: { id: true, sequence: true, event_type: true },
+    });
+    const window = events.slice(0, REPLAY_MAX_EVENTS);
+    const nextFromSequence =
+      events.length > REPLAY_MAX_EVENTS
+        ? events[REPLAY_MAX_EVENTS].sequence.toString()
+        : null;
+    const matching = window.filter((event) =>
+      webhookEventTypeMatches(endpoint.event_types, event.event_type),
+    );
+
+    return this.prisma.$transaction(async (tx) => {
+      const existing = await tx.webhookDelivery.findMany({
+        where: {
+          tenant_id: tenantId,
+          endpoint_id: id,
+          domain_event_id: { in: matching.map((event) => event.id) },
+        },
+        select: { domain_event_id: true, status: true },
+      });
+      const byEvent = new Map(
+        existing.map((row) => [row.domain_event_id, row.status]),
+      );
+      const missing = matching.filter((event) => !byEvent.has(event.id));
+      const deadIds = matching
+        .filter((event) => byEvent.get(event.id) === 'DEAD')
+        .map((event) => event.id);
+      await tx.webhookDelivery.createMany({
+        data: missing.map((event) => ({
+          tenant_id: tenantId,
+          endpoint_id: id,
+          domain_event_id: event.id,
+          event_sequence: event.sequence,
+          event_type: event.event_type,
+          next_attempt_at: now,
+        })),
+        skipDuplicates: true,
+      });
+      const requeued = await tx.webhookDelivery.updateMany({
+        where: {
+          tenant_id: tenantId,
+          endpoint_id: id,
+          status: 'DEAD',
+          domain_event_id: { in: deadIds },
+        },
+        data: {
+          status: 'PENDING',
+          attempt_count: 0,
+          first_attempt_at: null,
+          next_attempt_at: now,
+          dead_at: null,
+          dead_reason: null,
+        },
+      });
+      return {
+        created: missing.length,
+        requeued: requeued.count,
+        alreadyDelivered: [...byEvent.values()].filter(
+          (status) => status === 'DELIVERED',
+        ).length,
+        nextFromSequence,
+      };
+    });
   }
 
   /** Idempotent. A revoked endpoint is disabled and can no longer be rotated or pinged. */
@@ -286,11 +461,6 @@ export class WebhookEndpointService {
   }
 }
 
-/** AAD of both envelope layers: a blob copied to another tenant or endpoint no longer decrypts. */
-function envelopeContext(tenantId: string, endpointId: string): string {
-  return `webhook-endpoint:${tenantId}:${endpointId}`;
-}
-
 function requireKek(): Buffer {
   const kek = resolveWebhookKek();
   if (!kek) {
@@ -323,7 +493,13 @@ function toResponse(row: EndpointRow, now: Date): WebhookEndpointResponseDto {
     createdByEmail: row.created_by?.email ?? null,
     secretRotatedAt: row.secret_rotated_at,
     revokedAt: row.revoked_at,
+    disabledReason: toDisabledReason(row.disabled_reason),
+    disabledAt: row.disabled_at,
   };
+}
+
+function toDisabledReason(value: string | null): WebhookDisabledReason | null {
+  return WEBHOOK_DISABLED_REASONS.find((reason) => reason === value) ?? null;
 }
 
 /** Audit payload: identifying fields only, never an envelope or a secret. */

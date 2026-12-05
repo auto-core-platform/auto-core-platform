@@ -305,6 +305,16 @@ AUT-1152 implements the public appointment request (`POST /public/v1/appointment
 - **Proposal expiry** is min(7 days, requested start).
 - **Not implemented** (follow-ups): reschedule/cancel, `order-status:read`, source key on the order, approver link, batch-apply decision input, expiry/anonymisation sweeper, per-key proposal limit, realtime emit, owner scope check, webhook delivery rows.
 
+## Implementation notes (AUT-1157)
+
+- **Task runner adapter.** Cloud Tasks is not wired for webhooks in QA, so the cron runner `webhook-delivery-runner` (every minute; Cloud Scheduler in `http` mode) fans out and sends. Retry timing lives on `webhook_deliveries.next_attempt_at`, not in the runner, so a Cloud Tasks adapter only changes who calls `WebhookDispatchService`. The retry semantics are the ones in section 8.
+- **Fan-out.** `WebhookFanoutService` reads domain events after the per-tenant cursor `webhook_fanout.v1` and writes one `webhook_deliveries` row per enabled, matching endpoint (`UNIQUE tenant_id, endpoint_id, domain_event_id`). An endpoint only gets events with `sequence` above its `start_sequence`, taken when it was created; older ones are replayable. With the flag off the cursor moves and no row is written.
+- **Order.** Per endpoint only the lowest-sequence `PENDING` row may be attempted. A retry holds later events back; a dead letter on a healthy endpoint releases them.
+- **`webhook-id`** is `msg_<delivery id>`: stable for one event and one endpoint across retries, a requeued dead letter and replays.
+- **Auto-disable** follows section 8: a dead letter disables the endpoint when nothing was delivered in the last 72 h (`AUTH_FAILURES` for 401/403, else `REPEATED_FAILURES`), and a 410 disables at once (`ENDPOINT_GONE`). `POST /webhook-endpoints/:id/enable` re-enables.
+- **Replay.** `POST /webhook-endpoints/:id/replay { fromSequence }` (session, OWNER/ADMIN, flag on) creates missing rows, requeues dead letters and leaves delivered rows alone, for events of the last 30 days, at most 1000 per call (`nextFromSequence`).
+- **Not in this ticket:** the OWNER/ADMIN notification on auto-disable and the 30-day dead-letter purge (N2-4), the endpoint-to-key link and revoke-with-key (H5), and a per-attempt log table (attempts are logged as metadata only).
+
 ## Consequences
 
 **Positive**

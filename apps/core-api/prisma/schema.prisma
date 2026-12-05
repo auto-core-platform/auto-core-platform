@@ -225,6 +225,7 @@ model Tenant {
   tenantApiKeys                    TenantApiKey[]
   scannerIntegrations              ScannerIntegration[]
   webhookEndpoints                 WebhookEndpoint[]
+  webhookDeliveries                WebhookDelivery[]
   scannerInstallations             ScannerInstallation[]
   scannerStorageMappings           ScannerStorageMapping[]
   scannerUserLinks                 ScannerUserLink[]
@@ -892,6 +893,8 @@ model DocumentBrandExtraction {
   model_id               String?                      @db.VarChar(128)
   prompt_version         String?                      @db.VarChar(64)
   attempt_count          Int                          @default(0)
+  /// Start of the 24 h retry window; null until the first attempt and after a replay.
+  first_attempt_at       DateTime?
   dispatch_count         Int                          @default(0)
   lease_token            String?                      @db.VarChar(64)
   lease_until            DateTime?
@@ -1734,14 +1737,14 @@ model TenantApiKey {
 /// wrapped by SECRET_ENCRYPTION_KEY), never hashed: Standard Webhooks signing needs the key material back.
 /// Two slots support rotation: the current secret and the previous one until `previous_secret_expires_at`.
 model WebhookEndpoint {
-  id                         String    @id @default(uuid())
+  id                         String            @id @default(uuid())
   tenant_id                  String
-  tenant                     Tenant    @relation(fields: [tenant_id], references: [id])
+  tenant                     Tenant            @relation(fields: [tenant_id], references: [id])
   name                       String
   url                        String
   /// Event type filters. Empty means all events (fan-out itself is N2-3b).
-  event_types                String[]  @default([])
-  enabled                    Boolean   @default(true)
+  event_types                String[]          @default([])
+  enabled                    Boolean           @default(true)
   /// Envelope blob of the current signing secret. Never plaintext.
   secret_current_envelope    String
   /// Envelope blob of the previous secret during rotation, otherwise null.
@@ -1749,15 +1752,58 @@ model WebhookEndpoint {
   previous_secret_expires_at DateTime?
   secret_rotated_at          DateTime?
   created_by_user_id         String?
-  created_by                 User?     @relation("WebhookEndpointCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  created_by                 User?             @relation("WebhookEndpointCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
   revoked_by_user_id         String?
-  revoked_by                 User?     @relation("WebhookEndpointRevokedBy", fields: [revoked_by_user_id], references: [id], onDelete: SetNull)
-  created_at                 DateTime  @default(now())
+  revoked_by                 User?             @relation("WebhookEndpointRevokedBy", fields: [revoked_by_user_id], references: [id], onDelete: SetNull)
+  created_at                 DateTime          @default(now())
   revoked_at                 DateTime?
+  /// AUT-1157: set when the endpoint was switched off automatically (e.g. AUTH_FAILURES). Null while enabled or manually disabled.
+  disabled_reason            String?
+  disabled_at                DateTime?
+  /// Domain events up to this sequence predate the endpoint and are never fanned out to it (replay can send them).
+  start_sequence             BigInt            @default(0)
+  deliveries                 WebhookDelivery[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id, created_at])
   @@map("webhook_endpoints")
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  DELIVERED
+  DEAD
+}
+
+/// AUT-1157: one signed delivery of one domain event to one endpoint. The unique key makes fan-out and replay
+/// idempotent; `event_sequence` keeps per-endpoint delivery in per-tenant event order.
+model WebhookDelivery {
+  id               String                @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant                @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  endpoint_id      String
+  endpoint         WebhookEndpoint       @relation(fields: [tenant_id, endpoint_id], references: [tenant_id, id], onDelete: Restrict)
+  domain_event_id  String
+  domain_event     DomainEvent           @relation(fields: [tenant_id, domain_event_id], references: [tenant_id, id], onDelete: Restrict)
+  event_sequence   BigInt
+  event_type       String
+  status           WebhookDeliveryStatus @default(PENDING)
+  attempt_count    Int                   @default(0)
+  /// Start of the 24 h retry window; null until the first attempt and after a replay.
+  first_attempt_at DateTime?
+  next_attempt_at  DateTime
+  last_outcome     String?
+  last_status_code Int?
+  delivered_at     DateTime?
+  dead_at          DateTime?
+  dead_reason      String?
+  created_at       DateTime              @default(now())
+  updated_at       DateTime              @updatedAt
+
+  @@unique([tenant_id, endpoint_id, domain_event_id])
+  @@index([tenant_id, endpoint_id, status, event_sequence], map: "webhook_deliveries_endpoint_status_sequence_idx")
+  @@index([status, next_attempt_at])
+  @@map("webhook_deliveries")
 }
 
 enum ScannerProvider {
@@ -4232,19 +4278,19 @@ enum WorkshopVoiceNoteDraftStatus {
 }
 
 model Bay {
-  id             String          @id @default(uuid())
-  tenant_id      String
-  tenant         Tenant          @relation(fields: [tenant_id], references: [id])
-  site_id        String
-  site           Site            @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
-  name           String
-  is_active      Boolean         @default(true)
-  sort_order     Int             @default(0)
-  workshopOrders WorkshopOrder[]
-  workshopTasks  WorkshopTask[]  @relation("WorkshopTaskBay")
+  id              String                   @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant                   @relation(fields: [tenant_id], references: [id])
+  site_id         String
+  site            Site                     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  name            String
+  is_active       Boolean                  @default(true)
+  sort_order      Int                      @default(0)
+  workshopOrders  WorkshopOrder[]
+  workshopTasks   WorkshopTask[]           @relation("WorkshopTaskBay")
   bookingRequests WorkshopBookingRequest[]
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  createdAt       DateTime                 @default(now())
+  updatedAt       DateTime                 @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, name])
@@ -4723,6 +4769,7 @@ model DomainEvent {
   occurrence_key     String
   payload            Json?
   consumerDeliveries DomainEventConsumerDelivery[]
+  webhookDeliveries  WebhookDelivery[]
 
   @@unique([tenant_id, occurrence_key])
   @@unique([tenant_id, id])
@@ -4994,23 +5041,23 @@ model TyreStorageSettings {
 }
 
 model TyreSet {
-  id                  String            @id @default(uuid())
+  id                  String               @id @default(uuid())
   tenant_id           String
-  tenant              Tenant            @relation(fields: [tenant_id], references: [id])
+  tenant              Tenant               @relation(fields: [tenant_id], references: [id])
   /// TS-NNNNNN, sequential per tenant, never reused (TyreSetSequence).
   number              String
   customer_id         String
-  customer            Customer          @relation(fields: [customer_id], references: [id])
+  customer            Customer             @relation(fields: [customer_id], references: [id])
   vehicle_id          String?
-  vehicle             Vehicle?          @relation(fields: [vehicle_id], references: [id])
+  vehicle             Vehicle?             @relation(fields: [vehicle_id], references: [id])
   site_id             String
-  site                Site              @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  site                Site                 @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   location_id         String?
-  location            StorageLocation?  @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: SetNull)
+  location            StorageLocation?     @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: SetNull)
   label               String
   season              TyreSeason
-  tyre_count          Int               @default(4)
-  rim_type            TyreRimType       @default(NONE)
+  tyre_count          Int                  @default(4)
+  rim_type            TyreRimType          @default(NONE)
   brand               String?
   model               String?
   dimension           String?
@@ -5018,19 +5065,19 @@ model TyreSet {
   tread_depth_mm_json Json?
   positions_json      Json?
   condition_notes     String?
-  status              TyreSetStatus     @default(IN_STORAGE)
-  stored_since        DateTime?         @db.Date
-  last_change_on      DateTime?         @db.Date
-  planned_swap_on     DateTime?         @db.Date
+  status              TyreSetStatus        @default(IN_STORAGE)
+  stored_since        DateTime?            @db.Date
+  last_change_on      DateTime?            @db.Date
+  planned_swap_on     DateTime?            @db.Date
   bin_label           String?
   created_by_user_id  String?
-  idempotency_key     String?           @db.VarChar(128)
-  request_hash        String?           @db.Char(64)
+  idempotency_key     String?              @db.VarChar(128)
+  request_hash        String?              @db.Char(64)
   events              TyreSetEvent[]
   preparations        TyreSetPreparation[]
   tyre_measurements   TyreMeasurement[]
-  createdAt           DateTime          @default(now())
-  updatedAt           DateTime          @updatedAt
+  createdAt           DateTime             @default(now())
+  updatedAt           DateTime             @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, number])
@@ -6351,7 +6398,7 @@ model WorkshopAppointmentType {
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
 
-  bookingRequests          WorkshopBookingRequest[]
+  bookingRequests WorkshopBookingRequest[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
@@ -6361,27 +6408,27 @@ model WorkshopAppointmentType {
 
 /// AUT-1147 ADR-0041 §3: per-site online booking settings (public slug only in N1-2a).
 model WorkshopOnlineBookingSettings {
-  id          String   @id @default(uuid())
-  tenant_id   String
-  tenant      Tenant   @relation(fields: [tenant_id], references: [id])
-  site_id     String
-  site        Site     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  id                   String   @id @default(uuid())
+  tenant_id            String
+  tenant               Tenant   @relation(fields: [tenant_id], references: [id])
+  site_id              String
+  site                 Site     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   /// Globally unique through a raw-SQL index in the migration (ADR-0041 §3); the schema lint forbids a global @unique.
-  public_slug String   @db.VarChar(48)
+  public_slug          String   @db.VarChar(48)
   /// AUT-1151 ADR-0041 §6: max online bookings per local day at this site.
-  daily_online_cap     Int @default(4)
+  daily_online_cap     Int      @default(4)
   /// Max unexpired HELD requests at this site.
-  max_open_holds       Int @default(20)
+  max_open_holds       Int      @default(20)
   /// Max share (1-100) of the day's bookable bay-minutes that online bookings may occupy.
-  online_share_percent Int @default(50)
+  online_share_percent Int      @default(50)
   /// Lifetime of a verified hold (2-72 hours).
-  hold_ttl_hours       Int @default(24)
+  hold_ttl_hours       Int      @default(24)
   /// Earliest bookable slot start relative to now.
-  min_lead_hours       Int @default(24)
+  min_lead_hours       Int      @default(24)
   /// Booking horizon in days.
-  max_days_ahead       Int @default(42)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
+  max_days_ahead       Int      @default(42)
+  createdAt            DateTime @default(now())
+  updatedAt            DateTime @updatedAt
 
   @@unique([tenant_id, site_id])
   @@unique([tenant_id, public_slug])
