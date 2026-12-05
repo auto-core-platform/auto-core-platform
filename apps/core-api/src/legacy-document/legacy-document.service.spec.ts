@@ -1,3 +1,4 @@
+import type { LegacyDocumentDetailDto } from './legacy-document.dto.js';
 import { ForbiddenException, NotFoundException } from '@nestjs/common';
 import { LegacyDocumentService } from './legacy-document.service.js';
 
@@ -56,7 +57,9 @@ describe('LegacyDocumentService', () => {
 
   it('audits a legal hold toggle and only writes the hold flag', async () => {
     const { service, tx, audit } = build({ legal_hold: false });
-    jest.spyOn(service, 'findOne').mockResolvedValue({});
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue({});
     await service.setLegalHold('d1', { legal_hold: true, reason: 'audit' });
     expect(tx.legacyDocument.update).toHaveBeenCalledWith({
       where: { id: 'd1' },
@@ -79,7 +82,9 @@ describe('LegacyDocumentService', () => {
 
   it('does not audit an unchanged hold', async () => {
     const { service, tx, audit } = build({ legal_hold: true });
-    jest.spyOn(service, 'findOne').mockResolvedValue({});
+    jest
+      .spyOn(service, 'findOne')
+      .mockResolvedValue({});
     await service.setLegalHold('d1', { legal_hold: true });
     expect(tx.legacyDocument.update).not.toHaveBeenCalled();
     expect(audit.recordTenantMutation).not.toHaveBeenCalled();
