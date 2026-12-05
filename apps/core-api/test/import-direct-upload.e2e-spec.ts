@@ -392,6 +392,9 @@ describe('Direct GCS import upload (e2e)', () => {
         join(process.cwd(), 'test/fixtures/migration-csv-v1/manifest.json'),
       ),
     );
+    manifest.files = manifest.files.filter(
+      (entry) => entry.name !== 'stock_opening.csv',
+    );
     manifest.control_totals.stock_value = '100.00';
 
     const started = await startDirectUpload({

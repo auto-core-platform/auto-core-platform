@@ -5,6 +5,21 @@ import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
+import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
+import { ENTITY_ACTION_IDS, executeEntityAction, findEntityActionById } from '@/features/actions/entity-action'
+import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import {
+  LISTING_EXPORT_ASSERTION_FIELDS,
+  listVehicleListingActions,
+  listingAssertionValues,
+  listingActionChildId,
+  listingChannelActionId,
+  type ListingExportAssertionKey,
+  type VehicleListingActionContext,
+  type VehicleListingActionDefinition,
+  type VehicleListingActionRecord,
+} from '@/features/actions/vehicle-listing-actions'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
 import {
@@ -67,10 +82,35 @@ function resolveReceivedPurchaseId(
   return received?.id ?? null
 }
 
+type ListingActionProps = {
+  definitions: VehicleListingActionDefinition[]
+  record: VehicleListingActionRecord
+  runContext: VehicleListingActionContext
+  role: string | undefined
+}
+
+const ASSERTION_BUTTONS = [
+  { segment: 'present', value: true },
+  { segment: 'absent', value: false },
+  { segment: 'unset', value: null },
+] as const
+
+const EQUIPMENT_BUTTONS = [
+  { segment: 'present', value: true, assertion: 'PRESENT' },
+  { segment: 'absent', value: false, assertion: 'ABSENT' },
+  { segment: 'unset', value: null, assertion: null },
+] as const
+
+function assertionVariant(current: boolean | null, value: boolean | null) {
+  if (current !== value) return value === null ? 'ghost' : 'outline'
+  return value === null ? 'secondary' : 'default'
+}
+
 function TriStateAssertion({
   label,
   value,
-  onChange,
+  actions,
+  assertionKey,
   issues,
   field,
   presentLabel,
@@ -82,45 +122,31 @@ function TriStateAssertion({
   absentLabel: string
   unsetLabel: string
   value: boolean | null
-  onChange: (next: boolean | null) => void
+  actions: ListingActionProps
+  assertionKey: ListingExportAssertionKey
   issues: Array<{ field: string; message: string }>
   field: string
 }) {
+  const texts = { present: presentLabel, absent: absentLabel, unset: unsetLabel }
+  const parentId = listingActionChildId(ENTITY_ACTION_IDS.vehicleListingExportAssertion, assertionKey)
   return (
     <div className="space-y-1 rounded-md border p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm font-medium">{label}</span>
         <div className="flex gap-1">
-          <Button
-            type="button"
-            size="sm"
-            variant={value === true ? 'default' : 'outline'}
-            aria-pressed={value === true}
-            aria-label={`${label}: ${presentLabel}`}
-            onClick={() => onChange(true)}
-          >
-            {presentLabel}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={value === false ? 'default' : 'outline'}
-            aria-pressed={value === false}
-            aria-label={`${label}: ${absentLabel}`}
-            onClick={() => onChange(false)}
-          >
-            {absentLabel}
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            variant={value === null ? 'secondary' : 'ghost'}
-            aria-pressed={value === null}
-            aria-label={`${label}: ${unsetLabel}`}
-            onClick={() => onChange(null)}
-          >
-            {unsetLabel}
-          </Button>
+          {ASSERTION_BUTTONS.map((state) => (
+            <RegistryActionByIdButton
+              key={state.segment}
+              {...actions}
+              actionId={`${parentId}.${state.segment}`}
+              size="sm"
+              showIcon={false}
+              label={texts[state.segment]}
+              variant={assertionVariant(value, state.value)}
+              aria-pressed={value === state.value}
+              aria-label={`${label}: ${texts[state.segment]}`}
+            />
+          ))}
         </div>
       </div>
       <ListingFieldErrors issues={issues} field={field} />
@@ -145,6 +171,7 @@ export default function VehicleListingEditorPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { t, i18n } = useTranslation('vehicleStock')
+  const role = useActiveSessionRole()
 
   React.useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
@@ -303,7 +330,7 @@ export default function VehicleListingEditorPage() {
     return map
   }, [equipmentAssignment.data?.selections])
 
-  const setEquipmentAssertion = async (
+  const setEquipmentAssertion = React.useCallback(async (
     optionId: string,
     assertion: VehicleEquipmentAssertion | null,
   ) => {
@@ -325,7 +352,7 @@ export default function VehicleListingEditorPage() {
         description: listingToastDescription(t, error),
       })
     }
-  }
+  }, [equipmentAssignment.data, replaceEquipment, t])
 
   const orderedListingPhotos = React.useMemo(() => {
     if (!draft) return []
@@ -340,7 +367,7 @@ export default function VehicleListingEditorPage() {
     return photos.filter((photo) => !draft.photo_ids.includes(photo.id))
   }, [draft, photos])
 
-  const movePhoto = (mediaId: string, direction: -1 | 1) => {
+  const movePhoto = React.useCallback((mediaId: string, direction: -1 | 1) => {
     if (!draft) return
     const index = draft.photo_ids.indexOf(mediaId)
     if (index < 0) return
@@ -350,18 +377,31 @@ export default function VehicleListingEditorPage() {
     const [removed] = nextIds.splice(index, 1)
     nextIds.splice(target, 0, removed)
     updateDraft({ photo_ids: nextIds })
-  }
+  }, [draft, updateDraft])
 
-  const togglePhotoIncluded = (mediaId: string) => {
+  const togglePhotoIncluded = React.useCallback((mediaId: string) => {
     if (!draft) return
     if (draft.photo_ids.includes(mediaId)) {
       updateDraft({ photo_ids: draft.photo_ids.filter((id) => id !== mediaId) })
       return
     }
     updateDraft({ photo_ids: [...draft.photo_ids, mediaId] })
-  }
+  }, [draft, updateDraft])
 
-  const toggleChannelActive = async (platform: string, active: boolean) => {
+  const setAssertion = React.useCallback(
+    (key: ListingExportAssertionKey, value: boolean | null) => {
+      const field = LISTING_EXPORT_ASSERTION_FIELDS[key]
+      updateDraft({ [field]: value } as Pick<ListingDraft, typeof field>)
+    },
+    [updateDraft],
+  )
+
+  const retryCreate = React.useCallback(() => {
+    createAttemptedRef.current = true
+    runCreateListing()
+  }, [runCreateListing])
+
+  const toggleChannelActive = React.useCallback(async (platform: string, active: boolean) => {
     const localDraft = draft
     const localSaved = savedDraft
     clearPendingSave()
@@ -393,16 +433,110 @@ export default function VehicleListingEditorPage() {
         description: listingToastDescription(t, error),
       })
     }
+  }, [abortInFlightSave, applyListing, clearPendingSave, draft, patchChannel, queryClient, savedDraft, t, triggerAutoSave, vehicleId])
+
+  const listingActions = React.useMemo(() => listVehicleListingActions(t), [t])
+  const actionRecord = React.useMemo<VehicleListingActionRecord>(
+    () => ({
+      id: vehicleId,
+      revisionConflict,
+      loadFailed: listingQuery.isError,
+      createFailed: createFailed && !listingQuery.data && !listingQuery.isError,
+      validationFailed: validationQuery.isError,
+      channels: visibleListingChannels(listingQuery.data?.channels ?? [], capabilities).map((channel) => ({
+        platform: channel.platform,
+        active: channel.desired_state === 'ACTIVE',
+      })),
+      listedPhotoIds: orderedListingPhotos.map((photo) => photo.id),
+      excludedPhotos: excludedPhotos.map(({ id, width, height }) => ({ id, width, height })),
+      equipment: equipmentOptions.map((option) => ({
+        id: option.id,
+        label: i18n.language.startsWith('en') ? option.label_en : option.label_de,
+        assertion: equipmentSelectionMap.get(option.id) ?? null,
+      })),
+      assertions: listingAssertionValues(draft),
+    }),
+    [
+      capabilities,
+      createFailed,
+      draft,
+      equipmentOptions,
+      equipmentSelectionMap,
+      excludedPhotos,
+      i18n.language,
+      listingQuery.data,
+      listingQuery.isError,
+      orderedListingPhotos,
+      revisionConflict,
+      validationQuery.isError,
+      vehicleId,
+    ],
+  )
+  const { refetch: refetchListing } = listingQuery
+  const { refetch: refetchValidation } = validationQuery
+  const actionContext = React.useMemo<VehicleListingActionContext>(
+    () => ({
+      navigate,
+      refresh: refreshFromServer,
+      retryLoad: () => void refetchListing(),
+      retryCreate,
+      retryValidation: () => void refetchValidation(),
+      movePhoto,
+      togglePhoto: togglePhotoIncluded,
+      setEquipment: setEquipmentAssertion,
+      setAssertion,
+      setChannelActive: toggleChannelActive,
+    }),
+    [
+      movePhoto,
+      navigate,
+      refetchListing,
+      refetchValidation,
+      refreshFromServer,
+      retryCreate,
+      setAssertion,
+      setEquipmentAssertion,
+      toggleChannelActive,
+      togglePhotoIncluded,
+    ],
+  )
+  usePublishCurrentRecordActions(
+    'vehicle_listing',
+    actionRecord,
+    listingActions,
+    actionContext,
+    role,
+    t('listing.title'),
+  )
+  const actionProps: ListingActionProps = {
+    definitions: listingActions,
+    record: actionRecord,
+    runContext: actionContext,
+    role,
   }
+
+  const runRegistryAction = (actionId: string) => {
+    const action = findEntityActionById(listingActions, actionId, actionRecord, actionContext)
+    if (action?.isAllowedForRole(role) && action.isEnabled(actionRecord)) {
+      executeEntityAction(action, actionRecord, actionContext)
+    }
+  }
+  const runBack = () => runRegistryAction(ENTITY_ACTION_IDS.vehicleListingBack)
+  const runChannelAction = (platform: string, active: boolean) =>
+    runRegistryAction(listingChannelActionId(platform, active))
 
   if (listingQuery.isError) {
     return (
       <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm space-y-3">
         <h2 className="font-medium text-base">{t('listing.loadError.title')}</h2>
         <p className="text-foreground">{t('listing.loadError.description')}</p>
-        <Button size="sm" onClick={() => void listingQuery.refetch()}>
-          {t('listing.loadError.retry')}
-        </Button>
+        <RegistryActionByIdButton
+          {...actionProps}
+          actionId={ENTITY_ACTION_IDS.vehicleListingRetryLoad}
+          size="sm"
+          variant="default"
+          showIcon={false}
+        />
       </div>
     )
   }
@@ -412,15 +546,13 @@ export default function VehicleListingEditorPage() {
       <div className="rounded-lg border border-destructive/40 bg-destructive/5 p-4 text-sm space-y-3">
         <h2 className="font-medium text-base">{t('listing.createError.title')}</h2>
         <p className="text-foreground">{t('listing.createError.description')}</p>
-        <Button
+        <RegistryActionByIdButton
+          {...actionProps}
+          actionId={ENTITY_ACTION_IDS.vehicleListingRetryCreate}
           size="sm"
-          onClick={() => {
-            createAttemptedRef.current = true
-            runCreateListing()
-          }}
-        >
-          {t('listing.createError.retry')}
-        </Button>
+          variant="default"
+          showIcon={false}
+        />
       </div>
     )
   }
@@ -464,7 +596,8 @@ export default function VehicleListingEditorPage() {
             size="icon"
             className="max-sm:min-h-11 max-sm:min-w-11"
             aria-label={t('listing.backToStock')}
-            onClick={() => navigate(APP_ROUTE_PATHS.vehicleStockDetail.replace(':vehicleId', vehicleId))}
+            data-action-id={ENTITY_ACTION_IDS.vehicleListingBack}
+            onClick={() => runBack()}
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -478,9 +611,14 @@ export default function VehicleListingEditorPage() {
         <div className="rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
           <p className="font-medium">{t('listing.revisionConflict.title')}</p>
           <p className="mt-1 text-foreground">{t('listing.revisionConflict.description')}</p>
-          <Button className="mt-3" size="sm" onClick={() => void refreshFromServer()}>
-            {t('listing.revisionConflict.refresh')}
-          </Button>
+          <RegistryActionByIdButton
+            {...actionProps}
+            actionId={ENTITY_ACTION_IDS.vehicleListingRefresh}
+            className="mt-3"
+            size="sm"
+            variant="default"
+            showIcon={false}
+          />
         </div>
       ) : null}
 
@@ -604,7 +742,8 @@ export default function VehicleListingEditorPage() {
               field="export_assertion_damage_free"
               value={draft.export_assertion_damage_free}
               issues={mobileIssues}
-              onChange={(next) => updateDraft({ export_assertion_damage_free: next })}
+              actions={actionProps}
+              assertionKey="damageFree"
             />
             <TriStateAssertion
               label={t('listing.assertions.metallic')}
@@ -614,7 +753,8 @@ export default function VehicleListingEditorPage() {
               field="export_assertion_metallic"
               value={draft.export_assertion_metallic}
               issues={mobileIssues}
-              onChange={(next) => updateDraft({ export_assertion_metallic: next })}
+              actions={actionProps}
+              assertionKey="metallic"
             />
             <TriStateAssertion
               label={t('listing.assertions.guarantee')}
@@ -624,7 +764,8 @@ export default function VehicleListingEditorPage() {
               field="export_assertion_guarantee"
               value={draft.export_assertion_guarantee}
               issues={mobileIssues}
-              onChange={(next) => updateDraft({ export_assertion_guarantee: next })}
+              actions={actionProps}
+              assertionKey="guarantee"
             />
             <TriStateAssertion
               label={t('listing.assertions.jahreswagen')}
@@ -634,7 +775,8 @@ export default function VehicleListingEditorPage() {
               field="export_assertion_jahreswagen"
               value={draft.export_assertion_jahreswagen}
               issues={mobileIssues}
-              onChange={(next) => updateDraft({ export_assertion_jahreswagen: next })}
+              actions={actionProps}
+              assertionKey="jahreswagen"
             />
             <TriStateAssertion
               label={t('listing.assertions.recommendation')}
@@ -644,7 +786,8 @@ export default function VehicleListingEditorPage() {
               field="export_assertion_recommendation"
               value={draft.export_assertion_recommendation}
               issues={mobileIssues}
-              onChange={(next) => updateDraft({ export_assertion_recommendation: next })}
+              actions={actionProps}
+              assertionKey="recommendation"
             />
             <TriStateAssertion
               label={t('listing.assertions.demoVehicle')}
@@ -654,7 +797,8 @@ export default function VehicleListingEditorPage() {
               field="export_assertion_demo_vehicle"
               value={draft.export_assertion_demo_vehicle}
               issues={mobileIssues}
-              onChange={(next) => updateDraft({ export_assertion_demo_vehicle: next })}
+              actions={actionProps}
+              assertionKey="demoVehicle"
             />
           </section>
 
@@ -683,35 +827,33 @@ export default function VehicleListingEditorPage() {
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-2">
-                      <Button
-                        type="button"
+                      <RegistryActionByIdButton
+                        {...actionProps}
+                        actionId={listingActionChildId(ENTITY_ACTION_IDS.vehicleListingMovePhotoUp, photo.id)}
                         size="sm"
-                        variant="outline"
-                        disabled={index <= 0}
+                        showIcon={false}
+                        whenUnavailable="disable"
+                        label={t('listing.photos.moveUp')}
                         aria-label={t('listing.photos.moveUpA11y', { position: index + 1 })}
-                        onClick={() => movePhoto(photo.id, -1)}
-                      >
-                        {t('listing.photos.moveUp')}
-                      </Button>
-                      <Button
-                        type="button"
+                      />
+                      <RegistryActionByIdButton
+                        {...actionProps}
+                        actionId={listingActionChildId(ENTITY_ACTION_IDS.vehicleListingMovePhotoDown, photo.id)}
                         size="sm"
-                        variant="outline"
-                        disabled={index >= draft.photo_ids.length - 1}
+                        showIcon={false}
+                        whenUnavailable="disable"
+                        label={t('listing.photos.moveDown')}
                         aria-label={t('listing.photos.moveDownA11y', { position: index + 1 })}
-                        onClick={() => movePhoto(photo.id, 1)}
-                      >
-                        {t('listing.photos.moveDown')}
-                      </Button>
-                      <Button
-                        type="button"
+                      />
+                      <RegistryActionByIdButton
+                        {...actionProps}
+                        actionId={listingActionChildId(ENTITY_ACTION_IDS.vehicleListingExcludePhoto, photo.id)}
                         size="sm"
                         variant="secondary"
+                        showIcon={false}
+                        label={t('listing.photos.exclude')}
                         aria-label={t('listing.photos.exclude')}
-                        onClick={() => togglePhotoIncluded(photo.id)}
-                      >
-                        {t('listing.photos.exclude')}
-                      </Button>
+                      />
                     </div>
                   </li>
                 ))}
@@ -727,15 +869,14 @@ export default function VehicleListingEditorPage() {
                         · {photo.width}×{photo.height}
                       </span>
                     </div>
-                    <Button
-                      type="button"
+                    <RegistryActionByIdButton
+                      {...actionProps}
+                      actionId={listingActionChildId(ENTITY_ACTION_IDS.vehicleListingIncludePhoto, photo.id)}
                       size="sm"
-                      variant="outline"
+                      showIcon={false}
+                      label={t('listing.photos.include')}
                       aria-label={t('listing.photos.include')}
-                      onClick={() => togglePhotoIncluded(photo.id)}
-                    >
-                      {t('listing.photos.include')}
-                    </Button>
+                    />
                   </li>
                 ))}
               </ul>
@@ -756,36 +897,22 @@ export default function VehicleListingEditorPage() {
                   <div key={option.id} className="rounded border p-2 space-y-2">
                     <p className="text-sm font-medium">{label}</p>
                     <div className="flex gap-1">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={assertion === 'PRESENT' ? 'default' : 'outline'}
-                        aria-pressed={assertion === 'PRESENT'}
-                        aria-label={`${label}: ${t('listing.equipment.present')}`}
-                        onClick={() => void setEquipmentAssertion(option.id, 'PRESENT')}
-                      >
-                        {t('listing.equipment.present')}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={assertion === 'ABSENT' ? 'default' : 'outline'}
-                        aria-pressed={assertion === 'ABSENT'}
-                        aria-label={`${label}: ${t('listing.equipment.absent')}`}
-                        onClick={() => void setEquipmentAssertion(option.id, 'ABSENT')}
-                      >
-                        {t('listing.equipment.absent')}
-                      </Button>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant={assertion === null ? 'secondary' : 'ghost'}
-                        aria-pressed={assertion === null}
-                        aria-label={`${label}: ${t('listing.equipment.unset')}`}
-                        onClick={() => void setEquipmentAssertion(option.id, null)}
-                      >
-                        {t('listing.equipment.unset')}
-                      </Button>
+                      {EQUIPMENT_BUTTONS.map((state) => (
+                        <RegistryActionByIdButton
+                          key={state.segment}
+                          {...actionProps}
+                          actionId={`${listingActionChildId(ENTITY_ACTION_IDS.vehicleListingEquipment, option.id)}.${state.segment}`}
+                          size="sm"
+                          showIcon={false}
+                          label={t(`listing.equipment.${state.segment}`)}
+                          variant={assertionVariant(
+                            assertion === null ? null : assertion === 'PRESENT',
+                            state.value,
+                          )}
+                          aria-pressed={assertion === state.assertion}
+                          aria-label={`${label}: ${t(`listing.equipment.${state.segment}`)}`}
+                        />
+                      ))}
                     </div>
                   </div>
                 )
@@ -800,21 +927,19 @@ export default function VehicleListingEditorPage() {
             {validationQuery.isError ? (
               <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm space-y-2">
                 <p className="text-destructive">{t('listing.portals.validationLoadError')}</p>
-                <Button
-                  type="button"
+                <RegistryActionByIdButton
+                  {...actionProps}
+                  actionId={ENTITY_ACTION_IDS.vehicleListingRetryValidation}
                   size="sm"
-                  variant="outline"
-                  onClick={() => void validationQuery.refetch()}
-                >
-                  {t('listing.loadError.retry')}
-                </Button>
+                  showIcon={false}
+                />
               </div>
             ) : null}
             <ListingChannelTabs
               channels={visibleChannels}
               validationChannels={validationChannels}
               validationFailed={validationQuery.isError}
-              onToggleActive={(platform, active) => void toggleChannelActive(platform, active)}
+              onToggleActive={runChannelAction}
             />
           </section>
 

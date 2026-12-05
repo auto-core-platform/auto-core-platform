@@ -73,6 +73,7 @@ import {
   createVehicleStockDetailActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
+import { listVehicleListingActions } from './vehicle-listing-actions'
 import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
 
 type RecordItem = { id: string; status: string }
@@ -189,6 +190,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVehicleStockDetailActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehiclePurchaseActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehicleSaleActions(passthroughT as TFunction<'vehicleStock'>)),
+      ...listVehicleListingActions(passthroughT as TFunction<'vehicleStock'>),
       ...listVehicleStockReportsActions(passthroughT as TFunction<'vehicleStock'>),
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).create,
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove,

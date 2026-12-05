@@ -17,6 +17,7 @@ const TYRE_SET_FILE: MigrationCsvFileName = 'tyre_sets.csv';
 const VENDOR_FILE: MigrationCsvFileName = 'vendors.csv';
 const LEGACY_DOCUMENT_FILE: MigrationCsvFileName = 'legacy_documents.csv';
 const PART_FILE: MigrationCsvFileName = 'parts.csv';
+const STOCK_OPENING_FILE: MigrationCsvFileName = 'stock_opening.csv';
 
 export function buildCanonicalMigrationIdentityMapping(
   entityType: ImportEntityType,
@@ -57,6 +58,9 @@ export function buildCanonicalMigrationIdentityMapping(
     entityType === ImportEntityType.LEGACY_SERVICE_ORDER
   ) {
     return identityMapping(expectedHeadersForFile(LEGACY_DOCUMENT_FILE));
+  }
+  if (entityType === ImportEntityType.STOCK_OPENING_BALANCE) {
+    return identityMapping(expectedHeadersForFile(STOCK_OPENING_FILE));
   }
   return {};
 }

@@ -190,7 +190,8 @@
     "LABOR_STANDARD_TIME": "Vorgabezeiten",
     "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
     "LEGACY_INVOICE": "Altbelege Rechnungen",
-    "LEGACY_SERVICE_ORDER": "Altbelege Aufträge"
+    "LEGACY_SERVICE_ORDER": "Altbelege Aufträge",
+    "STOCK_OPENING_BALANCE": "Eröffnungsbestand"
   },
   "importField": {
     "customer": {

@@ -71,6 +71,9 @@ describe('Canonical migration reconciliation (e2e)', () => {
     const manifest = parseMigrationManifestJson(
       readFileSync(join(migrationFixtureDir, 'manifest.json')),
     );
+    manifest.files = manifest.files.filter(
+      (entry) => entry.name !== 'stock_opening.csv',
+    );
     manifest.control_totals.stock_value = '100.00';
 
     await request(app.getHttpServer())

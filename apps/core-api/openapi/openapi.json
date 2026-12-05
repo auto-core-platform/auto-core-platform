@@ -17619,6 +17619,7 @@
                       "VEHICLE_DUE_DATE",
                       "VENDOR",
                       "PART",
+                      "STOCK_OPENING_BALANCE",
                       "TYRE_SET"
                     ]
                   },
@@ -17677,6 +17678,7 @@
                 "VEHICLE_DUE_DATE",
                 "VENDOR",
                 "PART",
+                "STOCK_OPENING_BALANCE",
                 "TYRE_SET"
               ],
               "type": "string"
@@ -17838,6 +17840,7 @@
                 "VEHICLE_DUE_DATE",
                 "VENDOR",
                 "PART",
+                "STOCK_OPENING_BALANCE",
                 "TYRE_SET"
               ],
               "type": "string"
@@ -43759,6 +43762,28 @@
           "UNDOING"
         ]
       },
+      "ImportStockValueTotalsDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "string",
+            "description": "Planned stock value in EUR (two decimals)."
+          },
+          "control": {
+            "type": "string",
+            "nullable": true
+          },
+          "difference": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "total",
+          "control",
+          "difference"
+        ]
+      },
       "ImportJobTotalsDto": {
         "type": "object",
         "properties": {
@@ -43779,6 +43804,9 @@
           },
           "flagged_jumps": {
             "type": "number"
+          },
+          "stock_value": {
+            "$ref": "#/components/schemas/ImportStockValueTotalsDto"
           },
           "custom_field_counts": {
             "type": "object",
@@ -44254,6 +44282,7 @@
           "VEHICLE_DUE_DATE",
           "VENDOR",
           "PART",
+          "STOCK_OPENING_BALANCE",
           "TYRE_SET"
         ]
       },
@@ -44399,6 +44428,18 @@
                   "name",
                   "unit",
                   "retail_price"
+                ]
+              },
+              {
+                "entity_type": "STOCK_OPENING_BALANCE",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "part_external_id",
+                  "site_code",
+                  "bin_code",
+                  "quantity",
+                  "unit_cost"
                 ]
               },
               {

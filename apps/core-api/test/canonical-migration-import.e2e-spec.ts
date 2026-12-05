@@ -398,6 +398,39 @@ describe('Canonical migration CSV import (e2e)', () => {
       skip: 3,
       error: 0,
     });
+
+    const stockCsv = readFileSync(
+      join(migrationFixtureDir, 'stock_opening.csv'),
+    );
+    const stockDryRun = await request(app.getHttpServer())
+      .post('/imports')
+      .set('Authorization', authHeader)
+      .field('entityType', 'STOCK_OPENING_BALANCE')
+      .field('sourceSystem', CANONICAL_MIGRATION_FIXTURE_SOURCE_SYSTEM)
+      .field(
+        'mapping',
+        JSON.stringify(
+          buildCanonicalMigrationIdentityMapping('STOCK_OPENING_BALANCE'),
+        ),
+      )
+      .field(
+        'options',
+        JSON.stringify({
+          migration_manifest: parseMigrationManifestJson(
+            readFileSync(join(migrationFixtureDir, 'manifest.json')),
+          ),
+        }),
+      )
+      .attach('file', stockCsv, 'stock_opening.csv')
+      .expect(201);
+
+    expect(stockDryRun.body.totals).toMatchObject({
+      rows: 3,
+      create: 2,
+      skip: 1,
+      error: 0,
+      stock_value: { total: '78.00', control: '78.00', difference: '0.00' },
+    });
   });
 
   it('isolates vendor and part imports across tenants', async () => {
@@ -406,7 +439,10 @@ describe('Canonical migration CSV import (e2e)', () => {
       'canonical-migration-other',
     );
     try {
-      await createTenantAwarePrisma(prisma, otherTenant.tenantId).importSource.create({
+      await createTenantAwarePrisma(
+        prisma,
+        otherTenant.tenantId,
+      ).importSource.create({
         data: {
           tenant_id: otherTenant.tenantId,
           key: CANONICAL_MIGRATION_FIXTURE_SOURCE_SYSTEM,
