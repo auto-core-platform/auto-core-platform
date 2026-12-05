@@ -1,11 +1,9 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { Controller, Get, Module, Req } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import {
-  configureHttpSecurity,
-  resolveTrustedProxyHops,
-} from './http-security.js';
+import { configureHttpSecurity } from './http-security.js';
 
 @Controller('health')
 class HealthController {
@@ -94,8 +92,8 @@ describe('configureHttpSecurity', () => {
     await app.init();
 
     try {
-      // One trusted hop: the proxy appends the real client (9.9.9.9); the
-      // client forged 1.2.3.4 in front of it.
+      // One trusted hop: Cloud Run's front end always appends the address it
+      // saw (9.9.9.9); the client forged 1.2.3.4 in front of it.
       const response = await request(app.getHttpServer())
         .get('/health/ip')
         .set('X-Forwarded-For', '1.2.3.4, 9.9.9.9');
@@ -110,27 +108,22 @@ describe('configureHttpSecurity', () => {
     }
   });
 
-  it('never configures trust proxy as true', () => {
-    const source = readFileSync(
-      new URL('./http-security.ts', import.meta.url),
-      'utf8',
-    );
-    expect(source).not.toMatch(/trust proxy['"]\s*,\s*true/);
+  it('never configures trust proxy as true anywhere in src', () => {
+    const offenders = listSourceFiles(join(import.meta.dirname, '../..'))
+      .filter((file) => !file.endsWith('.spec.ts'))
+      .filter((file) =>
+        /trust proxy['"]\s*,\s*true/.test(readFileSync(file, 'utf8')),
+      );
+    expect(offenders).toEqual([]);
   });
 });
 
-describe('resolveTrustedProxyHops', () => {
-  it('defaults to one hop (direct Cloud Run URL)', () => {
-    expect(resolveTrustedProxyHops(undefined)).toBe(1);
-    expect(resolveTrustedProxyHops('  ')).toBe(1);
+function listSourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) {
+      return listSourceFiles(path);
+    }
+    return entry.name.endsWith('.ts') ? [path] : [];
   });
-
-  it('accepts explicit hop counts', () => {
-    expect(resolveTrustedProxyHops('0')).toBe(0);
-    expect(resolveTrustedProxyHops('2')).toBe(2);
-  });
-
-  it.each(['true', '-1', '1.5', 'abc', '11'])('rejects %s', (value) => {
-    expect(() => resolveTrustedProxyHops(value)).toThrow(/TRUSTED_PROXY_HOPS/);
-  });
-});
+}

@@ -2,6 +2,7 @@ import type { Server as HttpServer } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import helmet from 'helmet';
 import type { AppEnv } from '../../config/env.js';
+import { resolveTrustProxySetting } from './trusted-proxy.js';
 import { resolveCorsOrigins } from './cors-origins.js';
 import {
   configureHttpCors,
@@ -12,26 +13,7 @@ export interface HttpSecurityOptions {
   frontendUrl?: string;
   nodeEnv: AppEnv['NODE_ENV'];
   trustedProxyHops?: string;
-}
-
-// Direct Cloud Run URL: exactly one trusted hop (the Google front end).
-export const DEFAULT_TRUSTED_PROXY_HOPS = 1;
-const MAX_TRUSTED_PROXY_HOPS = 10;
-
-// Express treats a number as "trust this many hops from the socket", so a
-// client-supplied X-Forwarded-For entry is never taken as req.ip. A boolean
-// `true` would trust every hop and is deliberately not expressible here.
-export function resolveTrustedProxyHops(raw: string | undefined): number {
-  const value = raw?.trim();
-  if (!value) {
-    return DEFAULT_TRUSTED_PROXY_HOPS;
-  }
-  if (!/^\d+$/.test(value) || Number(value) > MAX_TRUSTED_PROXY_HOPS) {
-    throw new Error(
-      `TRUSTED_PROXY_HOPS must be an integer between 0 and ${MAX_TRUSTED_PROXY_HOPS}`,
-    );
-  }
-  return Number(value);
+  trustedProxyCidrs?: string;
 }
 
 export function configureHttpSecurity(
@@ -43,7 +25,10 @@ export function configureHttpSecurity(
   };
   expressApplication.set(
     'trust proxy',
-    resolveTrustedProxyHops(options.trustedProxyHops),
+    resolveTrustProxySetting(
+      options.trustedProxyHops,
+      options.trustedProxyCidrs,
+    ),
   );
 
   if (options.nodeEnv === 'production') {

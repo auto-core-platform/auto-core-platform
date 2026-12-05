@@ -11,6 +11,7 @@ export function configureCoreHttpApp(
   options: {
     frontendUrl?: string;
     trustedProxyHops?: string;
+    trustedProxyCidrs?: string;
     nodeEnv: 'development' | 'production' | 'test';
     extraInterceptors?: NestInterceptor[];
   },
@@ -26,5 +27,6 @@ export function configureCoreHttpApp(
     frontendUrl: options.frontendUrl,
     nodeEnv: options.nodeEnv,
     trustedProxyHops: options.trustedProxyHops,
+    trustedProxyCidrs: options.trustedProxyCidrs,
   });
 }

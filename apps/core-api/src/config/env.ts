@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { resolveTrustProxySetting } from '../common/http/trusted-proxy.js';
 import { addSchedulerEnvValidationIssues } from './scheduler-env-validation.js';
 import { parseApprovalBaseUrl } from '../workshop/workshop-estimate-approval-token.helpers.js';
 import {
@@ -20,6 +21,7 @@ export const DOCUMENTED_ENV_KEYS = [
   'LOG_LEVEL',
   'FRONTEND_URL',
   'TRUSTED_PROXY_HOPS',
+  'TRUSTED_PROXY_CIDRS',
   'REDIS_URL',
   'SENTRY_DSN',
   'SENTRY_RELEASE',
@@ -142,6 +144,7 @@ const envSchema = z
     LOG_LEVEL: optionalString,
     FRONTEND_URL: optionalString,
     TRUSTED_PROXY_HOPS: optionalString,
+    TRUSTED_PROXY_CIDRS: optionalString,
     REDIS_URL: optionalString,
     SENTRY_DSN: optionalString,
     SENTRY_RELEASE: optionalString,
@@ -217,6 +220,7 @@ const envSchema = z
   .superRefine((env, ctx) => {
     // Optional everywhere (ADR-0026): unset disables tenant API keys (fail closed); a bad value must still fail boot.
     addApiKeyPepperIssues(ctx, env.API_KEY_PEPPER);
+    addTrustedProxyIssues(ctx, env);
     for (const issue of notificationEnvIssues(env)) {
       if (issue.kind === 'required') {
         addRequiredIssue(ctx, issue.key, undefined);
@@ -321,6 +325,22 @@ export function validateEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
   }
 
   throw new EnvValidationError(missing, invalid);
+}
+
+function addTrustedProxyIssues(
+  ctx: z.RefinementCtx,
+  env: { TRUSTED_PROXY_HOPS?: string; TRUSTED_PROXY_CIDRS?: string },
+): void {
+  try {
+    resolveTrustProxySetting(env.TRUSTED_PROXY_HOPS, env.TRUSTED_PROXY_CIDRS);
+  } catch {
+    ctx.addIssue({
+      code: 'custom',
+      path: ['TRUSTED_PROXY_HOPS'],
+      message: 'invalid',
+      continue: true,
+    });
+  }
 }
 
 function addRequiredIssue(
