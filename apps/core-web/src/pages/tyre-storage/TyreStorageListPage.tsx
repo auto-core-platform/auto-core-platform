@@ -52,7 +52,7 @@ export default function TyreStorageListPage() {
     rows,
     isLoading,
     tableState,
-    pageCount,
+    tableProps,
     pageSizeOptions,
     dueCount,
   } = useTyreStorageListPage()
@@ -187,7 +187,7 @@ export default function TyreStorageListPage() {
             onRowClick: (row) => navigate(APP_ROUTE_PATHS.tyreStorageDetail.replace(':id', row.id)),
           }}
           {...tableState}
-          pageCount={pageCount}
+          {...tableProps}
           pageSizeOptions={pageSizeOptions}
           enableCsvExport={false}
         />

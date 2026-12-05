@@ -12,7 +12,7 @@ afterEach(cleanup)
 
 const EXPECTED_GROUPS: Record<string, readonly SettingsTab[]> = {
   [deSettings.groups.company]: ['legal-entities', 'sites', 'brands', 'employees', 'team'],
-  [deSettings.groups.workshop]: ['bays', 'hours', 'labor', 'locations', 'vehicle-data'],
+  [deSettings.groups.workshop]: ['bays', 'hours', 'labor', 'locations', 'vehicle-data', 'tyre-storage'],
   [deSettings.groups.finance]: ['finance', 'revenue-groups', 'margin-rules'],
   [deSettings.groups.system]: ['voice-translation', 'data-import', 'api-keys', 'audit-logs', 'notifications'],
 }
@@ -26,7 +26,7 @@ function renderOverview(canManage: boolean, customFieldsEnabled = false) {
 }
 
 describe('SettingsOverview (AUT-1051)', () => {
-  it('shows all 18 sections for an admin in exactly the 4 documented groups with no tab strip or select', () => {
+  it('shows all 19 sections for an admin in exactly the 4 documented groups with no tab strip or select', () => {
     renderOverview(true)
 
     expect(screen.queryByTestId('settings-tab-strip')).not.toBeInTheDocument()
@@ -34,7 +34,7 @@ describe('SettingsOverview (AUT-1051)', () => {
     expect(screen.getByRole('searchbox', { name: deSettings.overview.searchLabel })).toBeVisible()
 
     const links = screen.getAllByRole('link')
-    expect(links).toHaveLength(18)
+    expect(links).toHaveLength(19)
     expect(links.map((link) => link.getAttribute('href'))).toEqual(
       Object.values(EXPECTED_GROUPS)
         .flat()
@@ -100,7 +100,7 @@ describe('SettingsOverview (AUT-1051)', () => {
     expect(screen.getByText(deSettings.overview.empty)).toBeVisible()
 
     fireEvent.click(screen.getAllByRole('button', { name: deSettings.overview.clearSearch })[0])
-    expect(screen.getAllByRole('link')).toHaveLength(18)
+    expect(screen.getAllByRole('link')).toHaveLength(19)
   })
 
   it('WHEN SettingsOverview renders THEN settings cards show only their title without description', () => {

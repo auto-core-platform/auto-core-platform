@@ -21,6 +21,26 @@ export interface TableCleaner {
  */
 export const TABLE_CLEANERS: TableCleaner[] = [
   {
+    table: 'scanner_request_logs',
+    clean: (p) => p.scannerRequestLog.deleteMany(),
+  },
+  {
+    table: 'scanner_storage_mappings',
+    clean: (p) => p.scannerStorageMapping.deleteMany(),
+  },
+  {
+    table: 'scanner_user_links',
+    clean: (p) => p.scannerUserLink.deleteMany(),
+  },
+  {
+    table: 'scanner_installations',
+    clean: (p) => p.scannerInstallation.deleteMany(),
+  },
+  {
+    table: 'scanner_integrations',
+    clean: (p) => p.scannerIntegration.deleteMany(),
+  },
+  {
     table: 'tyre_wheel_readings',
     clean: (p) => p.tyreWheelReading.deleteMany(),
   },

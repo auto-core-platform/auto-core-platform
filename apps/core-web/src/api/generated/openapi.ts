@@ -5862,6 +5862,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the tyre storage list (ADR-0035) */
+        get: operations["TyreStorageController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tyre-sets": {
         parameters: {
             query?: never;
@@ -8970,13 +8987,26 @@ export interface components {
             data: components["schemas"]["SalesOrderResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        UpdateSalesOrderItemDto: {
+            /** Format: uuid */
+            catalog_item_id?: string;
+            description: string;
+            quantity: number;
+            unit_price: number;
+            tax_rate?: number;
+            /**
+             * Format: uuid
+             * @description Id of an existing line of this order. Lines without id are inserted; stored lines missing from the request are deleted.
+             */
+            id?: string;
+        };
         UpdateSalesOrderDto: {
             /** Format: uuid */
             customer_id?: string;
             /** Format: uuid */
             vehicle_id?: string;
             notes?: string;
-            items?: components["schemas"]["CreateSalesOrderItemDto"][];
+            items?: components["schemas"]["UpdateSalesOrderItemDto"][];
             status?: components["schemas"]["SalesOrderStatus"];
             /** Format: uuid */
             siteId?: string;
@@ -13886,6 +13916,14 @@ export interface components {
         };
         TyreSetListEnvelopeDto: {
             data: components["schemas"]["TyreSetResponseDto"][];
+        };
+        TyreSetPaginatedResponseDto: {
+            data: components["schemas"]["TyreSetResponseDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        TyreSetCursorPageResponseDto: {
+            data: components["schemas"]["TyreSetResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         TreadDepthDto: {
             FL?: number;
@@ -26468,20 +26506,29 @@ export interface operations {
             };
         };
     };
-    TyreStorageController_list: {
+    TyreStorageController_cappedCount: {
         parameters: {
             query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
                 customerId?: string;
                 dueFrom?: string;
                 dueTo?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
                 locationId?: string;
                 page?: number;
                 pageSize?: number;
+                pagination?: "offset" | "cursor";
                 season?: components["schemas"]["TyreSeason"];
+                sortDirection?: "asc" | "desc";
+                sortField?: "updatedAt";
                 status?: components["schemas"]["TyreSetStatus"];
                 vehicleSearch?: string;
             };
-            header?: never;
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -26492,9 +26539,47 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
-                        data?: components["schemas"]["TyreSetResponseDto"][];
-                    };
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    TyreStorageController_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                customerId?: string;
+                dueFrom?: string;
+                dueTo?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                locationId?: string;
+                page?: number;
+                pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
+                season?: components["schemas"]["TyreSeason"];
+                sortDirection?: "asc" | "desc";
+                sortField?: "updatedAt";
+                status?: components["schemas"]["TyreSetStatus"];
+                vehicleSearch?: string;
+            };
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetPaginatedResponseDto"] | components["schemas"]["TyreSetCursorPageResponseDto"];
                 };
             };
         };

@@ -1,18 +1,19 @@
 import { useMemo } from 'react'
 
+import type { TyreSet } from '@/api/tyre-storage'
 import { useLocations } from '@/api/locations'
-import { useDueTyreSets, useTyreSets } from '@/api/tyre-storage'
+import { useDueTyreSets } from '@/api/tyre-storage'
+import { useTyreSetListState } from '@/api/tyre-storage-list'
 import {
   buildTyreSetListParams,
   filterCustomerStorageLocations,
-  resolveTyreStorageListLoading,
-  resolveTyreStorageListRows,
-  resolveTyreStoragePageCount,
   tyreStoragePageSizeOptions,
   type TyreStorageListFilterState,
 } from '@/features/tyre-storage/tyre-storage-list-model'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import type { TyreStorageListViewMode } from '@/features/tyre-storage/tyre-storage-list-constants'
+
+const NO_ROWS: TyreSet[] = []
 
 type ListDataInput = TyreStorageListFilterState & {
   viewMode: TyreStorageListViewMode
@@ -35,23 +36,23 @@ export function useTyreStorageListData(filters: ListDataInput, queryParams: Data
   )
 
   const { data: locations } = useLocations()
-  const { data: listData, isLoading: listLoading } = useTyreSets(listParams)
+  const list = useTyreSetListState(filters.viewMode, listParams, queryParams)
   const { data: dueData, isLoading: dueLoading } = useDueTyreSets()
 
   const storageLocations = useMemo(
     () => filterCustomerStorageLocations(locations ?? []),
     [locations],
   )
-  const rows = resolveTyreStorageListRows(filters.viewMode, listData, dueData)
-  const isLoading = resolveTyreStorageListLoading(filters.viewMode, listLoading, dueLoading)
-  const pageCount = resolveTyreStoragePageCount(filters.viewMode, listData)
+  const isDue = filters.viewMode === 'due'
+  const rows = isDue ? (dueData?.data ?? NO_ROWS) : list.rows
+  const isLoading = isDue ? dueLoading : Boolean(list.tableProps.isLoading)
   const pageSizeOptions = tyreStoragePageSizeOptions(filters.viewMode)
 
   return {
     storageLocations,
     rows,
     isLoading,
-    pageCount,
+    tableProps: isDue ? undefined : list.tableProps,
     pageSizeOptions,
     dueCount: dueData?.data.length ?? 0,
   }

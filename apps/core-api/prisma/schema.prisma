@@ -218,6 +218,11 @@ model Tenant {
   marginRules                      MarginRule[]
   catalogPriceHistories            CatalogPriceHistory[]
   tenantApiKeys                    TenantApiKey[]
+  scannerIntegrations              ScannerIntegration[]
+  scannerInstallations             ScannerInstallation[]
+  scannerStorageMappings           ScannerStorageMapping[]
+  scannerUserLinks                 ScannerUserLink[]
+  scannerRequestLogs               ScannerRequestLog[]
   pushDevices                      PushDevice[]
   pushPreferences                  PushPreference[]
   vehicleParties                   VehicleParty[]
@@ -343,6 +348,7 @@ model User {
   requestedDocumentBrandExtractions DocumentBrandExtraction[]    @relation("DocumentBrandExtractionRequestedBy")
   capturedRegistrationIntakes       RegistrationDocumentIntake[] @relation("RegistrationIntakeCapturedBy")
   createdTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyCreatedBy")
+  scannerUserLinks                  ScannerUserLink[]
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
@@ -381,9 +387,9 @@ model TenantMember {
   createdAt              DateTime         @default(now())
   updatedAt              DateTime         @updatedAt
 
-  siteMemberships     SiteMembership[]
-  pickerlContactLogs  PickerlContactLog[]
-  customerNotes       CustomerNote[]
+  siteMemberships    SiteMembership[]
+  pickerlContactLogs PickerlContactLog[]
+  customerNotes      CustomerNote[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, user_id])
@@ -998,6 +1004,8 @@ model Site {
   employeeWorkSchedules          EmployeeWorkSchedule[]
   bays                           Bay[]
   storageLocations               StorageLocation[]
+  scannerStorageMappings         ScannerStorageMapping[]
+  scannerRequestLogs             ScannerRequestLog[]
   workshopOrders                 WorkshopOrder[]
   registrationDocumentIntakes    RegistrationDocumentIntake[]
   inspectionSourceConnections    InspectionSourceConnection[]
@@ -1254,23 +1262,23 @@ enum InventoryPriceOperationState {
 /// ADR-0037 guarded price operation journal (AUT-928 storage slice). Partial unique index
 /// `inventory_price_operations_one_accepted_per_principal_item` is migration SQL only.
 model InventoryPriceOperation {
-  id                 String                        @id @default(uuid())
-  tenant_id          String
-  tenant             Tenant                        @relation(fields: [tenant_id], references: [id])
-  principal_id       String
-  key                String                        @db.Uuid
-  item_id            String
+  id                String                       @id @default(uuid())
+  tenant_id         String
+  tenant            Tenant                       @relation(fields: [tenant_id], references: [id])
+  principal_id      String
+  key               String                       @db.Uuid
+  item_id           String
   /// No relation to CatalogItem on purpose: the journal outlives catalog hard-deletes (no FK).
-  sku                String
-  kind               String
-  expected_revision  BigInt
-  target_minor       BigInt
-  basis_minor        BigInt
-  state              InventoryPriceOperationState
-  accepted_at        DateTime
-  final_at           DateTime?
-  result_revision    BigInt?
-  error_code         String?
+  sku               String
+  kind              String
+  expected_revision BigInt
+  target_minor      BigInt
+  basis_minor       BigInt
+  state             InventoryPriceOperationState
+  accepted_at       DateTime
+  final_at          DateTime?
+  result_revision   BigInt?
+  error_code        String?
 
   @@unique([tenant_id, principal_id, key])
   @@unique([tenant_id, id])
@@ -1342,31 +1350,33 @@ enum LegalEntityCountry {
 }
 
 model StorageLocation {
-  id                    String                 @id @default(uuid())
-  tenant_id             String
-  tenant                Tenant                 @relation(fields: [tenant_id], references: [id])
-  site_id               String
-  site                  Site                   @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
-  code                  String
-  name                  String
-  type                  LocationType
-  is_system             Boolean                @default(false)
-  parent_id             String?
-  parent                StorageLocation?       @relation("Hierarchy", fields: [tenant_id, site_id, parent_id], references: [tenant_id, site_id, id])
-  children              StorageLocation[]      @relation("Hierarchy")
-  stocks                InventoryStock[]
-  transactions          InventoryTransaction[]
-  stagingWorkshopOrders WorkshopOrder[]        @relation("WorkshopOrderStagingLocation")
-  parkedVehicles        Vehicle[]              @relation("VehicleLot")
-  partsReservations     PartsReservation[]
-  tyreSets              TyreSet[]
-  tyreSetEventsFrom     TyreSetEvent[]         @relation("TyreSetEventFromLocation")
-  tyreSetEventsTo       TyreSetEvent[]         @relation("TyreSetEventToLocation")
-  transferSourceLines   StockTransferLine[]    @relation("StockTransferSourceLocation")
-  transferDestLines     StockTransferLine[]    @relation("StockTransferDestLocation")
-  createdAt             DateTime               @default(now())
-  updatedAt             DateTime               @updatedAt
-  deletedAt             DateTime?
+  id                       String                  @id @default(uuid())
+  tenant_id                String
+  tenant                   Tenant                  @relation(fields: [tenant_id], references: [id])
+  site_id                  String
+  site                     Site                    @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  code                     String
+  name                     String
+  type                     LocationType
+  is_system                Boolean                 @default(false)
+  parent_id                String?
+  parent                   StorageLocation?        @relation("Hierarchy", fields: [tenant_id, site_id, parent_id], references: [tenant_id, site_id, id])
+  children                 StorageLocation[]       @relation("Hierarchy")
+  stocks                   InventoryStock[]
+  transactions             InventoryTransaction[]
+  stagingWorkshopOrders    WorkshopOrder[]         @relation("WorkshopOrderStagingLocation")
+  parkedVehicles           Vehicle[]               @relation("VehicleLot")
+  partsReservations        PartsReservation[]
+  tyreSets                 TyreSet[]
+  tyreSetEventsFrom        TyreSetEvent[]          @relation("TyreSetEventFromLocation")
+  tyreSetEventsTo          TyreSetEvent[]          @relation("TyreSetEventToLocation")
+  transferSourceLines      StockTransferLine[]     @relation("StockTransferSourceLocation")
+  transferDestLines        StockTransferLine[]     @relation("StockTransferDestLocation")
+  scannerWarehouseMappings ScannerStorageMapping[] @relation("ScannerMappingWarehouse")
+  scannerReceivingMappings ScannerStorageMapping[] @relation("ScannerMappingReceivingBin")
+  createdAt                DateTime                @default(now())
+  updatedAt                DateTime                @updatedAt
+  deletedAt                DateTime?
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, id])
@@ -1698,6 +1708,135 @@ model TenantApiKey {
 
   @@index([tenant_id, created_at])
   @@map("tenant_api_keys")
+}
+
+enum ScannerProvider {
+  AUTOSCAN
+}
+
+/// AUT-1183 scanner integration (ADR-0044 section 2). Not an ADR-0026 API key.
+/// Only scrypt digests of the two secrets are stored; plaintext is shown once at creation.
+model ScannerIntegration {
+  id                        String                @id @default(uuid())
+  tenant_id                 String
+  tenant                    Tenant                @relation(fields: [tenant_id], references: [id])
+  provider                  ScannerProvider       @default(AUTOSCAN)
+  name                      String
+  /// HTTP Basic username (`scn_<tenantId>_<random>`). Unique per tenant; the lookup is tenant-scoped.
+  basic_username            String
+  /// scrypt digest (pepper as salt) of the Basic access key, hex.
+  access_key_hash           String
+  /// scrypt digest (pepper as salt) of the AuthenticationToken, hex.
+  token_hash                String
+  hash_version              Int                   @default(1)
+  /// Per-module flags. Default none: a module not listed here answers with a type-3 error.
+  enabled_modules           String[]              @default([])
+  anonymous_reads           Boolean               @default(false)
+  /// Optional IP allowlist (defence in depth). Enforced only once the proxy hop count is verified (AS-0b).
+  ip_allowlist              String[]              @default([])
+  request_budget_per_minute Int                   @default(120)
+  rate_window_count         Int                   @default(0)
+  rate_window_expires_at    DateTime?
+  last_used_at              DateTime?
+  rotated_at                DateTime?
+  revoked_at                DateTime?
+  created_at                DateTime              @default(now())
+  installations             ScannerInstallation[]
+  user_links                ScannerUserLink[]
+  request_logs              ScannerRequestLog[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, basic_username])
+  @@index([tenant_id, created_at])
+  @@map("scanner_integrations")
+}
+
+model ScannerInstallation {
+  id               String                  @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant                  @relation(fields: [tenant_id], references: [id])
+  integration_id   String
+  integration      ScannerIntegration      @relation(fields: [tenant_id, integration_id], references: [tenant_id, id], onDelete: Cascade)
+  /// autoscan InstallationId (guid), asserted by the autoscan Service.
+  installation_id  String
+  name             String?
+  created_at       DateTime                @default(now())
+  storage_mappings ScannerStorageMapping[]
+  request_logs     ScannerRequestLog[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, integration_id, installation_id])
+  @@index([tenant_id, integration_id])
+  @@map("scanner_installations")
+}
+
+/// autoscan storage code to site, optional warehouse root and optional receiving bin (ADR-0044 section 3).
+model ScannerStorageMapping {
+  id                      String              @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant              @relation(fields: [tenant_id], references: [id])
+  scanner_installation_id String
+  installation            ScannerInstallation @relation(fields: [tenant_id, scanner_installation_id], references: [tenant_id, id], onDelete: Cascade)
+  storage_code            String
+  site_id                 String
+  site                    Site                @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  warehouse_location_id   String?
+  warehouse_location      StorageLocation?    @relation("ScannerMappingWarehouse", fields: [tenant_id, site_id, warehouse_location_id], references: [tenant_id, site_id, id], onDelete: NoAction)
+  receiving_bin_id        String?
+  receiving_bin           StorageLocation?    @relation("ScannerMappingReceivingBin", fields: [tenant_id, site_id, receiving_bin_id], references: [tenant_id, site_id, id], onDelete: NoAction)
+  created_at              DateTime            @default(now())
+
+  @@unique([tenant_id, scanner_installation_id, storage_code])
+  @@index([tenant_id, site_id])
+  @@map("scanner_storage_mappings")
+}
+
+/// autoscan UserId to tenant user. Every scanner write runs as this user.
+model ScannerUserLink {
+  id              String              @id @default(uuid())
+  tenant_id       String
+  tenant          Tenant              @relation(fields: [tenant_id], references: [id])
+  integration_id  String
+  integration     ScannerIntegration  @relation(fields: [tenant_id, integration_id], references: [tenant_id, id], onDelete: Cascade)
+  /// autoscan UserId, asserted by the autoscan Service.
+  scanner_user_id String
+  user_id         String
+  user            User                @relation(fields: [user_id], references: [id])
+  is_active       Boolean             @default(true)
+  created_at      DateTime            @default(now())
+  request_logs    ScannerRequestLog[]
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, integration_id, scanner_user_id])
+  @@index([tenant_id, user_id])
+  @@map("scanner_user_links")
+}
+
+/// Request log in the ADR-0026 audit pattern. Holds NO request or response body, by design.
+model ScannerRequestLog {
+  id                      String               @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant               @relation(fields: [tenant_id], references: [id])
+  integration_id          String
+  integration             ScannerIntegration   @relation(fields: [tenant_id, integration_id], references: [tenant_id, id], onDelete: Cascade)
+  scanner_installation_id String?
+  installation            ScannerInstallation? @relation(fields: [tenant_id, scanner_installation_id], references: [tenant_id, id], onDelete: NoAction)
+  user_link_id            String?
+  user_link               ScannerUserLink?     @relation(fields: [tenant_id, user_link_id], references: [tenant_id, id], onDelete: NoAction)
+  site_id                 String?
+  site                    Site?                @relation(fields: [tenant_id, site_id], references: [tenant_id, id], onDelete: NoAction)
+  operation               String
+  /// EXECUTED | REFUSED | FAILED
+  outcome                 String
+  status_code             Int
+  /// Stable reason code of a refusal, for example SCANNER_MODULE_DISABLED. Never free text.
+  reason                  String?
+  latency_ms              Int
+  created_at              DateTime             @default(now())
+
+  @@index([tenant_id, created_at])
+  @@index([tenant_id, integration_id, created_at])
+  @@map("scanner_request_logs")
 }
 
 model DecisionShadowLog {
@@ -4775,21 +4914,21 @@ model TyreWheelReading {
 }
 
 model TyreStorageSettings {
-  id                       String   @id @default(uuid())
-  tenant_id                String   @unique
-  tenant                   Tenant   @relation(fields: [tenant_id], references: [id])
-  summer_swap_month        Int      @default(3)
-  summer_swap_day          Int      @default(1)
-  winter_swap_month        Int      @default(10)
-  winter_swap_day          Int      @default(1)
-  due_for_swap_days        Int      @default(30)
-  recommendation_overrides Json     @default("{}")
-  tyre_qr_scan_enabled         Boolean @default(false)
-  tyre_prepare_list_enabled    Boolean @default(false)
-  tyre_storage_receipt_enabled Boolean @default(false)
-  prepare_lead_working_days    Int     @default(1)
-  createdAt                DateTime @default(now())
-  updatedAt                DateTime @updatedAt
+  id                           String   @id @default(uuid())
+  tenant_id                    String   @unique
+  tenant                       Tenant   @relation(fields: [tenant_id], references: [id])
+  summer_swap_month            Int      @default(3)
+  summer_swap_day              Int      @default(1)
+  winter_swap_month            Int      @default(10)
+  winter_swap_day              Int      @default(1)
+  due_for_swap_days            Int      @default(30)
+  recommendation_overrides     Json     @default("{}")
+  tyre_qr_scan_enabled         Boolean  @default(false)
+  tyre_prepare_list_enabled    Boolean  @default(false)
+  tyre_storage_receipt_enabled Boolean  @default(false)
+  prepare_lead_working_days    Int      @default(1)
+  createdAt                    DateTime @default(now())
+  updatedAt                    DateTime @updatedAt
 
   @@index([tenant_id])
   @@map("tyre_storage_settings")
@@ -4838,6 +4977,7 @@ model TyreSet {
   @@index([tenant_id, customer_id])
   @@index([tenant_id, site_id, status])
   @@index([tenant_id, planned_swap_on])
+  @@index([tenant_id, site_id, updatedAt, id])
   @@map("tyre_sets")
 }
 
@@ -5686,7 +5826,7 @@ model ImportJob {
   totals_json                 Json
   created_by                  String?
   createdAt                   DateTime              @default(now())
-  updatedAt                   DateTime              @updatedAt @default(now()) @map("updated_at")
+  updatedAt                   DateTime              @default(now()) @updatedAt @map("updated_at")
   appliedAt                   DateTime?
   failed_at                   DateTime?
   cancelled_at                DateTime?
@@ -5708,25 +5848,25 @@ model ImportJob {
 }
 
 model ImportJobRow {
-  tenant_id       String
-  tenant          Tenant          @relation(fields: [tenant_id], references: [id])
-  import_job_id   String
-  import_job      ImportJob       @relation(fields: [tenant_id, import_job_id], references: [tenant_id, id], onDelete: Cascade)
-  row_no          Int
-  external_id     String?
-  action          ImportRowAction
-  entity_id       String?
-  errors_json     Json?
-  warnings_json   Json?
-  normalized_json Json?
-  apply_seq       Int?
+  tenant_id            String
+  tenant               Tenant          @relation(fields: [tenant_id], references: [id])
+  import_job_id        String
+  import_job           ImportJob       @relation(fields: [tenant_id, import_job_id], references: [tenant_id, id], onDelete: Cascade)
+  row_no               Int
+  external_id          String?
+  action               ImportRowAction
+  entity_id            String?
+  errors_json          Json?
+  warnings_json        Json?
+  normalized_json      Json?
+  apply_seq            Int?
   before_snapshot_json Json?
   undone_at            DateTime?
 
   @@id([tenant_id, import_job_id, row_no])
+  @@unique([tenant_id, import_job_id, apply_seq])
   @@index([tenant_id, import_job_id, action])
   @@index([tenant_id, import_job_id, undone_at])
-  @@unique([tenant_id, import_job_id, apply_seq])
   @@map("import_job_rows")
 }
 
@@ -5922,10 +6062,10 @@ model WarrantyClaim {
   closed_at          DateTime?
   lines              WarrantyClaimLine[]
 
-  pdf_storage_bucket      String?
-  pdf_storage_key         String?
-  pdf_generated_at        DateTime?
-  pdf_generation_error    String?
+  pdf_storage_bucket   String?
+  pdf_storage_key      String?
+  pdf_generated_at     DateTime?
+  pdf_generation_error String?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

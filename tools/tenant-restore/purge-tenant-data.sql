@@ -51,6 +51,7 @@ VALUES
   ('revenue_groups'),
   ('saved_view_imports'),
   ('saved_views'),
+  ('scanner_integrations'),
   ('tenant_api_keys'),
   ('tenant_members'),
   ('tyre_storage_settings'),
@@ -81,6 +82,8 @@ VALUES
   ('migration_runs'),
   ('parts_requisitions'),
   ('purchase_invoices'),
+  ('scanner_installations'),
+  ('scanner_user_links'),
   ('sites'),
   ('vehicle_make_aliases'),
   ('voice_note_rate_limits'),
@@ -104,6 +107,7 @@ VALUES
   ('labor_fitments'),
   ('parts_requisition_lines'),
   ('purchase_orders'),
+  ('scanner_request_logs'),
   ('site_memberships'),
   ('stock_transfers'),
   ('storage_locations'),
@@ -122,6 +126,7 @@ VALUES
   ('inspection_device_evidence'),
   ('inventory_stocks'),
   ('purchase_order_items'),
+  ('scanner_storage_mappings'),
   ('stock_transfer_commands'),
   ('stock_transfer_lines'),
   ('vehicles'),
@@ -523,6 +528,22 @@ VALUES
   ('saved_view_imports', 'users', 'user_id', 'id', 'CASCADE', 'CASCADE'),
   ('saved_views', 'tenants', 'tenant_id', 'id', 'CASCADE', 'CASCADE'),
   ('saved_views', 'users', 'owner_user_id', 'id', 'SET NULL', 'CASCADE'),
+  ('scanner_installations', 'scanner_integrations', 'tenant_id,integration_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('scanner_installations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('scanner_integrations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('scanner_request_logs', 'scanner_installations', 'tenant_id,scanner_installation_id', 'tenant_id,id', 'NO ACTION', 'CASCADE'),
+  ('scanner_request_logs', 'scanner_integrations', 'tenant_id,integration_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('scanner_request_logs', 'scanner_user_links', 'tenant_id,user_link_id', 'tenant_id,id', 'NO ACTION', 'CASCADE'),
+  ('scanner_request_logs', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'NO ACTION', 'CASCADE'),
+  ('scanner_request_logs', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('scanner_storage_mappings', 'scanner_installations', 'tenant_id,scanner_installation_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('scanner_storage_mappings', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('scanner_storage_mappings', 'storage_locations', 'tenant_id,site_id,receiving_bin_id', 'tenant_id,site_id,id', 'NO ACTION', 'CASCADE'),
+  ('scanner_storage_mappings', 'storage_locations', 'tenant_id,site_id,warehouse_location_id', 'tenant_id,site_id,id', 'NO ACTION', 'CASCADE'),
+  ('scanner_storage_mappings', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('scanner_user_links', 'scanner_integrations', 'tenant_id,integration_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('scanner_user_links', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('scanner_user_links', 'users', 'user_id', 'id', 'RESTRICT', 'CASCADE'),
   ('site_memberships', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('site_memberships', 'tenant_members', 'tenant_id,user_id', 'tenant_id,user_id', 'CASCADE', 'CASCADE'),
   ('site_memberships', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -1043,6 +1064,8 @@ DELETE FROM public."stock_transfer_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfer_commands"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."scanner_storage_mappings"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_order_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_stocks"
@@ -1078,6 +1101,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfers"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."site_memberships"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."scanner_request_logs"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_orders"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1124,6 +1149,10 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_make_aliases"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."sites"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."scanner_user_links"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."scanner_installations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."purchase_invoices"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1185,6 +1214,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_members"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."tenant_api_keys"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."scanner_integrations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."saved_views"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
