@@ -491,7 +491,10 @@ export async function purgeTestInventoryTransactions(
     await prisma.$transaction(async (tx) => {
       await enableLegacyMigrationPurgeFlag(tx);
       await tx.inventoryTransaction.deleteMany({
-        where: { tenant_id: tenantId, reversal_of_transaction_id: { not: null } },
+        where: {
+          tenant_id: tenantId,
+          reversal_of_transaction_id: { not: null },
+        },
       });
       await tx.inventoryTransaction.deleteMany({
         where: { tenant_id: tenantId },
@@ -506,6 +509,21 @@ export async function cleanupTestTenantGraph(
 ): Promise<void> {
   const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
 
+  await runWithTenantContext(tenantId, async () => {
+    await prisma.$transaction(async (tx) => {
+      await enableLegacyMigrationPurgeFlag(tx);
+      await tx.inventoryCountEntry.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+      await tx.inventoryCountLine.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+      await tx.inventoryCount.deleteMany({ where: { tenant_id: tenantId } });
+      await tx.inventoryCountSequence.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+    });
+  });
   await tenantPrisma.webhookEndpoint.deleteMany({});
   await tenantPrisma.scannerRequestLog.deleteMany({});
   await tenantPrisma.scannerStorageMapping.deleteMany({});

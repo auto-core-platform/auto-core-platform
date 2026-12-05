@@ -4445,6 +4445,38 @@ export interface paths {
         patch: operations["LaborController_updateCategory"];
         trace?: never;
     };
+    "/api/labor/price-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LaborController_listPriceGroups"];
+        put?: never;
+        post: operations["LaborController_createPriceGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labor/price-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["LaborController_updatePriceGroup"];
+        trace?: never;
+    };
     "/api/labor/packages": {
         parameters: {
             query?: never;
@@ -5628,6 +5660,160 @@ export interface paths {
         put?: never;
         /** Return unreceived stock to the source bin (to-site membership or from OWNER/ADMIN) */
         post: operations["StockTransferController_returnTransfer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory-counts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List stocktakes of the active site */
+        get: operations["InventoryCountController_list"];
+        put?: never;
+        /** Create a stocktake (IV-YYYY-NNNN, DRAFT) */
+        post: operations["InventoryCountController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory-counts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get a stocktake with lines and entries */
+        get: operations["InventoryCountController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory-counts/{id}/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Open a draft stocktake and snapshot expected quantities */
+        post: operations["InventoryCountController_open"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory-counts/{id}/lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add count lines (items found outside the snapshot) */
+        post: operations["InventoryCountController_addLines"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory-counts/{id}/lines/{lineId}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Write an append-only count entry (recount adds a row) */
+        post: operations["InventoryCountController_writeEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory-counts/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Finish the caller counter session (no status change) */
+        post: operations["InventoryCountController_finishCounter"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory-counts/{id}/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete counting (COUNTING to COMPLETED) */
+        post: operations["InventoryCountController_complete"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory-counts/{id}/post": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post differences as INVENTORY_COUNT adjustments, dated now */
+        post: operations["InventoryCountController_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory-counts/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a stocktake that is not posted */
+        post: operations["InventoryCountController_cancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -8593,6 +8779,7 @@ export interface components {
             phone?: string | null;
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
+            labor_price_group_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -9168,6 +9355,11 @@ export interface components {
              * @description Different payer (bill-to customer); prefilled on new orders.
              */
             default_bill_to_customer_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Labor price group (hourly rate); null clears it.
+             */
+            labor_price_group_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -9340,6 +9532,11 @@ export interface components {
              * @description Different payer (bill-to customer); prefilled on new orders.
              */
             default_bill_to_customer_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Labor price group (hourly rate); null clears it.
+             */
+            labor_price_group_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -10333,6 +10530,7 @@ export interface components {
             phone?: string | null;
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
+            labor_price_group_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -12372,6 +12570,10 @@ export interface components {
             /** @example WO-2026-0001 */
             order_number: string | null;
             customer_name: string | null;
+            /** Format: uuid */
+            customer_id: string | null;
+            /** Format: uuid */
+            vehicle_id: string | null;
             vehicle_registration: string | null;
             /** @example 2019 Volkswagen Golf */
             vehicle_description: string | null;
@@ -12480,7 +12682,7 @@ export interface components {
         UpsertAgentPolicyRuleDto: {
             /** @enum {string} */
             tier: "AUTO" | "PROPOSE" | "HUMAN_ONLY";
-            conditions?: components["schemas"]["AgentPolicyConditionsDto"];
+            conditions?: components["schemas"]["AgentPolicyConditionsDto"] | null;
             /** @default true */
             enabled: boolean;
         };
@@ -12835,6 +13037,35 @@ export interface components {
             /** @description Default hourly rate for operations in this category */
             default_hourly_rate?: number | null;
             /** @description Whether the category is active */
+            is_active?: boolean;
+        };
+        LaborPriceGroupResponseDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            /** @description Hourly rate with two decimals */
+            hourly_rate: number;
+            is_active: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        LaborPriceGroupsResponseDto: {
+            data: components["schemas"]["LaborPriceGroupResponseDto"][];
+        };
+        CreateLaborPriceGroupDto: {
+            /** @description Code, unique per tenant */
+            code: string;
+            name: string;
+            hourly_rate: number;
+            is_active?: boolean;
+        };
+        UpdateLaborPriceGroupDto: {
+            code?: string;
+            name?: string;
+            hourly_rate?: number;
             is_active?: boolean;
         };
         LaborPackageItemResponseDto: {
@@ -14322,6 +14553,80 @@ export interface components {
             expectedVersion: number;
             idempotencyKey: string;
             lines: components["schemas"]["ReturnStockTransferLineDto"][];
+        };
+        InventoryCountEntryResponseDto: {
+            id: string;
+            quantity: string;
+            countedAt: string;
+            countedByUserId?: Record<string, never> | null;
+            installationId?: Record<string, never> | null;
+            ledgerSeqAtCount: string;
+        };
+        InventoryCountLineResponseDto: {
+            id: string;
+            catalogItemId: string;
+            sku: string;
+            itemName: string;
+            locationId: string;
+            locationCode: string;
+            /** @description Hidden (null) while a blind count is in progress. */
+            expectedQtySnapshot?: Record<string, never> | null;
+            addedOnScanner: boolean;
+            countedQty?: Record<string, never> | null;
+            entries: components["schemas"]["InventoryCountEntryResponseDto"][];
+        };
+        InventoryCountResponseDto: {
+            id: string;
+            countNumber: string;
+            siteId: string;
+            description?: Record<string, never> | null;
+            /** @enum {string} */
+            scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
+            rootLocationId?: Record<string, never> | null;
+            itemIds: string[];
+            effectiveDate: string;
+            blindCount: boolean;
+            /** @enum {string} */
+            status: "DRAFT" | "OPEN" | "COUNTING" | "COMPLETED" | "POSTED" | "CANCELLED";
+            version: number;
+            finishedCounterIds: string[];
+            openedAt?: Record<string, never> | null;
+            completedAt?: Record<string, never> | null;
+            postedAt?: Record<string, never> | null;
+            cancelledAt?: Record<string, never> | null;
+            createdAt: string;
+            lines: components["schemas"]["InventoryCountLineResponseDto"][];
+        };
+        CreateInventoryCountDto: {
+            /** @enum {string} */
+            scope: "SITE" | "WAREHOUSE" | "LOCATION_SUBTREE" | "ITEM_LIST";
+            description?: string;
+            /** @description Root location of a WAREHOUSE / LOCATION_SUBTREE scope. */
+            rootLocationId?: string;
+            /** @description Catalog items of an ITEM_LIST scope. */
+            itemIds?: string[];
+            /**
+             * @description Informational stocktake date (YYYY-MM-DD); posting is dated now.
+             * @example 2027-01-31
+             */
+            effectiveDate: string;
+            /** @default false */
+            blindCount: boolean;
+        };
+        AddInventoryCountLineDto: {
+            catalogItemId: string;
+            locationId: string;
+            /** @default false */
+            addedOnScanner: boolean;
+        };
+        AddInventoryCountLinesDto: {
+            lines: components["schemas"]["AddInventoryCountLineDto"][];
+        };
+        WriteInventoryCountEntryDto: {
+            /** @example 8 */
+            quantity: number;
+            /** @description autoscan InstallationId for scanner entries. */
+            installationId?: string;
         };
         PlatformTenantResponseDto: {
             /** Format: uuid */
@@ -25357,6 +25662,73 @@ export interface operations {
             };
         };
     };
+    LaborController_listPriceGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPriceGroupsResponseDto"];
+                };
+            };
+        };
+    };
+    LaborController_createPriceGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLaborPriceGroupDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPriceGroupResponseDto"];
+                };
+            };
+        };
+    };
+    LaborController_updatePriceGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLaborPriceGroupDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPriceGroupResponseDto"];
+                };
+            };
+        };
+    };
     LaborPackageController_list: {
         parameters: {
             query?: {
@@ -27829,6 +28201,225 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockTransferResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"][];
+                };
+            };
+        };
+    };
+    InventoryCountController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateInventoryCountDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_open: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_addLines: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddInventoryCountLinesDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_writeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                lineId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WriteInventoryCountEntryDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_finishCounter: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_complete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryCountController_cancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InventoryCountResponseDto"];
                 };
             };
         };

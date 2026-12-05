@@ -794,6 +794,32 @@
         "yearToBeforeFrom": "Year To must be greater than or equal to Year From"
       }
     },
+    "priceGroups": {
+      "title": "Price groups",
+      "add": "Add",
+      "addTitle": "Add price group",
+      "editTitle": "Edit price group",
+      "code": "Code",
+      "name": "Name",
+      "rate": "Hourly rate (€)",
+      "active": "Active",
+      "inactive": "Inactive",
+      "save": "Save",
+      "cancel": "Cancel",
+      "empty": "No price groups",
+      "editAria": "Edit price group {{code}}",
+      "errors": {
+        "code": "Enter a code",
+        "name": "Enter a name",
+        "rate": "Enter a rate of 0 or more",
+        "duplicate": "Code already in use"
+      },
+      "toast": {
+        "saved": "Price group saved",
+        "saveFailed": "Price group not saved",
+        "loadFailed": "Price groups not loaded"
+      }
+    },
     "packages": {
       "title": "Labor packages",
       "create": "Create package",

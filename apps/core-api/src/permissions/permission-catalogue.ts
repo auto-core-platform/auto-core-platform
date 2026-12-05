@@ -343,6 +343,7 @@ const DEFINITIONS = [
     'Arbeitspositionen verwalten',
     'Manage labor operations',
   ],
+  ['labor.price_group.manage', 'Preisgruppen verwalten', 'Manage price groups'],
   ['labor.read', 'Arbeitspositionen ansehen', 'View labor operations'],
   [
     'legacy_document.hold.manage',

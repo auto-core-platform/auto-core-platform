@@ -7,6 +7,7 @@ import { LaborService } from './labor.service.js';
 import { LaborPackageController } from './labor-package.controller.js';
 import { LaborPackageService } from './package/labor-package.service.js';
 import { LaborCategoryService } from './labor-category.service.js';
+import { LaborPriceGroupService } from './labor-price-group.service.js';
 
 @Module({
   imports: [PrismaModule],
@@ -20,6 +21,7 @@ import { LaborCategoryService } from './labor-category.service.js';
     LaborCategoryService,
     LaborPackageService,
     WorkshopPackageLineService,
+    LaborPriceGroupService,
   ],
 })
 export class LaborModule {}

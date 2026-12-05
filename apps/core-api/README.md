@@ -122,6 +122,9 @@ npm run db:seed:ui-audit --workspace=core-api
 - The process sets `CUSTOMER_ESTIMATE_SEND_ENABLED` and `INVOICE_BRANDING_WRITER_ENABLED` for itself.
   No customer e-mail is sent.
 - It turns on bank reconciliation for the tenant and imports one demo camt.053 statement.
+- It adds two stocked bins per site (`WH-VIE-01-A01/A02` at MAIN, `WH-GRZ-01-A01/A02` at GRZ),
+  booked as manual receipts. The same parts lie at both sites, so `/stock-transfers` works in both
+  directions. Stock from `prisma db seed` sits on warehouse locations, which transfers cannot use.
 - It adds tenant agent rules: `workshop_order.add_line` and `customer.update` are PROPOSE, so
   `/agent/supervision` shows open proposals with their trace.
 - Log in as `tablet-mechanic@auto.core.at` to see today's tasks in `/mechanic/queue`.
