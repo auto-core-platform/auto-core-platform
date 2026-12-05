@@ -83,7 +83,29 @@
     "approveSuccess": "Vorschlag genehmigt",
     "rejectSuccess": "Vorschlag abgelehnt",
     "approveError": "Fehler beim Genehmigen des Vorschlags",
-    "rejectError": "Fehler beim Ablehnen des Vorschlags"
+    "rejectError": "Fehler beim Ablehnen des Vorschlags",
+    "batch": {
+      "heading": "Agent-Vorschläge",
+      "paletteDescription": "Mehrere Vorschläge auf einmal genehmigen",
+      "approveAction": "Vorschläge sammel-genehmigen",
+      "approveSelected": "Auswahl genehmigen ({{count}})",
+      "approveSelectedShort": "Genehmigen",
+      "approveGroupOption": "Alle für {{order}} genehmigen ({{count}})",
+      "approveGroup": "Alle genehmigen ({{count}})",
+      "selectedCount_one": "{{count}} ausgewählt",
+      "selectedCount_other": "{{count}} ausgewählt",
+      "clearSelection": "Auswahl aufheben",
+      "select": "Vorschlag {{id}} auswählen",
+      "groupLabel": "Positionen für {{order}}",
+      "groupTotal_one": "Summe ({{count}} Position)",
+      "groupTotal_other": "Summe ({{count}} Positionen)",
+      "result": "{{applied}} genehmigt, {{failed}} fehlgeschlagen",
+      "failed": "Nicht genehmigt: {{reason}}",
+      "unknownError": "Nicht möglich, bitte einzeln prüfen",
+      "requestError": "Sammel-Genehmigung fehlgeschlagen",
+      "reasonNotPending": "Vorschlag ist nicht mehr ausstehend",
+      "reasonHumanOnly": "Nur manuell durchführbar"
+    }
   },
   "rejectDialog": {
     "title": "Agenten-Vorschlag ablehnen",
