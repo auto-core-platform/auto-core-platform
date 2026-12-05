@@ -138,6 +138,8 @@
     "removeWidgetAria": "Remove widget {{name}}",
     "loadingWidget": "Loading widget…",
     "loadWidgetFailed": "Unable to load widget data.",
+    "cardLoadFailed": "Could not be loaded",
+    "retry": "Try again",
     "noWidgetData": "No data for this widget.",
     "noWidgetDataPartial": "No matches in the first {{count}} of {{total}} entries.",
     "noPreviewData": "No preview data",

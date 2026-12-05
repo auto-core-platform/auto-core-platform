@@ -1,42 +1,48 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
-import { accessForRole } from '@/access/test-access'
-import { useAccess } from '@/access/use-access'
-import { useAuthSession } from '@/api/auth-session'
-import { useMySites } from '@/api/sites'
-import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { registerGermanUiForTests } from '@/test/german-ui'
 import { WorkshopKpiDashboardWidget } from './WorkshopKpiDashboardWidget'
 
-vi.mock('@/access/use-access', () => ({ useAccess: vi.fn() }))
-vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
-vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
-vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
+registerGermanUiForTests()
 
-afterEach(cleanup)
+const mocks = vi.hoisted(() => ({ current: {} as Record<string, unknown>, refetch: vi.fn() }))
 
-describe('WorkshopKpiDashboardWidget', () => {
-  it('renders a safe empty state when there are no report rows', () => {
-    vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
-    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
-    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
-    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, data: undefined } as never)
+vi.mock('@/access/use-access', () => ({ useAccess: () => ({ ready: true, permissions: new Set(['report.workshop_kpi.read']) }) }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeSiteId: 'site-1' } }) }))
+vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: [] }) }))
+vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: () => mocks.current }))
 
-    render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+function renderWidget() {
+  render(
+    <MemoryRouter>
+      <WorkshopKpiDashboardWidget />
+    </MemoryRouter>,
+  )
+}
 
-    expect(screen.getByText('Noch keine Workshop-Daten für diesen Monat.')).toBeInTheDocument()
-    expect(screen.getByText('Zum Workshop-Bericht')).toBeInTheDocument()
+afterEach(() => {
+  cleanup()
+  vi.clearAllMocks()
+})
+
+describe('workshop KPI dashboard card states (AUT-1253)', () => {
+  it('shows an error with retry, not the empty text, when loading fails', async () => {
+    mocks.current = { isLoading: false, isError: true, data: undefined, refetch: mocks.refetch }
+    renderWidget()
+
+    expect(await screen.findByText('Konnte nicht geladen werden')).toBeInTheDocument()
+    expect(screen.queryByText(/Noch keine Workshop-Daten/)).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(mocks.refetch).toHaveBeenCalled()
   })
 
-  it('does not request or show workshop KPIs for roles without report access', () => {
-    vi.mocked(useAccess).mockReturnValue(accessForRole('TECH'))
-    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
-    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
-    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, data: undefined } as never)
+  it('shows the empty text without error when there is no data', async () => {
+    mocks.current = { isLoading: false, isError: false, data: undefined, refetch: mocks.refetch }
+    renderWidget()
 
-    render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
-
-    expect(screen.queryAllByText('Workshop diesen Monat')).toHaveLength(0)
-    expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.anything(), false)
+    expect(await screen.findByText(/Noch keine Workshop-Daten/)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
   })
 })

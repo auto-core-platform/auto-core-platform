@@ -138,6 +138,8 @@
     "removeWidgetAria": "Widget {{name}} entfernen",
     "loadingWidget": "Widget wird geladen…",
     "loadWidgetFailed": "Widget-Daten konnten nicht geladen werden.",
+    "cardLoadFailed": "Konnte nicht geladen werden",
+    "retry": "Erneut versuchen",
     "noWidgetData": "Keine Daten für dieses Widget.",
     "noWidgetDataPartial": "Keine Treffer in den ersten {{count}} von {{total}} Einträgen.",
     "noPreviewData": "Keine Vorschaudaten",
