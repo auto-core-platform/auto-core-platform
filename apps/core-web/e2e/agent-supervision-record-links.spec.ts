@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_AGENT } from './helpers/de-agent'
 import { controlsShorterThan44, expectNoPageScroll } from './utils/phone-layout'
@@ -39,7 +39,21 @@ const fullSummary = {
   vehicle_description: '2018 VW Golf VII',
 }
 
-async function open(page: import('@playwright/test').Page, proposals: unknown[]) {
+/** Console errors, page errors and failed API responses seen during a test. */
+function watchErrors(page: Page): string[] {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(`pageerror: ${error.message}`))
+  page.on('console', (message) => {
+    if (message.type() === 'error') errors.push(`console: ${message.text()}`)
+  })
+  page.on('response', (response) => {
+    if (response.url().includes('/api/') && response.status() >= 400) errors.push(`${response.status()} ${response.url()}`)
+  })
+  return errors
+}
+
+async function open(page: Page, proposals: unknown[]) {
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })))
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
   await page.route(AutoCorePage.apiRouteMatcher('/api/agent-supervision/triage'), (route) =>
     route.fulfill(json({ data: (proposals as Array<{ id: string; created_at: string }>).map((item) => ({ kind: 'PENDING_APPROVAL', entity_id: item.id, site_id: 'test-site', reason: 'AGENT_PROPOSAL_PENDING', created_at: item.created_at, due_at: null, record_link: '/agent/supervision', allowed_action: 'APPROVE_REJECT' })), next_cursor: null })),
@@ -48,9 +62,10 @@ async function open(page: import('@playwright/test').Page, proposals: unknown[])
   await new AutoCorePage(page, DE_AGENT.header.title).navigate('/agent/supervision')
 }
 
-for (const [label, width] of [['phone-375', 375], ['desktop-1280', 1280]] as const) {
+for (const [label, width] of [['phone-375', 375], ['tablet-768', 768], ['desktop-1280', 1280]] as const) {
   test(`proposal card links order, customer and vehicle in a new tab at ${label}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 812 })
+    const errors = watchErrors(page)
     await open(page, [proposal('wo-prop-1', fullSummary)])
 
     const card = page.getByTestId('proposal-card-wo-prop-1')
@@ -64,16 +79,18 @@ for (const [label, width] of [['phone-375', 375], ['desktop-1280', 1280]] as con
       await expect(link).toHaveAttribute('href', href)
       await expect(link).toHaveAttribute('target', '_blank')
       await expect(link).toHaveAttribute('rel', 'noopener')
-      if (width < 640) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
+      if (width < 1024) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(43.5)
     }
     await expectNoPageScroll(page)
     if (width < 640) expect(await controlsShorterThan44(card), 'controls under 44px').toEqual([])
     await testInfo.attach(`proposal-record-links-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    expect(errors, 'console or network errors').toEqual([])
   })
 }
 
 test('missing ids stay plain text and the empty summary shows fallbacks', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 375, height: 812 })
+  const errors = watchErrors(page)
   await open(page, [
     proposal('wo-prop-1', { ...fullSummary, customer_id: null, vehicle_id: null }),
     proposal('wo-prop-2', null),
@@ -86,5 +103,7 @@ test('missing ids stay plain text and the empty summary shows fallbacks', async 
   const second = page.getByTestId('proposal-card-wo-prop-2')
   await expect(second.getByRole('link')).toHaveCount(0)
   await expect(second.getByText(DE_AGENT.approvals.orderNumberMissing)).toBeVisible()
+  await second.scrollIntoViewIfNeeded()
   await testInfo.attach('proposal-record-links-missing-ids-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+  expect(errors, 'console or network errors').toEqual([])
 })

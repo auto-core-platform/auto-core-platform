@@ -36,7 +36,7 @@ export function RecordLink({
       target="_blank"
       rel="noopener"
       data-testid={testId}
-      className="inline-flex min-h-11 items-center font-bold text-foreground underline underline-offset-2 hover:text-primary sm:min-h-0"
+      className="inline-flex min-h-11 items-center font-bold text-foreground underline underline-offset-2 hover:text-primary lg:min-h-0"
     >
       {children}
       <span className="sr-only"> ({t('approvals.opensInNewTab')})</span>
