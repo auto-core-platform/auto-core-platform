@@ -18,6 +18,7 @@ import {
   ApiTags,
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
+import { SiteContextService } from '../site/site-context.service.js';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import {
   CreateVehicleNoticeDto,
@@ -34,7 +35,10 @@ import { VehicleNoticeService } from './vehicle-notice.service.js';
 @ApiTags('Vehicles')
 @Controller()
 export class VehicleNoticeController {
-  constructor(private readonly notices: VehicleNoticeService) {}
+  constructor(
+    private readonly notices: VehicleNoticeService,
+    private readonly siteContext: SiteContextService,
+  ) {}
 
   @Get('vehicle-notices/open')
   @ApiOperation({
@@ -91,11 +95,12 @@ export class VehicleNoticeController {
   @ApiUnprocessableEntityResponse({
     description: 'Order belongs to another vehicle',
   })
-  resolve(
+  async resolve(
     @Param('vehicleId', ParseUUIDPipe) vehicleId: string,
     @Param('noticeId', ParseUUIDPipe) noticeId: string,
     @Body() dto: ResolveVehicleNoticeDto,
   ) {
-    return this.notices.resolve(vehicleId, noticeId, dto);
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
+    return this.notices.resolve(vehicleId, noticeId, dto, authorizedSiteIds);
   }
 }

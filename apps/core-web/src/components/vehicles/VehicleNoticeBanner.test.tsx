@@ -75,7 +75,7 @@ describe('VehicleNoticeBanner', () => {
     render(<VehicleNoticeBanner vehicleId='v-1' orderId='o-1' />)
     fireEvent.click(screen.getByRole('button', { name: deWorkshop.vehicleNotices.addTask }))
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deWorkshop.vehicleNotices.taskFailed))
   })
 
   it('marks notices already planned on this or another order instead of offering the action', () => {

@@ -12,7 +12,8 @@ vi.mock('@/api/vehicle-notices')
 vi.mock('@/api/auth-session')
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('./VehicleNoticeDialog', () => ({
-  VehicleNoticeDialog: ({ open }: { open: boolean }) => (open ? <div data-testid='notice-dialog' /> : null),
+  VehicleNoticeDialog: ({ open, notice }: { open: boolean; notice: { id: string } | null }) =>
+    open ? <div data-testid='notice-dialog'>{notice ? `edit:${notice.id}` : 'create'}</div> : null,
 }))
 
 const notice = (overrides: Record<string, unknown> = {}) =>
@@ -72,7 +73,7 @@ describe('VehicleNoticesSection', () => {
 
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.edit }))
 
-    expect(screen.getByTestId('notice-dialog')).toBeTruthy()
+    expect(screen.getByTestId('notice-dialog').textContent).toBe('edit:n-2')
     expect(screen.queryByRole('button', { name: deVehicles.notices.markDone })).toBeNull()
   })
 
@@ -81,7 +82,7 @@ describe('VehicleNoticesSection', () => {
 
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.add }))
 
-    expect(screen.getByTestId('notice-dialog')).toBeTruthy()
+    expect(screen.getByTestId('notice-dialog').textContent).toBe('create')
   })
 
   it('hides every write action from roles that cannot manage notices', () => {
@@ -93,7 +94,7 @@ describe('VehicleNoticesSection', () => {
   it('shows the empty state', () => {
     setup('OWNER', { isSuccess: true, data: { data: [], open_count: 0 } })
 
-    expect(screen.getByText(deVehicles.notices.empty)).toBeTruthy()
+    expect(screen.getByText(deVehicles.notices.empty).textContent).toBe(deVehicles.notices.empty)
   })
 
   it('shows the error state', () => {
@@ -108,6 +109,6 @@ describe('VehicleNoticesSection', () => {
 
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.dismiss }))
 
-    await waitFor(() => expect(toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deVehicles.notices.resolveFailed))
   })
 })

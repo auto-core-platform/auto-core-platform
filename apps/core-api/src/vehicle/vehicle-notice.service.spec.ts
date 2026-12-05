@@ -247,16 +247,26 @@ describe('VehicleNoticeService', () => {
       tx.workshopOrder.findFirst.mockResolvedValue({ vehicle_id: vehicleId });
       tx.vehicleNotice.updateMany.mockResolvedValue({ count: 1 });
 
-      const result = await service.resolve(vehicleId, noticeId, {
-        status: 'DONE',
-        workshop_order_id: 'order-1',
-      } as never);
+      const result = await service.resolve(
+        vehicleId,
+        noticeId,
+        {
+          status: 'DONE',
+          workshop_order_id: 'order-1',
+        } as never,
+        ['site-1'],
+      );
 
       expect(tx.vehicleNotice.updateMany.mock.calls[0][0].data).toMatchObject({
         status: VehicleNoticeStatus.DONE,
         resolved_by_user_id: 'user-1',
         resolved_workshop_order_id: 'order-1',
       });
+      expect(tx.workshopOrder.findFirst.mock.calls[0][0].where.site_id).toEqual(
+        {
+          in: ['site-1'],
+        },
+      );
       expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
       expect(result.status).toBe('DONE');
       expect(result.workshop_order_id).toBe('order-1');
@@ -268,10 +278,15 @@ describe('VehicleNoticeService', () => {
       tx.workshopOrder.findFirst.mockResolvedValue({ vehicle_id: 'other' });
 
       await expect(
-        service.resolve(vehicleId, noticeId, {
-          status: 'DONE',
-          workshop_order_id: 'order-1',
-        } as never),
+        service.resolve(
+          vehicleId,
+          noticeId,
+          {
+            status: 'DONE',
+            workshop_order_id: 'order-1',
+          } as never,
+          ['site-1'],
+        ),
       ).rejects.toMatchObject({
         constructor: UnprocessableEntityException,
         response: { code: VEHICLE_NOTICE_ERROR_CODES.ORDER_VEHICLE_MISMATCH },
@@ -283,10 +298,15 @@ describe('VehicleNoticeService', () => {
       const { service } = buildService();
 
       await expect(
-        service.resolve(vehicleId, noticeId, {
-          status: 'DISMISSED',
-          workshop_order_id: 'order-1',
-        } as never),
+        service.resolve(
+          vehicleId,
+          noticeId,
+          {
+            status: 'DISMISSED',
+            workshop_order_id: 'order-1',
+          } as never,
+          ['site-1'],
+        ),
       ).rejects.toMatchObject({
         response: { code: VEHICLE_NOTICE_ERROR_CODES.DISMISS_WITH_ORDER },
       });
@@ -299,7 +319,9 @@ describe('VehicleNoticeService', () => {
       );
 
       await expect(
-        service.resolve(vehicleId, noticeId, { status: 'DONE' } as never),
+        service.resolve(vehicleId, noticeId, { status: 'DONE' } as never, [
+          'site-1',
+        ]),
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
@@ -309,7 +331,9 @@ describe('VehicleNoticeService', () => {
       tx.vehicleNotice.updateMany.mockResolvedValue({ count: 0 });
 
       await expect(
-        service.resolve(vehicleId, noticeId, { status: 'DISMISSED' } as never),
+        service.resolve(vehicleId, noticeId, { status: 'DISMISSED' } as never, [
+          'site-1',
+        ]),
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
@@ -317,7 +341,9 @@ describe('VehicleNoticeService', () => {
       const { service } = buildService('TECH');
 
       await expect(
-        service.resolve(vehicleId, noticeId, { status: 'DONE' } as never),
+        service.resolve(vehicleId, noticeId, { status: 'DONE' } as never, [
+          'site-1',
+        ]),
       ).rejects.toBeInstanceOf(ForbiddenException);
     });
   });

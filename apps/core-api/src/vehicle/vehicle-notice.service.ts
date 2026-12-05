@@ -191,6 +191,7 @@ export class VehicleNoticeService {
     vehicleId: string,
     noticeId: string,
     dto: ResolveVehicleNoticeDto,
+    authorizedSiteIds: string[],
   ) {
     const userId = this.assertWriteAccess();
     const tenantId = await this.tenantContext.getTenantId();
@@ -215,7 +216,13 @@ export class VehicleNoticeService {
       const orderId =
         dto.workshop_order_id ?? before.resolved_workshop_order_id;
       if (orderId && status === VehicleNoticeStatus.DONE) {
-        await this.assertOrderOnVehicle(tx, tenantId, vehicleId, orderId);
+        await this.assertOrderOnVehicle(
+          tx,
+          tenantId,
+          vehicleId,
+          orderId,
+          authorizedSiteIds,
+        );
       }
       const { count } = await tx.vehicleNotice.updateMany({
         where: {
@@ -292,9 +299,14 @@ export class VehicleNoticeService {
     tenantId: string,
     vehicleId: string,
     orderId: string,
+    authorizedSiteIds: string[],
   ) {
     const order = await tx.workshopOrder.findFirst({
-      where: { id: orderId, tenant_id: tenantId },
+      where: {
+        id: orderId,
+        tenant_id: tenantId,
+        site_id: { in: authorizedSiteIds },
+      },
       select: { vehicle_id: true },
     });
     if (!order) {

@@ -69,7 +69,7 @@ describe('OpenCampaignsList', () => {
 
     renderList()
 
-    expect(screen.getByText(deVehicles.openCampaigns.empty)).toBeTruthy()
+    expect(screen.getByText(deVehicles.openCampaigns.empty).textContent).toBe(deVehicles.openCampaigns.empty)
   })
 
   it('shows the error state', () => {
