@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  parseTrustedProxyCidrs,
+  parseTrustedProxyHops,
+} from '../common/http/trusted-proxy.js';
 import { addSchedulerEnvValidationIssues } from './scheduler-env-validation.js';
 import { parseApprovalBaseUrl } from '../workshop/workshop-estimate-approval-token.helpers.js';
 import {
@@ -19,6 +23,8 @@ export const DOCUMENTED_ENV_KEYS = [
   'NODE_ENV',
   'LOG_LEVEL',
   'FRONTEND_URL',
+  'TRUSTED_PROXY_HOPS',
+  'TRUSTED_PROXY_CIDRS',
   'REDIS_URL',
   'SENTRY_DSN',
   'SENTRY_RELEASE',
@@ -140,6 +146,8 @@ const envSchema = z
     PORT: optionalString,
     LOG_LEVEL: optionalString,
     FRONTEND_URL: optionalString,
+    TRUSTED_PROXY_HOPS: optionalString,
+    TRUSTED_PROXY_CIDRS: optionalString,
     REDIS_URL: optionalString,
     SENTRY_DSN: optionalString,
     SENTRY_RELEASE: optionalString,
@@ -215,6 +223,7 @@ const envSchema = z
   .superRefine((env, ctx) => {
     // Optional everywhere (ADR-0026): unset disables tenant API keys (fail closed); a bad value must still fail boot.
     addApiKeyPepperIssues(ctx, env.API_KEY_PEPPER);
+    addTrustedProxyIssues(ctx, env);
     for (const issue of notificationEnvIssues(env)) {
       if (issue.kind === 'required') {
         addRequiredIssue(ctx, issue.key, undefined);
@@ -319,6 +328,30 @@ export function validateEnv(env: NodeJS.ProcessEnv = process.env): AppEnv {
   }
 
   throw new EnvValidationError(missing, invalid);
+}
+
+function addTrustedProxyIssues(
+  ctx: z.RefinementCtx,
+  env: { TRUSTED_PROXY_HOPS?: string; TRUSTED_PROXY_CIDRS?: string },
+): void {
+  for (const [key, check] of [
+    ['TRUSTED_PROXY_HOPS', () => parseTrustedProxyHops(env.TRUSTED_PROXY_HOPS)],
+    [
+      'TRUSTED_PROXY_CIDRS',
+      () => parseTrustedProxyCidrs(env.TRUSTED_PROXY_CIDRS),
+    ],
+  ] as const) {
+    try {
+      check();
+    } catch (error) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [key],
+        message: error instanceof Error ? error.message : 'invalid',
+        continue: true,
+      });
+    }
+  }
 }
 
 function addRequiredIssue(
