@@ -12328,7 +12328,7 @@ export interface components {
         UpsertAgentPolicyRuleDto: {
             /** @enum {string} */
             tier: "AUTO" | "PROPOSE" | "HUMAN_ONLY";
-            conditions?: components["schemas"]["AgentPolicyConditionsDto"];
+            conditions?: components["schemas"]["AgentPolicyConditionsDto"] | null;
             /** @default true */
             enabled: boolean;
         };
