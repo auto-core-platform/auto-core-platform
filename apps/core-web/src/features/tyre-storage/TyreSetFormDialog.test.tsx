@@ -29,6 +29,7 @@ describe('TyreSetFormDialog', () => {
         customerId="cust-1"
         existing={{
           id: 'set-1',
+          number: 'TS-000042',
           customerId: 'cust-1',
           siteId: 'site-1',
           label: 'Winter',

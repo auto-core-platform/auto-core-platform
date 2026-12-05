@@ -19285,6 +19285,15 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tyre set number, e.g. TS-000042.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "season",
             "required": false,
             "in": "query",
@@ -19441,6 +19450,15 @@
                 "offset",
                 "cursor"
               ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Tyre set number, e.g. TS-000042.",
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -21138,6 +21156,74 @@
         ]
       }
     },
+    "/api/public/online-booking/{slug}/slots": {
+      "get": {
+        "description": "Start and end times only. Window of at most 8 days. Unknown slug, disabled online booking and unknown type all answer 404.",
+        "operationId": "PublicOnlineBookingController_listSlots",
+        "parameters": [
+          {
+            "name": "appointmentTypeId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "Range start as an ISO-8601 instant",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "Range end as an ISO-8601 instant, at most 8 days after from",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSlotsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The window is invalid."
+          },
+          "404": {
+            "description": "Not available."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Free start times of one appointment type",
+        "tags": [
+          "public-online-booking"
+        ]
+      }
+    },
     "/api/workshop/commands/interpret": {
       "post": {
         "description": "Local resolution only. No provider call and no domain write; one replay row is stored for the command.",
@@ -22239,6 +22325,20 @@
         ],
         "x-required-scopes": [
           "appointments:write"
+        ]
+      }
+    },
+    "/api/integrations/autoscan/soap": {
+      "post": {
+        "operationId": "AutoscanSoapController_handle",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "AutoscanSoap"
         ]
       }
     },
@@ -47081,6 +47181,12 @@
             "format": "uuid",
             "nullable": true
           },
+          "damages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
           "evaluation": {
             "$ref": "#/components/schemas/TyreEvaluationResponseDto"
           }
@@ -47099,6 +47205,7 @@
           "size",
           "dot",
           "mediaId",
+          "damages",
           "evaluation"
         ]
       },
@@ -47170,7 +47277,8 @@
             "type": "string",
             "enum": [
               "CAPTURE",
-              "LEGACY_TREAD_JSON"
+              "LEGACY_TREAD_JSON",
+              "SCANNER"
             ]
           },
           "sourceRef": {
@@ -47243,6 +47351,10 @@
         "properties": {
           "id": {
             "type": "string"
+          },
+          "number": {
+            "type": "string",
+            "example": "TS-000042"
           },
           "customerId": {
             "type": "string"
@@ -47371,6 +47483,7 @@
         },
         "required": [
           "id",
+          "number",
           "customerId",
           "siteId",
           "label",
@@ -47670,6 +47783,14 @@
             "type": "string",
             "format": "uuid",
             "nullable": true
+          },
+          "damages": {
+            "maxItems": 10,
+            "description": "Free-text damage notes for this wheel.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
           }
         },
         "required": [
@@ -49026,6 +49147,63 @@
             "type": "boolean"
           }
         }
+      },
+      "PublicAppointmentTypeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "durationMinutes"
+        ]
+      },
+      "PublicSlotDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string"
+          },
+          "endAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt"
+        ]
+      },
+      "PublicSlotsResponseDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "appointmentType": {
+            "$ref": "#/components/schemas/PublicAppointmentTypeDto"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSlotDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "appointmentType",
+          "slots"
+        ]
       },
       "WorkshopCommandPositionLineDto": {
         "type": "object",

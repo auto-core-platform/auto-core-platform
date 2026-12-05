@@ -426,6 +426,32 @@ test.describe('AUT-663: global search palette', () => {
   });
 
   // AUT-1163: the palette opened with focus on the close X, so the first keystrokes never reached the input.
+  test('AUT-1199: WHEN Cmd+K searches TS-000042 THEN the tyre set is the hit with its number', async ({ page }, testInfo) => {
+    const requests: SearchRequest[] = []
+    const tyreGroup = {
+      ...SEARCH_RESPONSE.groups[3],
+      results: [{ ...SEARCH_RESPONSE.groups[3].results[0], subtitle: 'TS-000042 · IN_STORAGE · R1 · A3 · Musterfrau' }],
+    }
+    await mockSearch(page, requests, async () => [tyreGroup])
+    await page.goto('/dashboard')
+
+    const input = await openPalette(page)
+    await input.fill('TS-000042')
+    const option = page.getByRole('option', { name: /Winterräder T-1130QA/ })
+    await expect(option).toBeVisible()
+    await expect(option.getByText('TS-000042 · Eingelagert · R1 · A3 · Musterfrau')).toBeVisible()
+    expect(requests.at(-1)?.q).toBe('TS-000042')
+
+    for (const [width, height] of [[1280, 812], [375, 812]] as const) {
+      await page.setViewportSize({ width, height })
+      await expect(option).toBeInViewport()
+      await testInfo.attach(`tyre-set-number-palette-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    }
+  })
+
   test('keeps typed text in the input and filters the results', async ({ page }, testInfo) => {
     const requests: SearchRequest[] = [];
     await mockSearch(page, requests, async ({ q }) => {

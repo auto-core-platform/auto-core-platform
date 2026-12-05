@@ -10,6 +10,7 @@ import {
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { testTyreSetNumber } from './tyre-set-number-fixture.js';
 
 const MIGRATION_PATH = resolve(
   process.cwd(),
@@ -91,6 +92,7 @@ describe('AUT-831 tyre set status data migration (e2e)', () => {
     // 1. Tenant A: set with NO events at all (started as RETURNED)
     const setA_noEvents = await prismaA.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: tenantA.tenantId,
         site_id: siteAId,
         customer_id: customerAId,
@@ -103,6 +105,7 @@ describe('AUT-831 tyre set status data migration (e2e)', () => {
     // 2. Tenant A: set with ONLY INSPECTED events (the AUT-831 bug case)
     const setA_onlyInspected = await prismaA.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: tenantA.tenantId,
         site_id: siteAId,
         customer_id: customerAId,
@@ -131,6 +134,7 @@ describe('AUT-831 tyre set status data migration (e2e)', () => {
     // 3. Tenant A: set with other event type (e.g. CHECK_IN, CHECK_OUT) -> stays RETURNED
     const setA_withCheckIn = await prismaA.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: tenantA.tenantId,
         site_id: siteAId,
         customer_id: customerAId,
@@ -151,6 +155,7 @@ describe('AUT-831 tyre set status data migration (e2e)', () => {
     // 4. Tenant A: set in IN_STORAGE -> unaffected by migration
     const setA_inStorage = await prismaA.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: tenantA.tenantId,
         site_id: siteAId,
         customer_id: customerAId,
@@ -163,6 +168,7 @@ describe('AUT-831 tyre set status data migration (e2e)', () => {
     // 5. Tenant B: set with NO events in Tenant B
     const setB_noEvents = await prismaB.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: tenantB.tenantId,
         site_id: siteBId,
         customer_id: customerBId,

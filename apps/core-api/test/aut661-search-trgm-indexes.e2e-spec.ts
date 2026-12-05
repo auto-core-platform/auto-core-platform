@@ -240,10 +240,11 @@ describe('AUT-661 pg_trgm and GIN trigram indexes (e2e)', () => {
     );
 
     await prisma.$executeRaw`
-      INSERT INTO "tyre_sets" ("id", "tenant_id", "customer_id", "site_id", "label", "season", "updatedAt")
+      INSERT INTO "tyre_sets" ("id", "tenant_id", "number", "customer_id", "site_id", "label", "season", "updatedAt")
       SELECT
         ${`trgm-tyre-${suffix}-`} || g::text,
         ${tenantId},
+        'TS-' || LPAD(g::text, 6, '0'),
         ${anchorCustomerId},
         ${mainSite.id},
         CASE WHEN g = 1 THEN 'NeedleTrgmTyreSet' ELSE 'TyreSet-' || g::text END,

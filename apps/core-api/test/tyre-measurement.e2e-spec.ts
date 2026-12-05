@@ -12,6 +12,7 @@ import {
   createTestTenant,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { testTyreSetNumber } from './tyre-set-number-fixture.js';
 
 const wheel = {
   position: 'FL',
@@ -230,6 +231,57 @@ describe('Tyre measurements (e2e)', () => {
     expect(stored.tread_outer_mm).toBeNull();
     expect(Number(stored.tread_middle_mm)).toBe(3.5);
     expect(Object.keys(stored)).not.toContain('minimum_tread_mm');
+  });
+
+  it('stores per-wheel damages (default empty) and returns the SCANNER source', async () => {
+    const created = await post(
+      `workshop-orders/${a.order.id}/tyre-measurements`,
+      {
+        wheels: [
+          {
+            position: 'FL',
+            treadMiddleMm: 6,
+            season: 'WINTER',
+            damages: ['Sidewall cut', 'Rim scratch'],
+          },
+          { position: 'FR', treadMiddleMm: 6, season: 'WINTER' },
+        ],
+      },
+    ).expect(201);
+    const byPosition = (body: {
+      wheels: { position: string; damages: string[] }[];
+    }) => Object.fromEntries(body.wheels.map((w) => [w.position, w.damages]));
+    expect(byPosition(created.body)).toEqual({
+      FL: ['Sidewall cut', 'Rim scratch'],
+      FR: [],
+    });
+
+    await a.db.tyreMeasurement.update({
+      where: { id: created.body.id },
+      data: { source: 'SCANNER' },
+    });
+    const saved = await get(`tyre-measurements/${created.body.id}`).expect(200);
+    expect(saved.body.source).toBe('SCANNER');
+    expect(byPosition(saved.body)).toEqual({
+      FL: ['Sidewall cut', 'Rim scratch'],
+      FR: [],
+    });
+  });
+
+  it('rejects too many or oversized damage entries', async () => {
+    const wheel = (damages: string[]) => ({
+      wheels: [
+        { position: 'FL', treadMiddleMm: 6, season: 'WINTER', damages },
+      ],
+    });
+    await post(
+      `workshop-orders/${a.order.id}/tyre-measurements`,
+      wheel(Array.from({ length: 11 }, (_, i) => `d${i}`)),
+    ).expect(400);
+    await post(
+      `workshop-orders/${a.order.id}/tyre-measurements`,
+      wheel(['x'.repeat(81)]),
+    ).expect(400);
   });
 
   it('captures mixed wheels with raw facts and immutable evaluations', async () => {
@@ -489,6 +541,7 @@ describe('Tyre measurements (e2e)', () => {
     });
     const tyreSet = await a.db.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: a.tenantId,
         site_id: a.site.id,
         customer_id: customer.id,

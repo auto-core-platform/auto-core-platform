@@ -2,7 +2,7 @@ import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { useCursorList } from './cursor-list'
 import { useOffsetLatchPage } from './cursor-recovery'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
-import { tyreStorageKeys, useTyreSets, type TyreSet, type TyreSetOffsetListParams } from './tyre-storage'
+import { tyreSetSearchParam, tyreStorageKeys, useTyreSets, type TyreSet, type TyreSetOffsetListParams } from './tyre-storage'
 
 const NO_TYRE_SETS: TyreSet[] = []
 
@@ -16,7 +16,7 @@ export function isTyreSetCursorEligible(viewMode: 'all' | 'due', query: Pick<Dat
 
 function cursorFilters(filters: TyreSetOffsetListParams) {
   return {
-    vehicleSearch: filters.search,
+    [tyreSetSearchParam(filters.search ?? '')]: filters.search,
     season: filters.season,
     status: filters.status,
     customerId: filters.customerId,

@@ -7,8 +7,12 @@ import type {
 } from './operation-types.js';
 import type { RegisteredRoute } from './route-inventory.js';
 
-/** Guards that identify a service-job route: Cloud Tasks workers and the scheduler call. */
-const SERVICE_JOB_GUARDS = ['CloudTasksWorkerGuard', 'CronInvokerOidcGuard'];
+/** Guards that identify a service-job route: Cloud Tasks workers, the scheduler call and the scanner endpoint. */
+const SERVICE_JOB_GUARDS = [
+  'CloudTasksWorkerGuard',
+  'CronInvokerOidcGuard',
+  'ScannerAuthGuard',
+];
 
 type EntryKind = OperationEntry['kind'];
 

@@ -6413,6 +6413,26 @@ export interface paths {
         patch: operations["OnlineBookingController_updateAppointmentType"];
         trace?: never;
     };
+    "/api/public/online-booking/{slug}/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Free start times of one appointment type
+         * @description Start and end times only. Window of at most 8 days. Unknown slug, disabled online booking and unknown type all answer 404.
+         */
+        get: operations["PublicOnlineBookingController_listSlots"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/commands/interpret": {
         parameters: {
             query?: never;
@@ -6728,6 +6748,22 @@ export interface paths {
         get: operations["PublicAppointmentsController_slots"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/integrations/autoscan/soap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["AutoscanSoapController_handle"];
         delete?: never;
         options?: never;
         head?: never;
@@ -13941,6 +13977,7 @@ export interface components {
             dot: string | null;
             /** Format: uuid */
             mediaId: string | null;
+            damages: string[];
             evaluation: components["schemas"]["TyreEvaluationResponseDto"];
         };
         TyreMeasurementResponseDto: {
@@ -13969,7 +14006,7 @@ export interface components {
             /** @enum {string} */
             weightClassSource: "DEFAULT" | "CAPTURE";
             /** @enum {string} */
-            source: "CAPTURE" | "LEGACY_TREAD_JSON";
+            source: "CAPTURE" | "LEGACY_TREAD_JSON" | "SCANNER";
             sourceRef: string | null;
             /** @enum {string|null} */
             worstStatus: "GOOD" | "RECOMMENDED" | "URGENT" | null;
@@ -13985,6 +14022,8 @@ export interface components {
         };
         TyreSetResponseDto: {
             id: string;
+            /** @example TS-000042 */
+            number: string;
             customerId: string;
             vehicleId?: string | null;
             siteId: string;
@@ -14095,6 +14134,8 @@ export interface components {
             dot?: string | null;
             /** Format: uuid */
             mediaId?: string | null;
+            /** @description Free-text damage notes for this wheel. */
+            damages?: string[];
         };
         CreateTyreSetDto: {
             customerId: string;
@@ -14592,6 +14633,21 @@ export interface components {
             defaultDurationMinutes?: number;
             isOnlineBookable?: boolean;
             isActive?: boolean;
+        };
+        PublicAppointmentTypeDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            durationMinutes: number;
+        };
+        PublicSlotDto: {
+            startAt: string;
+            endAt: string;
+        };
+        PublicSlotsResponseDto: {
+            timezone: string;
+            appointmentType: components["schemas"]["PublicAppointmentTypeDto"];
+            slots: components["schemas"]["PublicSlotDto"][];
         };
         WorkshopCommandPositionLineDto: {
             preset_key?: string;
@@ -26779,6 +26835,8 @@ export interface operations {
                 page?: number;
                 pageSize?: number;
                 pagination?: "offset" | "cursor";
+                /** @description Tyre set number, e.g. TS-000042. */
+                search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
                 sortField?: "updatedAt";
@@ -26818,6 +26876,8 @@ export interface operations {
                 pageSize?: number;
                 /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
                 pagination?: "offset" | "cursor";
+                /** @description Tyre set number, e.g. TS-000042. */
+                search?: string;
                 season?: components["schemas"]["TyreSeason"];
                 sortDirection?: "asc" | "desc";
                 sortField?: "updatedAt";
@@ -27902,6 +27962,54 @@ export interface operations {
             };
         };
     };
+    PublicOnlineBookingController_listSlots: {
+        parameters: {
+            query: {
+                appointmentTypeId: string;
+                /** @description Range start as an ISO-8601 instant */
+                from: string;
+                /** @description Range end as an ISO-8601 instant, at most 8 days after from */
+                to: string;
+            };
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSlotsResponseDto"];
+                };
+            };
+            /** @description The window is invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not available. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     WorkshopCommandController_interpret: {
         parameters: {
             query?: never;
@@ -28547,6 +28655,23 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PublicAppointmentSlotsDto"];
                 };
+            };
+        };
+    };
+    AutoscanSoapController_handle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

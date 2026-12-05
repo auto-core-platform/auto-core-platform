@@ -81,6 +81,24 @@ describe('SearchResults', () => {
     expect(screen.getByText('Eingelagert · R1 · A3 · Max Mustermann')).toBeInTheDocument()
   })
 
+  it('localizes the tyre set status when the set number leads the subtitle', () => {
+    renderResults({
+      groups: [
+        {
+          type: 'tyre_set',
+          results: [
+            result('tyre_set', 'ts1', 'Winterräder T-1130QA', {
+              subtitle: 'TS-000042 · IN_STORAGE · R1 · A3 · Max Mustermann',
+              href: '/workshop/tyre-storage/ts1',
+            }),
+          ],
+        },
+      ],
+    })
+
+    expect(screen.getByText('TS-000042 · Eingelagert · R1 · A3 · Max Mustermann')).toBeInTheDocument()
+  })
+
   it('keeps the other groups when one group is unavailable', () => {
     renderResults({
       groups: [
