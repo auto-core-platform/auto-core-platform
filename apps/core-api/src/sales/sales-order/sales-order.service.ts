@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
@@ -37,6 +38,7 @@ import {
   assertSalesOrderStatusTransition,
   formatSalesOrderItem,
   persistSalesOrderUpdate,
+  sortItemsByRequest,
   prepareReplacementItems,
   reconcileSalesOrderItems,
   sumSalesOrderItemTotals,
@@ -83,9 +85,10 @@ export class SalesOrderService {
       tenantId,
     );
 
-    const itemsData = createDto.items.map((item) =>
-      formatSalesOrderItem(tenantId, item),
-    );
+    const itemsData = createDto.items.map((item) => ({
+      ...formatSalesOrderItem(tenantId, item),
+      id: randomUUID(),
+    }));
     const totalAmount = sumSalesOrderItemTotals(itemsData);
 
     // Get and increment sales order number atomically under site lock
@@ -146,8 +149,15 @@ export class SalesOrderService {
       });
     });
 
+    // Lines in request order so clients can map ids back to rows.
+    const position = new Map<string, number>(
+      itemsData.map((item, index) => [item.id, index]),
+    );
     return {
       ...createdOrder,
+      items: [...createdOrder.items].sort(
+        (a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0),
+      ),
       vehicle: createdOrder.vehicle
         ? stripVehicleIdentityResolutionState(createdOrder.vehicle)
         : createdOrder.vehicle,
@@ -315,7 +325,7 @@ export class SalesOrderService {
         throw new NotFoundException('Sales order not found');
       }
 
-      return refreshed;
+      return sortItemsByRequest(refreshed, replacement?.items);
     });
   }
 

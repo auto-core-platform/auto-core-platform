@@ -8950,13 +8950,26 @@ export interface components {
             data: components["schemas"]["SalesOrderResponseDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
         };
+        UpdateSalesOrderItemDto: {
+            /** Format: uuid */
+            catalog_item_id?: string;
+            description: string;
+            quantity: number;
+            unit_price: number;
+            tax_rate?: number;
+            /**
+             * Format: uuid
+             * @description Id of an existing line of this order. Lines without id are inserted; stored lines missing from the request are deleted.
+             */
+            id?: string;
+        };
         UpdateSalesOrderDto: {
             /** Format: uuid */
             customer_id?: string;
             /** Format: uuid */
             vehicle_id?: string;
             notes?: string;
-            items?: components["schemas"]["CreateSalesOrderItemDto"][];
+            items?: components["schemas"]["UpdateSalesOrderItemDto"][];
             status?: components["schemas"]["SalesOrderStatus"];
             /** Format: uuid */
             siteId?: string;

@@ -133,12 +133,13 @@ export function SalesOrderLinesCard({ form, lines }: { form: UseFormReturn<Sales
   )
 }
 
-function toSalesOrderPayload(data: SalesOrderForm) {
+export function toSalesOrderPayload(data: SalesOrderForm) {
   return {
     customer_id: data.customer_id,
     notes: data.notes,
-    items: data.items.map((item) => ({
+    items: data.items.map(({ order_item_id, ...item }) => ({
       ...item,
+      ...(order_item_id ? { id: order_item_id } : {}),
       quantity: Number(item.quantity),
       unit_price: Number(item.unit_price),
       tax_rate: Number(item.tax_rate),
