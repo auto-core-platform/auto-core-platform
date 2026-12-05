@@ -12,6 +12,10 @@ export function buildCustomerPayload(formData: Partial<Customer>, existing?: Cus
   const email = formData.email?.trim() ?? ''
   const payload = { ...formData, email: email || (existing ? null : undefined) }
   delete payload.legacy_ids
+  // A company has no personal salutation: switching a person to a company clears what the hidden fields still hold.
+  if (payload.type === 'COMPANY') {
+    Object.assign(payload, { salutation: null, title: null, title_suffix: null, letter_salutation: null })
+  }
   return existing && email !== (existing.email ?? '') ? { ...payload, contact_email_ok: false } : payload
 }
 

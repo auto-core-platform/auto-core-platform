@@ -74,6 +74,9 @@ export function buildLetterGreeting(
   customer: SalutationCustomer,
   language: SalutationLanguage,
 ): string {
+  if (!isPerson(customer)) {
+    return GENERIC_GREETING[language];
+  }
   const override = clean(customer.letter_salutation);
   if (override) {
     return override;

@@ -64,6 +64,11 @@ describe('buildLetterGreeting', () => {
       'Sehr geehrte Damen und Herren',
     ],
     [{ salutation: 'COMPANY' }, 'de', 'Sehr geehrte Damen und Herren'],
+    [
+      { type: 'COMPANY', letter_salutation: 'Lieber Max' },
+      'de',
+      'Sehr geehrte Damen und Herren',
+    ],
   ] as const)('%j (%s) -> %s', (extra, language, expected) => {
     expect(buildLetterGreeting(person({ ...extra }), language)).toBe(expected);
   });
@@ -102,9 +107,9 @@ describe('pickSalutationSnapshot', () => {
 
 describe('buildEmailGreeting', () => {
   it('returns the generated greeting', () => {
-    expect(
-      buildEmailGreeting({ ...person({ salutation: 'MR' }) }, 'de'),
-    ).toBe('Sehr geehrter Herr Muster');
+    expect(buildEmailGreeting({ ...person({ salutation: 'MR' }) }, 'de')).toBe(
+      'Sehr geehrter Herr Muster',
+    );
   });
 
   it('returns undefined without name fields so the template keeps its neutral greeting', () => {
@@ -115,7 +120,10 @@ describe('buildEmailGreeting', () => {
     'returns undefined when letter_salutation is not single-line text (%j)',
     (letter_salutation) => {
       expect(
-        buildEmailGreeting(person({ salutation: 'MR', letter_salutation }), 'de'),
+        buildEmailGreeting(
+          person({ salutation: 'MR', letter_salutation }),
+          'de',
+        ),
       ).toBeUndefined();
     },
   );
