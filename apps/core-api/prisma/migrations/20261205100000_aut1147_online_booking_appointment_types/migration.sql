@@ -42,7 +42,10 @@ CREATE TABLE "workshop_online_booking_settings" (
     CONSTRAINT "workshop_online_booking_settings_pkey" PRIMARY KEY ("id")
 );
 
-CREATE UNIQUE INDEX "workshop_online_booking_settings_public_slug_key"
+CREATE UNIQUE INDEX "workshop_online_booking_settings_tenant_id_public_slug_key"
+  ON "workshop_online_booking_settings"("tenant_id", "public_slug");
+-- The slug is the public path segment, so it is unique across all tenants (ADR-0041 §3).
+CREATE UNIQUE INDEX "workshop_online_booking_settings_public_slug_global_key"
   ON "workshop_online_booking_settings"("public_slug");
 CREATE UNIQUE INDEX "workshop_online_booking_settings_tenant_id_site_id_key"
   ON "workshop_online_booking_settings"("tenant_id", "site_id");

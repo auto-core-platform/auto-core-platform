@@ -6119,11 +6119,13 @@ model WorkshopOnlineBookingSettings {
   tenant      Tenant   @relation(fields: [tenant_id], references: [id])
   site_id     String
   site        Site     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
-  public_slug String   @unique @db.VarChar(48)
+  /// Globally unique through a raw-SQL index in the migration (ADR-0041 §3); the schema lint forbids a global @unique.
+  public_slug String   @db.VarChar(48)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@unique([tenant_id, site_id])
+  @@unique([tenant_id, public_slug])
   @@index([tenant_id])
   @@map("workshop_online_booking_settings")
 }
