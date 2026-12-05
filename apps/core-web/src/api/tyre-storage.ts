@@ -1,6 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import { fetchWithAuth } from './client'
+import { fetchJsonWithAuth } from './api-error'
+import { authSessionKeys } from './auth-session'
+import { i18n } from '@/lib/i18n'
 import { throwHttpError } from '@/lib/error-utils'
 import { tyreMeasurementKeys } from './tyre-measurement-keys'
 import { workshopKeys } from './workshop'
@@ -183,6 +186,42 @@ export function useTyreSetAction() {
         queryClient.invalidateQueries({ queryKey: tyreMeasurementKeys.all })
         queryClient.invalidateQueries({ queryKey: workshopKeys.all })
       }
+    },
+  })
+}
+
+export type TyreStorageSettings = components['schemas']['TyreStorageSettingsResponseDto']
+export type UpdateTyreStorageSettingsPayload = components['schemas']['UpdateTyreStorageSettingsDto']
+
+export function useTyreStorageSettings() {
+  return useQuery<TyreStorageSettings>({
+    queryKey: tyreStorageKeys.settings(),
+    queryFn: ({ signal }) =>
+      fetchJsonWithAuth<TyreStorageSettings>(
+        '/api/tyre-sets/settings',
+        i18n.t('settings:tyreStorage.loadFailed'),
+        { signal },
+      ),
+  })
+}
+
+export function useUpdateTyreStorageSettings() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['tyre-sets', 'settings', 'update'],
+    mutationFn: (payload: UpdateTyreStorageSettingsPayload) =>
+      fetchJsonWithAuth<TyreStorageSettings>(
+        '/api/tyre-sets/settings',
+        i18n.t('settings:tyreStorage.saveFailed'),
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+      ),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: tyreStorageKeys.settings() })
+      void queryClient.invalidateQueries({ queryKey: authSessionKeys.all })
     },
   })
 }
