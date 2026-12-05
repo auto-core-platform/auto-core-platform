@@ -6,6 +6,7 @@ import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockCustomerDetailResponse } from './utils/mock-factories'
 
 const CUSTOMER_ID = 'cust-open-1'
+const OTHER_CUSTOMER_ID = 'cust-open-2'
 
 const ITEMS = [
   {
@@ -34,29 +35,48 @@ const ITEMS = [
     remaining_amount: '-12.00',
     overdue: false,
   },
+  {
+    id: 'oi-3',
+    customer_id: OTHER_CUSTOMER_ID,
+    customer_name: 'Beta GmbH',
+    doc_type: 'INVOICE',
+    doc_no: 'OLD-002',
+    doc_date: '2026-10-10',
+    due_date: '2026-12-31',
+    currency: 'EUR',
+    original_amount: '30.00',
+    remaining_amount: '30.00',
+    overdue: false,
+  },
 ]
 
-function list(items: typeof ITEMS) {
+/** The list API: filters apply to rows and totals, the customer options always cover the whole snapshot. */
+function list(all: typeof ITEMS, params: URLSearchParams) {
+  const items = all.filter(
+    (item) =>
+      (params.get('overdue') !== 'true' || item.overdue) &&
+      (!params.get('customerId') || item.customer_id === params.get('customerId')),
+  )
   const sum = items.reduce((total, item) => total + Number(item.remaining_amount), 0)
+  const customers = [...new Map(all.map((item) => [item.customer_id, item.customer_name]))]
   return {
     as_of: '2026-11-01',
     items,
-    totals: {
-      remaining_amount: sum.toFixed(2),
-      by_customer: items.length
-        ? [{ customer_id: CUSTOMER_ID, customer_name: 'Muster GmbH', count: items.length, remaining_amount: sum.toFixed(2) }]
-        : [],
-    },
+    page: 1,
+    page_size: 50,
+    total: items.length,
+    totals: { remaining_amount: sum.toFixed(2), by_customer: [] },
+    customers: customers.map(([customer_id, customer_name]) => ({ customer_id, customer_name })),
   }
 }
 
 async function mockOpenItems(page: Page, items = ITEMS, status = 200) {
   await page.route(AutoCorePage.apiRouteMatcher('/api/finance/legacy-open-items'), async (route) => {
-    const overdueOnly = new URL(route.request().url()).searchParams.get('overdue') === 'true'
+    const params = new URL(route.request().url()).searchParams
     await route.fulfill({
       status,
       contentType: 'application/json',
-      body: JSON.stringify(status === 200 ? list(overdueOnly ? items.filter((item) => item.overdue) : items) : {}),
+      body: JSON.stringify(status === 200 ? list(items, params) : {}),
     })
   })
 }
@@ -70,8 +90,8 @@ test.describe('Legacy open items (AUT-630)', () => {
     await mockOpenItems(page)
     await page.goto('/finance/legacy-open-items')
     await expect(page.getByRole('heading', { level: 1, name: deFinance.legacyOpenItems.title })).toBeVisible()
-    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(2)
-    await expect(page.getByTestId('legacy-open-items-total')).toContainText('58,00')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    await expect(page.getByTestId('legacy-open-items-total')).toContainText('88,00')
     await expect(page.getByTestId('legacy-open-item-row').getByText(deFinance.legacyOpenItems.dueUnknown)).toBeVisible()
     await attach(page, testInfo, 'legacy-open-items-list-de-1280')
 
@@ -81,11 +101,28 @@ test.describe('Legacy open items (AUT-630)', () => {
     await attach(page, testInfo, 'legacy-open-items-overdue-filter-de-1280')
   })
 
+  test('filters by customer while the options keep listing every customer', async ({ page }, testInfo) => {
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    const filter = page.getByRole('combobox', { name: deFinance.legacyOpenItems.customerFilter })
+    await filter.click()
+    await page.getByRole('option', { name: 'Beta GmbH' }).click()
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(1)
+    await expect(page.getByTestId('legacy-open-items-total')).toContainText('30,00')
+    await attach(page, testInfo, 'legacy-open-items-customer-filter-de-1280')
+
+    await filter.click()
+    await expect(page.getByRole('option', { name: 'Muster GmbH' })).toBeVisible()
+    await page.getByRole('option', { name: deFinance.legacyOpenItems.allCustomers }).click()
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+  })
+
   test('is usable at 375px with 44px targets and no horizontal scroll', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     await mockOpenItems(page)
     await page.goto('/finance/legacy-open-items')
-    await expect(page.getByTestId('legacy-open-item-card')).toHaveCount(2)
+    await expect(page.getByTestId('legacy-open-item-card')).toHaveCount(3)
     const scroll = await page.evaluate(() => ({
       width: document.body.scrollWidth,
       client: document.body.clientWidth,
@@ -122,6 +159,15 @@ test.describe('Legacy open items (AUT-630)', () => {
     await page.getByRole('option', { name: new RegExp(deNav.modules.legacyOpenItems) }).click()
     await expect(page.getByRole('heading', { level: 1, name: deFinance.legacyOpenItems.title })).toBeVisible()
     await attach(page, testInfo, 'legacy-open-items-cmdk-de-1280')
+  })
+
+  test('offers the CSV export in Cmd+K on the page', async ({ page }) => {
+    await mockOpenItems(page)
+    await page.goto('/finance/legacy-open-items')
+    await expect(page.getByTestId('legacy-open-item-row')).toHaveCount(3)
+    await page.keyboard.press('Control+k')
+    await page.getByPlaceholder(deNav.globalSearch.placeholder).fill(deFinance.legacyOpenItems.export)
+    await expect(page.getByRole('option', { name: new RegExp(deFinance.legacyOpenItems.export) })).toBeVisible()
   })
 
   test('shows the net open amount badge on the customer detail', async ({ page }, testInfo) => {

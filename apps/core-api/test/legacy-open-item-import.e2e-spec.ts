@@ -1,4 +1,10 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import request from 'supertest';
+import {
+  parseMigrationManifestJson,
+  validateMigrationBundle,
+} from '../src/import/migration-manifest.validator.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import {
   createImportTestClient,
@@ -137,6 +143,20 @@ describe('Legacy open item import (e2e)', () => {
     return open.applyJob(job.id);
   }
 
+  /** Dry-runs a good row plus a blocked one, checks the block reason, then applies the job. */
+  async function applyWithBlockedSecondRow(
+    good: Record<string, string>,
+    blocked: Record<string, string>,
+    code: string,
+  ) {
+    const job = await open.dryRun(csv([item(good), item(blocked)]));
+    expect(job.totals).toMatchObject({ create: 1, error: 1 });
+    expect((await open.rowsOf(job.id))[1].errors).toEqual([
+      expect.objectContaining({ code }),
+    ]);
+    await open.applyJob(job.id);
+  }
+
   async function countFinancialRows() {
     const { prisma } = suite;
     return Promise.all([
@@ -167,6 +187,7 @@ describe('Legacy open item import (e2e)', () => {
     const list = (await get('').expect(200)).body;
     expect(list.as_of).toBe(day(-1));
     expect(list.totals.remaining_amount).toBe('88.00');
+    expect(list.total).toBe(3);
     expect(
       Object.fromEntries(
         list.totals.by_customer.map(
@@ -241,25 +262,137 @@ describe('Legacy open item import (e2e)', () => {
 
   it('blocks a snapshot with an unknown customer and keeps the current one', async () => {
     await importSnapshot(SNAPSHOT());
-    const job = await open.dryRun(
-      csv([
-        item({ external_id: 'OI200', doc_no: 'NEW-002' }),
-        item({
-          external_id: 'OI201',
-          customer_external_id: 'C999',
-          doc_no: 'NEW-003',
-        }),
-      ]),
+    await applyWithBlockedSecondRow(
+      { external_id: 'OI200', doc_no: 'NEW-002' },
+      { external_id: 'OI201', customer_external_id: 'C999', doc_no: 'NEW-003' },
+      'IMPORT_UNKNOWN_CUSTOMER',
     );
-    expect(job.totals).toMatchObject({ create: 1, error: 1 });
-    expect((await open.rowsOf(job.id))[1].errors).toEqual([
-      expect.objectContaining({ code: 'IMPORT_UNKNOWN_CUSTOMER' }),
-    ]);
-    await open.applyJob(job.id);
 
     const list = (await get('').expect(200)).body;
     expect(list.items).toHaveLength(3);
     expect(list.totals.remaining_amount).toBe('88.00');
+  });
+
+  it('blocks rows of a second legal entity and keeps the current snapshot on a re-import', async () => {
+    await suite.prisma.legalEntity.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        name: 'Synthetic Seller Two',
+        country_iso: 'AT',
+      },
+    });
+    await importSnapshot(SNAPSHOT());
+    await applyWithBlockedSecondRow(
+      { external_id: 'OI300', doc_no: 'NEW-300' },
+      {
+        external_id: 'OI301',
+        doc_no: 'NEW-301',
+        legal_entity_code: 'Synthetic Seller Two',
+      },
+      'IMPORT_LEGAL_ENTITY_MISMATCH',
+    );
+
+    const list = (await get('').expect(200)).body;
+    expect(list.total).toBe(3);
+    expect(list.totals.remaining_amount).toBe('88.00');
+
+    await importSnapshot([
+      item({
+        external_id: 'OI400',
+        doc_no: 'NEW-400',
+        legal_entity_code: 'Synthetic Seller Two',
+        remaining_amount: '15.00',
+      }),
+    ]);
+    const second = (await get('').expect(200)).body;
+    expect(second.total).toBe(4);
+    expect(second.totals.remaining_amount).toBe('103.00');
+
+    await importSnapshot([
+      item({
+        external_id: 'OI500',
+        doc_no: 'NEW-500',
+        remaining_amount: '5.00',
+      }),
+    ]);
+    const replaced = (await get('').expect(200)).body;
+    expect(replaced.total).toBe(2);
+    expect(replaced.totals.remaining_amount).toBe('20.00');
+  });
+
+  it('pages the list while totals and customer options cover the whole filtered snapshot', async () => {
+    await importSnapshot(SNAPSHOT());
+    const first = (await get('?page=1&pageSize=2').expect(200)).body;
+    expect(first).toMatchObject({ page: 1, page_size: 2, total: 3 });
+    expect(first.items).toHaveLength(2);
+    expect(first.totals.remaining_amount).toBe('88.00');
+    const second = (await get('?page=2&pageSize=2').expect(200)).body;
+    expect(second.items).toHaveLength(1);
+
+    const filtered = (
+      await get(`?customerId=${customerIds.C002}&pageSize=1`).expect(200)
+    ).body;
+    expect(filtered.total).toBe(1);
+    expect(
+      filtered.customers.map((c: { customer_name: string }) => c.customer_name),
+    ).toEqual(['Alpha GmbH', 'Beta GmbH']);
+    await get('?pageSize=500').expect(400);
+  });
+
+  it('reconciles the fixture manifest control total and the list equals it', async () => {
+    const dir = join(process.cwd(), 'test/fixtures/migration-csv-v1');
+    const manifest = parseMigrationManifestJson(
+      readFileSync(join(dir, 'manifest-open-items.json')),
+    );
+    const fixture = readFileSync(join(dir, 'open_items.csv'));
+    const declared = manifest.control_totals.open_items as string;
+    const upload = (file: Buffer, options: object) =>
+      request(suite.app.getHttpServer())
+        .post('/api/imports')
+        .set('Authorization', `Bearer ${suite.token}`)
+        .field('entityType', 'LEGACY_OPEN_ITEM')
+        .field('sourceSystem', SOURCE)
+        .field(
+          'mapping',
+          JSON.stringify(Object.fromEntries(HEADERS.map((h) => [h, h]))),
+        )
+        .field('options', JSON.stringify(options))
+        .attach('file', file, 'open_items.csv');
+
+    const job = await customers.dryRun([
+      { external_id: 'cust-001', type: 'COMPANY', company_name: 'Fixture One' },
+      { external_id: 'cust-002', type: 'COMPANY', company_name: 'Fixture Two' },
+    ]);
+    await customers.applyJob(job.id);
+
+    const bundle = (open_items: Buffer) => ({
+      manifest,
+      files: {
+        'customers.csv': readFileSync(join(dir, 'customers.csv')),
+        'open_items.csv': open_items,
+      },
+    });
+    expect(validateMigrationBundle(bundle(fixture))).toEqual([]);
+    const tampered = Buffer.from(
+      fixture.toString('utf8').replace('70.00', '71.00'),
+    );
+    expect(
+      validateMigrationBundle(bundle(tampered)).map((issue) => issue.code),
+    ).toContain('MIGRATION_CONTROL_TOTAL_MISMATCH');
+
+    const response = await upload(fixture, {}).expect(201);
+    expect(response.body.totals).toMatchObject({ create: 3, error: 0 });
+    await open.applyJob(response.body.id);
+
+    const list = (await get('').expect(200)).body;
+    expect(list.as_of).toBe(manifest.control_totals.open_items_as_of);
+    expect(list.totals.remaining_amount).toBe(declared);
+    const perCustomer = list.totals.by_customer.reduce(
+      (sum: number, entry: { remaining_amount: string }) =>
+        sum + Math.round(Number(entry.remaining_amount) * 100),
+      0,
+    );
+    expect(perCustomer / 100).toBe(Number(declared));
   });
 
   it('is limited to admins and accountants and isolated per tenant', async () => {

@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Download, Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { fetchLegacyOpenItemsCsv, type LegacyOpenItemFilter } from '@/api/useLegacyOpenItems'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { createLegacyOpenItemsExportAction } from '@/features/actions/legacy-open-item-actions'
+import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -14,16 +17,32 @@ import { formatCurrency } from '@/lib/utils'
 export const ALL_CUSTOMERS = 'all'
 
 export function useLegacyOpenItemFilter() {
-  const [overdueOnly, setOverdueOnly] = useState(false)
-  const [customerId, setCustomerId] = useState(ALL_CUSTOMERS)
+  const [overdueOnly, setOverdueOnlyState] = useState(false)
+  const [customerId, setCustomerIdState] = useState(ALL_CUSTOMERS)
+  const [page, setPage] = useState(1)
   const filter: LegacyOpenItemFilter = {
     overdue: overdueOnly,
     customerId: customerId === ALL_CUSTOMERS ? undefined : customerId,
   }
-  return { filter, overdueOnly, setOverdueOnly, customerId, setCustomerId }
+  return {
+    filter,
+    page,
+    setPage,
+    overdueOnly,
+    setOverdueOnly: (update: (value: boolean) => boolean) => {
+      setOverdueOnlyState(update)
+      setPage(1)
+    },
+    customerId,
+    setCustomerId: (value: string) => {
+      setCustomerIdState(value)
+      setPage(1)
+    },
+  }
 }
 
-export function ExportCsvButton({ filter, disabled }: { filter: LegacyOpenItemFilter; disabled: boolean }) {
+/** Runs the CSV download of the whole filtered snapshot (not just the visible page). */
+export function useLegacyOpenItemsExport(filter: LegacyOpenItemFilter) {
   const { t } = useTranslation('finance')
   const [isExporting, setIsExporting] = useState(false)
   const exportCsv = async () => {
@@ -36,11 +55,33 @@ export function ExportCsvButton({ filter, disabled }: { filter: LegacyOpenItemFi
       setIsExporting(false)
     }
   }
+  return { exportCsv, isExporting }
+}
+
+export function ExportCsvButton({
+  filter,
+  hasItems,
+  role,
+}: {
+  filter: LegacyOpenItemFilter
+  hasItems: boolean
+  role: string | undefined
+}) {
+  const { t } = useTranslation('finance')
+  const { exportCsv, isExporting } = useLegacyOpenItemsExport(filter)
+  const action = createLegacyOpenItemsExportAction(t)
+  useActionParamOpen(ENTITY_ACTION_IDS.legacyOpenItemsExportCsv, () => {
+    if (action.isAllowedForRole(role)) void exportCsv()
+  })
   return (
-    <Button variant='outline' className='min-h-11' disabled={disabled || isExporting} onClick={() => void exportCsv()}>
-      {isExporting ? <Loader2 className='mr-2 h-4 w-4 animate-spin' /> : <Download className='mr-2 h-4 w-4' aria-hidden='true' />}
-      {t('legacyOpenItems.export')}
-    </Button>
+    <RegistryActionButton
+      className='min-h-11'
+      action={action}
+      record={{ hasItems }}
+      runContext={{ exportCsv }}
+      role={role}
+      loading={isExporting}
+    />
   )
 }
 
@@ -51,7 +92,7 @@ export function LegacyOpenItemFilters({
   customers,
 }: {
   state: FilterState
-  customers: LegacyOpenItemList['totals']['by_customer']
+  customers: LegacyOpenItemList['customers']
 }) {
   const { t } = useTranslation('finance')
   return (
@@ -71,7 +112,7 @@ export function LegacyOpenItemFilters({
         <SelectContent>
           <SelectItem value={ALL_CUSTOMERS}>{t('legacyOpenItems.allCustomers')}</SelectItem>
           {customers.map((customer) => (
-            <SelectItem key={customer.customer_id ?? ''} value={customer.customer_id ?? ''}>
+            <SelectItem key={customer.customer_id} value={customer.customer_id}>
               {customer.customer_name}
             </SelectItem>
           ))}
@@ -81,14 +122,45 @@ export function LegacyOpenItemFilters({
   )
 }
 
+function LegacyOpenItemsPager({
+  data,
+  page,
+  onPageChange,
+}: {
+  data: LegacyOpenItemList
+  page: number
+  onPageChange: (page: number) => void
+}) {
+  const { t } = useTranslation('finance')
+  const pages = Math.max(1, Math.ceil(data.total / data.page_size))
+  if (pages === 1) return null
+  return (
+    <nav className='flex items-center justify-between gap-2' aria-label={t('legacyOpenItems.pageOf', { page, pages })}>
+      <Button variant='outline' className='min-h-11' disabled={page <= 1} onClick={() => onPageChange(page - 1)}>
+        {t('legacyOpenItems.previousPage')}
+      </Button>
+      <span className='text-sm text-muted-foreground' data-testid='legacy-open-items-page'>
+        {t('legacyOpenItems.pageOf', { page, pages })}
+      </span>
+      <Button variant='outline' className='min-h-11' disabled={page >= pages} onClick={() => onPageChange(page + 1)}>
+        {t('legacyOpenItems.nextPage')}
+      </Button>
+    </nav>
+  )
+}
+
 export function LegacyOpenItemsBody({
   data,
   isPending,
   isError,
+  page,
+  onPageChange,
 }: {
   data: LegacyOpenItemList | undefined
   isPending: boolean
   isError: boolean
+  page: number
+  onPageChange: (page: number) => void
 }) {
   const { t } = useTranslation('finance')
   if (isError) {
@@ -112,10 +184,13 @@ export function LegacyOpenItemsBody({
   return (
     <>
       <p className='text-sm font-medium' data-testid='legacy-open-items-total'>
-        {t('legacyOpenItems.total', { amount: formatCurrency(data?.totals.remaining_amount, 'EUR') })}
+        {t('legacyOpenItems.total', {
+          amount: formatCurrency(data?.totals.remaining_amount, 'EUR'),
+        })}
       </p>
       <LegacyOpenItemsTable items={items} />
       <LegacyOpenItemsCards items={items} />
+      {data ? <LegacyOpenItemsPager data={data} page={page} onPageChange={onPageChange} /> : null}
     </>
   )
 }

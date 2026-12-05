@@ -5779,6 +5779,27 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50,
+              "type": "number"
+            }
           }
         ],
         "responses": {
@@ -28262,6 +28283,21 @@
           "meta"
         ]
       },
+      "LegacyOpenItemCustomerOptionDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "customer_name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer_name"
+        ]
+      },
       "LegacyOpenItemResponseDto": {
         "type": "object",
         "properties": {
@@ -28364,6 +28400,22 @@
             "type": "string",
             "nullable": true
           },
+          "page": {
+            "type": "number"
+          },
+          "page_size": {
+            "type": "number"
+          },
+          "total": {
+            "type": "number",
+            "description": "Items in the filtered snapshot"
+          },
+          "customers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemCustomerOptionDto"
+            }
+          },
           "items": {
             "type": "array",
             "items": {
@@ -28376,6 +28428,10 @@
         },
         "required": [
           "as_of",
+          "page",
+          "page_size",
+          "total",
+          "customers",
           "items",
           "totals"
         ]

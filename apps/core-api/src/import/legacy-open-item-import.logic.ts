@@ -26,6 +26,7 @@ export const OPEN_ITEM_ISSUE_CODES = {
   UNKNOWN_CUSTOMER: 'IMPORT_UNKNOWN_CUSTOMER',
   UNKNOWN_LEGAL_ENTITY: 'IMPORT_UNKNOWN_LEGAL_ENTITY',
   SNAPSHOT_DATE_MISMATCH: 'IMPORT_SNAPSHOT_DATE_MISMATCH',
+  LEGAL_ENTITY_MISMATCH: 'IMPORT_LEGAL_ENTITY_MISMATCH',
 } as const;
 
 export type OpenItemInstalment = { due_date: string; remaining_amount: string };
@@ -328,8 +329,17 @@ export function planOpenItemRows(
     }
     return { rowNo, externalId, issues, row };
   });
-  const firstDay = planned.find(({ row }) => row)?.row?.balance_as_of;
+  const first = planned.find(({ row }) => row)?.row;
+  const firstDay = first?.balance_as_of;
   return planned.map(({ rowNo, externalId, issues, row }) => {
+    if (row && first && row.legal_entity_id !== first.legal_entity_id) {
+      issues.push({
+        code: OPEN_ITEM_ISSUE_CODES.LEGAL_ENTITY_MISMATCH,
+        message:
+          'All rows of one snapshot must belong to the same legal entity',
+        field: 'legal_entity_code',
+      });
+    }
     if (row && firstDay && row.balance_as_of !== firstDay) {
       issues.push({
         code: OPEN_ITEM_ISSUE_CODES.SNAPSHOT_DATE_MISMATCH,

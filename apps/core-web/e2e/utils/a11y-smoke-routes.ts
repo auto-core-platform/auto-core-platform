@@ -418,12 +418,16 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
             overdue: true,
           },
         ],
+        page: 1,
+        page_size: 50,
+        total: 1,
         totals: {
           remaining_amount: '70.00',
           by_customer: [
             { customer_id: 'cust-a11y-1', customer_name: 'Muster GmbH', count: 1, remaining_amount: '70.00' },
           ],
         },
+        customers: [{ customer_id: 'cust-a11y-1', customer_name: 'Muster GmbH' }],
       });
     },
     ready: async (page) => {

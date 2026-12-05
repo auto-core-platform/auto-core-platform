@@ -1,4 +1,5 @@
 import { ImportRowAction, Prisma } from '@prisma/client';
+import { ApplyRowStaleError } from './import-apply.errors.js';
 import { ImportAuditWriter } from './import-audit.writer.js';
 import {
   applyLegacyOpenItemRow,
@@ -135,7 +136,7 @@ describe('applyLegacyOpenItemRow', () => {
         ctx,
         row,
       ),
-    ).rejects.toBeDefined();
+    ).rejects.toBeInstanceOf(ApplyRowStaleError);
   });
 
   it('refuses a row whose customer vanished since the preview', async () => {
@@ -147,7 +148,7 @@ describe('applyLegacyOpenItemRow', () => {
         ctx,
         row,
       ),
-    ).rejects.toBeDefined();
+    ).rejects.toBeInstanceOf(ApplyRowStaleError);
     expect(tx.legacyDocument.create).not.toHaveBeenCalled();
   });
 });

@@ -570,6 +570,9 @@
       "PAYMENT": "Payment",
       "REFUND": "Refund",
       "REMINDER_FEE": "Reminder fee"
-    }
+    },
+    "pageOf": "Page {{page}} of {{pages}}",
+    "previousPage": "Previous page",
+    "nextPage": "Next page"
   }
 }

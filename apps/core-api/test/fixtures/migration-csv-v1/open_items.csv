@@ -1,0 +1,4 @@
+external_id,document_external_id,customer_external_id,legal_entity_code,site_code,doc_type,doc_no,doc_date,due_date,currency,original_amount,remaining_amount,balance_as_of,instalments,legal_hold
+oi-001,,cust-001,Synthetic Seller,,INVOICE,SYN-1001,2026-08-15,2026-09-14,EUR,120.00,70.00,2026-10-31,[],false
+oi-002,,cust-001,Synthetic Seller,,CREDIT_MEMO,SYN-C101,2026-09-20,,EUR,-12.00,-12.00,2026-10-31,[],false
+oi-003,,cust-002,Synthetic Seller,,INVOICE,SYN-1002,2026-10-10,2026-11-09,EUR,30.00,30.00,2026-10-31,[],false

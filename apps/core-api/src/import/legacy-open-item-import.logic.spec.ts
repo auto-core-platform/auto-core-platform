@@ -166,4 +166,30 @@ describe('planOpenItemRows', () => {
     );
     expect(many.errors[0].code).toBe('IMPORT_UNKNOWN_LEGAL_ENTITY');
   });
+
+  it('blocks rows of a second legal entity in the same file', () => {
+    const rows = planOpenItemRows(
+      [
+        { rowNo: 2, record: record() },
+        {
+          rowNo: 3,
+          record: record({
+            external_id: 'OI002',
+            legal_entity_code: 'Seller B',
+          }),
+        },
+      ],
+      MAPPING,
+      {
+        ...CONTEXT,
+        legalEntities: [
+          { id: 'entity-1', name: 'Seller A' },
+          { id: 'entity-2', name: 'Seller B' },
+        ],
+      },
+    );
+    expect(rows[0].action).toBe(ImportRowAction.CREATE);
+    expect(rows[1].action).toBe(ImportRowAction.ERROR);
+    expect(rows[1].errors[0].code).toBe('IMPORT_LEGAL_ENTITY_MISMATCH');
+  });
 });

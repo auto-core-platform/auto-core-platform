@@ -8493,6 +8493,10 @@ export interface components {
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
         };
+        LegacyOpenItemCustomerOptionDto: {
+            customer_id: string;
+            customer_name: string;
+        };
         LegacyOpenItemResponseDto: {
             id: string;
             customer_id: string | null;
@@ -8518,6 +8522,11 @@ export interface components {
         };
         LegacyOpenItemListResponseDto: {
             as_of: string | null;
+            page: number;
+            page_size: number;
+            /** @description Items in the filtered snapshot */
+            total: number;
+            customers: components["schemas"]["LegacyOpenItemCustomerOptionDto"][];
             items: components["schemas"]["LegacyOpenItemResponseDto"][];
             totals: components["schemas"]["LegacyOpenItemTotalsDto"];
         };
@@ -17855,6 +17864,8 @@ export interface operations {
                 customerId?: string;
                 /** @description Only items past their due date */
                 overdue?: boolean;
+                page?: number;
+                pageSize?: number;
             };
             header?: never;
             path?: never;

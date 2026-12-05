@@ -1,9 +1,10 @@
 import { Prisma } from '@prisma/client';
 import {
   isOpenItemOverdue,
-  legacyOpenItemsCsv,
+  LEGACY_OPEN_ITEMS_CSV_HEADER,
+  legacyOpenItemCsvLine,
+  sumToMoney,
   toLegacyOpenItemView,
-  totalOpenItems,
   type LegacyOpenItemRow,
 } from './legacy-open-item.view.js';
 
@@ -45,54 +46,13 @@ describe('legacy open item view', () => {
     expect(view.overdue).toBe(false);
   });
 
-  it('sums signed remaining amounts per customer and overall', () => {
-    const items = [
-      toLegacyOpenItemView(row(), TODAY),
-      toLegacyOpenItemView(
-        row({
-          id: 'doc-2',
-          doc_no: 'OLD-C01',
-          gross_total: new Prisma.Decimal('-12.00'),
-          remaining_amount: new Prisma.Decimal('-12.00'),
-          payload_json: { item_type: 'CREDIT_MEMO' },
-        }),
-        TODAY,
-      ),
-      toLegacyOpenItemView(
-        row({
-          id: 'doc-3',
-          customer_id: 'c2',
-          customer: {
-            id: 'c2',
-            company_name: null,
-            first_name: 'Eva',
-            last_name: 'Test',
-          },
-          remaining_amount: new Prisma.Decimal('0.50'),
-        }),
-        TODAY,
-      ),
-    ];
-    const totals = totalOpenItems(items);
-    expect(totals.remaining_amount).toBe('58.50');
-    expect(totals.by_customer).toEqual([
-      {
-        customer_id: 'c1',
-        customer_name: 'Muster GmbH',
-        count: 2,
-        remaining_amount: '58.00',
-      },
-      {
-        customer_id: 'c2',
-        customer_name: 'Eva Test',
-        count: 1,
-        remaining_amount: '0.50',
-      },
-    ]);
+  it('formats database sums as two-decimal money, zero when empty', () => {
+    expect(sumToMoney(new Prisma.Decimal('-58.5'))).toBe('-58.50');
+    expect(sumToMoney(null)).toBe('0.00');
   });
 
   it('exports a CSV with signed amounts and neutralised formula text', () => {
-    const csv = legacyOpenItemsCsv([
+    const line = legacyOpenItemCsvLine(
       toLegacyOpenItemView(
         row({
           doc_no: '=SUM(A1)',
@@ -101,13 +61,12 @@ describe('legacy open item view', () => {
         }),
         TODAY,
       ),
-    ]);
-    const [header, line] = csv.split('\n');
-    expect(header).toBe(
-      'customer,doc_type,doc_no,doc_date,due_date,currency,original_amount,remaining_amount,overdue',
+    );
+    expect(LEGACY_OPEN_ITEMS_CSV_HEADER).toBe(
+      'customer,doc_type,doc_no,doc_date,due_date,currency,original_amount,remaining_amount,overdue\n',
     );
     expect(line).toBe(
-      "Muster GmbH,INVOICE,'=SUM(A1),2026-09-30,2026-10-14,EUR,-12.00,-12.00,true",
+      "Muster GmbH,INVOICE,'=SUM(A1),2026-09-30,2026-10-14,EUR,-12.00,-12.00,true\n",
     );
   });
 });

@@ -1,8 +1,5 @@
 import type { Prisma } from '@prisma/client';
-import {
-  formatMoneyFromCents,
-  parseMoneyToCents,
-} from '../import/migration-money.util.js';
+import { parseMoneyToCents } from '../import/migration-money.util.js';
 import { csvEscape } from '../common/utils/csv-export.util.js';
 
 export type LegacyOpenItemRow = {
@@ -43,6 +40,11 @@ export type LegacyOpenItemCustomerTotal = {
   customer_name: string;
   count: number;
   remaining_amount: string;
+};
+
+export type LegacyOpenItemCustomerOption = {
+  customer_id: string;
+  customer_name: string;
 };
 
 const day = (value: Date | null): string | null =>
@@ -95,41 +97,9 @@ export function toLegacyOpenItemView(
   };
 }
 
-/** Signed per-customer and overall sums, in integer cents. */
-export function totalOpenItems(items: LegacyOpenItemView[]): {
-  remaining_amount: string;
-  by_customer: LegacyOpenItemCustomerTotal[];
-} {
-  const groups = new Map<
-    string,
-    LegacyOpenItemCustomerTotal & { cents: bigint }
-  >();
-  let overall = 0n;
-  for (const item of items) {
-    const cents = parseMoneyToCents(item.remaining_amount);
-    overall += cents;
-    const key = item.customer_id ?? '';
-    const group = groups.get(key) ?? {
-      customer_id: item.customer_id,
-      customer_name: item.customer_name,
-      count: 0,
-      remaining_amount: '0.00',
-      cents: 0n,
-    };
-    group.count += 1;
-    group.cents += cents;
-    group.remaining_amount = formatMoneyFromCents(group.cents);
-    groups.set(key, group);
-  }
-  return {
-    remaining_amount: formatMoneyFromCents(overall),
-    by_customer: [...groups.values()].map((group) => ({
-      customer_id: group.customer_id,
-      customer_name: group.customer_name,
-      count: group.count,
-      remaining_amount: group.remaining_amount,
-    })),
-  };
+/** Decimal sum from the database as a two-decimal string; no rows sum to zero. */
+export function sumToMoney(value: Prisma.Decimal | null): string {
+  return value ? value.toFixed(2) : '0.00';
 }
 
 const CSV_HEADER = [
@@ -144,9 +114,11 @@ const CSV_HEADER = [
   'overdue',
 ];
 
+export const LEGACY_OPEN_ITEMS_CSV_HEADER = CSV_HEADER.join(',') + '\n';
+
 /** Text cells are escaped against formula injection; amounts are written as generated. */
-export function legacyOpenItemsCsv(items: LegacyOpenItemView[]): string {
-  const lines = items.map((item) =>
+export function legacyOpenItemCsvLine(item: LegacyOpenItemView): string {
+  return (
     [
       csvEscape(item.customer_name),
       item.doc_type,
@@ -157,7 +129,6 @@ export function legacyOpenItemsCsv(items: LegacyOpenItemView[]): string {
       item.original_amount,
       item.remaining_amount,
       item.overdue ? 'true' : 'false',
-    ].join(','),
+    ].join(',') + '\n'
   );
-  return [CSV_HEADER.join(','), ...lines].join('\n') + '\n';
 }

@@ -570,6 +570,9 @@
       "PAYMENT": "Zahlung",
       "REFUND": "Rückzahlung",
       "REMINDER_FEE": "Mahngebühr"
-    }
+    },
+    "pageOf": "Seite {{page}} von {{pages}}",
+    "previousPage": "Vorherige Seite",
+    "nextPage": "Nächste Seite"
   }
 }

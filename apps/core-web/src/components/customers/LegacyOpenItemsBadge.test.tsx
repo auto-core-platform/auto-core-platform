@@ -52,7 +52,9 @@ describe('LegacyOpenItemsBadge', () => {
       new Response(JSON.stringify(summary({ count: 0, overdue_count: 0, net_open_amount: '0.00' }))),
     )
     renderBadge()
-    await waitFor(() => expect(fetchWithAuth).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(fetchWithAuth).toHaveBeenCalledWith('/api/finance/legacy-open-items/customers/c1/summary'),
+    )
     expect(screen.queryByTestId('legacy-open-items-badge')).not.toBeInTheDocument()
   })
 

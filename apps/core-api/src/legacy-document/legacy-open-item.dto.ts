@@ -1,6 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsUUID } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class LegacyOpenItemQueryDto {
   @ApiPropertyOptional({ description: 'Only items past their due date' })
@@ -13,6 +20,23 @@ export class LegacyOpenItemQueryDto {
   @IsOptional()
   @IsUUID()
   customerId?: string;
+}
+
+export class LegacyOpenItemListQueryDto extends LegacyOpenItemQueryDto {
+  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({ default: 50, minimum: 1, maximum: 200 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  pageSize?: number;
 }
 
 export class LegacyOpenItemResponseDto {
@@ -42,8 +66,19 @@ export class LegacyOpenItemTotalsDto {
   by_customer!: LegacyOpenItemCustomerTotalDto[];
 }
 
+export class LegacyOpenItemCustomerOptionDto {
+  @ApiProperty() customer_id!: string;
+  @ApiProperty() customer_name!: string;
+}
+
 export class LegacyOpenItemListResponseDto {
   @ApiProperty({ nullable: true, type: String }) as_of!: string | null;
+  @ApiProperty() page!: number;
+  @ApiProperty() page_size!: number;
+  @ApiProperty({ description: 'Items in the filtered snapshot' })
+  total!: number;
+  @ApiProperty({ type: [LegacyOpenItemCustomerOptionDto] })
+  customers!: LegacyOpenItemCustomerOptionDto[];
   @ApiProperty({ type: [LegacyOpenItemResponseDto] })
   items!: LegacyOpenItemResponseDto[];
   @ApiProperty({ type: LegacyOpenItemTotalsDto })

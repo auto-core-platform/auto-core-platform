@@ -21,7 +21,7 @@ export default function LegacyOpenItemsPage() {
   }, [])
   const role = useAuthSession().data?.activeRole
   const state = useLegacyOpenItemFilter()
-  const list = useLegacyOpenItems(state.filter)
+  const list = useLegacyOpenItems(state.filter, state.page)
   const asOf = list.data?.as_of
 
   if (role && !canReadLegacyOpenItems(role)) {
@@ -38,10 +38,16 @@ export default function LegacyOpenItemsPage() {
         className='mb-0'
         title={t('legacyOpenItems.title')}
         description={asOf ? t('legacyOpenItems.asOf', { date: formatDateShort(asOf) }) : t('legacyOpenItems.readOnly')}
-        actions={<ExportCsvButton filter={state.filter} disabled={!list.data?.items.length} />}
+        actions={<ExportCsvButton filter={state.filter} hasItems={Boolean(list.data?.items.length)} role={role} />}
       />
-      <LegacyOpenItemFilters state={state} customers={list.data?.totals.by_customer ?? []} />
-      <LegacyOpenItemsBody data={list.data} isPending={list.isPending} isError={list.isError} />
+      <LegacyOpenItemFilters state={state} customers={list.data?.customers ?? []} />
+      <LegacyOpenItemsBody
+        data={list.data}
+        isPending={list.isPending}
+        isError={list.isError}
+        page={state.page}
+        onPageChange={state.setPage}
+      />
     </div>
   )
 }

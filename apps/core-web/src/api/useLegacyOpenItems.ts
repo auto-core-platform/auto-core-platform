@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import type { components } from '@/api/generated/openapi'
 import { throwHttpError } from '@/lib/error-utils'
 import { i18n } from '@/lib/i18n'
@@ -15,24 +15,31 @@ export interface LegacyOpenItemFilter {
   customerId?: string
 }
 
+export const LEGACY_OPEN_ITEMS_PAGE_SIZE = 50
+
 export const legacyOpenItemKeys = {
   all: ['legacy-open-items'] as const,
-  list: (filter: LegacyOpenItemFilter) => [...legacyOpenItemKeys.all, 'list', filter] as const,
+  list: (filter: LegacyOpenItemFilter, page: number) => [...legacyOpenItemKeys.all, 'list', filter, page] as const,
   summary: (customerId: string) => [...legacyOpenItemKeys.all, 'summary', customerId] as const,
 }
 
-export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter): string {
+export function buildLegacyOpenItemQuery(filter: LegacyOpenItemFilter, page?: number): string {
   const params = new URLSearchParams()
+  if (page !== undefined) {
+    params.set('page', String(page))
+    params.set('pageSize', String(LEGACY_OPEN_ITEMS_PAGE_SIZE))
+  }
   if (filter.overdue) params.set('overdue', 'true')
   if (filter.customerId) params.set('customerId', filter.customerId)
   return params.toString()
 }
 
-export function useLegacyOpenItems(filter: LegacyOpenItemFilter) {
+export function useLegacyOpenItems(filter: LegacyOpenItemFilter, page: number) {
   return useQuery<LegacyOpenItemList>({
-    queryKey: legacyOpenItemKeys.list(filter),
+    queryKey: legacyOpenItemKeys.list(filter, page),
+    placeholderData: keepPreviousData,
     queryFn: async () => {
-      const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}?${buildLegacyOpenItemQuery(filter)}`)
+      const response = await fetchWithAuth(`${LEGACY_OPEN_ITEMS_API}?${buildLegacyOpenItemQuery(filter, page)}`)
       if (!response.ok) {
         await throwHttpError(response, i18n.t('finance:legacyOpenItems.loadFailed'))
       }

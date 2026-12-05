@@ -8,11 +8,13 @@ import {
   StreamableFile,
   UseGuards,
 } from '@nestjs/common';
+import { Readable } from 'node:stream';
 import { ApiOkResponse, ApiProduces } from '@nestjs/swagger';
 import { PermissionGuard } from '../permissions/permission.guard.js';
 import {
   LegacyOpenItemCustomerSummaryDto,
   LegacyOpenItemListResponseDto,
+  LegacyOpenItemListQueryDto,
   LegacyOpenItemQueryDto,
 } from './legacy-open-item.dto.js';
 import { LegacyOpenItemService } from './legacy-open-item.service.js';
@@ -25,16 +27,18 @@ export class LegacyOpenItemController {
 
   @Get()
   @ApiOkResponse({ type: LegacyOpenItemListResponseDto })
-  list(@Query() query: LegacyOpenItemQueryDto) {
-    return this.service.list(query);
+  list(@Query() query: LegacyOpenItemListQueryDto) {
+    return this.service.list(query, {
+      page: query.page ?? 1,
+      pageSize: query.pageSize ?? 50,
+    });
   }
 
   @Get('export')
   @ApiProduces('text/csv')
   @Header('Cache-Control', 'no-store')
-  async exportCsv(@Query() query: LegacyOpenItemQueryDto) {
-    const csv = await this.service.exportCsv(query);
-    return new StreamableFile(Buffer.from(csv, 'utf8'), {
+  exportCsv(@Query() query: LegacyOpenItemQueryDto) {
+    return new StreamableFile(Readable.from(this.service.exportCsv(query)), {
       type: 'text/csv; charset=utf-8',
       disposition: 'attachment; filename="legacy-open-items.csv"',
     });
