@@ -29,7 +29,8 @@ export type RealtimeEntityType =
   | "CREDIT_NOTE"
   | "PAYMENT"
   | "FISCAL_RECEIPT"
-  | "SAVED_VIEW";
+  | "SAVED_VIEW"
+  | "WORKSHOP_BOOKING_REQUEST";
 
 export type RealtimeEntityAction = "CREATED" | "UPDATED" | "DELETED";
 

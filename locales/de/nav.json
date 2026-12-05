@@ -79,7 +79,8 @@
     "finance": "Finanzeinstellungen",
     "settings": "Einstellungen",
     "openCampaigns": "Offene Aktionen",
-    "legacyOpenItems": "Offene Posten Vorsystem"
+    "legacyOpenItems": "Offene Posten Vorsystem",
+    "workshopBookingRequests": "Buchungsanfragen"
   },
   "search": {
     "label": "Suche",

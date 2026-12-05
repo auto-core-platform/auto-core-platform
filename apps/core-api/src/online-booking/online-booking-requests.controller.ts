@@ -1,0 +1,58 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiOkResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  AcceptBookingRequestDto,
+  BookingRequestDecisionResponseDto,
+  BookingRequestListResponseDto,
+  RejectBookingRequestDto,
+} from './dto/online-booking-requests.dto.js';
+import { OnlineBookingDecisionService } from './online-booking-decision.service.js';
+import { OnlineBookingEnabledGuard } from './online-booking-enabled.guard.js';
+
+@ApiTags('online-booking')
+@UseGuards(OnlineBookingEnabledGuard)
+@Controller('online-booking/requests')
+export class OnlineBookingRequestsController {
+  constructor(private readonly decisions: OnlineBookingDecisionService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Open (held) booking requests of the active site' })
+  @ApiOkResponse({ type: BookingRequestListResponseDto })
+  list() {
+    return this.decisions.list();
+  }
+
+  @Post(':id/accept')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Accept a held booking request and schedule its order',
+  })
+  @ApiOkResponse({ type: BookingRequestDecisionResponseDto })
+  accept(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: AcceptBookingRequestDto,
+  ) {
+    return this.decisions.accept(id, dto);
+  }
+
+  @Post(':id/reject')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Reject a held booking request and free its slot' })
+  @ApiOkResponse({ type: BookingRequestDecisionResponseDto })
+  reject(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: RejectBookingRequestDto,
+  ) {
+    return this.decisions.reject(id, dto);
+  }
+}
