@@ -459,6 +459,7 @@ export class TyreStorageService {
             tread_depth_mm_json: (dto.treadDepthMm ??
               undefined) as Prisma.InputJsonValue,
             bin_label: set.bin_label,
+            note: dto.conditionNotes,
             created_by_user_id: userId,
           },
         });
@@ -1032,6 +1033,7 @@ function toCheckInDto(dto: CreateTyreSetDto): TyreSetLocationActionDto {
     locationId: dto.locationId,
     binLabel: dto.binLabel,
     odometer: dto.odometer,
+    note: dto.conditionNotes,
     treadDepthMm: dto.treadDepthMm,
     wheels: dto.wheels,
     weightClass: dto.weightClass,

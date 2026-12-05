@@ -288,6 +288,7 @@ describe('Tyre storage receipt (e2e)', () => {
         locationId: rackId,
         binLabel: 'c-4',
         label: 'Create with Fach',
+        conditionNotes: 'Kratzer links',
         season: 'WINTER',
       })
       .expect(201);
@@ -304,6 +305,7 @@ describe('Tyre storage receipt (e2e)', () => {
     try {
       await generate(created.body.id, event.id).expect(200);
       expect(spy.mock.calls[0][0].storage).toBe('RCPT-RACK · C-4');
+      expect(spy.mock.calls[0][0].conditionNotes).toBe('Kratzer links');
     } finally {
       spy.mockRestore();
     }
@@ -419,6 +421,23 @@ describe('Tyre storage receipt (e2e)', () => {
     expect(row.signature_storage_key).not.toBeNull();
   });
 
+  it('rejects a whitespace-only signer name', async () => {
+    const { setId, eventId } = await checkedInSet('Blank signer');
+    await api()
+      .post(`${receiptUrl(setId, eventId)}/signature`)
+      .set(auth())
+      .field('signerName', '   ')
+      .attach('signature', defaultPng, {
+        filename: 'signature.png',
+        contentType: 'image/png',
+      })
+      .expect(400);
+    const row = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: { id: eventId },
+    });
+    expect(row.signature_storage_key).toBeNull();
+  });
+
   it('rejects a signature that is not a PNG', async () => {
     const { setId, eventId } = await checkedInSet('Bad signature');
     const res = await postSignature(setId, eventId, {
@@ -507,12 +526,15 @@ describe('Tyre storage receipt (e2e)', () => {
       jest.spyOn(outbox, 'enqueueInTx'),
       jest.spyOn(outbox, 'enqueueInternalManyInTx'),
     ];
-    const { setId, eventId } = await checkedInSet('No outbound message');
-    spies.forEach((spy) => spy.mockClear());
-    await postSignature(setId, eventId).expect(200);
-    await generate(setId, eventId).expect(200);
-    spies.forEach((spy) => expect(spy).not.toHaveBeenCalled());
-    spies.forEach((spy) => spy.mockRestore());
+    try {
+      const { setId, eventId } = await checkedInSet('No outbound message');
+      spies.forEach((spy) => spy.mockClear());
+      await postSignature(setId, eventId).expect(200);
+      await generate(setId, eventId).expect(200);
+      spies.forEach((spy) => expect(spy).not.toHaveBeenCalled());
+    } finally {
+      spies.forEach((spy) => spy.mockRestore());
+    }
   });
 
   it('renders the event Fach and not the set current Fach when generated after a move', async () => {
