@@ -39,7 +39,7 @@ The registry holds 20 names, but QA runs only 18 Scheduler jobs. **Open:** Infra
 2. Add the schedule to `CORE_API_CRON_SCHEDULER_SCHEDULES` (`core-api-cron-scheduler-jobs.ts`). `core-api-cron-scheduler-jobs.spec.ts` fails until you do (drift guard).
 3. Add the row to the table above.
 4. Ask Infra to create the Scheduler job after merge (same name `cron-<jobName>`, schedule, `Europe/Vienna`, target `<core-api URL>/api/internal/cron/<jobName>`, OIDC service account `cron-invoker`, audience = core-api URL).
-5. Release checklist: when the release diff touches `core-api-cron-job-names.ts`, confirm every row above that is scheduled on QA exists as a Scheduler job (see [release.md](./release.md)).
+5. Release checklist: when the release diff touches `core-api-cron-job-names.ts` or `core-api-cron-scheduler-jobs.ts`, confirm every row above that is scheduled on QA exists as a Scheduler job (see [release.md](./release.md)).
 
 ## Roll back to in-process mode
 
