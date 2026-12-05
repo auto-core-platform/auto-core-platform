@@ -25,7 +25,10 @@ export async function renderAndUploadPdf(params: {
         return await params.upload(pdf);
       } catch (error) {
         if (isClientError(error)) {
+          // async-retry still schedules another attempt when the callback
+          // throws after bail(), so return instead of rethrowing.
           bail(error instanceof Error ? error : new Error(String(error)));
+          return undefined as never;
         }
         throw error;
       }

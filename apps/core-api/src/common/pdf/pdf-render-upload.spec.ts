@@ -11,9 +11,9 @@ describe('renderAndUploadPdf', () => {
     const render = jest.fn().mockResolvedValue(Buffer.from('pdf'));
     const upload = jest.fn().mockResolvedValue(uploadResult);
 
-    await expect(
-      renderAndUploadPdf({ render, upload }),
-    ).resolves.toEqual(uploadResult);
+    await expect(renderAndUploadPdf({ render, upload })).resolves.toEqual(
+      uploadResult,
+    );
 
     expect(render).toHaveBeenCalledTimes(1);
     expect(upload).toHaveBeenCalledWith(Buffer.from('pdf'));
@@ -48,5 +48,30 @@ describe('renderAndUploadPdf', () => {
 
     expect(render).toHaveBeenCalledTimes(1);
     expect(upload).not.toHaveBeenCalled();
+  });
+
+  it('does not schedule background retries after bailing on a 4xx client error', async () => {
+    jest.useFakeTimers();
+    try {
+      const clientError = Object.assign(new Error('unprocessable'), {
+        status: 422,
+      });
+      const render = jest.fn().mockRejectedValue(clientError);
+      const upload = jest.fn();
+      const onRetry = jest.fn();
+
+      await expect(
+        renderAndUploadPdf({ render, upload, onRetry }),
+      ).rejects.toThrow('unprocessable');
+
+      // async-retry's maxTimeout is 5s per attempt; run well past every
+      // possible retry slot to catch renders scheduled after the bail.
+      await jest.advanceTimersByTimeAsync(30_000);
+
+      expect(render).toHaveBeenCalledTimes(1);
+      expect(onRetry).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
