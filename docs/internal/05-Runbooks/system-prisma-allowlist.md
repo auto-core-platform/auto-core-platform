@@ -25,7 +25,6 @@ Calling it on a tenant model (for example `systemPrisma.customer`) silently bypa
 | `attendanceEvent` | HR attendance scheduler nightly close only |
 | `agentPolicyRule` | Agent policy platform-default rows (`tenant_id` null) only |
 | `workshopEstimateApprovalToken` | Public estimate approval link (ADR-0025 §7): one `findFirst` by the SHA-256 of the raw token before any tenant context exists. The token row names its tenant. Every later query runs through `PrismaService`. |
-| `workshopOnlineBookingSettings` | Public online booking (ADR-0041 §3): one `findFirst` by public slug before any tenant context exists. The row names its tenant and site. Every later query runs through `PrismaService`. |
 | `tenantApiKey` | Public API key verification only: one `findUnique` by key id before any tenant context exists (ADR-0026). The key row names its tenant. Every later query runs through `PrismaService`. |
 | `landingDemoAccessRequest`, `landingDemoSignInGrant`, `publicRateLimitCounter` | AUT-547 public landing demo form (pre-tenant). Abuse counters are global. |
 | `site`, `siteMembership` | AUT-547 demo user provisioning on the landing demo tenant only. |
@@ -48,7 +47,7 @@ Any new Prisma model is forbidden until it is added to `SYSTEM_PRISMA_MODEL_DELE
 | `AgentPolicyService` | `agentPolicyRule` (read platform defaults only) |
 | `ApiKeyLookupService` | `tenantApiKey` (`findUnique` by id, pre-tenant key verification only; ADR-0026) |
 | `PublicEstimateApprovalLookup` | `workshopEstimateApprovalToken` (`findFirst` by token hash, pre-tenant link lookup only; ADR-0025 §7) |
-| `PublicOnlineBookingLookup` | `workshopOnlineBookingSettings` (`findFirst` by public slug, pre-tenant lookup only; ADR-0041 §3) |
+| `PublicOnlineBookingLookup` | `site` (`findFirst` filtered by the public slug of its online booking settings, pre-tenant lookup only; ADR-0041 §3) |
 | `LandingDemoAccessService` | `landingDemoAccessRequest`, `landingDemoSignInGrant`, `publicRateLimitCounter`, `site`, `siteMembership`, `notificationOutbox`, `tenant`, `user`, `tenantMember` (AUT-547) |
 | `LandingDemoAccessCleanupService` | `tenantMember`, `publicRateLimitCounter` (AUT-547 expiry job) |
 | `NotificationOutboxWorkerService` | `tenant` (`findFirst` by id, reads `is_active` before a claim; ADR-0025) |

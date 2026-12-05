@@ -14,8 +14,6 @@ import type { Prisma, PrismaClient } from '@prisma/client';
  *   The key row names its tenant, and every later query is tenant-scoped.
  * - workshopEstimateApprovalToken: PublicEstimateApprovalLookup, one findFirst by token hash before any tenant context
  *   exists (ADR-0025 §7). The token row names its tenant. Every later query runs through PrismaService.
- * - workshopOnlineBookingSettings: PublicOnlineBookingLookup, one findFirst by public slug before any tenant context
- *   exists (ADR-0041 §3). The row names its tenant and site. Every later query runs through PrismaService.
  * - landingDemoAccessRequest, landingDemoSignInGrant, publicRateLimitCounter: AUT-547 public landing demo flow
  *   (before tenant context; global abuse counters).
  * - site, siteMembership: AUT-547 demo user provisioning (membership on the landing demo tenant only); AUT-979
@@ -40,7 +38,6 @@ export const SYSTEM_PRISMA_MODEL_DELEGATES = [
   'agentPolicyRule',
   'tenantApiKey',
   'workshopEstimateApprovalToken',
-  'workshopOnlineBookingSettings',
   'landingDemoAccessRequest',
   'landingDemoSignInGrant',
   'publicRateLimitCounter',
@@ -118,7 +115,6 @@ export function createSystemPrismaTransactionClient(
     agentPolicyRule: client.agentPolicyRule,
     tenantApiKey: client.tenantApiKey,
     workshopEstimateApprovalToken: client.workshopEstimateApprovalToken,
-    workshopOnlineBookingSettings: client.workshopOnlineBookingSettings,
     landingDemoAccessRequest: client.landingDemoAccessRequest,
     landingDemoSignInGrant: client.landingDemoSignInGrant,
     publicRateLimitCounter: client.publicRateLimitCounter,
