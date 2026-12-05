@@ -53,9 +53,13 @@ model Tenant {
   format_locale             String          @default("de-AT") @db.VarChar(8)
   /// AUT-1043 per-tenant opt-in for customer/vehicle custom fields (default OFF).
   custom_fields_enabled     Boolean         @default(false)
+  /// AUT-1147 ADR-0041 feature flag `online_booking` (default OFF).
+  online_booking_enabled    Boolean         @default(false)
   /// AUT-1149 (ADR-0042 §7) per-tenant flag for public API write scopes (default OFF).
   public_api_write_enabled  Boolean         @default(false)
 
+  workshopAppointmentTypes         WorkshopAppointmentType[]
+  workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
   revenueGroups                    RevenueGroup[]
   financeSettings                  FinanceSettings?
   voiceTranslationSettings         VoiceTranslationSettings?
@@ -989,6 +993,7 @@ model Site {
   is_active                      Boolean                               @default(true)
   memberships                    SiteMembership[]
   openingHours                   WorkshopOpeningHour[]
+  onlineBookingSettings          WorkshopOnlineBookingSettings?
   holidays                       WorkshopHoliday[]
   employeeWorkSchedules          EmployeeWorkSchedule[]
   bays                           Bay[]
@@ -6093,4 +6098,43 @@ model CustomFieldDefinition {
   @@unique([tenant_id, entity, key])
   @@index([tenant_id, entity, archived, sort_order])
   @@map("custom_field_definitions")
+}
+
+/// AUT-1147 ADR-0041 §2: tenant-wide appointment type catalogue for online booking.
+model WorkshopAppointmentType {
+  id                       String   @id @default(uuid())
+  tenant_id                String
+  tenant                   Tenant   @relation(fields: [tenant_id], references: [id])
+  name                     String   @db.VarChar(80)
+  default_duration_minutes Int
+  is_online_bookable       Boolean  @default(false)
+  is_active                Boolean  @default(true)
+  sort_order               Int      @default(0)
+  /// Set only on the five rows seeded when the flag is first enabled.
+  seed_key                 String?  @db.VarChar(32)
+  createdAt                DateTime @default(now())
+  updatedAt                DateTime @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, name])
+  @@index([tenant_id, is_active, sort_order])
+  @@map("workshop_appointment_types")
+}
+
+/// AUT-1147 ADR-0041 §3: per-site online booking settings (public slug only in N1-2a).
+model WorkshopOnlineBookingSettings {
+  id          String   @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant   @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  site        Site     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  /// Globally unique through a raw-SQL index in the migration (ADR-0041 §3); the schema lint forbids a global @unique.
+  public_slug String   @db.VarChar(48)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@unique([tenant_id, site_id])
+  @@unique([tenant_id, public_slug])
+  @@index([tenant_id])
+  @@map("workshop_online_booking_settings")
 }

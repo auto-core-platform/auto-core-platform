@@ -36,7 +36,8 @@
     "team": "Manage users, roles, and access permissions.",
     "apiKeys": "Manage API keys for integrations.",
     "auditLogs": "View audit trail and system activities.",
-    "notifications": "Control email and system notifications."
+    "notifications": "Control email and system notifications.",
+    "onlineBooking": "Online appointments for customers."
   },
   "tabs": {
     "finance": "Finance",
@@ -57,7 +58,8 @@
     "apiKeys": "API keys",
     "auditLogs": "Audit Logs",
     "notifications": "Notifications",
-    "customFields": "Custom fields"
+    "customFields": "Custom fields",
+    "onlineBooking": "Online booking"
   },
   "employees": {
     "createButton": "+ Employee"
@@ -1610,6 +1612,39 @@
       "updated": "Custom field updated.",
       "archived": "Custom field archived.",
       "unarchived": "Custom field restored."
+    }
+  },
+  "onlineBooking": {
+    "enabled": "Online booking on",
+    "enabledHint": "Customers book via the public link. Off by default.",
+    "loadFailed": "Could not load online booking.",
+    "saveFailed": "Saving failed.",
+    "link": {
+      "title": "Booking link",
+      "info": "Share this link with customers.",
+      "copy": "Copy link",
+      "copied": "Link copied",
+      "copyFailed": "Copy failed",
+      "slug": "Slug",
+      "save": "Save",
+      "saved": "Link saved"
+    },
+    "types": {
+      "title": "Appointment types",
+      "add": "Type",
+      "empty": "No appointment types",
+      "name": "Name",
+      "duration": "Duration (min)",
+      "bookable": "Bookable online",
+      "bookableBadge": "Online",
+      "inactiveBadge": "Inactive",
+      "minutes": "{{count}} min",
+      "edit": "Edit type",
+      "activate": "Activate",
+      "deactivate": "Deactivate",
+      "createTitle": "New appointment type",
+      "editTitle": "Edit appointment type",
+      "saved": "Appointment type saved"
     }
   }
 }

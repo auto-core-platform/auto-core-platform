@@ -6188,6 +6188,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/online-booking/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Online booking flag and public slug of the site */
+        get: operations["OnlineBookingController_getSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Toggle online booking or change the public slug */
+        patch: operations["OnlineBookingController_updateSettings"];
+        trace?: never;
+    };
+    "/api/online-booking/appointment-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List appointment types of the tenant */
+        get: operations["OnlineBookingController_listAppointmentTypes"];
+        put?: never;
+        /** Create an appointment type */
+        post: operations["OnlineBookingController_createAppointmentType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/appointment-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update an appointment type */
+        patch: operations["OnlineBookingController_updateAppointmentType"];
+        trace?: never;
+    };
     "/api/workshop/commands/interpret": {
         parameters: {
             query?: never;
@@ -6560,6 +6613,7 @@ export interface components {
             tyrePrepareListEnabled: boolean;
             tyreStorageReceiptEnabled: boolean;
             customFieldsEnabled?: boolean;
+            onlineBookingEnabled?: boolean;
             /** @description Tenant flag public_api_write (default off). Gates the write-scope picker for API keys. */
             publicApiWriteEnabled?: boolean;
         };
@@ -14064,6 +14118,36 @@ export interface components {
         CopySavedViewDto: {
             /** @example Kopie: Offene Rechnungen */
             name?: string;
+        };
+        OnlineBookingSettingsResponseDto: {
+            enabled: boolean;
+            publicSlug: string | null;
+            siteId: string | null;
+        };
+        UpdateOnlineBookingSettingsDto: {
+            enabled?: boolean;
+            /** @example werkstatt-wien */
+            publicSlug?: string;
+        };
+        WorkshopAppointmentTypeResponseDto: {
+            id: string;
+            name: string;
+            defaultDurationMinutes: number;
+            isOnlineBookable: boolean;
+            isActive: boolean;
+            sortOrder: number;
+        };
+        CreateWorkshopAppointmentTypeDto: {
+            name: string;
+            defaultDurationMinutes: number;
+            /** @default false */
+            isOnlineBookable: boolean;
+        };
+        UpdateWorkshopAppointmentTypeDto: {
+            name?: string;
+            defaultDurationMinutes?: number;
+            isOnlineBookable?: boolean;
+            isActive?: boolean;
         };
         WorkshopCommandPositionLineDto: {
             preset_key?: string;
@@ -26808,6 +26892,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedViewDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingController_getSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineBookingSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingController_updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOnlineBookingSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineBookingSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingController_listAppointmentTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"][];
+                };
+            };
+        };
+    };
+    OnlineBookingController_createAppointmentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkshopAppointmentTypeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingController_updateAppointmentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkshopAppointmentTypeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"];
                 };
             };
         };

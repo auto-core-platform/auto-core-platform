@@ -231,7 +231,11 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
               Promise.resolve({ bank_reconciliation_enabled: true }),
           },
           tenant: {
-            findFirst: () => Promise.resolve({ custom_fields_enabled: true }),
+            findFirst: () =>
+              Promise.resolve({
+                custom_fields_enabled: true,
+                online_booking_enabled: true,
+              }),
           },
         },
       },

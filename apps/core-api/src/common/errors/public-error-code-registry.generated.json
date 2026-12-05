@@ -1723,6 +1723,22 @@
       "public": false,
       "params": []
     },
+    "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_SLUG_TAKEN": {
+      "public": true,
+      "params": []
+    },
     "OPERATION_FENCED": {
       "public": true,
       "params": []

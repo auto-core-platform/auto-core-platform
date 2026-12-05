@@ -542,6 +542,27 @@
       "serverConfirmedReason": "Reordering custom field definitions updates server sort_order atomically in a transaction and records an audit entry."
     },
     {
+      "operationId": "onlineBooking.updateSettings",
+      "owningHook": "useUpdateOnlineBookingSettings",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Toggling online booking or the public slug enforces OWNER/ADMIN role, seeds the default appointment types on first enable, and rejects a slug already used by another workshop."
+    },
+    {
+      "operationId": "onlineBooking.createAppointmentType",
+      "owningHook": "useCreateAppointmentType",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Creating an appointment type enforces role, the online_booking flag and per-tenant name uniqueness on the server."
+    },
+    {
+      "operationId": "onlineBooking.updateAppointmentType",
+      "owningHook": "useUpdateAppointmentType",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Updating an appointment type enforces role, the online_booking flag and per-tenant name uniqueness on the server."
+    },
+    {
       "operationId": "bankReconciliation.importStatement",
       "owningHook": "useImportBankStatement",
       "sourceFile": "api/useBankReconciliation.ts",

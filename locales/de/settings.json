@@ -36,7 +36,8 @@
     "team": "Benutzer, Rollen und Zugriffsrechte verwalten.",
     "apiKeys": "API-Schlüssel für Integrationen verwalten.",
     "auditLogs": "Änderungsprotokoll und Aktivitäten einsehen.",
-    "notifications": "E-Mail- und Systembenachrichtigungen steuern."
+    "notifications": "E-Mail- und Systembenachrichtigungen steuern.",
+    "onlineBooking": "Online-Termine für Kunden."
   },
   "tabs": {
     "finance": "Finanzen",
@@ -57,7 +58,8 @@
     "apiKeys": "API-Schlüssel",
     "auditLogs": "Audit-Logs",
     "notifications": "Benachrichtigungen",
-    "customFields": "Eigene Felder"
+    "customFields": "Eigene Felder",
+    "onlineBooking": "Online-Buchung"
   },
   "employees": {
     "createButton": "+ Mitarbeiter"
@@ -1610,6 +1612,39 @@
       "updated": "Eigenes Feld aktualisiert.",
       "archived": "Eigenes Feld archiviert.",
       "unarchived": "Eigenes Feld wiederhergestellt."
+    }
+  },
+  "onlineBooking": {
+    "enabled": "Online-Buchung aktiv",
+    "enabledHint": "Kunden buchen über den öffentlichen Link. Standardmäßig aus.",
+    "loadFailed": "Online-Buchung konnte nicht geladen werden.",
+    "saveFailed": "Speichern fehlgeschlagen.",
+    "link": {
+      "title": "Buchungslink",
+      "info": "Diesen Link an Kunden weitergeben.",
+      "copy": "Link kopieren",
+      "copied": "Link kopiert",
+      "copyFailed": "Kopieren fehlgeschlagen",
+      "slug": "Kennung",
+      "save": "Speichern",
+      "saved": "Link gespeichert"
+    },
+    "types": {
+      "title": "Terminarten",
+      "add": "Terminart",
+      "empty": "Keine Terminarten",
+      "name": "Name",
+      "duration": "Dauer (Min.)",
+      "bookable": "Online buchbar",
+      "bookableBadge": "Online",
+      "inactiveBadge": "Inaktiv",
+      "minutes": "{{count}} Min.",
+      "edit": "Terminart bearbeiten",
+      "activate": "Aktivieren",
+      "deactivate": "Deaktivieren",
+      "createTitle": "Neue Terminart",
+      "editTitle": "Terminart bearbeiten",
+      "saved": "Terminart gespeichert"
     }
   }
 }
