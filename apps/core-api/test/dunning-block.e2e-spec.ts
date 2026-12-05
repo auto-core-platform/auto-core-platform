@@ -45,10 +45,14 @@ describe('Dunning block (e2e)', () => {
     });
 
   beforeAll(async () => {
-    app = (await Test.createTestingModule({ imports: [AppModule] }).compile())
-      .createNestApplication()
-      .setGlobalPrefix('api')
-      .useGlobalPipes(createGlobalValidationPipe());
+    app = await Test.createTestingModule({ imports: [AppModule] })
+      .compile()
+      .then((moduleRef) => {
+        const nest = moduleRef.createNestApplication();
+        nest.setGlobalPrefix('api');
+        nest.useGlobalPipes(createGlobalValidationPipe());
+        return nest;
+      });
     await app.init();
     base = app.get(PrismaService);
     const tenant = await createTestTenant(base, 'dunning-block');
@@ -105,6 +109,7 @@ describe('Dunning block (e2e)', () => {
   it('rejects a block without reason with 422 and changes nothing', async () => {
     const invoice = await fixture.invoice('DUN-NO-REASON');
     await invoiceBlock(invoice.id).send({}).expect(422);
+    await invoiceBlock(invoice.id).send({ reason: null }).expect(422);
     await customerBlock(await customerId())
       .send({ blockUntil })
       .expect(422);
@@ -224,6 +229,16 @@ describe('Dunning block (e2e)', () => {
     }
     await invoiceBlock(invoice.id).send({ reason: 'OTHER' }).expect(200);
     await customerClear(id).expect(200);
+  });
+
+  it('answers 404 for a tenant without a finance settings row', async () => {
+    const tenant = await createTestTenant(base, 'dunning-no-settings');
+    const header = `Bearer ${createTestAuthToken(app.get(AuthService), tenant)}`;
+    await request(app.getHttpServer())
+      .put('/api/dunning/customers/any/block')
+      .set('Authorization', header)
+      .send({ reason: 'OTHER' })
+      .expect(404);
   });
 
   it('lets an admin enable the flag via finance settings, audited, and defaults it to off', async () => {
