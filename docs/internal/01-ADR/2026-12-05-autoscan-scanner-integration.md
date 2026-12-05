@@ -2,6 +2,8 @@
 title: "ADR-0044: autoscan Warehouse Scanner Integration via the DMS SOAP Contract"
 date: "2026-12-05"
 status: accepted
+linear-issue: "https://linear.app/auto-core-platform/issue/AUT-1179"
+linear-project: "Lager-Scanner: autoscan-Integration"
 deciders: "Product Owner, Engineering Team"
 tags:
   - adr
@@ -17,7 +19,7 @@ tags:
 
 ## Status
 
-**Accepted — 2026-12-05** (Product Owner). Fit review and target design, revised after an architecture review of the open questions (see "Review resolutions") and autoscan's answers. This ADR changes no product code; section 13 splits the work into tickets, and engineering may build the phases behind the integration's module flags.
+**Accepted — 2026-12-05** (Product Owner). Fit review and target design, revised after an architecture review of the open questions (see "Review resolutions") and autoscan's answers. This ADR changes no product code; section 13 splits the work into tickets, and engineering may build the phases behind the integration's module flags. Tickets (Linear project "Lager-Scanner: autoscan-Integration"): [AUT-1180](https://linear.app/auto-core-platform/issue/AUT-1180) (AS-0a), [AUT-1181](https://linear.app/auto-core-platform/issue/AUT-1181) (AS-0b), [AUT-1182](https://linear.app/auto-core-platform/issue/AUT-1182) (AS-0c), [AUT-1183](https://linear.app/auto-core-platform/issue/AUT-1183) (AS-1a), [AUT-1184](https://linear.app/auto-core-platform/issue/AUT-1184) (AS-1b), [AUT-1185](https://linear.app/auto-core-platform/issue/AUT-1185) (AS-1c), [AUT-1186](https://linear.app/auto-core-platform/issue/AUT-1186) (AS-1d), [AUT-1187](https://linear.app/auto-core-platform/issue/AUT-1187) (AS-1e), [AUT-1190](https://linear.app/auto-core-platform/issue/AUT-1190) (AS-1f), [AUT-1191](https://linear.app/auto-core-platform/issue/AUT-1191) (AS-1g), [AUT-1188](https://linear.app/auto-core-platform/issue/AUT-1188) (AS-1h), [AUT-1189](https://linear.app/auto-core-platform/issue/AUT-1189) (AS-1i), [AUT-1192](https://linear.app/auto-core-platform/issue/AUT-1192) (AS-2a), [AUT-1193](https://linear.app/auto-core-platform/issue/AUT-1193) (AS-2b), [AUT-1194](https://linear.app/auto-core-platform/issue/AUT-1194) (AS-2c), [AUT-1195](https://linear.app/auto-core-platform/issue/AUT-1195) (AS-2d), [AUT-1196](https://linear.app/auto-core-platform/issue/AUT-1196) (AS-3a), [AUT-1197](https://linear.app/auto-core-platform/issue/AUT-1197) (AS-3b), [AUT-1198](https://linear.app/auto-core-platform/issue/AUT-1198) (AS-3c), [AUT-1199](https://linear.app/auto-core-platform/issue/AUT-1199) (AS-4a), [AUT-1200](https://linear.app/auto-core-platform/issue/AUT-1200) (AS-4b), [AUT-1201](https://linear.app/auto-core-platform/issue/AUT-1201) (AS-5a), [AUT-1202](https://linear.app/auto-core-platform/issue/AUT-1202) (AS-5b), [AUT-1203](https://linear.app/auto-core-platform/issue/AUT-1203) (AS-5c), [AUT-1204](https://linear.app/auto-core-platform/issue/AUT-1204) (AS-5d), [AUT-1205](https://linear.app/auto-core-platform/issue/AUT-1205) (AS-5e), [AUT-1206](https://linear.app/auto-core-platform/issue/AUT-1206) (AS-6a), [AUT-1207](https://linear.app/auto-core-platform/issue/AUT-1207) (AS-6b).
 
 **Amends:**
 
