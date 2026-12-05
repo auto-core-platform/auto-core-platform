@@ -11,6 +11,7 @@ export type TenantAuthenticatedUser = {
   servicePrincipal?:
     | { kind: 'worker'; policy?: ServiceJobPolicy }
     | { kind: 'public-estimate-approval' }
+    | { kind: 'public-online-booking' }
     | { kind: 'scanner'; integrationId: string };
   /** `auth_time` of the verified ID token: the sign-in lineage that a Scope Context is bound to (ADR-0038 §3). */
   authTimeSeconds?: number;
