@@ -85,7 +85,7 @@ export function assertUnambiguousAddLinePayload(
   assertUnambiguousOrderId(payload);
   const lineItem = payload.line_item;
   const line = isPlainRecord(lineItem) ? lineItem : payload;
-  assertUnambiguousPrice({ ...payload, ...line }, line);
+  assertUnambiguousPrice(line);
 }
 
 function assertUnambiguousOrderId(payload: Record<string, unknown>): void {
@@ -111,13 +111,10 @@ function assertUnambiguousOrderId(payload: Record<string, unknown>): void {
   }
 }
 
-function assertUnambiguousPrice(
-  merged: Record<string, unknown>,
-  line: Record<string, unknown>,
-): void {
+function assertUnambiguousPrice(line: Record<string, unknown>): void {
   const prices: number[] = [];
   for (const [key, divisor] of UNIT_PRICE_FIELDS) {
-    const value = merged[key];
+    const value = line[key];
     if (value === undefined) continue;
     if (typeof value !== 'number' || !Number.isFinite(value)) {
       throw new BadRequestException(
@@ -132,8 +129,7 @@ function assertUnambiguousPrice(
     );
   }
   const hasMoney =
-    prices.length > 0 ||
-    AMOUNT_FIELDS.some(([key]) => merged[key] !== undefined);
+    prices.length > 0 || AMOUNT_FIELDS.some(([key]) => line[key] !== undefined);
   const readable = EXECUTOR_PRICE_KEYS.some((key) => line[key] !== undefined);
   if (hasMoney && !readable) {
     throw new BadRequestException(

@@ -46,9 +46,8 @@ function readPolicyAmount(
   if (actionType && isWorkshopOrderLineAction(actionType)) {
     assertUnambiguousAddLinePayload(record);
     const lineItem = record.line_item;
-    const policyRecord = isPlainRecord(lineItem)
-      ? { ...record, ...lineItem }
-      : record;
+    // The executor reads only line_item when present; do the same here.
+    const policyRecord = isPlainRecord(lineItem) ? lineItem : record;
     return { amount_eur: resolveLineItemFinancials(policyRecord).totalAmount };
   }
 

@@ -88,34 +88,38 @@ describe('extractPolicyContext', () => {
     ).toEqual({ amount_eur: 7 });
   });
 
-  it('rejects add_line payloads with conflicting price aliases (400)', () => {
+  it.each([
+    [
+      'conflicting price aliases',
+      {
+        order_id: 'A',
+        line_item: { unit_price: 1, unit_price_cents: 5000000 },
+      },
+      'conflicting unit price fields',
+    ],
+    [
+      'conflicting order ids',
+      { order_id: 'A', workshop_order_id: 'B', unit_price: 1 },
+      'conflicting workshop order ids',
+    ],
+    [
+      'an amount-only payload',
+      { order_id: 'A', amount_eur: 50 },
+      'unit_price or unit_price_cents',
+    ],
+  ])('rejects add_line with %s (400)', (_name, payload, message) => {
     expect(() =>
-      extractPolicyContext(
-        {
-          order_id: 'A',
-          line_item: { unit_price: 1, unit_price_cents: 5000000 },
-        },
-        'workshop_order.add_line',
-      ),
-    ).toThrow('conflicting unit price fields');
+      extractPolicyContext(payload, 'workshop_order.add_line'),
+    ).toThrow(message);
   });
 
-  it('rejects add_line payloads with conflicting order ids (400)', () => {
-    expect(() =>
+  it('ignores a top-level quantity when line_item is present, like the executor', () => {
+    expect(
       extractPolicyContext(
-        { order_id: 'A', workshop_order_id: 'B', unit_price: 1 },
+        { order_id: 'A', quantity: 0.01, line_item: { unit_price: 100000 } },
         'workshop_order.add_line',
       ),
-    ).toThrow('conflicting workshop order ids');
-  });
-
-  it('rejects an amount-only add_line payload (400)', () => {
-    expect(() =>
-      extractPolicyContext(
-        { order_id: 'A', amount_eur: 50 },
-        'workshop_order.add_line',
-      ),
-    ).toThrow('unit_price or unit_price_cents');
+    ).toEqual({ amount_eur: 100000 });
   });
 
   it('uses the executor price (cents first) as policy amount', () => {

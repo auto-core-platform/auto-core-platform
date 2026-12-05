@@ -101,66 +101,64 @@ describe('agent-proposal payload helpers', () => {
       ...extra,
     });
 
-    it('rejects conflicting price aliases (unit_price vs unit_price_cents)', () => {
-      expect(() =>
-        assertUnambiguousAddLinePayload({
+    it.each([
+      [
+        'conflicting price aliases',
+        {
           order_id: 'A',
           line_item: line({ unit_price: 1, unit_price_cents: 5000000 }),
-        }),
-      ).toThrow('conflicting unit price fields');
-    });
-
-    it('accepts price aliases that agree within 0.01 EUR', () => {
-      expect(() =>
-        assertUnambiguousAddLinePayload({
-          order_id: 'A',
-          line_item: line({ unit_price: 12.5, unit_price_cents: 1250 }),
-        }),
-      ).not.toThrow();
-    });
-
-    it('rejects conflicting order aliases (order_id vs workshop_order_id)', () => {
-      expect(() =>
-        assertUnambiguousAddLinePayload({
+        },
+        'conflicting unit price fields',
+      ],
+      [
+        'conflicting order aliases',
+        {
           order_id: 'A',
           workshop_order_id: 'B',
           line_item: line({ unit_price: 1 }),
-        }),
-      ).toThrow('conflicting workshop order ids');
+        },
+        'conflicting workshop order ids',
+      ],
+      [
+        'amount-only payload',
+        { order_id: 'A', amount_eur: 50 },
+        'unit_price or unit_price_cents',
+      ],
+      [
+        'unitPriceCents-only line item',
+        { order_id: 'A', line_item: line({ unitPriceCents: 5000 }) },
+        'unit_price or unit_price_cents',
+      ],
+      [
+        'order id the executor does not read',
+        { orderId: 'A', unit_price: 1 },
+        'workshop_order_id or order_id',
+      ],
+    ])('rejects %s', (_name, payload, message) => {
+      expect(() => assertUnambiguousAddLinePayload(payload)).toThrow(
+        new RegExp(message),
+      );
     });
 
-    it('accepts identical order aliases', () => {
-      expect(() =>
-        assertUnambiguousAddLinePayload({
+    it.each([
+      [
+        'price aliases within 0.01 EUR',
+        {
           order_id: 'A',
-          workshop_order_id: 'A',
-          unit_price: 1,
-        }),
-      ).not.toThrow();
-    });
-
-    it('rejects an amount-only payload the executor would write as price 0', () => {
-      expect(() =>
-        assertUnambiguousAddLinePayload({ order_id: 'A', amount_eur: 50 }),
-      ).toThrow('unit_price or unit_price_cents');
-      expect(() =>
-        assertUnambiguousAddLinePayload({
-          order_id: 'A',
-          line_item: line({ unitPriceCents: 5000 }),
-        }),
-      ).toThrow('unit_price or unit_price_cents');
-    });
-
-    it('rejects an order id the executor does not read', () => {
-      expect(() =>
-        assertUnambiguousAddLinePayload({ orderId: 'A', unit_price: 1 }),
-      ).toThrow('workshop_order_id or order_id');
-    });
-
-    it('accepts a payload without any price', () => {
-      expect(() =>
-        assertUnambiguousAddLinePayload({ order_id: 'A' }),
-      ).not.toThrow();
+          line_item: line({ unit_price: 12.5, unit_price_cents: 1250 }),
+        },
+      ],
+      [
+        'identical order aliases',
+        { order_id: 'A', workshop_order_id: 'A', unit_price: 1 },
+      ],
+      ['a payload without any price', { order_id: 'A' }],
+      [
+        'a top-level price the executor ignores next to a line_item',
+        { order_id: 'A', unit_price: 1, line_item: line({}) },
+      ],
+    ])('accepts %s', (_name, payload) => {
+      expect(() => assertUnambiguousAddLinePayload(payload)).not.toThrow();
     });
   });
 
