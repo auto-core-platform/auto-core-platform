@@ -1,5 +1,8 @@
 import { z } from 'zod';
-import { resolveTrustProxySetting } from '../common/http/trusted-proxy.js';
+import {
+  parseTrustedProxyCidrs,
+  parseTrustedProxyHops,
+} from '../common/http/trusted-proxy.js';
 import { addSchedulerEnvValidationIssues } from './scheduler-env-validation.js';
 import { parseApprovalBaseUrl } from '../workshop/workshop-estimate-approval-token.helpers.js';
 import {
@@ -331,15 +334,23 @@ function addTrustedProxyIssues(
   ctx: z.RefinementCtx,
   env: { TRUSTED_PROXY_HOPS?: string; TRUSTED_PROXY_CIDRS?: string },
 ): void {
-  try {
-    resolveTrustProxySetting(env.TRUSTED_PROXY_HOPS, env.TRUSTED_PROXY_CIDRS);
-  } catch {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['TRUSTED_PROXY_HOPS'],
-      message: 'invalid',
-      continue: true,
-    });
+  for (const [key, check] of [
+    ['TRUSTED_PROXY_HOPS', () => parseTrustedProxyHops(env.TRUSTED_PROXY_HOPS)],
+    [
+      'TRUSTED_PROXY_CIDRS',
+      () => parseTrustedProxyCidrs(env.TRUSTED_PROXY_CIDRS),
+    ],
+  ] as const) {
+    try {
+      check();
+    } catch {
+      ctx.addIssue({
+        code: 'custom',
+        path: [key],
+        message: 'invalid',
+        continue: true,
+      });
+    }
   }
 }
 
