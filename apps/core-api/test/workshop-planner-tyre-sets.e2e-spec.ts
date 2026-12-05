@@ -3,6 +3,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
+import { SystemPrismaService } from '../src/prisma/system-prisma.service.js';
 import {
   cleanupTestTenantGraph,
   createMemberBearer,
@@ -20,6 +21,7 @@ describe('Workshop planner tyre sets (e2e)', () => {
   let tenantId: string;
   let adminToken: string;
   let demoBearer: string;
+  let demoAccessRequestId: string;
   let storedSetId: string;
   let storedOrderId: string;
   let plainOrderId: string;
@@ -41,6 +43,41 @@ describe('Workshop planner tyre sets (e2e)', () => {
       tenant,
       'DEMO',
     );
+    const demoUser = await basePrisma.user.findFirstOrThrow({
+      where: { email: `demo-${tenantId}@example.com` },
+      select: { id: true },
+    });
+    await basePrisma.user.update({
+      where: { id: demoUser.id },
+      data: { active_site_id: siteId },
+    });
+    await prisma.siteMembership.create({
+      data: {
+        tenant_id: tenantId,
+        user_id: demoUser.id,
+        site_id: siteId,
+        is_active: true,
+      },
+    });
+    // DEMO sessions are only valid with a live landing-demo sign-in grant.
+    const systemPrisma = app.get(SystemPrismaService);
+    const accessRequest = await systemPrisma.landingDemoAccessRequest.create({
+      data: {
+        email: `demo-${tenantId}@example.com`,
+        name: 'Demo User',
+        betrieb: 'Demo Corp',
+        consent_recorded_at: new Date(),
+      },
+      select: { id: true },
+    });
+    demoAccessRequestId = accessRequest.id;
+    await systemPrisma.landingDemoSignInGrant.create({
+      data: {
+        access_request_id: accessRequest.id,
+        user_id: demoUser.id,
+        expires_at: new Date(Date.now() + 60 * 60 * 1000),
+      },
+    });
 
     const customer = await prisma.customer.create({
       data: {
@@ -174,6 +211,15 @@ describe('Workshop planner tyre sets (e2e)', () => {
   });
 
   afterAll(async () => {
+    if (demoAccessRequestId) {
+      const systemPrisma = app.get(SystemPrismaService);
+      await systemPrisma.landingDemoSignInGrant.deleteMany({
+        where: { access_request_id: demoAccessRequestId },
+      });
+      await systemPrisma.landingDemoAccessRequest.deleteMany({
+        where: { id: demoAccessRequestId },
+      });
+    }
     if (tenantId) {
       await cleanupTestTenantGraph(basePrisma, tenantId);
     }
