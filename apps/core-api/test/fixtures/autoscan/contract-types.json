@@ -40,6 +40,22 @@
       "sequence": ["StatusCode", "Message", "DisplayMessage", "Articles"],
       "mandatory": ["StatusCode", "Message", "DisplayMessage", "Articles"]
     },
+    "TransferArticleResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "Article"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "Article"]
+    },
+    "UpdateStorageForArticleResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "Article"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "Article"]
+    },
+    "RemoveStorageAssignmentFromArticleResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "Article"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "Article"]
+    },
+    "RemoveArticleFromStorageResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "Article"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "Article"]
+    },
     "GetStorageInfoResponse": {
       "sequence": ["StatusCode", "Message", "DisplayMessage", "StorageInfo"],
       "mandatory": ["StatusCode", "Message", "DisplayMessage", "StorageInfo"]

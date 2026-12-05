@@ -11,6 +11,8 @@ export const SCANNER_ERRORS = {
   SCANNER_PERMISSION_DENIED: 'A30904',
   SCANNER_STORAGE_UNKNOWN: 'A30905',
   SCANNER_SITE_NOT_ALLOWED: 'A30906',
+  /** A scan moves stock inside one site only; another site goes through a transfer order (ADR-0044 section 6). */
+  SCANNER_SITE_CHANGE_REFUSED: 'A20103',
 } as const;
 
 export type ScannerErrorCode = keyof typeof SCANNER_ERRORS;

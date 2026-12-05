@@ -1,5 +1,8 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { createArticleHandlers } from './articles/article-handlers.js';
+import { createTransferHandlers } from './articles/transfer-handlers.js';
+import { ScannerTransferService } from './articles/scanner-transfer.service.js';
+import { InventoryModule } from '../../inventory/inventory.module.js';
 import { ScannerArticleReadService } from './articles/scanner-article-read.service.js';
 import { AuditModule } from '../../audit/audit.module.js';
 import { ScannerIntegrationController } from './admin/scanner-integration.controller.js';
@@ -27,21 +30,30 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
  * installation, user link, module flag and permission. The SOAP endpoint (AS-1b) is `soap/`.
  */
 @Module({
-  imports: [PrismaModule, CommonModule, AuditModule],
+  imports: [PrismaModule, CommonModule, AuditModule, InventoryModule],
   controllers: [AutoscanSoapController, ScannerIntegrationController],
   providers: [
     ScannerIntegrationService,
     AutoscanSoapService,
     ScannerLocaleService,
     ScannerArticleReadService,
+    ScannerTransferService,
     // Operation tickets add their handlers here (ADR-0044 section 13).
     {
       provide: SCANNER_OPERATION_HANDLERS,
       useFactory: (
         runner: ScannerSiteRunner,
         reader: ScannerArticleReadService,
-      ): ScannerOperationHandler[] => createArticleHandlers(runner, reader),
-      inject: [ScannerSiteRunner, ScannerArticleReadService],
+        transfers: ScannerTransferService,
+      ): ScannerOperationHandler[] => [
+        ...createArticleHandlers(runner, reader),
+        ...createTransferHandlers(runner, reader, transfers),
+      ],
+      inject: [
+        ScannerSiteRunner,
+        ScannerArticleReadService,
+        ScannerTransferService,
+      ],
     },
     ScannerLookupService,
     ScannerAuthService,

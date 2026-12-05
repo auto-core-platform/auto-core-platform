@@ -10,7 +10,8 @@
       "A30901": "This device is not registered.",
       "A30902": "The user is not linked.",
       "A30903": "This module is not enabled.",
-      "A30904": "You do not have permission for this."
+      "A30904": "You do not have permission for this.",
+      "A20103": "Site change only via transfer order."
     }
   }
 }

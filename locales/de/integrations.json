@@ -10,7 +10,8 @@
       "A30901": "Dieses Gerät ist nicht registriert.",
       "A30902": "Der Benutzer ist nicht verknüpft.",
       "A30903": "Dieses Modul ist nicht aktiviert.",
-      "A30904": "Dafür fehlt die Berechtigung."
+      "A30904": "Dafür fehlt die Berechtigung.",
+      "A20103": "Standortwechsel nur über Umlagerungsauftrag."
     }
   }
 }
