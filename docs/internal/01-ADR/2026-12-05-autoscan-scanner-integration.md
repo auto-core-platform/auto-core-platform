@@ -50,7 +50,7 @@ autoscan (AUTOSCAN GmbH) is an Android scanner app and a server, the _autoscan S
   - HTTP errors and SOAP faults also count as errors, but the scanner then shows no detail.
 - **Authentication.** The autoscan Service sends HTTP Basic credentials (a service user, or a per-scanner-user DMS user). It also sends a fixed `AuthenticationToken` guid in every body, which the DMS must compare. Azure service-to-service OAuth and Windows auth are alternatives; we do not need them.
 - **Mandatory fields.** The WSDL marks many mandatory fields `minOccurs=0`. The docs rule: every field is mandatory unless tagged _Optional_. autoscan ≥ 19.0 validates this. We support autoscan **22.10.0 or later**: from that version on, containers, orders and line items are identified by `Id`, and the deprecated `PutArticleIntoStorage` (deprecated since 22.4.0, still marked required on the modules page) is not called by the storing flow we use.
-- **No idempotency key.** Writes such as `UpdateAcceptedArticleQuantity.QuantityDifference` are deltas.
+- **No idempotency key, no automatic retry.** Writes such as `UpdateAcceptedArticleQuantity.QuantityDifference` are deltas. The contract has no per-write id, and autoscan confirmed (2026-12-05) that its Service sends a write once and does not retry it. On a timeout it reports the timeout to the user, although the DMS may already have committed the write; if the user then submits again, the write is duplicated.
 - **autoscan-side configuration.** Barcode regexes, tyre profile and DOT-age thresholds, and which modules are on are all configured in autoscan, per endpoint, in `Settings-dmsendpoints.JSON`.
 
 ### Modules requested and their operations
@@ -94,7 +94,7 @@ The open questions of the first draft were discussed in an architecture review o
 
 ### 1. One inbound SOAP endpoint, as an adapter over existing services
 
-- **Endpoint.** `POST /api/integrations/autoscan/soap` by default; the path is configurable, because autoscan documents the endpoint `Url` only as "hostname and port" and its reference service lives at `/DmsEndpointService.asmx` (question for autoscan 4). It is `@Public()` for the session guard and has its own guard (section 2). The operation is dispatched from the body's first child element; `SOAPAction` is cross-checked. The endpoint does not serve a WSDL: autoscan uses its own copy. autoscan is configured with the **direct Cloud Run URL**, not the Firebase Hosting rewrite, so the proxy chain in front of the API is known (section 2).
+- **Endpoint.** `POST /api/integrations/autoscan/soap`. autoscan confirmed that it calls the full configured endpoint URL including its path, so no `/DmsEndpointService.asmx` host or path is needed. It is `@Public()` for the session guard and has its own guard (section 2). The operation is dispatched from the body's first child element; `SOAPAction` is cross-checked. The endpoint does not serve a WSDL: autoscan uses its own copy. autoscan is configured with the **direct Cloud Run URL**, not the Firebase Hosting rewrite, so the proxy chain in front of the API is known (section 2).
 - **`GetHealth`.** Authenticated with the Basic credentials only (it carries no token, installation, user or site). It returns `Healthy` when the database answers, `Degraded` when the integration is disabled, `Unhealthy` otherwise. It never returns a business error.
 - **XML handling.** A pinned `fast-xml-parser` (already in the lockfile transitively; it becomes a direct dependency) with entity expansion and DTDs off, plus a body-size cap. Responses come from typed serializers per operation. We do not use a generic SOAP framework: we need one binding, and its dynamic WSDL handling is attack surface we do not want.
 - **Business errors.** A domain error maps to HTTP 200 with `StatusCode` `A<T><CC><II>`. Our DMS letter is `A`, which is unreserved.
@@ -103,7 +103,7 @@ The open questions of the first draft were discussed in an architecture review o
   - `Message` is technical and in English. `DisplayMessage` is localized (de/en, from the linked user's locale) through `locales/*/integrations.json`.
 - **Auth failures and unexpected exceptions.** A failed authentication is HTTP 401 with no body detail. An unexpected exception is a SOAP fault with a trace id; stack traces never leak.
 - **No business logic in the adapter.** The adapter maps contract ↔ domain and calls domain services: the ledger, purchase receipt, the new bin-move, receipt-correction, count and sales-pick services, workshop picking and tyre storage. The same services back the web UI, so the scanner and the browser cannot drift.
-- **Cold starts.** autoscan's service-to-DMS timeout defaults to 60 seconds and is configurable (`ServiceToDmsTimeoutSeconds`). P0 measures the API cold start. If it can come near that timeout, the API moves to `--min-instances 1`; otherwise the setup guide sets an explicit timeout with margin. A client timeout is the most likely cause of a repeated write (section 7).
+- **Cold starts.** autoscan's service-to-DMS timeout defaults to 60 seconds and is configurable (`ServiceToDmsTimeoutSeconds`). P0 measures the API cold start. If it can come near that timeout, the API moves to `--min-instances 1`; otherwise the setup guide sets an explicit timeout with margin. A timeout is the only way a duplicate write arises (autoscan does not retry, but the user may resubmit; section 7), so keeping responses well inside the timeout matters.
 
 ### 2. Principal: a scanner integration acting for a linked staff user
 
@@ -198,11 +198,12 @@ New prefixes avoid the existing ones: `RE-` is the default invoice prefix and `I
   - Every scanner receipt writes a `ScannerReceipt` row (installation, user, purchase order item, quantity, target location, unit cost, the created ledger row id). `LedgerService.recordTransactions` and `receiveItems` return nothing today, so both are extended to return the created row ids. It is the data source for the cap: a reversal is capped at the scanner-received quantity on that line, at `quantity_received − quantity_invoiced` (purchase invoices are matched against that), and at the available stock (`on_hand − reserved`) in the bin the receipt went to.
   - It posts a negative `PURCHASE_RECEIPT` row and records which scanner receipts it reverses, and by how much, in a new `ScannerReceiptReversal` table (scanner receipt, reversal ledger row, quantity). `reversal_of_transaction_id` is not used: it is unique per original row and allows only one full reversal, while scanner corrections are partial and repeated. The reversal then lowers `quantity_received`, and undoes the job-tote staging of a reserved line. Valuation: today only negative `ADJUSTMENT` rows recompute the moving average; a negative receipt would leave at the current average and keep the price difference in the pool. The valuation math is extended so a receipt reversal removes value at the unit cost of the scanner receipts it reverses, taken from `ScannerReceiptReversal`.
   - The order status is derived again with `determinePostReceiptStatus`, extended so that nothing received means `SENT`. A `COMPLETED` order therefore returns to `PARTIAL` or `SENT` (guarded transition).
-- **Repeated writes.** The contract has no request id, so a time-window dedupe would either swallow legitimate repeat scans (four identical oil filters scanned one after another with `QuantityDifference = 1` produce identical requests) or miss slow retries. Instead:
-  - Writes on the same line are serialised with a transaction-scoped advisory lock, so a retry that arrives while the first request runs waits for it.
+- **Repeated writes.** autoscan does not retry, so a duplicate only arises when a user resubmits after a timeout whose write had in fact been committed. The contract has no request id, so the DMS cannot tell such a resubmission from a legitimate repeat scan (four identical oil filters scanned one after another with `QuantityDifference = 1` produce identical requests). A time-window dedupe would swallow the legitimate scans, so there is none. Instead:
+  - Writes on the same line are serialised with a transaction-scoped advisory lock, so a resubmission that arrives while the timed-out request is still running waits for it and then sees its result in the totals.
   - Every delta response returns absolute totals (`AcceptingRecords`, line `ActualQuantity`), so the user always sees the real total.
-  - When the same installation, user, line and quantity arrive again within five seconds, the write is posted and `DisplayMessage` warns "Doppelt erfasst? Summe jetzt N". The user corrects with a negative scan if needed.
-  - autoscan is asked for a stable request id header. If they add one, a `ScannerCommand` row keyed on it gives exact dedupe, like `StockTransferCommand`.
+  - The integration stores autoscan's configured timeout (`ServiceToDmsTimeoutSeconds`, default 60 s) and the request log records each write's duration. When the same installation, user, line and quantity arrive again within ten minutes of an identical write that **took longer than that timeout** (so autoscan reported it to the user as timed out, although it was committed), the write is posted and `DisplayMessage` warns "Vorherige Buchung war erfolgreich. Doppelt erfasst? Summe jetzt N". The same warning appears for an identical write within five seconds (a double scan). The user corrects with a negative scan if needed.
+  - The setup guide and the timeout `DisplayMessage` tell users to check the shown total before scanning again after a timeout.
+  - Exact dedupe would need a unique id per logical write, reused on resubmission. The contract has none (confirmed by autoscan). If a future contract version adds one, a `ScannerCommand` row keyed on it gives exact dedupe, like `StockTransferCommand`.
   - The same lock and totals apply to the other delta writes: `TransferArticle`, `PutArticleIntoStorageForLineItem` and `PutArticlesIntoStorages`.
 - **`FinishArticleAcceptingContainer`.** A no-op that succeeds. `GetArticleAcceptingContainerSummaries` maps `New` to POs with nothing received, `Edited` to `PARTIAL`, and `Finished` to `COMPLETED` in the last 7 days.
 
@@ -361,7 +362,7 @@ Each phase ships on its own, behind the integration's module flags.
   - Sales order invoicing changes: picks are consumed first. This is fiscally sensitive code and needs its own review.
   - An always-on API instance, if the cold-start measurement requires it, costs money.
 - **Risks.**
-  - Delta writes without a request id can double-post on a client retry. Serialisation, totals in every response and the duplicate warning make it visible and correctable, not impossible. Exact dedupe needs autoscan's cooperation.
+  - Delta writes without a request id can double-post when a user resubmits after a timeout (autoscan itself does not retry). Serialisation, totals in every response and the duplicate warning make it visible and correctable, not impossible. Exact dedupe needs a per-write id in a future contract version.
   - Contract drift: autoscan's changelog is long. We pin the contract version we test against and watch the changelog.
 
 ## Review resolutions
@@ -372,12 +373,12 @@ Discussed on 2026-12-05 (architecture review of the first draft). The product ow
 2. **Count posting** is always back-office review, with an informational effective date, a recount trail and per-counter finish (section 8). No auto-posting on scanner finish.
 3. **Receiving** books to the article's default bin. A receiving bin with put-away is opt-in per site and is a sellable `bin` (section 7).
 4. **Hosting** does not change the design. The secrets are the control, installations are bound to their storage locations, and an IP allowlist is optional after the proxy fix (section 2).
-5. **Write retries**: no time-window dedupe. Writes are serialised, responses carry totals, likely duplicates are flagged, and cold starts are measured and kept below autoscan's timeout (sections 1 and 7).
+5. **Write retries**: autoscan does not retry; duplicates come only from user resubmission after a timeout. No time-window dedupe. Writes are serialised, responses carry totals, likely duplicates are flagged, and cold starts are measured and kept below autoscan's timeout (sections 1 and 7).
 6. **Customer order types**: `ServiceOrder` first, then `PartSalesOrder` with a pick location instead of a tote (section 10). Workshop parts can be issued from both the scanner and the web pick drawer.
 
-## Questions for autoscan (support@autoscan.app)
+## Answers from autoscan (2026-12-05)
 
-1. Does the autoscan Service retry a write after a timeout, and after how long?
-2. Can it send a stable per-request id (for example a header) that we can use for exact deduplication?
-3. Will dealers use the autoscan cloud Service or an on-premises one, and from which IP ranges does the cloud Service call?
-4. Does the endpoint `Url` accept a path (for example `/api/integrations/autoscan/soap`), or must the service live at `/DmsEndpointService.asmx` on its own host?
+1. **Retry after a timeout.** None. The Service sends a write once and reports a timeout if the DMS does not answer in time. The DMS may already have committed the write, so a user resubmission can duplicate it (sections 1 and 7).
+2. **Request id.** The contract has no per-write idempotency key. Exact dedupe would need a unique id per logical write, reused on resubmission (section 7).
+3. **Hosting.** Both cloud and on-premises deployments are supported. Which model the pilot dealers use is **still open**; the design works for both (section 2), and the IP allowlist stays optional.
+4. **Endpoint path.** The Service calls the full configured URL including its path, so `/api/integrations/autoscan/soap` works (section 1).
