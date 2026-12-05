@@ -238,7 +238,7 @@ autoscan's Customer Order module is one flow for any document that issues parts:
 
 **Shared rules for both types.**
 
-- **Issuing means staging, not selling.** A scan moves stock from a bin into the order's **staging tote** (`TRANSFER_OUT` / `TRANSFER_IN`, one `movement_group_id`). Stock leaves the books exactly where it does today: at invoicing for sales orders and at consumption for workshop orders. Valuation timing and invoice logic stay unchanged.
+- **Issuing means staging, not selling.** A scan moves stock from a bin into the order's **staging tote** (`TRANSFER_OUT` / `TRANSFER_IN`, one `movement_group_id`). Stock leaves the books exactly where it does today: at invoicing for sales orders and at consumption for workshop orders. Valuation timing stays unchanged; only the bin the invoice takes stock from changes (see below).
 - **`UpdateCustomerOrderLineItem.ActualQuantity` is absolute** (the issued total). We post the difference to the stored issued quantity. That makes retries safe, unlike the receipt deltas in section 7. A lower value returns the difference from the tote to the bin it came from (or the default bin).
 - **Source bin.** The request has no storage code, so the DMS chooses: the bins listed in `StoragesToPickFrom` in this order: the line's reserved location, then the item's default bin (section 6), then other bins in the site by available quantity, then code. Stock that is reserved for another order is never taken.
 - **`TargetQuantity` is read-only from the scanner.** A request whose `TargetQuantity` differs from ours is a type-2 error. Changing ordered quantities changes prices and stays in the web app.
