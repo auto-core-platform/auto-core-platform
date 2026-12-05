@@ -22089,6 +22089,20 @@
         ]
       }
     },
+    "/api/integrations/autoscan/soap": {
+      "post": {
+        "operationId": "AutoscanSoapController_handle",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "AutoscanSoap"
+        ]
+      }
+    },
     "/api/public/landing-demo/access": {
       "post": {
         "description": "Creates or refreshes a demo user in the landing demo tenant and emails a one-time magic sign-in link. Always returns {ok:true} for honeypot submissions.",
