@@ -42,7 +42,7 @@ export class SiteContextService {
     const activeSite = await this.systemPrisma.user.findFirst({
       where: {
         firebaseUid: user.userId,
-        active_tenant_id: user.tenantId,
+        ...(explicitSiteId ? {} : { active_tenant_id: user.tenantId }),
         ...(explicitSiteId ? {} : { active_site_id: activeSiteId }),
         memberships: {
           some: {

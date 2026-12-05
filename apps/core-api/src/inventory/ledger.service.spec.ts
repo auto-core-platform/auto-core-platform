@@ -665,6 +665,15 @@ describe('LedgerService', () => {
       expect(persistedRow().created_by_user_id).toBe('user-explicit');
     });
 
+    it('skips the user lookup when every caller already sets createdByUserId', async () => {
+      arrangeLocation();
+
+      await service.recordTransactions([{ ...params, createdByUserId: null }]);
+
+      expect(mockPrisma.user.findFirst).not.toHaveBeenCalled();
+      expect(persistedRow().created_by_user_id).toBeNull();
+    });
+
     it('stores null when there is no authenticated user', async () => {
       arrangeLocation();
       mockTenantContext.getAuthenticatedUser.mockReturnValue(undefined);

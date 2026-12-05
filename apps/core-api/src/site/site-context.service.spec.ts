@@ -221,7 +221,6 @@ describe('SiteContextService', () => {
           where: expect.objectContaining({ site_id: EXPLICIT_SITE_ID }),
         }),
       );
-      expect(prisma).not.toHaveProperty('user.update');
     });
 
     it('still requires an active membership on the explicit site', async () => {

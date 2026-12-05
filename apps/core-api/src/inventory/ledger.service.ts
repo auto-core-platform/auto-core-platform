@@ -143,7 +143,11 @@ export class LedgerService {
       options?.authorizedSiteIds ??
       (await this.siteContext.listAuthorizedSiteIds());
 
-    const principalUserId = await this.resolvePrincipalUserId(tx);
+    const principalUserId = paramsArray.every(
+      (params) => params.createdByUserId !== undefined,
+    )
+      ? null
+      : await this.resolvePrincipalUserId(tx);
     const locationIds = [...new Set(paramsArray.map((p) => p.locationId))];
     const locationSiteIds = await this.validateLocations(
       tx,
