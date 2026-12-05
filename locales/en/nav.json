@@ -195,6 +195,11 @@
       "createPurchaseBill": {
         "label": "Create Purchase Bill",
         "description": "Match a vendor invoice to receipts."
+      },
+      "tyrePrepare": {
+        "heading": "Tires",
+        "label": "Open tire preparation",
+        "description": "Tire jobs of the target day."
       }
     }
   },
@@ -221,6 +226,7 @@
     "mechanicQueue": "My tasks",
     "mechanicTask": "Task",
     "login": "Sign in",
-    "notFound": "Page not found"
+    "notFound": "Page not found",
+    "tyrePrepare": "Prepare tires"
   }
 }

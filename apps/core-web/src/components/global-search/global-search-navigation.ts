@@ -1,7 +1,8 @@
 import { can } from '@/access/access'
-import { Bookmark, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
+import { Bookmark, PackageCheck, Copy, Pencil, Settings, Share2, Trash2, UserMinus } from 'lucide-react'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { canManageSharedSavedViews } from '@/features/actions/action-role-predicates'
+import { canManageSharedSavedViews, canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
 import { canEditSavedView } from '@/features/actions/saved-view-actions'
 import { savedViewPath, type SavedView } from '@/features/saved-views/SavedViewsProvider'
 import type { PaletteContextActionSection } from './global-search-context-actions'
@@ -182,6 +183,24 @@ export function getSavedViewManageSection(
 }
 
 /** Mechanics (no workshop order read) cannot open any admin-shell page, and a prefix filter (`k:`, `fz:` ...) asks for entities only. */
+/** Cmd+K entry "Reifen vorbereiten öffnen": only while the site setting is on and the member may read tyre sets. */
+function getTyrePrepareSection(context: NavAccessContext, enabled: boolean): QuickActionSection[] {
+  if (!enabled || !canOpenTyrePrepareList(context.access)) return []
+  return [
+    {
+      heading: i18n.t('nav:globalSearch.quickActions.tyrePrepare.heading'),
+      items: [
+        {
+          href: APP_ROUTE_PATHS.tyreStoragePrepare,
+          icon: PackageCheck,
+          label: i18n.t('nav:globalSearch.quickActions.tyrePrepare.label'),
+          description: i18n.t('nav:globalSearch.quickActions.tyrePrepare.description'),
+        },
+      ],
+    },
+  ]
+}
+
 function canOfferPaletteSections(context: NavAccessContext | null, query: string): context is NavAccessContext {
   return Boolean(context) && can(context?.access, 'workshop.order.read') && !parseSearchInput(query).types
 }
@@ -197,6 +216,7 @@ export function getPaletteSections(
   savedViews: readonly SavedView[] = [],
   customFieldsEnabled = false,
   onlineBookingEnabled = false,
+  tyrePrepareListEnabled = false,
 ): QuickActionSection[] {
   if (!canOfferPaletteSections(context, query)) return []
 
@@ -205,7 +225,7 @@ export function getPaletteSections(
   // Saved views show once the user types, so an empty palette stays short.
   const savedViewsSection = getSavedViewsSection(query ? savedViews : [], navigation)
   return filterQuickActionSections(
-    [navigation, ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
+    [navigation, ...getTyrePrepareSection(context, tyrePrepareListEnabled), ...(savedViewsSection.items.length > 0 ? [savedViewsSection] : []), ...settings, ...getGlobalSearchQuickActionSections(intakePrefill, context.access)],
     query,
   )
 }

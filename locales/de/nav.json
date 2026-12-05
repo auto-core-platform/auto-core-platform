@@ -195,6 +195,11 @@
       "createPurchaseBill": {
         "label": "Eingangsrechnung anlegen",
         "description": "Lieferantenrechnung mit Wareneingängen abgleichen."
+      },
+      "tyrePrepare": {
+        "heading": "Reifen",
+        "label": "Reifen vorbereiten öffnen",
+        "description": "Reifenjobs des Zieltags."
       }
     }
   },
@@ -221,6 +226,7 @@
     "mechanicQueue": "Meine Warteschlange",
     "mechanicTask": "Aufgabe",
     "login": "Anmelden",
-    "notFound": "Seite nicht gefunden"
+    "notFound": "Seite nicht gefunden",
+    "tyrePrepare": "Reifen vorbereiten"
   }
 }

@@ -117,6 +117,36 @@ const boardOrders = [
   },
 ];
 
+async function mockTyrePrepare(page: Page) {
+  await page.addInitScript(() => window.localStorage.setItem('e2e-tyre-prepare-list-enabled', 'true'));
+  await mockShellApis(page);
+  await mockApi(page, '/api/tyre-sets/prepare', {
+    targetDate: '2026-12-07',
+    leadWorkingDays: 1,
+    state: 'OK',
+    items: [
+      {
+        workshopOrderId: 'ws-a11y-1',
+        orderNumber: 'WA-1',
+        scheduledStartAt: '2026-12-07T08:00:00.000Z',
+        bayName: 'Bay 1',
+        plate: 'W-123',
+        customerName: 'Muster GmbH',
+        tyreSetId: 'set-a11y-1',
+        setLabel: 'Winter',
+        season: 'WINTER',
+        locationCode: 'R1',
+        binLabel: 'F1',
+        worstStatus: 'URGENT',
+        dotWarning: false,
+        setSource: 'ORDER_LINK',
+        prepared: false,
+        preparedAt: null,
+      },
+    ],
+  });
+}
+
 export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
   {
     name: 'sales order detail',
@@ -441,6 +471,22 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: async (page) => {
       await titleReady(financeDe.legacyOpenItems.title)(page);
       await expect(page.locator('[data-testid^="legacy-open-item-"]:visible').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'tyre prepare list',
+    path: A11Y_SMOKE_PATHS_BY_NAME['tyre prepare list'],
+    mock: mockTyrePrepare,
+    ready: async (page) => {
+      await expect(page.getByTestId('prepare-row-ws-a11y-1:set-a11y-1')).toBeVisible();
+    },
+  },
+  {
+    name: 'tyre prepare print',
+    path: A11Y_SMOKE_PATHS_BY_NAME['tyre prepare print'],
+    mock: mockTyrePrepare,
+    ready: async (page) => {
+      await expect(page.getByTestId('prepare-print-box').first()).toBeVisible();
     },
   },
 ];

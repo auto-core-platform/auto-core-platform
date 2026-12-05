@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 
 import { ENTITY_ACTION_IDS } from './entity-action'
-import { createWorkshopCommandActions } from './workshop-command-actions'
+import { createTyrePrepareActions, createWorkshopCommandActions } from './workshop-command-actions'
 
 describe('workshop-command-actions', () => {
   const t = ((key: string) => key) as TFunction<'workshop'>
@@ -72,5 +72,37 @@ describe('workshop-command-actions', () => {
     const chooseAction = definitions.find((a) => a.id === ENTITY_ACTION_IDS.workshopCommandChoose)!
     expect(resetAction.label).toBe('command.reset')
     expect(chooseAction.label).toBe('command.choose')
+  })
+})
+
+describe('tyre prepare actions (AUT-1140)', () => {
+  const t = ((key: string) => key) as TFunction<'inventory'>
+  const definitions = createTyrePrepareActions(t)
+  const mark = definitions.find((a) => a.id === ENTITY_ACTION_IDS.workshopTyrePrepareMark)!
+  const unmark = definitions.find((a) => a.id === ENTITY_ACTION_IDS.workshopTyrePrepareUnmark)!
+
+  it('WHEN Cmd+K "Als bereitgestellt markieren" is used on a selected row THEN the row toggle (same mutation and undo) runs', () => {
+    const toggle = vi.fn()
+    mark.run({ prepared: false }, { toggle })
+    unmark.run({ prepared: true }, { toggle })
+    expect(toggle).toHaveBeenCalledTimes(2)
+  })
+
+  it('offers mark on an open row and unmark on a prepared row only', () => {
+    expect(mark.isEnabled({ prepared: false })).toBe(true)
+    expect(mark.isEnabled({ prepared: true })).toBe(false)
+    expect(unmark.isEnabled({ prepared: true })).toBe(true)
+    expect(unmark.isEnabled({ prepared: false })).toBe(false)
+  })
+
+  it('uses the permission tyre.set.inspect (role matrix)', () => {
+    for (const role of ['OWNER', 'ADMIN', 'SALES', 'TECH'] as const) {
+      expect(mark.isAllowed(accessForRole(role))).toBe(true)
+      expect(unmark.isAllowed(accessForRole(role))).toBe(true)
+    }
+    for (const role of ['ACCOUNTING', 'DEMO', null] as const) {
+      expect(mark.isAllowed(accessForRole(role))).toBe(false)
+      expect(unmark.isAllowed(accessForRole(role))).toBe(false)
+    }
   })
 })

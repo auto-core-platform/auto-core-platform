@@ -14,6 +14,7 @@ import { vehicleStockKeys } from "@/api/vehicle-stock";
 import { vendorKeys } from "@/api/vendors";
 import { workshopKeys } from "@/api/workshop";
 import { authSessionKeys } from "@/api/auth-session";
+import { tyrePrepareKeys } from "@/api/tyre-prepare";
 import { siteKeys } from "@/api/sites";
 import { savedViewKeys } from "@/api/saved-views";
 import { dashboardWidgetKeys } from "@/features/dashboard-widgets/dashboard-widget-keys";
@@ -135,6 +136,10 @@ const entityInvalidationMap: Record<
   SAVED_VIEW: {
     dashboardSourceKeys: [],
     domainQueryKeys: [savedViewKeys.all],
+  },
+  TYRE_SET: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [tyrePrepareKeys.all],
   },
 };
 
