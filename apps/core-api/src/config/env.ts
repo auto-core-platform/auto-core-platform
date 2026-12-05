@@ -343,11 +343,11 @@ function addTrustedProxyIssues(
   ] as const) {
     try {
       check();
-    } catch {
+    } catch (error) {
       ctx.addIssue({
         code: 'custom',
         path: [key],
-        message: 'invalid',
+        message: error instanceof Error ? error.message : 'invalid',
         continue: true,
       });
     }
