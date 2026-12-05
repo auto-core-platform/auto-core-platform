@@ -244,6 +244,20 @@ describe('BrandService', () => {
       });
     });
 
+    it.each(['---', '   ', ''])(
+      'rejects name %j without letters or digits and does not write',
+      async (name) => {
+        await expect(
+          service.create({
+            name,
+            isVehicleMake: true,
+            isPartManufacturer: false,
+          }),
+        ).rejects.toThrow(BadRequestException);
+        expect(mockRepository.create).not.toHaveBeenCalled();
+      },
+    );
+
     it('throws BadRequestException if neither type is true', async () => {
       const dto = {
         name: 'Toyota',
@@ -292,6 +306,23 @@ describe('BrandService', () => {
         where: { id: 1, tenant_id: 'test-tenant-id' },
       });
     });
+
+    it.each(['---', '   ', ''])(
+      'rejects renaming to %j (empty normalized key) and does not write',
+      async (name) => {
+        mockPrisma.brand.findFirst.mockResolvedValue({
+          id: 1,
+          name: 'Toyota',
+          isVehicleMake: true,
+          tenant_id: 'test-tenant-id',
+        });
+
+        await expect(service.update(1, { name })).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(mockRepository.update).not.toHaveBeenCalled();
+      },
+    );
 
     it('persists the exact normalized name key when renaming a brand', async () => {
       mockPrisma.brand.findFirst.mockResolvedValue({
