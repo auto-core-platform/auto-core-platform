@@ -1,0 +1,142 @@
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { Prisma, WorkshopCheckInStatus } from '@prisma/client';
+import {
+  buildWorkshopCheckInEvidenceSnapshot,
+  hashWorkshopCheckInEvidenceSnapshot,
+} from './workshop-check-in-evidence-snapshot.js';
+import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
+
+export type FrozenCheckInRow = Prisma.WorkshopCheckInGetPayload<object>;
+
+/** Loads media + checklist evidence and builds the frozen snapshot. */
+export async function buildFrozenSnapshot(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string;
+    existing: FrozenCheckInRow;
+    completedAt: Date;
+    completedByUserId: string | null;
+    signature: Parameters<
+      typeof buildWorkshopCheckInEvidenceSnapshot
+    >[0]['signature'];
+  },
+) {
+  const { tenantId, existing } = params;
+  const media = await tx.workshopMedia.findMany({
+    where: { tenant_id: tenantId, check_in_id: existing.id },
+    select: {
+      id: true,
+      purpose: true,
+      mime_type: true,
+      size_bytes: true,
+      storage_bucket: true,
+      storage_key: true,
+      caption: true,
+    },
+    orderBy: { id: 'asc' },
+  });
+
+  const checklistItems = existing.inspection_id
+    ? await tx.workshopInspectionItem.findMany({
+        where: {
+          tenant_id: tenantId,
+          workshop_inspection_id: existing.inspection_id,
+        },
+        select: {
+          id: true,
+          label_snapshot: true,
+          passed: true,
+          notes: true,
+          inspection_template_item: { select: { sort_order: true } },
+        },
+        orderBy: [
+          { inspection_template_item: { sort_order: 'asc' } },
+          { id: 'asc' },
+        ],
+      })
+    : [];
+
+  const snapshot = buildWorkshopCheckInEvidenceSnapshot({
+    row: existing,
+    media,
+    checklistItems: checklistItems.map((item) => ({
+      id: item.id,
+      label_snapshot: item.label_snapshot,
+      passed: item.passed,
+      notes: item.notes,
+      sort_order: item.inspection_template_item?.sort_order ?? 0,
+    })),
+    completedAt: params.completedAt,
+    completedByUserId: params.completedByUserId,
+    signature: params.signature,
+  });
+  return {
+    snapshot,
+    contentSha256: hashWorkshopCheckInEvidenceSnapshot(snapshot),
+  };
+}
+
+/**
+ * Conditionally flips the draft to COMPLETED. Returns the frozen row, or the
+ * latest row when another request won the race (caller decides what to return).
+ */
+export async function writeFrozenCheckIn(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string;
+    orderId: string;
+    existing: FrozenCheckInRow;
+    expectedRevision: number;
+    data: Omit<
+      Prisma.WorkshopCheckInUpdateManyMutationInput,
+      'status' | 'revision'
+    >;
+  },
+): Promise<
+  | { outcome: 'written'; completed: FrozenCheckInRow }
+  | { outcome: 'raced'; latest: FrozenCheckInRow }
+> {
+  const { tenantId, orderId, existing } = params;
+  const nextRevision = existing.revision + 1;
+
+  const { count } = await tx.workshopCheckIn.updateMany({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: orderId,
+      id: existing.id,
+      status: WorkshopCheckInStatus.DRAFT,
+      revision: params.expectedRevision,
+    },
+    data: {
+      ...params.data,
+      status: WorkshopCheckInStatus.COMPLETED,
+      revision: nextRevision,
+    },
+  });
+
+  if (count === 0) {
+    const latest = await tx.workshopCheckIn.findFirst({
+      where: { tenant_id: tenantId, workshop_order_id: orderId },
+    });
+    if (!latest) {
+      throw new NotFoundException('Workshop check-in not found');
+    }
+    return { outcome: 'raced', latest };
+  }
+
+  const completed = await tx.workshopCheckIn.findFirst({
+    where: {
+      tenant_id: tenantId,
+      workshop_order_id: orderId,
+      status: WorkshopCheckInStatus.COMPLETED,
+      revision: nextRevision,
+    },
+  });
+  if (!completed) {
+    throw new ConflictException({
+      code: CHECK_IN_ERROR_CODES.CHECK_IN_CONFLICT,
+      message: 'Check-in completion raced with another request.',
+    });
+  }
+  return { outcome: 'written', completed };
+}
