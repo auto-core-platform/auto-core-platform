@@ -2131,6 +2131,10 @@
       "public": true,
       "params": []
     },
+    "TYRE_PREPARE_NO_WORKING_DAY": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_IDEMPOTENCY_CONFLICT": {
       "public": true,
       "params": []
