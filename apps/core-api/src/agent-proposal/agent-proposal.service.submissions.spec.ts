@@ -1,7 +1,12 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { AgentPolicyTier, AgentProposalStatus, Prisma } from '@prisma/client';
 import { AgentProposalService } from './agent-proposal.service.js';
-import { createAgentProposalSpecHarness, createMockProposal, proposalId, tenantId } from './agent-proposal.spec.support.js';
+import {
+  createAgentProposalSpecHarness,
+  createMockProposal,
+  proposalId,
+  tenantId,
+} from './agent-proposal.spec.support.js';
 
 describe('AgentProposalService submissions', () => {
   let service: AgentProposalService;
@@ -10,24 +15,30 @@ describe('AgentProposalService submissions', () => {
   let mockDryRun: any;
 
   beforeEach(() => {
-    ({ service, mockPrisma, mockAgentPolicyService, mockDryRun } = createAgentProposalSpecHarness());
+    ({ service, mockPrisma, mockAgentPolicyService, mockDryRun } =
+      createAgentProposalSpecHarness());
   });
 
   describe('submitPendingAction', () => {
     it('simulates and persists a PROPOSE action without accepting client policy metadata', async () => {
       const payload = {
         order_id: 'wo-1',
-        amount_eur: 50,
+        unit_price: 50,
         description: 'Fabricated brake inspection',
       };
       mockDryRun.executeInRollbackTransaction.mockResolvedValue({
         result: { entityId: 'line-preview' },
         wouldChange: [{ type: 'create', entity: 'WorkshopTaskLineItem' }],
       });
-      mockPrisma.agentProposal.create.mockResolvedValue(createMockProposal({
-        payload_json: payload,
-        preview_json: { result: { entityId: 'line-preview' }, would_change: [] },
-      }));
+      mockPrisma.agentProposal.create.mockResolvedValue(
+        createMockProposal({
+          payload_json: payload,
+          preview_json: {
+            result: { entityId: 'line-preview' },
+            would_change: [],
+          },
+        }),
+      );
 
       await service.submitPendingAction({
         action_type: 'workshop_order.add_line',
@@ -58,10 +69,12 @@ describe('AgentProposalService submissions', () => {
         reasons: ['human_only'],
       });
 
-      await expect(service.submitPendingAction({
-        action_type: 'workshop_order.add_line',
-        payload_json: { order_id: 'wo-1' },
-      })).rejects.toThrow(UnprocessableEntityException);
+      await expect(
+        service.submitPendingAction({
+          action_type: 'workshop_order.add_line',
+          payload_json: { order_id: 'wo-1' },
+        }),
+      ).rejects.toThrow(UnprocessableEntityException);
 
       expect(mockDryRun.executeInRollbackTransaction).not.toHaveBeenCalled();
       expect(mockPrisma.agentProposal.create).not.toHaveBeenCalled();
@@ -106,7 +119,7 @@ describe('AgentProposalService submissions', () => {
 
       const result = await service.createProposal({
         action_type: 'workshop_order.add_line',
-        payload_json: { amount_eur: 50 },
+        payload_json: { unit_price: 50 },
       });
 
       expect(mockPrisma.agentProposal.create).toHaveBeenCalledWith({
@@ -114,7 +127,7 @@ describe('AgentProposalService submissions', () => {
           tenant_id: tenantId,
           trace_id: expect.any(String),
           action_type: 'workshop_order.add_line',
-          payload_json: { amount_eur: 50 },
+          payload_json: { unit_price: 50 },
           preview_json: Prisma.JsonNull,
           tier: AgentPolicyTier.PROPOSE,
           status: AgentProposalStatus.PENDING,

@@ -1,7 +1,17 @@
-import { ConflictException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { AgentPolicyTier, AgentProposalStatus } from '@prisma/client';
 import { AgentProposalService } from './agent-proposal.service.js';
-import { createAgentProposalSpecHarness, createMockProposal, proposalId, tenantId, traceId, userId } from './agent-proposal.spec.support.js';
+import {
+  createAgentProposalSpecHarness,
+  createMockProposal,
+  proposalId,
+  tenantId,
+  traceId,
+  userId,
+} from './agent-proposal.spec.support.js';
 
 describe('AgentProposalService approve', () => {
   let service: AgentProposalService;
@@ -256,7 +266,7 @@ describe('AgentProposalService approve', () => {
 
     it('refuses approval when context amount_eur exceeds updated condition threshold', async () => {
       const proposal = createMockProposal({
-        payload_json: { amount_eur: 500 },
+        payload_json: { order_id: 'wo-1', unit_price: 500 },
       });
       mockPrisma.agentProposal.findFirst.mockResolvedValue(proposal);
       mockAgentPolicyService.evaluate.mockResolvedValue({
@@ -360,6 +370,5 @@ describe('AgentProposalService approve', () => {
       expect(result.status).toBe(AgentProposalStatus.EXECUTED);
       expect(mockAgentPolicyService.evaluate).not.toHaveBeenCalled();
     });
-
   });
 });
