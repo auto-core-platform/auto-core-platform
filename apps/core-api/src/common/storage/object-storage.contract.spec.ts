@@ -23,12 +23,18 @@ function fakeGcsStorage(): Storage {
         });
         return Promise.resolve();
       },
-      exists: () => Promise.resolve([objects.has(id(name, key))]),
-      download: () => Promise.resolve([objects.get(id(name, key))?.body]),
-      getMetadata: () =>
-        Promise.resolve([
-          { contentType: objects.get(id(name, key))?.contentType },
-        ]),
+      download: () => {
+        const o = objects.get(id(name, key));
+        return o
+          ? Promise.resolve([o.body])
+          : Promise.reject(Object.assign(new Error('missing'), { code: 404 }));
+      },
+      getMetadata: () => {
+        const o = objects.get(id(name, key));
+        return o
+          ? Promise.resolve([{ contentType: o.contentType }])
+          : Promise.reject(Object.assign(new Error('missing'), { code: 404 }));
+      },
       delete: () => {
         objects.delete(id(name, key));
         return Promise.resolve();

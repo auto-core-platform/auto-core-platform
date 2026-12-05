@@ -25,15 +25,18 @@ export class GcsObjectStorage implements ObjectStoragePort {
 
   async getObject(params: { bucket: string; key: string }) {
     const file = this.storage.bucket(params.bucket).file(params.key);
-    const [exists] = await file.exists();
-    if (!exists) {
-      return null;
+    try {
+      const [[body], [metadata]] = await Promise.all([
+        file.download(),
+        file.getMetadata(),
+      ]);
+      return { body, contentType: (metadata.contentType as string) ?? null };
+    } catch (error) {
+      if (isNotFound(error)) {
+        return null;
+      }
+      throw error;
     }
-    const [[body], [metadata]] = await Promise.all([
-      file.download(),
-      file.getMetadata(),
-    ]);
-    return { body, contentType: (metadata.contentType as string) ?? null };
   }
 
   async deleteObject(params: { bucket: string; key: string }): Promise<void> {
@@ -54,4 +57,13 @@ export class GcsObjectStorage implements ObjectStoragePort {
       files.map((file) => file.delete({ ignoreNotFound: true })),
     );
   }
+}
+
+function isNotFound(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    Number(error.code) === 404
+  );
 }

@@ -1,4 +1,4 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { InternalServerErrorException } from '@nestjs/common';
 import { createObjectStorage } from '../common/storage/object-storage.factory.js';
 import type { ObjectStoragePort } from '../common/storage/object-storage.port.js';
 import { SideEffectGuard } from '../dry-run/side-effect-guard.js';
@@ -23,7 +23,6 @@ export interface RegistrationIntakeByteStorage {
   intakeObjectPrefix(tenantId: string, intakeId: string): string;
 }
 
-@Injectable()
 export class ObjectRegistrationIntakeByteStorage implements RegistrationIntakeByteStorage {
   constructor(
     private readonly storage: ObjectStoragePort = createObjectStorage(),
