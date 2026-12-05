@@ -101,7 +101,9 @@ describe('Legacy document import and read API (e2e)', () => {
       legal_hold: false,
     });
     expect(doc.payload_sha256).toMatch(/^[a-f0-9]{64}$/);
-    expect(doc.retain_until.toISOString().slice(0, 10)).toBe('2033-12-31');
+    expect(doc.retain_until.toISOString().slice(0, 10)).toBe(
+      `${doc.doc_date.getUTCFullYear() + 7}-12-31`,
+    );
     expect(doc.lines.map((l) => [l.line_no, l.cost_bearer])).toEqual(
       expect.arrayContaining([
         [1, 'CUSTOMER'],
@@ -161,7 +163,9 @@ describe('Legacy document import and read API (e2e)', () => {
       'J1',
       'J2',
     ]);
-    expect(detail.body.retain_until).toBe('2033-12-31');
+    expect(detail.body.retain_until).toBe(
+      `${doc.doc_date.getUTCFullYear() + 7}-12-31`,
+    );
 
     expect(
       (await get('/legacy-documents', suite.otherToken)).body.data,
