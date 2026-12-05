@@ -54,9 +54,8 @@ const FIVE: Roles = ['OWNER', 'ADMIN', 'TECH', 'SALES', 'DEMO']
 
 /**
  * The roles that held each action before the predicates moved to permission identifiers (AUT-866), as
- * `[predicate, roles that may]`. Visible actions stay identical for OWNER/ADMIN/TECH/SALES/DEMO, except
- * where the old rule was any signed-in role while the backend never admitted the role: those
- * follow the backend operation now (`BACKEND_ONLY_DENIED`).
+ * `[predicate, roles that may]`. Visible actions stay identical for OWNER/ADMIN/TECH/SALES/DEMO; the
+ * server still answers per request.
  */
 const BEFORE: readonly [string, (access: Access | null | undefined) => boolean, Roles][] = [
   ['canCreateWorkshopEntry', canCreateWorkshopEntry, NOT_TECH],
@@ -96,28 +95,10 @@ const BEFORE: readonly [string, (access: Access | null | undefined) => boolean, 
   ['canApproveOrRejectStockTransferRole', canApproveOrRejectStockTransferRole, ADMINS],
 ]
 
-/** Old any-role rules for actions the backend never granted: `[predicate, roles that lose the control]`. */
-const BACKEND_ONLY_DENIED: Record<string, Roles> = {
-  canOpenCustomer: ['TECH'],
-  canDeleteCustomerFromList: ['TECH', 'DEMO'],
-  canOpenVehicle: ['TECH'],
-  canOpenWorkshopOrder: ['TECH'],
-  canCheckInWorkshopOrder: ['TECH'],
-  canGenerateWorkshopJobCardPdf: ['TECH'],
-  canAssignWorkshopOrderMechanic: ['TECH', 'DEMO'],
-  canBookLeave: ['DEMO'],
-  canManagePurchaseOrders: ['DEMO'],
-  canManageVendors: ['DEMO'],
-  canPrintTyreSetTag: ['DEMO'],
-  canViewVehicleStockReports: ['TECH'],
-  canCreateStockTransfer: ['DEMO'],
-}
-
 describe('action-role-predicates', () => {
   it.each(BEFORE)('%s keeps the visible actions of every role', (name, predicate, before) => {
     for (const role of FIVE) {
-      const denied = BACKEND_ONLY_DENIED[name]?.includes(role) ?? false
-      expect(predicate(accessForRole(role)), `${name} for ${role}`).toBe(before.includes(role) && !denied)
+      expect(predicate(accessForRole(role)), `${name} for ${role}`).toBe(before.includes(role))
     }
   })
 

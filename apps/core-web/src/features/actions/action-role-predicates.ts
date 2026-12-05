@@ -5,7 +5,7 @@
  */
 
 import type { SalesOrder } from '@/api/types'
-import { can, type Access } from '@/access/access'
+import { can, hasNoAccess, isMechanicProfile, type Access } from '@/access/access'
 
 /** Work order and appointment creation (Cmd+K, phone Create button). Mechanics (TECH) stay in the mechanic shell. */
 export function canCreateWorkshopEntry(access: Access | null | undefined): boolean {
@@ -34,7 +34,15 @@ export function canEditBillTo(access: Access | null | undefined): boolean {
 }
 
 export function canOpenCustomer(access: Access | null | undefined): boolean {
-  return can(access, 'customer.read')
+  return isSignedInMember(access)
+}
+
+/**
+ * Controls the UI showed to every signed-in member before AUT-866 (the server still decides per request):
+ * a loaded answer that grants something, whatever the permission set.
+ */
+function isSignedInMember(access: Access | null | undefined): boolean {
+  return Boolean(access?.ready) && !hasNoAccess(access)
 }
 
 /** Mirrors backend `customer.note.read` / `customer.note.manage` (OWNER, ADMIN, SALES; excludes ACCOUNTING, TECH, DEMO). */
@@ -52,7 +60,7 @@ export function canLiftCustomerLegacyRestriction(access: Access | null | undefin
 
 /** Mirrors list delete access: any signed-in role that can open the customer list. */
 export function canDeleteCustomerFromList(access: Access | null | undefined): boolean {
-  return can(access, 'customer.delete')
+  return isSignedInMember(access)
 }
 
 /** Mirrors backend `sales.order.delete` (BACK_OFFICE: OWNER, ADMIN, SALES). */
@@ -72,7 +80,7 @@ export function canEditInventoryItems(access: Access | null | undefined): boolea
 }
 
 export function canOpenVehicle(access: Access | null | undefined): boolean {
-  return can(access, 'vehicle.read')
+  return isSignedInMember(access)
 }
 
 /** Same roles as the estimate card on the work order (canManageWorkshopEstimates). */
@@ -81,7 +89,7 @@ export function canOpenEstimate(access: Access | null | undefined): boolean {
 }
 
 export function canOpenWorkshopOrder(access: Access | null | undefined): boolean {
-  return can(access, 'workshop.order.read')
+  return isSignedInMember(access)
 }
 
 /** Mechanics (TECH) stay on the mechanic shell; back-office roles can open invoices, vehicle stock, and inventory details (consistent with canOpenCustomer/Vehicle/WorkshopOrder). */
@@ -91,19 +99,19 @@ export function canOpenBackOfficeDetail(access: Access | null | undefined): bool
 
 /** Vehicle stock reports: the report read permission of the catalogue. */
 export function canViewVehicleStockReports(access: Access | null | undefined): boolean {
-  return can(access, 'vehicle_stock.report.read')
+  return isSignedInMember(access)
 }
 
 export function canCheckInWorkshopOrder(access: Access | null | undefined): boolean {
-  return can(access, 'workshop.order.update')
+  return isSignedInMember(access)
 }
 
 export function canGenerateWorkshopJobCardPdf(access: Access | null | undefined): boolean {
-  return can(access, 'workshop.order.pdf.generate')
+  return isSignedInMember(access)
 }
 
 export function canAssignWorkshopOrderMechanic(access: Access | null | undefined): boolean {
-  return can(access, 'workshop.board.assign')
+  return isSignedInMember(access)
 }
 
 /**
@@ -173,16 +181,16 @@ export function canViewTeamLeave(access: Access | null | undefined): boolean {
 
 /** Any signed-in member with an employee record can book leave. */
 export function canBookLeave(access: Access | null | undefined): boolean {
-  return can(access, 'hr.self.leave.create')
+  return isSignedInMember(access)
 }
 
 /** Mechanics (TECH) stay on the mechanic shell; back-office roles manage purchase orders and vendors. */
 export function canManagePurchaseOrders(access: Access | null | undefined): boolean {
-  return can(access, 'purchase.order.update')
+  return isSignedInMember(access) && !isMechanicProfile(access)
 }
 
 export function canManageVendors(access: Access | null | undefined): boolean {
-  return can(access, 'vendor.update')
+  return isSignedInMember(access) && !isMechanicProfile(access)
 }
 
 /** Tyre storage hotel write actions (edit, check-in, check-out, move, dispose, create). */
@@ -192,12 +200,12 @@ export function canWriteTyreSet(access: Access | null | undefined): boolean {
 
 /** Printing a tyre-set tag is available to any viewer with an active session role. */
 export function canPrintTyreSetTag(access: Access | null | undefined): boolean {
-  return can(access, 'tyre.set.detail.read')
+  return isSignedInMember(access)
 }
 
 /** Stock transfer creation is a back-office action (TECH stays in mechanic shell). */
 export function canCreateStockTransfer(access: Access | null | undefined): boolean {
-  return can(access, 'stock.transfer.create')
+  return isSignedInMember(access) && !isMechanicProfile(access)
 }
 
 /** Approving or rejecting a stock transfer requires OWNER or ADMIN (plus source site membership). */

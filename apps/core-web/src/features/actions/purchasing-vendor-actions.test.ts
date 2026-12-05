@@ -39,16 +39,16 @@ function poRecord(overrides: Partial<PurchaseOrderDetailActionRecord> = {}): Pur
 }
 
 describe('purchasing and vendor permission predicates', () => {
-  it.each(['OWNER', 'ADMIN', 'SALES'] as const)(
-    'allows back-office role %s for purchase orders and vendors',
+  it.each(['OWNER', 'ADMIN', 'SALES', 'ACCOUNTING', 'DEMO'] as const)(
+    'allows role %s for purchase orders and vendors',
     (role) => {
       expect(canManagePurchaseOrders(accessForRole(role))).toBe(true)
       expect(canManageVendors(accessForRole(role))).toBe(true)
     },
   )
 
-  // The old rule admitted every signed-in role except TECH; the backend never admitted DEMO or ACCOUNTING.
-  it.each(['TECH', 'DEMO', 'ACCOUNTING', null] as const)('denies role %j for purchase orders and vendors', (role) => {
+  // Unchanged from before AUT-866: every signed-in role except the mechanic profile.
+  it.each(['TECH', null] as const)('denies role %j for purchase orders and vendors', (role) => {
     expect(canManagePurchaseOrders(accessForRole(role))).toBe(false)
     expect(canManageVendors(accessForRole(role))).toBe(false)
   })

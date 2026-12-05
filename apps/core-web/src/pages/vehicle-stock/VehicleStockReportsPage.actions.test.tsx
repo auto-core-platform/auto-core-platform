@@ -81,12 +81,12 @@ describe('VehicleStockReportsPage registry actions (AUT-1167)', () => {
     expect(vehicleStockApi.useVehicleStockAgeReport).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
   })
 
-  it('keeps the actions for SALES and hides them for members without the report permission', () => {
+  it('keeps the actions for SALES and hides them for a member without access', () => {
     vi.mocked(useAccess).mockReturnValue(accessForRole('SALES'))
     renderPage()
     expect(document.querySelectorAll('[data-action-id]').length).toBeGreaterThan(0)
     cleanup()
-    vi.mocked(useAccess).mockReturnValue(accessForRole('TECH'))
+    vi.mocked(useAccess).mockReturnValue(accessForRole(null))
     renderPage('/vehicle-stock/reports?action=vehicleStockReports.exportCsv')
     expect(document.querySelectorAll('[data-action-id]')).toHaveLength(0)
     expect(downloadCsv).not.toHaveBeenCalled()
