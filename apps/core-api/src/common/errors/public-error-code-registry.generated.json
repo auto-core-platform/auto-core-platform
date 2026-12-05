@@ -2542,6 +2542,18 @@
       "public": true,
       "params": []
     },
+    "WEBHOOKS_NOT_CONFIGURED": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOK_ENDPOINT_REVOKED": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOK_URL_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
     "WEEKLY_REPORT_RATE_LIMIT": {
       "public": false,
       "params": []
