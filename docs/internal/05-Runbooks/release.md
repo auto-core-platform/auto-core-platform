@@ -16,6 +16,7 @@ Process for preparing and cutting a `v*` release tag from `main`. The `^v.*$` ta
    git log <last-v-tag>..<rc-sha> --oneline
    ```
 3. Flag any high-risk areas in the diff: `migrations` (`apps/core-api/prisma/migrations/`), `finance`, `auth`, and `.github`.
+4. If the diff touches `apps/core-api/src/scheduler/core-api-cron-job-names.ts` or `core-api-cron-scheduler-jobs.ts`, confirm Infra created the matching Cloud Scheduler job ([core-api-http-cron.md](./core-api-http-cron.md)).
 
 ### 2. Send the RC test request to QA
 
