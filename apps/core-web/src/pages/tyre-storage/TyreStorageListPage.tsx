@@ -5,6 +5,7 @@ import { fetchWithAuth } from '@/api/client'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
+import { TyreLabelScanButton } from '@/features/tyre-qr/TyreLabelScanButton'
 import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { triggerBlobDownload } from '@/lib/download'
@@ -118,6 +119,7 @@ export default function TyreStorageListPage() {
           <h1 className="text-2xl font-semibold tracking-tight">{t('tyreStorage.list.title')}</h1>
         </div>
         <div className="flex flex-wrap gap-2">
+          <TyreLabelScanButton access={access} />
           <RegistryActionButton
             action={exportAction}
             record={actionRecord}

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 
 import { ENTITY_ACTION_IDS } from './entity-action'
-import { createWorkshopCommandActions } from './workshop-command-actions'
+import { createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
 
 describe('workshop-command-actions', () => {
   const t = ((key: string) => key) as TFunction<'workshop'>
@@ -72,5 +72,26 @@ describe('workshop-command-actions', () => {
     const chooseAction = definitions.find((a) => a.id === ENTITY_ACTION_IDS.workshopCommandChoose)!
     expect(resetAction.label).toBe('command.reset')
     expect(chooseAction.label).toBe('command.choose')
+  })
+
+  describe('scan tyre label (AUT-1136)', () => {
+    const scan = createWorkshopScanLabelAction(((key: string) => key) as TFunction<'inventory'>)
+
+    it('is a registered action that opens the scanner sheet', () => {
+      const openScanner = vi.fn()
+      expect(scan.id).toBe(ENTITY_ACTION_IDS.workshopScanTyreLabel)
+      expect(scan.label).toBe('tyreStorage.scan.action')
+
+      scan.run({}, { openScanner })
+
+      expect(openScanner).toHaveBeenCalledTimes(1)
+    })
+
+    it('is offered to signed-in members including TECH, not to signed-out users', () => {
+      for (const role of ['OWNER', 'ADMIN', 'SALES', 'TECH'] as const) {
+        expect(scan.isAllowed(accessForRole(role))).toBe(true)
+      }
+      expect(scan.isAllowed(accessForRole(null))).toBe(false)
+    })
   })
 })

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, ScanLine } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -14,6 +14,8 @@ import { filterMechanicQueue, getMechanicQueueView } from './mechanic-queue-view
 import { MechanicQueuePunch } from './MechanicQueuePunch'
 import { MechanicQueueStatus } from './MechanicQueueStatus'
 import { useClockErrorToast } from './useClockErrorToast'
+import { openTyreLabelScanner } from '@/features/tyre-qr/tyre-label-scan-store'
+import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
 
 export default function MechanicQueuePage() {
   const { t } = useTranslation('workshop')
@@ -22,6 +24,7 @@ export default function MechanicQueuePage() {
   const { data: clockResponse, error: clockError } = useHrMeClock()
   const { mutate: punchClock, isPending: isPunchPending } = usePunchClock()
   const [search, setSearch] = useState('')
+  const scanEnabled = useTyreQrScanEnabled()
 
   useClockErrorToast(clockError)
 
@@ -70,6 +73,17 @@ export default function MechanicQueuePage() {
             isPunchPending={isPunchPending}
             onPunch={handlePunch}
           />
+          {scanEnabled ? (
+            <Button
+              variant="outline"
+              className="min-h-11 gap-2"
+              data-action-id="workshop.scanTyreLabel"
+              onClick={() => openTyreLabelScanner()}
+            >
+              <ScanLine className="h-4 w-4" aria-hidden="true" />
+              {t('mechanic.queue.scanLabel')}
+            </Button>
+          ) : null}
           <Button
             variant="outline"
             className="min-h-11 min-w-11"
