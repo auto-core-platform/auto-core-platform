@@ -4,6 +4,7 @@ import {
   normalizeCustomerRow,
   planCustomerDryRunRow,
   markPayerWithEarlierDependents,
+  warnOnBillToChain,
   warnOnUnknownBillTo,
 } from './customer-import.logic.js';
 
@@ -480,6 +481,47 @@ describe('customer-import.logic', () => {
       expect(result.issues).toContainEqual(
         expect.objectContaining({ code: 'CUSTOMER_BILL_TO_SELF' }),
       );
+    });
+
+    it.each([
+      [
+        'a payer with a bill-to in the file',
+        { fileBillToById: new Map([['payer-1', 'q']]) },
+      ],
+      [
+        'an earlier imported payer with a bill-to',
+        {
+          mappingByExternalId: new Map([['payer-1', 'e1']]),
+          customerById: new Map([['e1', { bill_to_external_id: 'q' }]]),
+        },
+      ],
+    ])('warns and drops the bill-to for %s (chain)', (_label, extra) => {
+      const row = normalizeCustomerRow(
+        record('payer-1'),
+        billToMapping,
+        {},
+      ).row!;
+      const warnings: ImportRowIssue[] = [];
+      const result = warnOnBillToChain(
+        row,
+        { ...context(), ...extra } as never,
+        warnings,
+      );
+      expect(result.bill_to_external_id).toBeUndefined();
+      expect(warnings).toEqual([
+        expect.objectContaining({ code: 'CUSTOMER_BILL_TO_CHAIN' }),
+      ]);
+    });
+
+    it('keeps a bill-to whose payer has none', () => {
+      const row = normalizeCustomerRow(
+        record('payer-1'),
+        billToMapping,
+        {},
+      ).row!;
+      const warnings: ImportRowIssue[] = [];
+      expect(warnOnBillToChain(row, context(['payer-1']), warnings)).toBe(row);
+      expect(warnings).toEqual([]);
     });
 
     it('flags a payer that earlier rows point at, and only then', () => {

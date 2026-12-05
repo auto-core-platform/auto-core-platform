@@ -6,9 +6,12 @@ import {
   Prisma,
   RksvMode,
 } from '@prisma/client';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { persistDraftInvoice } from './invoice-creation.helpers.js';
-import { executeIssueInvoice } from './invoice-issue.helpers.js';
+import {
+  assertInvoicePayerMatchesOrder,
+  executeIssueInvoice,
+} from './invoice-issue.helpers.js';
 import { loadOrderingCustomer } from './invoice-snapshot-commit.service.js';
 import { buildInvoiceSnapshotV2 } from './invoice-snapshot-v2.js';
 import { toRenderableInvoiceSnapshot } from './invoice-snapshot-render.adapter.js';
@@ -249,6 +252,37 @@ describe('invoice for a workshop order with a bill-to customer', () => {
     });
   });
 
+  describe('payer still matches the order at issue', () => {
+    const order = (customer: string, billTo: string | null) => ({
+      customer_id: customer,
+      bill_to_customer_id: billTo,
+    });
+
+    it.each([
+      ['bill-to unchanged', 'cust-payer', order('cust-order', 'cust-payer')],
+      ['no bill-to, order customer', 'cust-order', order('cust-order', null)],
+    ])('passes with %s', (_label, invoiceCustomer, workshop_order) => {
+      expect(() =>
+        assertInvoicePayerMatchesOrder({
+          customer_id: invoiceCustomer,
+          workshop_order,
+        }),
+      ).not.toThrow();
+    });
+
+    it.each([
+      ['bill-to changed to another payer', order('cust-order', 'cust-other')],
+      ['bill-to cleared after the draft', order('cust-order', null)],
+    ])('refuses when the %s', (_label, workshop_order) => {
+      expect(() =>
+        assertInvoicePayerMatchesOrder({
+          customer_id: 'cust-payer',
+          workshop_order,
+        }),
+      ).toThrow(ConflictException);
+    });
+  });
+
   describe('finalisation', () => {
     it('is refused when the bill-to customer is blocked for invoicing', async () => {
       const draft = {
@@ -264,7 +298,12 @@ describe('invoice for a workshop order with a bill-to customer', () => {
           block_reason: 'Open balance',
         },
         vehicle: null,
-        workshop_order: { id: 'wo-1', customer_id: 'cust-order' },
+        customer_id: 'cust-payer',
+        workshop_order: {
+          id: 'wo-1',
+          customer_id: 'cust-order',
+          bill_to_customer_id: 'cust-payer',
+        },
       };
       const tx = {
         invoice: { findFirst: jest.fn().mockResolvedValue(draft) },

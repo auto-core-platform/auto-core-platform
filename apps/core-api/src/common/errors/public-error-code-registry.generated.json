@@ -1331,6 +1331,10 @@
       "public": true,
       "params": []
     },
+    "INVOICE_BILL_TO_CHANGED": {
+      "public": false,
+      "params": []
+    },
     "INVOICE_BRANDING_WRITER_DISABLED": {
       "public": true,
       "params": []

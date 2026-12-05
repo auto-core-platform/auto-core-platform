@@ -108,6 +108,26 @@ describe('Customer import bill-to second pass (AUT-1171, e2e)', () => {
     },
   );
 
+  it('imports a bill-to chain with a row warning instead of failing the job', async () => {
+    const job = await customers.dryRun([
+      row('C-A', 'C-P'),
+      row('C-P', 'C-Q'),
+      row('C-Q'),
+    ]);
+    expect(job.totals).toMatchObject({ create: 3, error: 0 });
+    const [first] = await customers.rowsOf(job.id);
+    expect(first.warnings).toEqual([
+      expect.objectContaining({ code: 'CUSTOMER_BILL_TO_CHAIN' }),
+    ]);
+    await customers.applyJob(job.id);
+
+    expect(await billToByLastName()).toEqual({
+      'C-A': null,
+      'C-P': 'C-Q',
+      'C-Q': null,
+    });
+  });
+
   it('imports a customer with an unknown bill-to id and warns on the row', async () => {
     const job = await customers.dryRun([row('C-1', 'MISSING')]);
     const [only] = await customers.rowsOf(job.id);

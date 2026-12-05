@@ -334,6 +334,7 @@
     "INVALID_MEASUREMENT_PAYLOAD": "Ungültige Messdaten.",
     "INVALID_PAGINATION": "Ungültige Paginierung.",
     "INVENTORY_REVISION_CONFLICT": "Der Teilstand hat sich geändert. Bitte Vorschau aktualisieren.",
+    "INVOICE_BILL_TO_CHANGED": "Der Rechnungsempfänger des Auftrags wurde nach dem Entwurf geändert. Bitte erstellen Sie den Entwurf neu.",
     "INVOICE_BRANDING_WRITER_DISABLED": "Rechnungen mit Briefpapier sind in dieser Umgebung noch nicht aktiviert. Das Ausstellen ist möglich, sobald die Funktion freigeschaltet ist.",
     "INVOICE_DISCOUNT_INVALID": "Der Rabatt-Typ oder Rabattwert ist ungültig.",
     "INVOICE_DISCOUNT_LINE_NOT_FOUND": "Die Rabattposition gehört nicht zu dieser Rechnung.",

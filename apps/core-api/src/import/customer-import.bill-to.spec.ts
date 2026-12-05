@@ -1,4 +1,3 @@
-import { BadRequestException } from '@nestjs/common';
 import {
   applyRowBillTo,
   linkDeferredBillToDependents,
@@ -102,7 +101,7 @@ describe('customer import bill-to second pass', () => {
     expect(tx.customer.updateMany).not.toHaveBeenCalled();
   });
 
-  it('rejects a payer that has its own bill-to (chain)', async () => {
+  it('skips a link that would form a chain instead of failing the job', async () => {
     const tx = makeTx({ mapped: 'payer-id', payerChain: 'someone' });
     await expect(
       applyRowBillTo(
@@ -112,7 +111,8 @@ describe('customer import bill-to second pass', () => {
         { bill_to_external_id: 'payer-ext' },
         {},
       ),
-    ).rejects.toBeInstanceOf(BadRequestException);
+    ).resolves.toBeUndefined();
+    expect(tx.customer.updateMany).not.toHaveBeenCalled();
   });
 
   describe('deferred dependents', () => {
@@ -181,6 +181,22 @@ describe('customer import bill-to second pass', () => {
         expect(writeEntityAudit).not.toHaveBeenCalled();
       },
     );
+
+    it('skips and does not audit a dependent whose link would form a chain', async () => {
+      const tx = makeTx({
+        dependents: [{ entity_id: 'dep-1' }],
+        payerChain: 'someone',
+      });
+      await linkDeferredBillToDependents(
+        tx as never,
+        ctx,
+        'payer-id',
+        'payer-ext',
+        {},
+      );
+      expect(tx.customer.updateMany).not.toHaveBeenCalled();
+      expect(writeEntityAudit).not.toHaveBeenCalled();
+    });
 
     it('fills an empty bill-to in fill-empty-only mode', async () => {
       const tx = makeTx({ dependents: [{ entity_id: 'dep-1' }] });

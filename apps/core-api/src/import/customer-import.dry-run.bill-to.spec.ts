@@ -20,6 +20,10 @@ describe('collectFileBillToIds', () => {
     );
     expect([...result.ids]).toEqual(['C-1', 'P-LATE', 'P-FIRST', 'C-2']);
     expect([...result.payersWithEarlierDependents]).toEqual(['P-LATE']);
+    expect([...result.billToById]).toEqual([
+      ['C-1', 'P-LATE'],
+      ['C-2', 'P-FIRST'],
+    ]);
   });
 
   it('ignores unknown payers, blank cells and a missing bill-to column', () => {

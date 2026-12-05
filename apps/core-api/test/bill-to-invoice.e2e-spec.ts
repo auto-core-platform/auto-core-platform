@@ -235,6 +235,26 @@ describe('Invoice issued to the bill-to customer (AUT-1171, e2e)', () => {
     expect(stored.status).toBe('DRAFT');
   });
 
+  it('refuses to issue a draft whose payer no longer matches the order bill-to', async () => {
+    const orderId = await completedOrder(payerId);
+    const draft = await createDraft(orderId).expect(201);
+    const otherPayer = await createPayer();
+    await asAdmin(api().patch(`/api/workshop/orders/${orderId}`))
+      .send({ billToCustomerId: otherPayer.id })
+      .expect(200);
+
+    const res = await asAdmin(
+      api().patch(`/api/invoices/${draft.body.id}/issue`),
+    ).expect(409);
+    expect(res.body.code ?? res.body.message?.code).toBe(
+      'INVOICE_BILL_TO_CHANGED',
+    );
+    const stored = await prisma.invoice.findFirstOrThrow({
+      where: { id: draft.body.id },
+    });
+    expect(stored.status).toBe('DRAFT');
+  });
+
   it('does not expose the invoice to another tenant', async () => {
     const orderId = await completedOrder(payerId);
     const draft = await createDraft(orderId).expect(201);

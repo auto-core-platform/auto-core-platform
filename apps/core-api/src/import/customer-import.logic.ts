@@ -50,6 +50,8 @@ export type CustomerMatchContext = {
   priceGroupCodes?: ReadonlySet<string>;
   /** External ids of the uploaded file, so a bill-to may point at a later row. */
   fileExternalIds?: ReadonlySet<string>;
+  /** Bill-to id of each row of the file, to spot chains inside the file. */
+  fileBillToById?: ReadonlyMap<string, string>;
   /** Payers that a row earlier in the file names as bill-to. */
   payersWithEarlierDependents?: ReadonlySet<string>;
 };
@@ -206,6 +208,36 @@ export function warnOnUnknownBillTo(
   warnings.push({
     code: 'CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN',
     message: `Bill-to customer "${billTo}" not found; imported without bill-to`,
+    field: 'bill_to_external_id',
+  });
+  const withoutBillTo = { ...row };
+  delete withoutBillTo.bill_to_external_id;
+  return withoutBillTo;
+}
+
+/** Drops a bill-to whose payer has a bill-to of its own (a chain): the row is imported without it, with a warning. */
+export function warnOnBillToChain(
+  row: NormalizedCustomerRow,
+  context: CustomerMatchContext,
+  warnings: ImportRowIssue[],
+): NormalizedCustomerRow {
+  const billTo = row.bill_to_external_id;
+  if (!billTo) {
+    return row;
+  }
+  const payerEntityId = context.mappingByExternalId.get(billTo);
+  const payerHasOwnBillTo =
+    context.fileBillToById?.has(billTo) ||
+    Boolean(
+      payerEntityId &&
+      context.customerById.get(payerEntityId)?.bill_to_external_id,
+    );
+  if (!payerHasOwnBillTo) {
+    return row;
+  }
+  warnings.push({
+    code: 'CUSTOMER_BILL_TO_CHAIN',
+    message: `Bill-to customer "${billTo}" has its own bill-to; imported without bill-to`,
     field: 'bill_to_external_id',
   });
   const withoutBillTo = { ...row };

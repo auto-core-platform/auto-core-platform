@@ -1,3 +1,4 @@
+import { BadRequestException, Logger } from '@nestjs/common';
 import {
   AuditLogAction,
   ImportEntityType,
@@ -33,17 +34,32 @@ async function findMappedCustomerId(
   return mapping?.entity_id ?? null;
 }
 
+const logger = new Logger('CustomerImportBillTo');
+
+/**
+ * Links a customer to its payer. A link that breaks the bill-to rules (chain, self) is skipped and logged instead of
+ * failing the job: the dry run already warned about the cases it can see in the file.
+ */
 async function setDefaultBillTo(
   tx: Prisma.TransactionClient,
   tenantId: string,
   customerId: string,
   payerId: string,
-): Promise<void> {
-  await assertValidDefaultBillTo(tx, tenantId, customerId, payerId);
+): Promise<boolean> {
+  try {
+    await assertValidDefaultBillTo(tx, tenantId, customerId, payerId);
+  } catch (error) {
+    if (error instanceof BadRequestException) {
+      logger.warn(`bill-to link skipped for customer ${customerId}`);
+      return false;
+    }
+    throw error;
+  }
   await tx.customer.updateMany({
     where: { id: customerId, tenant_id: tenantId },
     data: { default_bill_to_customer_id: payerId },
   });
+  return true;
 }
 
 /**
@@ -126,7 +142,9 @@ async function linkDependent(
   ) {
     return;
   }
-  await setDefaultBillTo(tx, ctx.tenantId, customerId, payerId);
+  if (!(await setDefaultBillTo(tx, ctx.tenantId, customerId, payerId))) {
+    return;
+  }
   await ctx.audit.writeEntityAudit(
     tx,
     ctx.tenantId,

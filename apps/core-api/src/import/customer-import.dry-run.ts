@@ -12,6 +12,7 @@ import {
   type CustomFieldsDryRunContext,
   type CustomerMatchContext,
   markPayerWithEarlierDependents,
+  warnOnBillToChain,
   warnOnUnknownBillTo,
 } from './customer-import.logic.js';
 import { pickCustomerAuditSnapshot } from './import-audit.util.js';
@@ -156,7 +157,11 @@ function planCustomerCsvRow(
   );
   if (normalized.row) {
     normalized.row = markPayerWithEarlierDependents(
-      warnOnUnknownBillTo(normalized.row, context, normalized.warnings),
+      warnOnBillToChain(
+        warnOnUnknownBillTo(normalized.row, context, normalized.warnings),
+        context,
+        normalized.warnings,
+      ),
       context,
     );
   }
@@ -185,34 +190,46 @@ function planCustomerCsvRow(
   return planned;
 }
 
-/** The file's external ids, and the payers that a row earlier in the file names as bill-to. */
+type FileBillToIds = {
+  ids: Set<string>;
+  payersWithEarlierDependents: Set<string>;
+  billToById: Map<string, string>;
+};
+
+/** The row's external id and its bill-to, both trimmed; empty when absent. */
+function fileIdPair(
+  headers: string[],
+  row: string[],
+  mapping: Record<string, string>,
+): { id: string; billTo: string } {
+  const record = rowToRecord(headers, row);
+  return {
+    id: record[mapping.external_id ?? '']?.trim() ?? '',
+    billTo: record[mapping.bill_to_external_id ?? '']?.trim() ?? '',
+  };
+}
+
+/** The file's external ids, each row's bill-to, and the payers that a row earlier in the file names. */
 export function collectFileBillToIds(
   parsed: ParsedCsv,
   mapping: Record<string, string>,
-): { ids: Set<string>; payersWithEarlierDependents: Set<string> } {
-  const idColumn = mapping.external_id ?? '';
-  const billToColumn = mapping.bill_to_external_id ?? '';
-  const records = parsed.rows.map((row) => rowToRecord(parsed.headers, row));
-  const ids = new Set<string>();
-  for (const record of records) {
-    const id = record[idColumn]?.trim();
-    if (id) {
-      ids.add(id);
-    }
-  }
+): FileBillToIds {
+  const pairs = parsed.rows.map((row) =>
+    fileIdPair(parsed.headers, row, mapping),
+  );
+  const ids = new Set(pairs.map((pair) => pair.id).filter(Boolean));
+  const billToById = new Map(
+    pairs.filter((pair) => pair.id && pair.billTo).map((p) => [p.id, p.billTo]),
+  );
   const seen = new Set<string>();
   const payersWithEarlierDependents = new Set<string>();
-  for (const record of records) {
-    const billTo = billToColumn ? record[billToColumn]?.trim() : '';
-    if (billTo && ids.has(billTo) && !seen.has(billTo)) {
+  for (const { id, billTo } of pairs) {
+    if (ids.has(billTo) && !seen.has(billTo)) {
       payersWithEarlierDependents.add(billTo);
     }
-    const id = record[idColumn]?.trim();
-    if (id) {
-      seen.add(id);
-    }
+    seen.add(id);
   }
-  return { ids, payersWithEarlierDependents };
+  return { ids, payersWithEarlierDependents, billToById };
 }
 
 /** Plans every customer row of an upload, in file order. */
@@ -243,6 +260,7 @@ export async function planCustomerDryRun(
   const fileBillTo = collectFileBillToIds(parsed, input.mapping);
   context.fileExternalIds = fileBillTo.ids;
   context.payersWithEarlierDependents = fileBillTo.payersWithEarlierDependents;
+  context.fileBillToById = fileBillTo.billToById;
   const oversized = oversizedRowNosFromParsedCsv(
     parsed,
     input.mapping,

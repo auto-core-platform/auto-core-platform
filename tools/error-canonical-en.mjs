@@ -258,6 +258,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The model year is invalid. Enter a year between 1900 and 2100.',
   LABOR_CATEGORY_UNKNOWN:
     'The labor category was not found. Check the category; the row is imported without it.',
+  INVOICE_BILL_TO_CHANGED:
+    'The bill-to customer of the order changed after the draft was created. Create the draft again.',
   CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN:
     'The bill-to customer was not found. Check the ID; the customer is imported without a bill-to.',
   LABOR_FITMENT_KEY_CONFLICT:
