@@ -23,6 +23,7 @@ import {
   formatSupervisionChangeLabel,
   supervisionChangesForProposal,
 } from './ApprovalsTab.customerChangePreview'
+import { RecordLink, resolveRecordPath } from './ApprovalsTab.recordLink'
 import {
   ProposedLinesTable,
   useFormatMoneyWithTaxBasis,
@@ -60,12 +61,19 @@ function TargetLabel({
   const { t } = useTranslation('agent')
   const { entityType, entityId } = resolveTarget(proposal, payload)
   if (!entityType) return null
+  const label = `${entityType}${entityId ? ` (${entityId.slice(0, 8)})` : ''}`
+  const recordPath = resolveRecordPath(entityType, entityId)
   return (
     <span>
       {t('approvals.target')}:{' '}
       <strong className="text-foreground">
-        {entityType}
-        {entityId ? ` (${entityId.slice(0, 8)})` : ''}
+        {recordPath ? (
+          <RecordLink to={recordPath} testId={`target-link-${proposal.id}`}>
+            {label}
+          </RecordLink>
+        ) : (
+          label
+        )}
       </strong>
     </span>
   )
@@ -81,16 +89,29 @@ function MetaField({
   label,
   value,
   missing,
+  href,
+  testId,
 }: {
   label: string
   value: string | null
   missing: string
+  href?: string | null
+  testId?: string
 }) {
   return (
     <span>
       {value !== null ? (
         <>
-          {label}: <strong className="text-foreground">{value}</strong>
+          {label}:{' '}
+          <strong className="text-foreground">
+            {href && testId ? (
+              <RecordLink to={href} testId={testId}>
+                {value}
+              </RecordLink>
+            ) : (
+              value
+            )}
+          </strong>
         </>
       ) : (
         missing
@@ -106,12 +127,15 @@ function OrderContext({
 }) {
   const { t } = useTranslation('agent')
   const orderSummary = summary ?? null
+  const orderId = orderSummary?.id
 
   return (
     <>
       <MetaField
         label={t('approvals.orderNumber')}
         value={orderSummary?.order_number || null}
+        href={resolveRecordPath('WorkshopOrder', orderId)}
+        testId={`order-link-${orderId}`}
         missing={t('approvals.orderNumberMissing')}
       />
       <MetaField
@@ -121,11 +145,15 @@ function OrderContext({
             ? (orderSummary.customer_name ?? t('approvals.dealerStock'))
             : null
         }
+        href={resolveRecordPath('Customer', orderSummary?.customer_id)}
+        testId={`customer-link-${orderId}`}
         missing={t('approvals.customerMissing')}
       />
       <MetaField
         label={t('approvals.vehicle')}
         value={joinVehicleLabel(orderSummary)}
+        href={resolveRecordPath('Vehicle', orderSummary?.vehicle_id)}
+        testId={`vehicle-link-${orderId}`}
         missing={t('approvals.vehicleMissing')}
       />
     </>
@@ -425,6 +453,28 @@ function ProposalDetailsPanel({
   )
 }
 
+/** Bulk selection of a card; absent for cards that cannot be selected (HUMAN_ONLY, not pending, no access). */
+export interface ProposalCardSelection {
+  checked: boolean
+  onChange: (checked: boolean) => void
+}
+
+function SelectBox({ proposal, selection }: { proposal: AgentProposal; selection: ProposalCardSelection }) {
+  const { t } = useTranslation('agent')
+  return (
+    <label className="flex min-h-11 min-w-11 cursor-pointer items-center justify-center">
+      <input
+        type="checkbox"
+        checked={selection.checked}
+        onChange={(event) => selection.onChange(event.target.checked)}
+        aria-label={t('approvals.batch.select', { id: proposal.id.slice(0, 8) })}
+        className="h-5 w-5 cursor-pointer accent-primary"
+        data-testid={`select-${proposal.id}`}
+      />
+    </label>
+  )
+}
+
 interface ProposalCardProps {
   proposal: AgentProposal
   isExpanded: boolean
@@ -433,6 +483,9 @@ interface ProposalCardProps {
   onApprove: (proposal: AgentProposal) => void
   onReject: (proposal: AgentProposal) => void
   onSelectTraceId?: (traceId: string) => void
+  selection?: ProposalCardSelection
+  /** Why the last bulk approval of this card failed. */
+  failureReason?: string
 }
 
 export function ProposalCard({
@@ -443,6 +496,8 @@ export function ProposalCard({
   onApprove,
   onReject,
   onSelectTraceId,
+  selection,
+  failureReason,
 }: ProposalCardProps) {
   const { t } = useTranslation('agent')
   const payload = (proposal.payload_json ?? {}) as Payload
@@ -459,11 +514,14 @@ export function ProposalCard({
       data-testid={`proposal-card-${proposal.id}`}
     >
       <div className="flex flex-wrap items-start justify-between gap-4">
-        <ProposalSummary
-          proposal={proposal}
-          payload={payload}
-          isWorkshopOrderLine={isWorkshopOrderLine}
-        />
+        <div className="flex min-w-0 items-start gap-3">
+          {selection ? <SelectBox proposal={proposal} selection={selection} /> : null}
+          <ProposalSummary
+            proposal={proposal}
+            payload={payload}
+            isWorkshopOrderLine={isWorkshopOrderLine}
+          />
+        </div>
         <ProposalActions
           proposal={proposal}
           isActionPending={isActionPending}
@@ -471,6 +529,16 @@ export function ProposalCard({
           onReject={onReject}
         />
       </div>
+
+      {failureReason ? (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+          data-testid={`batch-failure-${proposal.id}`}
+        >
+          {t('approvals.batch.failed', { reason: failureReason })}
+        </div>
+      ) : null}
 
       {/* Human-only advisory banner */}
       {proposal.tier === 'HUMAN_ONLY' && (

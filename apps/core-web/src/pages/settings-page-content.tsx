@@ -21,6 +21,7 @@ import { BrandTable } from "@/components/BrandTable"
 import { AddBrandDialog } from "@/components/AddBrandDialog"
 import { LaborCategoriesTab } from "@/components/labor/LaborCategoriesTab"
 import { LaborPriceGroupsSection } from "@/components/labor/LaborPriceGroupsSection"
+import { LaborPackagesSection } from "@/components/labor/LaborPackagesSection"
 import { PageLoader } from "@/components/ui/PageLoader"
 import { EmployeeSettingsTab } from "@/components/settings/EmployeeSettingsTab"
 import { BaySettingsTab } from "@/components/settings/BaySettingsTab"
@@ -358,10 +359,11 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "bays": () => <BaySettingsTab />,
     "hours": () => <WorkshopHoursSettingsPanel />,
     "labor": () => (
-        <div className="space-y-6">
-            <LaborCategoriesTab />
-            <LaborPriceGroupsSection />
-        </div>
+      <div className="space-y-8">
+        <LaborCategoriesTab />
+        <LaborPriceGroupsSection />
+        <LaborPackagesSection />
+      </div>
     ),
     "vehicle-data": () => <VehicleDataSettingsPanel />,
     "margin-rules": () => <MarginRulesTab />,

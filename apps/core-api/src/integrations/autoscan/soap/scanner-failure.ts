@@ -6,7 +6,7 @@ import {
   ValidationError,
 } from '../../../common/errors/application-errors.js';
 import type { ScannerModule } from '../../../permissions/operation-table.scanner.js';
-import { ScannerError } from '../scanner-errors.js';
+import { ScannerBusinessError, ScannerError } from '../scanner-errors.js';
 
 /** A domain failure as the contract reports it: `StatusCode`, technical `Message` and the key of `DisplayMessage`. */
 export type ScannerFailure = {
@@ -105,6 +105,13 @@ export function mapScannerFailure(
     return {
       statusCode: error.soapStatusCode,
       message: SCANNER_ERROR_MESSAGES[error.code],
+      displayKey: `scanner.errors.${error.soapStatusCode}`,
+    };
+  }
+  if (error instanceof ScannerBusinessError) {
+    return {
+      statusCode: error.soapStatusCode,
+      message: error.technicalMessage,
       displayKey: `scanner.errors.${error.soapStatusCode}`,
     };
   }

@@ -56,6 +56,28 @@ const item: InventoryItem = {
   revision: 0,
 }
 
+function cursorListResult(rows: InventoryItem[]) {
+  return {
+    rows,
+    tableProps: {
+      isLoading: false,
+      isFetching: false,
+      isPlaceholderData: false,
+      isError: false,
+      onRetry: vi.fn(),
+      hasUsableData: true,
+      infinite: {
+        queryKey: ['inventory', 'cursor-list', {}],
+        hasNextPage: false,
+        isFetchingNextPage: false,
+        isFetchNextPageError: false,
+        fetchNextPage: vi.fn(),
+        totalCount: { count: rows.length, isCapped: false },
+      },
+    },
+  }
+}
+
 function LocationProbe() {
   const location = useLocation()
   return <output data-testid="location">{location.pathname + location.search}</output>
@@ -72,25 +94,7 @@ describe('InventoryList row actions', () => {
       data: { data: [item], meta: { total: 1, page: 1, limit: 10, pageCount: 1 } },
       isLoading: false,
     })
-    asMock(inventoryApi.useInventoryCursorList).mockReturnValue({
-      rows: [item],
-      tableProps: {
-        isLoading: false,
-        isFetching: false,
-        isPlaceholderData: false,
-        isError: false,
-        onRetry: vi.fn(),
-        hasUsableData: true,
-        infinite: {
-          queryKey: ['inventory', 'cursor-list', {}],
-          hasNextPage: false,
-          isFetchingNextPage: false,
-          isFetchNextPageError: false,
-          fetchNextPage: vi.fn(),
-          totalCount: { count: 1, isCapped: false },
-        },
-      },
-    })
+    asMock(inventoryApi.useInventoryCursorList).mockReturnValue(cursorListResult([item]))
     asMock(locationsApi.useLocations).mockReturnValue({
       data: [
         { id: 'loc-1', name: 'A-1', code: 'A-1', type: 'warehouse' },
@@ -784,8 +788,28 @@ describe('InventoryList bulk price change (AUT-886 / AUT-936)', () => {
     fireEvent.click(screen.getAllByRole('checkbox', { name: deCommon.dataTable.selectRow })[0])
 
     expect(within(screen.getByRole('toolbar')).queryByRole('button', { name: bulk.action })).not.toBeInTheDocument()
-    expect(getSelectionPaletteSection()).toBeNull()
+    expect(getSelectionPaletteSection()?.items.map((entry) => entry.id)).toEqual(['inventoryItem.move'])
     expect(requests().filter((entry) => entry.includes('price-operations'))).toHaveLength(0)
+  })
+
+  it('WHEN one row is selected THEN Umlagern is in the toolbar and in Cmd+K and opens the move dialog', () => {
+    renderList()
+    fireEvent.click(screen.getAllByRole('checkbox', { name: deCommon.dataTable.selectRow })[0])
+
+    const action = getSelectionPaletteSection()?.items.find((entry) => entry.id === 'inventoryItem.move')
+    expect(action).toMatchObject({ label: deInventory.moveStock.action })
+    expect(within(screen.getByRole('toolbar')).getByRole('button', { name: deInventory.moveStock.action })).toBeEnabled()
+    act(() => action?.onSelect())
+
+    expect(screen.getByRole('dialog', { name: deInventory.moveStock.title })).toBeInTheDocument()
+  })
+
+  it('shows the Standardplatz column with the default bin or the empty marker', () => {
+    asMock(inventoryApi.useInventoryCursorList).mockReturnValue(cursorListResult([{ ...item, default_location: 'Fach 7' }]))
+    renderList()
+
+    expect(screen.getAllByText(partsList.columns.defaultLocation).length).toBeGreaterThan(0)
+    expect(screen.getByText('Fach 7')).toBeInTheDocument()
   })
 
   it('WHEN rows are selected THEN the same registry action is published for Cmd+K and opens the dialog', () => {

@@ -19,6 +19,8 @@ import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtim
 import { InventoryValuationService } from './inventory-valuation.service.js';
 import { PermissionResolver } from '../permissions/permission-resolver.js';
 import { InventoryRevaluationController } from './inventory-revaluation.controller.js';
+import { StockMoveService } from './stock-move.service.js';
+import { CatalogItemDefaultLocationService } from './catalog-item-default-location.service.js';
 import { RevalueUnvaluedAdjustmentsService } from './revalue-unvalued-adjustments.service.js';
 
 @Module({
@@ -47,6 +49,8 @@ import { RevalueUnvaluedAdjustmentsService } from './revalue-unvalued-adjustment
     InventoryValuationService,
     LocationService,
     AtpService,
+    StockMoveService,
+    CatalogItemDefaultLocationService,
     PermissionResolver,
   ],
   exports: [
@@ -55,6 +59,8 @@ import { RevalueUnvaluedAdjustmentsService } from './revalue-unvalued-adjustment
     LocationService,
     AtpService,
     InventoryService,
+    StockMoveService,
+    CatalogItemDefaultLocationService,
     GuardedPriceOpsJobService,
   ],
 })

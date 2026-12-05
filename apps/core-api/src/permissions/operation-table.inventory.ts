@@ -57,6 +57,12 @@ export const INVENTORY_OPERATIONS: OperationTable = {
   'InventoryController.receiveStock': op('stock.receive', ADMINS, 'site', [
     'fiscal_lock',
   ]),
+  'InventoryController.moveStock': op('stock.move', BACK_OFFICE, 'site'),
+  'InventoryController.clearDefaultLocation': op(
+    'stock.move',
+    BACK_OFFICE,
+    'site',
+  ),
   'InventoryController.getAdjustmentValuation': op(
     'stock.adjust',
     ADMINS,
@@ -169,6 +175,33 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     'tenant',
   ),
   'LaborController.removeOperation': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'LaborPackageController.list': op('labor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'LaborPackageController.applicable': op(
+    'labor.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'LaborPackageController.get': op('labor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'LaborPackageController.create': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'LaborPackageController.update': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'LaborPackageController.addVersion': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'LaborPackageController.updateVersion': op(
     'labor.operation.manage',
     BACK_OFFICE,
     'tenant',
