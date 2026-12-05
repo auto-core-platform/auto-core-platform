@@ -85,7 +85,7 @@ const orderSelect = {
               quantity_received: true,
               quantity_staged: true,
               quantity_consumed: true,
-              location: { select: { id: true, code: true } },
+              location: { select: { id: true, code: true, name: true } },
             },
           },
         },
@@ -348,6 +348,30 @@ export class ScannerOrderReadService {
   }
 }
 
+/** The bins of open `ON_HAND` reservations with what is still to take from each, in reservation order. */
+function reservedStorages(
+  reservations: LineRow['parts_reservations'],
+): OrderStorageView[] {
+  const byCode = new Map<string, OrderStorageView>();
+  for (const r of reservations) {
+    if (
+      r.kind !== PartsReservationKind.ON_HAND ||
+      r.status !== PartsReservationStatus.OPEN ||
+      !r.location
+    ) {
+      continue;
+    }
+    const open = r.quantity.sub(r.quantity_received);
+    const existing = byCode.get(r.location.code);
+    byCode.set(r.location.code, {
+      code: r.location.code,
+      name: r.location.name,
+      quantity: (existing?.quantity ?? ZERO).add(open),
+    });
+  }
+  return [...byCode.values()];
+}
+
 function toView(
   row: OrderRow,
   bins: Map<string, OrderStorageView[]>,
@@ -359,12 +383,10 @@ function toView(
       return null;
     }
     const quantities = lineQuantities(line.parts_reservations);
-    const reserved = line.parts_reservations
-      .filter((r) => r.kind === PartsReservationKind.ON_HAND && r.location)
-      .map((r) => r.location as { code: string });
-    const reservedBins = [...new Set(reserved.map((l) => l.code))];
+    const reservedBins = reservedStorages(line.parts_reservations);
+    const reservedCodes = reservedBins.map((bin) => bin.code);
     const others = (bins.get(item.id) ?? []).filter(
-      (s) => !reservedBins.includes(s.code),
+      (s) => !reservedCodes.includes(s.code),
     );
     return {
       id: line.id,
@@ -376,14 +398,7 @@ function toView(
       ean: item.ean,
       oemNumbers: oemList(item.oem_numbers),
       ...quantities,
-      storages: [
-        ...reservedBins.map((code) => ({
-          code,
-          name: code,
-          quantity: ZERO,
-        })),
-        ...others,
-      ],
+      storages: [...reservedBins, ...others],
       actualStorageCodes: tote && quantities.actual.gt(0) ? [tote] : [],
     };
   };

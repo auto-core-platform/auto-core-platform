@@ -42,15 +42,15 @@ describe('mapScannerFailure', () => {
     'A10603',
     'A20602',
     'A20603',
-    'A10701',
     'A10702',
-    'A20701',
+    'A10703',
     'A20702',
     'A20703',
     'A20704',
     'A20705',
     'A20706',
     'A20707',
+    'A20708',
   ])('has a German and an English display message for %s', (code) => {
     for (const language of ['de', 'en'] as const) {
       const text = createIntegrationsTranslator(language)(

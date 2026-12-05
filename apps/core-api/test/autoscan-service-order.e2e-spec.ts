@@ -116,6 +116,7 @@ describe('autoscan workshop orders as ServiceOrder (e2e, AUT-1201)', () => {
     itemId: string;
     sku: string;
     binId: string;
+    binCode: string;
     reservationId: string;
   };
 
@@ -198,6 +199,7 @@ describe('autoscan workshop orders as ServiceOrder (e2e, AUT-1201)', () => {
       itemId: item.id,
       sku,
       binId,
+      binCode: `BIN-${stamp}`,
       reservationId: reservation.id,
     };
   }
@@ -355,7 +357,7 @@ describe('autoscan workshop orders as ServiceOrder (e2e, AUT-1201)', () => {
 
     const result = await update(clerk, f, '1');
 
-    expect(result['StatusCode']).toBe('A20701');
+    expect(result['StatusCode']).toBe('A20702');
     expect(result['DisplayMessage']).toMatch(/Reservierung|reservation/i);
     expect(await staged(f.reservationId)).toBe(3);
     expect(await stockAt(f.itemId, (await toteOf(f.orderId))!)).toBe(3);
@@ -367,8 +369,8 @@ describe('autoscan workshop orders as ServiceOrder (e2e, AUT-1201)', () => {
     const over = await update(clerk, f, '5');
     const changed = await update(clerk, f, '2', '6');
 
-    expect(over['StatusCode']).toBe('A20702');
-    expect(changed['StatusCode']).toBe('A20703');
+    expect(over['StatusCode']).toBe('A20703');
+    expect(changed['StatusCode']).toBe('A20704');
     expect(await staged(f.reservationId)).toBe(0);
     expect(await toteOf(f.orderId)).toBeNull();
   });
@@ -407,7 +409,7 @@ describe('autoscan workshop orders as ServiceOrder (e2e, AUT-1201)', () => {
     expect(notices[0]).toMatchObject({ Priority: 'Warning' });
     expect(text(notices[0]['Title'])).toContain('Ordered part');
     expect(lineOf(order, line.id)).toMatchObject({ ActualQuantity: '0.000' });
-    expect(refused['StatusCode']).toBe('A20705');
+    expect(refused['StatusCode']).toBe('A20706');
     const summaries = await call(clerk, 'GetCustomerOrderSummaries');
     const summary = asList<Result>(
       summaries['CustomerOrderSummaries']?.CustomerOrderSummary,
@@ -441,7 +443,7 @@ describe('autoscan workshop orders as ServiceOrder (e2e, AUT-1201)', () => {
       CustomerOrderId: f.orderId,
     });
 
-    expect(refused['StatusCode']).toBe('A20707');
+    expect(refused['StatusCode']).toBe('A20708');
     expect(await staged(f.reservationId)).toBe(0);
     expect(await toteOf(f.orderId)).toBeNull();
 
@@ -507,7 +509,7 @@ describe('autoscan workshop orders as ServiceOrder (e2e, AUT-1201)', () => {
       Number: `W:${f.orderNumber}`,
     });
 
-    expect(plain['StatusCode']).toBe('A10701');
+    expect(plain['StatusCode']).toBe('A10702');
     expect(prefixed['StatusCode']).toBe('0');
     expect(prefixed['CustomerOrder']['Number']).toBe(`W:${f.orderNumber}`);
     expect(prefixed['CustomerOrder']['DescriptiveNumber']).toBe(f.orderNumber);
@@ -618,7 +620,11 @@ describe('autoscan workshop orders as ServiceOrder (e2e, AUT-1201)', () => {
     const line = lineOf(result, f.lineId)!;
     expect(line['ActualStorageCodes']).toBe('');
     const bins = asList<Result>(line['StoragesToPickFrom'].LineItemStorageInfo);
-    expect(bins[0]['Code']).toMatch(/^BIN-/);
+    expect(bins[0]).toMatchObject({
+      Code: f.binCode,
+      Name: f.binCode,
+      Quantity: '4.000',
+    });
   });
 
   it('10: Init, Finish and DeliverAll never consume or invoice; Add is refused', async () => {
@@ -635,7 +641,7 @@ describe('autoscan workshop orders as ServiceOrder (e2e, AUT-1201)', () => {
     expect(init['StatusCode']).toBe('0');
     expect(init['CustomerOrder']['Id']).toBe(f.orderId);
     expect(finish['StatusCode']).toBe('0');
-    expect(add['StatusCode']).toBe('A20704');
+    expect(add['StatusCode']).toBe('A20705');
     expect(add['DisplayMessage']).toMatch(/Werkstattauftrag|workshop order/i);
     expect(await consumptionRows(f.itemId)).toBe(0);
     expect(await staged(f.reservationId)).toBe(2);

@@ -7,20 +7,20 @@ import { ScannerBusinessError } from '../scanner-errors.js';
  */
 export const ORDER_REFUSALS = {
   AMBIGUOUS_NUMBER: [
-    'A10701',
+    'A10702',
     'The number belongs to a sales and a workshop order.',
   ],
-  INVALID_QUANTITY: ['A10702', 'The quantity is not a valid number.'],
+  INVALID_QUANTITY: ['A10703', 'The quantity is not a valid number.'],
   RETURN_VIA_RELEASE: [
-    'A20701',
+    'A20702',
     'Issued quantity cannot be lowered from the scanner.',
   ],
-  OVER_ISSUE: ['A20702', 'The quantity exceeds the reserved quantity.'],
-  TARGET_CHANGED: ['A20703', 'The target quantity cannot be changed.'],
-  ADD_ARTICLE: ['A20704', 'Parts cannot be added to a workshop order.'],
-  NOT_ISSUABLE: ['A20705', 'The line has no reserved stock to issue.'],
-  NO_TOTE: ['A20706', 'No free staging tote is available.'],
-  DELIVER_ALL_SHORT: ['A20707', 'A line cannot be issued completely.'],
+  OVER_ISSUE: ['A20703', 'The quantity exceeds the reserved quantity.'],
+  TARGET_CHANGED: ['A20704', 'The target quantity cannot be changed.'],
+  ADD_ARTICLE: ['A20705', 'Parts cannot be added to a workshop order.'],
+  NOT_ISSUABLE: ['A20706', 'The line has no reserved stock to issue.'],
+  NO_TOTE: ['A20707', 'No free staging tote is available.'],
+  DELIVER_ALL_SHORT: ['A20708', 'A line cannot be issued completely.'],
 } as const satisfies Record<string, readonly [string, string]>;
 
 export function orderRefusal(
