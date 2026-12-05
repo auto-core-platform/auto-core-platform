@@ -1715,6 +1715,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DunningSettingsController_getSettings"];
+        put: operations["DunningSettingsController_updateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/accounting-exports/preview": {
         parameters: {
             query?: never;
@@ -9144,6 +9160,7 @@ export interface components {
             next_vehicle_sale_number: number;
             vehicle_sale_prefix: string;
             bank_reconciliation_enabled: boolean;
+            dunning_enabled: boolean;
         };
         UpdateFinanceSettingsDto: {
             fiscal_year_start_month?: number;
@@ -9151,6 +9168,7 @@ export interface components {
             next_invoice_number?: number;
             invoice_prefix?: string;
             bank_reconciliation_enabled?: boolean;
+            dunning_enabled?: boolean;
         };
         RevenueGroupResponseDto: {
             id: number;
@@ -9174,6 +9192,44 @@ export interface components {
             data: components["schemas"]["RevenueAnalyticsSliceDto"][];
             total: number;
             period: string;
+        };
+        DunningLevelResponseDto: {
+            level: number;
+            days_after_due: number;
+            /** @description Derived: days since the previous level (null for level 0). */
+            days_after_previous: number | null;
+            payment_deadline_days: number;
+            min_amount: number;
+            fee_amount_private: number | null;
+            postage_amount_private: number | null;
+            consumer_fee_agb_confirmed: boolean;
+            fee_amount_company: number | null;
+            text_de: string;
+            text_en: string;
+        };
+        DunningSettingsResponseDto: {
+            b2b_flat_fee_enabled: boolean;
+            /** @description Fixed § 458 UGB flat fee, applied once per invoice. */
+            b2b_flat_fee_amount: number;
+            levels: components["schemas"]["DunningLevelResponseDto"][];
+        };
+        DunningLevelInputDto: {
+            level: number;
+            /** @description Days after the invoice due date (cumulative). */
+            days_after_due: number;
+            payment_deadline_days: number;
+            min_amount: number;
+            fee_amount_private?: number | null;
+            postage_amount_private?: number | null;
+            /** @description Required (true) when fee_amount_private is greater than 0. */
+            consumer_fee_agb_confirmed?: boolean;
+            fee_amount_company?: number | null;
+            text_de: string;
+            text_en: string;
+        };
+        UpdateDunningSettingsDto: {
+            b2b_flat_fee_enabled?: boolean;
+            levels: components["schemas"]["DunningLevelInputDto"][];
         };
         PreviewAccountingExportDto: {
             legalEntityId: string;
@@ -19517,6 +19573,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevenueAnalyticsResponseDto"];
+                };
+            };
+        };
+    };
+    DunningSettingsController_getSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    DunningSettingsController_updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDunningSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningSettingsResponseDto"];
                 };
             };
         };

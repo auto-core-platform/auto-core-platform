@@ -21,6 +21,10 @@ export interface TableCleaner {
  */
 export const TABLE_CLEANERS: TableCleaner[] = [
   {
+    table: 'dunning_levels',
+    clean: (p) => p.dunningLevel.deleteMany(),
+  },
+  {
     table: 'webhook_endpoints',
     clean: (p) => p.webhookEndpoint.deleteMany(),
   },
