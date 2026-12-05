@@ -9,6 +9,8 @@ import type { CreateTyreWheelDto } from '../tyre-measurement/tyre-measurement.dt
 export function scannerReadingRef(input: {
   tyreSetId: string;
   lastChangeEventId: string | null;
+  /** The set's latest measurement, so a correction back to an earlier value is a new reading. */
+  latestMeasurementId: string | null;
   wheels: readonly CreateTyreWheelDto[];
   note: string | null;
 }): string {
@@ -25,5 +27,19 @@ export function scannerReadingRef(input: {
   const hash = createHash('sha256')
     .update(JSON.stringify(content))
     .digest('hex');
-  return `scanner:${input.tyreSetId}:${input.lastChangeEventId ?? 'none'}:${hash}`;
+  return `scanner:${input.tyreSetId}:${input.lastChangeEventId ?? 'none'}:${input.latestMeasurementId ?? 'none'}:${hash}`;
+}
+
+/** Whether a stored reference is the same reading, in the same epoch, as a new one (the latest measurement id differs). */
+export function isSameScannerReading(stored: string, next: string): boolean {
+  const a = stored.split(':');
+  const b = next.split(':');
+  return (
+    a.length === 5 &&
+    b.length === 5 &&
+    a[0] === b[0] &&
+    a[1] === b[1] &&
+    a[2] === b[2] &&
+    a[4] === b[4]
+  );
 }

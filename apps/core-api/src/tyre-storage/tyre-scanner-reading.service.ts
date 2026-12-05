@@ -5,7 +5,10 @@ import { TenantContextService } from '../common/services/tenant-context.service.
 import { SiteContextService } from '../site/site-context.service.js';
 import type { CreateTyreWheelDto } from '../tyre-measurement/tyre-measurement.dto.js';
 import { assertTyreStorageInspect } from './tyre-storage-access.js';
-import { scannerReadingRef } from './tyre-scanner-reading.js';
+import {
+  isSameScannerReading,
+  scannerReadingRef,
+} from './tyre-scanner-reading.js';
 import { TyreStorageService } from './tyre-storage.service.js';
 
 export type ScannerReading = {
@@ -49,17 +52,23 @@ export class TyreScannerReadingService {
       orderBy: [{ occurred_at: 'desc' }, { createdAt: 'desc' }],
       select: { id: true },
     });
+    const latest = await this.prisma.tyreMeasurement.findFirst({
+      where: { tenant_id: tenantId, site_id: siteId, tyre_set_id: id },
+      orderBy: [{ measured_at: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+      select: { id: true, source_ref: true },
+    });
     const sourceRef = scannerReadingRef({
       tyreSetId: id,
       lastChangeEventId: lastChange?.id ?? null,
+      latestMeasurementId: latest?.id ?? null,
       wheels: reading.wheels,
       note: reading.note ?? null,
     });
-    const repeated = await this.prisma.tyreMeasurement.findFirst({
-      where: { tenant_id: tenantId, site_id: siteId, source_ref: sourceRef },
-      select: { id: true },
-    });
-    if (repeated) {
+    // Only the set's latest measurement counts: A, B, A again is a correction and records a new reading.
+    if (
+      latest?.source_ref &&
+      isSameScannerReading(latest.source_ref, sourceRef)
+    ) {
       return false;
     }
     try {

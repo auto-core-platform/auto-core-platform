@@ -288,6 +288,7 @@ describe('autoscan depot orders (e2e, AUT-1200)', () => {
   });
 
   it('3: an IN_STORAGE set assigned to an occupied bin is type 2 unless Force is set', async () => {
+    await createSet({ locationId: loc['T-3'] });
     const other = await createSet({ locationId: loc['T-2'] });
 
     const refused = await assign(other.id, 'T-3');
@@ -336,6 +337,7 @@ describe('autoscan depot orders (e2e, AUT-1200)', () => {
   });
 
   it('GetDepotOrderStorageInfo lists the sets of a rack', async () => {
+    await createSet({ locationId: loc['T-3'] });
     const result = await call(admin, 'GetDepotOrderStorageInfo', {
       Code: 'T-3',
     });
@@ -423,6 +425,21 @@ describe('autoscan depot orders (e2e, AUT-1200)', () => {
       });
     });
 
+    it('4c: a correction back to an earlier value (A, B, A) records a new reading', async () => {
+      const own = (await createSet({ vehicleId, locationId: loc['T-2'] })).id;
+      await record(['6', '6', '6', '1.0'], admin, own);
+      await record(['6', '6', '6', '6.0'], admin, own);
+
+      const third = await record(['6', '6', '6', '1.0'], admin, own);
+
+      expect(third['StatusCode']).toBe('0');
+      expect(await measurements(own)).toHaveLength(3);
+      expect(order(third).Wheels.Back.Right.ProfileDepth).toBe('1.00');
+      const again = await record(['6', '6', '6', '1.0'], admin, own);
+      expect(again['StatusCode']).toBe('0');
+      expect(await measurements(own)).toHaveLength(3);
+    });
+
     it('4b: a check-out and check-in in between makes the same reading a new one', async () => {
       await request(app.getHttpServer())
         .post(`/api/tyre-sets/${setId}/check-out`)
@@ -501,6 +518,32 @@ describe('autoscan depot orders (e2e, AUT-1200)', () => {
       expect(
         await tp().tyreMeasurement.count({ where: { tyre_set_id: set.id } }),
       ).toBe(0);
+    });
+
+    it('shows the DOT of a specification update even when a measurement carries an older one', async () => {
+      const set = await createSet({
+        vehicleId,
+        locationId: loc['T-2'],
+        dotCodes: ['2319', '2319', '2319', '2319'],
+      });
+      await call(admin, 'RecordTireConditionsForDepotOrder', {
+        Id: set.id,
+        ...conditionFields(['6', '6', '6', '6']),
+      });
+
+      const result = await specify(set.id, {
+        dots: ['2420', '2319', '2319', '2319'],
+      });
+
+      expect(result['StatusCode']).toBe('0');
+      expect(order(result).Wheels.Front.Left.DOT).toBe('2420');
+      const listed = await call(admin, 'GetDepotOrders', {
+        Filter: set.number,
+      });
+      expect(
+        asList<Record<string, any>>(listed['DepotOrders'].DepotOrder)[0].Wheels
+          .Front.Left.DOT,
+      ).toBe('2420');
     });
 
     it('records brand, model, dimension, rim type and DOT codes in FL, FR, RL, RR order without a measurement', async () => {

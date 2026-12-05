@@ -1,5 +1,8 @@
 import type { CreateTyreWheelDto } from '../tyre-measurement/tyre-measurement.dto.js';
-import { scannerReadingRef } from './tyre-scanner-reading.js';
+import {
+  isSameScannerReading,
+  scannerReadingRef,
+} from './tyre-scanner-reading.js';
 
 const wheel = (
   position: CreateTyreWheelDto['position'],
@@ -19,6 +22,7 @@ const ref = (
   scannerReadingRef({
     tyreSetId: 'set-1',
     lastChangeEventId: 'event-1',
+    latestMeasurementId: null,
     wheels,
     note: null,
     ...overrides,
@@ -50,5 +54,19 @@ describe('scanner reading reference (AUT-1200)', () => {
 
   it('is scoped to the set', () => {
     expect(ref(wheels)).not.toBe(ref(wheels, { tyreSetId: 'set-2' }));
+  });
+
+  it('treats the same reading as a repeat only against the latest measurement', () => {
+    const first = ref(wheels);
+    const second = ref(wheels, { latestMeasurementId: 'm-1' });
+    expect(second).not.toBe(first);
+    expect(isSameScannerReading(first, second)).toBe(true);
+    expect(isSameScannerReading(first, ref([wheel('FL', 6, [])]))).toBe(false);
+    expect(
+      isSameScannerReading(
+        first,
+        ref(wheels, { lastChangeEventId: 'event-2' }),
+      ),
+    ).toBe(false);
   });
 });

@@ -328,7 +328,7 @@ function wheelViews(
   const view = (position: 'FL' | 'FR' | 'RL' | 'RR'): DepotWheelView => {
     const reading = readings.find((r) => r.position === position);
     return {
-      dot: reading?.dot ?? row.dot_codes[FRONT_ORDER.indexOf(position)] ?? '',
+      dot: row.dot_codes[FRONT_ORDER.indexOf(position)] || (reading?.dot ?? ''),
       profileDepth: reading ? reading.tread_middle_mm.toFixed(2) : null,
       damages: reading?.damages ?? [],
     };
