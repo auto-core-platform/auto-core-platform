@@ -98,6 +98,26 @@ export const VEHICLE_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'LegacyDocumentController.list': op(
+    'legacy_document.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyDocumentController.findOne': op(
+    'legacy_document.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyDocumentController.getPdf': op(
+    'legacy_document.read',
+    BACK_OFFICE_DEMO_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyDocumentController.setLegalHold': op(
+    'legacy_document.hold.manage',
+    ADMINS,
+    'tenant',
+  ),
   'VehicleNoticeController.listOpen': op(
     'vehicle.notice.plan',
     BACK_OFFICE_DEMO,

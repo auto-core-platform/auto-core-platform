@@ -1,0 +1,244 @@
+import { INestApplication } from '@nestjs/common';
+import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  cleanupTestTenantGraph,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  resolveTestMainSiteId,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+jest.setTimeout(60000);
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const PII = {
+  firstName: 'Zebulon',
+  lastName: 'Quarkmann',
+  plate: 'W-PII-777',
+  orderNumber: 'WO-PII-SECRET',
+};
+
+type Fixture = {
+  tenantId: string;
+  siteId: string;
+  slug: string;
+  typeId: string;
+  token: string;
+};
+
+describe('Public online booking slots (AUT-1150 e2e)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let a: Fixture;
+  let b: Fixture;
+
+  const from = new Date(Date.now() + DAY_MS).toISOString();
+  const to = new Date(Date.now() + 7 * DAY_MS).toISOString();
+
+  const slotsUrl = (slug: string) => `/api/public/online-booking/${slug}/slots`;
+  const getSlots = (slug: string, typeId: string, window = { from, to }) =>
+    request(app.getHttpServer())
+      .get(slotsUrl(slug))
+      .query({ appointmentTypeId: typeId, ...window });
+
+  async function seedTenant(label: string, slug: string): Promise<Fixture> {
+    const tenant = await createTestTenant(basePrisma, label);
+    const db = createTenantAwarePrisma(basePrisma, tenant.tenantId);
+    const siteId = await resolveTestMainSiteId(basePrisma, tenant.tenantId);
+    await db.bay.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        site_id: siteId,
+        name: `${label} Bay`,
+        sort_order: 0,
+      },
+    });
+    const token = createTestAuthToken(app.get(AuthService), tenant, {
+      role: 'ADMIN',
+    });
+    await db.tenant.update({
+      where: { id: tenant.tenantId },
+      data: { online_booking_enabled: true },
+    });
+    await db.workshopOnlineBookingSettings.create({
+      data: { tenant_id: tenant.tenantId, site_id: siteId, public_slug: slug },
+    });
+    const type = await db.workshopAppointmentType.create({
+      data: {
+        tenant_id: tenant.tenantId,
+        name: `${label} 60`,
+        default_duration_minutes: 60,
+        is_online_bookable: true,
+      },
+    });
+    return {
+      tenantId: tenant.tenantId,
+      siteId,
+      slug,
+      typeId: type.id,
+      token,
+    };
+  }
+
+  beforeAll(async () => {
+    app = await createE2eApp();
+    basePrisma = app.get(PrismaService);
+    const unique = Date.now().toString(36);
+    a = await seedTenant('aut1150a', `slots-a-${unique}`);
+    b = await seedTenant('aut1150b', `slots-b-${unique}`);
+  });
+
+  afterAll(async () => {
+    await cleanupTestTenantGraph(basePrisma, a.tenantId);
+    await cleanupTestTenantGraph(basePrisma, b.tenantId);
+    await teardownTestApp(app, basePrisma);
+  });
+
+  it('Scenario 1: WHEN the flag is on and the slug is valid THEN free grid-aligned slots of the type duration are returned without auth', async () => {
+    const res = await getSlots(a.slug, a.typeId).expect(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.body.appointmentType).toEqual({
+      id: a.typeId,
+      name: 'aut1150a 60',
+      durationMinutes: 60,
+    });
+    expect(res.body.slots.length).toBeGreaterThan(0);
+    const starts = new Set<string>();
+    for (const slot of res.body.slots as { startAt: string; endAt: string }[]) {
+      expect(Object.keys(slot).sort()).toEqual(['endAt', 'startAt']);
+      expect(Date.parse(slot.endAt) - Date.parse(slot.startAt)).toBe(
+        60 * 60_000,
+      );
+      expect(Date.parse(slot.startAt) % (30 * 60_000)).toBe(0);
+      starts.add(slot.startAt);
+    }
+    expect(starts.size).toBe(res.body.slots.length);
+    expect(Object.keys(res.body).sort()).toEqual([
+      'appointmentType',
+      'slots',
+      'timezone',
+    ]);
+  });
+
+  it('Scenario 2 / anti-criterion: WHEN the slug is unknown, the flag is off or the type is not bookable THEN every answer is the same 404', async () => {
+    const unknown = await getSlots('no-such-slug-1150', a.typeId).expect(404);
+
+    const malformed = await getSlots('Bad Slug!', a.typeId).expect(404);
+    expect(malformed.body).toEqual(unknown.body);
+
+    const foreignType = await getSlots(a.slug, b.typeId).expect(404);
+    expect(foreignType.body).toEqual(unknown.body);
+
+    const dbA = createTenantAwarePrisma(basePrisma, a.tenantId);
+    await dbA.workshopAppointmentType.updateMany({
+      where: { id: a.typeId, tenant_id: a.tenantId },
+      data: { is_online_bookable: false },
+    });
+    const notBookable = await getSlots(a.slug, a.typeId).expect(404);
+    expect(notBookable.body).toEqual(unknown.body);
+    await dbA.workshopAppointmentType.updateMany({
+      where: { id: a.typeId, tenant_id: a.tenantId },
+      data: { is_online_bookable: true },
+    });
+
+    await dbA.tenant.update({
+      where: { id: a.tenantId },
+      data: { online_booking_enabled: false },
+    });
+    const flagOff = await getSlots(a.slug, a.typeId).expect(404);
+    expect(flagOff.body).toEqual(unknown.body);
+    await dbA.tenant.update({
+      where: { id: a.tenantId },
+      data: { online_booking_enabled: true },
+    });
+    await getSlots(a.slug, a.typeId).expect(200);
+  });
+
+  it('rejects a window wider than 8 days and a malformed query with 400', async () => {
+    await getSlots(a.slug, a.typeId, {
+      from,
+      to: new Date(Date.now() + 10 * DAY_MS).toISOString(),
+    }).expect(400);
+    await request(app.getHttpServer())
+      .get(slotsUrl(a.slug))
+      .query({ appointmentTypeId: 'not-a-uuid', from, to })
+      .expect(400);
+  });
+
+  it('Scenario 4: WHEN two tenants are queried THEN each answer comes from its own bays and orders', async () => {
+    const first = (await getSlots(a.slug, a.typeId).expect(200)).body
+      .slots[0] as { startAt: string; endAt: string };
+    const dbA = createTenantAwarePrisma(basePrisma, a.tenantId);
+    const bayA = await dbA.bay.findFirstOrThrow({
+      where: { tenant_id: a.tenantId, site_id: a.siteId },
+    });
+    const customer = await dbA.customer.create({
+      data: {
+        tenant_id: a.tenantId,
+        first_name: PII.firstName,
+        last_name: PII.lastName,
+        email: `pii-${Date.now()}@test.com`,
+        type: 'PRIVATE',
+      },
+    });
+    const vehicle = await dbA.vehicle.create({
+      data: {
+        tenant_id: a.tenantId,
+        customer_id: customer.id,
+        make: 'Skoda',
+        model: 'Fabia',
+        year: 2020,
+        plate: PII.plate,
+        vin: `VIN-1150-${Date.now()}`,
+      },
+    });
+    await dbA.workshopOrder.create({
+      data: {
+        tenant_id: a.tenantId,
+        site_id: a.siteId,
+        order_number: PII.orderNumber,
+        customer_id: customer.id,
+        vehicle_id: vehicle.id,
+        bay_id: bayA.id,
+        status: 'SCHEDULED',
+        odometer: 1000,
+        fuel_level: 50,
+        scheduled_start_at: new Date(first.startAt),
+        scheduled_end_at: new Date(first.endAt),
+      },
+    });
+
+    const afterA = await getSlots(a.slug, a.typeId).expect(200);
+    const startsA = (afterA.body.slots as { startAt: string }[]).map(
+      (slot) => slot.startAt,
+    );
+    expect(startsA).not.toContain(first.startAt);
+
+    // Tenant B has its own free bay: the same instant is still bookable there.
+    const resB = await getSlots(b.slug, b.typeId).expect(200);
+    const startsB = (resB.body.slots as { startAt: string }[]).map(
+      (slot) => slot.startAt,
+    );
+    expect(startsB).toContain(first.startAt);
+    expect(resB.body.appointmentType.id).toBe(b.typeId);
+
+    // Anti-criterion: no PII of the scheduled customer in any public body.
+    for (const body of [afterA.text, resB.text]) {
+      for (const secret of Object.values(PII)) {
+        expect(body).not.toContain(secret);
+      }
+      expect(body).not.toContain(bayA.id);
+    }
+  });
+
+  it('WHEN there is no session THEN the public route answers and the staff settings route stays 401', async () => {
+    await request(app.getHttpServer())
+      .get('/api/online-booking/settings')
+      .expect(401);
+    await getSlots(a.slug, a.typeId).expect(200);
+  });
+});

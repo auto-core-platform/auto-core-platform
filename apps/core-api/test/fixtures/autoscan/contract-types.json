@@ -1,0 +1,38 @@
+{
+  "source": "autoscan DmsEndpointService WSDL (https://contract.autoscan.app/DmsEndpointService.asmx?WSDL), types used by the adapter",
+  "namespace": "http://autoscan.cssteam.at",
+  "note": "Per the contract docs every field is mandatory unless tagged Optional. 'mandatory' lists what our responses must always contain.",
+  "types": {
+    "ResponseBase": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage"]
+    },
+    "HealthResponse": {
+      "sequence": [
+        "Status",
+        "Version",
+        "Description",
+        "SystemName",
+        "SystemVersion"
+      ],
+      "mandatory": [
+        "Status",
+        "Version",
+        "Description",
+        "SystemName",
+        "SystemVersion"
+      ],
+      "enums": { "Status": ["Healthy", "Degraded", "Unhealthy"] }
+    },
+    "RequestBase": {
+      "sequence": [
+        "AuthenticationToken",
+        "InstallationId",
+        "UserId",
+        "StorageLocation",
+        "EndpointIdentifier"
+      ],
+      "mandatory": ["AuthenticationToken", "InstallationId"]
+    }
+  }
+}

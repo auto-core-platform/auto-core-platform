@@ -17,15 +17,23 @@ export type MigrationUploadFileIdentity = {
   buffer?: Buffer;
 };
 
-/** A single-file upload cannot recompute the stock value; the stock opening dry-run report compares it with the manifest. */
-function isStockValueDeferredToDryRun(
-  issue: MigrationValidationIssue,
-): boolean {
+/** Single-file uploads cannot recompute these control sums; the dry-run reports them with the difference. */
+const DEFERRED_TO_DRY_RUN: ReadonlyArray<{ field: string; file: string }> = [
+  { field: 'control_totals.stock_value', file: 'stock_opening.csv' },
+  { field: 'control_totals.document_totals', file: 'legacy_documents.csv' },
+  {
+    field: 'control_totals.domain_counts.legacy_documents',
+    file: 'legacy_documents.csv',
+  },
+];
+
+function isDeferredToDryRun(issue: MigrationValidationIssue): boolean {
   return (
     issue.code ===
       MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_CONTROL_TOTAL_NOT_RECONCILED &&
-    issue.field === 'control_totals.stock_value' &&
-    issue.file === 'stock_opening.csv'
+    DEFERRED_TO_DRY_RUN.some(
+      (entry) => entry.field === issue.field && entry.file === issue.file,
+    )
   );
 }
 
@@ -57,9 +65,7 @@ export function assertCanonicalMigrationUploadAllowed(
           }
         : undefined,
   });
-  const blocking = issues.filter(
-    (issue) => !isStockValueDeferredToDryRun(issue),
-  );
+  const blocking = issues.filter((issue) => !isDeferredToDryRun(issue));
   if (blocking.length === 0) {
     return;
   }

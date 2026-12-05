@@ -98,14 +98,16 @@ export class PublicAppointmentsService {
     query: PublicAppointmentSlotsQueryDto,
   ): Promise<PublicAppointmentSlotsDto> {
     await this.assertActiveSite(query.site_id);
+    const tenantId = await this.tenantContext.getTenantId();
     const durationMinutes = await this.slots.resolveDurationMinutes(
+      tenantId,
       query.site_id,
       {
         appointmentTypeId: query.appointment_type_id,
         durationMinutes: query.duration_minutes,
       },
     );
-    const found = await this.slots.listSlots(query.site_id, {
+    const found = await this.slots.listSlots(tenantId, query.site_id, {
       from: query.from,
       to: query.to,
       durationMinutes,

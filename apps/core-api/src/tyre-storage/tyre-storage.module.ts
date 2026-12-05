@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { CommonModule } from '../common/index.js';
+import { DashboardRealtimeModule } from '../dashboard-realtime/dashboard-realtime.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { SiteModule } from '../site/site.module.js';
 import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
@@ -10,6 +11,7 @@ import { TyreReceiptService } from './receipt/tyre-receipt.service.js';
 import { TyreStorageController } from './tyre-storage.controller.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { TyreSetListReadService } from './tyre-set-list-read.service.js';
+import { TyrePrepareService } from './tyre-prepare.service.js';
 import { TyreSetResolveService } from './tyre-set-resolve.service.js';
 import { TyreSetResolveThrottlerGuard } from './tyre-set-resolve.throttling.js';
 import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
@@ -23,10 +25,12 @@ import { TyreStorageService } from './tyre-storage.service.js';
     SiteModule,
     ScopeContextModule,
     DocumentBrandingModule,
+    DashboardRealtimeModule,
   ],
   controllers: [TyreStorageController, TyreReceiptController],
   providers: [
     TyreStorageService,
+    TyrePrepareService,
     TyreSetResolveService,
     TyreSetResolveThrottlerGuard,
     TyreSetListReadService,

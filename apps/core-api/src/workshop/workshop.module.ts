@@ -167,6 +167,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
   ],
   exports: [
     WorkshopSettingsService,
+    WorkshopScheduleService,
     WorkshopIntakeService,
     WorkshopBookingPackageService,
     WorkshopOrderCompletionService,

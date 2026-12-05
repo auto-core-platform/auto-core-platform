@@ -141,6 +141,18 @@ export class CreateTyreWheelDto {
   @IsOptional()
   @IsUUID()
   mediaId?: string | null;
+
+  @ApiPropertyOptional({
+    type: [String],
+    maxItems: 10,
+    description: 'Free-text damage notes for this wheel.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @IsString({ each: true })
+  @MaxLength(80, { each: true })
+  damages?: string[];
 }
 
 export class CreateTyreMeasurementDto {
@@ -297,6 +309,8 @@ export class TyreWheelResponseDto {
   dot!: string | null;
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   mediaId!: string | null;
+  @ApiProperty({ type: [String] })
+  damages!: string[];
   @ApiProperty({ type: TyreEvaluationResponseDto })
   evaluation!: TyreEvaluationResponseDto;
 }

@@ -93,6 +93,7 @@
     "invalidField": "Please check this value.",
     "treadMin": "Tread depth min. 0 mm",
     "treadMax": "Tread depth max. 20 mm",
+    "damages": "Damages",
     "minimumTread": "Lowest tread depth",
     "weightClass": "Weight class",
     "weights": {

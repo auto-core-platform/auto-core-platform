@@ -1,0 +1,16 @@
+{
+  "scanner": {
+    "errors": {
+      "type1": "Ungültige Anfrage.",
+      "type2": "Die Aktion ist im aktuellen Zustand nicht möglich.",
+      "type3": "Konfigurationsfehler. Bitte Administrator kontaktieren.",
+      "type4": "Nicht gefunden.",
+      "A10901": "Diese Funktion wird nicht unterstützt.",
+      "A10902": "Ungültige Anfrage.",
+      "A30901": "Dieses Gerät ist nicht registriert.",
+      "A30902": "Der Benutzer ist nicht verknüpft.",
+      "A30903": "Dieses Modul ist nicht aktiviert.",
+      "A30904": "Dafür fehlt die Berechtigung."
+    }
+  }
+}

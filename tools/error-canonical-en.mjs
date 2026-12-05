@@ -53,6 +53,8 @@ export const CANONICAL_EN_MESSAGES = {
     'This code matches several tire sets. Scan the label or enter the full ID.',
   TYRE_SET_IDEMPOTENCY_CONFLICT:
     'This tire set was already saved with different data. Reload the page.',
+  TYRE_PREPARATION_CHANGED:
+    'The preparation was changed in the meantime. Reload the page.',
   TYRE_PREPARE_NO_WORKING_DAY:
     'No working day found. Check opening hours and holidays.',
   TYRE_SET_NOT_FOUND:

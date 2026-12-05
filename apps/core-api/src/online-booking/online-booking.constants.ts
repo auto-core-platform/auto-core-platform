@@ -1,9 +1,19 @@
+import type { ExecutionContext } from '@nestjs/common';
+import type { ThrottlerOptions } from '@nestjs/throttler';
+import type { Request } from 'express';
+
 export const ONLINE_BOOKING_DISABLED_CODE = 'ONLINE_BOOKING_DISABLED';
 export const ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN_CODE =
   'ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN';
 export const ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND_CODE =
   'ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND';
 export const ONLINE_BOOKING_SLUG_TAKEN_CODE = 'ONLINE_BOOKING_SLUG_TAKEN';
+
+/** Same body for an unknown slug, a disabled flag and an unknown type: nothing confirms that a slug exists (ADR-0041 F2). */
+export const ONLINE_BOOKING_NOT_FOUND = {
+  code: 'ONLINE_BOOKING_NOT_FOUND',
+  message: 'Online booking is not available here.',
+} as const;
 
 export const MAX_APPOINTMENT_TYPE_NAME_LENGTH = 80;
 export const MIN_APPOINTMENT_TYPE_DURATION_MINUTES = 1;
@@ -25,3 +35,53 @@ export const APPOINTMENT_TYPE_SEEDS = [
   { key: 'diagnosis', de: 'Fehlerdiagnose', en: 'Diagnosis', minutes: 60 },
   { key: 'other', de: 'Sonstiges', en: 'Other', minutes: 60 },
 ] as const;
+
+/** Named throttler for the public booking routes (per IP only, ADR-0041 §4). Limits per route are set with @Throttle. */
+export const ONLINE_BOOKING_PUBLIC_IP_THROTTLER = 'online-booking-public-ip';
+export const ONLINE_BOOKING_SLOTS_LIMIT_PER_HOUR = 120;
+export const ONLINE_BOOKING_THROTTLE_WINDOW_MS = 60 * 60_000;
+
+const PUBLIC_ONLINE_BOOKING_SEGMENT = /[\\/]public[\\/]online-booking[\\/]/i;
+
+/**
+ * Whether a request may be a public booking route. The test is a superset of the route (any separator spelling,
+ * any letter case), so the per-IP throttler fails safe for every spelling the router accepts.
+ */
+export function isPublicOnlineBookingRequest(
+  request: Pick<Request, 'originalUrl' | 'url'>,
+): boolean {
+  const target = request.originalUrl ?? request.url ?? '';
+  return PUBLIC_ONLINE_BOOKING_SEGMENT.test(target.split(/[?#]/, 1)[0]);
+}
+
+export const ONLINE_BOOKING_THROTTLER_OPTIONS: ThrottlerOptions = {
+  name: ONLINE_BOOKING_PUBLIC_IP_THROTTLER,
+  limit: ONLINE_BOOKING_SLOTS_LIMIT_PER_HOUR,
+  ttl: ONLINE_BOOKING_THROTTLE_WINDOW_MS,
+  skipIf: (context: ExecutionContext): boolean =>
+    !isPublicOnlineBookingRequest(context.switchToHttp().getRequest<Request>()),
+};
+
+/** Public booking request errors (ADR-0041 §4, §8). All are client-safe and carry no tenant data. */
+export const ONLINE_BOOKING_SLOT_TAKEN_CODE = 'ONLINE_BOOKING_SLOT_TAKEN';
+export const ONLINE_BOOKING_CONTACT_WORKSHOP_CODE =
+  'ONLINE_BOOKING_CONTACT_WORKSHOP';
+export const ONLINE_BOOKING_REQUEST_GONE_CODE = 'ONLINE_BOOKING_REQUEST_GONE';
+export const ONLINE_BOOKING_OTP_INVALID_CODE = 'ONLINE_BOOKING_OTP_INVALID';
+export const ONLINE_BOOKING_OTP_EXPIRED_CODE = 'ONLINE_BOOKING_OTP_EXPIRED';
+export const ONLINE_BOOKING_CAPTCHA_INVALID_CODE =
+  'ONLINE_BOOKING_CAPTCHA_INVALID';
+export const ONLINE_BOOKING_IDEMPOTENCY_CONFLICT_CODE =
+  'ONLINE_BOOKING_IDEMPOTENCY_CONFLICT';
+
+/** ADR-0041 §4.1: an unverified request lives 15 minutes. */
+export const PENDING_REQUEST_TTL_MS = 15 * 60_000;
+/** ADR-0041 §4.2: the code is valid 10 minutes and may be tried 5 times per request. */
+export const OTP_VALIDITY_MS = 10 * 60_000;
+export const OTP_MAX_ATTEMPTS = 5;
+/** ADR-0041 §4.1: an ALTCHA challenge is valid 5 minutes. */
+export const ALTCHA_VALIDITY_MS = 5 * 60_000;
+/** ADR-0041 §6.4: per email or plate, at most two unexpired holds at a site. */
+export const MAX_HOLDS_PER_PERSON = 2;
+
+export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,80}$/;

@@ -37,6 +37,19 @@ export interface FinalizeBlockContext {
   userId?: string | null;
 }
 
+/** The request principal's internal user id (the ledger's `created_by_user_id`), or null without a user. */
+async function resolveInternalUserId(
+  tx: Prisma.TransactionClient,
+  firebaseUid: string | null | undefined,
+): Promise<string | null> {
+  if (!firebaseUid) return null;
+  const user = await tx.user.findFirst({
+    where: { firebaseUid },
+    select: { id: true },
+  });
+  return user?.id ?? null;
+}
+
 /** A 4xx business rejection (missing source, not found) is not a failure of the system. */
 function finalizeOutcomeForError(error: unknown): 'rejected' | 'failed' {
   return error instanceof HttpException && error.getStatus() < 500
@@ -118,6 +131,10 @@ export class InvoiceFinalizationService {
           });
 
           span.setAttribute('step', 'deduct_inventory');
+          const createdByUserId = await resolveInternalUserId(
+            tx,
+            blockContext?.userId,
+          );
           await processSaleInventoryDeduction({
             tx,
             tenantId,
@@ -126,6 +143,7 @@ export class InvoiceFinalizationService {
             invoiceNumber,
             atpService: this.atpService,
             inventoryValuationService: this.inventoryValuationService,
+            createdByUserId,
           });
 
           span.setAttribute('step', 'transition_invoice');
