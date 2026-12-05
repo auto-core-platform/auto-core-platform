@@ -383,6 +383,50 @@ describe('omitInvoiceSnapshot', () => {
   });
 
   // AUT-1094 review: issuing rejects missing days (resolveInvoicePaymentTermsDays), so a draft must not invent 0
+  it('AUT-1170: uses the customer payment text on DRAFT invoices and falls back to the legal entity text', () => {
+    const base = {
+      status: InvoiceStatus.DRAFT,
+      snapshot: null,
+      legal_entity: {
+        payment_terms_days: 30,
+        payment_terms_text: 'Zahlbar innerhalb von 30 Tagen.',
+      },
+    };
+    const withCustomerText = omitInvoiceSnapshot({
+      ...base,
+      customer: { payment_terms_days: 14, payment_terms_text: 'Netto 14 Tage' },
+    } as never) as { payment_terms?: unknown };
+    const withoutCustomerText = omitInvoiceSnapshot({
+      ...base,
+      customer: { payment_terms_days: null, payment_terms_text: null },
+    } as never) as { payment_terms?: unknown };
+
+    expect(withCustomerText.payment_terms).toEqual({
+      days: 14,
+      text: 'Netto 14 Tage',
+    });
+    expect(withoutCustomerText.payment_terms).toEqual({
+      days: 30,
+      text: 'Zahlbar innerhalb von 30 Tagen.',
+    });
+  });
+
+  it('AUT-1170: issued invoices keep the snapshot terms when the customer terms change later', () => {
+    const response = omitInvoiceSnapshot({
+      status: InvoiceStatus.ISSUED,
+      snapshot: {
+        ...marginV2SnapshotBase,
+        seller: { name: 'Garage GmbH' },
+        tax_mode: 'STANDARD',
+        payment_terms: { days: 14, text: 'Frozen text' },
+      },
+      customer: { payment_terms_days: 60, payment_terms_text: 'Changed later' },
+      legal_entity: { payment_terms_days: 30, payment_terms_text: 'Entity' },
+    } as never) as { payment_terms?: unknown };
+
+    expect(response.payment_terms).toEqual({ days: 14, text: 'Frozen text' });
+  });
+
   it('AUT-1094: omits draft payment_terms when neither customer nor legal entity defines days', () => {
     const response = omitInvoiceSnapshot({
       id: 'invoice-draft-no-days',
