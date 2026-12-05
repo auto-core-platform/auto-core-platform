@@ -154,6 +154,13 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
     );
   }
 
+  async function expectStatus(id: string, status: string) {
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.status).toBe(status);
+  }
+
   const orderCount = () =>
     prisma.workshopOrder.count({ where: { tenant_id: tenantId } });
 
@@ -375,6 +382,55 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         where: { tenant_id: tenantId, email: `hold-${id}@example.com` },
       }),
     ).toBe(0);
+  });
+
+  it('Anti-criterion: WHEN the customer is blocked for orders THEN accept is refused, no order is created and the request stays HELD', async () => {
+    const { id } = await heldRequest();
+    const customer = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Gesperrt',
+        last_name: 'Kunde',
+        email: `hold-${id}@example.com`,
+        block_level: 'ALL',
+        block_reason: 'Open debt',
+      },
+    });
+    const before = await orderCount();
+
+    const res = await post(salesToken, `${id}/accept`).expect(400);
+    expect(res.body.code).toBe('CUSTOMER_BLOCKED_ORDERS');
+    expect(await orderCount()).toBe(before);
+    await expectStatus(id, 'HELD');
+    await prisma.customer.update({
+      where: { id: customer.id },
+      data: { block_level: 'NONE', block_reason: null },
+    });
+  });
+
+  it('WHEN the customer has a default bill-to THEN the accepted order carries it', async () => {
+    const { id } = await heldRequest();
+    const billTo = await prisma.customer.create({
+      data: { tenant_id: tenantId, first_name: 'Flotte', last_name: 'GmbH' },
+    });
+    await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'Fahrer',
+        last_name: 'Kunde',
+        email: `hold-${id}@example.com`,
+        default_bill_to_customer_id: billTo.id,
+      },
+    });
+
+    const res = await post(salesToken, `${id}/accept`).expect(200);
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: {
+        id: (res.body as { orderId: string }).orderId,
+        tenant_id: tenantId,
+      },
+    });
+    expect(order.bill_to_customer_id).toBe(billTo.id);
   });
 
   it('Scenario 4: WHEN the expiry cron runs twice at once THEN each expired hold is released once', async () => {

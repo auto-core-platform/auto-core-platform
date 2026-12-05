@@ -2,6 +2,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
+import enErrors from '../../../locales/en/errors.json' with { type: 'json' }
 import enWorkshop from '../../../locales/en/workshop.json' with { type: 'json' }
 
 type MockRequest = {
@@ -55,13 +56,15 @@ type MockOptions = {
 async function mockRequests(page: Page, options: MockOptions = {}) {
   let items = [...(options.items ?? [REQUEST])]
   const decisions: Array<{ url: string; body: unknown }> = []
+  let listCalls = 0
   await page.route(AutoCorePage.apiRouteMatcher('/api/online-booking/requests'), async (route) => {
+    listCalls += 1
     await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ items }) })
   })
   await page.route(AutoCorePage.apiRouteMatcher(/\/api\/online-booking\/requests\/[^/]+\/(accept|reject)$/), async (route) => {
     decisions.push({ url: route.request().url(), body: route.request().postDataJSON() })
     const decision = options.decision ?? {
-      status: 201,
+      status: 200,
       body: { requestId: REQUEST.id, status: 'ACCEPTED', orderId: 'order-1' },
     }
     if (decision.status < 300) items = []
@@ -72,6 +75,7 @@ async function mockRequests(page: Page, options: MockOptions = {}) {
     })
   })
   return Object.assign(decisions, {
+    listCalls: () => listCalls,
     reset: () => {
       items = [...(options.items ?? [REQUEST])]
     },
@@ -126,7 +130,7 @@ test.describe('Booking requests (AUT-1153)', () => {
   test('WHEN an advisor rejects with a reason THEN the reason is sent', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES' })
     const decisions = await mockRequests(page, {
-      decision: { status: 201, body: { requestId: REQUEST.id, status: 'REJECTED', orderId: null } },
+      decision: { status: 200, body: { requestId: REQUEST.id, status: 'REJECTED', orderId: null } },
     })
 
     for (const { width, height } of SIZES) {
@@ -150,7 +154,7 @@ test.describe('Booking requests (AUT-1153)', () => {
 
   test('WHEN the slot was taken (409) THEN the translated error shows and the list refetches', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'SALES', language: 'en' })
-    await mockRequests(page, {
+    const mock = await mockRequests(page, {
       decision: {
         status: 409,
         body: { statusCode: 409, code: 'ONLINE_BOOKING_SLOT_TAKEN', message: 'Slot taken' },
@@ -160,21 +164,29 @@ test.describe('Booking requests (AUT-1153)', () => {
     for (const { width, height } of SIZES) {
       await page.setViewportSize({ width, height })
       await page.goto('/workshop/booking-requests')
+      await expect(page.getByTestId('booking-request-card')).toBeVisible()
       await page.getByRole('button', { name: en.accept }).click()
       await page.getByRole('dialog').getByRole('button', { name: en.acceptConfirm }).click()
-      await expect(page.locator('[data-sonner-toast]').first()).toBeVisible()
+      const toast = page.locator('[data-sonner-toast]').first()
+      await expect(toast).toContainText(enErrors.codes.ONLINE_BOOKING_SLOT_TAKEN)
+      await expect(toast).toHaveCSS('opacity', '1')
+      // The failed decision refetches the list: a second list request follows the first.
+      await expect.poll(() => mock.listCalls()).toBeGreaterThanOrEqual(2)
+      await expect(page.getByTestId('booking-request-card')).toBeVisible()
       await expectNoOverflow(page)
       await attach(page, testInfo, `booking-requests-slot-taken-en-${width}`)
     }
   })
 
-  test('WHEN a mechanic opens the page THEN no decision buttons are offered', async ({ page }, testInfo) => {
+  test('WHEN a mechanic opens the page THEN the office-access notice shows and no decision buttons are offered', async ({ page }, testInfo) => {
     await setFlags(page, { enabled: true, role: 'TECH' })
     await mockRequests(page)
 
     for (const { width, height } of SIZES) {
       await page.setViewportSize({ width, height })
       await page.goto('/workshop/booking-requests')
+      // Wait for the rendered page (not the splash) before asserting what a mechanic is offered.
+      await expect(page.getByRole('heading', { name: deWorkshop.mechanic.accessDenied.title })).toBeVisible()
       await expect(page.getByRole('button', { name: de.accept })).toHaveCount(0)
       await expect(page.getByRole('button', { name: de.reject })).toHaveCount(0)
       await expectNoOverflow(page)

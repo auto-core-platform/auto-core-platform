@@ -14,6 +14,7 @@ import {
 } from '@prisma/client';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -23,7 +24,10 @@ import {
   partyWriteContext,
   setOwnerInTx,
 } from '../vehicle/vehicle-party.writer.js';
-import { validateCreatePrerequisites } from '../workshop/workshop-intake-create.helpers.js';
+import {
+  resolveCreateBillToCustomerId,
+  validateCreatePrerequisites,
+} from '../workshop/workshop-intake-create.helpers.js';
 import { executeCreateOrder } from '../workshop/workshop-intake-insert.helpers.js';
 import { generateNextWorkshopOrderNumber } from '../workshop/workshop-intake-number.helpers.js';
 import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.js';
@@ -165,13 +169,35 @@ export class OnlineBookingDecisionService {
         scheduledEndAt: request.scheduled_end_at.toISOString(),
         reportedIssue: request.message ?? undefined,
       };
-      await validateCreatePrerequisites(
+      const { customer } = await validateCreatePrerequisites(
         tx,
         tenantId,
         createDto,
         WorkshopOrderPurpose.CUSTOMER_REPAIR,
       );
-      const order = await this.createOrder(tx, tenantId, siteId, createDto);
+      // Same checks as the staff create path: an order-blocked customer is refused (no override on accept),
+      // and the customer's default bill-to is carried over.
+      if (customer) {
+        await assertCustomerNotBlocked({
+          customer,
+          action: 'ORDERS',
+          targetEntityType: 'WorkshopOrder',
+          targetEntityId: customer.id,
+        });
+      }
+      const billToCustomerId = await resolveCreateBillToCustomerId(
+        tx,
+        tenantId,
+        { billToCustomerId: undefined },
+        customer,
+      );
+      const order = await this.createOrder(
+        tx,
+        tenantId,
+        siteId,
+        createDto,
+        billToCustomerId,
+      );
       await tx.workshopOrder.updateMany({
         where: { id: order.id, tenant_id: tenantId, site_id: siteId },
         data: { online_booking_request_id: request.id },
@@ -261,6 +287,7 @@ export class OnlineBookingDecisionService {
     tenantId: string,
     siteId: string,
     dto: Parameters<typeof executeCreateOrder>[0]['dto'],
+    billToCustomerId: string | null,
   ) {
     try {
       return await executeCreateOrder({
@@ -271,6 +298,7 @@ export class OnlineBookingDecisionService {
         purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
         vehicleId: dto.vehicleId,
         isScheduled: true,
+        billToCustomerId,
         scheduleService: this.scheduleService,
         domainEventStore: this.domainEventStore,
         generateOrderNumber: (client) =>
