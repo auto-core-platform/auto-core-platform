@@ -9156,6 +9156,19 @@ export interface components {
             email?: string | null;
             phone?: string | null;
         };
+        WorkshopBillToCustomerDto: {
+            id: string;
+            /** @enum {string} */
+            type: "PRIVATE" | "COMPANY";
+            company_name?: string | null;
+            first_name: string;
+            last_name: string;
+            email?: string | null;
+            phone?: string | null;
+            /** @enum {string} */
+            block_level?: "NONE" | "INVOICING" | "ALL";
+            block_reason?: string | null;
+        };
         WorkshopVehicleSummaryDto: {
             id: string;
             make: string;
@@ -9269,7 +9282,7 @@ export interface components {
             stagingLocationId?: string | null;
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
             /** @description Payer (Rechnungsempfänger) when different from the customer. */
-            bill_to_customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
+            bill_to_customer?: components["schemas"]["WorkshopBillToCustomerDto"] | null;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];

@@ -45,6 +45,7 @@
     "creditTitle": "Credit note",
     "legacyTitle": "Invoice",
     "recipientLabel": "Invoice recipient",
+    "orderedByLabel": "Ordered by",
     "billToLabel": "Bill to",
     "invoiceNumberLabel": "Invoice number",
     "creditNumberLabel": "Document number",

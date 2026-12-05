@@ -84,6 +84,13 @@ export const createInvoicePdfNumberFormatter = (
   );
 };
 
+export const buildOrderingCustomerName = (
+  customer: NonNullable<InvoiceSnapshot['ordering_customer']>,
+): string =>
+  customer.type === 'COMPANY'
+    ? (customer.company_name ?? `${customer.first_name} ${customer.last_name}`)
+    : `${customer.first_name} ${customer.last_name}`;
+
 export const buildCustomerName = (
   snapshot: InvoiceSnapshot,
   language: SalutationLanguage = isDachRechnungSnapshot(snapshot) ? 'de' : 'en',
@@ -363,6 +370,7 @@ export const buildInvoiceCustomerSection = (
       ${cityLine ? `<div>${escapeHtml(cityLine)}</div>` : ''}
       ${snapshot.customer.address_country ? `<div>${escapeHtml(snapshot.customer.address_country)}</div>` : ''}
       ${snapshot.customer.vat_id ? `<div>${vatLabel}: ${escapeHtml(snapshot.customer.vat_id)}</div>` : ''}
+      ${snapshot.ordering_customer ? `<div style="margin-top: 6px;">${isDachRechnungSnapshot(snapshot) ? 'Auftraggeber' : 'Ordered by'}: ${escapeHtml(buildOrderingCustomerName(snapshot.ordering_customer))}</div>` : ''}
     </div>
   `;
 };
