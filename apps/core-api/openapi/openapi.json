@@ -993,6 +993,78 @@
         ]
       }
     },
+    "/api/inventory/{id}/move": {
+      "post": {
+        "operationId": "InventoryController_moveStock",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveInventoryStockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveInventoryStockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
+    "/api/inventory/{id}/default-location": {
+      "delete": {
+        "operationId": "InventoryController_clearDefaultLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "warehouseRootId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory": {
       "get": {
         "operationId": "InventoryController_findAll",
@@ -24742,6 +24814,10 @@
           "warehouse_location": {
             "type": "string"
           },
+          "default_location": {
+            "type": "string",
+            "nullable": true
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -24825,6 +24901,58 @@
           "locationId",
           "quantity",
           "reason"
+        ]
+      },
+      "MoveInventoryStockDto": {
+        "type": "object",
+        "properties": {
+          "fromLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001
+          },
+          "setAsDefault": {
+            "type": "boolean",
+            "description": "Make the target bin the default bin."
+          }
+        },
+        "required": [
+          "fromLocationId",
+          "toLocationId",
+          "quantity"
+        ]
+      },
+      "MoveInventoryStockResponseDto": {
+        "type": "object",
+        "properties": {
+          "movementGroupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "movementGroupId",
+          "fromLocationId",
+          "toLocationId",
+          "quantity"
         ]
       },
       "CatalogItemResponseDto": {
@@ -24947,6 +25075,10 @@
           },
           "warehouse_location": {
             "type": "string"
+          },
+          "default_location": {
+            "type": "string",
+            "nullable": true
           },
           "revision": {
             "type": "integer",
@@ -31649,7 +31781,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"
@@ -31671,7 +31804,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"

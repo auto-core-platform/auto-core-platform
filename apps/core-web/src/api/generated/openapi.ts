@@ -409,6 +409,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/inventory/{id}/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["InventoryController_moveStock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/inventory/{id}/default-location": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["InventoryController_clearDefaultLocation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/inventory": {
         parameters: {
             query?: never;
@@ -7555,6 +7587,7 @@ export interface components {
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
             warehouse_location: string;
+            default_location?: string | null;
             /** Format: int64 */
             revision: number;
             cost_price: number;
@@ -7573,6 +7606,24 @@ export interface components {
             note?: string;
             unitCost?: number;
             overrideReason?: string;
+        };
+        MoveInventoryStockDto: {
+            /** Format: uuid */
+            fromLocationId: string;
+            /** Format: uuid */
+            toLocationId: string;
+            quantity: number;
+            /** @description Make the target bin the default bin. */
+            setAsDefault?: boolean;
+        };
+        MoveInventoryStockResponseDto: {
+            /** Format: uuid */
+            movementGroupId: string;
+            /** Format: uuid */
+            fromLocationId: string;
+            /** Format: uuid */
+            toLocationId: string;
+            quantity: string;
         };
         CatalogItemResponseDto: {
             id: string;
@@ -7607,6 +7658,7 @@ export interface components {
             status: "IN_STOCK" | "OUT_OF_STOCK" | "SUPERSEDED";
             quantity_available: number;
             warehouse_location: string;
+            default_location?: string | null;
             /** Format: int64 */
             revision: number;
         };
@@ -16846,6 +16898,52 @@ export interface operations {
                 "application/json": components["schemas"]["AdjustInventoryStockDto"];
             };
         };
+        responses: {
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    InventoryController_moveStock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveInventoryStockDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MoveInventoryStockResponseDto"];
+                };
+            };
+        };
+    };
+    InventoryController_clearDefaultLocation: {
+        parameters: {
+            query?: {
+                warehouseRootId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             204: {
                 headers: {
