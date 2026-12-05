@@ -22,7 +22,7 @@ type TyreSetListRow = Prisma.TyreSetGetPayload<{
   };
 }>;
 
-const tyreSetListInclude = {
+export const tyreSetListInclude = {
   customer: {
     select: {
       first_name: true,

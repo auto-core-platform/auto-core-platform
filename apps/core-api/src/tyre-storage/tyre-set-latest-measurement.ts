@@ -1,5 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { toTyreMeasurementResponse } from '../tyre-measurement/tyre-measurement-response.js';
+import type { TyreSetResponseDto } from './dto/tyre-set.dto.js';
 
 export type TyreMeasurementWithWheels = Prisma.TyreMeasurementGetPayload<{
   include: { wheels: true };
@@ -58,4 +60,16 @@ export async function loadLatestTyreMeasurements(
     }
   }
   return bySet;
+}
+
+export function withLatestMeasurement(
+  row: TyreSetResponseDto,
+  measurement: TyreMeasurementWithWheels | undefined,
+): TyreSetResponseDto {
+  return {
+    ...row,
+    latestMeasurement: measurement
+      ? toTyreMeasurementResponse(measurement)
+      : null,
+  };
 }
