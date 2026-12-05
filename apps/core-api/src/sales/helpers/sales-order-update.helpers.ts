@@ -30,6 +30,8 @@ export const SALES_ORDER_NEXT_STATUS: Record<
 
 export type SalesOrderItemCreateData = {
   id?: string;
+  /** True when the server assigned the id (new line); false when the client sent it. */
+  generatedId?: boolean;
   tenant_id: string;
   catalog_item_id: string;
   description: string;
@@ -99,6 +101,7 @@ export async function prepareReplacementItems(
   const items = replacementItems.map((item) => ({
     ...formatSalesOrderItem(tenantId, item),
     id: item.id ?? randomUUID(),
+    generatedId: item.id === undefined,
   }));
 
   return { items, totalAmount: sumSalesOrderItemTotals(items) };
@@ -167,7 +170,7 @@ export async function reconcileSalesOrderItems(
       toUpdate.push(item);
       continue;
     }
-    if (item.id && (await isIdTakenElsewhere(tx, item.id))) {
+    if (item.id && !item.generatedId) {
       throw new UnprocessableEntityException(
         'Sales order item does not belong to this order',
       );
@@ -225,22 +228,18 @@ export async function reconcileSalesOrderItems(
   if (toInsert.length > 0) {
     await tx.salesOrderItem.createMany({
       data: toInsert.map((item) => ({
-        ...item,
+        id: item.id,
+        tenant_id: item.tenant_id,
+        catalog_item_id: item.catalog_item_id,
+        description: item.description,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        tax_rate: item.tax_rate,
+        total: item.total,
         sales_order_id: params.salesOrderId,
       })),
     });
   }
-}
-
-async function isIdTakenElsewhere(
-  tx: Prisma.TransactionClient,
-  id: string,
-): Promise<boolean> {
-  const row = await tx.salesOrderItem.findUnique({
-    where: { id },
-    select: { id: true },
-  });
-  return row !== null;
 }
 
 export async function persistSalesOrderUpdate(

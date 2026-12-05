@@ -117,7 +117,6 @@ describe('sales-order-update.helpers', () => {
     const tx = {
       salesOrderItem: {
         findMany: jest.fn(),
-        findUnique: jest.fn(),
         deleteMany: jest.fn(),
         updateMany: jest.fn(),
         createMany: jest.fn(),
@@ -135,7 +134,6 @@ describe('sales-order-update.helpers', () => {
 
     beforeEach(() => {
       jest.clearAllMocks();
-      tx.salesOrderItem.findUnique.mockResolvedValue(null);
     });
 
     it('updates matching ids, inserts new ids and deletes missing ones', async () => {
@@ -148,7 +146,7 @@ describe('sales-order-update.helpers', () => {
       await reconcileSalesOrderItems(tx as never, {
         salesOrderId: 'so-1',
         tenantId: 'tenant-1',
-        items: [make('keep', 1), make('new', 1)],
+        items: [make('keep', 1), { ...make('new', 1), generatedId: true }],
         releaseLines: release,
       });
 
@@ -194,7 +192,6 @@ describe('sales-order-update.helpers', () => {
 
     it('rejects an id that belongs to another order with 422', async () => {
       tx.salesOrderItem.findMany.mockResolvedValue([]);
-      tx.salesOrderItem.findUnique.mockResolvedValue({ id: 'foreign' });
 
       await expect(
         reconcileSalesOrderItems(tx as never, {

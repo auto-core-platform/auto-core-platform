@@ -118,7 +118,6 @@ describe('SalesOrderService', () => {
     },
     salesOrderItem: {
       findMany: jest.fn().mockResolvedValue([]),
-      findUnique: jest.fn().mockResolvedValue(null),
       updateMany: jest.fn(),
       deleteMany: jest.fn(),
       createMany: jest.fn(),
