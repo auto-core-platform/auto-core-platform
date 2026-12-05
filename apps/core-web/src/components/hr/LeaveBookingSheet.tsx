@@ -10,7 +10,8 @@ import {
   useCreateEmployeeLeave,
   useCreateLeave,
 } from '@/api/hr'
-import type { components } from '@/api/generated/openapi'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -32,7 +33,6 @@ function hrT(key: string): string {
   return t(key)
 }
 
-type TenantMemberRole = components['schemas']['TenantMemberRole']
 type LeaveEmployee = Pick<Employee, 'id' | 'name' | 'role'>
 
 const DEFAULT_TIMEZONE = 'UTC'
@@ -40,7 +40,6 @@ const DEFAULT_TIMEZONE = 'UTC'
 export type LeaveBookingSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  activeRole?: TenantMemberRole | null
   employee: LeaveEmployee
   employees: LeaveEmployee[]
   initialEmployeeId?: string
@@ -55,10 +54,6 @@ type LeaveFormState = {
   startOn: string
   endOn: string
   note: string
-}
-
-function canManageLeave(activeRole?: TenantMemberRole | null): boolean {
-  return activeRole === 'OWNER' || activeRole === 'ADMIN'
 }
 
 function getToday(timezone: string): string {
@@ -122,7 +117,6 @@ function LeaveBookingDetails({ booking, employeeName, t }: { booking: LeaveReque
 export function LeaveBookingSheet({
   open,
   onOpenChange,
-  activeRole,
   employee,
   employees,
   initialEmployeeId,
@@ -134,7 +128,8 @@ export function LeaveBookingSheet({
   const { t } = useTranslation('hr')
   useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 
-  const isManager = canManageLeave(activeRole)
+  const access = useAccess()
+  const isManager = can(access, 'hr.leave.create')
   const createLeave = useCreateLeave()
   const createEmployeeLeave = useCreateEmployeeLeave()
   const [formState, setFormState] = useState(() =>

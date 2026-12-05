@@ -5,6 +5,7 @@ import { MoreHorizontal, Star } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { SidebarMenu, SidebarMenuAction, useSidebar } from '@/components/ui/sidebar'
+import { useAccess } from '@/access/use-access'
 import { canEditSavedView } from '@/features/actions/saved-view-actions'
 import { executeEntityAction, filterEntityActions } from '@/features/actions/entity-action'
 import type { SavedView } from '@/features/saved-views/SavedViewsProvider'
@@ -22,11 +23,12 @@ function SavedViewFavoriteActions({ view, bundle }: {
   const { t } = useTranslation('common')
   const { setOpenMobile } = useSidebar()
   const openingDialog = useRef(false)
-  const { actions, context, role, isOfflineError } = bundle
-  if (isOfflineError || !canEditSavedView(view, role)) return null
+  const access = useAccess()
+  const { actions, context, isOfflineError } = bundle
+  if (isOfflineError || !canEditSavedView(view, access)) return null
 
   const menuActions = filterEntityActions(
-    [actions.rename, actions.share, actions.unshare, actions.remove], role, view,
+    [actions.rename, actions.share, actions.unshare, actions.remove], access, view,
   )
 
   return (

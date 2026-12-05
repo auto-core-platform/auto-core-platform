@@ -30,9 +30,9 @@ function SavedViewRow({
   bundle: ViewActionsBundle
 }) {
   const { t } = useTranslation('common')
-  const { actions, context, isOfflineError, role } = bundle
-  const editable = canEditSavedView(view, role)
-  const canShare = canManageSharedSavedViews(role)
+  const { actions, context, isOfflineError, access } = bundle
+  const editable = canEditSavedView(view, access)
+  const canShare = canManageSharedSavedViews(access)
 
   return (
     <li className="flex items-center gap-1">

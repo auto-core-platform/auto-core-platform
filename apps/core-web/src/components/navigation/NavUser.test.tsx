@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TFunction } from 'i18next'
 import { MemoryRouter, type NavigateFunction } from 'react-router-dom'
+import { accessForRole } from '@/access/test-access'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import type { Customer } from '@/api/types'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
@@ -182,7 +183,7 @@ const shortcutCustomerT = ((key: string) => key) as TFunction<'customers'>
 
 function FocusedListHarness({ navigate }: { navigate: NavigateFunction }) {
   useRegistryRowShortcuts({
-    role: 'ADMIN',
+    access: accessForRole('ADMIN'),
     definitions: createCustomerRowActions(shortcutCustomerT),
     runContext: { navigate, onDelete: vi.fn(), t: shortcutCustomerT },
     records: [shortcutRowCustomer],

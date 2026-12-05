@@ -1,11 +1,12 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import type { NavAccessContext } from '@/components/navigation/nav-config'
+import { accessForRole } from '@/access/test-access'
 import { getNavigationSection, getPaletteSections, getSettingsSection } from './global-search-navigation'
 import { getGlobalSearchQuickActionSections } from './global-search-quick-actions-data'
 
-const context = (activeRole: NavAccessContext['activeRole'], platformRole: string | null = null) => ({
-  activeRole,
+type Role = Parameters<typeof accessForRole>[0]
+const context = (role: Role, platformRole: string | null = null) => ({
+  access: accessForRole(role),
   platformRole,
 })
 const hrefs = (section: { items: { href: string }[] }) => section.items.map((item) => item.href)
@@ -86,7 +87,7 @@ describe('global search navigation targets', () => {
 
   it('offers online booking settings to admins always, advisors once on, never to mechanics', () => {
     const entry = '/settings/online-booking'
-    const sectionFor = (role: NavAccessContext['activeRole'], enabled: boolean) =>
+    const sectionFor = (role: NonNullable<Role>, enabled: boolean) =>
       hrefs(getSettingsSection(context(role), getNavigationSection(context(role)), false, enabled))
 
     expect(sectionFor('ADMIN', false)).toContain(entry)
@@ -98,9 +99,9 @@ describe('global search navigation targets', () => {
 })
 
 describe('palette create entries (shared with the phone Create button)', () => {
-  const createHrefs = (role: NavAccessContext['activeRole']) =>
+  const createHrefs = (role: NonNullable<Role>) =>
     getPaletteSections(context(role), '')
-      .filter((section) => section.heading === getGlobalSearchQuickActionSections(null, role ?? undefined)[0].heading)
+      .filter((section) => section.heading === getGlobalSearchQuickActionSections(null, accessForRole(role))[0].heading)
       .flatMap((section) => hrefs(section))
 
   it('offers work order and appointment creation to roles that may create them', () => {
@@ -113,14 +114,31 @@ describe('palette create entries (shared with the phone Create button)', () => {
 
   it('gives mechanics no navigation or create entries', () => {
     expect(getPaletteSections(context('TECH'), '')).toEqual([])
-    const sectionItems = getGlobalSearchQuickActionSections(null, 'TECH').flatMap((section) => hrefs(section))
+    const sectionItems = getGlobalSearchQuickActionSections(null, accessForRole('TECH')).flatMap((section) => hrefs(section))
     expect(sectionItems).not.toContain('/workshop/intake')
     expect(sectionItems).not.toContain('/workshop/planner?action=create')
   })
 
   it('keeps the intake prefill for the work order entry', () => {
     const customerId = '0b8a0b44-5d53-4b8e-9f5e-1f0d2f6f6a11'
-    const items = getGlobalSearchQuickActionSections({ customerId }, 'ADMIN').flatMap((section) => hrefs(section))
+    const items = getGlobalSearchQuickActionSections({ customerId }, accessForRole('ADMIN')).flatMap((section) => hrefs(section))
     expect(items).toContain(`/workshop/intake?customerId=${customerId}`)
+  })
+})
+
+describe('permission parity with the former role rules', () => {
+  const ROLES = ['OWNER', 'ADMIN', 'TECH', 'SALES', 'DEMO', 'ACCOUNTING'] as const
+
+  it('offers the admin-only settings tabs exactly to OWNER and ADMIN', () => {
+    const managers = ROLES.filter((role) =>
+      hrefs(getSettingsSection(context(role), getNavigationSection(context(role)))).includes('/settings/team'),
+    )
+    expect(managers).toEqual(['OWNER', 'ADMIN'])
+  })
+
+  it('offers palette sections to every role but TECH', () => {
+    const offered = ROLES.filter((role) => getPaletteSections(context(role), '').length > 0)
+    expect(offered).toEqual(['OWNER', 'ADMIN', 'SALES', 'DEMO', 'ACCOUNTING'])
+    expect(getPaletteSections({ access: accessForRole(null), platformRole: null }, '')).toEqual([])
   })
 })

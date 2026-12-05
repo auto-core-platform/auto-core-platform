@@ -3,6 +3,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
+import type { Access } from '@/access/access'
 import type { WorkshopOrder } from '@/api/types'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
@@ -13,25 +14,25 @@ import {
 
 type CreateWarrantyClaimButtonProps = {
   order: WorkshopOrder
-  activeRole: string | undefined
+  access: Access
   pending: boolean
   onCreate: () => void
 }
 
 /** The create button of the Garantie/Kulanz tab; Cmd+K (`?action=workOrder.createWarrantyClaim`) runs the same action. */
-export function CreateWarrantyClaimButton({ order, activeRole, pending, onCreate }: CreateWarrantyClaimButtonProps) {
+export function CreateWarrantyClaimButton({ order, access, pending, onCreate }: CreateWarrantyClaimButtonProps) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
   const action = useMemo(() => createWorkOrderCreateWarrantyClaimAction(t), [t])
   const runContext: WorkOrderDetailActionContext = { navigate, page: { createWarrantyClaim: onCreate } }
-  useRegistryActionParam([action], order, runContext, activeRole)
+  useRegistryActionParam([action], order, runContext, access)
 
   return (
     <RegistryActionButton
       action={action}
       record={order}
       runContext={runContext}
-      role={activeRole}
+      access={access}
       variant='default'
       icon={Plus}
       iconClassName='mr-0'

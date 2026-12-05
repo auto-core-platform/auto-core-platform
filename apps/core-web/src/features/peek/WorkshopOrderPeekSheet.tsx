@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { TFunction } from 'i18next'
 
 import { useWorkshopOrder } from '@/api/workshop'
-import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useWorkOrderActionRunContext } from '@/features/actions/use-work-order-action-run-context'
 import { createWorkshopOrderRowActions } from '@/features/actions/work-order-row-actions'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
@@ -22,7 +22,7 @@ export function WorkshopOrderPeekSheet({
   closePeek,
 }: WorkshopOrderPeekSheetProps) {
   const { data: order, isLoading } = useWorkshopOrder(peekId ?? '')
-  const role = useAuthRole()
+  const access = useActionAccess()
   const runContext = useWorkOrderActionRunContext()
 
   const listRow = useMemo(() => (order ? workshopOrderToListRow(order) : null), [order])
@@ -44,7 +44,7 @@ export function WorkshopOrderPeekSheet({
       isLoading={Boolean(peekId) && isLoading}
       isNotFound={Boolean(peekId) && !isLoading && !order}
       notFoundTitle={t('orders.peek.notFound')}
-      moreActions={listRow ? buildPeekMenuActions(actionDefinitions, role, listRow, runContext) : []}
+      moreActions={listRow ? buildPeekMenuActions(actionDefinitions, access, listRow, runContext) : []}
     >
       {listRow ? <WorkshopOrderPeekContent listRow={listRow} t={t} /> : null}
     </EntityPeekSheet>

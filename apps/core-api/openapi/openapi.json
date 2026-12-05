@@ -17369,6 +17369,28 @@
         ]
       }
     },
+    "/api/me/permissions": {
+      "get": {
+        "operationId": "MePermissionsController_getPermissions",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MePermissionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Effective permissions of the signed-in member (ADR-0034)",
+        "tags": [
+          "me"
+        ]
+      }
+    },
     "/api/stock-transfers": {
       "get": {
         "operationId": "StockTransferController_list",
@@ -21932,6 +21954,171 @@
         ],
         "x-required-scopes": [
           "stock:read"
+        ]
+      }
+    },
+    "/api/public/v1/appointments": {
+      "post": {
+        "operationId": "PublicAppointmentsController_request",
+        "parameters": [
+          {
+            "name": "dry_run",
+            "required": false,
+            "in": "query",
+            "description": "Preview the request without writing a proposal, receipt or domain event.",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "description": "UUID. Required for a live request; it is the command id.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Dry-Run",
+            "in": "header",
+            "description": "Same as dry_run=true.",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePublicAppointmentDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Dry run preview.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAppointmentDryRunResultDto"
+                }
+              }
+            }
+          },
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAppointmentRequestResultDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "IDEMPOTENCY_KEY_REQUIRED"
+          },
+          "409": {
+            "description": "PUBLIC_API_SLOT_UNAVAILABLE, MCP_COMMAND_IDEMPOTENCY_CONFLICT or MCP_COMMAND_IN_FLIGHT"
+          },
+          "422": {
+            "description": "PUBLIC_API_SITE_INVALID or PUBLIC_API_APPOINTMENT_INVALID"
+          }
+        },
+        "security": [
+          {
+            "PublicApiKey": []
+          }
+        ],
+        "summary": "Request a workshop appointment (held for human approval; dry_run previews only)",
+        "tags": [
+          "public-api"
+        ],
+        "x-required-scopes": [
+          "appointments:write"
+        ]
+      }
+    },
+    "/api/public/v1/appointments/slots": {
+      "get": {
+        "operationId": "PublicAppointmentsController_slots",
+        "parameters": [
+          {
+            "name": "appointment_type_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "duration_minutes",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 5,
+              "maximum": 1440,
+              "type": "number"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          },
+          {
+            "name": "site_id",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "At most 8 days after from.",
+            "schema": {
+              "format": "date-time",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicAppointmentSlotsDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "PublicApiKey": []
+          }
+        ],
+        "summary": "List free appointment start times of a site (no bay is shown)",
+        "tags": [
+          "public-api"
+        ],
+        "x-required-scopes": [
+          "appointments:write"
         ]
       }
     },
@@ -44139,6 +44326,54 @@
           "id"
         ]
       },
+      "UiProfile": {
+        "type": "string",
+        "enum": [
+          "STANDARD",
+          "MECHANIC",
+          "NONE"
+        ],
+        "description": "Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role."
+      },
+      "MePermissionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "description": "Active tenant of the session."
+          },
+          "memberId": {
+            "type": "string",
+            "description": "Identity of the signed-in member (user id)."
+          },
+          "permissions": {
+            "description": "Effective permission identifiers, sorted.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "uiProfile": {
+            "description": "Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role.",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/UiProfile"
+              }
+            ]
+          },
+          "permissionsVersion": {
+            "type": "string",
+            "description": "Opaque token that changes whenever the member authorization or the permission catalogue changes."
+          }
+        },
+        "required": [
+          "tenantId",
+          "memberId",
+          "permissions",
+          "uiProfile",
+          "permissionsVersion"
+        ]
+      },
       "StockTransferLineResponseDto": {
         "type": "object",
         "properties": {
@@ -49895,6 +50130,254 @@
           "quantityReserved",
           "quantityAvailable",
           "updatedAt"
+        ]
+      },
+      "PublicAppointmentCustomerDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 200
+          },
+          "email": {
+            "type": "string",
+            "format": "email",
+            "maxLength": 320
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 60
+          }
+        },
+        "required": [
+          "name",
+          "email"
+        ]
+      },
+      "PublicAppointmentVehicleDto": {
+        "type": "object",
+        "properties": {
+          "plate": {
+            "type": "string",
+            "maxLength": 32
+          },
+          "make": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "model": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "plate"
+        ]
+      },
+      "CreatePublicAppointmentDto": {
+        "type": "object",
+        "properties": {
+          "site_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "An active site of the key tenant."
+          },
+          "appointment_type_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Active appointment type of the tenant. It sets the duration; send duration_minutes instead when the tenant has no types."
+          },
+          "duration_minutes": {
+            "type": "number",
+            "minimum": 5,
+            "maximum": 1440,
+            "description": "Explicit duration in minutes, used only without appointment_type_id. Rounded up to the site slot grid."
+          },
+          "scheduled_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start on the site slot grid, inside opening hours, 2 h to 90 days ahead."
+          },
+          "customer": {
+            "$ref": "#/components/schemas/PublicAppointmentCustomerDto"
+          },
+          "vehicle": {
+            "$ref": "#/components/schemas/PublicAppointmentVehicleDto"
+          },
+          "reported_issue": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "site_id",
+          "scheduled_start_at",
+          "customer",
+          "vehicle"
+        ]
+      },
+      "PublicWouldChangeDto": {
+        "type": "object",
+        "properties": {
+          "entity": {
+            "type": "string",
+            "example": "WorkshopOrder"
+          },
+          "op": {
+            "type": "string",
+            "enum": [
+              "create",
+              "update",
+              "delete"
+            ]
+          },
+          "provisional": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "entity",
+          "op",
+          "provisional"
+        ]
+      },
+      "PublicAppointmentDryRunResultDto": {
+        "type": "object",
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "enum": [
+              true
+            ]
+          },
+          "tier": {
+            "type": "string",
+            "enum": [
+              "AUTO",
+              "PROPOSE",
+              "HUMAN_ONLY"
+            ]
+          },
+          "scheduled_start_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "scheduled_end_at": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "would_change": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicWouldChangeDto"
+            }
+          },
+          "trace_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "dry_run",
+          "tier",
+          "scheduled_start_at",
+          "scheduled_end_at",
+          "would_change"
+        ]
+      },
+      "PublicAppointmentRequestResultDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "needs_approval"
+            ]
+          },
+          "pending_action_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "command_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Idempotency-Key of the request."
+          },
+          "scheduled_start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "scheduled_end_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "would_change": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicWouldChangeDto"
+            }
+          },
+          "trace_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "replayed": {
+            "type": "boolean",
+            "description": "True when the stored outcome is replayed."
+          }
+        },
+        "required": [
+          "status",
+          "pending_action_id",
+          "command_id",
+          "scheduled_start_at",
+          "scheduled_end_at",
+          "would_change"
+        ]
+      },
+      "PublicAppointmentSlotDto": {
+        "type": "object",
+        "properties": {
+          "start_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "end_at": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "start_at",
+          "end_at"
+        ]
+      },
+      "PublicAppointmentSlotsDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "slot_minutes": {
+            "type": "number"
+          },
+          "duration_minutes": {
+            "type": "number"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicAppointmentSlotDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "slot_minutes",
+          "duration_minutes",
+          "slots"
         ]
       },
       "LandingDemoAccessRequestDto": {

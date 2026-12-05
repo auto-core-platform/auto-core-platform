@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createVehiclePartyEndAction } from '@/features/actions/customer-vehicle-page-actions'
 import { useTranslation } from 'react-i18next'
@@ -14,10 +15,10 @@ type VehiclePartyTableProps = {
   /** Passed only when the caller may end parties; ended rows never get the action. */
   onEnd?: (partyId: string) => void
   endingPartyId?: string
-  role?: string
+  access: Access
 }
 
-export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, role }: VehiclePartyTableProps) {
+export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, access }: VehiclePartyTableProps) {
   const { t } = useTranslation('vehicles')
   const isMobile = useIsMobile()
   const showActions = Boolean(onEnd)
@@ -57,7 +58,7 @@ export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, ro
                   action={createVehiclePartyEndAction(t)}
                   record={party}
                   runContext={{ onEnd }}
-                  role={role}
+                  access={access}
                 />
               </div>
             ) : null}
@@ -112,7 +113,7 @@ export function VehiclePartyTable({ parties, emptyText, onEnd, endingPartyId, ro
                     action={createVehiclePartyEndAction(t)}
                     record={party}
                     runContext={{ onEnd }}
-                    role={role}
+                    access={access}
                   />
                 ) : null}
               </TableCell>

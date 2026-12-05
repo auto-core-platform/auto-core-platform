@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import type { McpWriteToolName } from './mcp.constants.js';
 import type {
   McpWriteCommandClaim,
   McpWriteCommandIdempotencyService,
@@ -9,9 +8,10 @@ import {
   type ParsedMcpWriteInput,
 } from './mcp-write-command-idempotency.util.js';
 import type {
+  McpWriteExecutionName,
   McpWriteToolContext,
   McpWriteToolResult,
-} from './mcp-write-pipeline.service.js';
+} from './mcp-write-pipeline.types.js';
 
 export type McpWriteCommandGate =
   | { kind: 'none' }
@@ -26,7 +26,7 @@ export async function resolveMcpWriteCommandGate(
   commandIdempotency: McpWriteCommandIdempotencyService,
   input: {
     parsed: ParsedMcpWriteInput;
-    toolName: McpWriteToolName;
+    toolName: McpWriteExecutionName;
     workInput: Record<string, unknown>;
     context: McpWriteToolContext;
     traceId: string | undefined;

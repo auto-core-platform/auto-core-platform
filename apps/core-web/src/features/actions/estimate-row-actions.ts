@@ -48,7 +48,7 @@ export function createEstimateRowActions<TRecord extends EstimateActionRecord>(
       label: t('estimateList.actions.open'),
       icon: ExternalLink,
       shortcutKey: 'o',
-      isAllowedForRole: canOpenEstimate,
+      isAllowed: canOpenEstimate,
       isEnabled: () => true,
       run: (row, { navigate }) => {
         navigate(getEstimateRowHref(row))

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import type { Customer } from '@/api/types'
 import type { VehiclePartyResponse } from '@/api/vehicles'
 import { registerGermanUiForTests } from '@/test/german-ui'
@@ -33,15 +34,15 @@ registerGermanUiForTests()
 
 describe('canManageVehicleParties', () => {
   it.each(['OWNER', 'ADMIN', 'SALES'] as const)('allows %s', (role) => {
-    expect(canManageVehicleParties(role)).toBe(true)
+    expect(canManageVehicleParties(accessForRole(role))).toBe(true)
   })
 
   it.each(['TECH', 'DEMO'] as const)('denies %s', (role) => {
-    expect(canManageVehicleParties(role)).toBe(false)
+    expect(canManageVehicleParties(accessForRole(role))).toBe(false)
   })
 
   it('denies a missing role', () => {
-    expect(canManageVehicleParties(null)).toBe(false)
+    expect(canManageVehicleParties(accessForRole(null))).toBe(false)
   })
 })
 

@@ -4,14 +4,16 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import * as vehiclesApi from '@/api/vehicles'
-import { useAuthSession } from '@/api/auth-session'
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 import type { Customer } from '@/api/types'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { VehiclePartiesSection } from './VehiclePartiesSection'
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('@/api/vehicles')
-vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
+let currentRole: FixtureRole | null = null
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(currentRole) }))
 vi.mock('@/components/sales/CustomerSearch', () => ({
   CustomerSearch: ({ onChange }: { onChange: (customer: unknown) => void }) => (
     <button type='button' onClick={() => onChange(pickableCustomer)}>
@@ -75,8 +77,8 @@ function mockParties(data: unknown[]) {
   } as unknown as ReturnType<typeof vehiclesApi.useVehicleParties>)
 }
 
-function mockRole(activeRole: string) {
-  vi.mocked(useAuthSession).mockReturnValue({ data: { activeRole } } as unknown as ReturnType<typeof useAuthSession>)
+function mockRole(role: FixtureRole) {
+  currentRole = role
 }
 
 function mockEnd(mutateAsync = vi.fn().mockResolvedValue({})) {

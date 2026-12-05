@@ -162,7 +162,7 @@ export function LineItemsTable({
         description: t("purchaseOrders.detail.deleteItemConfirm"),
         confirmLabel: t("actions.delete"),
       },
-      isAllowedForRole: () => true,
+      isAllowed: () => true,
       isEnabled: () => true,
       run: ({ orderId, itemId: targetItemId }) => {
         deleteItem.mutate(

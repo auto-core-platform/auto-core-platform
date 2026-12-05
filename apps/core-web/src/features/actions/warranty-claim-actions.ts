@@ -99,7 +99,7 @@ function claimAction(
     kind: spec.kind,
     label: spec.label,
     icon: spec.icon,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: (record) => record.claims.some(spec.isAvailable),
     children: (record) => claimChildren(t, spec.id, spec.handler, record, spec.isAvailable),
     run: () => undefined,

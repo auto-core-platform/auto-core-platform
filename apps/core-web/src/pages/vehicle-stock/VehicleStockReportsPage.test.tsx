@@ -1,3 +1,4 @@
+import { accessForRole } from '@/access/test-access'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
@@ -7,6 +8,7 @@ import { triggerBlobDownload } from '@/lib/download'
 import VehicleStockReportsPage from './VehicleStockReportsPage'
 
 vi.mock('@/api/vehicle-stock')
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN'), useRetryAccess: vi.fn() }))
 vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })

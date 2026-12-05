@@ -8,7 +8,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import type { VehicleSale, VehicleStockDetail } from '@/api/vehicle-stock'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { createVehicleSaleActions, vehicleSaleBackLabel } from '@/features/actions/vehicle-stock-actions'
 
 type SaveStatus = 'idle' | 'saving' | 'saved' | 'error'
@@ -108,7 +108,7 @@ export function VehicleSaleActions({
 }) {
   const { t } = useTranslation('vehicleStock')
   const navigate = useNavigate()
-  const role = useActiveSessionRole()
+  const access = useActionAccess()
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
   const record = useMemo(
     () => ({
@@ -141,7 +141,7 @@ export function VehicleSaleActions({
           action={saleActions.downloadKaufvertrag}
           record={record}
           runContext={runContext}
-          role={role}
+          access={access}
           variant="outline"
           whenUnavailable="disable"
           className="max-sm:min-h-11"
@@ -152,7 +152,7 @@ export function VehicleSaleActions({
         action={saleActions.finalize}
         record={record}
         runContext={runContext}
-        role={role}
+        access={access}
         variant="default"
         showIcon={false}
         loading={isFinalizing}

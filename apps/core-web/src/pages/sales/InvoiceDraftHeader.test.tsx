@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import type { ComponentProps } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import { deSales } from '@/test/de-sales'
 import { InvoiceDraftHeader } from './InvoiceDraftHeader'
 
@@ -9,7 +10,7 @@ type HeaderProps = ComponentProps<typeof InvoiceDraftHeader>
 
 const headerProps = (overrides: Partial<HeaderProps> = {}): HeaderProps => ({
   invoice: { id: 'inv-1', status: 'DRAFT', invoice_number: null, sales_order_id: 'so-1' },
-  role: 'SALES',
+  access: accessForRole('SALES'),
   saveStatus: 'idle',
   salesOrderStatus: 'CONFIRMED',
   salesOrderBlocksFinalize: false,

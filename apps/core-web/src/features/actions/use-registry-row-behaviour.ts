@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { useMemo } from 'react'
 
 import type { DataTableRowBehaviour } from '@/components/data-table/data-table-row-behaviour'
@@ -7,7 +8,7 @@ import {
 } from './entity-action'
 
 type RegistryRowBehaviourArgs<TRecord extends object, TRunContext> = {
-  role: string | undefined
+  access: Access
   definitions: EntityActionDefinition<TRecord, TRunContext>[]
   runContext: TRunContext
   tableBehaviour?: Omit<DataTableRowBehaviour<TRecord>, 'getRowContextActions'>
@@ -16,14 +17,14 @@ type RegistryRowBehaviourArgs<TRecord extends object, TRunContext> = {
 export function useRegistryRowBehaviour<TRecord extends object, TRunContext>(
   args: RegistryRowBehaviourArgs<TRecord, TRunContext>,
 ): DataTableRowBehaviour<TRecord> {
-  const { role, definitions, runContext, tableBehaviour } = args
+  const { access, definitions, runContext, tableBehaviour } = args
 
   return useMemo(
     () => ({
       ...tableBehaviour,
       getRowContextActions: (row) =>
-        toDataTableContextActions(definitions, role, row, runContext),
+        toDataTableContextActions(definitions, access, row, runContext),
     }),
-    [definitions, role, runContext, tableBehaviour],
+    [definitions, access, runContext, tableBehaviour],
   )
 }

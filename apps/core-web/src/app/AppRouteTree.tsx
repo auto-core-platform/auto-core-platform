@@ -10,14 +10,18 @@ import { WorkshopNamespaceLayout } from '@/features/workshop/WorkshopNamespaceLa
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { LightDocumentRoute } from '@/components/theme/LightDocumentRoute'
 import { useAuthSession } from '@/api/auth-session'
+import { AccessLoadFailed } from '@/access/AccessLoadFailed'
+import { RequirePermission } from '@/access/RequirePermission'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 
 function BankReconciliationGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
   const sessionQuery = useAuthSession()
-  if (sessionQuery.isPending) return <PageLoader />
+  const access = useAccess()
+  if (access.failed) return <AccessLoadFailed />
+  if (sessionQuery.isPending || !access.ready) return <PageLoader />
   const session = sessionQuery.data
-  const allowed =
-    session?.bankReconciliationEnabled === true &&
-    (session.activeRole === 'OWNER' || session.activeRole === 'ADMIN')
+  const allowed = session?.bankReconciliationEnabled === true && can(access, 'bank_reconciliation.read')
   return allowed ? <>{children}</> : <>{fallback}</>
 }
 
@@ -97,7 +101,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.vehicleStockDetail} element={<Lazy.VehicleStockDetail />} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['reports']} />}>
-                <Route path={APP_ROUTE_PATHS.workshopKpiReports} element={<Lazy.WorkshopKpiReportsPage />} />
+                <Route path={APP_ROUTE_PATHS.workshopKpiReports} element={<RequirePermission anyOf={['report.workshop_kpi.read']}><Lazy.WorkshopKpiReportsPage /></RequirePermission>} />
               </Route>
               <Route element={<LazyNamespaceLayout namespaces={['agent']} />}>
                 <Route
@@ -135,10 +139,10 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.purchaseBills} element={<Lazy.PurchaseBillsPage />} />
                 <Route path={APP_ROUTE_PATHS.purchaseBillNew} element={<Lazy.PurchaseBillCreatePage />} />
                 <Route path={APP_ROUTE_PATHS.purchaseBillDetail} element={<Lazy.PurchaseBillDetailPage />} />
-                <Route path={APP_ROUTE_PATHS.creditNotes} element={<Lazy.CreditNotesPage />} />
+                <Route path={APP_ROUTE_PATHS.creditNotes} element={<RequirePermission anyOf={['credit_note.read']}><Lazy.CreditNotesPage /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.creditNoteDetail} element={<Lazy.CreditNoteDetailPage />} />
-                <Route path={APP_ROUTE_PATHS.legacyOpenItems} element={<Lazy.LegacyOpenItemsPage />} />
-                <Route path={APP_ROUTE_PATHS.accountingExportReadiness} element={<Lazy.AccountingExportReadinessPage />} />
+                <Route path={APP_ROUTE_PATHS.legacyOpenItems} element={<RequirePermission anyOf={['legacy_open_item.read']}><Lazy.LegacyOpenItemsPage /></RequirePermission>} />
+                <Route path={APP_ROUTE_PATHS.accountingExportReadiness} element={<RequirePermission anyOf={['accounting_export.preview']}><Lazy.AccountingExportReadinessPage /></RequirePermission>} />
                 <Route
                   path={APP_ROUTE_PATHS.bankReconciliation}
                   element={
@@ -165,7 +169,7 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.platformTenants} element={<Lazy.PlatformTenantsPage />} />
               </Route>
               <Route element={<WorkshopNamespaceLayout />}>
-                <Route path={APP_ROUTE_PATHS.workshopEstimates} element={<Lazy.WorkshopEstimateList />} />
+                <Route path={APP_ROUTE_PATHS.workshopEstimates} element={<RequirePermission anyOf={['workshop.estimate.read']}><Lazy.WorkshopEstimateList /></RequirePermission>} />
                 <Route path={APP_ROUTE_PATHS.workshopIntake} element={<Lazy.IntakeDashboard />} />
                 <Route path={APP_ROUTE_PATHS.workshopOrders} element={<Lazy.WorkshopOrderList />} />
                 <Route

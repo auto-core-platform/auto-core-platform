@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react'
 
+import type { Access } from '@/access/access'
 import {
   executeEntityAction,
   filterEntityActions,
@@ -10,7 +11,7 @@ import { useShortcutHandler } from './shortcut-dispatcher'
 import { getFocusedDataTableRowId } from './shortcut-guard'
 
 type RegistryRowShortcutsArgs<TRecord extends { id: string }, TRunContext> = {
-  role: string | undefined
+  access: Access
   definitions: EntityActionDefinition<TRecord, TRunContext>[]
   runContext: TRunContext
   records: TRecord[]
@@ -19,7 +20,7 @@ type RegistryRowShortcutsArgs<TRecord extends { id: string }, TRunContext> = {
 export function useRegistryRowShortcuts<TRecord extends { id: string }, TRunContext>(
   args: RegistryRowShortcutsArgs<TRecord, TRunContext>,
 ): void {
-  const { role, definitions, runContext, records } = args
+  const { access, definitions, runContext, records } = args
 
   const recordById = useMemo(
     () => new Map(records.map((record) => [record.id, record])),
@@ -49,8 +50,8 @@ export function useRegistryRowShortcuts<TRecord extends { id: string }, TRunCont
     if (!record) {
       return false
     }
-    // Same predicates as the context menu and Cmd+K: role and per-record enabled state.
-    const action = filterEntityActions(definitions, role, record).find(
+    // Same predicates as the context menu and Cmd+K: permission and per-record enabled state.
+    const action = filterEntityActions(definitions, access, record).find(
       (definition) => definition.shortcutKey?.toLowerCase() === key,
     )
     if (!action) {

@@ -12,12 +12,12 @@ import deCommon from "../../../../../locales/de/common.json";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import * as vehiclesApi from "@/api/vehicles";
-import * as authApi from "@/api/auth-session";
+import { accessForRole } from "@/access/test-access";
 import { fetchWithAuth } from "@/api/client";
 import { SavedViewsProvider } from "@/features/saved-views/SavedViewsProvider";
 
 vi.mock("@/api/vehicles");
-vi.mock("@/api/auth-session");
+vi.mock("@/access/use-access", () => ({ useAccess: () => accessForRole("SALES") }));
 vi.mock("@/lib/download", () => ({ triggerBlobDownload: vi.fn() }));
 vi.mock("@/api/client", () => ({ fetchWithAuth: vi.fn() }));
 vi.mock("@/components/workshop/WorkshopOrderIntakeDialog", () => ({
@@ -53,9 +53,6 @@ describe("PickerlDueList", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockQueryClient.clear();
-    vi.mocked(authApi.useAuthSession).mockReturnValue({
-      data: { activeRole: "SALES" },
-    } as never);
     vi.mocked(vehiclesApi.usePickerlDueList).mockReturnValue({
       data: {
         data: [],

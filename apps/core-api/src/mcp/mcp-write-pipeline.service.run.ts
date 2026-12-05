@@ -14,9 +14,9 @@ import {
 import { runMcpWritePipeline } from './mcp-write-pipeline.run.js';
 import type {
   McpWriteExecution,
+  McpWriteExecutionName,
   McpWriteToolContext,
 } from './mcp-write-pipeline.types.js';
-import type { McpWriteToolName } from './mcp.constants.js';
 
 export type McpWritePipelineServiceHost = {
   commitDeps: McpWritePipelineCommitDeps;
@@ -29,7 +29,8 @@ export type McpWritePipelineServiceHost = {
   workshopEstimateSendPropose: WorkshopEstimateSendProposeService;
 };
 
-const logActionType = (toolName: McpWriteToolName): string => `mcp.${toolName}`;
+const logActionType = (toolName: McpWriteExecutionName): string =>
+  `mcp.${toolName}`;
 
 export function runMcpWritePipelineService(
   pipeline: McpWritePipelineServiceHost,

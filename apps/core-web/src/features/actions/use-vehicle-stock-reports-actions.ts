@@ -4,7 +4,7 @@ import type { NavigateFunction } from 'react-router-dom'
 
 import { executeEntityAction } from './entity-action'
 import { useActionParamDispatch } from './use-action-dialog-param'
-import { useActiveSessionRole } from './use-active-session-role'
+import { useActionAccess } from './use-action-access'
 import {
   createVehicleStockReportsActions,
   listVehicleStockReportsActions,
@@ -22,17 +22,17 @@ export function useVehicleStockReportsActions(
   context: VehicleStockReportsActionContext & { navigate: NavigateFunction },
   ready = true,
 ) {
-  const role = useActiveSessionRole()
+  const access = useActionAccess()
   const actions = useMemo(() => createVehicleStockReportsActions(t), [t])
   const list = useMemo(() => listVehicleStockReportsActions(t), [t])
   useActionParamDispatch((actionId) => {
-    if (role === undefined || !ready) return false
+    if (!access.ready || !ready) return false
     const action = list.find((item) => item.id === actionId)
     if (!action) return false
-    if (action.isAllowedForRole(role) && action.isEnabled(record)) {
+    if (action.isAllowed(access) && action.isEnabled(record)) {
       executeEntityAction(action, record, context)
     }
     return true
   })
-  return { role, actions }
+  return { access, actions }
 }

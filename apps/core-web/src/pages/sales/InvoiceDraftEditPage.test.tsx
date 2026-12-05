@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import InvoiceDraftEditPage from './InvoiceDraftEditPage'
 import { deSales } from '@/test/de-sales'
 import deCommon from '../../../../../locales/de/common.json'
@@ -21,6 +22,7 @@ import { format } from 'date-fns'
 
 const mockNavigate = vi.fn()
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return {

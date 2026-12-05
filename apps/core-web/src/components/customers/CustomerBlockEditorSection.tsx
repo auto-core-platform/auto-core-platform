@@ -16,12 +16,9 @@ import {
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { canEditCustomerBlock } from '@/access/legacy-roles'
 import { getErrorMessage } from '@/lib/error-utils'
 import { CustomerBlockBadge, type CustomerBlockLevelValue } from './CustomerBlockBadge'
-
-export function canEditCustomerBlock(role?: string): boolean {
-  return role === 'OWNER' || role === 'ADMIN'
-}
 
 export function CustomerBlockEditorSection({
   customerId,

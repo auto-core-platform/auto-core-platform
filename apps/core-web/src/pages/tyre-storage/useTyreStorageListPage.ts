@@ -1,4 +1,5 @@
 import type { TyreStorageListFilterState } from '@/features/tyre-storage/tyre-storage-list-model'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 
 import { useTyreStorageListData } from './useTyreStorageListData'
@@ -24,5 +25,5 @@ export function useTyreStorageListPage() {
   const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 25 })
   const data = useTyreStorageListData(toFilterState(filterState), queryParams)
 
-  return { ...filterState, ...data, tableState }
+  return { ...filterState, ...data, tableState, access: useActionAccess() }
 }

@@ -14,6 +14,7 @@ import {
   seedLoadedPages,
   type PageRequest,
 } from './data-table-infinite-test-utils'
+import { accessForRole } from '@/access/test-access'
 import type { DataTableRowBehaviour } from './data-table-row-behaviour'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
@@ -291,7 +292,7 @@ describe('DataTable list mode', () => {
         <Harness
           rowBehaviour={{
             getRowContextActions: (row) =>
-              toDataTableContextActions(definitions, 'ADMIN', { id: row.id } as Customer, {
+              toDataTableContextActions(definitions, accessForRole('ADMIN'), { id: row.id } as Customer, {
                 navigate: vi.fn(),
                 onDelete,
                 t: ((key: string) => key) as never,

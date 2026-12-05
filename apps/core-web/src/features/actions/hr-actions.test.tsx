@@ -3,6 +3,8 @@ import type { TFunction } from 'i18next'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import HrEmployeesPage from '@/pages/hr/HrEmployeesPage'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import deHr from '../../../../../locales/de/hr.json'
@@ -16,6 +18,8 @@ import {
 import baseline from './registry-parity.baseline.json'
 
 registerGermanUiForTests()
+
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { activeRole: 'ADMIN' }, isLoading: false }),
@@ -46,13 +50,13 @@ describe('HR registry actions (AUT-708)', () => {
     { role: 'ADMIN', expected: ['hrEmployee.create', 'hrLeave.book', 'hrLeave.previousMonth', 'hrLeave.nextMonth'] },
     { role: 'SALES', expected: ['hrLeave.book', 'hrLeave.previousMonth', 'hrLeave.nextMonth'] },
     { role: 'TECH', expected: ['hrLeave.book'] },
-    { role: '', expected: [] },
-  ])('gates HR actions by role ($role)', ({ role, expected }) => {
+    { role: null, expected: [] },
+  ] as { role: FixtureRole | null; expected: string[] }[])('gates HR actions by role ($role)', ({ role, expected }) => {
     const actions = [
       createHrEmployeeActions(hrT).create,
       ...Object.values(createHrLeavePageActions(hrT)),
     ]
-    expect(filterEntityActions(actions, role, {}).map((action) => action.id)).toEqual(expected)
+    expect(filterEntityActions(actions, accessForRole(role), {}).map((action) => action.id)).toEqual(expected)
   })
 
   it('opens the create employee dialog via ?action=hrEmployee.create from Cmd+K', () => {

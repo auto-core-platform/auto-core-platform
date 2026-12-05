@@ -1,4 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -60,7 +62,7 @@ const { mocks, defaultSettings } = vi.hoisted(() => {
   }
 
   const mocks = {
-    activeRole: 'ADMIN' as string,
+    role: 'ADMIN' as FixtureRole,
     settings: defaultSettings,
     isSettingsError: false,
     refetchSettings: vi.fn(),
@@ -86,11 +88,8 @@ vi.mock('sonner', () => ({
   },
 }))
 
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({
-    data: { activeRole: mocks.activeRole },
-    isLoading: false,
-  }),
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(mocks.role),
 }))
 
 vi.mock('@/api/useCatalogProviderSettings', () => ({
@@ -162,7 +161,7 @@ describe('VehicleDataSettingsPanel', () => {
   })
 
   beforeEach(() => {
-    mocks.activeRole = 'ADMIN'
+    mocks.role = 'ADMIN'
     mocks.settings = defaultSettings
     mocks.isSettingsError = false
     mocks.refetchSettings.mockReset()
@@ -206,7 +205,7 @@ describe('VehicleDataSettingsPanel', () => {
   })
 
   it('does not fetch or save for TECH users', () => {
-    mocks.activeRole = 'TECH'
+    mocks.role = 'TECH'
     renderTab()
 
     expect(screen.getByText(deSettings.vehicleData.noAccess)).toBeInTheDocument()

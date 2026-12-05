@@ -9,6 +9,8 @@ import {
   type NavigateFunction,
 } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 
 import deCommon from '../../../../../locales/de/common.json'
 import { createCustomerRowActions } from '@/features/actions/customer-row-actions'
@@ -70,14 +72,15 @@ function CustomerRowShortcutHarness({
   definitions = createCustomerRowActions(customerT),
 }: {
   records: Customer[]
-  role?: string
+  role?: FixtureRole | null
   navigate?: NavigateFunction
   definitions?: ReturnType<typeof createCustomerRowActions>
 }) {
   const runContext = { navigate, onDelete: vi.fn(), t: customerT }
 
+  const access = useMemo(() => accessForRole(role), [role])
   useRegistryRowShortcuts({
-    role,
+    access,
     definitions,
     runContext,
     records,
@@ -155,13 +158,15 @@ describe('shortcut guard', () => {
   })
 })
 
+const adminAccess = accessForRole('ADMIN')
+
 describe('useRegistryRowShortcuts', () => {
   it('runs the open action for the focused row', () => {
     const navigate = vi.fn() as NavigateFunction
     const Harness = () => {
       const definitions = createCustomerRowActions(customerT)
       useRegistryRowShortcuts({
-        role: 'ADMIN',
+        access: adminAccess,
         definitions,
         runContext: { navigate, onDelete: vi.fn(), t: customerT },
         records: [customerA, customerB],
@@ -216,11 +221,11 @@ describe('useRegistryRowShortcuts', () => {
     expect(navigate).not.toHaveBeenCalled()
   })
 
-  it('does not run actions filtered out by role', () => {
+  it('does not run actions filtered out by permission', () => {
     const navigate = vi.fn() as NavigateFunction
     const definitions = createCustomerRowActions(customerT).map((definition) =>
       definition.id === ENTITY_ACTION_IDS.customerOpen
-        ? { ...definition, isAllowedForRole: () => false }
+        ? { ...definition, isAllowed: () => false }
         : definition,
     )
     render(
@@ -455,7 +460,7 @@ function CustomerListHarness({
   navigate = vi.fn() as NavigateFunction,
 }: {
   records?: Customer[]
-  actorRole?: string
+  actorRole?: FixtureRole | null
   navigate?: NavigateFunction
 }) {
   const definitions = useMemo(() => createCustomerRowActions(customerT), [])
@@ -464,8 +469,9 @@ function CustomerListHarness({
     [navigate],
   )
   const tableBehaviour = useMemo(() => ({ onRowClick: vi.fn() }), [])
-  useRegistryRowShortcuts({ role: actorRole, definitions, runContext, records })
-  const rowBehaviour = useRegistryRowBehaviour({ role: actorRole, definitions, runContext, tableBehaviour })
+  const access = useMemo(() => accessForRole(actorRole), [actorRole])
+  useRegistryRowShortcuts({ access, definitions, runContext, records })
+  const rowBehaviour = useRegistryRowBehaviour({ access, definitions, runContext, tableBehaviour })
 
   return (
     <DataTable
@@ -521,8 +527,8 @@ describe('single-key shortcuts (AUT-877, ADR-0036 R5)', () => {
     expect(rowEl('cust-a')).toHaveFocus()
   })
 
-  // Regression: row actions ran without the normal role predicate, or more than once per press.
-  it('SCENARIO 2: a registry shortcutKey on a focused row runs the action once, and only when the role allows it', () => {
+  // Regression: row actions ran without the normal permission predicate, or more than once per press.
+  it('SCENARIO 2: a registry shortcutKey on a focused row runs the action once, and only when the permission allows it', () => {
     const navigate = vi.fn() as NavigateFunction
     const { unmount } = renderShell(<CustomerListHarness navigate={navigate} />)
 
@@ -533,7 +539,7 @@ describe('single-key shortcuts (AUT-877, ADR-0036 R5)', () => {
     unmount()
 
     const deniedNavigate = vi.fn() as NavigateFunction
-    renderShell(<CustomerListHarness navigate={deniedNavigate} actorRole="" />)
+    renderShell(<CustomerListHarness navigate={deniedNavigate} actorRole={null} />)
     rowEl('cust-b').focus()
     pressKey(document, 'o')
     expect(deniedNavigate).not.toHaveBeenCalled()
