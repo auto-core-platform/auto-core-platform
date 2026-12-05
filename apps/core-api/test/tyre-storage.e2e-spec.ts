@@ -228,6 +228,64 @@ describe('Tyre storage (e2e)', () => {
     await teardownTestApp(app);
   });
 
+  it('AUT-1135: settings carry tyre flags and prepare lead time with validation and role gate', async () => {
+    const base = {
+      summerSwapMonth: 3,
+      summerSwapDay: 1,
+      winterSwapMonth: 10,
+      winterSwapDay: 1,
+      dueForSwapDays: 30,
+    };
+    const put = (body: Record<string, unknown>) =>
+      request(app.getHttpServer())
+        .put('/api/tyre-sets/settings')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ ...base, ...body });
+
+    const saved = await put({
+      tyreQrScanEnabled: true,
+      tyrePrepareListEnabled: true,
+      tyreStorageReceiptEnabled: true,
+      prepareLeadWorkingDays: 3,
+    }).expect(200);
+    expect(saved.body).toMatchObject({
+      tyreQrScanEnabled: true,
+      tyrePrepareListEnabled: true,
+      tyreStorageReceiptEnabled: true,
+      prepareLeadWorkingDays: 3,
+    });
+    const read = await request(app.getHttpServer())
+      .get('/api/tyre-sets/settings')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(read.body.prepareLeadWorkingDays).toBe(3);
+
+    const kept = await put({}).expect(200);
+    expect(kept.body).toMatchObject({
+      tyreQrScanEnabled: true,
+      prepareLeadWorkingDays: 3,
+    });
+
+    await put({ prepareLeadWorkingDays: 0 }).expect(400);
+    await put({ prepareLeadWorkingDays: 11 }).expect(400);
+
+    await tenantPrisma.tenantMember.updateMany({
+      where: { tenant_id: tenantId, user_id: userId },
+      data: { role: 'TECH' },
+    });
+    try {
+      await put({ prepareLeadWorkingDays: 3 }).expect(403);
+    } finally {
+      await tenantPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        data: { role: 'ADMIN' },
+      });
+      await tenantPrisma.tyreStorageSettings.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+    }
+  });
+
   it('AUT-1132: new settings rows default all tyre flags off and lead time 1; session reads them', async () => {
     const missing = await request(app.getHttpServer())
       .get('/api/auth/me')
