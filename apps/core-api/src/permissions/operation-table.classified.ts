@@ -23,6 +23,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'public',
     'Unauthenticated liveness probe.',
   ),
+  'AutoscanSoapController.handle': classified(
+    'service_job',
+    'autoscan SOAP endpoint. No session; ScannerAuthGuard checks the Basic credentials and the AuthenticationToken, and each operation checks the linked user (ADR-0044).',
+  ),
   'AuthController.getMe': ownSession(
     'Own session. Resolves the memberships and active tenant. Mechanic-accessible.',
     EVERY_ROLE,
@@ -126,6 +130,18 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
   'PublicOnlineBookingController.listSlots': classified(
     'public',
     'Free booking slots by public slug. Per-IP throttle, generic 404, no customer data.',
+  ),
+  'OnlineBookingPublicController.challenge': classified(
+    'public',
+    'Public online booking by site slug. Per-IP throttle, generic 404 when off.',
+  ),
+  'OnlineBookingPublicController.submit': classified(
+    'public',
+    'Public online booking by site slug. ALTCHA, per-IP throttle, generic 404 when off.',
+  ),
+  'OnlineBookingPublicController.verify': classified(
+    'public',
+    'Public online booking by site slug. Email code, idempotency key, per-IP throttle, generic 404 when off.',
   ),
   'PublicCustomerConsentUnsubscribeController.unsubscribe': classified(
     'public',

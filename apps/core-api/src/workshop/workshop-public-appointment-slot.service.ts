@@ -130,7 +130,7 @@ export class WorkshopPublicAppointmentSlotService {
     }
 
     // Distinguish the reason: with no bookings, is the window valid for the site calendar?
-    const empty = findWorkshopSlots({ ...slotInput, orders: [] });
+    const empty = findWorkshopSlots({ ...slotInput, orders: [], holds: [] });
     if (empty.some((slot) => slot.startAt.getTime() === startMs)) {
       throw slotUnavailable();
     }
@@ -138,6 +138,7 @@ export class WorkshopPublicAppointmentSlotService {
     const broad = findWorkshopSlots({
       ...slotInput,
       orders: [],
+      holds: [],
       range: { from: new Date(startMs - dayMs), to: new Date(startMs + dayMs) },
     });
     const coversStart = broad.some(

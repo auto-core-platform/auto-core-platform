@@ -6,6 +6,17 @@ export type PublicOnlineBookingSite = {
   tenantId: string;
   siteId: string;
   onlineBookingEnabled: boolean;
+  /** Per-site limits of ADR-0041 §3, used by the booking request path (AUT-1151). */
+  limits: PublicBookingLimits;
+};
+
+export type PublicBookingLimits = {
+  dailyOnlineCap: number;
+  maxOpenHolds: number;
+  onlineSharePercent: number;
+  holdTtlHours: number;
+  minLeadHours: number;
+  maxDaysAhead: number;
 };
 
 /**
@@ -24,15 +35,34 @@ export class PublicOnlineBookingLookup {
         id: true,
         tenant_id: true,
         tenant: { select: { is_active: true, online_booking_enabled: true } },
+        onlineBookingSettings: {
+          select: {
+            daily_online_cap: true,
+            max_open_holds: true,
+            online_share_percent: true,
+            hold_ttl_hours: true,
+            min_lead_hours: true,
+            max_days_ahead: true,
+          },
+        },
       },
     });
-    if (!row || !row.tenant.is_active) {
+    const settings = row?.onlineBookingSettings;
+    if (!row || !settings || !row.tenant.is_active) {
       return null;
     }
     return {
       tenantId: row.tenant_id,
       siteId: row.id,
       onlineBookingEnabled: row.tenant.online_booking_enabled,
+      limits: {
+        dailyOnlineCap: settings.daily_online_cap,
+        maxOpenHolds: settings.max_open_holds,
+        onlineSharePercent: settings.online_share_percent,
+        holdTtlHours: settings.hold_ttl_hours,
+        minLeadHours: settings.min_lead_hours,
+        maxDaysAhead: settings.max_days_ahead,
+      },
     };
   }
 }

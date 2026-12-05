@@ -46,6 +46,7 @@ const measuredWheel: TyreWheel = {
   treadInnerMm: wheel.treadInnerMm ?? null,
   treadOuterMm: wheel.treadOuterMm ?? null,
   id: 'wheel-1',
+  damages: [],
   brand: null,
   model: null,
   size: null,

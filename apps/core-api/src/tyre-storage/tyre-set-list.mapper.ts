@@ -20,6 +20,7 @@ type TyreSetListRow = Prisma.TyreSetGetPayload<{
 export function toTyreSetListRowDto(row: TyreSetListRow): TyreSetResponseDto {
   return {
     id: row.id,
+    number: row.number,
     customerId: row.customer_id,
     vehicleId: row.vehicle_id,
     siteId: row.site_id,

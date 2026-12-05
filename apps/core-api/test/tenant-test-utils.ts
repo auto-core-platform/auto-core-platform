@@ -589,6 +589,9 @@ export async function cleanupTestTenantGraph(
   await tenantPrisma.tyreSetEvent.deleteMany({});
   await tenantPrisma.tyreSet.deleteMany({});
   await tenantPrisma.workshopOrder.deleteMany({});
+  await tenantPrisma.workshopBookingRequestIdempotency.deleteMany({});
+  await tenantPrisma.workshopBookingRequest.deleteMany({});
+  await tenantPrisma.workshopAltchaChallenge.deleteMany({});
   await tenantPrisma.bay.deleteMany({});
   await tenantPrisma.workshopOnlineBookingSettings.deleteMany({});
   await tenantPrisma.workshopAppointmentType.deleteMany({});
@@ -705,6 +708,10 @@ export async function cleanupTestTenantGraph(
   );
   await prisma.$executeRawUnsafe(
     `DELETE FROM purchase_order_sequences WHERE tenant_id = $1`,
+    tenantId,
+  );
+  await prisma.$executeRawUnsafe(
+    `DELETE FROM tyre_set_sequences WHERE tenant_id = $1`,
     tenantId,
   );
   for (const table of ['push_devices', 'push_preferences']) {

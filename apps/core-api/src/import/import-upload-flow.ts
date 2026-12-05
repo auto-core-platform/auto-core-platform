@@ -36,7 +36,11 @@ import {
   type StoredImportFileRef,
 } from './import-file.storage.js';
 import { openImportSourceRows } from './import-error-report.source.js';
-import type { ImportJobOptions, ImportJobTotals } from './import.types.js';
+import type {
+  ImportDocumentTotalsControl,
+  ImportJobOptions,
+  ImportJobTotals,
+} from './import.types.js';
 import { computeDryRunTotals } from './import-totals.util.js';
 import { parseMigrationManifestFromDryRunOptions } from './canonical-migration-import/canonical-migration-import.options.js';
 import { assertCanonicalMigrationUploadAllowed } from './migration-manifest-upload.guard.js';
@@ -81,6 +85,8 @@ export class ImportUploadFlow {
     );
     const migrationManifest =
       parseMigrationManifestFromDryRunOptions(optionsJson);
+    const documentTotals = (migrationManifest?.control_totals.document_totals ??
+      []) as ImportDocumentTotalsControl[];
     const options: ImportJobOptions = {
       ...normalizeImportOptions(optionsJson, sourceSystem),
       ...(migrationManifest
@@ -91,6 +97,9 @@ export class ImportUploadFlow {
                   stock_value_control:
                     migrationManifest.control_totals.stock_value,
                 }
+              : {}),
+            ...(documentTotals.length > 0
+              ? { document_totals_control: documentTotals }
               : {}),
           }
         : {}),

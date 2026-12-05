@@ -116,7 +116,7 @@ export class ScannerRequestResolver {
   }
 }
 
-function refuse(
+export function refuse(
   principal: ScannerPrincipal,
   code: ScannerErrorCode,
 ): ScannerError {

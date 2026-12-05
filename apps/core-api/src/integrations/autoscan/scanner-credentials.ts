@@ -77,10 +77,11 @@ export async function hashScannerCredentials(
 /**
  * Checks both secrets in constant time. Both checks always run, so the time does not reveal which one failed.
  * With no integration row (`stored` is null) the same work runs against a decoy and the result is false.
+ * Without a presented token only the access key is checked: `GetHealth` carries no token (ADR-0044 section 1).
  */
 export async function verifyScannerCredentials(
   integrationId: string,
-  presented: { accessKey: string; authenticationToken: string },
+  presented: { accessKey: string; authenticationToken?: string },
   stored: { accessKeyHash: string; tokenHash: string } | null,
   pepper: Buffer,
 ): Promise<boolean> {
@@ -91,12 +92,14 @@ export async function verifyScannerCredentials(
       stored?.accessKeyHash ?? DECOY_DIGEST,
       pepper,
     ),
-    verifyApiKeySecret(
-      tokenLabel(integrationId),
-      presented.authenticationToken,
-      stored?.tokenHash ?? DECOY_DIGEST,
-      pepper,
-    ),
+    presented.authenticationToken === undefined
+      ? Promise.resolve(true)
+      : verifyApiKeySecret(
+          tokenLabel(integrationId),
+          presented.authenticationToken,
+          stored?.tokenHash ?? DECOY_DIGEST,
+          pepper,
+        ),
   ]);
   return stored !== null && keyOk && tokenOk;
 }

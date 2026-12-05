@@ -329,7 +329,7 @@
       "selectCustomerToCreate": "Wählen Sie in den Filtern einen Kunden, um hier einen Satz anzulegen",
       "filters": {
         "plateVin": "Kennzeichen / FIN",
-        "searchPlateVin": "Kennzeichen oder FIN",
+        "searchPlateVin": "Kennz., FIN, TS-Nr.",
         "customer": "Kunde",
         "season": "Saison",
         "status": "Status",
@@ -347,6 +347,7 @@
         "disposed": "Entsorgt"
       },
       "columns": {
+        "number": "Nummer",
         "label": "Bezeichnung",
         "customer": "Kunde",
         "phone": "Telefon",
@@ -390,6 +391,7 @@
       "eventTimeline": "Ereignisverlauf"
     },
     "printTag": {
+      "number": "Nr.: {{value}}",
       "rack": "Regal: {{value}}",
       "dot": "DOT: {{value}}",
       "tread": "Profil: {{value}} mm",
