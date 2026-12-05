@@ -21,6 +21,7 @@ import {
   SUPPLIER_PRICE_LIST_TEMPLATE,
   TYRE_SET_TEMPLATE,
   VEHICLE_DUE_DATE_TEMPLATE,
+  VEHICLE_NOTICE_TEMPLATE,
   VEHICLE_PARTY_TEMPLATE,
   VEHICLE_TEMPLATE,
   VENDOR_TEMPLATE,
@@ -36,6 +37,7 @@ import type { SupplierChunkedApplyRunner } from './supplier-price-list-apply.run
 import { SupplierPriceListImportHandler } from './supplier-price-list-import.handler.js';
 import { TyreSetImportHandler } from './tyre-set-import.handler.js';
 import { VehicleDueDateImportHandler } from './vehicle-due-date-import.handler.js';
+import { VehicleNoticeImportHandler } from './vehicle-notice-import.handler.js';
 import { VehicleImportHandler } from './vehicle-import.handler.js';
 import { VehiclePartyImportHandler } from './vehicle-party-import.handler.js';
 import { VendorImportHandler } from './vendor-import.handler.js';
@@ -132,6 +134,13 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     wizard: false,
     createHandler: (deps) =>
       new VehicleDueDateImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.VEHICLE_NOTICE]: {
+    template: VEHICLE_NOTICE_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: false,
+    createHandler: (deps) =>
+      new VehicleNoticeImportHandler(deps.prisma, deps.audit, deps.rowRunner),
   },
   [ImportEntityType.LEGACY_OPEN_ITEM]: {
     template: LEGACY_OPEN_ITEM_TEMPLATE,

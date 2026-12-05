@@ -86,4 +86,5 @@ export interface UndoEntityRecord {
   updatedAt?: Date;
   status?: string;
   resolved_workshop_order_id?: string | null;
+  resolved_by_user_id?: string | null;
 }

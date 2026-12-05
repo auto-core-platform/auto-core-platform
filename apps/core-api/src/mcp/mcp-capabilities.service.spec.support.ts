@@ -59,9 +59,12 @@ export const TENANT_A_RULES: Record<string, ResolvedAgentPolicyRule | null> = {
     'invoice.create_draft_from_workshop_order',
     { enabled: false },
   ),
-  'estimate.send_customer_message': policyRule('estimate.send_customer_message', {
-    enabled: false,
-  }),
+  'estimate.send_customer_message': policyRule(
+    'estimate.send_customer_message',
+    {
+      enabled: false,
+    },
+  ),
   'workshop.media_upload_slot': policyRule('workshop.media_upload_slot', {
     enabled: false,
   }),
@@ -82,6 +85,10 @@ export const TENANT_A_RULES: Record<string, ResolvedAgentPolicyRule | null> = {
     enabled: false,
   }),
   'vehicle.update': policyRule('vehicle.update', {
+    tier: AgentPolicyTier.PROPOSE,
+    enabled: false,
+  }),
+  'vehicle_notice.create': policyRule('vehicle_notice.create', {
     tier: AgentPolicyTier.PROPOSE,
     enabled: false,
   }),

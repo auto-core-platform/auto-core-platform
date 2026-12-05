@@ -11,6 +11,7 @@ export const CUSTOMER_POLICY_ACTION_TYPES = {
 export const VEHICLE_POLICY_ACTION_TYPES = {
   create: 'vehicle.create',
   update: 'vehicle.update',
+  noticeCreate: 'vehicle_notice.create',
 } as const;
 
 type CodePlatformDefault = {
@@ -38,6 +39,10 @@ const CODE_PLATFORM_DEFAULTS: Record<string, CodePlatformDefault> = {
     enabled: false,
   },
   [VEHICLE_POLICY_ACTION_TYPES.update]: {
+    tier: AgentPolicyTier.PROPOSE,
+    enabled: false,
+  },
+  [VEHICLE_POLICY_ACTION_TYPES.noticeCreate]: {
     tier: AgentPolicyTier.PROPOSE,
     enabled: false,
   },

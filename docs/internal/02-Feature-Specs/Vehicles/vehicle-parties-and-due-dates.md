@@ -83,18 +83,22 @@ The codes are listed in `CLIENT_SAFE_HTTP_ERROR_CODES`, otherwise the global fil
 - `INSPECTION_57A` creates a `VehicleInspectionRecord` (`PICKERL_57A`, `LEGACY_IMPORT`) with no `ExternalInspectionResult` and no tolerance months. It appears in the Pickerl due list. Evidence is immutable: a changed replay blocks. The optional report reference is checked for uniqueness per vehicle but has no target column.
 - `SERVICE` creates one `OPEN` `SERVICE_DUE` notice (title `Service`, `LEGACY_IMPORT`). `external_ref` is required and unique per vehicle; a natural-key match without a mapping is a conflict. A locally resolved notice is never reopened or overwritten.
 
+- `vehicle_notices.csv` (`VEHICLE_NOTICE`, API-only, not in the wizard) creates notices with source `LEGACY_IMPORT`, no resolver and no order. `external_ref` is required for CAMPAIGN, RECALL and SERVICE_DUE; `resolved_at` is required for DONE and DISMISSED and blank for OPEN. Identical REMARK or WARNING tuples and a repeated natural key (vehicle, type, `external_ref`) block. A mapped id cannot change type or vehicle. A resolved notice is immutable and an identical replay is skipped; an OPEN notice is updated, or moved to DONE or DISMISSED, only with `update_existing`. Undo restores the before snapshot.
+
 ## UI (vehicle and customer screens)
 
 - Vehicle detail shows a "Parties" card: the main contact (the active OWNER, else `Vehicle.customer_id` without a backfill and with a hint), the active parties by role, and a collapsible history that includes previous owners. Users with OWNER, ADMIN or SALES can add a party (role, customer, optional start day) and end an active one; other roles see the lists only. After a write the vehicle and customer caches are invalidated, so the main contact refreshes.
-- Vehicle detail shows the open due dates (`open_due_dates`) read only. Creating and resolving them is AUT-642.
+- Vehicle detail shows the open due dates (`open_due_dates`) read only.
+- Vehicle detail also has a "Hinweise" (notices) panel, open first. OWNER, ADMIN and SALES create and edit open `REMARK` and `WARNING` notices, mark `CAMPAIGN` and `RECALL` notices done (optionally linked to a workshop order of the same vehicle) and dismiss notices; other roles read only. The list "Offene Aktionen" (`/vehicles/open-campaigns`, hidden for TECH, in Cmd+K) shows open campaigns and recalls across vehicles, filterable by campaign code and make.
+- A banner lists the open campaigns, recalls and warnings of the vehicle at check-in, order creation, the order detail and the mechanic task view. On an order, campaigns and recalls have the quick action "add campaign task": it creates a workshop task and plans the notice on that order (`resolved_workshop_order_id` while the notice stays `OPEN`). When the order reaches `COMPLETED`, every open notice planned on it becomes `DONE` (with an audit row).
 - The Pickerl record list labels `LEGACY_IMPORT` records "Altdaten-Import". The record table has no edit or delete actions, so imported records are immutable in the UI as well as in the API.
 - The customer vehicles tab lists vehicles by party role with validity and an active or ended status. Deleting a customer shows the translated message for each delete code above.
 - The intake dialog does not show `suggested_bill_to` yet. The API field is available; the payer selection and `WorkshopOrder.bill_to_customer_id` stay out of scope (AUT-638, AUT-640, AUT-646).
 
-## MCP (read only)
+## MCP
 
-`get_vehicle` carries `parties` and `open_due_dates`. `get_vehicle_context` has two new tenant-wide sections: `parties` (active parties with role, customer, validity) and `due_dates` (current `pickerl_due` and the open service-due notices). There is no MCP write for either.
+`get_vehicle` carries `parties`, `open_due_dates` and `open_notices`. `get_vehicle_context` has two new tenant-wide sections: `parties` (active parties with role, customer, validity) and `due_dates` (current `pickerl_due` and the open service-due notices). `get_vehicle_context` also lists the open `notices`. Creating a notice is a PROPOSE-tier tool (`propose_vehicle_notice_create`, policy action `vehicle_notice.create`): it needs human approval. There is no MCP write for parties or due dates.
 
 ## Not in this slice
 
-Notice create, resolve, the open-notices list and import (AUT-642), payer selection and split invoicing (AUT-638, AUT-640, AUT-646), scheduled activation of future-dated parties, reminders and notifications.
+Payer selection and split invoicing (AUT-638, AUT-640, AUT-646), scheduled activation of future-dated parties, reminders and notifications.

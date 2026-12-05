@@ -29,6 +29,7 @@ import {
   ShoppingCart,
   Store,
   Truck,
+  TriangleAlert,
   UserRound,
   Users,
   Wrench,
@@ -222,7 +223,8 @@ export const NAV_GROUPS: readonly NavGroup[] = [
           pathname.startsWith('/vehicles') &&
           !pathname.startsWith('/vehicles/stock') &&
           !pathname.startsWith('/vehicles/pickerl-due') &&
-          !pathname.startsWith('/vehicles/gewaehrleistung-due'),
+          !pathname.startsWith('/vehicles/gewaehrleistung-due') &&
+          !pathname.startsWith('/vehicles/open-campaigns'),
       },
       {
         id: 'pickerl-due',
@@ -239,6 +241,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: ShieldCheck,
         isVisible: alwaysVisible,
         isActive: prefixMatch('/vehicles/gewaehrleistung-due'),
+      },
+      {
+        id: 'open-campaigns',
+        labelKey: 'modules.openCampaigns',
+        to: APP_ROUTE_PATHS.vehicleOpenCampaigns,
+        icon: TriangleAlert,
+        isVisible: (context) => context.activeRole !== 'TECH',
+        isActive: prefixMatch('/vehicles/open-campaigns'),
       },
       {
         id: 'vehicle-stock',

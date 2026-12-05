@@ -14,6 +14,8 @@ import type { CustomerNote } from '@/api/customers'
 import { createCustomerNoteActions, type useCustomerNoteActionMutations } from '@/features/actions/customer-note-actions'
 import type { EntityActionChild, EntityActionDefinition } from '@/features/actions/entity-action'
 import type { VehiclePartyResponse } from '@/api/vehicles'
+import type { VehicleNotice } from '@/api/vehicle-notices'
+import { createVehicleNoticePaletteActions } from '@/features/actions/vehicle-notice-actions'
 import { customerServiceVehicleChoices, createCustomerPageActions, createVehiclePageActions, createVehiclePartyEndAction, createVehicleInspectionActions } from '@/features/actions/customer-vehicle-page-actions'
 import { canManageCustomerNotes, canManageVehicleParties, isWorkshopOrderLockedStatus } from '@/features/actions/action-role-predicates'
 import { formatPartyCustomerName, formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
@@ -41,7 +43,7 @@ import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import type { WorkshopOrderRowActionContext } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderRowActions, createWorkshopOrderTyreMeasurementAction } from '@/features/actions/work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from '@/features/actions/work-order-undo-notes-action'
-import { createWorkOrderDetailActions } from '@/features/actions/work-order-detail-actions'
+import { createWorkOrderDetailActions, type WorkOrderNoticeTarget } from '@/features/actions/work-order-detail-actions'
 import { createWorkOrderEstimateActions } from '@/features/actions/work-order-estimate-actions'
 import { createWorkOrderMeasurementActions } from '@/features/actions/work-order-measurement-actions'
 import { createWarrantyClaimActions } from '@/features/actions/warranty-claim-actions'
@@ -93,6 +95,8 @@ type PaletteRecords = {
   customerNotes?: CustomerNote[]
   vehicle?: Vehicle
   vehicleParties?: VehiclePartyResponse[]
+  vehicleNotices?: VehicleNotice[]
+  noticeTargets?: WorkOrderNoticeTarget[]
   inspection?: { connectionId?: string; openOrder?: { id: string } | null }
   estimate?: WorkshopEstimateVersionDetail
   tyreSet?: TyreSet
@@ -166,7 +170,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   const detailItems = mapRegistryActionsToPalette(
     createWorkOrderDetailActions(workshop),
     input.role,
-    order,
+    { ...order, noticeTargets: input.records.noticeTargets },
     input.runContexts.workshop,
     describeOrder,
   )
@@ -316,7 +320,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
   if (!vehicle) return []
   const t = input.translations.vehicles
   const context = input.runContexts.vehicle
-  const { edit, startService, changeCustomer, addParty, back } = createVehiclePageActions(t)
+  const { edit, startService, changeCustomer, addParty, addNotice, back } = createVehiclePageActions(t)
   const onEnd = context.onEndParty
   const activeParties = input.records.vehicleParties?.filter((party) => party.is_active) ?? []
   const endAction = createVehiclePartyEndAction(t)
@@ -339,7 +343,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
     ...buildVehiclePaletteContextActions(
       [
         ...createVehicleRowActions(t),
-        edit, startService, changeCustomer, addParty,
+        edit, startService, changeCustomer, addParty, addNotice,
         ...(context.pathname === APP_ROUTE_PATHS.vehicleDetail.replace(':id', vehicle.id) ? [back] : []),
       ],
       input.role,
@@ -348,6 +352,13 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
       input.translations.nav,
     ),
     ...endPartyItems,
+    ...mapRegistryActionsToPalette(
+      createVehicleNoticePaletteActions(t, input.records.vehicleNotices ?? []),
+      input.role,
+      { id: vehicle.id },
+      context,
+      () => '',
+    ),
     ...(input.records.inspection
       ? mapRegistryActionsToPalette(
           Object.values(createVehicleInspectionActions(t)),

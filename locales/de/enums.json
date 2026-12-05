@@ -190,6 +190,7 @@
     "PART": "Teile",
     "LABOR_STANDARD_TIME": "Vorgabezeiten",
     "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
+    "VEHICLE_NOTICE": "Fahrzeughinweise",
     "STOCK_OPENING_BALANCE": "Eröffnungsbestand"
   },
   "importField": {
@@ -505,5 +506,17 @@
     },
     "workshop_order_ready": "Auftrag abholbereit",
     "generic": "E-Mail-Vorlage"
+  },
+  "vehicleNoticeType": {
+    "CAMPAIGN": "Kampagne",
+    "RECALL": "Rückruf",
+    "REMARK": "Hinweis",
+    "WARNING": "Warnung",
+    "SERVICE_DUE": "Service fällig"
+  },
+  "vehicleNoticeStatus": {
+    "OPEN": "Offen",
+    "DONE": "Erledigt",
+    "DISMISSED": "Verworfen"
   }
 }

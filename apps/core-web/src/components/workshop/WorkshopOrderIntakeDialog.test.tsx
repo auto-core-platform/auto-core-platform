@@ -12,6 +12,7 @@ const openWo20260007 = oi.openOrderNumber.replace('{{orderNumber}}', 'WO-2026-00
 const mockNavigate = vi.fn()
 
 vi.mock('@/api/workshop')
+vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
 vi.mock('@/api/vehicles')
 vi.mock('sonner', () => ({
   toast: {

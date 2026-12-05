@@ -256,6 +256,10 @@ export const mcpWriteToolOutputSchemas = {
       duplicate_candidates: z.array(vehicleDuplicateCandidate),
     }),
   ),
+  propose_vehicle_notice_create: publishedWriteToolOutput(
+    'propose_vehicle_notice_create',
+    writeResultOf('propose_vehicle_notice_create'),
+  ),
   generate_weekly_report_pdf: publishedWriteToolOutput(
     'generate_weekly_report_pdf',
     generateWeeklyReportPdfCommittedOutputSchema,

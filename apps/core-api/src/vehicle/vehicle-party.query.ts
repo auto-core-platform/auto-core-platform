@@ -36,3 +36,6 @@ export function openServiceDueWhere(
 }
 
 export const OPEN_DUE_DATE_LIMIT = 25;
+
+/** Open notices of every type a vehicle detail carries; the response splits them by type. */
+export const OPEN_NOTICE_DETAIL_LIMIT = 50;

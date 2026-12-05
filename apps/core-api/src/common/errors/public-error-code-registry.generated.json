@@ -2306,6 +2306,26 @@
       "public": false,
       "params": []
     },
+    "VEHICLE_NOTICE_DISMISS_WITH_ORDER": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_NOTICE_NOT_EDITABLE": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_NOTICE_NOT_OPEN": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_NOTICE_ORDER_VEHICLE_MISMATCH": {
+      "public": false,
+      "params": []
+    },
+    "VEHICLE_NOTICE_WRITE_FORBIDDEN": {
+      "public": false,
+      "params": []
+    },
     "VEHICLE_NOVA_CLASS_INVALID": {
       "public": false,
       "params": []
@@ -2407,6 +2427,22 @@
       "params": []
     },
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": {
+      "public": false,
+      "params": []
+    },
+    "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
+      "public": false,
+      "params": []
+    },
+    "WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN": {
+      "public": false,
+      "params": []
+    },
+    "WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE": {
+      "public": false,
+      "params": []
+    },
+    "WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH": {
       "public": false,
       "params": []
     },

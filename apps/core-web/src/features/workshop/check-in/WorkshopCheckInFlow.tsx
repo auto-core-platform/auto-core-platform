@@ -1,3 +1,4 @@
+import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { InfoHint } from '@/components/ui/info-hint'
 import type { CheckInSignaturePadHandle } from './CheckInSignaturePad'
@@ -708,6 +709,9 @@ export function WorkshopCheckInFlow({ orderId }: Props) {
         ))}
       </nav>
 
+      {step === 'vehicle' && orderQuery.data?.vehicle?.id ? (
+        <VehicleNoticeBanner vehicleId={orderQuery.data.vehicle.id} orderId={orderId} />
+      ) : null}
       {step === 'vehicle' && (
         <CheckInVehicleStep
           orderId={orderId}

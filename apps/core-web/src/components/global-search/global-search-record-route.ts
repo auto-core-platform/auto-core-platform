@@ -30,6 +30,7 @@ export type GlobalSearchRecordRef =
 const RESERVED_VEHICLE_DETAIL_SEGMENTS = new Set([
   APP_ROUTE_PATHS.vehiclePickerlDue.replace('/vehicles/', ''),
   APP_ROUTE_PATHS.vehicleGewaehrleistungDue.replace('/vehicles/', ''),
+  APP_ROUTE_PATHS.vehicleOpenCampaigns.replace('/vehicles/', ''),
   APP_ROUTE_PATHS.vehicleStockAlias.replace('/vehicles/', ''),
 ])
 

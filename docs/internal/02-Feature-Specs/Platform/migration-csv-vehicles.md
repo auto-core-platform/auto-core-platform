@@ -16,7 +16,7 @@ tags: [feature-spec, platform, migration, vehicle]
 
 ## Summary
 
-Complete `vehicle_parties.csv`, `vehicle_due_dates.csv` and `vehicle_notices.csv` with source-agnostic dictionaries. The [canonical contract](migration-csv-format.md) supplies the revision registry, CSV/scalar rules, namespace, manifest schema, privacy gates and dependency order. [ADR-0031](../../01-ADR/2026-10-19-incadea-migration-hard-cutover.md) governs cutover. These dictionaries are normative for `format_version = "1.1"` only; `1.0` remains immutable and its vehicle outline files remain unsupported. No runtime importer, extractor or production migration is delivered here.
+Complete `vehicle_parties.csv`, `vehicle_due_dates.csv` and `vehicle_notices.csv` with source-agnostic dictionaries. The [canonical contract](migration-csv-format.md) supplies the revision registry, CSV/scalar rules, namespace, manifest schema, privacy gates and dependency order. [ADR-0031](../../01-ADR/2026-10-19-incadea-migration-hard-cutover.md) governs cutover. These dictionaries are normative for `format_version = "1.1"` only; `1.0` remains immutable and its vehicle outline files remain unsupported. The `VEHICLE_NOTICE` importer for `vehicle_notices.csv` is delivered by AUT-642 (see [Vehicle parties and due dates](../Vehicles/vehicle-parties-and-due-dates.md)); no extractor or production migration is delivered here.
 
 R/O means required/optional **value**; every header is mandatory in the exact order shown. Blanks inherit central create-null/update-leave-unchanged semantics. Validate the resulting effective row and graph after that rule. Scalar bounds/lexical rules are inherited except the explicit integer-kilometer rule below.
 

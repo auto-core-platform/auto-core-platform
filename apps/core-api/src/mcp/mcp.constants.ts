@@ -100,6 +100,7 @@ export const MCP_WRITE_TOOL_NAMES = [
   'propose_customer_update',
   'propose_vehicle_create',
   'propose_vehicle_update',
+  'propose_vehicle_notice_create',
   'generate_weekly_report_pdf',
 ] as const;
 
@@ -168,6 +169,7 @@ const customerWriteTools = [
 const vehicleWriteTools = [
   'propose_vehicle_create',
   'propose_vehicle_update',
+  'propose_vehicle_notice_create',
 ] as const satisfies readonly McpWriteToolName[];
 
 for (const tool of [...customerWriteTools, ...vehicleWriteTools]) {
@@ -179,4 +181,5 @@ Object.assign(MCP_WRITE_POLICY_ACTION_TYPES_AUT598, {
   propose_customer_update: 'customer.update',
   propose_vehicle_create: 'vehicle.create',
   propose_vehicle_update: 'vehicle.update',
+  propose_vehicle_notice_create: 'vehicle_notice.create',
 });

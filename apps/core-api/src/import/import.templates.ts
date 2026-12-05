@@ -111,6 +111,25 @@ export const VEHICLE_DUE_DATE_TEMPLATE: ImportTemplateDefinition = {
     'external_id;vehicle_external_id;kind;inspected_on;plaketten_valid_until_year;plaketten_valid_until_month;due_date;due_mileage;external_ref;station_name;notes',
 };
 
+export const VEHICLE_NOTICE_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.VEHICLE_NOTICE,
+  fields: [
+    { key: 'external_id', label_de: 'Hinweis-Nr', required: true },
+    { key: 'vehicle_external_id', label_de: 'Fahrzeug-Nr', required: true },
+    { key: 'type', label_de: 'Art', required: true },
+    { key: 'title', label_de: 'Titel', required: true },
+    { key: 'body', label_de: 'Text', required: false },
+    { key: 'status', label_de: 'Status', required: true },
+    { key: 'due_date', label_de: 'Fällig am', required: false },
+    { key: 'due_mileage', label_de: 'Fällig bei km', required: false },
+    { key: 'external_ref', label_de: 'Aktionscode', required: false },
+    { key: 'created_at', label_de: 'Erstellt am', required: false },
+    { key: 'resolved_at', label_de: 'Erledigt am', required: false },
+  ],
+  csv_header:
+    'external_id;vehicle_external_id;type;title;body;status;due_date;due_mileage;external_ref;created_at;resolved_at',
+};
+
 export const SUPPLIER_PRICE_LIST_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.SUPPLIER_PRICE_LIST,
   fields: [

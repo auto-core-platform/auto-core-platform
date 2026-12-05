@@ -238,6 +238,57 @@ describe('McpVehicleContextReadService', () => {
     );
   });
 
+  it('loads open notices tenant-wide, limited to open campaign, recall, remark, and warning', async () => {
+    vehicleNotice.findMany.mockResolvedValue([
+      {
+        id: 'notice-2',
+        type: 'RECALL',
+        title: 'Airbag',
+        body: null,
+        external_ref: 'R-1',
+        due_date: null,
+        source: 'LEGACY_IMPORT',
+        resolved_workshop_order_id: null,
+      },
+    ]);
+    vehicleNotice.count.mockResolvedValue(1);
+
+    const result = await service.getVehicleContext({
+      vehicle_id: VEHICLE_ID,
+      sections: ['notices'],
+    });
+
+    expect(result.sections.notices).toEqual({
+      state: 'ok',
+      data: {
+        open_notices_total: 1,
+        notices: [
+          {
+            id: 'notice-2',
+            type: 'RECALL',
+            title: 'Airbag',
+            body: null,
+            external_ref: 'R-1',
+            due_date: null,
+            source: 'LEGACY_IMPORT',
+            workshop_order_id: null,
+          },
+        ],
+      },
+    });
+    expect(vehicleNotice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        take: 25,
+        where: expect.objectContaining({
+          tenant_id: TENANT_ID,
+          vehicle_id: VEHICLE_ID,
+          status: 'OPEN',
+          type: { in: ['CAMPAIGN', 'RECALL', 'REMARK', 'WARNING'] },
+        }),
+      }),
+    );
+  });
+
   it('returns 404 for a foreign vehicle', async () => {
     vehicle.findFirst.mockResolvedValue(null);
 
@@ -522,7 +573,9 @@ describe('McpVehicleContextReadService', () => {
         id: `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`,
         order_number: `${prefix}-${index}`,
         status: 'INTAKE',
-        createdAt: new Date(`2026-01-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`),
+        createdAt: new Date(
+          `2026-01-${String(index + 1).padStart(2, '0')}T00:00:00.000Z`,
+        ),
       }));
 
     workshopOrder.findMany.mockResolvedValue(rows('WO'));
@@ -573,10 +626,13 @@ describe('McpVehicleContextReadService', () => {
         created_at: '2026-10-01T00:00:00.000Z',
         entity: { type: 'invoice', id: VEHICLE_ID },
       })),
-      meta: { page_size: 25, next_cursor: encodeMcpKeysetCursor({
-        at: '2026-10-01T00:00:00.000Z',
-        id: VEHICLE_ID,
-      }) },
+      meta: {
+        page_size: 25,
+        next_cursor: encodeMcpKeysetCursor({
+          at: '2026-10-01T00:00:00.000Z',
+          id: VEHICLE_ID,
+        }),
+      },
       truncated: false,
     });
     invoice.count.mockResolvedValue(25);
@@ -586,9 +642,9 @@ describe('McpVehicleContextReadService', () => {
       pageSize: 25,
     });
 
-    expect(Buffer.byteLength(JSON.stringify(result), 'utf8')).toBeLessThanOrEqual(
-      MCP_TOOL_RESULT_MAX_BYTES,
-    );
+    expect(
+      Buffer.byteLength(JSON.stringify(result), 'utf8'),
+    ).toBeLessThanOrEqual(MCP_TOOL_RESULT_MAX_BYTES);
     const capped = capMcpToolPayload(result);
     expect(capped).not.toHaveProperty('__truncated__');
     const hasCursor = Object.values(result.sections).some(

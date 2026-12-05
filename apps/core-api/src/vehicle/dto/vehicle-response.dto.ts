@@ -1,3 +1,4 @@
+import { VehicleOpenNoticeDto } from './vehicle-notice.dto.js';
 import { ApiProperty } from '@nestjs/swagger';
 import { PickerlContactChannel, PickerlContactOutcome } from '@prisma/client';
 import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
@@ -135,6 +136,14 @@ export class VehicleResponseDto extends DryRunMetaDto {
       'Detail only: open service-due notices, soonest first (read only).',
   })
   open_due_dates?: VehicleOpenDueDateDto[];
+
+  @ApiProperty({
+    type: () => [VehicleOpenNoticeDto],
+    required: false,
+    description:
+      'Detail only: open campaigns, recalls, remarks and warnings for the intake banner.',
+  })
+  open_notices?: VehicleOpenNoticeDto[];
 
   @ApiProperty({
     type: String,

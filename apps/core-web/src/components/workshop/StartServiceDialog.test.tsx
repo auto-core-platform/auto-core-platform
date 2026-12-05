@@ -12,6 +12,7 @@ import { stripLazyNamespacesForTest } from '@/test/lazy-namespace-test-helpers'
 const ss = deWorkshop.startService
 
 vi.mock('@/api/workshop')
+vi.mock('@/components/vehicles/VehicleNoticeBanner', () => ({ VehicleNoticeBanner: () => null }))
 vi.mock('sonner', () => ({
   toast: {
     success: vi.fn(),

@@ -1,3 +1,4 @@
+import { releaseNoticesForDeletedTask } from '../vehicle/vehicle-notice-order-completion.js';
 import { syncWorkshopEstimateOverrunAfterWrite } from './workshop-estimate-overrun-sync.js';
 import { Inject, Injectable } from '@nestjs/common';
 import { WorkshopTaskStatus } from '@prisma/client';
@@ -161,6 +162,7 @@ export async function runWorkshopTaskDelete(
   assertWorkshopTaskWriteRole(deps.tenantContext, 'Deleting workshop tasks');
   const { tenantId, siteId } = await resolveScopedContext(deps);
   const queuedOutboxId = await deps.prisma.$transaction(async (tx) => {
+    await releaseNoticesForDeletedTask(tx, tenantId, orderId, taskId);
     await executeTaskDeletion({ tx, tenantId, siteId, orderId, taskId });
     let outboxId: string | null = null;
     await recalculateAndApplyOrderStatus({

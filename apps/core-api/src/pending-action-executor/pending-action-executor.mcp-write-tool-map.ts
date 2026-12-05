@@ -21,6 +21,7 @@ export const MCP_WRITE_TOOL_PENDING_ACTION_TYPES: Record<
   propose_customer_update: 'customer.update',
   propose_vehicle_create: 'vehicle.create',
   propose_vehicle_update: 'vehicle.update',
+  propose_vehicle_notice_create: 'vehicle_notice.create',
   generate_weekly_report_pdf: 'report.generate_weekly_pdf',
 };
 
