@@ -86,13 +86,13 @@ CREATE TABLE "scanner_request_logs" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "scanner_integrations_basic_username_key" ON "scanner_integrations"("basic_username");
-
--- CreateIndex
 CREATE INDEX "scanner_integrations_tenant_id_created_at_idx" ON "scanner_integrations"("tenant_id", "created_at");
 
 -- CreateIndex
 CREATE UNIQUE INDEX "scanner_integrations_tenant_id_id_key" ON "scanner_integrations"("tenant_id", "id");
+
+-- CreateIndex
+CREATE UNIQUE INDEX "scanner_integrations_tenant_id_basic_username_key" ON "scanner_integrations"("tenant_id", "basic_username");
 
 -- CreateIndex
 CREATE INDEX "scanner_installations_tenant_id_integration_id_idx" ON "scanner_installations"("tenant_id", "integration_id");
@@ -101,13 +101,13 @@ CREATE INDEX "scanner_installations_tenant_id_integration_id_idx" ON "scanner_in
 CREATE UNIQUE INDEX "scanner_installations_tenant_id_id_key" ON "scanner_installations"("tenant_id", "id");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "scanner_installations_integration_id_installation_id_key" ON "scanner_installations"("integration_id", "installation_id");
+CREATE UNIQUE INDEX "scanner_installations_tenant_id_integration_id_installation_key" ON "scanner_installations"("tenant_id", "integration_id", "installation_id");
 
 -- CreateIndex
 CREATE INDEX "scanner_storage_mappings_tenant_id_site_id_idx" ON "scanner_storage_mappings"("tenant_id", "site_id");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "scanner_storage_mappings_scanner_installation_id_storage_co_key" ON "scanner_storage_mappings"("scanner_installation_id", "storage_code");
+CREATE UNIQUE INDEX "scanner_storage_mappings_tenant_id_scanner_installation_id__key" ON "scanner_storage_mappings"("tenant_id", "scanner_installation_id", "storage_code");
 
 -- CreateIndex
 CREATE INDEX "scanner_user_links_tenant_id_user_id_idx" ON "scanner_user_links"("tenant_id", "user_id");
@@ -116,7 +116,7 @@ CREATE INDEX "scanner_user_links_tenant_id_user_id_idx" ON "scanner_user_links"(
 CREATE UNIQUE INDEX "scanner_user_links_tenant_id_id_key" ON "scanner_user_links"("tenant_id", "id");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "scanner_user_links_integration_id_scanner_user_id_key" ON "scanner_user_links"("integration_id", "scanner_user_id");
+CREATE UNIQUE INDEX "scanner_user_links_tenant_id_integration_id_scanner_user_id_key" ON "scanner_user_links"("tenant_id", "integration_id", "scanner_user_id");
 
 -- CreateIndex
 CREATE INDEX "scanner_request_logs_tenant_id_created_at_idx" ON "scanner_request_logs"("tenant_id", "created_at");
@@ -171,7 +171,6 @@ ALTER TABLE "scanner_request_logs" ADD CONSTRAINT "scanner_request_logs_tenant_i
 
 -- AddForeignKey
 ALTER TABLE "scanner_request_logs" ADD CONSTRAINT "scanner_request_logs_tenant_id_site_id_fkey" FOREIGN KEY ("tenant_id", "site_id") REFERENCES "sites"("tenant_id", "id") ON DELETE NO ACTION ON UPDATE CASCADE;
-
 
 -- Budget stays in a sane range.
 ALTER TABLE "scanner_integrations" ADD CONSTRAINT "scanner_integrations_request_budget_check"

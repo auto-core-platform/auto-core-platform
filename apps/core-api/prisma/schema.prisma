@@ -1722,8 +1722,8 @@ model ScannerIntegration {
   tenant                    Tenant                @relation(fields: [tenant_id], references: [id])
   provider                  ScannerProvider       @default(AUTOSCAN)
   name                      String
-  /// HTTP Basic username. Globally unique: it is the pre-tenant lookup handle.
-  basic_username            String                @unique
+  /// HTTP Basic username (`scn_<tenantId>_<random>`). Unique per tenant; the lookup is tenant-scoped.
+  basic_username            String
   /// scrypt digest (pepper as salt) of the Basic access key, hex.
   access_key_hash           String
   /// scrypt digest (pepper as salt) of the AuthenticationToken, hex.
@@ -1746,6 +1746,7 @@ model ScannerIntegration {
   request_logs              ScannerRequestLog[]
 
   @@unique([tenant_id, id])
+  @@unique([tenant_id, basic_username])
   @@index([tenant_id, created_at])
   @@map("scanner_integrations")
 }
@@ -1764,7 +1765,7 @@ model ScannerInstallation {
   request_logs     ScannerRequestLog[]
 
   @@unique([tenant_id, id])
-  @@unique([integration_id, installation_id])
+  @@unique([tenant_id, integration_id, installation_id])
   @@index([tenant_id, integration_id])
   @@map("scanner_installations")
 }
@@ -1785,7 +1786,7 @@ model ScannerStorageMapping {
   receiving_bin           StorageLocation?    @relation("ScannerMappingReceivingBin", fields: [tenant_id, site_id, receiving_bin_id], references: [tenant_id, site_id, id], onDelete: NoAction)
   created_at              DateTime            @default(now())
 
-  @@unique([scanner_installation_id, storage_code])
+  @@unique([tenant_id, scanner_installation_id, storage_code])
   @@index([tenant_id, site_id])
   @@map("scanner_storage_mappings")
 }
@@ -1806,7 +1807,7 @@ model ScannerUserLink {
   request_logs    ScannerRequestLog[]
 
   @@unique([tenant_id, id])
-  @@unique([integration_id, scanner_user_id])
+  @@unique([tenant_id, integration_id, scanner_user_id])
   @@index([tenant_id, user_id])
   @@map("scanner_user_links")
 }
