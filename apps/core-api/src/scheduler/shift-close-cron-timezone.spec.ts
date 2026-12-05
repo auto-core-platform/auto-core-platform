@@ -1,0 +1,26 @@
+import 'reflect-metadata';
+import { HrAttendanceSchedulerService } from '../hr/hr-attendance-scheduler.service.js';
+import { MechanicSchedulerService } from '../mechanic/mechanic-scheduler.service.js';
+
+// Metadata key written by @nestjs/schedule's @Cron decorator.
+const SCHEDULE_CRON_OPTIONS = 'SCHEDULE_CRON_OPTIONS';
+
+describe('shift-close @Cron time zone', () => {
+  it.each([
+    [
+      'hr-shift-close',
+      HrAttendanceSchedulerService.prototype.closeOrphanedShifts,
+    ],
+    [
+      'mechanic-shift-close',
+      MechanicSchedulerService.prototype.closeOrphanedLaborEntries,
+    ],
+  ])('%s runs at 23:59 Europe/Vienna', (name, handler) => {
+    const options = Reflect.getMetadata(SCHEDULE_CRON_OPTIONS, handler) as {
+      name?: string;
+      timeZone?: string;
+    };
+    expect(options.name).toBe(name);
+    expect(options.timeZone).toBe('Europe/Vienna');
+  });
+});

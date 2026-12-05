@@ -22,3 +22,8 @@ output "invoice_branding_writer_disabled_log_metric_name" {
   description = "User-defined log metric for INVOICE_BRANDING_WRITER_DISABLED responses."
   value       = google_logging_metric.core_api_invoice_branding_writer_disabled.name
 }
+
+output "cron_invoker_sa_email" {
+  description = "Invoker service account for CRON_INVOKER_SA_EMAIL on the core-api deploy."
+  value       = google_service_account.cron_invoker.email
+}
