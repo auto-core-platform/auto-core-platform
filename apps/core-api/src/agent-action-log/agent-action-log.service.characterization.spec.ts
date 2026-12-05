@@ -1,4 +1,4 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { AgentActionLogService } from './agent-action-log.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -28,6 +28,11 @@ const inRequestContext = <T>(call: () => Promise<T>): Promise<T> =>
  * paths validate and page. The assertions pin the persisted row and the error each path throws.
  */
 describe('AgentActionLogService characterization', () => {
+  /** Work that rejects with exactly this value, including falsy ones. */
+  const rejectWith = (value: unknown) => async (): Promise<never> => {
+    throw value;
+  };
+
   const traceId = '00000000-0000-4000-8000-00000000cc01';
   let service: AgentActionLogService;
   const prisma = {
@@ -147,6 +152,81 @@ describe('AgentActionLogService characterization', () => {
       });
     });
 
+    it.each([
+      ['undefined', undefined, 'Agent action work failed'],
+      ['null', null, 'Agent action work failed'],
+      ['0', 0, 'Agent action work failed'],
+      ['an empty string', '', ''],
+    ])(
+      'records FAILED and throws an Error when work rejects with %s',
+      async (_label, thrown, expectedMessage) => {
+        const error = await inRequestContext(() =>
+          service.record(baseInput, rejectWith(thrown)),
+        ).catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(Error);
+        expect(prisma.agentActionLog.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            status: 'FAILED',
+            result_summary_json: { error: expectedMessage },
+          }),
+        });
+      },
+    );
+
+    it('throws the work error and logs the log failure when the FAILED row cannot be written', async () => {
+      const logSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      prisma.agentActionLog.create.mockRejectedValue(new Error('db down'));
+      const workError = new Error('boom');
+
+      const error = await inRequestContext(() =>
+        service.record(baseInput, () => Promise.reject(workError)),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).toBe(workError);
+      expect(logSpy).toHaveBeenCalledTimes(1);
+      expect(String(logSpy.mock.calls[0]?.[0])).toContain(traceId);
+      logSpy.mockRestore();
+    });
+
+    it('does not call the summary function when work fails and still writes the FAILED row', async () => {
+      const resultSummary = jest.fn((result: unknown) => {
+        if (result === undefined) {
+          throw new TypeError('summary needs a result');
+        }
+        return { ok: true };
+      });
+      const workError = new Error('denied');
+
+      const error = await inRequestContext(() =>
+        service.record({ ...baseInput, resultSummary }, () =>
+          Promise.reject(workError),
+        ),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).toBe(workError);
+      expect(resultSummary).not.toHaveBeenCalled();
+      expect(prisma.agentActionLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          status: 'FAILED',
+          result_summary_json: { error: 'denied' },
+        }),
+      });
+    });
+
+    it('throws the log write error when work succeeds (fail closed)', async () => {
+      const createError = new Error('db down');
+      prisma.agentActionLog.create.mockRejectedValue(createError);
+
+      const error = await inRequestContext(() =>
+        service.record(baseInput, async () => ({ id: 'customer-7' })),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).toBe(createError);
+    });
+
     it('keeps the input status, the summary and the entity fields when work succeeds', async () => {
       const resultSummary = jest.fn((result: { id: string } | undefined) => ({
         produced: result?.id ?? null,
@@ -162,7 +242,11 @@ describe('AgentActionLogService characterization', () => {
             reversible: false,
           },
           async () => ({ id: 'customer-7' }),
-          () => ({ entityType: 'Customer', entityId: 'customer-7', reversible: true }),
+          () => ({
+            entityType: 'Customer',
+            entityId: 'customer-7',
+            reversible: true,
+          }),
         ),
       );
 
@@ -231,10 +315,8 @@ describe('AgentActionLogService characterization', () => {
 
       await expect(
         inRequestContext(() =>
-          service.recordInTransaction(
-            baseInput,
-            transaction as never,
-            () => Promise.reject(new Error('inside transaction')),
+          service.recordInTransaction(baseInput, transaction as never, () =>
+            Promise.reject(new Error('inside transaction')),
           ),
         ),
       ).rejects.toThrow('inside transaction');
@@ -243,7 +325,9 @@ describe('AgentActionLogService characterization', () => {
 
     it('writes the parsed status and summary when no work is supplied', async () => {
       const transaction = {
-        agentActionLog: { create: jest.fn().mockResolvedValue({ id: 'log-2' }) },
+        agentActionLog: {
+          create: jest.fn().mockResolvedValue({ id: 'log-2' }),
+        },
       };
 
       const recorded = await service.recordInTransaction(
@@ -265,7 +349,9 @@ describe('AgentActionLogService characterization', () => {
 
     it('applies metadataFromResult when transactional work succeeds', async () => {
       const transaction = {
-        agentActionLog: { create: jest.fn().mockResolvedValue({ id: 'log-3' }) },
+        agentActionLog: {
+          create: jest.fn().mockResolvedValue({ id: 'log-3' }),
+        },
       };
 
       await inRequestContext(() =>
@@ -331,7 +417,10 @@ describe('AgentActionLogService characterization', () => {
     });
 
     it('returns no next cursor when the page holds every row', async () => {
-      prisma.agentActionLog.findMany.mockResolvedValue([logRow(), logRow({ id: 'log-2' })]);
+      prisma.agentActionLog.findMany.mockResolvedValue([
+        logRow(),
+        logRow({ id: 'log-2' }),
+      ]);
 
       const page = await service.findAll({ limit: 5 });
 
