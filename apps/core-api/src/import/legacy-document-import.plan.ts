@@ -191,7 +191,8 @@ export function planLegacyDocumentRow(
   if (row.pdf_asset_name) {
     warnings.push({
       code: 'IMPORT_LEGACY_PDF_PENDING',
-      message: 'Original PDF is not part of this file; attached separately',
+      message:
+        'The original PDF is not part of this file and is attached separately.',
       field: 'pdf_asset_name',
     });
   }

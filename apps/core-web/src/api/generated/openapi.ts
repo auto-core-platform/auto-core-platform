@@ -12973,6 +12973,26 @@ export interface components {
             control: string | null;
             difference: string | null;
         };
+        ImportDocumentTotalsAmountsDto: {
+            row_count: number;
+            /** @description Net total (two decimals; signed for a difference). */
+            net: string;
+            vat: string;
+            gross: string;
+        };
+        ImportDocumentTotalsBucketDto: {
+            row_count: number;
+            /** @description Net total (two decimals; signed for a difference). */
+            net: string;
+            vat: string;
+            gross: string;
+            /** @example 2019-09 */
+            year_month: string;
+            /** @enum {string} */
+            doc_type: "INVOICE" | "CREDIT_MEMO";
+            control: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
+            difference: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
+        };
         ImportJobTotalsDto: {
             rows: number;
             create: number;
@@ -12981,6 +13001,7 @@ export interface components {
             error: number;
             flagged_jumps?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
+            document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
             custom_field_counts?: {
                 [key: string]: number;
             };

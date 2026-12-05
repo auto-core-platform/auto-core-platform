@@ -110,9 +110,17 @@ async function createDocument(
   row: ImportApplyRow,
   doc: ResolvedDocument,
 ): Promise<void> {
-  const created = await tx.legacyDocument.create({
-    data: documentData(ctx, doc),
-  });
+  const created = await tx.legacyDocument
+    .create({ data: documentData(ctx, doc) })
+    .catch((error: unknown) => {
+      if (
+        error instanceof Prisma.PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ApplyRowStaleError();
+      }
+      throw error;
+    });
   await createExternalMapping(
     tx,
     ctx.tenantId,

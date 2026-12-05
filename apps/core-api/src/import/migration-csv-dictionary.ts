@@ -58,6 +58,8 @@ export const MIGRATION_CSV_HANDLED_FILES: readonly MigrationCsvFileName[] = [
   'vehicle_due_dates.csv',
   'tyre_sets.csv',
   'stock_opening.csv',
+  'legacy_documents.csv',
+  'legacy_document_lines.csv',
 ];
 
 export const MIGRATION_CSV_FILE_SPECS: Record<

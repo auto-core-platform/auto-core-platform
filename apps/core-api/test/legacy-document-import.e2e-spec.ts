@@ -1,4 +1,8 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import request from 'supertest';
+import { serializeCsv } from '../src/import/csv-parse.util.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import {
   LEGACY_DOC_MAPPING,
@@ -6,6 +10,7 @@ import {
   legacyDocRecord,
   legacyLineRecord,
 } from '../src/import/legacy-document-import.fixture.js';
+import { hashSourceRow } from '../src/import/legacy-document-import.logic.js';
 import {
   createImportTestClient,
   setupImportE2eSuite,
@@ -16,6 +21,12 @@ import {
 } from './tenant-test-utils.js';
 
 const SOURCE = 'synthetic-legacy';
+const FIXTURE_MANIFEST = JSON.parse(
+  readFileSync(
+    join(process.cwd(), 'test/fixtures/migration-csv-v1/manifest.json'),
+    'utf8',
+  ),
+) as Record<string, any>;
 
 describe('Legacy document import and read API (e2e)', () => {
   const suite = setupImportE2eSuite('aut629-legacy');
@@ -101,6 +112,18 @@ describe('Legacy document import and read API (e2e)', () => {
       legal_hold: false,
     });
     expect(doc.payload_sha256).toMatch(/^[a-f0-9]{64}$/);
+    // The evidence is verifiable from the database alone: the stored source cells hash to the stored digest.
+    const sourceRow = (
+      doc.payload_json as { source_row: Record<string, string> }
+    ).source_row;
+    expect(hashSourceRow(sourceRow)).toBe(doc.payload_sha256);
+    for (const line of doc.lines) {
+      const stored = line.payload_json as {
+        source_row: Record<string, string>;
+        payload_sha256: string;
+      };
+      expect(hashSourceRow(stored.source_row)).toBe(stored.payload_sha256);
+    }
     expect(doc.retain_until.toISOString().slice(0, 10)).toBe(
       `${doc.doc_date.getUTCFullYear() + 7}-12-31`,
     );
@@ -175,7 +198,14 @@ describe('Legacy document import and read API (e2e)', () => {
 
   it('enforces the role matrix: tech is denied, accounting may read, only admins hold', async () => {
     const doc = await importHistory();
-    await get('/legacy-documents', await roleToken('TECH')).expect(403);
+    const tech = await roleToken('TECH');
+    for (const path of [
+      '/legacy-documents',
+      `/legacy-documents/${doc.id}`,
+      `/legacy-documents/${doc.id}/pdf`,
+    ]) {
+      await get(path, tech).expect(403);
+    }
     await get(
       `/legacy-documents/${doc.id}`,
       await roleToken('ACCOUNTING'),
@@ -209,5 +239,106 @@ describe('Legacy document import and read API (e2e)', () => {
       where: { id: doc.id },
     });
     expect(after.payload_sha256).toBe(doc.payload_sha256);
+  });
+
+  describe('manifest control sums per year-month', () => {
+    const headers = Object.keys(LEGACY_DOC_MAPPING);
+    const yearMonth = legacyDocRecord().doc_date.slice(0, 7);
+    const rows = [
+      legacyDocRecord(),
+      legacyDocRecord({ external_id: 'H002', doc_no: 'OLD-002' }),
+    ];
+
+    function uploadWithControl(net: string) {
+      const csv = Buffer.from(
+        serializeCsv(
+          headers,
+          rows.map((row) => headers.map((header) => row[header] ?? '')),
+          ';',
+        ),
+        'utf8',
+      );
+      const manifest = {
+        ...FIXTURE_MANIFEST,
+        files: [
+          {
+            name: 'legacy_documents.csv',
+            sha256: createHash('sha256').update(csv).digest('hex'),
+            row_count: rows.length,
+          },
+        ],
+        control_totals: {
+          ...FIXTURE_MANIFEST.control_totals,
+          counts_by_type: { legacy_documents: rows.length },
+          stock_value: null,
+          domain_counts: {
+            ...FIXTURE_MANIFEST.control_totals.domain_counts,
+            legacy_documents: {
+              INVOICE: rows.length,
+              CREDIT_MEMO: 0,
+              SERVICE_ORDER: 0,
+              QUOTE: 0,
+              WARRANTY_CLAIM: 0,
+              SERVICE_CONTRACT: 0,
+              TYRE_ORDER: 0,
+              VEHICLE_HISTORY_SUMMARY: 0,
+            },
+          },
+          document_totals: [
+            {
+              year_month: yearMonth,
+              doc_type: 'INVOICE',
+              row_count: rows.length,
+              net,
+              vat: '40.00',
+              gross: '240.00',
+            },
+          ],
+        },
+      };
+      return request(suite.app.getHttpServer())
+        .post('/api/imports')
+        .set('Authorization', `Bearer ${suite.token}`)
+        .field('entityType', 'LEGACY_INVOICE')
+        .field('sourceSystem', SOURCE)
+        .field('mapping', JSON.stringify(LEGACY_DOC_MAPPING))
+        .field('options', JSON.stringify({ migration_manifest: manifest }))
+        .attach('file', csv, 'legacy_documents.csv');
+    }
+
+    it('reports the year-month totals with a zero difference when they match', async () => {
+      const response = await uploadWithControl('200.00');
+      expect(response.status).toBe(201);
+      expect(response.body.totals.document_totals).toEqual([
+        {
+          year_month: yearMonth,
+          doc_type: 'INVOICE',
+          row_count: 2,
+          net: '200.00',
+          vat: '40.00',
+          gross: '240.00',
+          control: {
+            row_count: 2,
+            net: '200.00',
+            vat: '40.00',
+            gross: '240.00',
+          },
+          difference: { row_count: 0, net: '0.00', vat: '0.00', gross: '0.00' },
+        },
+      ]);
+    });
+
+    it('shows the difference in the report when a control sum is off', async () => {
+      const response = await uploadWithControl('210.00').expect(201);
+      const [bucket] = response.body.totals.document_totals;
+      expect(bucket.net).toBe('200.00');
+      expect(bucket.control.net).toBe('210.00');
+      expect(bucket.difference).toEqual({
+        row_count: 0,
+        net: '-10.00',
+        vat: '0.00',
+        gross: '0.00',
+      });
+    });
   });
 });

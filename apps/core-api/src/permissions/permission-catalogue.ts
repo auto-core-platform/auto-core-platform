@@ -337,7 +337,7 @@ const DEFINITIONS = [
   ['labor.read', 'Arbeitspositionen ansehen', 'View labor operations'],
   [
     'legacy_document.hold.manage',
-    'Aufbewahrungssperre für Altbelege verwalten',
+    'Rechtliche Sperre für Altbelege verwalten',
     'Manage legal hold of legacy documents',
   ],
   ['legacy_document.read', 'Altbelege ansehen', 'View legacy documents'],

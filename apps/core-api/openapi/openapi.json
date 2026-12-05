@@ -43784,6 +43784,87 @@
           "difference"
         ]
       },
+      "ImportDocumentTotalsAmountsDto": {
+        "type": "object",
+        "properties": {
+          "row_count": {
+            "type": "number"
+          },
+          "net": {
+            "type": "string",
+            "description": "Net total (two decimals; signed for a difference)."
+          },
+          "vat": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_count",
+          "net",
+          "vat",
+          "gross"
+        ]
+      },
+      "ImportDocumentTotalsBucketDto": {
+        "type": "object",
+        "properties": {
+          "row_count": {
+            "type": "number"
+          },
+          "net": {
+            "type": "string",
+            "description": "Net total (two decimals; signed for a difference)."
+          },
+          "vat": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "year_month": {
+            "type": "string",
+            "example": "2019-09"
+          },
+          "doc_type": {
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_MEMO"
+            ]
+          },
+          "control": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportDocumentTotalsAmountsDto"
+              }
+            ]
+          },
+          "difference": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportDocumentTotalsAmountsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "row_count",
+          "net",
+          "vat",
+          "gross",
+          "year_month",
+          "doc_type",
+          "control",
+          "difference"
+        ]
+      },
       "ImportJobTotalsDto": {
         "type": "object",
         "properties": {
@@ -43807,6 +43888,12 @@
           },
           "stock_value": {
             "$ref": "#/components/schemas/ImportStockValueTotalsDto"
+          },
+          "document_totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportDocumentTotalsBucketDto"
+            }
           },
           "custom_field_counts": {
             "type": "object",

@@ -12,6 +12,7 @@ const ISOLATED_DIRS = [
   'dashboard-realtime',
   'settlement',
   'sales',
+  'workshop',
 ];
 
 const FORBIDDEN =

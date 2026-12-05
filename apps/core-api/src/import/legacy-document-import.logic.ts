@@ -105,11 +105,16 @@ export type NormalizedLegacyLine = {
 
 export type Normalized<T> = { row: T | null; issues: ImportRowIssue[] };
 
-/** SHA-256 over the source row exactly as read (header order, cell values). */
+/**
+ * SHA-256 over the source cells as `[column, value]` pairs sorted by column name. The sort makes the hash
+ * independent of the file's column order, so it can be recomputed from the JSONB copy kept with the record
+ * (JSONB does not keep key order).
+ */
 export function hashSourceRow(source: Record<string, string>): string {
-  return createHash('sha256')
-    .update(JSON.stringify(Object.entries(source)))
-    .digest('hex');
+  const pairs = Object.entries(source).sort(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  );
+  return createHash('sha256').update(JSON.stringify(pairs)).digest('hex');
 }
 
 /** 31 December of the document year plus seven years. */
@@ -133,7 +138,7 @@ function cellReader(
   return { text, required };
 }
 
-/** Every source cell in file header order, independent of the column mapping. */
+/** Every source cell of the row, independent of the column mapping. */
 function sourceRow(record: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(record));
 }

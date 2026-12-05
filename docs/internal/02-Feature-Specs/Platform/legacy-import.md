@@ -106,7 +106,7 @@ Before a dry-run, optional `options.migration_manifest` validates the uploaded C
 | GET | `/legacy-documents/:id/pdf` | Original PDF when stored, else 404 |
 | PATCH | `/legacy-documents/:id/legal-hold` | OWNER/ADMIN only; the only mutable field; audited |
 
-The vehicle and customer detail pages show a read-only **Historie (Vorsystem)** tab with the label *Altbeleg aus Vorsystem (incadea), nicht in ACP erstellt*. **Korrektur als neues ACP-Dokument** opens a new draft sales order that references the legacy number in its notes; the legacy record is not changed.
+The vehicle and customer detail pages show a read-only **Historie (Vorsystem)** tab with the label *Altbeleg aus Vorsystem, nicht in ACP erstellt*. **Korrektur als neues ACP-Dokument** opens a new draft sales order that references the legacy number in its notes; the legacy record is not changed.
 
 ## API (`/api/imports`)
 
@@ -142,3 +142,9 @@ Applied import jobs keep their header row and `external_id_mappings` for reconci
 ## Release notes
 
 Expand-only migration adds `import_jobs`, `import_job_rows`, and `external_id_mappings`, and extends `ImportEntityType` with `LABOR_OPERATION`. No changes to `customers` / `vehicles` columns beyond mapping usage.
+
+### Control sums per year-month
+
+A `LEGACY_INVOICE` dry-run that carries the manifest (`options.migration_manifest`) reports `totals.document_totals`: net, VAT, gross and row count per year-month and document type (`INVOICE`, `CREDIT_MEMO`), the manifest control sum for the same bucket and the signed difference. A control bucket without any file row appears with zero totals, so a missing month shows as a difference. Rows in error are not counted. The upload does not block on a difference; the report is part of the job totals returned by the import API.
+
+Not implemented yet and tracked as a follow-up: ingest of the original PDF bytes into a write-once store with `file_sha256`, and site gating of unassigned history.

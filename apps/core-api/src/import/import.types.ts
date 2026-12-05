@@ -22,6 +22,8 @@ export type ImportJobOptions = {
   default_location_code?: string;
   /** Stock opening: manifest control stock value (`0.00`) the dry-run total is compared with. */
   stock_value_control?: string;
+  /** Legacy invoices: manifest control sums per year-month the dry-run totals are compared with. */
+  document_totals_control?: ImportDocumentTotalsControl[];
   /** GDPR activity filter (on by default for incadea sources). */
   gdpr_activity_filter?: boolean;
   apply_failure_reason?:
@@ -33,6 +35,25 @@ export type ImportJobOptions = {
   technical_retry_row_nos?: number[];
   /** ERROR rows whose code is technical. Set on read for an APPLIED job. */
   technical_error_rows?: number;
+};
+
+/** Manifest control sum of one year-month and document type (legacy invoices and credit memos). */
+export type ImportDocumentTotalsControl = {
+  year_month: string;
+  doc_type: 'INVOICE' | 'CREDIT_MEMO';
+  row_count: number;
+  net: string;
+  vat: string;
+  gross: string;
+};
+
+/** Dry-run totals of one year-month and document type with the difference to the control sum. */
+export type ImportDocumentTotalsBucket = ImportDocumentTotalsControl & {
+  control: Omit<ImportDocumentTotalsControl, 'year_month' | 'doc_type'> | null;
+  difference: Omit<
+    ImportDocumentTotalsControl,
+    'year_month' | 'doc_type'
+  > | null;
 };
 
 export type ImportJobTotals = {
@@ -48,6 +69,8 @@ export type ImportJobTotals = {
     control: string | null;
     difference: string | null;
   };
+  /** Legacy invoice dry-run totals per year-month against the manifest control sums. */
+  document_totals?: ImportDocumentTotalsBucket[];
   custom_field_counts?: Record<string, number>;
 };
 
