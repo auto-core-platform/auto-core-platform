@@ -87,6 +87,7 @@
       "retry": "Try again",
       "dismiss": "Dismiss",
       "loadFailed": "The table could not be loaded.",
+      "scopeFailed": "Access scope could not be loaded",
       "noPermission": "No permission",
       "pendingRow": "Creating entry…"
     },
