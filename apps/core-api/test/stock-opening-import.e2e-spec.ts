@@ -1,0 +1,348 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import request from 'supertest';
+import { parseCanonicalMigrationCsv } from '../src/import/migration-csv-parse.util.js';
+import { computeMigrationStockValue } from '../src/import/migration-stock-value.util.js';
+import {
+  createImportTestClient,
+  setupImportE2eSuite,
+} from './helpers/import-e2e-suite.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import {
+  createTenantAwarePrisma,
+  createTestAuthToken,
+} from './tenant-test-utils.js';
+
+const SOURCE = 'synthetic-import';
+const CUTOVER = '2026-11-01';
+const REFERENCE = `migration-opening:${CUTOVER}`;
+const HEADERS = [
+  'external_id',
+  'part_external_id',
+  'site_code',
+  'bin_code',
+  'quantity',
+  'unit_cost',
+];
+const PART_HEADERS = ['external_id', 'sku', 'name', 'unit', 'retail_price'];
+
+type StockRow = Record<(typeof HEADERS)[number], string>;
+
+function stockRow(overrides: Partial<StockRow> = {}): StockRow {
+  return {
+    external_id: 'OPEN-1',
+    part_external_id: 'PART-1',
+    site_code: 'MAIN',
+    bin_code: 'OPEN-A1',
+    quantity: '10.000',
+    unit_cost: '2.50',
+    ...overrides,
+  };
+}
+
+function toCsv(rows: StockRow[]): Buffer {
+  const lines = [
+    HEADERS.join(','),
+    ...rows.map((row) => HEADERS.map((header) => row[header]).join(',')),
+  ];
+  return Buffer.from(`${lines.join('\n')}\n`, 'utf8');
+}
+
+function manifestFor(csv: Buffer, rowCount: number) {
+  const base = JSON.parse(
+    readFileSync(
+      join(process.cwd(), 'test/fixtures/migration-csv-v1/manifest.json'),
+      'utf8',
+    ),
+  ) as Record<string, any>;
+  return {
+    ...base,
+    cutover_date: CUTOVER,
+    files: [
+      {
+        name: 'stock_opening.csv',
+        sha256: createHash('sha256').update(csv).digest('hex'),
+        row_count: rowCount,
+      },
+    ],
+    control_totals: {
+      ...base.control_totals,
+      counts_by_type: { stock_opening: rowCount },
+      stock_value: computeMigrationStockValue(parseCanonicalMigrationCsv(csv)),
+    },
+  };
+}
+
+describe('Stock opening import (e2e)', () => {
+  const suite = setupImportE2eSuite('aut626-stock');
+  const parts = createImportTestClient(suite, {
+    entityType: 'PART',
+    sourceSystem: SOURCE,
+    headers: PART_HEADERS,
+    auditEntityTypes: ['CatalogItem'],
+  });
+  const mapping = Object.fromEntries(HEADERS.map((h) => [h, h]));
+  let siteId: string;
+  let partIds: Record<string, string>;
+
+  function upload(rows: StockRow[], options: Record<string, unknown> = {}) {
+    const csv = toCsv(rows);
+    return request(suite.app.getHttpServer())
+      .post('/api/imports')
+      .set('Authorization', `Bearer ${suite.token}`)
+      .field('entityType', 'STOCK_OPENING_BALANCE')
+      .field('sourceSystem', SOURCE)
+      .field('mapping', JSON.stringify(mapping))
+      .field(
+        'options',
+        JSON.stringify({
+          migration_manifest: manifestFor(csv, rows.length),
+          ...options,
+        }),
+      )
+      .attach('file', csv, 'stock_opening.csv');
+  }
+
+  async function dryRun(rows: StockRow[], options = {}) {
+    const response = await upload(rows, options);
+    if (response.status !== 201)
+      console.error(JSON.stringify(response.body).slice(0, 1500));
+    expect(response.status).toBe(201);
+    expect(response.body.status).toBe('DRY_RUN_DONE');
+    return response.body;
+  }
+
+  async function apply(jobId: string) {
+    await request(suite.app.getHttpServer())
+      .post(`/api/imports/${jobId}/apply`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(202);
+    const response = await request(suite.app.getHttpServer())
+      .get(`/api/imports/${jobId}`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(200);
+    expect(response.body.status).toBe('APPLIED');
+    return response.body;
+  }
+
+  async function openingRows(partExternalId = 'PART-1') {
+    return suite.prisma.inventoryTransaction.findMany({
+      where: {
+        tenant_id: suite.tenant.tenantId,
+        item_id: partIds[partExternalId],
+        type: 'INITIAL_BALANCE',
+      },
+      orderBy: { seq: 'asc' },
+    });
+  }
+
+  async function onHand(partExternalId: string, code: string) {
+    const location = await suite.prisma.storageLocation.findFirstOrThrow({
+      where: { tenant_id: suite.tenant.tenantId, code },
+    });
+    const stock = await suite.prisma.inventoryStock.findFirst({
+      where: {
+        tenant_id: suite.tenant.tenantId,
+        catalog_item_id: partIds[partExternalId],
+        location_id: location.id,
+      },
+    });
+    return stock ? Number(stock.quantity_on_hand) : null;
+  }
+
+  beforeEach(async () => {
+    await Promise.all(
+      [suite.tenant, suite.otherTenant].map(({ tenantId }) =>
+        createTenantAwarePrisma(suite.basePrisma, tenantId).importSource.create(
+          { data: { tenant_id: tenantId, key: SOURCE, label: 'Source' } },
+        ),
+      ),
+    );
+    const site = await suite.prisma.site.findFirstOrThrow({
+      where: { code: 'MAIN' },
+    });
+    siteId = site.id;
+    await suite.prisma.storageLocation.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        site_id: siteId,
+        code: 'EXIST-B1',
+        name: 'Existing bin',
+        type: 'bin',
+      },
+    });
+    const job = await parts.dryRun([
+      {
+        external_id: 'PART-1',
+        sku: 'SYN-001',
+        name: 'Synthetic filter',
+        unit: 'pcs',
+        retail_price: '9.90',
+      },
+      {
+        external_id: 'PART-2',
+        sku: 'SYN-002',
+        name: 'Synthetic belt',
+        unit: 'pcs',
+        retail_price: '19.90',
+      },
+    ]);
+    await parts.applyJob(job.id);
+    const items = await suite.prisma.catalogItem.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+    });
+    partIds = {
+      'PART-1': items.find((i) => i.sku === 'SYN-001')!.id,
+      'PART-2': items.find((i) => i.sku === 'SYN-002')!.id,
+    };
+  });
+
+  const baseRows = () => [
+    stockRow(),
+    stockRow({
+      external_id: 'OPEN-2',
+      part_external_id: 'PART-2',
+      bin_code: 'EXIST-B1',
+      quantity: '4.000',
+      unit_cost: '10.00',
+    }),
+  ];
+
+  it('posts opening balances on the cutover date, creates the bin and replays as a no-op', async () => {
+    const job = await dryRun(baseRows());
+    expect(job.totals).toMatchObject({
+      create: 2,
+      update: 0,
+      skip: 0,
+      error: 0,
+    });
+    expect(job.totals.stock_value).toEqual({
+      total: '65.00',
+      control: '65.00',
+      difference: '0.00',
+    });
+
+    await apply(job.id);
+
+    expect(await onHand('PART-1', 'OPEN-A1')).toBe(10);
+    expect(await onHand('PART-2', 'EXIST-B1')).toBe(4);
+    const created = await suite.prisma.storageLocation.findFirstOrThrow({
+      where: { tenant_id: suite.tenant.tenantId, code: 'OPEN-A1' },
+    });
+    expect(created).toMatchObject({ site_id: siteId, type: 'bin' });
+    const [posting] = await openingRows();
+    expect(posting).toMatchObject({ reference_id: REFERENCE, site_id: siteId });
+    expect(Number(posting.cost_basis)).toBe(2.5);
+
+    const replay = await dryRun(baseRows());
+    expect(replay.totals).toMatchObject({
+      create: 0,
+      update: 0,
+      skip: 2,
+      error: 0,
+    });
+    await apply(replay.id);
+    expect(await openingRows()).toHaveLength(1);
+    expect(await onHand('PART-1', 'OPEN-A1')).toBe(10);
+  });
+
+  it('posts only the delta of a changed rehearsal quantity', async () => {
+    await apply((await dryRun(baseRows())).id);
+    const rows = baseRows();
+    rows[0] = stockRow({ quantity: '13.500' });
+
+    const job = await dryRun(rows);
+    expect(job.totals).toMatchObject({
+      create: 0,
+      update: 1,
+      skip: 1,
+      error: 0,
+    });
+    await apply(job.id);
+
+    const postings = await openingRows();
+    expect(postings.map((p) => Number(p.quantity))).toEqual([10, 3.5]);
+    expect(await onHand('PART-1', 'OPEN-A1')).toBe(13.5);
+  });
+
+  it('refuses a delta after another movement and blocks a cost-only change', async () => {
+    await apply((await dryRun(baseRows())).id);
+    const location = await suite.prisma.storageLocation.findFirstOrThrow({
+      where: { tenant_id: suite.tenant.tenantId, code: 'OPEN-A1' },
+    });
+    await suite.prisma.inventoryTransaction.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        site_id: siteId,
+        item_id: partIds['PART-1'],
+        location_id: location.id,
+        quantity: -1,
+        type: 'SALE_ISSUE',
+        reference_id: 'SYN-SALE-1',
+      },
+    });
+
+    const moved = await dryRun([
+      stockRow({ quantity: '12.000' }),
+      baseRows()[1],
+    ]);
+    expect(moved.totals).toMatchObject({ error: 1, skip: 1 });
+    const [movedRow] = (
+      await request(suite.app.getHttpServer())
+        .get(`/api/imports/${moved.id}/rows?limit=10`)
+        .set('Authorization', `Bearer ${suite.token}`)
+        .expect(200)
+    ).body.data;
+    expect(movedRow.errors[0].code).toBe('IMPORT_MOVEMENT_AFTER_OPENING');
+
+    const cost = await dryRun([
+      baseRows()[0],
+      stockRow({ ...baseRows()[1], unit_cost: '11.00' }),
+    ]);
+    expect(cost.totals).toMatchObject({ error: 1, skip: 1 });
+  });
+
+  it('errors on an unknown part and maps missing bins to a default location', async () => {
+    const unknown = await dryRun([
+      stockRow({ external_id: 'OPEN-X', part_external_id: 'PART-404' }),
+    ]);
+    expect(unknown.totals).toMatchObject({ create: 0, error: 1 });
+
+    const mapped = await dryRun([stockRow({ bin_code: 'NOT-THERE' })], {
+      missing_bin_mode: 'default_location',
+      default_location_code: 'EXIST-B1',
+    });
+    await apply(mapped.id);
+    expect(await onHand('PART-1', 'EXIST-B1')).toBe(10);
+    expect(
+      await suite.prisma.storageLocation.count({
+        where: { tenant_id: suite.tenant.tenantId, code: 'NOT-THERE' },
+      }),
+    ).toBe(0);
+  });
+
+  it('hides jobs from other tenants', async () => {
+    const job = await dryRun(baseRows());
+    await request(suite.app.getHttpServer())
+      .get(`/api/imports/${job.id}`)
+      .set('Authorization', `Bearer ${suite.otherToken}`)
+      .expect(404);
+  });
+
+  it('forbids applying for a non-admin role', async () => {
+    const job = await dryRun(baseRows());
+    await suite.prisma.tenantMember.updateMany({
+      where: { tenant_id: suite.tenant.tenantId },
+      data: { role: 'SALES' },
+    });
+    const salesToken = createTestAuthToken(suite.app.get(AuthService), {
+      ...suite.tenant,
+      role: 'SALES',
+    });
+    await request(suite.app.getHttpServer())
+      .post(`/api/imports/${job.id}/apply`)
+      .set('Authorization', `Bearer ${salesToken}`)
+      .expect(403);
+  });
+});

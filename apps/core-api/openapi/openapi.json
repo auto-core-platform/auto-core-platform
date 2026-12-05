@@ -17442,6 +17442,7 @@
                       "VEHICLE_DUE_DATE",
                       "VENDOR",
                       "PART",
+                      "STOCK_OPENING_BALANCE",
                       "TYRE_SET"
                     ]
                   },
@@ -17497,6 +17498,7 @@
                 "VEHICLE_DUE_DATE",
                 "VENDOR",
                 "PART",
+                "STOCK_OPENING_BALANCE",
                 "TYRE_SET"
               ],
               "type": "string"
@@ -17655,6 +17657,7 @@
                 "VEHICLE_DUE_DATE",
                 "VENDOR",
                 "PART",
+                "STOCK_OPENING_BALANCE",
                 "TYRE_SET"
               ],
               "type": "string"
@@ -43478,6 +43481,7 @@
           "VEHICLE_DUE_DATE",
           "VENDOR",
           "PART",
+          "STOCK_OPENING_BALANCE",
           "TYRE_SET"
         ]
       },
@@ -43598,6 +43602,18 @@
                   "name",
                   "unit",
                   "retail_price"
+                ]
+              },
+              {
+                "entity_type": "STOCK_OPENING_BALANCE",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "part_external_id",
+                  "site_code",
+                  "bin_code",
+                  "quantity",
+                  "unit_cost"
                 ]
               },
               {

@@ -1,5 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
-import type { MigrationManifest } from './migration-manifest.types.js';
+import type {
+  MigrationManifest,
+  MigrationValidationIssue,
+} from './migration-manifest.types.js';
 import { MIGRATION_MANIFEST_ERROR_CODES } from './migration-manifest.errors.js';
 import { validateMigrationBundle } from './migration-manifest.validator.js';
 
@@ -13,6 +16,18 @@ export type MigrationUploadFileIdentity = {
   originalname?: string;
   buffer?: Buffer;
 };
+
+/** A single stock_opening.csv upload cannot recompute the stock value; the dry-run report compares it with the manifest. */
+function isStockValueDeferredToDryRun(
+  issue: MigrationValidationIssue,
+): boolean {
+  return (
+    issue.code ===
+      MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_CONTROL_TOTAL_NOT_RECONCILED &&
+    issue.field === 'control_totals.stock_value' &&
+    issue.file === 'stock_opening.csv'
+  );
+}
 
 export function assertCanonicalMigrationUploadAllowed(
   file: MigrationUploadFileIdentity,
@@ -42,14 +57,17 @@ export function assertCanonicalMigrationUploadAllowed(
           }
         : undefined,
   });
-  if (issues.length === 0) {
+  const blocking = issues.filter(
+    (issue) => !isStockValueDeferredToDryRun(issue),
+  );
+  if (blocking.length === 0) {
     return;
   }
   throw new BadRequestException({
     code:
-      issues[0]?.code ??
+      blocking[0]?.code ??
       MIGRATION_MANIFEST_ERROR_CODES.MIGRATION_MANIFEST_SCHEMA_INVALID,
-    message: issues[0]?.message ?? 'Migration manifest validation failed',
-    issues,
+    message: blocking[0]?.message ?? 'Migration manifest validation failed',
+    issues: blocking,
   });
 }

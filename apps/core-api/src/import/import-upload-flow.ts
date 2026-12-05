@@ -84,7 +84,15 @@ export class ImportUploadFlow {
     const options: ImportJobOptions = {
       ...normalizeImportOptions(optionsJson, sourceSystem),
       ...(migrationManifest
-        ? { cutover_date: migrationManifest.cutover_date }
+        ? {
+            cutover_date: migrationManifest.cutover_date,
+            ...(typeof migrationManifest.control_totals.stock_value === 'string'
+              ? {
+                  stock_value_control:
+                    migrationManifest.control_totals.stock_value,
+                }
+              : {}),
+          }
         : {}),
     };
     return {

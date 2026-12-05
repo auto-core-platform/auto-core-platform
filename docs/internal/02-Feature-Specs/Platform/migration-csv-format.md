@@ -39,7 +39,7 @@ The extractor stays in a separate private repository. ACP code, fixtures, docume
 | `vehicles.csv` | Defined | VEHICLE; dealer-stock activation remains separately gated |
 | `vendors.csv` | Defined | VENDOR; AUT-625 |
 | `parts.csv` | Defined | PART; AUT-625 |
-| `stock_opening.csv` | Defined | STOCK_OPENING_BALANCE; AUT-626 |
+| `stock_opening.csv` | Implemented | STOCK_OPENING_BALANCE; AUT-626 |
 | `labor_operations.csv` | Defined | LABOR_OPERATION; AUT-637 |
 | `labor_standard_times.csv` | Defined | LABOR_STANDARD_TIME; AUT-637 |
 | `labor_price_groups.csv` | Defined, handler wired | LABOR_PRICE_GROUP; AUT-637, AUT-1174 |
@@ -190,6 +190,8 @@ Only actual parts belong here; vehicles/equipment are excluded upstream. Externa
 | unit_cost | R money | Net cost per part unit; quantity unit is the referenced part.unit. |
 
 One row per resolved `(part, site, location, cutover_date)`; two external IDs resolving to the same tuple error. Effective date is manifest cutover_date; reference_id is `migration-opening:<cutover_date>`. AUT-626 posts INITIAL_BALANCE through inventory services, never direct stock-cache writes. Replay unchanged is no-op; changed rehearsal quantity posts only the authorized delta and is refused after any subsequent non-opening movement. Cost-only differences also block automatic apply pending explicit reconciliation; do not disguise them as quantity deltas. Missing bins follow a reviewed AUT-626 site-local creation/default mapping with warning, not creation of a site or legal entity.
+
+AUT-626 handler: the handler is API-only (no wizard) and needs the manifest `cutover_date`. Bin handling is set with the job option `missing_bin_mode` (`create` by default; `default_location` with `default_location_code`), always with a warning per row. Each row's delta against the posted `migration-opening:<cutover_date>` entries is posted as `INITIAL_BALANCE` with the row's `unit_cost` as `cost_basis`, through `LedgerService`. The idempotency key per (part, location, cutover date) is stored in `ExternalIdMapping`. The dry-run totals carry `stock_value` with the planned total, the manifest control sum and their difference.
 
 Control stock value = sum of each row's `quantity * unit_cost`, rounded half-up to two decimals **per row**, then summed, in EUR; include zero rows. Target quantity bounds and total stock capacity must be checked, not only each row. Manifest totals describe this canonical valuation, not an unconverted source gross valuation.
 

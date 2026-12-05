@@ -118,6 +118,10 @@ The Purchase Order goods receipt flow is the primary mechanism for stock enterin
 | Event Sourcing (full event stream) | Complete system-wide traceability beyond just inventory. Can replay and project any point-in-time state. | Massive infrastructure complexity (event store, projections, snapshots). Over-engineered — we only need inventory auditability, not full system replay. |
 | Double-Entry Bookkeeping (debit/credit model) | Standard accounting pattern; natural fit for financial systems. Every transaction balances. | Adds conceptual overhead for a parts inventory system that isn't a general ledger. Requires a chart of accounts abstraction. Better suited for the Finance module than the Inventory module. |
 
+## Opening stock at cutover (AUT-626)
+
+The migration import `STOCK_OPENING_BALANCE` loads the physical stock as `INITIAL_BALANCE` ledger entries with `reference_id = migration-opening:<cutover date>` and the row's unit cost as `cost_basis`. It writes only through `LedgerService`, so `InventoryStock` stays a derived cache. A rehearsal re-import posts only the quantity delta against the entries already posted for that reference, as another `INITIAL_BALANCE` entry. Once any other movement exists after the first opening entry of a part and bin, a changed quantity is refused. A cost-only difference is refused too and needs an explicit reconciliation.
+
 ## References
 
 - `apps/core-api/prisma/schema.prisma` (`InventoryTransaction`, `InventoryStock` models, `TransactionType` enum)
