@@ -1,0 +1,54 @@
+import { useQuery } from '@tanstack/react-query'
+import { fetchWithAuth } from './client'
+import { fetchJsonWithAuth } from './api-error'
+import { throwHttpError } from '@/lib/error-utils'
+import type { components } from './generated/openapi'
+
+export type LegacyDocumentSummary = components['schemas']['LegacyDocumentSummaryDto']
+export type LegacyDocumentDetail = components['schemas']['LegacyDocumentDetailDto']
+export type LegacyDocumentJob = components['schemas']['LegacyDocumentJobDto']
+type LegacyDocumentList = components['schemas']['LegacyDocumentListResponseDto']
+
+export type LegacyDocumentScope = { vehicleId?: string; customerId?: string }
+
+export const legacyDocumentKeys = {
+  all: ['legacy-documents'] as const,
+  list: (scope: LegacyDocumentScope) => ['legacy-documents', 'list', scope] as const,
+  detail: (id: string) => ['legacy-documents', 'detail', id] as const,
+}
+
+export function legacyDocumentListUrl(scope: LegacyDocumentScope): string {
+  const params = new URLSearchParams({ limit: '100' })
+  if (scope.vehicleId) params.set('vehicle_id', scope.vehicleId)
+  if (scope.customerId) params.set('customer_id', scope.customerId)
+  return `/api/legacy-documents?${params.toString()}`
+}
+
+export function useLegacyDocuments(scope: LegacyDocumentScope) {
+  return useQuery({
+    queryKey: legacyDocumentKeys.list(scope),
+    queryFn: () =>
+      fetchJsonWithAuth<LegacyDocumentList>(legacyDocumentListUrl(scope), 'Failed to load legacy documents'),
+    enabled: Boolean(scope.vehicleId || scope.customerId),
+  })
+}
+
+export function useLegacyDocument(id: string | null) {
+  return useQuery({
+    queryKey: legacyDocumentKeys.detail(id ?? ''),
+    queryFn: () =>
+      fetchJsonWithAuth<LegacyDocumentDetail>(
+        `/api/legacy-documents/${encodeURIComponent(id ?? '')}`,
+        'Failed to load legacy document',
+      ),
+    enabled: Boolean(id),
+  })
+}
+
+export async function fetchLegacyDocumentPdf(id: string): Promise<Blob> {
+  const response = await fetchWithAuth(`/api/legacy-documents/${encodeURIComponent(id)}/pdf`)
+  if (!response.ok) {
+    await throwHttpError(response, 'Failed to download legacy PDF')
+  }
+  return response.blob()
+}

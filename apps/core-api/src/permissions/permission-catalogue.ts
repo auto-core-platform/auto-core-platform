@@ -336,6 +336,12 @@ const DEFINITIONS = [
   ],
   ['labor.read', 'Arbeitspositionen ansehen', 'View labor operations'],
   [
+    'legacy_document.hold.manage',
+    'Aufbewahrungssperre für Altbelege verwalten',
+    'Manage legal hold of legacy documents',
+  ],
+  ['legacy_document.read', 'Altbelege ansehen', 'View legacy documents'],
+  [
     'legal_entity.accounting_profile.read',
     'Buchhaltungsprofil ansehen',
     'View accounting profile',

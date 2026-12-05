@@ -11,6 +11,8 @@ import type { ImportTypeHandler } from './import-type-handler.js';
 import { ImportVendorResolver } from './import-vendor.resolver.js';
 import {
   CUSTOMER_TEMPLATE,
+  LEGACY_INVOICE_TEMPLATE,
+  LEGACY_SERVICE_ORDER_TEMPLATE,
   LABOR_OPERATION_TEMPLATE,
   LABOR_PRICE_GROUP_TEMPLATE,
   PART_TEMPLATE,
@@ -23,6 +25,10 @@ import {
 } from './import.templates.js';
 import type { ImportTemplateDefinition } from './import.types.js';
 import { LaborOperationImportHandler } from './labor-operation-import.handler.js';
+import {
+  LegacyInvoiceImportHandler,
+  LegacyServiceOrderImportHandler,
+} from './legacy-document-import.handler.js';
 import { LaborPriceGroupImportHandler } from './labor-price-group-import.handler.js';
 import { PartImportHandler } from './part-import.handler.js';
 import type { SupplierChunkedApplyRunner } from './supplier-price-list-apply.runner.js';
@@ -99,6 +105,24 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     wizard: false,
     createHandler: (deps) =>
       new LaborPriceGroupImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.LEGACY_INVOICE]: {
+    template: LEGACY_INVOICE_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: false,
+    createHandler: (deps) =>
+      new LegacyInvoiceImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.LEGACY_SERVICE_ORDER]: {
+    template: LEGACY_SERVICE_ORDER_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: false,
+    createHandler: (deps) =>
+      new LegacyServiceOrderImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
+      ),
   },
   [ImportEntityType.VEHICLE_PARTY]: {
     template: VEHICLE_PARTY_TEMPLATE,

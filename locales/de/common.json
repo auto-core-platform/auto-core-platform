@@ -570,5 +570,25 @@
       "from": "Von",
       "to": "Bis"
     }
+  },
+  "legacyHistory": {
+    "banner": "Altbeleg aus Vorsystem (incadea), nicht in ACP erstellt",
+    "readOnly": "Nur Ansicht",
+    "title": "Altbeleg",
+    "empty": "Keine Altbelege vorhanden",
+    "loadError": "Altbelege konnten nicht geladen werden",
+    "openAria": "Altbeleg {{number}} öffnen",
+    "priorSystem": "Aus Altsystem",
+    "date": "Datum",
+    "total": "Brutto",
+    "retainUntil": "Aufbewahren bis",
+    "legalHold": "Rechtliche Sperre",
+    "job": "Auftrag {{number}}",
+    "noJob": "Ohne Auftrag",
+    "noDetail": "Keine Positionsdaten vorhanden",
+    "pdf": "Original-PDF",
+    "correction": "Korrektur als neues ACP-Dokument",
+    "tab": "Historie (Vorsystem)",
+    "correctionNote": "Korrektur zu Altbeleg {{number}}"
   }
 }

@@ -1,0 +1,144 @@
+import {
+  hashSourceRow,
+  legacyRetainUntil,
+  normalizeLegacyDocumentRow,
+  normalizeLegacyLineRow,
+} from './legacy-document-import.logic.js';
+import {
+  LEGACY_DOC_MAPPING,
+  LEGACY_LINE_MAPPING,
+  legacyDocRecord,
+  legacyLineRecord,
+} from './legacy-document-import.fixture.js';
+
+const doc = (o: Record<string, string> = {}, cutoverDate?: string) =>
+  normalizeLegacyDocumentRow(legacyDocRecord(o), LEGACY_DOC_MAPPING, {
+    cutoverDate,
+  });
+const line = (o: Record<string, string> = {}) =>
+  normalizeLegacyLineRow(legacyLineRecord(o), LEGACY_LINE_MAPPING);
+const fields = (r: { issues: { field?: string }[] }) =>
+  r.issues.map((i) => i.field);
+
+describe('legacy document normalization', () => {
+  it('computes retain_until as 31 December of the document year plus 7', () => {
+    expect(legacyRetainUntil('2026-09-30')).toBe('2033-12-31');
+    expect(legacyRetainUntil('2019-01-01')).toBe('2026-12-31');
+    expect(doc().row?.retain_until).toBe('2033-12-31');
+  });
+
+  it('hashes the source row deterministically and verifiably', () => {
+    const row = doc().row!;
+    expect(row.payload_sha256).toBe(hashSourceRow(row.source_row));
+    expect(row.payload_sha256).toMatch(/^[a-f0-9]{64}$/);
+    expect(doc({ doc_no: 'OLD-002' }).row?.payload_sha256).not.toBe(
+      row.payload_sha256,
+    );
+  });
+
+  it('keeps original number and date and the opaque references', () => {
+    const row = doc({ doc_no: '000123' }).row!;
+    expect(row.doc_no).toBe('000123');
+    expect(row.doc_date).toBe('2026-09-30');
+    expect(row.customer_external_id).toBe('C001');
+    expect(row.legal_hold).toBe(false);
+  });
+
+  it.each([
+    [{ doc_date: '' }, 'doc_date'],
+    [{ doc_date: '2026-13-40' }, 'doc_date'],
+    [{ doc_type: 'OPEN_ITEM' }, 'doc_type'],
+    [{ currency: 'USD' }, 'currency'],
+    [{ gross_total: '121.00' }, 'gross_total'],
+    [
+      { net_total: '-100.00', vat_total: '20.00', gross_total: '-80.00' },
+      'net_total',
+    ],
+    [{ vat_breakdown: '[]' }, 'vat_breakdown'],
+    [{ vat_breakdown: 'not json' }, 'vat_breakdown'],
+    [{ legal_hold: 'maybe' }, 'legal_hold'],
+    [{ mileage: '-5' }, 'mileage'],
+    [{ detail_level: 'SUMMARY', summary_text: '' }, 'summary_text'],
+    [{ doc_no: '' }, 'doc_no'],
+  ])('rejects %j', (override, field) => {
+    const result = doc(override);
+    expect(result.row).toBeNull();
+    expect(fields(result)).toContain(field);
+  });
+
+  it('rejects a document dated after the cutover date', () => {
+    expect(fields(doc({}, '2026-09-29'))).toContain('doc_date');
+    expect(doc({}, '2026-09-30').row).not.toBeNull();
+  });
+
+  it('accepts a zero history summary without buckets', () => {
+    const result = doc({
+      doc_type: 'VEHICLE_HISTORY_SUMMARY',
+      detail_level: 'SUMMARY',
+      summary_text: 'Oil service',
+      net_total: '0.00',
+      vat_total: '0.00',
+      gross_total: '0.00',
+      vat_breakdown: '[]',
+    });
+    expect(result.issues).toEqual([]);
+  });
+
+  it('rejects a history summary with amounts', () => {
+    expect(
+      doc({
+        doc_type: 'VEHICLE_HISTORY_SUMMARY',
+        detail_level: 'SUMMARY',
+        summary_text: 'x',
+      }).row,
+    ).toBeNull();
+  });
+});
+
+describe('legacy line normalization', () => {
+  it('maps a known cost bearer and keeps the label', () => {
+    const row = line().row!;
+    expect(row.cost_bearer).toBe('CUSTOMER');
+    expect(line({ cost_bearer_label: 'Kulanz' }).row).toMatchObject({
+      cost_bearer: null,
+      cost_bearer_label: 'Kulanz',
+    });
+  });
+
+  it('accepts signed return lines and rejects mixed signs', () => {
+    expect(
+      line({
+        quantity: '-1.000',
+        net: '-100.00',
+        vat: '-20.00',
+        gross: '-120.00',
+      }).issues,
+    ).toEqual([]);
+    expect(fields(line({ quantity: '-1.000' }))).toContain('net');
+  });
+
+  it('requires zero amounts on TEXT lines', () => {
+    const text = {
+      line_type: 'TEXT',
+      quantity: '0.000',
+      unit_price: '0.00',
+      net: '0.00',
+      vat: '0.00',
+      gross: '0.00',
+      vat_rate: '0.00',
+    };
+    expect(line(text).issues).toEqual([]);
+    expect(line({ ...text, net: '1.00', gross: '1.00' }).row).toBeNull();
+  });
+
+  it.each([
+    [{ line_no: '0' }, 'line_no'],
+    [{ gross: '119.00' }, 'gross'],
+    [{ quantity: '1' }, 'quantity'],
+    [{ quantity: '0.000' }, 'quantity'],
+    [{ line_type: 'OTHER' }, 'line_type'],
+    [{ vat_rate: '120.00' }, 'vat_rate'],
+  ])('rejects %j', (override, field) => {
+    expect(fields(line(override))).toContain(field);
+  });
+});

@@ -187,7 +187,9 @@
     "TYRE_SET": "Tyre sets",
     "VENDOR": "Vendor",
     "PART": "Parts",
-    "LABOR_PRICE_GROUP": "Labor price groups"
+    "LABOR_PRICE_GROUP": "Labor price groups",
+    "LEGACY_INVOICE": "Legacy invoices",
+    "LEGACY_SERVICE_ORDER": "Legacy service orders"
   },
   "importField": {
     "customer": {
@@ -502,5 +504,21 @@
     },
     "workshop_order_ready": "Order ready for pickup",
     "generic": "Email template"
+  },
+  "legacyDocumentType": {
+    "INVOICE": "Invoice",
+    "CREDIT_MEMO": "Credit memo",
+    "SERVICE_ORDER": "Service order",
+    "QUOTE": "Quote",
+    "WARRANTY_CLAIM": "Warranty claim",
+    "SERVICE_CONTRACT": "Service contract",
+    "TYRE_ORDER": "Tyre order",
+    "VEHICLE_HISTORY_SUMMARY": "Service history"
+  },
+  "costBearer": {
+    "CUSTOMER": "Customer",
+    "WARRANTY": "Warranty",
+    "GOODWILL": "Goodwill",
+    "INTERNAL": "Internal"
   }
 }

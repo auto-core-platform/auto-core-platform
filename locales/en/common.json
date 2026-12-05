@@ -570,5 +570,25 @@
       "from": "From",
       "to": "To"
     }
+  },
+  "legacyHistory": {
+    "banner": "Legacy document from previous system (incadea), not created in ACP",
+    "readOnly": "View only",
+    "title": "Legacy document",
+    "empty": "No legacy documents",
+    "loadError": "Could not load legacy documents",
+    "openAria": "Open legacy document {{number}}",
+    "priorSystem": "From prior system",
+    "date": "Date",
+    "total": "Gross",
+    "retainUntil": "Retain until",
+    "legalHold": "Legal hold",
+    "job": "Job {{number}}",
+    "noJob": "No job",
+    "noDetail": "No line detail available",
+    "pdf": "Original PDF",
+    "correction": "Correct as new ACP document",
+    "tab": "History (legacy)",
+    "correctionNote": "Correction of legacy document {{number}}"
   }
 }

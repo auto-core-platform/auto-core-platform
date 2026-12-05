@@ -169,6 +169,58 @@ export const LABOR_PRICE_GROUP_TEMPLATE: ImportTemplateDefinition = {
   csv_header: 'external_id;code;name;hourly_rate;is_active',
 };
 
+const LEGACY_DOCUMENT_FIELDS: ImportTemplateDefinition['fields'] = [
+  { key: 'external_id', label_de: 'external_id', required: true },
+  { key: 'doc_type', label_de: 'doc_type', required: false },
+  { key: 'origin', label_de: 'origin', required: false },
+  { key: 'doc_no', label_de: 'doc_no', required: false },
+  { key: 'doc_date', label_de: 'doc_date', required: false },
+  { key: 'order_no', label_de: 'order_no', required: false },
+  { key: 'legal_entity_code', label_de: 'legal_entity_code', required: false },
+  { key: 'site_code', label_de: 'site_code', required: false },
+  {
+    key: 'customer_external_id',
+    label_de: 'customer_external_id',
+    required: false,
+  },
+  {
+    key: 'bill_to_customer_external_id',
+    label_de: 'bill_to_customer_external_id',
+    required: false,
+  },
+  {
+    key: 'vehicle_external_id',
+    label_de: 'vehicle_external_id',
+    required: false,
+  },
+  { key: 'vin_snapshot', label_de: 'vin_snapshot', required: false },
+  { key: 'mileage', label_de: 'mileage', required: false },
+  { key: 'currency', label_de: 'currency', required: false },
+  { key: 'net_total', label_de: 'net_total', required: false },
+  { key: 'vat_total', label_de: 'vat_total', required: false },
+  { key: 'gross_total', label_de: 'gross_total', required: false },
+  { key: 'vat_breakdown', label_de: 'vat_breakdown', required: false },
+  { key: 'detail_level', label_de: 'detail_level', required: false },
+  { key: 'summary_text', label_de: 'summary_text', required: false },
+  { key: 'pdf_asset_name', label_de: 'pdf_asset_name', required: false },
+  { key: 'legal_hold', label_de: 'legal_hold', required: false },
+];
+
+const LEGACY_DOCUMENT_CSV_HEADER =
+  'external_id;doc_type;origin;doc_no;doc_date;order_no;legal_entity_code;site_code;customer_external_id;bill_to_customer_external_id;vehicle_external_id;vin_snapshot;mileage;currency;net_total;vat_total;gross_total;vat_breakdown;detail_level;summary_text;pdf_asset_name;legal_hold';
+
+export const LEGACY_INVOICE_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.LEGACY_INVOICE,
+  fields: LEGACY_DOCUMENT_FIELDS,
+  csv_header: LEGACY_DOCUMENT_CSV_HEADER,
+};
+
+export const LEGACY_SERVICE_ORDER_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.LEGACY_SERVICE_ORDER,
+  fields: LEGACY_DOCUMENT_FIELDS,
+  csv_header: LEGACY_DOCUMENT_CSV_HEADER,
+};
+
 export const VENDOR_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.VENDOR,
   fields: [

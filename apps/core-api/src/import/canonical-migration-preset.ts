@@ -14,6 +14,7 @@ const PARTY_FILE: MigrationCsvFileName = 'vehicle_parties.csv';
 const DUE_DATE_FILE: MigrationCsvFileName = 'vehicle_due_dates.csv';
 const TYRE_SET_FILE: MigrationCsvFileName = 'tyre_sets.csv';
 const VENDOR_FILE: MigrationCsvFileName = 'vendors.csv';
+const LEGACY_DOCUMENT_FILE: MigrationCsvFileName = 'legacy_documents.csv';
 const PART_FILE: MigrationCsvFileName = 'parts.csv';
 
 export function buildCanonicalMigrationIdentityMapping(
@@ -46,6 +47,12 @@ export function buildCanonicalMigrationIdentityMapping(
   }
   if (entityType === ImportEntityType.PART) {
     return identityMapping(expectedHeadersForFile(PART_FILE));
+  }
+  if (
+    entityType === ImportEntityType.LEGACY_INVOICE ||
+    entityType === ImportEntityType.LEGACY_SERVICE_ORDER
+  ) {
+    return identityMapping(expectedHeadersForFile(LEGACY_DOCUMENT_FILE));
   }
   return {};
 }
