@@ -1,7 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { Info } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { GewaehrleistungFristen } from '@/components/vehicles/GewaehrleistungFristen'
@@ -144,22 +142,9 @@ export function VehicleSaleWarrantySection({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-1.5">
           <h2 id="gewaehrleistung-form-title" className="font-medium">{t('sale.gewaehrleistung')}</h2>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                className="h-11 w-11 sm:h-5 sm:w-5 text-muted-foreground hover:text-foreground"
-                aria-label={t('sale.warranty.repairsNoteAria')}
-              >
-                <Info className="h-3.5 w-3.5" />
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-72 text-xs text-muted-foreground" aria-label={t('sale.warranty.repairsNoteAria')}>
+          <InfoHint label={t('sale.warranty.repairsNoteAria')}>
               {t('sale.warranty.repairsNote')}
-            </PopoverContent>
-          </Popover>
+            </InfoHint>
         </div>
         {warrantyBadge ? <StatusBadge status={warrantyBadge.status} label={warrantyBadge.label} /> : null}
       </div>

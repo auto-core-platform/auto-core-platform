@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
-import { AlertTriangle, Info } from 'lucide-react'
+import { AlertTriangle } from 'lucide-react'
 import { useAuthSession } from '@/api/auth-session'
 import {
   CustomerBlockOverrideControl,
@@ -16,9 +17,7 @@ import { RecordOverrunNoticeDialog } from '@/components/workshop/RecordOverrunNo
 import type { EstimateSendCustomer } from '@/components/workshop/EstimateSendDialog'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
@@ -619,22 +618,9 @@ function EstimateSendAvailability({ enabled, blockerCount }: { enabled: boolean;
   return (
     <div className='flex items-center gap-1.5'>
       <p className='text-sm text-muted-foreground'>{t('estimateCard.sendDisabledLegal')}</p>
-      <Popover>
-        <PopoverTrigger asChild>
-          <Button
-            type='button'
-            variant='ghost'
-            size='icon'
-            className='h-11 w-11 sm:h-5 sm:w-5 text-muted-foreground hover:text-foreground'
-            aria-label={t('estimateCard.sendDisabledLegalInfoAria')}
-          >
-            <Info className='h-3.5 w-3.5' />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className='w-80 text-xs text-muted-foreground' aria-label={t('estimateCard.sendDisabledLegalInfoAria')}>
+      <InfoHint label={t('estimateCard.sendDisabledLegalInfoAria')}>
           {t('estimateCard.sendDisabledLegalReason')}
-        </PopoverContent>
-      </Popover>
+        </InfoHint>
     </div>
   )
 }
