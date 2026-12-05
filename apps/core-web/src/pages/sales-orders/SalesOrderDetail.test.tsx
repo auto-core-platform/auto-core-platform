@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SalesOrderDetail from './SalesOrderDetail'
 import { deSales } from '@/test/de-sales'
 import * as salesOrdersApi from '@/api/sales-orders'
-import * as authSession from '@/api/auth-session'
+import { accessForRole } from '@/access/test-access'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { takeQueuedInvoiceDraftCreate } from '@/pages/sales/useInvoicePendingCreate'
 import type { SalesOrder } from '@/api/types'
@@ -14,10 +14,7 @@ import { useSalesOrderActions } from './useSalesOrderActions'
 const mockNavigate = vi.fn()
 
 vi.mock('@/api/sales-orders')
-vi.mock('@/api/auth-session', async (original) => ({
-  ...(await original<typeof import('@/api/auth-session')>()),
-  useAuthSession: vi.fn(),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return {
@@ -65,9 +62,6 @@ describe('SalesOrderDetail create invoice', () => {
   beforeEach(() => {
     takeQueuedInvoiceDraftCreate()
     vi.clearAllMocks()
-    vi.mocked(authSession.useAuthSession).mockReturnValue({
-      data: { activeRole: 'ADMIN' },
-    } as ReturnType<typeof authSession.useAuthSession>)
     asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
       data: baseOrder,
       isLoading: false,
@@ -185,9 +179,6 @@ describe('SalesOrderDetail states (AUT-659)', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(authSession.useAuthSession).mockReturnValue({
-      data: { activeRole: 'ADMIN' },
-    } as ReturnType<typeof authSession.useAuthSession>)
     asMock(salesOrdersApi.useUpdateSalesOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     asMock(salesOrdersApi.useCreateInvoiceFromOrder).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
   })
@@ -216,9 +207,6 @@ describe('SalesOrderDetail delete header', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(authSession.useAuthSession).mockReturnValue({
-      data: { activeRole: 'ADMIN' },
-    } as ReturnType<typeof authSession.useAuthSession>)
     asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
       data: baseOrder,
       isLoading: false,
@@ -274,9 +262,6 @@ describe('SalesOrderDetail header navigation', () => {
 
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(authSession.useAuthSession).mockReturnValue({
-      data: { activeRole: 'ADMIN' },
-    } as ReturnType<typeof authSession.useAuthSession>)
     asMock(salesOrdersApi.useSalesOrder).mockReturnValue({
       data: baseOrder,
       isLoading: false,

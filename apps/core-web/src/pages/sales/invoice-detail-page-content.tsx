@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { useInvoice } from '@/api/sales'
 import { useInvoiceCreditContext } from '@/api/useCreditNotes'
 import type { Invoice } from '@/api/types'
@@ -67,16 +67,15 @@ function useInvoicePageTitle(invoiceNumber: string | null | undefined) {
 /** Credit-note permission, the invoice's credit context, and the create dialog. */
 function useInvoiceCreditNotes(invoiceId: string, invoice: Invoice | undefined) {
   const navigate = useNavigate()
-  const sessionQuery = useAuthSession()
-  const role = sessionQuery.data?.activeRole
-  const canManage = canManageCreditNotes(role)
-  const canRead = canReadCreditNotes(sessionQuery.data?.activeRole)
+  const access = useAccess()
+  const canManage = canManageCreditNotes(access)
+  const canRead = canReadCreditNotes(access)
   const { data: context } = useInvoiceCreditContext(canRead ? invoiceId : '')
   const { open: dialogOpen, onOpenChange: setDialogOpen } = useActionDialogParam(ENTITY_ACTION_IDS.invoiceCreateCreditNote)
 
   return {
     canManage,
-    role,
+    access,
     context,
     dialogOpen: dialogOpen && Boolean(invoice && canCreateInvoiceCreditNote({
       ...invoice,
@@ -139,7 +138,7 @@ function InvoiceDetailView({ invoice, settlement, creditNotes, pdf }: InvoiceDet
       <InvoiceDetailHeader
         invoice={invoice}
         creditContext={creditNotes.context}
-        role={creditNotes.role}
+        access={creditNotes.access}
         canManageCreditNote={creditNotes.canManage}
         showSettlement={showSettlement}
         onCreateCreditNote={() => creditNotes.setDialogOpen(true)}

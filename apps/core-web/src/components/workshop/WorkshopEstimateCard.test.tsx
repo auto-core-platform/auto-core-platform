@@ -1,4 +1,6 @@
 import type { ReactElement } from 'react'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -26,8 +28,11 @@ vi.mock('@/api/workshop-estimates', async () => {
     fetchWorkshopEstimatePdfError: vi.fn(),
   }
 })
-const authRole = vi.hoisted(() => ({ role: 'SALES' }))
+const authRole = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
 
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(authRole.role),
+}))
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { activeRole: authRole.role } }),
 }))

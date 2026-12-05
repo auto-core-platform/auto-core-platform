@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useStockTransfers, type StockTransfer } from '@/api/stock-transfers'
+import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -99,7 +100,7 @@ export default function StockTransferList() {
 
   const session = useAuthSession().data
   const activeSiteId = session?.activeSiteId ?? null
-  const role = session?.activeRole ?? undefined
+  const access = useAccess()
   const createAction = useMemo(() => createStockTransferCreateAction(t), [t])
   useActionParamOpen(ENTITY_ACTION_IDS.stockTransferCreate, () => setCreateOpen(true))
   const pending = useStockTransferPendingCreate(filteredData, dataUpdatedAt)
@@ -161,7 +162,7 @@ export default function StockTransferList() {
           action={createAction}
           record={{ id: '' }}
           runContext={{ openCreate: () => setCreateOpen(true) }}
-          role={role}
+          access={access}
           variant="default"
           className="max-sm:min-h-11"
         />

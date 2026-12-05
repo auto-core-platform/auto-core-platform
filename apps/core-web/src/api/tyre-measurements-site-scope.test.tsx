@@ -1,3 +1,4 @@
+import { ROLE_PERMISSIONS } from '@/access/role-permissions'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as React from 'react'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -40,6 +41,11 @@ const session = {
   tyreStorageReceiptEnabled: false,
 }
 
+const techPermissions = {
+  tenantId: 'tenant-1', memberId: 'scope-test-user', uiProfile: 'MECHANIC' as const, permissionsVersion: 'test-tech',
+  permissions: [...ROLE_PERMISSIONS.TECH],
+}
+
 function jsonResponse(data: unknown, status = 200) {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } })
 }
@@ -74,6 +80,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity }, mutations: { retry: false } } })
   vi.mocked(fetchWithAuth).mockImplementation(async (url) => {
     if (url === '/api/auth/me') return jsonResponse(currentSession)
+    if (url === '/api/me/permissions') return jsonResponse(techPermissions)
     if (url === '/api/me/active-site') return jsonResponse({ activeSiteId: currentSession.activeSiteId })
     if (String(url).endsWith('/tyre-measurements/media')) return jsonResponse({ data: [] })
     if (String(url).endsWith('/tyre-measurements')) return reportRequest()

@@ -35,7 +35,7 @@ export function createCustomerRowActions(
       label: t('list.actions.open'),
       icon: ExternalLink,
       shortcutKey: 'o',
-      isAllowedForRole: canOpenCustomer,
+      isAllowed: canOpenCustomer,
       isEnabled: () => true,
       run: (customer, { navigate }) => {
         navigate(APP_ROUTE_PATHS.customerDetail.replace(':id', customer.id))
@@ -52,7 +52,7 @@ export function createCustomerRowActions(
         description: t('list.deleteConfirm'),
         confirmLabel: t('list.delete'),
       },
-      isAllowedForRole: canDeleteCustomerFromList,
+      isAllowed: canDeleteCustomerFromList,
       isEnabled: () => true,
       run: (customer, { onDelete }) => {
         void onDelete(customer.id)

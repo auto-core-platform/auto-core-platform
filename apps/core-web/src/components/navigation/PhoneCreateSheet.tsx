@@ -1,20 +1,21 @@
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 
+import { useAccess } from '@/access/use-access'
 import { getGlobalSearchQuickActionSections } from '@/components/global-search/global-search-quick-actions-data'
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet'
 
 type PhoneCreateSheetProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
-  activeRole: string | null
 }
 
-/** The phone "Create" button: the same role-gated create entries Cmd+K offers. */
-export function PhoneCreateSheet({ open, onOpenChange, activeRole }: PhoneCreateSheetProps) {
+/** The phone "Create" button: the same permission-gated create entries Cmd+K offers. */
+export function PhoneCreateSheet({ open, onOpenChange }: PhoneCreateSheetProps) {
   const { t } = useTranslation('nav')
   const navigate = useNavigate()
-  const items = getGlobalSearchQuickActionSections(null, activeRole ?? undefined).flatMap((section) => section.items)
+  const access = useAccess()
+  const items = getGlobalSearchQuickActionSections(null, access).flatMap((section) => section.items)
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>

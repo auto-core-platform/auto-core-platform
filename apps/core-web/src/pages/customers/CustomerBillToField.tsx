@@ -1,10 +1,10 @@
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useUpdateCustomer } from '@/api/customers'
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
-import { useAuthSession } from '@/api/auth-session'
 import { createCustomerBillToAction } from '@/features/actions/bill-to-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -49,12 +49,11 @@ function CustomerBillToEditor({ customer, value, onDone }: { customer: CustomerD
 export function CustomerBillToField({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
   const [editing, setEditing] = useState(false)
-  const { data: session } = useAuthSession()
-  const role = session?.activeRole
+  const access = useActionAccess()
   const editAction = useMemo(() => createCustomerBillToAction(t), [t])
   const record = useMemo(() => ({ id: customer.id }), [customer.id])
   const runContext = useMemo(() => ({ startEditing: () => setEditing(true) }), [])
-  usePublishCurrentRecordActions('customer', record, [editAction], runContext, role, getCustomerDisplayName(customer) ?? customer.id)
+  usePublishCurrentRecordActions('customer', record, [editAction], runContext, access, getCustomerDisplayName(customer) ?? customer.id)
   const billTo = customer.default_bill_to_customer
   const value: Payer = billTo ? { id: billTo.id, name: getCustomerDisplayName(billTo) ?? '' } : null
 
@@ -72,7 +71,7 @@ export function CustomerBillToField({ customer }: { customer: CustomerDetailResp
             action={editAction}
             record={record}
             runContext={runContext}
-            role={role}
+            access={access}
             size='sm'
             showIcon={false}
             className='min-h-11 shrink-0 sm:min-h-8'

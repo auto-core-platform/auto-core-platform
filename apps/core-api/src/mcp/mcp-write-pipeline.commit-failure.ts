@@ -1,3 +1,4 @@
+import { writeLogActor } from './mcp-write-pipeline.actor.js';
 import type { McpWritePipelineCommitDeps } from './mcp-write-pipeline.commit-deps.js';
 import type { McpWriteCall } from './mcp-write-pipeline.types.js';
 
@@ -7,9 +8,7 @@ export async function recordMcpWriteFailure(
   error: unknown,
 ): Promise<void> {
   await deps.agentActionLog.record({
-    actorType: 'AGENT',
-    agentId: call.context.agentId,
-    onBehalfOfUserId: call.context.onBehalfOfUserId,
+    ...writeLogActor(call.context),
     actionType: call.actionType,
     tier: call.tier,
     status: 'FAILED',

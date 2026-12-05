@@ -859,6 +859,10 @@
       "public": true,
       "params": []
     },
+    "IDEMPOTENCY_KEY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "IDEMPOTENCY_KEY_REUSED": {
       "public": true,
       "params": []
@@ -1595,8 +1599,12 @@
       "public": false,
       "params": []
     },
+    "MCP_COMMAND_IDEMPOTENCY_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "MCP_COMMAND_IN_FLIGHT": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "MEASUREMENT_CONFLICT": {
@@ -1821,6 +1829,18 @@
     },
     "PROVIDER_READ_FAILED": {
       "public": false,
+      "params": []
+    },
+    "PUBLIC_API_APPOINTMENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PUBLIC_API_SITE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PUBLIC_API_SLOT_UNAVAILABLE": {
+      "public": true,
       "params": []
     },
     "PUBLIC_API_WRITE_DISABLED": {

@@ -25,7 +25,7 @@ export function createSalesOrderInvoiceAction(
     label: t('orders.detail.createInvoice'),
     icon: FileText,
     shortcutKey: 'i',
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: (order) => order.status !== 'INVOICED',
     confirm: (order) => ({
       title: t('orders.detail.createInvoiceTitle'),
@@ -58,7 +58,7 @@ export function createSalesOrderRowActions(
         description: t('orders.list.deleteConfirm'),
         confirmLabel: t('shared.delete'),
       },
-      isAllowedForRole: canDeleteSalesOrder,
+      isAllowed: canDeleteSalesOrder,
       isEnabled: isSalesOrderDraftDeletable,
       run: (order, { onDelete }) => {
         void onDelete(order.id)

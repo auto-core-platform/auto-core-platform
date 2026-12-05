@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { accessForRole } from '@/access/test-access'
 import { describe, expect, it, vi } from 'vitest'
 
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
@@ -12,8 +13,8 @@ describe('legacy open items export action', () => {
     const action = createLegacyOpenItemsExportAction(t)
     expect(action.id).toBe('legacyOpenItems.exportCsv')
     expect(isRegisteredEntityActionId(action.id)).toBe(true)
-    expect(['OWNER', 'ADMIN', 'ACCOUNTING'].map((role) => action.isAllowedForRole(role))).toEqual([true, true, true])
-    expect(['SALES', 'TECH', undefined].map((role) => action.isAllowedForRole(role))).toEqual([false, false, false])
+    expect((['OWNER', 'ADMIN', 'ACCOUNTING'] as const).map((role) => action.isAllowed(accessForRole(role)))).toEqual([true, true, true])
+    expect((['SALES', 'TECH', null] as const).map((role) => action.isAllowed(accessForRole(role)))).toEqual([false, false, false])
   })
 
   it('is enabled only when there is something to export', () => {
@@ -25,10 +26,10 @@ describe('legacy open items export action', () => {
   it('shows up in the Cmd+K palette for permitted roles and runs the export', () => {
     const action = createLegacyOpenItemsExportAction(t)
     const exportCsv = vi.fn()
-    const items = mapRegistryActionsToPalette([action], 'ACCOUNTING', { hasItems: true }, { exportCsv }, () => '')
+    const items = mapRegistryActionsToPalette([action], accessForRole('ACCOUNTING'), { hasItems: true }, { exportCsv }, () => '')
     expect(items).toHaveLength(1)
     items[0].onSelect()
     expect(exportCsv).toHaveBeenCalledTimes(1)
-    expect(mapRegistryActionsToPalette([action], 'SALES', { hasItems: true }, { exportCsv }, () => '')).toEqual([])
+    expect(mapRegistryActionsToPalette([action], accessForRole('SALES'), { hasItems: true }, { exportCsv }, () => '')).toEqual([])
   })
 })

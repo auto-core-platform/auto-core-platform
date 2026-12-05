@@ -14,7 +14,7 @@ export function createLegacyOpenItemsExportAction(
     kind: 'run',
     label: t('legacyOpenItems.export'),
     icon: Download,
-    isAllowedForRole: canReadLegacyOpenItems,
+    isAllowed: canReadLegacyOpenItems,
     isEnabled: (record) => record.hasItems,
     run: (_record, { exportCsv }) => exportCsv(),
   }

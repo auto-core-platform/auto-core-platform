@@ -5235,6 +5235,23 @@ export interface paths {
         patch: operations["BayController_update"];
         trace?: never;
     };
+    "/api/me/permissions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Effective permissions of the signed-in member (ADR-0034) */
+        get: operations["MePermissionsController_getPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/stock-transfers": {
         parameters: {
             query?: never;
@@ -6658,6 +6675,40 @@ export interface paths {
          * @description Parts inventory only. Dealer vehicle stock is not part of this scope.
          */
         get: operations["PublicStockController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/v1/appointments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request a workshop appointment (held for human approval; dry_run previews only) */
+        post: operations["PublicAppointmentsController_request"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/v1/appointments/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List free appointment start times of a site (no bay is shown) */
+        get: operations["PublicAppointmentsController_slots"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13000,6 +13051,23 @@ export interface components {
             isActive?: boolean;
             deleted?: boolean;
         };
+        /**
+         * @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role.
+         * @enum {string}
+         */
+        UiProfile: "STANDARD" | "MECHANIC" | "NONE";
+        MePermissionsResponseDto: {
+            /** @description Active tenant of the session. */
+            tenantId: string;
+            /** @description Identity of the signed-in member (user id). */
+            memberId: string;
+            /** @description Effective permission identifiers, sorted. */
+            permissions: string[];
+            /** @description Presentation profile only. MECHANIC when every role is a mechanic profile, NONE without any role. */
+            uiProfile: components["schemas"]["UiProfile"];
+            /** @description Opaque token that changes whenever the member authorization or the permission catalogue changes. */
+            permissionsVersion: string;
+        };
         StockTransferLineResponseDto: {
             id: string;
             catalogItemId: string;
@@ -14939,6 +15007,91 @@ export interface components {
             quantityAvailable: string;
             /** Format: date-time */
             updatedAt: string;
+        };
+        PublicAppointmentCustomerDto: {
+            name: string;
+            /** Format: email */
+            email: string;
+            phone?: string;
+        };
+        PublicAppointmentVehicleDto: {
+            plate: string;
+            make?: string;
+            model?: string;
+        };
+        CreatePublicAppointmentDto: {
+            /**
+             * Format: uuid
+             * @description An active site of the key tenant.
+             */
+            site_id: string;
+            /**
+             * Format: uuid
+             * @description Active appointment type of the tenant. It sets the duration; send duration_minutes instead when the tenant has no types.
+             */
+            appointment_type_id?: string;
+            /** @description Explicit duration in minutes, used only without appointment_type_id. Rounded up to the site slot grid. */
+            duration_minutes?: number;
+            /**
+             * Format: date-time
+             * @description Start on the site slot grid, inside opening hours, 2 h to 90 days ahead.
+             */
+            scheduled_start_at: string;
+            customer: components["schemas"]["PublicAppointmentCustomerDto"];
+            vehicle: components["schemas"]["PublicAppointmentVehicleDto"];
+            reported_issue?: string;
+        };
+        PublicWouldChangeDto: {
+            /** @example WorkshopOrder */
+            entity: string;
+            /** @enum {string} */
+            op: "create" | "update" | "delete";
+            provisional: boolean;
+        };
+        PublicAppointmentDryRunResultDto: {
+            /** @enum {boolean} */
+            dry_run: true;
+            /** @enum {string} */
+            tier: "AUTO" | "PROPOSE" | "HUMAN_ONLY";
+            /** Format: date-time */
+            scheduled_start_at: string | null;
+            /** Format: date-time */
+            scheduled_end_at: string | null;
+            would_change: components["schemas"]["PublicWouldChangeDto"][];
+            /** Format: uuid */
+            trace_id?: string;
+        };
+        PublicAppointmentRequestResultDto: {
+            /** @enum {string} */
+            status: "needs_approval";
+            /** Format: uuid */
+            pending_action_id: string;
+            /**
+             * Format: uuid
+             * @description The Idempotency-Key of the request.
+             */
+            command_id: string;
+            /** Format: date-time */
+            scheduled_start_at: string;
+            /** Format: date-time */
+            scheduled_end_at: string;
+            would_change: components["schemas"]["PublicWouldChangeDto"][];
+            /** Format: uuid */
+            trace_id?: string;
+            /** @description True when the stored outcome is replayed. */
+            replayed?: boolean;
+        };
+        PublicAppointmentSlotDto: {
+            /** Format: date-time */
+            start_at: string;
+            /** Format: date-time */
+            end_at: string;
+        };
+        PublicAppointmentSlotsDto: {
+            timezone: string;
+            slot_minutes: number;
+            duration_minutes: number;
+            slots: components["schemas"]["PublicAppointmentSlotDto"][];
         };
         LandingDemoAccessRequestDto: {
             /** @example Maria Muster */
@@ -25410,6 +25563,25 @@ export interface operations {
             };
         };
     };
+    MePermissionsController_getPermissions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MePermissionsResponseDto"];
+                };
+            };
+        };
+    };
     StockTransferController_list: {
         parameters: {
             query?: never;
@@ -28241,6 +28413,93 @@ export interface operations {
                     "application/json": components["schemas"]["PaginatedResponseDto"] & {
                         data?: components["schemas"]["PublicStockLevelDto"][];
                     };
+                };
+            };
+        };
+    };
+    PublicAppointmentsController_request: {
+        parameters: {
+            query?: {
+                /** @description Preview the request without writing a proposal, receipt or domain event. */
+                dry_run?: boolean;
+            };
+            header?: {
+                /** @description UUID. Required for a live request; it is the command id. */
+                "Idempotency-Key"?: string;
+                /** @description Same as dry_run=true. */
+                "X-Dry-Run"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePublicAppointmentDto"];
+            };
+        };
+        responses: {
+            /** @description Dry run preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicAppointmentDryRunResultDto"];
+                };
+            };
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicAppointmentRequestResultDto"];
+                };
+            };
+            /** @description IDEMPOTENCY_KEY_REQUIRED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PUBLIC_API_SLOT_UNAVAILABLE, MCP_COMMAND_IDEMPOTENCY_CONFLICT or MCP_COMMAND_IN_FLIGHT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PUBLIC_API_SITE_INVALID or PUBLIC_API_APPOINTMENT_INVALID */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    PublicAppointmentsController_slots: {
+        parameters: {
+            query: {
+                appointment_type_id?: string;
+                duration_minutes?: number;
+                from: string;
+                site_id: string;
+                /** @description At most 8 days after from. */
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicAppointmentSlotsDto"];
                 };
             };
         };

@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import * as inventoryApi from '@/api/inventory'
 import * as locationsApi from '@/api/locations'
 import { SidebarProvider } from '@/components/ui/sidebar'
@@ -19,6 +20,7 @@ vi.mock('@/api/inventory', async (importOriginal) => ({
   useInventoryCursorList: vi.fn(),
   useCreateInventoryItem: vi.fn(),
 }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/locations', () => ({ useLocations: vi.fn() }))
 vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => ({ claims: { role: 'ADMIN' } }),

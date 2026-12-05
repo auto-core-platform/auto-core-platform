@@ -98,12 +98,13 @@ export function apiKey(
   apiKeyScope: PublicApiScope,
   permission: PermissionId,
   policy: string,
+  legacy: readonly LegacyRole[] = BACK_OFFICE_DEMO_ACCOUNTING,
 ): ApiKeyOperation {
   return {
     kind: 'api_key',
     policy,
     apiKeyScope,
     permissions: [permission],
-    legacy: BACK_OFFICE_DEMO_ACCOUNTING,
+    legacy,
   };
 }

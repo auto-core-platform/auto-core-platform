@@ -4,6 +4,7 @@ import {
   isVehicleProposalActionType,
   replayVehicleProposalIfPending,
 } from '../vehicle/vehicle-propose-pending.js';
+import { writeLogActor } from './mcp-write-pipeline.actor.js';
 import type { McpWriteCommandClaim } from './mcp-write-command-idempotency.service.js';
 import type { McpWritePipelineCommitDeps } from './mcp-write-pipeline.commit-deps.js';
 import { readCustomerProposalFields } from './mcp-write-customer-result.js';
@@ -71,9 +72,7 @@ export async function persistMcpWriteProposalInTransaction(
 
   const record = await deps.agentActionLog.recordInTransaction(
     {
-      actorType: 'AGENT',
-      agentId: call.context.agentId,
-      onBehalfOfUserId: call.context.onBehalfOfUserId,
+      ...writeLogActor(call.context),
       actionType: call.actionType,
       tier: call.tier,
       status: 'PROPOSED',

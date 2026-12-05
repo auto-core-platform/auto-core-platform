@@ -1,12 +1,13 @@
 import type { TFunction } from 'i18next'
 import { BookmarkCheck, Copy, Pencil, Share2, Trash2, UserMinus } from 'lucide-react'
 
+import type { Access } from '@/access/access'
 import type { SavedView } from '@/features/saved-views/SavedViewsProvider'
 import { canManageSharedSavedViews } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type SavedViewActionContext = {
-  role: string | null | undefined
+  access: Access | null | undefined
   isOfflineError: boolean
   open: (view: SavedView) => void
   rename: (view: SavedView) => void
@@ -16,8 +17,8 @@ export type SavedViewActionContext = {
   copy: (view: SavedView) => void
 }
 
-export function canEditSavedView(view: SavedView, role: string | null | undefined): boolean {
-  return view.visibility === 'PERSONAL' || canManageSharedSavedViews(role)
+export function canEditSavedView(view: SavedView, access: Access | null | undefined): boolean {
+  return view.visibility === 'PERSONAL' || canManageSharedSavedViews(access)
 }
 
 export function createSavedViewActions(
@@ -29,7 +30,7 @@ export function createSavedViewActions(
       label: t('savedViews.openAction'),
       kind: 'navigate',
       icon: BookmarkCheck,
-      isAllowedForRole: () => true,
+      isAllowed: () => true,
       isEnabled: () => true,
       run: (view, context) => context.open(view),
     },
@@ -38,7 +39,7 @@ export function createSavedViewActions(
       label: t('savedViews.renameAction'),
       kind: 'dialog',
       icon: Pencil,
-      isAllowedForRole: () => true,
+      isAllowed: () => true,
       isEnabled: () => true,
       run: (view, context) => context.rename(view),
     },
@@ -52,7 +53,7 @@ export function createSavedViewActions(
         description: t('savedViews.removeConfirmDescription', { name: view.name }),
         confirmLabel: t('savedViews.removeAction'),
       }),
-      isAllowedForRole: () => true,
+      isAllowed: () => true,
       isEnabled: () => true,
       run: (view, context) => context.remove(view),
     },
@@ -61,7 +62,7 @@ export function createSavedViewActions(
       label: t('savedViews.shareAction'),
       kind: 'run',
       icon: Share2,
-      isAllowedForRole: canManageSharedSavedViews,
+      isAllowed: canManageSharedSavedViews,
       isEnabled: (view) => view.visibility === 'PERSONAL',
       run: (view, context) => context.share(view),
     },
@@ -70,7 +71,7 @@ export function createSavedViewActions(
       label: t('savedViews.unshareAction'),
       kind: 'run',
       icon: UserMinus,
-      isAllowedForRole: canManageSharedSavedViews,
+      isAllowed: canManageSharedSavedViews,
       isEnabled: (view) => view.visibility === 'TENANT',
       run: (view, context) => context.unshare(view),
     },
@@ -79,7 +80,7 @@ export function createSavedViewActions(
       label: t('savedViews.copyAction'),
       kind: 'run',
       icon: Copy,
-      isAllowedForRole: () => true,
+      isAllowed: () => true,
       isEnabled: (view) => view.visibility === 'TENANT',
       run: (view, context) => context.copy(view),
     },

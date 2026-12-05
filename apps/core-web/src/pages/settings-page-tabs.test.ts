@@ -1,17 +1,19 @@
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 import { describe, expect, it } from 'vitest'
 import { canSeeOnlineBookingTab, canSeeTyreSettingsTab, getVisibleTabs } from './settings-page-tabs'
 
 describe('online booking settings tab visibility', () => {
-  it.each([
+  it.each<[FixtureRole | null, boolean, boolean]>([
     ['OWNER', false, true],
     ['ADMIN', false, true],
     ['SALES', false, false],
     ['SALES', true, true],
     ['TECH', true, false],
     ['DEMO', true, false],
-    [undefined, true, false],
+    [null, true, false],
   ])('role %s with flag %s -> visible %s', (role, enabled, visible) => {
-    expect(canSeeOnlineBookingTab(role, enabled)).toBe(visible)
+    expect(canSeeOnlineBookingTab(accessForRole(role), enabled)).toBe(visible)
   })
 
   it('lists the tab only when asked to', () => {
@@ -28,9 +30,9 @@ describe('tyre storage settings tab visibility', () => {
     ['SALES', true],
     ['TECH', false],
     ['DEMO', false],
-    [undefined, false],
-  ])('role %s -> visible %s', (role, visible) => {
-    expect(canSeeTyreSettingsTab(role)).toBe(visible)
+    [null, false],
+  ] as const)('role %s -> visible %s', (role, visible) => {
+    expect(canSeeTyreSettingsTab(accessForRole(role))).toBe(visible)
   })
 
   it('lists the tab by the role flag, not by canManage', () => {

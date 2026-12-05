@@ -46,7 +46,7 @@ export function createWorkshopCommandActions<
       kind: 'run',
       label: t('command.apply'),
       icon: Check,
-      isAllowedForRole: canApplyWorkshopCommand,
+      isAllowed: canApplyWorkshopCommand,
       isEnabled: () => true,
       run: (_record, context) => {
         void context.apply?.()
@@ -57,7 +57,7 @@ export function createWorkshopCommandActions<
       kind: 'run',
       label: t('command.applyNow'),
       icon: CheckCircle2,
-      isAllowedForRole: canApplyWorkshopCommand,
+      isAllowed: canApplyWorkshopCommand,
       isEnabled: () => true,
       run: (_record, context) => {
         void context.applyNow?.()
@@ -68,7 +68,7 @@ export function createWorkshopCommandActions<
       kind: 'run',
       label: t('command.review'),
       icon: Clock,
-      isAllowedForRole: canUseWorkshopCommand,
+      isAllowed: canUseWorkshopCommand,
       isEnabled: () => true,
       run: (_record, context) => {
         void context.review?.()
@@ -79,7 +79,7 @@ export function createWorkshopCommandActions<
       kind: 'run',
       label: t('command.record'),
       icon: Mic,
-      isAllowedForRole: canUseWorkshopCommand,
+      isAllowed: canUseWorkshopCommand,
       isEnabled: () => true,
       run: (_record, context) => {
         void context.dictate?.()
@@ -90,7 +90,7 @@ export function createWorkshopCommandActions<
       kind: 'run',
       label: t('command.editSentence'),
       icon: Pencil,
-      isAllowedForRole: canUseWorkshopCommand,
+      isAllowed: canUseWorkshopCommand,
       isEnabled: () => true,
       run: (_record, context) => {
         void context.edit?.()
@@ -101,7 +101,7 @@ export function createWorkshopCommandActions<
       kind: 'run',
       label: t('command.reset'),
       icon: RotateCcw,
-      isAllowedForRole: canUseWorkshopCommand,
+      isAllowed: canUseWorkshopCommand,
       isEnabled: () => true,
       run: (_record, context) => {
         void context.reset?.()
@@ -112,7 +112,7 @@ export function createWorkshopCommandActions<
       kind: 'run',
       label: t('command.choose'),
       icon: HelpCircle,
-      isAllowedForRole: canUseWorkshopCommand,
+      isAllowed: canUseWorkshopCommand,
       isEnabled: () => true,
       run: (_record, context) => {
         void context.choose?.()
@@ -123,7 +123,7 @@ export function createWorkshopCommandActions<
       kind: 'navigate',
       label: t('command.openOrders'),
       icon: ExternalLink,
-      isAllowedForRole: canOpenWorkshopOrder,
+      isAllowed: canOpenWorkshopOrder,
       isEnabled: () => true,
       run: (_record, context) => {
         void context.openOrders?.()
@@ -134,7 +134,7 @@ export function createWorkshopCommandActions<
       kind: 'run',
       label: t('command.backToSearch'),
       icon: ArrowLeft,
-      isAllowedForRole: canUseWorkshopCommand,
+      isAllowed: canUseWorkshopCommand,
       isEnabled: () => true,
       run: (_record, context) => {
         void context.exit?.()

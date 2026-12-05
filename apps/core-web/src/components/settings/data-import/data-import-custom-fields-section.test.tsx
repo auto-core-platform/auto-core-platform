@@ -2,6 +2,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import * as authSessionApi from '@/api/auth-session'
 import * as customFieldsApi from '@/api/custom-fields'
 
@@ -10,6 +12,12 @@ import deSettings from '../../../../../../locales/de/settings.json'
 import { DataImportCustomFieldsSection } from './data-import-custom-fields-section'
 
 const cfCopy = deSettings.dataImport.mapping.customFields
+
+const access = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole | null }))
+
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(access.role),
+}))
 
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: vi.fn(),
@@ -49,8 +57,9 @@ describe('DataImportCustomFieldsSection', () => {
   beforeEach(() => {
     mutateAsync.mockReset()
     ;(authSessionApi.useAuthSession as ReturnType<typeof vi.fn>).mockReturnValue({
-      data: { customFieldsEnabled: true, activeRole: 'ADMIN' },
+      data: { customFieldsEnabled: true },
     })
+    access.role = 'ADMIN'
     ;(customFieldsApi.useCustomFieldDefinitions as ReturnType<typeof vi.fn>).mockReturnValue({
       data: [
         {
@@ -81,7 +90,7 @@ describe('DataImportCustomFieldsSection', () => {
 
   it('Scenario 4: hides the section when customFieldsEnabled is false', () => {
     ;(authSessionApi.useAuthSession as ReturnType<typeof vi.fn>).mockReturnValue({
-      data: { customFieldsEnabled: false, activeRole: 'ADMIN' },
+      data: { customFieldsEnabled: false },
     })
 
     const { container } = renderSection()
@@ -90,8 +99,9 @@ describe('DataImportCustomFieldsSection', () => {
 
   it('hides the section for non-admin roles', () => {
     ;(authSessionApi.useAuthSession as ReturnType<typeof vi.fn>).mockReturnValue({
-      data: { customFieldsEnabled: true, activeRole: 'SERVICE_ADVISOR' },
+      data: { customFieldsEnabled: true },
     })
+    access.role = 'TECH'
 
     const { container } = renderSection()
     expect(container.firstChild).toBeNull()

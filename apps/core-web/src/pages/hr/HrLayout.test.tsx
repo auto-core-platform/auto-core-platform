@@ -1,8 +1,9 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
 import { AppSidebar } from '@/components/navigation/AppSidebar'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
@@ -11,6 +12,9 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import HrLayout from './HrLayout'
 
 registerGermanUiForTests()
+
+const access = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'TECH' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(access.role) }))
 
 afterEach(cleanup)
 
@@ -75,6 +79,7 @@ describe('HR navigation visibility', () => {
   }
 
   function renderSidebar(path: string, activeRole: 'ADMIN' | 'TECH') {
+    access.role = activeRole
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
     return render(
       <QueryClientProvider client={queryClient}>

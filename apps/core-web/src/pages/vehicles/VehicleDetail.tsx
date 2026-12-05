@@ -2,7 +2,7 @@ import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
@@ -32,7 +32,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
   const { t } = useTranslation('vehicles')
   const navigate = useNavigate()
   const actions = createVehiclePageActions(t)
-  const role = useAuthSession().data?.activeRole
+  const access = useAccess()
   const actionNavigation = useRecordActionNavigation()
   const [startServiceOpen, setStartServiceOpen] = useState(false)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
@@ -47,13 +47,13 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
   }
 
   useActionParamOpen(ENTITY_ACTION_IDS.vehicleStartService, () => {
-    if (actions.startService.isAllowedForRole(role)) handleCreateServiceOrder()
+    if (actions.startService.isAllowed(access)) handleCreateServiceOrder()
   })
   useActionParamOpen(ENTITY_ACTION_IDS.vehicleEdit, () => {
-    if (actions.edit.isAllowedForRole(role)) setEditDialogOpen(true)
+    if (actions.edit.isAllowed(access)) setEditDialogOpen(true)
   })
   useActionParamOpen(ENTITY_ACTION_IDS.vehicleChangeCustomer, () => {
-    if (actions.changeCustomer.isAllowedForRole(role)) openCustomerDialog()
+    if (actions.changeCustomer.isAllowed(access)) openCustomerDialog()
   })
 
   return (
@@ -69,7 +69,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
             action={actions.back}
             record={vehicle}
             runContext={actionNavigation}
-            role={role}
+            access={access}
           />
           <div className='min-w-0'>
             <h1 className='break-words text-xl font-semibold tracking-tight sm:text-2xl'>
@@ -82,8 +82,8 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
           </div>
         </div>
         <div className='flex gap-2 max-sm:w-full max-sm:flex-wrap'>
-          <RegistryActionButton className='max-sm:flex-1' action={actions.edit} record={vehicle} runContext={actionNavigation} role={role} />
-          <RegistryActionButton className='max-sm:flex-1' action={actions.startService} record={vehicle} runContext={actionNavigation} role={role} />
+          <RegistryActionButton className='max-sm:flex-1' action={actions.edit} record={vehicle} runContext={actionNavigation} access={access} />
+          <RegistryActionButton className='max-sm:flex-1' action={actions.startService} record={vehicle} runContext={actionNavigation} access={access} />
         </div>
       </div>
 

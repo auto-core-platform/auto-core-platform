@@ -1,3 +1,5 @@
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { TFunction } from 'i18next'
@@ -19,12 +21,16 @@ import {
 registerGermanUiForTests()
 
 const mocks = vi.hoisted(() => ({
-  role: 'ADMIN',
+  role: 'ADMIN' as FixtureRole,
   patch: vi.fn(),
   patchChannel: vi.fn(),
   replaceEquipment: vi.fn(),
 }))
 
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(mocks.role),
+  useRetryAccess: vi.fn(),
+}))
 vi.mock('@/api/auth-session', async (original) => ({
   ...(await original<typeof import('@/api/auth-session')>()),
   useAuthSession: () => ({
@@ -125,8 +131,8 @@ function renderEditor() {
   )
 }
 
-function palette(role: string | undefined, rec: VehicleListingActionRecord, ctx = context()) {
-  return mapRegistryActionsToPalette(listVehicleListingActions(t), role, rec, ctx, () => '')
+function palette(role: FixtureRole | null, rec: VehicleListingActionRecord, ctx = context()) {
+  return mapRegistryActionsToPalette(listVehicleListingActions(t), accessForRole(role), rec, ctx, () => '')
 }
 
 describe('Vehicle listing editor registry actions (AUT-1166)', () => {
@@ -184,8 +190,8 @@ describe('Vehicle listing editor registry actions (AUT-1166)', () => {
     expect(palette('TECH', record)).toEqual([])
     const actions = createVehicleListingActions(t)
     for (const action of Object.values(actions)) {
-      expect(action.isAllowedForRole('TECH')).toBe(false)
-      expect(action.isAllowedForRole('ADMIN')).toBe(true)
+      expect(action.isAllowed(accessForRole('TECH'))).toBe(false)
+      expect(action.isAllowed(accessForRole('ADMIN'))).toBe(true)
     }
   })
 

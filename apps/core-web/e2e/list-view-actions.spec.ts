@@ -17,6 +17,9 @@ const ADD_TOOLTIP = DE_COMMON.dashboard.addToDashboardHint;
 
 test.describe('List view actions: labels and tooltips (AUT-488)', () => {
   test.beforeEach(async ({ page }) => {
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), async (route) => {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) });
+    });
     await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), async (route) => {
       await route.fulfill({
         status: 200,

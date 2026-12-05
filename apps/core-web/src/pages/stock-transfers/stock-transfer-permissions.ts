@@ -1,7 +1,10 @@
-import type { components } from '@/api/generated/openapi'
+import { can, type Access } from '@/access/access'
 import type { StockTransfer } from '@/api/stock-transfers'
 
-type TenantRole = components['schemas']['TenantMemberRole']
+/** Approving, rejecting and the from-site admin part of cancel/return: the permission OWNER and ADMIN hold. */
+function holdsTransferAdminPermission(access: Access | null | undefined) {
+  return can(access, 'stock.transfer.approve')
+}
 
 export function buildMemberSiteIdSet(siteIds: string[] | undefined) {
   return new Set(siteIds ?? [])
@@ -32,21 +35,21 @@ export function canCancelTransfer(
   transfer: StockTransfer,
   memberSiteIds: Set<string>,
   currentUserId: string | null,
-  activeRole: TenantRole | null,
+  access: Access | null | undefined,
 ) {
   if (transfer.status !== 'REQUESTED' && transfer.status !== 'APPROVED') return false
   if (currentUserId && transfer.requestedByUserId === currentUserId) return true
-  const isAdmin = activeRole === 'OWNER' || activeRole === 'ADMIN'
+  const isAdmin = holdsTransferAdminPermission(access)
   return isAdmin && hasSiteMembership(transfer.fromSiteId, memberSiteIds)
 }
 
 export function canApproveOrRejectTransfer(
   transfer: StockTransfer,
   memberSiteIds: Set<string>,
-  activeRole: TenantRole | null,
+  access: Access | null | undefined,
 ) {
   if (transfer.status !== 'REQUESTED') return false
-  const isAdmin = activeRole === 'OWNER' || activeRole === 'ADMIN'
+  const isAdmin = holdsTransferAdminPermission(access)
   return isAdmin && hasSiteMembership(transfer.fromSiteId, memberSiteIds)
 }
 
@@ -113,11 +116,11 @@ export function canSubmitShip(
 export function canReturnTransfer(
   transfer: StockTransfer,
   memberSiteIds: Set<string>,
-  activeRole: TenantRole | null,
+  access: Access | null | undefined,
 ) {
   if (transfer.status !== 'SHIPPED') return false
   const isFromAdmin =
-    (activeRole === 'OWNER' || activeRole === 'ADMIN') &&
+    holdsTransferAdminPermission(access) &&
     hasSiteMembership(transfer.fromSiteId, memberSiteIds)
   return hasSiteMembership(transfer.toSiteId, memberSiteIds) || isFromAdmin
 }

@@ -1,5 +1,4 @@
 import type { LucideIcon } from 'lucide-react'
-import { LEGACY_OPEN_ITEM_ROLES } from '@/lib/legacy-open-items-access'
 import {
   ArrowLeftRight,
   BadgeCheck,
@@ -34,7 +33,7 @@ import {
   Users,
   Wrench,
 } from 'lucide-react'
-import type { components } from '@/api/generated/openapi'
+import { can, type Access, type PermissionId } from '@/access/access'
 import type { EffectiveCapabilities } from '@/api/auth-session'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { isAgentSupervisionEnabled } from '@/lib/runtime-flags'
@@ -45,7 +44,7 @@ type NavGroupLabelKey = `groups.${keyof typeof nav.groups}`
 
 export type NavAccessContext = {
   platformRole: string | null
-  activeRole: components['schemas']['TenantMemberRole'] | null
+  access: Access
   capabilities?: EffectiveCapabilities | null
   bankReconciliationEnabled?: boolean
 }
@@ -69,8 +68,8 @@ function alwaysVisible() {
   return true
 }
 
-function hasRole(context: NavAccessContext, roles: readonly string[]) {
-  return roles.includes(context.activeRole ?? '')
+function hasPermission(context: NavAccessContext, permission: PermissionId) {
+  return can(context.access, permission)
 }
 
 function prefixMatch(prefix: string) {
@@ -101,7 +100,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         to: APP_ROUTE_PATHS.agentSupervision,
         icon: Bot,
         isVisible: (context) =>
-          isAgentSupervisionEnabled() && hasRole(context, ['OWNER', 'ADMIN', 'ADVISOR']),
+          isAgentSupervisionEnabled() && hasPermission(context, 'agent.supervision.read'),
         isActive: prefixMatch('/agent/supervision'),
       },
     ],
@@ -156,7 +155,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.workshopEstimates',
         to: APP_ROUTE_PATHS.workshopEstimates,
         icon: FileSignature,
-        isVisible: (context) => hasRole(context, ['OWNER', 'ADMIN', 'SALES']),
+        isVisible: (context) => hasPermission(context, 'workshop.estimate.read'),
         isActive: prefixMatch('/workshop/estimates'),
       },
       {
@@ -204,7 +203,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.workshopKpiReports',
         to: APP_ROUTE_PATHS.workshopKpiReports,
         icon: Gauge,
-        isVisible: (context) => hasRole(context, ['OWNER', 'ADMIN', 'SALES']),
+        isVisible: (context) => hasPermission(context, 'report.workshop_kpi.read'),
         isActive: prefixMatch('/workshop/reports'),
       },
     ],
@@ -247,7 +246,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.openCampaigns',
         to: APP_ROUTE_PATHS.vehicleOpenCampaigns,
         icon: TriangleAlert,
-        isVisible: (context) => context.activeRole !== 'TECH',
+        isVisible: (context) => hasPermission(context, 'vehicle.notice.plan'),
         isActive: prefixMatch('/vehicles/open-campaigns'),
       },
       {
@@ -325,7 +324,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.creditNotes',
         to: APP_ROUTE_PATHS.creditNotes,
         icon: ReceiptEuro,
-        isVisible: (context) => hasRole(context, ['OWNER', 'ADMIN', 'SALES']),
+        isVisible: (context) => hasPermission(context, 'credit_note.read'),
         isActive: prefixMatch('/finance/credit-notes'),
       },
       {
@@ -333,7 +332,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.accountingExportReadiness',
         to: APP_ROUTE_PATHS.accountingExportReadiness,
         icon: ClipboardCheck,
-        isVisible: (context) => hasRole(context, ['OWNER', 'ADMIN']),
+        isVisible: (context) => hasPermission(context, 'accounting_export.preview'),
         isActive: prefixMatch('/finance/accounting-export-readiness'),
       },
       {
@@ -341,7 +340,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.legacyOpenItems',
         to: APP_ROUTE_PATHS.legacyOpenItems,
         icon: FileClock,
-        isVisible: (context) => hasRole(context, LEGACY_OPEN_ITEM_ROLES),
+        isVisible: (context) => hasPermission(context, 'legacy_open_item.read'),
         isActive: prefixMatch('/finance/legacy-open-items'),
       },
       {
@@ -350,7 +349,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         to: APP_ROUTE_PATHS.bankReconciliation,
         icon: Scale,
         isVisible: (context) =>
-          context.bankReconciliationEnabled === true && hasRole(context, ['OWNER', 'ADMIN']),
+          context.bankReconciliationEnabled === true && hasPermission(context, 'bank_reconciliation.read'),
         isActive: prefixMatch('/finance/bank-reconciliation'),
       },
       {
@@ -372,7 +371,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         labelKey: 'modules.hr',
         to: APP_ROUTE_PATHS.hrEmployees,
         icon: Users,
-        isVisible: (context) => context.activeRole !== 'TECH',
+        isVisible: (context) => hasPermission(context, 'hr.leave.read'),
         isActive: prefixMatch('/hr'),
       },
       {

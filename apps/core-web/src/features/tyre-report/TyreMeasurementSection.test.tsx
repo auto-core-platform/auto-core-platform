@@ -1,11 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { TyreMeasurementSection } from './TyreMeasurementSection'
 import { measurement } from './tyre-report.test-fixtures'
 
-const mocks = vi.hoisted(() => ({ role: 'TECH', loading: false, create: vi.fn(), list: vi.fn(), uploadOrderMedia: vi.fn() }))
+const mocks = vi.hoisted(() => ({ role: 'TECH' as FixtureRole | null, loading: false, create: vi.fn(), list: vi.fn(), uploadOrderMedia: vi.fn() }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mocks.role) }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: mocks.role } }) }))
 vi.mock('@/api/tyre-measurements', () => ({
   useTyreMeasurements: (...args: unknown[]) => { mocks.list(...args); return { data: mocks.loading ? undefined : { data: [measurement] }, isLoading: mocks.loading, isError: false } },
@@ -14,7 +17,7 @@ vi.mock('@/api/tyre-measurements', () => ({
   useCreateTyreMeasurement: () => ({ mutateAsync: mocks.create }),
 }))
 
-function show(kind: 'order' | 'check-in', role = 'TECH', readOnly = false) {
+function show(kind: 'order' | 'check-in', role: FixtureRole | null = 'TECH', readOnly = false) {
   mocks.role = role
   return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={['?action=recordTyreMeasurement']}>
     <TyreMeasurementSection parent={{ kind, id: kind === 'order' ? 'order-1' : 'check-in-1' }} orderId="order-1" readOnly={readOnly} />
@@ -63,8 +66,8 @@ describe('TyreMeasurementSection placements', () => {
     await waitFor(() => expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ wheels: expect.arrayContaining([expect.objectContaining({ position: 'FL', treadInnerMm: 6 })]) })))
   })
 
-  it('does not show edit or the registry action for non-permitted roles', () => {
-    show('order', 'ACCOUNTANT')
+  it('does not show edit or the registry action for a member without permission', () => {
+    show('order', null)
     expect(screen.queryByRole('button', { name: 'Reifenmessung erfassen' })).not.toBeInTheDocument()
     expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument()
   })

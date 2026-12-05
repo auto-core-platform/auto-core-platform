@@ -1,5 +1,15 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  PUBLIC_API_APPOINTMENT_INVALID:
+    "The appointment request is invalid (time grid, opening hours, lead time or service duration).",
+  PUBLIC_API_SITE_INVALID: "The site is missing or not active.",
+  PUBLIC_API_SLOT_UNAVAILABLE: "No bay is free for the requested time.",
+  MCP_COMMAND_IDEMPOTENCY_CONFLICT:
+    "This Idempotency-Key was already used with different data.",
+  MCP_COMMAND_IN_FLIGHT:
+    "A request with this key is still being processed. Retry shortly with the same key.",
+  IDEMPOTENCY_KEY_REQUIRED:
+    "The Idempotency-Key header is missing or is not a valid UUID.",
   SESSION_NOT_FOUND: "This command has expired. Please enter it again.",
   SELECTION_NOT_OFFERED: "The selection was not offered. Please choose from the provided options.",
   COMMAND_ID_REUSED: "This command ID has already been used. Please start a new command.",

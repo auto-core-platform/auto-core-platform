@@ -1,5 +1,7 @@
+import type { FixtureRole } from '@/access/role-permissions'
 import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 
 import type {
   WorkshopEstimate,
@@ -93,8 +95,8 @@ function makeRecord(
   }
 }
 
-function visibleIds(role: string | undefined, record: WorkOrderEstimateActionRecord) {
-  return filterEntityActions(definitions, role, record).map((a) => a.id)
+function visibleIds(role: FixtureRole | null, record: WorkOrderEstimateActionRecord) {
+  return filterEntityActions(definitions, accessForRole(role), record).map((a) => a.id)
 }
 
 describe('work order estimate registry actions', () => {
@@ -105,8 +107,8 @@ describe('work order estimate registry actions', () => {
     ['TECH', false],
     ['ACCOUNTING', false],
     ['DEMO', false],
-    ['', false],
-  ])('gates all estimate and resume-waiting-tasks actions for role %s', (role, allowed) => {
+    [null, false],
+  ] as const)('gates all estimate and resume-waiting-tasks actions for role %s', (role, allowed) => {
     const record = makeRecord({ waitingCustomerTaskCount: 1 })
     const ids = visibleIds(role, record)
     if (allowed) {

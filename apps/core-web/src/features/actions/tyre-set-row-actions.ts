@@ -24,7 +24,7 @@ export function createTyreSetTyreMeasurementAction(
     kind: 'navigate',
     label: t('tyreReport.record'),
     icon: Ruler,
-    isAllowedForRole: canRecordTyreMeasurement,
+    isAllowed: canRecordTyreMeasurement,
     isEnabled: (record) => Boolean(record.vehicleId),
     run: (record, { navigate, currentSearch }) => {
       const search = new URLSearchParams(currentSearch)
@@ -54,7 +54,7 @@ export function createTyreSetDetailActions(
       kind: 'dialog',
       label: t('actions.edit'),
       icon: Pencil,
-      isAllowedForRole: canWriteTyreSet,
+      isAllowed: canWriteTyreSet,
       isEnabled: () => true,
       run: (_record, context) => {
         context.openEdit()
@@ -65,7 +65,7 @@ export function createTyreSetDetailActions(
       kind: 'run',
       label: t('actions.printTag'),
       icon: Printer,
-      isAllowedForRole: canPrintTyreSetTag,
+      isAllowed: canPrintTyreSetTag,
       isEnabled: () => true,
       run: (_record, context) => {
         context.printTag()
@@ -76,7 +76,7 @@ export function createTyreSetDetailActions(
       kind: 'dialog',
       label: t('actions.checkIn'),
       icon: LogIn,
-      isAllowedForRole: canWriteTyreSet,
+      isAllowed: canWriteTyreSet,
       isEnabled: (record) => record.status !== 'DISPOSED' && record.status !== 'IN_STORAGE',
       run: (_record, context) => {
         context.openAction('check-in')
@@ -87,7 +87,7 @@ export function createTyreSetDetailActions(
       kind: 'dialog',
       label: t('actions.checkOut'),
       icon: LogOut,
-      isAllowedForRole: canWriteTyreSet,
+      isAllowed: canWriteTyreSet,
       isEnabled: (record) => record.status === 'IN_STORAGE',
       run: (_record, context) => {
         context.openAction('check-out')
@@ -98,7 +98,7 @@ export function createTyreSetDetailActions(
       kind: 'dialog',
       label: t('actions.move'),
       icon: MoveRight,
-      isAllowedForRole: canWriteTyreSet,
+      isAllowed: canWriteTyreSet,
       isEnabled: (record) => record.status === 'IN_STORAGE' && Boolean(record.locationId),
       run: (_record, context) => {
         context.openAction('move')
@@ -109,7 +109,7 @@ export function createTyreSetDetailActions(
       kind: 'dialog',
       label: t('actions.dispose'),
       icon: Trash2,
-      isAllowedForRole: canWriteTyreSet,
+      isAllowed: canWriteTyreSet,
       isEnabled: (record) => record.status === 'IN_STORAGE',
       run: (_record, context) => {
         context.openAction('dispose')
@@ -138,7 +138,7 @@ export function createTyreStorageListActions(
       kind: 'run',
       label: t('actions.exportDueCsv'),
       icon: Download,
-      isAllowedForRole: () => true,
+      isAllowed: () => true,
       isEnabled: () => true,
       run: (_record, context) => context.exportDueCsv(),
     },
@@ -147,7 +147,7 @@ export function createTyreStorageListActions(
       kind: 'dialog',
       label: t('actions.tyreSet'),
       icon: Plus,
-      isAllowedForRole: () => true,
+      isAllowed: () => true,
       isEnabled: () => true,
       run: (_record, context) => {
         context.openCreate()
@@ -157,7 +157,7 @@ export function createTyreStorageListActions(
       id: ENTITY_ACTION_IDS.tyreSetShowAll,
       kind: 'run',
       label: t('actions.allSets'),
-      isAllowedForRole: () => true,
+      isAllowed: () => true,
       isEnabled: () => true,
       run: (_record, context) => {
         context.setViewMode('all')
@@ -167,7 +167,7 @@ export function createTyreStorageListActions(
       id: ENTITY_ACTION_IDS.tyreSetShowDue,
       kind: 'run',
       label: t('tyreStorage.list.dueCount', { count: dueCount }),
-      isAllowedForRole: () => true,
+      isAllowed: () => true,
       isEnabled: () => true,
       run: (_record, context) => {
         context.setViewMode('due')

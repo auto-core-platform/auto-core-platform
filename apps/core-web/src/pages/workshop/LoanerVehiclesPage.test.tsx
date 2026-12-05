@@ -2,15 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import LoanerVehiclesPage from './LoanerVehiclesPage'
 import * as loanerApi from '@/api/loaner-vehicles'
 import * as workshopApi from '@/api/workshop'
 
 vi.mock('@/api/loaner-vehicles')
 vi.mock('@/api/workshop')
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: 'SALES' } }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('SALES') }))
 vi.mock('@/components/sales/CustomerSearch', () => ({
   CustomerSearch: ({
     onChange,

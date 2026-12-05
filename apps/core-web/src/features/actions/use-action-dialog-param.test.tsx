@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { can, type Access } from '@/access/access'
+import { accessForRole } from '@/access/test-access'
 
 import type { EntityActionDefinition } from './entity-action'
 import {
@@ -106,15 +108,15 @@ const paramDefinitions: EntityActionDefinition<ParamRecord, object>[] = [
     id: 'item.archive',
     kind: 'run',
     label: 'Archive',
-    isAllowedForRole: (role) => role === 'ADMIN',
+    isAllowed: (access) => can(access, 'stock.item.update'),
     isEnabled: (record) => record.status === 'OPEN',
     run: paramRun,
   },
 ]
 
-function RegistryParamHarness({ activeRole, record }: { activeRole: string | undefined; record: ParamRecord | null }) {
+function RegistryParamHarness({ access, record }: { access: Access; record: ParamRecord | null }) {
   const [, forceRender] = useState(0)
-  useRegistryActionParam(paramDefinitions, record, {}, activeRole)
+  useRegistryActionParam(paramDefinitions, record, {}, access)
   return (
     <div>
       <span data-testid="search">{useLocation().search}</span>
@@ -136,7 +138,7 @@ describe('useRegistryActionParam', () => {
     const record = { id: 'r1', status: 'OPEN' }
     render(
       <MemoryRouter initialEntries={['/items/r1?tab=2&action=item.archive']}>
-        <RegistryParamHarness activeRole="ADMIN" record={record} />
+        <RegistryParamHarness access={accessForRole('ADMIN')} record={record} />
       </MemoryRouter>,
     )
 
@@ -147,12 +149,12 @@ describe('useRegistryActionParam', () => {
   })
 
   it.each([
-    ['a role without access', 'SALES', { id: 'r1', status: 'OPEN' }],
-    ['a record the action does not apply to', 'ADMIN', { id: 'r1', status: 'DONE' }],
-  ])('drops the link without running it for %s', (_case, role, record) => {
+    ['a member without access', accessForRole('SALES'), { id: 'r1', status: 'OPEN' }],
+    ['a record the action does not apply to', accessForRole('ADMIN'), { id: 'r1', status: 'DONE' }],
+  ])('drops the link without running it for %s', (_case, access, record) => {
     render(
       <MemoryRouter initialEntries={['/items/r1?action=item.archive']}>
-        <RegistryParamHarness activeRole={role} record={record} />
+        <RegistryParamHarness access={access} record={record} />
       </MemoryRouter>,
     )
 
@@ -163,14 +165,14 @@ describe('useRegistryActionParam', () => {
   it('leaves unknown ids and waits while the record is loading', () => {
     const { rerender } = render(
       <MemoryRouter initialEntries={['/items/r1?action=item.archive']}>
-        <RegistryParamHarness activeRole="ADMIN" record={null} />
+        <RegistryParamHarness access={accessForRole('ADMIN')} record={null} />
       </MemoryRouter>,
     )
     expect(screen.getByTestId('search')).toHaveTextContent('?action=item.archive')
 
     rerender(
       <MemoryRouter initialEntries={['/items/r1?action=item.archive']}>
-        <RegistryParamHarness activeRole="ADMIN" record={{ id: 'r1', status: 'OPEN' }} />
+        <RegistryParamHarness access={accessForRole('ADMIN')} record={{ id: 'r1', status: 'OPEN' }} />
       </MemoryRouter>,
     )
     expect(paramRun).toHaveBeenCalledTimes(1)
@@ -178,7 +180,7 @@ describe('useRegistryActionParam', () => {
     cleanup()
     render(
       <MemoryRouter initialEntries={['/items/r1?action=recordTyreMeasurement']}>
-        <RegistryParamHarness activeRole="ADMIN" record={{ id: 'r1', status: 'OPEN' }} />
+        <RegistryParamHarness access={accessForRole('ADMIN')} record={{ id: 'r1', status: 'OPEN' }} />
       </MemoryRouter>,
     )
     expect(screen.getByTestId('search')).toHaveTextContent('?action=recordTyreMeasurement')

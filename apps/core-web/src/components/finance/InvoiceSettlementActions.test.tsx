@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
+import { accessForRole } from '@/access/test-access'
 import { useInvoiceSettlement } from '@/api/useInvoiceSettlement'
 import { InvoiceSettlementActions } from './InvoiceSettlementActions'
 import { InvoiceSettlementPanel } from './InvoiceSettlementPanel'
@@ -27,7 +28,7 @@ describe('fiscal settlement disabled (AUT-844)', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" activeRole="OWNER" />)
+    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />)
 
     expect(screen.getByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
   })
@@ -39,7 +40,7 @@ describe('fiscal settlement disabled (AUT-844)', () => {
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
     const { container } = render(
-      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" activeRole="SALES" />,
+      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('SALES')} />,
     )
 
     expect(container).toBeEmptyDOMElement()
@@ -60,7 +61,7 @@ describe('role without invoice permissions (AUT-852)', () => {
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
     const { container } = render(
-      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="PAID" activeRole="SALES" />,
+      <InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="PAID" access={accessForRole('SALES')} />,
     )
 
     expect(container).toBeEmptyDOMElement()
@@ -106,7 +107,7 @@ describe('outstanding amount after a finalized credit note (AUT-1069)', () => {
       isLoading: false,
     } as unknown as ReturnType<typeof useInvoiceSettlement>)
 
-    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" activeRole="OWNER" />)
+    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />)
 
     const record = screen.queryByRole('button', { name: deFinance.actions.recordSettlement })
     expect(record !== null).toBe(offered)

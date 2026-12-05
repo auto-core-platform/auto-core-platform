@@ -50,6 +50,7 @@ import { AuditModule } from '../audit/audit.module.js';
 import { WorkshopPdfService } from './workshop-pdf.service.js';
 import { WorkshopPickPartsService } from './workshop-pick-parts.service.js';
 import { WorkshopPlannerService } from './workshop-planner.service.js';
+import { WorkshopPublicAppointmentSlotService } from './workshop-public-appointment-slot.service.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
 import { WorkshopSettingsService } from './workshop-settings.service.js';
 import { WorkshopTaskService } from './workshop-task.service.js';
@@ -153,6 +154,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopSettingsService,
     WorkshopHolidayService,
     WorkshopPlannerService,
+    WorkshopPublicAppointmentSlotService,
     WorkshopCapacityService,
     WorkshopScheduleService,
     WorkshopKpiReportsService,
@@ -174,6 +176,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopBoardService,
     WorkshopKpiReportsService,
     WorkshopPlannerService,
+    WorkshopPublicAppointmentSlotService,
     WorkshopOrderReadyEmailService,
     WorkshopEstimateDecisionTriageService,
     WorkshopMechanicFindingService,

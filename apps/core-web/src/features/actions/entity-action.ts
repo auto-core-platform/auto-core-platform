@@ -1,5 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 
+import type { Access } from '@/access/access'
+
 import type { DataTableRowContextAction } from '@/components/data-table/data-table-context-menu'
 import { requestEntityActionConfirm } from './action-confirm-host'
 
@@ -244,7 +246,7 @@ export type EntityActionChild<TRecord, TRunContext> = {
   label: string
   description?: string
   icon?: LucideIcon
-  isAllowedForRole?: (role: string | undefined) => boolean
+  isAllowed?: (access: Access) => boolean
   isEnabled?: (record: TRecord) => boolean
   children?: EntityActionChildren<TRecord, TRunContext>
   run?: (record: TRecord, context: TRunContext) => void | Promise<void>
@@ -263,9 +265,9 @@ export type EntityActionDefinition<TRecord, TRunContext> = {
   icon?: LucideIcon
   /** Single-letter shortcut when a list row is focused (AUT-694). */
   shortcutKey?: string
-  isAllowedForRole: (role: string | undefined) => boolean
+  isAllowed: (access: Access) => boolean
   isEnabled: (record: TRecord) => boolean
-  /** `disable` keeps a role-allowed action visible but not runnable (page button and Cmd+K). */
+  /** `disable` keeps a permitted action visible but not runnable (page button and Cmd+K). */
   whenUnavailable?: 'hide' | 'disable' | ((record: TRecord) => 'hide' | 'disable')
   children?: EntityActionChildren<TRecord, TRunContext>
   run: (record: TRecord, context: TRunContext) => void | Promise<void>
@@ -282,12 +284,12 @@ export function resolveEntityActionChildren<TRecord, TRunContext>(
 
 /**
  * A child action as a standalone definition, for a page button that runs one child (one task, one claim).
- * It keeps the parent's role and status gate, so the page and the palette gate it the same way.
+ * It keeps the parent's permission and status gate, so the page and the palette gate it the same way.
  */
 export function childActionDefinition<TRecord, TRunContext>(
   parent: Pick<
     EntityActionDefinition<TRecord, TRunContext>,
-    'kind' | 'icon' | 'isAllowedForRole' | 'isEnabled'
+    'kind' | 'icon' | 'isAllowed' | 'isEnabled'
   >,
   child: EntityActionChild<TRecord, TRunContext>,
 ): EntityActionDefinition<TRecord, TRunContext> {
@@ -298,8 +300,8 @@ export function childActionDefinition<TRecord, TRunContext>(
     icon: child.icon ?? parent.icon,
     destructive: child.destructive,
     confirm: child.confirm,
-    isAllowedForRole: (role) =>
-      parent.isAllowedForRole(role) && (child.isAllowedForRole?.(role) ?? true),
+    isAllowed: (access) =>
+      parent.isAllowed(access) && (child.isAllowed?.(access) ?? true),
     isEnabled: (record) => parent.isEnabled(record) && (child.isEnabled?.(record) ?? true),
     run: child.run ?? (() => undefined),
   } as EntityActionDefinition<TRecord, TRunContext>
@@ -361,21 +363,21 @@ export function executeEntityAction<TRecord, TRunContext>(
 
 export function filterEntityActions<TRecord extends object, TRunContext>(
   definitions: EntityActionDefinition<TRecord, TRunContext>[],
-  role: string | undefined,
+  access: Access,
   record: TRecord,
 ): EntityActionDefinition<TRecord, TRunContext>[] {
   return definitions.filter(
-    (definition) => definition.isAllowedForRole(role) && definition.isEnabled(record),
+    (definition) => definition.isAllowed(access) && definition.isEnabled(record),
   )
 }
 
 export function toDataTableContextActions<TRecord extends object, TRunContext>(
   definitions: EntityActionDefinition<TRecord, TRunContext>[],
-  role: string | undefined,
+  access: Access,
   record: TRecord,
   runContext: TRunContext,
 ): DataTableRowContextAction<TRecord>[] {
-  return filterEntityActions(definitions, role, record)
+  return filterEntityActions(definitions, access, record)
     .filter((definition) => !definition.children)
     .map((definition) => ({
       id: definition.id,

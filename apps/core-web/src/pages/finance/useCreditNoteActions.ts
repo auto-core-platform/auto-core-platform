@@ -9,7 +9,7 @@ import {
   useVoidCreditNote,
   type CreditNoteResponseDto,
 } from '@/api/useCreditNotes'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { canManageCreditNotes } from '@/lib/credit-note-quantity'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -92,9 +92,9 @@ export function useCreditNoteActions(creditNote: CreditNoteResponseDto | undefin
   }
 }
 
-/** Who may edit the credit note: the session role and whether the open draft is editable by it. */
+/** Who may edit the credit note: the member access and whether the open draft is editable by it. */
 export function useCreditNoteAccess(creditNote: CreditNoteResponseDto | undefined) {
-  const role = useAuthSession().data?.activeRole
-  const canManage = canManageCreditNotes(role)
-  return { role, canManage, canEditDraft: creditNote?.status === 'DRAFT' && canManage }
+  const access = useAccess()
+  const canManage = canManageCreditNotes(access)
+  return { access, canManage, canEditDraft: creditNote?.status === 'DRAFT' && canManage }
 }
