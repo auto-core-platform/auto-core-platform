@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
 import { normalizeVehicleMakeAlias } from '../catalog/vehicle-make-alias.util.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
 
 const PREFIX_LETTERS = 2;
 
@@ -82,4 +83,38 @@ export async function resolveLaborMakeBrandId(
     select: { id: true },
   });
   return brand.id;
+}
+
+/** Make brands of a tenant by normalised name, and the canonical make key of every brand name and alias. */
+export async function loadLaborMakeLookup(
+  prisma: PrismaService,
+  tenantId: string,
+): Promise<{
+  brandIdByMake: Map<string, number>;
+  canonicalMakeByKey: Map<string, string>;
+}> {
+  const [brands, aliases] = await Promise.all([
+    prisma.brand.findMany({
+      where: { tenant_id: tenantId, isVehicleMake: true },
+      select: { id: true, normalized_name: true },
+    }),
+    prisma.vehicleMakeAlias.findMany({
+      where: { tenant_id: tenantId, brand: { isVehicleMake: true } },
+      select: { alias_normalized: true, brand_id: true },
+    }),
+  ]);
+  const brandIdByMake = new Map<string, number>();
+  const canonicalMakeByKey = new Map<string, string>();
+  for (const brand of brands) {
+    brandIdByMake.set(brand.normalized_name, brand.id);
+    canonicalMakeByKey.set(brand.normalized_name, brand.normalized_name);
+  }
+  const nameById = new Map(brands.map((b) => [b.id, b.normalized_name]));
+  for (const alias of aliases) {
+    const brandName = nameById.get(alias.brand_id);
+    if (brandName) {
+      canonicalMakeByKey.set(alias.alias_normalized, brandName);
+    }
+  }
+  return { brandIdByMake, canonicalMakeByKey };
 }

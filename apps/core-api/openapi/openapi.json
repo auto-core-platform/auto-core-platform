@@ -17614,6 +17614,7 @@
                       "LABOR_PRICE_GROUP",
                       "LEGACY_INVOICE",
                       "LEGACY_SERVICE_ORDER",
+                      "LABOR_STANDARD_TIME",
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
                       "VENDOR",
@@ -17671,6 +17672,7 @@
                 "LABOR_PRICE_GROUP",
                 "LEGACY_INVOICE",
                 "LEGACY_SERVICE_ORDER",
+                "LABOR_STANDARD_TIME",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VENDOR",
@@ -17831,6 +17833,7 @@
                 "LABOR_PRICE_GROUP",
                 "LEGACY_INVOICE",
                 "LEGACY_SERVICE_ORDER",
+                "LABOR_STANDARD_TIME",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VENDOR",
@@ -24553,6 +24556,15 @@
           "ALL"
         ]
       },
+      "CustomerSalutation": {
+        "type": "string",
+        "enum": [
+          "MR",
+          "MS",
+          "NEUTRAL",
+          "COMPANY"
+        ]
+      },
       "CustomerResponseDto": {
         "type": "object",
         "properties": {
@@ -24646,6 +24658,34 @@
             ]
           },
           "block_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_terms_days": {
+            "type": "number",
+            "nullable": true
+          },
+          "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "salutation": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerSalutation"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "title_suffix": {
+            "type": "string",
+            "nullable": true
+          },
+          "letter_salutation": {
             "type": "string",
             "nullable": true
           },
@@ -26387,6 +26427,29 @@
               }
             ]
           },
+          "salutation": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerSalutation"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "title_suffix": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "letter_salutation": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
           "block_level": {
             "allOf": [
               {
@@ -26398,6 +26461,17 @@
             "type": "string",
             "nullable": true,
             "maxLength": 500
+          },
+          "payment_terms_days": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 365
+          },
+          "payment_terms_text": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
           },
           "default_bill_to_customer_id": {
             "type": "string",
@@ -27052,6 +27126,29 @@
               }
             ]
           },
+          "salutation": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerSalutation"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "title_suffix": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "letter_salutation": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
           "block_level": {
             "allOf": [
               {
@@ -27063,6 +27160,17 @@
             "type": "string",
             "nullable": true,
             "maxLength": 500
+          },
+          "payment_terms_days": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 365
+          },
+          "payment_terms_text": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
           },
           "default_bill_to_customer_id": {
             "type": "string",
@@ -30179,6 +30287,34 @@
             ]
           },
           "block_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_terms_days": {
+            "type": "number",
+            "nullable": true
+          },
+          "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "salutation": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerSalutation"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "title_suffix": {
+            "type": "string",
+            "nullable": true
+          },
+          "letter_salutation": {
             "type": "string",
             "nullable": true
           },
@@ -44113,6 +44249,7 @@
           "LABOR_PRICE_GROUP",
           "LEGACY_INVOICE",
           "LEGACY_SERVICE_ORDER",
+          "LABOR_STANDARD_TIME",
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
           "VENDOR",
@@ -44212,6 +44349,17 @@
                 "wizard": false,
                 "required_fields": [
                   "external_id"
+                ]
+              },
+              {
+                "entity_type": "LABOR_STANDARD_TIME",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "make",
+                  "code",
+                  "model",
+                  "standard_aw"
                 ]
               },
               {

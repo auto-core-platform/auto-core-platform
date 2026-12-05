@@ -221,6 +221,22 @@ export const LEGACY_SERVICE_ORDER_TEMPLATE: ImportTemplateDefinition = {
   csv_header: LEGACY_DOCUMENT_CSV_HEADER,
 };
 
+export const LABOR_STANDARD_TIME_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.LABOR_STANDARD_TIME,
+  fields: [
+    { key: 'external_id', label_de: 'Zeit-Nr', required: true },
+    { key: 'make', label_de: 'Marke', required: true },
+    { key: 'code', label_de: 'Code', required: true },
+    { key: 'model', label_de: 'Modell', required: true },
+    { key: 'year_from', label_de: 'Baujahr von', required: false },
+    { key: 'year_to', label_de: 'Baujahr bis', required: false },
+    { key: 'engine_code', label_de: 'Motorcode', required: false },
+    { key: 'standard_aw', label_de: 'Vorgabezeit', required: true },
+  ],
+  csv_header:
+    'external_id;make;code;model;year_from;year_to;engine_code;standard_aw',
+};
+
 export const VENDOR_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.VENDOR,
   fields: [

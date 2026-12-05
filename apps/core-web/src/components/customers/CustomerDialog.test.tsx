@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 import { CustomerDialog } from './CustomerDialog'
 import * as customersApi from '@/api/customers'
+import type { Customer } from '@/api/types'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
 import { deCustomers } from '@/test/de-customers'
 
@@ -378,5 +379,157 @@ describe('CustomerDialog field caps (AUT-732)', () => {
         String(CUSTOMER_FIELD_MAX_LENGTH[field]),
       )
     }
+  })
+})
+
+describe('CustomerDialog payment terms (AUT-1170)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  function renderEdit(updateCustomer: ReturnType<typeof vi.fn>) {
+    vi.mocked(customersApi.useCreateCustomer).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof customersApi.useCreateCustomer>)
+    vi.mocked(customersApi.useUpdateCustomer).mockReturnValue({
+      mutateAsync: updateCustomer,
+      isPending: false,
+    } as unknown as ReturnType<typeof customersApi.useUpdateCustomer>)
+    render(
+      <MemoryRouter>
+        <CustomerDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          customer={
+            {
+              id: 'cust-1',
+              type: 'PRIVATE',
+              first_name: 'Ada',
+              last_name: 'Lovelace',
+              payment_terms_days: 30,
+              payment_terms_text: 'Netto 30',
+            } as never
+          }
+        />
+      </MemoryRouter>,
+    )
+  }
+
+  it('shows the stored terms and sends the changed values', async () => {
+    const updateCustomer = vi.fn().mockResolvedValue({ id: 'cust-1' })
+    renderEdit(updateCustomer)
+
+    const days = screen.getByLabelText(deCustomers.dialog.paymentTerms.days) as HTMLInputElement
+    expect(days.value).toBe('30')
+    fireEvent.change(days, { target: { value: '0' } })
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.paymentTerms.text), { target: { value: 'Sofort' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.saveChanges }))
+
+    await waitFor(() => expect(updateCustomer).toHaveBeenCalled())
+    expect(updateCustomer.mock.calls[0][0].data).toMatchObject({ payment_terms_days: 0, payment_terms_text: 'Sofort' })
+  })
+
+  it('clears the terms with null when the fields are emptied', async () => {
+    const updateCustomer = vi.fn().mockResolvedValue({ id: 'cust-1' })
+    renderEdit(updateCustomer)
+
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.paymentTerms.days), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.paymentTerms.text), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.saveChanges }))
+
+    await waitFor(() => expect(updateCustomer).toHaveBeenCalled())
+    expect(updateCustomer.mock.calls[0][0].data).toMatchObject({ payment_terms_days: null, payment_terms_text: null })
+  })
+
+  it('refuses a negative or fractional number with a field error and sends nothing', async () => {
+    const updateCustomer = vi.fn().mockResolvedValue({ id: 'cust-1' })
+    renderEdit(updateCustomer)
+    const days = screen.getByLabelText(deCustomers.dialog.paymentTerms.days)
+
+    fireEvent.change(days, { target: { value: '-1' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.saveChanges }))
+    expect(await screen.findByText(deCustomers.dialog.paymentTerms.errors.range.replace('{{max}}', '365'))).toBeTruthy()
+
+    fireEvent.change(days, { target: { value: '2.5' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.saveChanges }))
+    expect(await screen.findByText(deCustomers.dialog.paymentTerms.errors.integer)).toBeTruthy()
+    expect(updateCustomer).not.toHaveBeenCalled()
+  })
+})
+
+describe('CustomerDialog salutation fields (AUT-1168)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  const existing = {
+    id: 'cust-1',
+    type: 'PRIVATE',
+    first_name: 'Max',
+    last_name: 'Muster',
+    salutation: 'MR',
+    title: 'Dr.',
+    title_suffix: 'BSc',
+    letter_salutation: null,
+  } as unknown as Customer
+
+  function mockUpdate() {
+    const updateCustomer = vi.fn().mockResolvedValue({})
+    vi.mocked(customersApi.useCreateCustomer).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof customersApi.useCreateCustomer>)
+    vi.mocked(customersApi.useUpdateCustomer).mockReturnValue({
+      mutateAsync: updateCustomer,
+      isPending: false,
+    } as unknown as ReturnType<typeof customersApi.useUpdateCustomer>)
+    return updateCustomer
+  }
+
+  it('prefills the stored fields and sends the edited title and greeting', async () => {
+    const updateCustomer = mockUpdate()
+    render(
+      <MemoryRouter>
+        <CustomerDialog open customer={existing} onOpenChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+
+    expect((screen.getByLabelText(deCustomers.salutation.title) as HTMLInputElement).value).toBe('Dr.')
+    expect((screen.getByLabelText(deCustomers.salutation.titleSuffix) as HTMLInputElement).value).toBe('BSc')
+    fireEvent.change(screen.getByLabelText(deCustomers.salutation.title), { target: { value: 'Prof.' } })
+    fireEvent.change(screen.getByLabelText(deCustomers.salutation.letterSalutation), {
+      target: { value: 'Lieber Max' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.saveChanges }))
+
+    await waitFor(() => expect(updateCustomer).toHaveBeenCalled())
+    expect(updateCustomer.mock.calls[0][0]).toMatchObject({
+      id: 'cust-1',
+      data: { salutation: 'MR', title: 'Prof.', title_suffix: 'BSc', letter_salutation: 'Lieber Max' },
+    })
+  })
+
+  it('hides the personal fields for a company', () => {
+    mockUpdate()
+    render(
+      <MemoryRouter>
+        <CustomerDialog
+          open
+          customer={{ ...existing, type: 'COMPANY', company_name: 'Muster GmbH' }}
+          onOpenChange={vi.fn()}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.queryByLabelText(deCustomers.salutation.title)).toBeNull()
+    expect(screen.queryByLabelText(deCustomers.salutation.letterSalutation)).toBeNull()
   })
 })

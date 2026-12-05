@@ -7527,6 +7527,8 @@ export interface components {
         };
         /** @enum {string} */
         CustomerBlockLevel: "NONE" | "INVOICING" | "ALL";
+        /** @enum {string} */
+        CustomerSalutation: "MR" | "MS" | "NEUTRAL" | "COMPANY";
         CustomerResponseDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -7554,6 +7556,12 @@ export interface components {
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -8015,8 +8023,14 @@ export interface components {
             address_zip?: string;
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
             /**
              * Format: uuid
              * @description Different payer (bill-to customer); prefilled on new orders.
@@ -8181,8 +8195,14 @@ export interface components {
             address_zip?: string;
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
             /**
              * Format: uuid
              * @description Different payer (bill-to customer); prefilled on new orders.
@@ -9051,6 +9071,12 @@ export interface components {
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -13095,7 +13121,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -13165,6 +13191,17 @@ export interface components {
              *         "wizard": false,
              *         "required_fields": [
              *           "external_id"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "LABOR_STANDARD_TIME",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "make",
+             *           "code",
+             *           "model",
+             *           "standard_aw"
              *         ]
              *       },
              *       {
@@ -25175,7 +25212,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -25210,7 +25247,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -25282,7 +25319,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
                 sourceSystem: string;
             };
             header?: never;
