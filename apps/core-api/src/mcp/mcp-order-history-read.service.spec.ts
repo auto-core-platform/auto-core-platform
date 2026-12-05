@@ -119,6 +119,18 @@ describe('McpOrderHistoryReadService', () => {
       ]);
     });
 
+    it('returns the default bill-to customer id (AUT-638)', async () => {
+      const detail = await customerService.findOne();
+      customerService.findOne.mockResolvedValue({
+        ...detail,
+        default_bill_to_customer_id: 'bill-to-1',
+      });
+
+      const result = await service.getCustomer({ customer_id: CUSTOMER_ID });
+
+      expect(result).toHaveProperty('default_bill_to_customer_id', 'bill-to-1');
+    });
+
     it('returns the contact data and vehicles, and drops the nested REST history arrays', async () => {
       const result = await service.getCustomer({ customer_id: CUSTOMER_ID });
 

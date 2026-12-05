@@ -32,6 +32,16 @@ export class UpdateWorkshopOrderDto {
   @IsString()
   scheduledEndAt?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: 'Payer; null clears it. Rejected once the order is invoiced.',
+  })
+  @IsOptional()
+  @IsUUID()
+  billToCustomerId?: string | null;
+
   @ApiPropertyOptional({ format: 'uuid' })
   @IsOptional()
   @IsUUID()

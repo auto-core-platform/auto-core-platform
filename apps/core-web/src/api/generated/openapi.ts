@@ -7478,6 +7478,7 @@ export interface components {
             contact_email_ok?: boolean;
             phone?: string | null;
             vat_id?: string | null;
+            default_bill_to_customer_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -7948,6 +7949,11 @@ export interface components {
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            /**
+             * Format: uuid
+             * @description Different payer (bill-to customer); prefilled on new orders.
+             */
+            default_bill_to_customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -8042,6 +8048,14 @@ export interface components {
             pageCount: number;
             hasMore: boolean;
         };
+        CustomerBillToSummaryDto: {
+            id: string;
+            /** @enum {string} */
+            type: "PRIVATE" | "COMPANY";
+            company_name?: string | null;
+            first_name: string;
+            last_name: string;
+        };
         CustomerDetailResponseDto: {
             readonly legacy_ids: components["schemas"]["LegacyIdDto"][];
             id: string;
@@ -8080,6 +8094,7 @@ export interface components {
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
             default_bill_to_customer_id?: string | null;
+            default_bill_to_customer?: components["schemas"]["CustomerBillToSummaryDto"] | null;
             labor_price_group_id?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
@@ -8100,6 +8115,11 @@ export interface components {
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            /**
+             * Format: uuid
+             * @description Different payer (bill-to customer); prefilled on new orders.
+             */
+            default_bill_to_customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -8955,6 +8975,7 @@ export interface components {
             contact_email_ok?: boolean;
             phone?: string | null;
             vat_id?: string | null;
+            default_bill_to_customer_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -9077,6 +9098,11 @@ export interface components {
             createPickerlTask?: boolean;
             /** Format: uuid */
             customerId?: string;
+            /**
+             * Format: uuid
+             * @description Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to.
+             */
+            billToCustomerId?: string | null;
             /** Format: uuid */
             vehicleId: string;
             purpose?: components["schemas"]["WorkshopOrderPurpose"];
@@ -9216,6 +9242,8 @@ export interface components {
             staging_location_id?: string | null;
             stagingLocationId?: string | null;
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
+            /** @description Payer (Rechnungsempfänger) when different from the customer. */
+            bill_to_customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
@@ -9242,6 +9270,11 @@ export interface components {
             mechanicId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
+            /**
+             * Format: uuid
+             * @description Payer; null clears it. Rejected once the order is invoiced.
+             */
+            billToCustomerId?: string | null;
             /** Format: uuid */
             siteId?: string;
             /** Format: uuid */
