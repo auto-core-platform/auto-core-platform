@@ -893,8 +893,6 @@ model DocumentBrandExtraction {
   model_id               String?                      @db.VarChar(128)
   prompt_version         String?                      @db.VarChar(64)
   attempt_count          Int                          @default(0)
-  /// Start of the 24 h retry window; null until the first attempt and after a replay.
-  first_attempt_at       DateTime?
   dispatch_count         Int                          @default(0)
   lease_token            String?                      @db.VarChar(64)
   lease_until            DateTime?
@@ -4352,21 +4350,21 @@ model WorkshopOrder {
   status       WorkshopOrderStatus  @default(INTAKE)
   purpose      WorkshopOrderPurpose @default(CUSTOMER_REPAIR)
 
-  customer_id         String?
-  customer            Customer?        @relation("WorkshopOrderCustomer", fields: [customer_id], references: [id])
-  bill_to_customer_id String?
-  bill_to_customer    Customer?        @relation("WorkshopOrderBillTo", fields: [tenant_id, bill_to_customer_id], references: [tenant_id, id], onDelete: Restrict)
-  vehicle_id          String
-  vehicle             Vehicle          @relation(fields: [vehicle_id], references: [id])
-  staging_location_id String?
-  stagingLocation     StorageLocation? @relation("WorkshopOrderStagingLocation", fields: [staging_location_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  mechanic_id         String?
-  mechanic            Employee?        @relation("WorkshopOrderMechanic", fields: [mechanic_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  bay_id              String?
-  bay                 Bay?             @relation(fields: [bay_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  customer_id               String?
+  customer                  Customer?               @relation("WorkshopOrderCustomer", fields: [customer_id], references: [id])
+  bill_to_customer_id       String?
+  bill_to_customer          Customer?               @relation("WorkshopOrderBillTo", fields: [tenant_id, bill_to_customer_id], references: [tenant_id, id], onDelete: Restrict)
+  vehicle_id                String
+  vehicle                   Vehicle                 @relation(fields: [vehicle_id], references: [id])
+  staging_location_id       String?
+  stagingLocation           StorageLocation?        @relation("WorkshopOrderStagingLocation", fields: [staging_location_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  mechanic_id               String?
+  mechanic                  Employee?               @relation("WorkshopOrderMechanic", fields: [mechanic_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  bay_id                    String?
+  bay                       Bay?                    @relation(fields: [bay_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   /// AUT-1153 ADR-0041 §7: the accepted online booking request this order came from.
   online_booking_request_id String?
-  online_booking_request WorkshopBookingRequest? @relation(fields: [tenant_id, online_booking_request_id], references: [tenant_id, id], onDelete: Restrict)
+  online_booking_request    WorkshopBookingRequest? @relation(fields: [tenant_id, online_booking_request_id], references: [tenant_id, id], onDelete: Restrict)
 
   odometer                        Int
   fuel_level                      Int // 0-100
