@@ -12,6 +12,7 @@ const ACCESS_DIR = fileURLToPath(
 export function WEB_PERMISSION_FIXTURE_FILES(): Record<string, string> {
   return {
     [`${ACCESS_DIR}permission-ids.generated.ts`]: renderWebPermissionIds(),
-    [`${ACCESS_DIR}role-permissions.generated.json`]: renderWebRolePermissions(),
+    [`${ACCESS_DIR}role-permissions.generated.json`]:
+      renderWebRolePermissions(),
   };
 }
