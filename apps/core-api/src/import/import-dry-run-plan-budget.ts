@@ -45,3 +45,22 @@ export function planParsedCsvRowsWithBudget(
   }
   return rows;
 }
+
+/** The file rows of the current planning slice, in order, for handlers that load lookups before planning. */
+export function collectParsedCsvRows(
+  parsed: ParsedCsv,
+  budget: ImportDryRunPlanBudget | undefined,
+): { rowNo: number; record: Record<string, string> }[] {
+  const rows: { rowNo: number; record: Record<string, string> }[] = [];
+  for (let index = 0; index < parsed.rows.length; index++) {
+    if (shouldStopDryRunPlanningAfterRow(budget, rows.length)) {
+      break;
+    }
+    rows.push({
+      rowNo: dryRunRowNoForSlice(budget, index),
+      record: rowToRecord(parsed.headers, parsed.rows[index]),
+    });
+    budget?.onAfterRowPlanned?.();
+  }
+  return rows;
+}

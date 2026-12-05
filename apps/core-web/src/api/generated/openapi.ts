@@ -1761,6 +1761,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/legacy-open-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/legacy-open-items/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_exportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/legacy-open-items/customers/{customerId}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_customerSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/bank-reconciliation/transactions/{id}/suggestions": {
         parameters: {
             query?: never;
@@ -8448,6 +8496,51 @@ export interface components {
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
         };
+        LegacyOpenItemCustomerOptionDto: {
+            customer_id: string;
+            customer_name: string;
+        };
+        LegacyOpenItemResponseDto: {
+            id: string;
+            customer_id: string | null;
+            customer_name: string;
+            doc_type: string;
+            doc_no: string;
+            doc_date: string;
+            due_date: string | null;
+            currency: string;
+            original_amount: string;
+            remaining_amount: string;
+            overdue: boolean;
+        };
+        LegacyOpenItemCustomerTotalDto: {
+            customer_id: string | null;
+            customer_name: string;
+            count: number;
+            remaining_amount: string;
+        };
+        LegacyOpenItemTotalsDto: {
+            remaining_amount: string;
+            by_customer: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
+        };
+        LegacyOpenItemListResponseDto: {
+            as_of: string | null;
+            page: number;
+            page_size: number;
+            /** @description Items in the filtered snapshot */
+            total: number;
+            customers: components["schemas"]["LegacyOpenItemCustomerOptionDto"][];
+            items: components["schemas"]["LegacyOpenItemResponseDto"][];
+            totals: components["schemas"]["LegacyOpenItemTotalsDto"];
+        };
+        LegacyOpenItemCustomerSummaryDto: {
+            customer_id: string;
+            as_of: string | null;
+            count: number;
+            overdue_count: number;
+            net_open_amount: string;
+            currency: string;
+        };
         BankMatchReasonDto: {
             /** @enum {string} */
             code: "AMOUNT_EXACT" | "INVOICE_NO_IN_REFERENCE" | "IBAN_SEEN_BEFORE" | "NAME_SIMILAR";
@@ -12970,7 +13063,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -13056,6 +13149,24 @@ export interface components {
              *           "external_id",
              *           "vehicle_external_id",
              *           "kind"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "LEGACY_OPEN_ITEM",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "customer_external_id",
+             *           "legal_entity_code",
+             *           "doc_type",
+             *           "doc_no",
+             *           "doc_date",
+             *           "currency",
+             *           "original_amount",
+             *           "remaining_amount",
+             *           "balance_as_of",
+             *           "instalments",
+             *           "legal_hold"
              *         ]
              *       },
              *       {
@@ -17789,6 +17900,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountingExportReadinessResponseDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemController_list: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                /** @description Only items past their due date */
+                overdue?: boolean;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemListResponseDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemController_exportCsv: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                /** @description Only items past their due date */
+                overdue?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LegacyOpenItemController_customerSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemCustomerSummaryDto"];
                 };
             };
         };
@@ -24946,7 +25124,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -24981,7 +25159,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -25053,7 +25231,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 sourceSystem: string;
             };
             header?: never;

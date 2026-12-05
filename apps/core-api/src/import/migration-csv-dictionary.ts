@@ -57,6 +57,7 @@ export const MIGRATION_CSV_HANDLED_FILES: readonly MigrationCsvFileName[] = [
   'vehicle_parties.csv',
   'vehicle_due_dates.csv',
   'tyre_sets.csv',
+  'open_items.csv',
   'stock_opening.csv',
 ];
 

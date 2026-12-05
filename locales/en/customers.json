@@ -224,7 +224,8 @@
       "title": "Title",
       "title_suffix": "Title suffix",
       "letter_salutation": "Letter greeting"
-    }
+    },
+    "legacyOpenItems": "Legacy open items: {{amount}}"
   },
   "dialog": {
     "editTitle": "Edit Customer",

@@ -17,6 +17,7 @@ import { getErrorMessage } from '@/lib/error-utils'
 import { CustomerContactCard } from './CustomerContactCard'
 import { CustomerDetailTabs } from './CustomerDetailTabs'
 import { CustomerNotesCard } from '@/components/customers/CustomerNotesCard'
+import { LegacyOpenItemsBadge } from '@/components/customers/LegacyOpenItemsBadge'
 import { CustomerBlockBadge } from '@/components/customers/CustomerBlockBadge'
 import { CustomerStartService } from './CustomerStartService'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
@@ -86,6 +87,7 @@ function CustomerDetailContent({ customer }: { customer: CustomerDetailResponse 
             {customer.type === 'COMPANY' && <Badge variant='outline'>{t('detail.companyBadge')}</Badge>}
             <CustomerBlockBadge blockLevel={customer.block_level} blockReason={customer.block_reason} />
             {customer.legacy_restricted_at != null && <StatusBadge status='RESTRICTED' />}
+            <LegacyOpenItemsBadge customerId={customer.id} />
             <span>{t('detail.idLabel', { id: customer.id.substring(0, 8) })}</span>
           </div>
         }

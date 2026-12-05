@@ -1,4 +1,5 @@
 import type { LucideIcon } from 'lucide-react'
+import { LEGACY_OPEN_ITEM_ROLES } from '@/lib/legacy-open-items-access'
 import {
   ArrowLeftRight,
   BadgeCheck,
@@ -12,6 +13,7 @@ import {
   CircleDot,
   ClipboardCheck,
   ClipboardList,
+  FileClock,
   FileSignature,
   FileText,
   Gauge,
@@ -323,6 +325,14 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: ClipboardCheck,
         isVisible: (context) => hasRole(context, ['OWNER', 'ADMIN']),
         isActive: prefixMatch('/finance/accounting-export-readiness'),
+      },
+      {
+        id: 'legacy-open-items',
+        labelKey: 'modules.legacyOpenItems',
+        to: APP_ROUTE_PATHS.legacyOpenItems,
+        icon: FileClock,
+        isVisible: (context) => hasRole(context, LEGACY_OPEN_ITEM_ROLES),
+        isActive: prefixMatch('/finance/legacy-open-items'),
       },
       {
         id: 'bank-reconciliation',

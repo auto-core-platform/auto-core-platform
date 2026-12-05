@@ -230,6 +230,21 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS_ACCOUNTING,
     'tenant',
   ),
+  'LegacyOpenItemController.list': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerSummary': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.exportCsv': op(
+    'legacy_open_item.export',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
   'MarginRuleController.findAll': op(
     'margin_rule.read',
     BACK_OFFICE_DEMO,
