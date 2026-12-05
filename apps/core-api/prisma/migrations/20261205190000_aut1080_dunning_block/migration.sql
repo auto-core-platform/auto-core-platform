@@ -2,8 +2,7 @@
 
 CREATE TYPE "DunningBlockReason" AS ENUM ('COMPLAINT', 'INSTALMENT_AGREEMENT', 'OTHER');
 
--- Feature flag, off for every existing tenant.
-ALTER TABLE "finance_settings" ADD COLUMN "dunning_enabled" BOOLEAN NOT NULL DEFAULT false;
+-- The dunning_enabled flag column is added by the AUT-1079 migration.
 
 CREATE TABLE "invoice_dunning_states" (
     "id" TEXT NOT NULL,

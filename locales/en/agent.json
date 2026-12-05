@@ -83,7 +83,29 @@
     "approveSuccess": "Proposal approved",
     "rejectSuccess": "Proposal rejected",
     "approveError": "Failed to approve proposal",
-    "rejectError": "Failed to reject proposal"
+    "rejectError": "Failed to reject proposal",
+    "batch": {
+      "heading": "Agent proposals",
+      "paletteDescription": "Approve several proposals at once",
+      "approveAction": "Approve proposals in bulk",
+      "approveSelected": "Approve selection ({{count}})",
+      "approveSelectedShort": "Approve",
+      "approveGroupOption": "Approve all for {{order}} ({{count}})",
+      "approveGroup": "Approve all ({{count}})",
+      "selectedCount_one": "{{count}} selected",
+      "selectedCount_other": "{{count}} selected",
+      "clearSelection": "Clear selection",
+      "select": "Select proposal {{id}}",
+      "groupLabel": "Lines for {{order}}",
+      "groupTotal_one": "Total ({{count}} line)",
+      "groupTotal_other": "Total ({{count}} lines)",
+      "result": "{{applied}} approved, {{failed}} failed",
+      "failed": "Not approved: {{reason}}",
+      "unknownError": "Not possible, please review singly",
+      "requestError": "Bulk approval failed",
+      "reasonNotPending": "Proposal is no longer pending",
+      "reasonHumanOnly": "Can only be done manually"
+    }
   },
   "rejectDialog": {
     "title": "Reject Agent Proposal",
