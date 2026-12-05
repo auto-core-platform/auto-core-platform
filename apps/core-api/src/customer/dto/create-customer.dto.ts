@@ -3,11 +3,14 @@ import {
   IsBoolean,
   IsEmail,
   IsEnum,
+  IsInt,
   IsObject,
   IsOptional,
   IsString,
+  Max,
   IsUUID,
   MaxLength,
+  Min,
   ValidateIf,
 } from 'class-validator';
 import { Transform } from 'class-transformer';
@@ -119,6 +122,28 @@ export class CreateCustomerDto {
   @MaxLength(500)
   @IsOptional()
   block_reason?: string | null;
+
+  // Customer-specific payment terms override the legal-entity default on new invoices (AUT-1170). Null clears them.
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: 365,
+  })
+  @IsInt()
+  @Min(0)
+  @Max(365)
+  @IsOptional()
+  payment_terms_days?: number | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 1000 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsString()
+  @MaxLength(1000)
+  @IsOptional()
+  payment_terms_text?: string | null;
 
   @ApiPropertyOptional({
     type: String,

@@ -257,7 +257,18 @@
     "zip": "PLZ",
     "country": "Land",
     "cancel": "Abbrechen",
-    "save": "Speichern"
+    "save": "Speichern",
+    "paymentTerms": {
+      "section": "Zahlungsbedingungen",
+      "days": "Zahlungsziel (Tage)",
+      "daysHint": "Leer: Standard der Firma",
+      "text": "Zahlungstext",
+      "errors": {
+        "integer": "Bitte eine ganze Zahl eingeben.",
+        "range": "Bitte 0 bis {{max}} Tage eingeben."
+      },
+      "save": "Speichern"
+    }
   },
   "activity": {
     "loading": "Verlauf wird geladen…",

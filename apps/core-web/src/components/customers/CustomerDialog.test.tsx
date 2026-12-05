@@ -380,3 +380,83 @@ describe('CustomerDialog field caps (AUT-732)', () => {
     }
   })
 })
+
+describe('CustomerDialog payment terms (AUT-1170)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  function renderEdit(updateCustomer: ReturnType<typeof vi.fn>) {
+    vi.mocked(customersApi.useCreateCustomer).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof customersApi.useCreateCustomer>)
+    vi.mocked(customersApi.useUpdateCustomer).mockReturnValue({
+      mutateAsync: updateCustomer,
+      isPending: false,
+    } as unknown as ReturnType<typeof customersApi.useUpdateCustomer>)
+    render(
+      <MemoryRouter>
+        <CustomerDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          customer={
+            {
+              id: 'cust-1',
+              type: 'PRIVATE',
+              first_name: 'Ada',
+              last_name: 'Lovelace',
+              payment_terms_days: 30,
+              payment_terms_text: 'Netto 30',
+            } as never
+          }
+        />
+      </MemoryRouter>,
+    )
+  }
+
+  it('shows the stored terms and sends the changed values', async () => {
+    const updateCustomer = vi.fn().mockResolvedValue({ id: 'cust-1' })
+    renderEdit(updateCustomer)
+
+    const days = screen.getByLabelText(deCustomers.dialog.paymentTerms.days) as HTMLInputElement
+    expect(days.value).toBe('30')
+    fireEvent.change(days, { target: { value: '0' } })
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.paymentTerms.text), { target: { value: 'Sofort' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.saveChanges }))
+
+    await waitFor(() => expect(updateCustomer).toHaveBeenCalled())
+    expect(updateCustomer.mock.calls[0][0].data).toMatchObject({ payment_terms_days: 0, payment_terms_text: 'Sofort' })
+  })
+
+  it('clears the terms with null when the fields are emptied', async () => {
+    const updateCustomer = vi.fn().mockResolvedValue({ id: 'cust-1' })
+    renderEdit(updateCustomer)
+
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.paymentTerms.days), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.paymentTerms.text), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.saveChanges }))
+
+    await waitFor(() => expect(updateCustomer).toHaveBeenCalled())
+    expect(updateCustomer.mock.calls[0][0].data).toMatchObject({ payment_terms_days: null, payment_terms_text: null })
+  })
+
+  it('refuses a negative or fractional number with a field error and sends nothing', async () => {
+    const updateCustomer = vi.fn().mockResolvedValue({ id: 'cust-1' })
+    renderEdit(updateCustomer)
+    const days = screen.getByLabelText(deCustomers.dialog.paymentTerms.days)
+
+    fireEvent.change(days, { target: { value: '-1' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.saveChanges }))
+    expect(await screen.findByText(deCustomers.dialog.paymentTerms.errors.range.replace('{{max}}', '365'))).toBeTruthy()
+
+    fireEvent.change(days, { target: { value: '2.5' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.saveChanges }))
+    expect(await screen.findByText(deCustomers.dialog.paymentTerms.errors.integer)).toBeTruthy()
+    expect(updateCustomer).not.toHaveBeenCalled()
+  })
+})

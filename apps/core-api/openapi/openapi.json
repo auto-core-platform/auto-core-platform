@@ -24469,6 +24469,14 @@
             "type": "string",
             "nullable": true
           },
+          "payment_terms_days": {
+            "type": "number",
+            "nullable": true
+          },
+          "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true
@@ -26219,6 +26227,17 @@
             "nullable": true,
             "maxLength": 500
           },
+          "payment_terms_days": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 365
+          },
+          "payment_terms_text": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
+          },
           "default_bill_to_customer_id": {
             "type": "string",
             "format": "uuid",
@@ -26883,6 +26902,17 @@
             "type": "string",
             "nullable": true,
             "maxLength": 500
+          },
+          "payment_terms_days": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 365
+          },
+          "payment_terms_text": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 1000
           },
           "default_bill_to_customer_id": {
             "type": "string",
@@ -29999,6 +30029,14 @@
             ]
           },
           "block_reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "payment_terms_days": {
+            "type": "number",
+            "nullable": true
+          },
+          "payment_terms_text": {
             "type": "string",
             "nullable": true
           },

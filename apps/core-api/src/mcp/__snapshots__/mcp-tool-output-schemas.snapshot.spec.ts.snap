@@ -780,6 +780,24 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           "null"
         ]
       },
+      "payment_terms_days": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "payment_terms_text": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
       "default_bill_to_customer_id": {
         "anyOf": [
           {
@@ -2927,6 +2945,24 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                   "null"
                 ]
               },
+              "payment_terms_days": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "payment_terms_text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "default_bill_to_customer_id": {
                 "anyOf": [
                   {
@@ -3172,6 +3208,24 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 ]
               },
               "block_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payment_terms_days": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "payment_terms_text": {
                 "type": [
                   "string",
                   "null"
@@ -8671,6 +8725,24 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "null"
               ]
             },
+            "payment_terms_days": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "payment_terms_text": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "default_bill_to_customer_id": {
               "anyOf": [
                 {
@@ -10457,6 +10529,24 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         ]
       },
       "block_reason": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "payment_terms_days": {
+        "anyOf": [
+          {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "payment_terms_text": {
         "type": [
           "string",
           "null"
@@ -12677,6 +12767,24 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                   "null"
                 ]
               },
+              "payment_terms_days": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "payment_terms_text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "default_bill_to_customer_id": {
                 "anyOf": [
                   {
@@ -12922,6 +13030,24 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 ]
               },
               "block_reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "payment_terms_days": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "payment_terms_text": {
                 "type": [
                   "string",
                   "null"
@@ -19450,6 +19576,24 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               ]
             },
             "block_reason": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "payment_terms_days": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "payment_terms_text": {
               "type": [
                 "string",
                 "null"
