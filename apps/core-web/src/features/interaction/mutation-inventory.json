@@ -575,6 +575,13 @@
       "serverConfirmedReason": "Updating an appointment type enforces role, the online_booking flag and per-tenant name uniqueness on the server."
     },
     {
+      "operationId": "tyreStorage.updateSettings",
+      "owningHook": "useUpdateTyreStorageSettings",
+      "sourceFile": "api/tyre-storage.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Updating tyre settings enforces the tyre.settings.update permission and validates ranges (lead time 1-10, swap dates, due window) on the server."
+    },
+    {
       "operationId": "bankReconciliation.importStatement",
       "owningHook": "useImportBankStatement",
       "sourceFile": "api/useBankReconciliation.ts",
