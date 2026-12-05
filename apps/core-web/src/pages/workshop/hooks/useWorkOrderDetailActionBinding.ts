@@ -1,11 +1,15 @@
 import { useMemo, useRef } from 'react'
+import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 
 import type { WorkshopOrder } from '@/api/types'
+import { useAddNoticeTask, useVehicleNotices } from '@/api/vehicle-notices'
 import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { customerBlockOf } from '@/components/customers/CustomerBlockOverrideControl'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
+import { getErrorMessage } from '@/lib/error-utils'
+import { selectNoticeTargets } from '@/pages/vehicles/vehicle-notice-model'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
   createWorkOrderDetailActions,
@@ -52,7 +56,23 @@ export function useWorkOrderDetailActionBinding({
   const navigate = useNavigate()
   const newTaskInputRef = useRef<HTMLInputElement>(null)
   const definitions = useMemo(() => createWorkOrderDetailActions(t), [t])
+  const noticesQuery = useVehicleNotices(order.vehicle.id, 'OPEN')
+  const addNoticeTask = useAddNoticeTask(order.vehicle.id, order.id)
+  const noticeTargets = useMemo(() => selectNoticeTargets(noticesQuery.data?.data ?? []), [noticesQuery.data])
+  const { mutateAsync: addNoticeTaskAsync } = addNoticeTask
+  const runAddNoticeTask = useMemo(
+    () => async (noticeId: string) => {
+      try {
+        await addNoticeTaskAsync(noticeId)
+        toast.success(t('vehicleNotices.taskAddedToast'))
+      } catch (error: unknown) {
+        toast.error(getErrorMessage(error, t('vehicleNotices.taskFailed')))
+      }
+    },
+    [addNoticeTaskAsync, t],
+  )
   const record: WorkOrderDetailRecord = {
+    noticeTargets,
     id: order.id,
     status: order.status,
     invoice: order.invoice,
@@ -83,6 +103,7 @@ export function useWorkOrderDetailActionBinding({
         addTask: () => newTaskInputRef.current?.focus(),
         openFitmentSearch,
         requestDeleteTask,
+        addNoticeTask: (noticeId) => void runAddNoticeTask(noticeId),
       },
     }),
     [
@@ -93,6 +114,7 @@ export function useWorkOrderDetailActionBinding({
       order.customer,
       openFitmentSearch,
       requestDeleteTask,
+      runAddNoticeTask,
       setIsCheckoutOpen,
     ],
   )

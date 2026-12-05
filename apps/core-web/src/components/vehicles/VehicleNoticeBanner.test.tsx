@@ -1,12 +1,14 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
+import * as authSession from '@/api/auth-session'
 import * as noticesApi from '@/api/vehicle-notices'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import deWorkshop from '../../../../../locales/de/workshop.json'
 import { VehicleNoticeBanner } from './VehicleNoticeBanner'
 
 vi.mock('@/api/vehicle-notices')
+vi.mock('@/api/auth-session')
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const notice = (overrides: Partial<noticesApi.VehicleNotice> = {}) =>
@@ -31,6 +33,7 @@ const mutateAsync = vi.fn()
 describe('VehicleNoticeBanner', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
+    vi.mocked(authSession.useAuthSession).mockReturnValue({ data: { activeRole: 'SALES' } } as never)
     await ensureNamespaceLoaded('workshop')
     vi.mocked(noticesApi.useAddNoticeTask).mockReturnValue({ mutateAsync, isPending: false } as never)
   })
@@ -88,6 +91,16 @@ describe('VehicleNoticeBanner', () => {
 
     expect(screen.getByText(deWorkshop.vehicleNotices.taskAdded)).toBeTruthy()
     expect(screen.getByText(deWorkshop.vehicleNotices.plannedElsewhere)).toBeTruthy()
+    expect(screen.queryByRole('button')).toBeNull()
+  })
+
+  it('shows the warning without the add button to a mechanic', () => {
+    vi.mocked(authSession.useAuthSession).mockReturnValue({ data: { activeRole: 'TECH' } } as never)
+    mockNotices([notice()])
+
+    render(<VehicleNoticeBanner vehicleId='v-1' orderId='o-1' />)
+
+    expect(screen.getByText('Synthetic airbag campaign')).toBeTruthy()
     expect(screen.queryByRole('button')).toBeNull()
   })
 })

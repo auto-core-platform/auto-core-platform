@@ -105,7 +105,7 @@ function VehicleDetailContent({ vehicle }: { vehicle: VehicleDetailResponse }) {
         <VehicleOpenDueDates dueDates={vehicle.open_due_dates ?? []} />
       </div>
 
-      <VehicleNoticesSection vehicleId={vehicle.id} />
+      <VehicleNoticesSection vehicleId={vehicle.id} orders={vehicle.workshop_orders ?? []} />
 
       <ChangeCustomerDialog {...customerDialogProps} />
 

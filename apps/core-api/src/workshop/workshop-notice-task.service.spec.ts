@@ -4,8 +4,8 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { noticeTaskTitle } from '../vehicle/vehicle-notice-task-title.js';
 import {
-  noticeTaskTitle,
   WORKSHOP_NOTICE_TASK_ERROR_CODES,
   WorkshopNoticeTaskService,
 } from './workshop-notice-task.service.js';
@@ -33,7 +33,10 @@ function buildService(role = 'OWNER') {
     workshopOrder: {
       findFirst: jest.fn().mockResolvedValue({ vehicle_id: 'vehicle-1' }),
     },
-    vehicleNotice: { findFirst: jest.fn().mockResolvedValue(notice()) },
+    vehicleNotice: {
+      findFirst: jest.fn().mockResolvedValue(notice()),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
     $transaction: jest.fn((cb: (t: typeof tx) => unknown) => cb(tx)),
   };
   const tenantContext = {
@@ -120,6 +123,18 @@ describe('WorkshopNoticeTaskService', () => {
     await expect(service.addTask('order-1', 'notice-1')).rejects.toBeInstanceOf(
       ConflictException,
     );
+  });
+
+  it('releases the notice again when the task cannot be created', async () => {
+    const { service, prisma, tasks } = buildService();
+    tasks.createTask.mockRejectedValue(new Error('order is completed'));
+
+    await expect(service.addTask('order-1', 'notice-1')).rejects.toThrow(
+      'order is completed',
+    );
+    expect(prisma.vehicleNotice.updateMany.mock.calls[0][0].data).toEqual({
+      resolved_workshop_order_id: null,
+    });
   });
 
   it('rejects the TECH role with 403', async () => {

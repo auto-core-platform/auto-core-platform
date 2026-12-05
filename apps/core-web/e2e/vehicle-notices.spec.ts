@@ -148,4 +148,46 @@ test.describe('Vehicle notices (AUT-642)', () => {
 
     await expect.poll(() => posted).toEqual({ notice_id: campaign.id })
   })
+
+  test('375px: the check-in vehicle step warns about an open recall before the handover', async ({ page }, testInfo) => {
+    const recall = { ...campaign, id: 'notice-recall', type: 'RECALL', title: 'Synthetic brake line recall', external_ref: 'SYN-REC-1' }
+    const order = createMockWorkshopOrder({
+      id: 'ws-intake-recall',
+      order_number: 'WO-642-0002',
+      status: 'INTAKE',
+      vehicle: vehicle as never,
+    })
+    const checkIn = {
+      id: '64200000-0000-4000-8000-000000000642',
+      workshop_order_id: order.id,
+      status: 'DRAFT',
+      revision: 1,
+      condition_json: { schema_version: 1, tyre_season: 'UNKNOWN', exterior_notes: '', interior_notes: '' },
+      damage_markers_json: [],
+      items_left: '',
+      key_count: 0,
+      warning_lights: [],
+      odometer: 88000,
+      fuel_level: 60,
+      inspection_id: null,
+      content_sha256: null,
+      completed_at: null,
+      pdf_sha256: null,
+      created_at: '2020-01-01T00:00:00.000Z',
+      updated_at: '2020-01-01T00:00:00.000Z',
+    }
+    await mockJson(page, `/api/workshop/orders/${order.id}`, order)
+    await mockJson(page, `/api/workshop/orders/${order.id}/check-in`, checkIn)
+    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [recall], open_count: 1 })
+    await page.goto(`/workshop/orders/${order.id}/check-in`)
+
+    const banner = page.getByTestId('vehicle-notice-banner')
+    await expect(banner).toBeVisible()
+    await expect(banner.getByText(recall.title)).toBeVisible()
+    await expect(banner.getByText(deEnums.vehicleNoticeType.RECALL)).toBeVisible()
+    expect(await controlsShorterThan44(banner)).toEqual([])
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, 'intake-recall-banner-de-375')
+  })
 })
+

@@ -404,6 +404,16 @@
       "titleRequired": "Titel fehlt.",
       "save": "Speichern",
       "cancel": "Abbrechen"
+    },
+    "dismissConfirmTitle": "Hinweis verwerfen?",
+    "dismissConfirmDescription": "Der Hinweis erscheint nicht mehr als offen. Er wird nicht erledigt.",
+    "resolveDialog": {
+      "title": "Hinweis erledigen",
+      "description": "Optional: Auftrag, in dem die Arbeit erledigt wurde.",
+      "order": "Auftrag",
+      "noOrder": "Ohne Auftrag",
+      "confirm": "Erledigt",
+      "cancel": "Abbrechen"
     }
   },
   "openCampaigns": {

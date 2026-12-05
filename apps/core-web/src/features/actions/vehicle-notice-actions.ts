@@ -1,30 +1,23 @@
 import type { TFunction } from 'i18next'
 import type { VehicleNotice } from '@/api/vehicle-notices'
 import { canManageVehicleParties, canOpenVehicle } from './action-role-predicates'
+import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { openRecordActionDialog, type RecordActionNavigation } from './customer-vehicle-page-actions'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from './entity-action'
+import { sanitizeActionIdSegment } from './work-order-row-actions'
 
 export type VehicleNoticeActionContext = {
-  onAdd: () => void
   onEdit: (notice: VehicleNotice) => void
   onResolve: (notice: VehicleNotice, status: 'DONE' | 'DISMISSED') => void
 }
 
 export type OpenCampaignsPagerContext = { onPage: (delta: -1 | 1) => void }
 
-type AddAction = EntityActionDefinition<null, VehicleNoticeActionContext>
 type NoticeAction = EntityActionDefinition<VehicleNotice, VehicleNoticeActionContext>
 type PagerAction = EntityActionDefinition<null, OpenCampaignsPagerContext>
 
 /** Actions on the notices panel of the vehicle detail page. */
 export function createVehicleNoticeActions(t: TFunction<'vehicles'>) {
-  const add = {
-    id: ids.vehicleNoticeAdd,
-    kind: 'run',
-    label: t('notices.add'),
-    isAllowedForRole: canManageVehicleParties,
-    isEnabled: () => true,
-    run: (_none, { onAdd }) => onAdd(),
-  } satisfies AddAction
   const edit = {
     id: ids.vehicleNoticeEdit,
     kind: 'run',
@@ -45,11 +38,17 @@ export function createVehicleNoticeActions(t: TFunction<'vehicles'>) {
     id: ids.vehicleNoticeDismiss,
     kind: 'run',
     label: t('notices.dismiss'),
+    destructive: true,
+    confirm: {
+      title: t('notices.dismissConfirmTitle'),
+      description: t('notices.dismissConfirmDescription'),
+      confirmLabel: t('notices.dismiss'),
+    },
     isAllowedForRole: canManageVehicleParties,
     isEnabled: (notice) => notice.status === 'OPEN',
     run: (notice, { onResolve }) => onResolve(notice, 'DISMISSED'),
   } satisfies NoticeAction
-  return { add, edit, markDone, dismiss }
+  return { edit, markDone, dismiss }
 }
 
 /** Paging actions of the "Offene Aktionen" list. */
@@ -71,4 +70,45 @@ export function createOpenCampaignsPagerActions(t: TFunction<'vehicles'>) {
     run: (_record, { onPage }) => onPage(1),
   } satisfies PagerAction
   return { previous, next }
+}
+
+export function vehicleNoticeChildActionId(baseId: string, noticeId: string): string {
+  return `${baseId}.${sanitizeActionIdSegment(noticeId)}`
+}
+
+type PaletteVehicle = { id: string }
+type PaletteAction = EntityActionDefinition<PaletteVehicle, RecordActionNavigation>
+
+function noticePaletteAction(
+  base: Pick<NoticeAction, 'id' | 'label' | 'isAllowedForRole' | 'isEnabled'>,
+  notices: readonly VehicleNotice[],
+): PaletteAction {
+  const targets = notices.filter((notice) => base.isEnabled(notice))
+  return {
+    id: base.id,
+    label: base.label,
+    kind: 'dialog',
+    isAllowedForRole: base.isAllowedForRole,
+    isEnabled: () => targets.length > 0,
+    children: () =>
+      targets.map((notice) => {
+        const id = vehicleNoticeChildActionId(base.id, notice.id)
+        return {
+          id,
+          label: notice.external_ref ? `${notice.external_ref} ${notice.title}` : notice.title,
+          run: (vehicle, context) =>
+            openRecordActionDialog(APP_ROUTE_PATHS.vehicleDetail.replace(':id', vehicle.id), id, context),
+        }
+      }),
+    run: () => undefined,
+  }
+}
+
+/** Cmd+K parity of the notices panel: edit, mark done and dismiss with one child per open notice. */
+export function createVehicleNoticePaletteActions(
+  t: TFunction<'vehicles'>,
+  notices: readonly VehicleNotice[],
+): PaletteAction[] {
+  const { edit, markDone, dismiss } = createVehicleNoticeActions(t)
+  return [edit, markDone, dismiss].map((action) => noticePaletteAction(action, notices))
 }

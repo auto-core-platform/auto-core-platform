@@ -94,3 +94,33 @@ describe('work order detail registry actions', () => {
     ])
   })
 })
+
+describe('add campaign task registry action', () => {
+  const targets = [{ id: 'aaaa-1111', label: 'Recall SYN-9 Synthetic recall' }]
+  const childId = `${ENTITY_ACTION_IDS.workOrderAddNoticeTask}.aaaa1111`
+
+  it('runs the page handler with the notice id on the page and links to the order page from the palette', () => {
+    const record = order({ noticeTargets: targets })
+    const addNoticeTask = vi.fn()
+    const navigate = vi.fn()
+
+    const pageContext: WorkOrderDetailActionContext = { navigate, page: { addNoticeTask } }
+    findEntityActionById(definitions, childId, record, pageContext)?.run(record, pageContext)
+    expect(addNoticeTask).toHaveBeenCalledExactlyOnceWith('aaaa-1111')
+    expect(navigate).not.toHaveBeenCalled()
+
+    const paletteContext: WorkOrderDetailActionContext = { navigate }
+    findEntityActionById(definitions, childId, record, paletteContext)?.run(record, paletteContext)
+    expect(navigate).toHaveBeenCalledExactlyOnceWith('/workshop/orders/order-1?action=workOrder.addNoticeTask.aaaa1111')
+  })
+
+  it.each([
+    ['SALES', order({ noticeTargets: targets }), true],
+    ['TECH', order({ noticeTargets: targets }), false],
+    ['SALES', order(), false],
+    ['SALES', order({ status: 'INVOICED', noticeTargets: targets }), false],
+  ])('offers it to %s only with open targets on an open order (%#)', (role, record, offered) => {
+    expect(visibleIds(role, record).includes(ENTITY_ACTION_IDS.workOrderAddNoticeTask)).toBe(offered)
+  })
+})
+

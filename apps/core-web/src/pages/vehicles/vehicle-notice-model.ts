@@ -32,3 +32,15 @@ export function canAddNoticeTask(notice: Pick<VehicleNotice, 'type' | 'status'>)
 export function isEditableNotice(notice: Pick<VehicleNotice, 'type' | 'status'>): boolean {
   return isOpenNotice(notice) && (notice.type === 'REMARK' || notice.type === 'WARNING')
 }
+
+/** Open campaigns and recalls not yet planned on an order, as targets of the "add campaign task" action. */
+export function selectNoticeTargets(
+  notices: readonly Pick<VehicleNotice, 'id' | 'type' | 'status' | 'title' | 'external_ref' | 'workshop_order_id'>[],
+): { id: string; label: string }[] {
+  return notices
+    .filter((notice) => canAddNoticeTask(notice) && !notice.workshop_order_id)
+    .map((notice) => ({
+      id: notice.id,
+      label: [formatVehicleNoticeType(notice.type), notice.external_ref, notice.title].filter(Boolean).join(' '),
+    }))
+}

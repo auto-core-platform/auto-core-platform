@@ -22,6 +22,7 @@ export const mockPrisma = {
     findMany: jest.fn(),
     updateMany: jest.fn(),
   },
+  auditLog: { create: jest.fn() },
   financeSettings: {
     upsert: jest.fn(),
     update: jest.fn(),

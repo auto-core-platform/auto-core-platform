@@ -780,3 +780,94 @@ describe('work order measurement, estimate and resume-waiting-tasks actions in C
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderResumeWaitingTasks)
   })
 })
+
+describe('vehicle notices in Cmd+K (AUT-642)', () => {
+  const vehicle = { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020 } as never
+  const notices = [
+    { id: 'aaaa-1111', type: 'RECALL', status: 'OPEN', title: 'Synthetic recall', external_ref: 'SYN-9' },
+    { id: 'bbbb-2222', type: 'REMARK', status: 'OPEN', title: 'Synthetic remark', external_ref: null },
+  ] as never[]
+
+  function vehicleSection(role: string, vehicleNotices = notices) {
+    const navigate = vi.fn()
+    const section = buildPaletteContextSection(
+      { entity: 'vehicle', id: 'veh-1' },
+      role,
+      '',
+      { vehicle, vehicleNotices } as never,
+      translations,
+      {
+        workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+        customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+        vehicle: { navigate, pathname: '/vehicles/veh-1', t: translations.vehicles },
+        estimate: { navigate },
+        tyreSet: { navigate },
+        creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+        salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+      },
+    )
+    return { items: section?.items ?? [], navigate }
+  }
+
+  // WHEN a back-office user opens Cmd+K on the vehicle THEN the notice actions open the page dialog by action id.
+  it('offers add, edit, done and dismiss with one child per matching open notice', () => {
+    const { items, navigate } = vehicleSection('SALES')
+    const byId = (id: string) => items.find((item) => item.id === id)
+
+    byId(ENTITY_ACTION_IDS.vehicleNoticeAdd)?.onSelect()
+    byId(ENTITY_ACTION_IDS.vehicleNoticeEdit)?.children?.[0]?.onSelect()
+    byId(ENTITY_ACTION_IDS.vehicleNoticeMarkDone)?.children?.[0]?.onSelect()
+    byId(ENTITY_ACTION_IDS.vehicleNoticeDismiss)?.children?.[1]?.onSelect()
+
+    expect(byId(ENTITY_ACTION_IDS.vehicleNoticeEdit)?.children).toHaveLength(1)
+    expect(byId(ENTITY_ACTION_IDS.vehicleNoticeMarkDone)?.children).toHaveLength(1)
+    expect(byId(ENTITY_ACTION_IDS.vehicleNoticeDismiss)?.children).toHaveLength(2)
+    expect(navigate.mock.calls).toEqual([
+      ['/vehicles/veh-1?action=vehicle.noticeAdd', { replace: false }],
+      ['/vehicles/veh-1?action=vehicle.noticeEdit.bbbb2222', { replace: false }],
+      ['/vehicles/veh-1?action=vehicle.noticeMarkDone.aaaa1111', { replace: false }],
+      ['/vehicles/veh-1?action=vehicle.noticeDismiss.bbbb2222', { replace: false }],
+    ])
+  })
+
+  it('withholds the notice actions from a technician and hides per-notice items without open notices', () => {
+    const technician = vehicleSection('TECH').items.map((item) => item.id)
+    expect(technician).not.toContain(ENTITY_ACTION_IDS.vehicleNoticeAdd)
+    expect(technician).not.toContain(ENTITY_ACTION_IDS.vehicleNoticeDismiss)
+
+    const none = vehicleSection('SALES', []).items.map((item) => item.id)
+    expect(none).toContain(ENTITY_ACTION_IDS.vehicleNoticeAdd)
+    expect(none).not.toContain(ENTITY_ACTION_IDS.vehicleNoticeEdit)
+  })
+
+  // WHEN an advisor picks "add campaign task" on the order THEN the page runs it with the notice id.
+  it('opens the order page with the add-campaign-task child and hides it without targets', () => {
+    const order = {
+      id: 'order-1', order_number: 'WO-1', status: 'IN_PROGRESS', vehicle_id: 'veh-1', tasks: [],
+      vehicle: { id: 'veh-1', make: 'VW', model: 'Golf', year: 2020 },
+      customer: { id: 'c-1', type: 'PRIVATE', first_name: 'Alex', last_name: 'Example' },
+    } as unknown as WorkshopOrder
+    const build = (noticeTargets: { id: string; label: string }[]) => {
+      const navigate = vi.fn()
+      const section = buildPaletteContextSection(
+        { entity: 'workshop_order', id: order.id }, 'SALES', '', { order, noticeTargets },
+        translations,
+        {
+          workshop: { navigate, generatePdf: {} as never, t: translations.workshop },
+          customer: { navigate, onDelete: vi.fn(), t: translations.customers },
+          vehicle: { navigate, t: translations.vehicles },
+          estimate: { navigate },
+          tyreSet: { navigate },
+          creditNote: { t: translations.finance, generateAndDownload: vi.fn() },
+          salesOrder: { navigate, onDelete: vi.fn(), t: translations.sales },
+        },
+      )
+      return { item: section?.items.find((entry) => entry.id === ENTITY_ACTION_IDS.workOrderAddNoticeTask), navigate }
+    }
+
+    const withTarget = build([{ id: 'aaaa-1111', label: 'Recall SYN-9 Synthetic recall' }])
+    withTarget.item?.children?.[0]?.onSelect()
+    expect(withTarget.navigate).toHaveBeenCalledWith('/workshop/orders/order-1?action=workOrder.addNoticeTask.aaaa1111')
+    expect(build([]).item).toBeUndefined()
+  })
+})

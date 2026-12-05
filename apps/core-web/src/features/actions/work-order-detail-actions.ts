@@ -26,6 +26,8 @@ import {
 import { buildActionDialogHref } from './use-action-dialog-param'
 import { sanitizeActionIdSegment } from './work-order-row-actions'
 
+export type WorkOrderNoticeTarget = { id: string; label: string }
+
 /** What the work order detail actions read: the order, plus the invoice state the checkout knows on the page. */
 export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoice'> & {
   tasks?: Pick<WorkshopTask, 'id' | 'title'>[] | null
@@ -35,6 +37,8 @@ export type WorkOrderDetailRecord = Pick<WorkshopOrder, 'id' | 'status' | 'invoi
   checkoutInvoiceId?: string | null
   /** The checkout panel is open on the page: it can still be closed after the order got invoiced. */
   isCheckoutOpen?: boolean
+  /** Open campaigns and recalls of the vehicle that can still become a task on this order. */
+  noticeTargets?: WorkOrderNoticeTarget[]
 }
 
 /** Handlers of the open work order page. Without them (palette) an action opens the page with `?action=<id>`. */
@@ -47,6 +51,7 @@ export type WorkOrderDetailPageHandlers = {
   openFitmentSearch?: (taskId: string) => void
   requestDeleteTask?: (taskId: string) => void
   createWarrantyClaim?: () => void
+  addNoticeTask?: (noticeId: string) => void
 }
 
 export type WorkOrderDetailActionContext = {
@@ -233,6 +238,34 @@ function taskActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition[
   ]
 }
 
+
+/** "Add campaign task": one child per open campaign/recall; from the palette it opens the order page with the child id. */
+export function createWorkOrderAddNoticeTaskAction(
+  t: TFunction<'workshop'>,
+): WorkOrderDetailActionDefinition {
+  return {
+    id: ENTITY_ACTION_IDS.workOrderAddNoticeTask,
+    kind: 'dialog',
+    label: t('vehicleNotices.addTask'),
+    icon: ListPlus,
+    isAllowedForRole: canOpenBackOfficeDetail,
+    isEnabled: (record) => isOrderOpen(record) && (record.noticeTargets?.length ?? 0) > 0,
+    children: (record) =>
+      (record.noticeTargets ?? []).map((target) => {
+        const id = `${ENTITY_ACTION_IDS.workOrderAddNoticeTask}.${sanitizeActionIdSegment(target.id)}`
+        return {
+          id,
+          label: target.label,
+          run: (row, context) => {
+            if (context.page?.addNoticeTask) context.page.addNoticeTask(target.id)
+            else openOnPage(context, workOrderDetailPath(row.id), id)
+          },
+        }
+      }),
+    run: () => undefined,
+  }
+}
+
 export function createWorkOrderCreateWarrantyClaimAction(
   t: TFunction<'workshop'>,
 ): WorkOrderDetailActionDefinition {
@@ -255,5 +288,10 @@ export function createWorkOrderCreateWarrantyClaimAction(
 export function createWorkOrderDetailActions(
   t: TFunction<'workshop'>,
 ): WorkOrderDetailActionDefinition[] {
-  return [...checkoutActions(t), ...taskActions(t), createWorkOrderCreateWarrantyClaimAction(t)]
+  return [
+    ...checkoutActions(t),
+    ...taskActions(t),
+    createWorkOrderAddNoticeTaskAction(t),
+    createWorkOrderCreateWarrantyClaimAction(t),
+  ]
 }

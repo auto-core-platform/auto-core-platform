@@ -5,11 +5,26 @@ import { toast } from 'sonner'
 import * as authSession from '@/api/auth-session'
 import * as noticesApi from '@/api/vehicle-notices'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { requestEntityActionConfirm } from '@/features/actions/action-confirm-host'
 import { deVehicles } from '@/test/de-vehicles'
 import { VehicleNoticesSection } from './VehicleNoticesSection'
 
 vi.mock('@/api/vehicle-notices')
 vi.mock('@/api/auth-session')
+vi.mock('@/features/actions/action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
+vi.mock('./NoticeResolveDialog', () => ({
+  NoticeResolveDialog: ({
+    plannedOrderId,
+    onConfirm,
+  }: {
+    plannedOrderId: string | null
+    onConfirm: (orderId: string | undefined) => void
+  }) => (
+    <button data-testid='resolve-dialog' onClick={() => onConfirm(plannedOrderId ?? undefined)}>
+      resolve:{plannedOrderId ?? 'none'}
+    </button>
+  ),
+}))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 vi.mock('./VehicleNoticeDialog', () => ({
   VehicleNoticeDialog: ({ open, notice }: { open: boolean; notice: { id: string } | null }) =>
@@ -60,6 +75,8 @@ describe('VehicleNoticesSection', () => {
 
     expect(screen.getByText('Synthetic campaign')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.markDone }))
+    expect(screen.getByTestId('resolve-dialog').textContent).toBe('resolve:none')
+    fireEvent.click(screen.getByTestId('resolve-dialog'))
 
     await waitFor(() => expect(resolveMutation).toHaveBeenCalledWith({ id: 'n-1', data: { status: 'DONE' } }))
     expect(toast.success).toHaveBeenCalledWith(deVehicles.notices.resolved)
@@ -108,7 +125,56 @@ describe('VehicleNoticesSection', () => {
     setup('OWNER', { isSuccess: true, data: { data: [notice()], open_count: 1 } })
 
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.dismiss }))
+    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deVehicles.notices.resolveFailed))
+  })
+
+  it('asks for confirmation before dismissing and sends no order', async () => {
+    resolveMutation.mockResolvedValue({})
+    setup('OWNER', { isSuccess: true, data: { data: [notice()], open_count: 1 } })
+
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.dismiss }))
+    expect(resolveMutation).not.toHaveBeenCalled()
+    expect(vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].title).toBe(deVehicles.notices.dismissConfirmTitle)
+    vi.mocked(requestEntityActionConfirm).mock.calls[0]![0].onConfirm()
+
+    await waitFor(() => expect(resolveMutation).toHaveBeenCalledWith({ id: 'n-1', data: { status: 'DISMISSED' } }))
+  })
+
+  it('pre-selects the planned order and sends it when the campaign is marked done', async () => {
+    resolveMutation.mockResolvedValue({})
+    setup('OWNER', {
+      isSuccess: true,
+      data: { data: [notice({ workshop_order_id: 'order-7' })], open_count: 1 },
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.markDone }))
+    expect(screen.getByTestId('resolve-dialog').textContent).toBe('resolve:order-7')
+    fireEvent.click(screen.getByTestId('resolve-dialog'))
+
+    await waitFor(() =>
+      expect(resolveMutation).toHaveBeenCalledWith({ id: 'n-1', data: { status: 'DONE', workshop_order_id: 'order-7' } }),
+    )
+  })
+
+  it.each([
+    ['vehicle.noticeAdd', 'create'],
+    ['vehicle.noticeEdit.n2', 'edit:n-2'],
+  ])('opens the dialog for the Cmd+K link %s', (actionId, expected) => {
+    vi.mocked(authSession.useAuthSession).mockReturnValue({ data: { activeRole: 'OWNER' } } as never)
+    vi.mocked(noticesApi.useVehicleNotices).mockReturnValue({
+      isError: false,
+      isSuccess: true,
+      data: { data: [notice({ id: 'n-2', type: 'REMARK', title: 'Remark' })], open_count: 1 },
+    } as never)
+    vi.mocked(noticesApi.useResolveVehicleNotice).mockReturnValue({ mutateAsync: resolveMutation, isPending: false } as never)
+    render(
+      <MemoryRouter initialEntries={[`/vehicles/v-1?action=${actionId}`]}>
+        <VehicleNoticesSection vehicleId='v-1' />
+      </MemoryRouter>,
+    )
+
+    expect(screen.getByTestId('notice-dialog').textContent).toBe(expected)
   })
 })

@@ -7,7 +7,7 @@ import { useCreditNote } from '@/api/useCreditNotes'
 import { useOpenPickerlWorkshopOrder, useVehicle, useVehicleParties } from '@/api/vehicles'
 import { useVehicleStockDetail } from '@/api/vehicle-stock'
 import { useInspectionSourceConnections } from '@/api/vehicle-inspection-imports'
-import { canManageCustomerNotes, canManageVehicleParties } from '@/features/actions/action-role-predicates'
+import { canManageCustomerNotes, canManageVehicleParties, canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { useWorkshopOrder } from '@/api/workshop'
 import {
@@ -17,6 +17,8 @@ import {
 import { usePurchaseOrder } from '@/api/purchase-orders'
 import { useUnbilledReceipts } from '@/api/usePurchaseInvoices'
 import { useVendor } from '@/api/vendors'
+import { useVehicleNotices } from '@/api/vehicle-notices'
+import { selectNoticeTargets } from '@/pages/vehicles/vehicle-notice-model'
 import { useWarrantyClaims } from '@/api/warranty-claims'
 import { useLoanerBooking, useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
@@ -43,15 +45,25 @@ function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled:
   }
 }
 
+/** Parties and open notices the palette offers to roles that can manage them; others fetch nothing. */
+function useVehicleManagementPaletteData(vehicleId: string, role: string | undefined) {
+  const managedId = canManageVehicleParties(role) ? vehicleId : ''
+  return {
+    parties: useVehicleParties(managedId).data?.data,
+    notices: useVehicleNotices(managedId, 'OPEN').data?.data,
+  }
+}
+
 function useVehiclePaletteData(vehicleId: string, role: string | undefined, inspectionEnabled: boolean) {
   const vehicleQuery = useVehicle(vehicleId)
-  const vehicleParties = useVehicleParties(canManageVehicleParties(role) ? vehicleId : '')
+  const { parties: vehicleParties, notices: vehicleNotices } = useVehicleManagementPaletteData(vehicleId, role)
   const canInspectVehicle = inspectionEnabled && canRecordVehicleInspection(role) && Boolean(vehicleId)
   const inspectionConnections = useInspectionSourceConnections(canInspectVehicle)
   const openInspectionOrder = useOpenPickerlWorkshopOrder(canInspectVehicle ? vehicleId : '')
   return {
     query: vehicleQuery,
-    parties: vehicleParties.data?.data,
+    parties: vehicleParties,
+    notices: vehicleNotices,
     ...(canInspectVehicle ? {
       inspection: {
         connectionId: inspectionConnections.data?.data[0]?.id,
@@ -61,11 +73,13 @@ function useVehiclePaletteData(vehicleId: string, role: string | undefined, insp
   }
 }
 
-function useOrderPaletteData(workshopOrderId: string) {
+function useOrderPaletteData(workshopOrderId: string, role: string | undefined) {
   const orderQuery = useWorkshopOrder(workshopOrderId)
   const estimateQuery = useWorkshopOrderEstimate(workshopOrderId)
+  const notices = useVehicleNotices(canOpenBackOfficeDetail(role) ? (orderQuery.data?.vehicle?.id ?? '') : '', 'OPEN')
   return {
     order: orderQuery.data,
+    noticeTargets: selectNoticeTargets(notices.data?.data ?? []),
     workOrderEstimate: estimateQuery.data,
     isLoading: orderQuery.isLoading || estimateQuery.isLoading,
   }
@@ -100,14 +114,14 @@ function isRecordContextLoading(
 }
 
 export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean, role: string | undefined, inspectionEnabled: boolean) {
-  const orderData = useOrderPaletteData(idOfEntity(recordRef, 'workshop_order', enabled))
+  const orderData = useOrderPaletteData(idOfEntity(recordRef, 'workshop_order', enabled), role)
   const { isLoadingLoaners, ...actionLists } = usePaletteActionLists(recordRef, enabled)
   const loanerBookingQuery = useLoanerBooking(idOfEntity(recordRef, 'loaner_booking', enabled))
   const customerId = idOfEntity(recordRef, 'customer', enabled)
   const customerQuery = useCustomer<CustomerDetailResponse>(customerId)
   const customerNotes = useCustomerNotes(customerId, canManageCustomerNotes(role))
   const vehicleId = idOfEntity(recordRef, 'vehicle', enabled)
-  const { query: vehicleQuery, parties: vehicleParties, inspection } = useVehiclePaletteData(vehicleId, role, inspectionEnabled)
+  const { query: vehicleQuery, parties: vehicleParties, notices: vehicleNotices, inspection } = useVehiclePaletteData(vehicleId, role, inspectionEnabled)
   const estimateQuery = useWorkshopEstimateVersion(idOfEntity(recordRef, 'estimate', enabled) || null)
   const tyreSetQuery = useTyreSet(idOfEntity(recordRef, 'tyre_set', enabled))
   const creditNoteQuery = useCreditNote(idOfEntity(recordRef, 'credit_note', enabled))
@@ -147,6 +161,8 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     customerNotes: customerNotes.data?.data,
     vehicle: vehicleQuery.data,
     vehicleParties,
+    vehicleNotices,
+    noticeTargets: orderData.noticeTargets,
     inspection,
     estimate: estimateQuery.data,
     tyreSet: tyreSetQuery.data,

@@ -1,32 +1,45 @@
 import { VehicleNoticeStatus } from '@prisma/client';
-import { completeNoticesForOrder } from './vehicle-notice-order-completion.js';
+import {
+  completeNoticesForOrder,
+  releaseNoticesForDeletedTask,
+} from './vehicle-notice-order-completion.js';
+import { noticeTaskTitle } from './vehicle-notice-task-title.js';
 
-function buildTx(open: Array<Record<string, unknown>>, count = 1) {
+const notice = (id: string, extRef = 'CAMP-1') => ({
+  id,
+  tenant_id: 'tenant-1',
+  vehicle_id: 'vehicle-1',
+  type: 'CAMPAIGN' as const,
+  title: 'Campaign',
+  body: null,
+  status: VehicleNoticeStatus.OPEN,
+  external_ref: extRef,
+  resolved_at: null,
+  resolved_workshop_order_id: 'order-1',
+});
+
+function buildTx(
+  planned: Array<ReturnType<typeof notice>>,
+  tasks: Array<{ title: string }>,
+  count = 1,
+) {
   return {
     vehicleNotice: {
-      findMany: jest.fn().mockResolvedValue(open),
+      findMany: jest.fn().mockResolvedValue(planned),
       updateMany: jest.fn().mockResolvedValue({ count }),
+    },
+    workshopTask: {
+      findMany: jest.fn().mockResolvedValue(tasks),
+      findFirst: jest.fn().mockResolvedValue(tasks[0] ?? null),
     },
     auditLog: { create: jest.fn() },
   };
 }
 
-const notice = (id: string) => ({
-  id,
-  tenant_id: 'tenant-1',
-  vehicle_id: 'vehicle-1',
-  type: 'CAMPAIGN',
-  title: 'Campaign',
-  body: null,
-  status: VehicleNoticeStatus.OPEN,
-  external_ref: 'CAMP-1',
-  resolved_at: null,
-  resolved_workshop_order_id: 'order-1',
-});
-
 describe('completeNoticesForOrder', () => {
-  it('closes every open notice planned on the order and audits each one', async () => {
-    const tx = buildTx([notice('n-1'), notice('n-2')]);
+  it('closes a planned notice whose campaign task is done and audits it', async () => {
+    const planned = notice('n-1');
+    const tx = buildTx([planned], [{ title: noticeTaskTitle(planned) }]);
 
     const closed = await completeNoticesForOrder(
       tx as never,
@@ -34,35 +47,84 @@ describe('completeNoticesForOrder', () => {
       'order-1',
     );
 
-    expect(closed).toBe(2);
+    expect(closed).toBe(1);
     expect(tx.vehicleNotice.findMany.mock.calls[0][0].where).toEqual({
       tenant_id: 'tenant-1',
       status: VehicleNoticeStatus.OPEN,
       resolved_workshop_order_id: 'order-1',
     });
-    expect(tx.vehicleNotice.updateMany).toHaveBeenCalledTimes(2);
     expect(tx.vehicleNotice.updateMany.mock.calls[0][0].data.status).toBe(
       VehicleNoticeStatus.DONE,
     );
-    expect(tx.auditLog.create).toHaveBeenCalledTimes(2);
+    expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not close a planned notice whose campaign task was deleted, and releases it', async () => {
+    const tx = buildTx([notice('n-1')], [{ title: 'Oil change' }]);
+
+    const closed = await completeNoticesForOrder(
+      tx as never,
+      'tenant-1',
+      'order-1',
+    );
+
+    expect(closed).toBe(0);
+    expect(tx.vehicleNotice.updateMany.mock.calls[0][0].data).toEqual({
+      resolved_workshop_order_id: null,
+    });
   });
 
   it('does nothing when no notice is planned on the order', async () => {
-    const tx = buildTx([]);
+    const tx = buildTx([], []);
 
     await expect(
       completeNoticesForOrder(tx as never, 'tenant-1', 'order-1'),
     ).resolves.toBe(0);
-    expect(tx.vehicleNotice.updateMany).not.toHaveBeenCalled();
+    expect(tx.workshopTask.findMany).not.toHaveBeenCalled();
     expect(tx.auditLog.create).not.toHaveBeenCalled();
   });
 
   it('skips a notice that was closed concurrently', async () => {
-    const tx = buildTx([notice('n-1')], 0);
+    const planned = notice('n-1');
+    const tx = buildTx([planned], [{ title: noticeTaskTitle(planned) }], 0);
 
     await expect(
       completeNoticesForOrder(tx as never, 'tenant-1', 'order-1'),
     ).resolves.toBe(0);
     expect(tx.auditLog.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('releaseNoticesForDeletedTask', () => {
+  it('releases the notice planned by the deleted campaign task', async () => {
+    const planned = notice('n-1');
+    const tx = buildTx(
+      [planned, notice('n-2', 'OTHER')],
+      [{ title: noticeTaskTitle(planned) }],
+    );
+
+    await releaseNoticesForDeletedTask(
+      tx as never,
+      'tenant-1',
+      'order-1',
+      'task-1',
+    );
+
+    expect(tx.vehicleNotice.updateMany).toHaveBeenCalledTimes(1);
+    expect(tx.vehicleNotice.updateMany.mock.calls[0][0].where.id).toBe('n-1');
+    expect(tx.auditLog.create).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves the notices alone when an ordinary task is deleted', async () => {
+    const tx = buildTx([notice('n-1')], [{ title: 'Oil change' }]);
+
+    await releaseNoticesForDeletedTask(
+      tx as never,
+      'tenant-1',
+      'order-1',
+      'task-1',
+    );
+
+    expect(tx.vehicleNotice.updateMany).not.toHaveBeenCalled();
   });
 });

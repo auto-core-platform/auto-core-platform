@@ -9,11 +9,13 @@ import {
   AuditLogAction,
   VehicleNoticeStatus,
   VehicleNoticeType,
+  type VehicleNotice,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { writeNoticeAudit } from '../vehicle/vehicle-notice-audit.js';
+import { noticeTaskTitle } from '../vehicle/vehicle-notice-task-title.js';
 import { assertWorkshopTaskWriteRole } from './workshop-task-scope.js';
 import { WorkshopTaskService } from './workshop-task.service.js';
 
@@ -28,19 +30,6 @@ const ACTION_TYPES: VehicleNoticeType[] = [
   VehicleNoticeType.CAMPAIGN,
   VehicleNoticeType.RECALL,
 ];
-
-/** Task title of a campaign task: the campaign code first, so the mechanic sees it at a glance. */
-export function noticeTaskTitle(notice: {
-  type: VehicleNoticeType;
-  external_ref: string | null;
-  title: string;
-}): string {
-  const label =
-    notice.type === VehicleNoticeType.RECALL ? 'Recall' : 'Campaign';
-  return notice.external_ref
-    ? `${label} ${notice.external_ref}: ${notice.title}`
-    : `${label}: ${notice.title}`;
-}
 
 /** Adds the quick-action campaign task of an open campaign or recall notice to a workshop order. */
 @Injectable()
@@ -66,13 +55,27 @@ export class WorkshopNoticeTaskService {
       orderId,
       noticeId,
     );
-    const task = await this.tasks.createTask(orderId, {
-      title: noticeTaskTitle(notice),
-    });
+    await this.planNotice(tenantId, notice, orderId);
+    try {
+      return await this.tasks.createTask(orderId, {
+        title: noticeTaskTitle(notice),
+      });
+    } catch (error) {
+      await this.unplanNotice(tenantId, notice);
+      throw error;
+    }
+  }
+
+  /** Links the notice to the order first, so a lost race never leaves a task without its notice. */
+  private async planNotice(
+    tenantId: string,
+    notice: VehicleNotice,
+    orderId: string,
+  ) {
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.vehicleNotice.updateMany({
         where: {
-          id: noticeId,
+          id: notice.id,
           tenant_id: tenantId,
           status: VehicleNoticeStatus.OPEN,
           resolved_workshop_order_id: null,
@@ -87,13 +90,23 @@ export class WorkshopNoticeTaskService {
       }
       await writeNoticeAudit(tx, {
         tenantId,
-        noticeId,
+        noticeId: notice.id,
         action: AuditLogAction.UPDATE,
         before: notice,
         after: { ...notice, resolved_workshop_order_id: orderId },
       });
     });
-    return task;
+  }
+
+  private async unplanNotice(tenantId: string, notice: VehicleNotice) {
+    await this.prisma.vehicleNotice.updateMany({
+      where: {
+        id: notice.id,
+        tenant_id: tenantId,
+        status: VehicleNoticeStatus.OPEN,
+      },
+      data: { resolved_workshop_order_id: null },
+    });
   }
 
   private async loadPlannableNotice(

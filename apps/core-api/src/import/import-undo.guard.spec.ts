@@ -50,18 +50,18 @@ describe('import-undo.guard', () => {
         where: { tenant_id: TENANT_ID, customer_id: { in: ['cust-1'] } },
         select: { id: true, customer_id: true },
       });
-      expect(
-        delegateOf(client, 'workshopOrder').findMany,
-      ).toHaveBeenCalledWith({
-        where: {
-          tenant_id: TENANT_ID,
-          OR: [
-            { customer_id: { in: ['cust-1'] } },
-            { bill_to_customer_id: { in: ['cust-1'] } },
-          ],
+      expect(delegateOf(client, 'workshopOrder').findMany).toHaveBeenCalledWith(
+        {
+          where: {
+            tenant_id: TENANT_ID,
+            OR: [
+              { customer_id: { in: ['cust-1'] } },
+              { bill_to_customer_id: { in: ['cust-1'] } },
+            ],
+          },
+          select: { id: true, customer_id: true, bill_to_customer_id: true },
         },
-        select: { id: true, customer_id: true, bill_to_customer_id: true },
-      });
+      );
     });
 
     it('returns BLOCKED when customer has an invoice', async () => {
@@ -79,7 +79,9 @@ describe('import-undo.guard', () => {
 
     it('returns BLOCKED when customer has a workshop order', async () => {
       mockCustomer();
-      mockRows(client, 'workshopOrder', [{ id: 'wo-1', customer_id: 'cust-1' }]);
+      mockRows(client, 'workshopOrder', [
+        { id: 'wo-1', customer_id: 'cust-1' },
+      ]);
 
       const results = await checkCustomer();
 
@@ -378,6 +380,34 @@ describe('import-undo.guard', () => {
       expect(results.get('notice-1')?.references).toContain(
         'workshopOrder:wo-9',
       );
+    });
+  });
+
+  describe('Vehicle notice resolved by a user', () => {
+    it('returns BLOCKED when a user resolved the notice, but not for an import-resolved one', async () => {
+      mockRows(client, 'vehicleNotice', [
+        entity({
+          id: 'notice-user',
+          status: 'DONE',
+          resolved_by_user_id: 'u-1',
+        }),
+        entity({
+          id: 'notice-import',
+          status: 'DONE',
+          resolved_by_user_id: null,
+        }),
+      ]);
+
+      const results = await checkEntitiesUndoEligibility(
+        client,
+        TENANT_ID,
+        'VEHICLE_NOTICE',
+        ['notice-user', 'notice-import'],
+        APPLIED_AT,
+      );
+
+      expect(results.get('notice-user')?.status).toBe('BLOCKED');
+      expect(results.get('notice-import')?.status).toBe('ELIGIBLE');
     });
   });
 
