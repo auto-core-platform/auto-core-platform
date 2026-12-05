@@ -824,4 +824,144 @@ describe('CustomerService', () => {
       ).rejects.toThrow(NotFoundException);
     });
   });
+  describe('default bill-to customer (AUT-638)', () => {
+    const BILL_TO_ID = '11111111-1111-4111-8111-111111111111';
+
+    it('persists a valid default bill-to on update', async () => {
+      customer.findFirst
+        .mockResolvedValueOnce({ id: 'c-1', address_country: 'AT' })
+        .mockResolvedValueOnce({
+          id: BILL_TO_ID,
+          default_bill_to_customer_id: null,
+        });
+      customer.count.mockResolvedValue(0);
+      customer.update.mockResolvedValue({ id: 'c-1' });
+
+      await service.update('c-1', { default_bill_to_customer_id: BILL_TO_ID });
+
+      expect(customer.findFirst).toHaveBeenLastCalledWith({
+        where: { id: BILL_TO_ID, tenant_id: 'tenant-1' },
+        select: { id: true, default_bill_to_customer_id: true },
+      });
+      expect(customer.update).toHaveBeenCalledWith({
+        where: { id: 'c-1' },
+        data: expect.objectContaining({
+          default_bill_to_customer_id: BILL_TO_ID,
+        }),
+      });
+    });
+
+    it('clears the default bill-to with null without a lookup', async () => {
+      customer.findFirst.mockResolvedValueOnce({ id: 'c-1' });
+      customer.update.mockResolvedValue({ id: 'c-1' });
+
+      await service.update('c-1', { default_bill_to_customer_id: null });
+
+      expect(customer.findFirst).toHaveBeenCalledTimes(1);
+      expect(customer.update).toHaveBeenCalledWith({
+        where: { id: 'c-1' },
+        data: expect.objectContaining({ default_bill_to_customer_id: null }),
+      });
+    });
+
+    it('rejects the customer itself as bill-to', async () => {
+      customer.findFirst.mockResolvedValueOnce({ id: 'c-1' });
+
+      await expect(
+        service.update('c-1', { default_bill_to_customer_id: 'c-1' }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_BILL_TO_SELF' },
+      });
+      expect(customer.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects a bill-to that has its own bill-to (chain)', async () => {
+      customer.findFirst
+        .mockResolvedValueOnce({ id: 'c-1' })
+        .mockResolvedValueOnce({
+          id: BILL_TO_ID,
+          default_bill_to_customer_id: 'c-9',
+        });
+
+      await expect(
+        service.update('c-1', { default_bill_to_customer_id: BILL_TO_ID }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_BILL_TO_CHAIN' },
+      });
+      expect(customer.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects a customer that is already the bill-to of others (chain)', async () => {
+      customer.findFirst
+        .mockResolvedValueOnce({ id: 'c-1' })
+        .mockResolvedValueOnce({
+          id: BILL_TO_ID,
+          default_bill_to_customer_id: null,
+        });
+      customer.count.mockResolvedValue(2);
+
+      await expect(
+        service.update('c-1', { default_bill_to_customer_id: BILL_TO_ID }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_BILL_TO_CHAIN' },
+      });
+    });
+
+    it('rejects a bill-to customer of another tenant (not found in tenant)', async () => {
+      customer.findFirst
+        .mockResolvedValueOnce({ id: 'c-1' })
+        .mockResolvedValueOnce(null);
+
+      await expect(
+        service.update('c-1', { default_bill_to_customer_id: BILL_TO_ID }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_BILL_TO_NOT_FOUND' },
+      });
+      expect(customer.update).not.toHaveBeenCalled();
+    });
+
+    it('validates the bill-to on create', async () => {
+      customer.findFirst.mockResolvedValueOnce(null);
+
+      await expect(
+        service.create({
+          first_name: 'A',
+          last_name: 'B',
+          default_bill_to_customer_id: BILL_TO_ID,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'CUSTOMER_BILL_TO_NOT_FOUND' },
+      });
+      expect(customer.create).not.toHaveBeenCalled();
+    });
+
+    it('blocks delete with a 409 when an order names the customer as bill-to', async () => {
+      customer.findFirst.mockResolvedValue({ id: 'c-1' });
+      mockPrisma.salesOrder.count.mockResolvedValue(0);
+      mockPrisma.invoice.count.mockResolvedValue(0);
+      mockPrisma.workshopOrder.count.mockImplementation(
+        async (args: { where: { bill_to_customer_id?: string } }) =>
+          args.where.bill_to_customer_id === 'c-1' ? 1 : 0,
+      );
+      mockPrisma.vehicle.count.mockResolvedValue(0);
+      mockPrisma.vehiclePurchase.count.mockResolvedValue(0);
+      mockPrisma.vehicleSale.count.mockResolvedValue(0);
+
+      const error = await service
+        .remove('c-1')
+        .catch((caught: unknown) => caught);
+
+      expect(error).toBeInstanceOf(ConflictException);
+      expect(error).toMatchObject({ response: { code: 'CUSTOMER_IS_BILL_TO' } });
+      expect(mockPrisma.workshopOrder.count).toHaveBeenCalledWith({
+        where: {
+          tenant_id: 'tenant-1',
+          bill_to_customer_id: 'c-1',
+          site_id: { in: ['site-1'] },
+        },
+      });
+      expect(customer.deleteMany).not.toHaveBeenCalled();
+      mockPrisma.workshopOrder.count.mockReset();
+    });
+  });
 });

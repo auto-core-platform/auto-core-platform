@@ -13,6 +13,7 @@ export type CustomerProposalFields = {
   vat_id?: string;
   address?: CustomerProposeAddress;
   preferred_language?: string;
+  default_bill_to_customer_id?: string | null;
 };
 
 /** The fields a create proposal carries; all of them were submitted. */
@@ -64,6 +65,7 @@ const FIELD_KEYS = [
   'phone',
   'vat_id',
   'preferred_language',
+  'default_bill_to_customer_id',
 ] as const;
 
 const ADDRESS_KEYS = ['street', 'zip', 'city', 'country'] as const;

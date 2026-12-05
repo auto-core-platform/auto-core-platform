@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import type { Customer } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
+import { assertValidDefaultBillTo } from './customer-bill-to.helpers.js';
 import {
   findBlockingDuplicateCandidates,
   findDuplicateCandidates,
@@ -146,6 +147,14 @@ export async function applyCustomerUpdateProposal(
     proposal.changes.vat_id,
     customer.id,
   );
+  if (proposal.changes.default_bill_to_customer_id) {
+    await assertValidDefaultBillTo(
+      context.prisma,
+      context.tenantId,
+      customer.id,
+      proposal.changes.default_bill_to_customer_id,
+    );
+  }
   const data = toCustomerUpdateData(customer, proposal.changes);
   const updated = await context.prisma.customer.update({
     where: { id: customer.id },

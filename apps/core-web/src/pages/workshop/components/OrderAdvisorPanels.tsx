@@ -5,7 +5,9 @@ import { ResumeWaitingTasksPanel } from '@/components/workshop/ResumeWaitingTask
 import { WorkshopCommunicationTimeline } from '@/components/workshop/WorkshopCommunicationTimeline'
 import { WorkshopEstimateCard } from '@/components/workshop/WorkshopEstimateCard'
 import { WorkshopReadyEmailNotice } from '@/components/workshop/WorkshopReadyEmailNotice'
+import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
+import { OrderPartiesSummary } from './OrderParties'
 
 /** The tasks the customer still has to answer. Their work does not go on until the advisor resumes them (AUT-355). */
 function countWaitingTasks(tasks: ReadonlyArray<{ status: string }> | null | undefined): number {
@@ -20,6 +22,10 @@ export function OrderAdvisorPanels({ order, isLocked }: { order: WorkshopOrder; 
   return (
     <>
       <MechanicFindingAdvisorPanel orderId={order.id} />
+      <OrderPartiesSummary
+        order={order}
+        customerName={order.customer ? (getCustomerDisplayName(order.customer) ?? '') : ''}
+      />
       <WorkshopEstimateCard
         orderId={order.id}
         orderStatus={order.status}
