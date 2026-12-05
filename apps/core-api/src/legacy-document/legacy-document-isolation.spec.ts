@@ -13,6 +13,8 @@ const ISOLATED_DIRS = [
   'settlement',
   'sales',
   'workshop',
+  'mcp',
+  'search',
 ];
 
 const FORBIDDEN =
