@@ -1,6 +1,10 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { AgentActionLogService } from './agent-action-log.service.js';
+import {
+  AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES,
+  AGENT_TRACE_DETAIL_MAX_LOGS,
+  AgentActionLogService,
+} from './agent-action-log.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
@@ -28,6 +32,11 @@ const inRequestContext = <T>(call: () => Promise<T>): Promise<T> =>
  * paths validate and page. The assertions pin the persisted row and the error each path throws.
  */
 describe('AgentActionLogService characterization', () => {
+  /** Work that rejects with exactly this value, including falsy ones. */
+  const rejectWith = (value: unknown) => async (): Promise<never> => {
+    throw value;
+  };
+
   const traceId = '00000000-0000-4000-8000-00000000cc01';
   let service: AgentActionLogService;
   const prisma = {
@@ -147,6 +156,81 @@ describe('AgentActionLogService characterization', () => {
       });
     });
 
+    it.each([
+      ['undefined', undefined, 'Agent action work failed'],
+      ['null', null, 'Agent action work failed'],
+      ['0', 0, 'Agent action work failed'],
+      ['an empty string', '', ''],
+    ])(
+      'records FAILED and throws an Error when work rejects with %s',
+      async (_label, thrown, expectedMessage) => {
+        const error = await inRequestContext(() =>
+          service.record(baseInput, rejectWith(thrown)),
+        ).catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(Error);
+        expect(prisma.agentActionLog.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            status: 'FAILED',
+            result_summary_json: { error: expectedMessage },
+          }),
+        });
+      },
+    );
+
+    it('throws the work error and logs the log failure when the FAILED row cannot be written', async () => {
+      const logSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      prisma.agentActionLog.create.mockRejectedValue(new Error('db down'));
+      const workError = new Error('boom');
+
+      const error = await inRequestContext(() =>
+        service.record(baseInput, () => Promise.reject(workError)),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).toBe(workError);
+      expect(logSpy).toHaveBeenCalledTimes(1);
+      expect(String(logSpy.mock.calls[0]?.[0])).toContain(traceId);
+      logSpy.mockRestore();
+    });
+
+    it('does not call the summary function when work fails and still writes the FAILED row', async () => {
+      const resultSummary = jest.fn((result: unknown) => {
+        if (result === undefined) {
+          throw new TypeError('summary needs a result');
+        }
+        return { ok: true };
+      });
+      const workError = new Error('denied');
+
+      const error = await inRequestContext(() =>
+        service.record({ ...baseInput, resultSummary }, () =>
+          Promise.reject(workError),
+        ),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).toBe(workError);
+      expect(resultSummary).not.toHaveBeenCalled();
+      expect(prisma.agentActionLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          status: 'FAILED',
+          result_summary_json: { error: 'denied' },
+        }),
+      });
+    });
+
+    it('throws the log write error when work succeeds (fail closed)', async () => {
+      const createError = new Error('db down');
+      prisma.agentActionLog.create.mockRejectedValue(createError);
+
+      const error = await inRequestContext(() =>
+        service.record(baseInput, async () => ({ id: 'customer-7' })),
+      ).catch((caught: unknown) => caught);
+
+      expect(error).toBe(createError);
+    });
+
     it('keeps the input status, the summary and the entity fields when work succeeds', async () => {
       const resultSummary = jest.fn((result: { id: string } | undefined) => ({
         produced: result?.id ?? null,
@@ -162,7 +246,11 @@ describe('AgentActionLogService characterization', () => {
             reversible: false,
           },
           async () => ({ id: 'customer-7' }),
-          () => ({ entityType: 'Customer', entityId: 'customer-7', reversible: true }),
+          () => ({
+            entityType: 'Customer',
+            entityId: 'customer-7',
+            reversible: true,
+          }),
         ),
       );
 
@@ -231,10 +319,8 @@ describe('AgentActionLogService characterization', () => {
 
       await expect(
         inRequestContext(() =>
-          service.recordInTransaction(
-            baseInput,
-            transaction as never,
-            () => Promise.reject(new Error('inside transaction')),
+          service.recordInTransaction(baseInput, transaction as never, () =>
+            Promise.reject(new Error('inside transaction')),
           ),
         ),
       ).rejects.toThrow('inside transaction');
@@ -243,7 +329,9 @@ describe('AgentActionLogService characterization', () => {
 
     it('writes the parsed status and summary when no work is supplied', async () => {
       const transaction = {
-        agentActionLog: { create: jest.fn().mockResolvedValue({ id: 'log-2' }) },
+        agentActionLog: {
+          create: jest.fn().mockResolvedValue({ id: 'log-2' }),
+        },
       };
 
       const recorded = await service.recordInTransaction(
@@ -265,7 +353,9 @@ describe('AgentActionLogService characterization', () => {
 
     it('applies metadataFromResult when transactional work succeeds', async () => {
       const transaction = {
-        agentActionLog: { create: jest.fn().mockResolvedValue({ id: 'log-3' }) },
+        agentActionLog: {
+          create: jest.fn().mockResolvedValue({ id: 'log-3' }),
+        },
       };
 
       await inRequestContext(() =>
@@ -312,6 +402,111 @@ describe('AgentActionLogService characterization', () => {
       });
     });
 
+    const auditRow = (index: number) => ({
+      id: `audit-${index}`,
+      tenant_id: 'tenant-1',
+      entity_type: 'Customer',
+      entity_id: 'customer-1',
+      action: 'UPDATE',
+      actor_user_id: null,
+      actor_email: null,
+      actor_role: null,
+      actor_type: 'AGENT',
+      request_id: traceId,
+      source: 'API',
+      ip_address: null,
+      user_agent: null,
+      before: null,
+      after: null,
+      diff: null,
+      changed_fields: null,
+      redacted_fields: null,
+      occurred_at: new Date(Date.UTC(2026, 9, 10, 10, 0, 0)),
+    });
+
+    it('queries audit entries with the lowercase trace id for an uppercase UUID', async () => {
+      const upper = traceId.toUpperCase();
+      prisma.agentActionLog.findMany.mockResolvedValue([logRow()]);
+      prisma.auditLog.findMany.mockResolvedValue([auditRow(1)]);
+
+      const result = await service.findByTraceId(upper);
+
+      expect(prisma.agentActionLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', trace_id: traceId },
+        }),
+      );
+      expect(prisma.auditLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', request_id: traceId },
+        }),
+      );
+      expect(result.auditEntries).toHaveLength(1);
+    });
+
+    it('reports the lowercase trace id when an uppercase trace is not found', async () => {
+      prisma.agentActionLog.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.findByTraceId(traceId.toUpperCase()),
+      ).rejects.toThrow(
+        `No agent action log entries found for trace ${traceId}`,
+      );
+    });
+
+    it('returns everything and flags nothing truncated at exactly the limits', async () => {
+      prisma.agentActionLog.findMany.mockResolvedValue(
+        Array.from({ length: AGENT_TRACE_DETAIL_MAX_LOGS }, (_, i) =>
+          logRow({ id: `log-${i}` }),
+        ),
+      );
+      prisma.auditLog.findMany.mockResolvedValue(
+        Array.from({ length: AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES }, (_, i) =>
+          auditRow(i),
+        ),
+      );
+
+      const result = await service.findByTraceId(traceId);
+
+      expect(result.logs).toHaveLength(AGENT_TRACE_DETAIL_MAX_LOGS);
+      expect(result.auditEntries).toHaveLength(
+        AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES,
+      );
+      expect(result.logsTruncated).toBe(false);
+      expect(result.auditEntriesTruncated).toBe(false);
+    });
+
+    it('caps logs and audit entries at 500 and flags truncation, keeping tenant filter and ordering', async () => {
+      prisma.agentActionLog.findMany.mockResolvedValue(
+        Array.from({ length: AGENT_TRACE_DETAIL_MAX_LOGS + 1 }, (_, i) =>
+          logRow({ id: `log-${i}` }),
+        ),
+      );
+      prisma.auditLog.findMany.mockResolvedValue(
+        Array.from(
+          { length: AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES + 1 },
+          (_, i) => auditRow(i),
+        ),
+      );
+
+      const result = await service.findByTraceId(traceId);
+
+      expect(prisma.agentActionLog.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', trace_id: traceId },
+        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        take: AGENT_TRACE_DETAIL_MAX_LOGS + 1,
+      });
+      expect(prisma.auditLog.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', request_id: traceId },
+        orderBy: { occurred_at: 'asc' },
+        take: AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES + 1,
+      });
+      expect(result.logs).toHaveLength(500);
+      expect(result.auditEntries).toHaveLength(500);
+      expect(result.logsTruncated).toBe(true);
+      expect(result.auditEntriesTruncated).toBe(true);
+    });
+
     it('returns a next cursor only when more rows exist beyond the default page of 20', async () => {
       const rows = Array.from({ length: 21 }, (_, index) =>
         logRow({
@@ -331,7 +526,10 @@ describe('AgentActionLogService characterization', () => {
     });
 
     it('returns no next cursor when the page holds every row', async () => {
-      prisma.agentActionLog.findMany.mockResolvedValue([logRow(), logRow({ id: 'log-2' })]);
+      prisma.agentActionLog.findMany.mockResolvedValue([
+        logRow(),
+        logRow({ id: 'log-2' }),
+      ]);
 
       const page = await service.findAll({ limit: 5 });
 

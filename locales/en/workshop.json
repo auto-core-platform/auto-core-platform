@@ -88,7 +88,6 @@
     "capture": "Take tyre photo",
     "pendingPhoto": "Please wait until the tyre photos have uploaded.",
     "noHotelPhotos": "Tyre photos are currently unavailable for tyre set events.",
-    "copy": "Copy brand, model and size to all wheels",
     "includeSpare": "Record spare wheel",
     "invalidField": "Please check this value.",
     "treadMin": "Tread depth min. 0 mm",
@@ -147,7 +146,21 @@
     "reasonInfoAria": "Austria winter tyre rule details",
     "reasonDetails": {
       "AT_WINTER_RULE_NOTICE": "Higher minimums apply by vehicle weight and tyre type."
-    }
+    },
+    "axles": {
+      "front": "Front axle",
+      "rear": "Rear axle"
+    },
+    "singleWheel": "Per wheel",
+    "rearDiffers": "Differs from front",
+    "treadLabel": "Lowest tread depth (mm)",
+    "treadHint": "Deepest point of the main grooves, central tread area, full circumference",
+    "treadHintAria": "Tread depth hint",
+    "threePoints": "3 points",
+    "onePoint": "1 value",
+    "treadHigh": "Over 12 mm: please check",
+    "unevenWear": "Uneven wear",
+    "footnote": "Rated by the lowest measured tread depth per wheel."
   },
   "board": {
     "title": "Workshop Board",
@@ -212,7 +225,8 @@
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
       "bay": "Bay: {{name}}",
-      "scheduled": "Scheduled: {{date}}"
+      "scheduled": "Scheduled: {{date}}",
+      "scanLabel": "Scan label"
     },
     "taskDetail": {
       "loading": "Loading task…",

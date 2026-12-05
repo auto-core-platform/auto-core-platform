@@ -1,0 +1,123 @@
+import {
+  ONLINE_BOOKING_REJECTION_REASONS,
+  renderOnlineBookingAcceptedEmail,
+  renderOnlineBookingRejectedEmail,
+} from './online-booking-emails.js';
+
+const WORKSHOP = {
+  name: 'Werkstatt Muster',
+  address: 'Hauptstraße 1, 1010 Wien',
+  phone: '+43 1 234567',
+  replyToEmail: 'office@werkstatt.example',
+};
+const START = new Date('2026-12-14T08:00:00.000Z');
+
+/** Marketing phrases and upsell links that must never appear in a booking mail (AUT-1155 anti-criterion). */
+const DENYLIST = [
+  /https?:\/\//i,
+  /www\./i,
+  /€|eur\b|preis|price|rabatt|discount|gutschein|voucher|coupon/i,
+  /angebot|offer|aktion|sale|newsletter|bewert|review|rate us|jetzt buchen|book now|book again|unsubscribe|abmelden/i,
+];
+
+function expectNoMarketing(text: string) {
+  for (const pattern of DENYLIST) {
+    expect(text).not.toMatch(pattern);
+  }
+}
+
+describe('online booking emails', () => {
+  const accepted = (locale: 'de' | 'en') =>
+    renderOnlineBookingAcceptedEmail({
+      recipientEmail: 'kunde@example.com',
+      locale,
+      workshop: WORKSHOP,
+      appointmentTypeName: 'Inspection',
+      startAt: START,
+      timeZone: 'Europe/Vienna',
+    });
+
+  it('renders the German confirmation with the appointment facts in the site time zone', () => {
+    const draft = accepted('de');
+    expect(draft.documentLocale).toBe('de');
+    expect(draft.text).toContain('Sehr geehrte Damen und Herren');
+    expect(draft.text).toContain('Werkstatt Muster');
+    expect(draft.text).toContain('09:00');
+    expect(draft.text).toContain('Inspection');
+    expect(draft.text).toContain('Hauptstraße 1, 1010 Wien');
+    expect(draft.text).toContain('+43 1 234567');
+    expect(draft.replyToEmail).toBe('office@werkstatt.example');
+    expect(draft.senderName).toBe('Werkstatt Muster');
+  });
+
+  it('renders the English confirmation when the customer language is English', () => {
+    const draft = accepted('en');
+    expect(draft.documentLocale).toBe('en');
+    expect(draft.text).toContain('Dear Sir or Madam');
+    expect(draft.text).toContain('is confirmed');
+    expect(draft.text).toContain('Phone: +43 1 234567');
+    expect(draft.text).not.toContain('Sehr geehrte');
+  });
+
+  it('leaves out address and phone the workshop has not entered', () => {
+    const draft = renderOnlineBookingAcceptedEmail({
+      recipientEmail: 'kunde@example.com',
+      locale: 'en',
+      workshop: { ...WORKSHOP, address: null, phone: null },
+      appointmentTypeName: 'Inspection',
+      startAt: START,
+      timeZone: 'Europe/Vienna',
+    });
+    expect(draft.text).not.toContain('Address:');
+    expect(draft.text).not.toContain('Phone:');
+  });
+
+  it.each(['de', 'en'] as const)(
+    'confirmation in %s carries no marketing phrase, link or price',
+    (locale) => {
+      const draft = accepted(locale);
+      expectNoMarketing(`${draft.subject}\n${draft.text}`);
+    },
+  );
+
+  it.each(
+    ONLINE_BOOKING_REJECTION_REASONS.flatMap((reason) =>
+      (['de', 'en'] as const).map((locale) => [reason, locale] as const),
+    ),
+  )(
+    'notice for %s in %s is neutral and has no raw key or marketing',
+    (reason, locale) => {
+      const draft = renderOnlineBookingRejectedEmail({
+        recipientEmail: 'kunde@example.com',
+        locale,
+        workshop: WORKSHOP,
+        reason,
+      });
+      expect(draft.documentLocale).toBe(locale);
+      expect(draft.text).not.toContain('onlineBooking.');
+      expect(draft.text).toContain('+43 1 234567');
+      expectNoMarketing(`${draft.subject}\n${draft.text}`);
+    },
+  );
+
+  it('asks the customer to get in touch without a phone number', () => {
+    const draft = renderOnlineBookingRejectedEmail({
+      recipientEmail: 'kunde@example.com',
+      locale: 'de',
+      workshop: { ...WORKSHOP, phone: null },
+      reason: 'NO_CAPACITY',
+    });
+    expect(draft.text).toContain('Bitte kontaktieren Sie uns direkt.');
+  });
+
+  it('refuses a multi-line workshop name instead of writing it into a header', () => {
+    expect(() =>
+      renderOnlineBookingRejectedEmail({
+        recipientEmail: 'kunde@example.com',
+        locale: 'de',
+        workshop: { ...WORKSHOP, name: 'A\nBcc: x@example.com' },
+        reason: 'OTHER',
+      }),
+    ).toThrow();
+  });
+});

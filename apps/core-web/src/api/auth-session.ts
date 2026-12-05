@@ -78,10 +78,14 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
   const tyrePrepareListEnabled =
     window.localStorage.getItem('e2e-tyre-prepare-list-enabled') === 'true'
 
+  const tyreQrScanEnabled =
+    window.localStorage.getItem('e2e-tyre-qr-scan-enabled') === 'true'
+
   return {
     ...e2eAuthSession,
     activeRole,
     activeSiteId,
+    tyreQrScanEnabled,
     bankReconciliationEnabled,
     tyrePrepareListEnabled,
     customFieldsEnabled,

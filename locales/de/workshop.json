@@ -88,7 +88,6 @@
     "capture": "Reifenfoto aufnehmen",
     "pendingPhoto": "Bitte warten Sie, bis die Reifenfotos hochgeladen sind.",
     "noHotelPhotos": "Reifenfotos sind bei Reifensatz-Ereignissen derzeit nicht verfügbar.",
-    "copy": "Marke, Modell und Größe auf alle Räder kopieren",
     "includeSpare": "Reserverad erfassen",
     "invalidField": "Bitte prüfen Sie diesen Wert.",
     "treadMin": "Profiltiefe min. 0 mm",
@@ -147,7 +146,21 @@
     "reasonInfoAria": "Hinweis zur Winterreifenpflicht in AT",
     "reasonDetails": {
       "AT_WINTER_RULE_NOTICE": "Höhere Mindestwerte je nach Gewicht und Bauart."
-    }
+    },
+    "axles": {
+      "front": "Vorderachse",
+      "rear": "Hinterachse"
+    },
+    "singleWheel": "Rad einzeln",
+    "rearDiffers": "Abweichend von vorne",
+    "treadLabel": "Geringste Profiltiefe (mm)",
+    "treadHint": "Tiefste Stelle der Hauptrillen, mittlerer Laufflächenbereich, gesamter Umfang",
+    "treadHintAria": "Hinweis zur Profiltiefe",
+    "threePoints": "3 Punkte",
+    "onePoint": "1 Wert",
+    "treadHigh": "Über 12 mm: bitte prüfen",
+    "unevenWear": "Ungleichmäßiger Verschleiß",
+    "footnote": "Bewertung nach der geringsten gemessenen Profiltiefe je Rad."
   },
   "board": {
     "title": "Werkstattboard",
@@ -212,7 +225,8 @@
       "taskSequence": "Aufgabe {{sequence}}",
       "noPlate": "Kein Kennzeichen",
       "bay": "Hebebühne: {{name}}",
-      "scheduled": "Geplant: {{date}}"
+      "scheduled": "Geplant: {{date}}",
+      "scanLabel": "Etikett scannen"
     },
     "taskDetail": {
       "loading": "Aufgabe wird geladen…",

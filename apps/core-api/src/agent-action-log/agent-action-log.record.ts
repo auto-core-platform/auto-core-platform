@@ -10,7 +10,7 @@ export type ParsedAgentActionRecord = ReturnType<
   typeof agentActionRecordInputSchema.parse
 >;
 
-/** What a work call produced. A thrown value counts as a failure only when it is truthy. */
+/** What a work call produced. Any rejection counts as a failure, whatever value was thrown. */
 export type WorkOutcome<T> = {
   failed: boolean;
   error: unknown;
@@ -46,7 +46,7 @@ export function resolveResultSummary<T>(
 
 /**
  * Row fields for a call. Failed work is recorded as FAILED with its error as the summary, and the
- * result metadata is ignored. The summary function runs even when the work failed.
+ * result metadata is ignored. The summary function is not called when the work failed.
  */
 export function resolveWorkRecordFields<T>(
   parsed: ParsedAgentActionRecord,
@@ -55,16 +55,14 @@ export function resolveWorkRecordFields<T>(
     result: T | undefined,
   ) => Partial<AgentActionRecordInput>,
 ): WorkRecordFields {
-  const resolvedSummary = resolveResultSummary(parsed, work.result);
-  const failureMessage = work.failed
-    ? describeWorkError(work.error)
-    : undefined;
   const resultMetadata: Partial<AgentActionRecordInput> = work.failed
     ? {}
     : (metadataFromResult?.(work.result) ?? {});
   return {
     status: work.failed ? 'FAILED' : parsed.status,
-    resultSummary: failureMessage ? { error: failureMessage } : resolvedSummary,
+    resultSummary: work.failed
+      ? { error: describeWorkError(work.error) }
+      : resolveResultSummary(parsed, work.result),
     entityType: resultMetadata.entityType ?? parsed.entityType ?? null,
     entityId: resultMetadata.entityId ?? parsed.entityId ?? null,
     reversible: resultMetadata.reversible ?? parsed.reversible ?? false,

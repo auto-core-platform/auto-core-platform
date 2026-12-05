@@ -36,6 +36,7 @@ export const DEMO_MUTATION_BLOCKED_PREFIXES = [
   '/api/platform/',
   '/api/tenant-members',
   '/api/tenant-api-keys',
+  '/api/webhook-endpoints',
   '/api/employees',
   '/api/sites',
   '/api/legal-entities',
