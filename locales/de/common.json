@@ -578,7 +578,7 @@
     "empty": "Keine Altbelege vorhanden",
     "loadError": "Altbelege konnten nicht geladen werden",
     "openAria": "Altbeleg {{number}} öffnen",
-    "priorSystem": "Aus Altsystem",
+    "priorSystem": "Aus Vorsystem",
     "date": "Datum",
     "total": "Brutto",
     "retainUntil": "Aufbewahren bis",

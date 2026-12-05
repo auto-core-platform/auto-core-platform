@@ -107,7 +107,7 @@ test.describe('AUT-629: legacy history tab', () => {
     await expect(page.getByText(legacy.banner).first()).toBeVisible()
     const row = page.getByRole('button', { name: legacy.openAria.replace('{{number}}', 'OLD-001') })
     await expect(row).toBeVisible()
-    await expect(page.getByText(legacy.priorSystem)).toBeVisible()
+    await expect(page.getByText(legacy.priorSystem, { exact: true })).toBeVisible()
     expect((await row.boundingBox())!.height).toBeGreaterThanOrEqual(44)
     await shot(historyPanel(page), testInfo, 'legacy-history-list-de-375')
   })
@@ -191,7 +191,7 @@ test.describe('AUT-629: legacy history tab', () => {
 
     await expect(historyPanel(page).getByText(legacy.banner)).toBeVisible()
     await expect(page.getByRole('button', { name: legacy.openAria.replace('{{number}}', 'OLD-001') })).toBeVisible()
-    await expect(page.getByText(legacy.priorSystem)).toBeVisible()
+    await expect(page.getByText(legacy.priorSystem, { exact: true })).toBeVisible()
     await shot(historyPanel(page), testInfo, 'legacy-history-vehicle-de-375')
   })
 })

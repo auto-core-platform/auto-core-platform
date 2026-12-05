@@ -36,6 +36,12 @@ describe('Legacy document import and read API (e2e)', () => {
     headers: Object.keys(LEGACY_DOC_MAPPING),
     auditEntityTypes: ['LegacyDocument'],
   });
+  const serviceOrders = createImportTestClient(suite, {
+    entityType: 'LEGACY_SERVICE_ORDER',
+    sourceSystem: SOURCE,
+    headers: Object.keys(LEGACY_DOC_MAPPING),
+    auditEntityTypes: ['LegacyDocument'],
+  });
   const lines = createImportTestClient(suite, {
     entityType: 'LEGACY_INVOICE',
     sourceSystem: SOURCE,
@@ -175,6 +181,78 @@ describe('Legacy document import and read API (e2e)', () => {
     });
     expect(after.doc_no).toBe('OLD-001');
     expect(after.payload_sha256).toBe(before.payload_sha256);
+  });
+
+  it('reports a changed doc_type as a conflict instead of creating a second record', async () => {
+    await importHistory();
+    const job = await serviceOrders.dryRun([
+      legacyDocRecord({ doc_type: 'SERVICE_ORDER' }),
+    ]);
+    const [row] = await serviceOrders.rowsOf(job.id);
+    expect(row.action).toBe('ERROR');
+    expect(row.errors?.map((e: { code: string }) => e.code)).toEqual([
+      'IMPORT_EVIDENCE_IMMUTABLE',
+    ]);
+    expect(
+      await suite.prisma.legacyDocument.count({
+        where: { tenant_id: suite.tenant.tenantId, external_id: 'H001' },
+      }),
+    ).toBe(1);
+  });
+
+  it('keeps open items of the open-item import out of the history API', async () => {
+    const doc = await importHistory();
+    const tenantId = suite.tenant.tenantId;
+    const entity = await suite.prisma.legalEntity.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Synthetic Legal Entity',
+        country_iso: 'AT',
+      },
+    });
+    const run = await suite.prisma.migrationRun.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: entity.id,
+        source_system: SOURCE,
+        name: 'Synthetic migration',
+        cutover_date: doc.doc_date,
+        manifest_json: {},
+        manifest_sha256: '0'.repeat(64),
+      },
+    });
+    const open = await suite.prisma.legacyDocument.create({
+      data: {
+        tenant_id: tenantId,
+        source_system: SOURCE,
+        external_id: 'OPEN-1',
+        migration_run_id: run.id,
+        doc_type: 'OPEN_ITEM',
+        origin: 'PRIOR_SYSTEM',
+        doc_no: 'OPEN-DOC-1',
+        doc_date: doc.doc_date,
+        currency: 'EUR',
+        net_total: 10,
+        vat_total: 2,
+        gross_total: 12,
+        remaining_amount: 12,
+        payload_json: {},
+        payload_sha256: '0'.repeat(64),
+        retain_until: doc.retain_until,
+        import_job_id: doc.import_job_id,
+      },
+    });
+    const list = await get('/legacy-documents').expect(200);
+    expect(list.body.data.map((d: { doc_no: string }) => d.doc_no)).toEqual([
+      'OLD-001',
+    ]);
+    await get(`/legacy-documents/${open.id}`).expect(404);
+    await get(`/legacy-documents/${open.id}/pdf`).expect(404);
+    await request(suite.app.getHttpServer())
+      .patch(`/api/legacy-documents/${open.id}/legal-hold`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .send({ legal_hold: true })
+      .expect(404);
   });
 
   it('serves list and detail grouped by job, scoped to the tenant', async () => {

@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
 import { fetchLegacyDocumentPdf, type LegacyDocumentDetail } from '@/api/legacy-documents'
+import { canCreateSalesOrder } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from '@/features/actions/entity-action'
 import { triggerBlobDownload } from '@/lib/download'
 import { buildLegacyCorrectionPath } from './legacy-history-model'
@@ -23,7 +24,7 @@ export function createLegacyDocumentActions(t: TFunction) {
     id: ids.legacyDocumentCreateCorrection,
     kind: 'navigate',
     label: t('legacyHistory.correction'),
-    isAllowedForRole: () => true,
+    isAllowedForRole: canCreateSalesOrder,
     isEnabled: () => true,
     // After a microtask so a `?action=` link removes its own param first and cannot undo this navigation.
     run: ({ doc }, navigate) => queueMicrotask(() => navigate(buildLegacyCorrectionPath(doc))),

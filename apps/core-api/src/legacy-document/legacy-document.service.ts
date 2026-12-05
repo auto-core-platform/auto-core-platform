@@ -5,7 +5,11 @@ import {
   NotFoundException,
   StreamableFile,
 } from '@nestjs/common';
-import { AuditLogAction, type Prisma } from '@prisma/client';
+import {
+  AuditLogAction,
+  LegacyDocumentType,
+  type Prisma,
+} from '@prisma/client';
 import { AuditService } from '../audit/audit.service.js';
 import { PdfStorage } from '../common/pdf/pdf-storage.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
@@ -20,6 +24,9 @@ import { toLegacyDetail, toLegacySummary } from './legacy-document.mapper.js';
 
 const DEFAULT_LIMIT = 50;
 const HOLD_ROLES = new Set(['OWNER', 'ADMIN']);
+
+/** Open items belong to the open-item import and its own permission, never to the history. */
+const HISTORY_ONLY = { doc_type: { not: LegacyDocumentType.OPEN_ITEM } };
 
 type Cursor = { d: string; i: string };
 
@@ -85,6 +92,7 @@ export class LegacyDocumentService {
     const rows = await this.prisma.legacyDocument.findMany({
       where: {
         tenant_id: tenantId,
+        ...HISTORY_ONLY,
         ...(query.vehicle_id ? { vehicle_id: query.vehicle_id } : {}),
         AND: [customerFilter ?? {}, cursorFilter],
       },
@@ -102,7 +110,7 @@ export class LegacyDocumentService {
   async findOne(id: string): Promise<LegacyDocumentDetailDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const row = await this.prisma.legacyDocument.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: { id, tenant_id: tenantId, ...HISTORY_ONLY },
       include: { lines: { orderBy: { line_no: 'asc' } } },
     });
     if (!row) {
@@ -114,7 +122,7 @@ export class LegacyDocumentService {
   async getPdf(id: string): Promise<StreamableFile> {
     const tenantId = await this.tenantContext.getTenantId();
     const row = await this.prisma.legacyDocument.findFirst({
-      where: { id, tenant_id: tenantId },
+      where: { id, tenant_id: tenantId, ...HISTORY_ONLY },
       select: { doc_no: true, file_ref: true },
     });
     if (!row?.file_ref) {
@@ -141,7 +149,7 @@ export class LegacyDocumentService {
     }
     await this.prisma.$transaction(async (tx) => {
       const row = await tx.legacyDocument.findFirst({
-        where: { id, tenant_id: tenantId },
+        where: { id, tenant_id: tenantId, ...HISTORY_ONLY },
         select: { legal_hold: true },
       });
       if (!row) {

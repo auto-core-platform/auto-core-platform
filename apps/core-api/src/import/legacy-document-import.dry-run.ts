@@ -1,4 +1,4 @@
-import { ImportEntityType, Prisma } from '@prisma/client';
+import { ImportEntityType, LegacyDocumentType, Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { loadImportMappingRows } from './canonical-csv-cell.util.js';
 import { cell } from './canonical-csv-cell.util.js';
@@ -59,7 +59,11 @@ async function loadDocuments(
         tenant_id: input.tenantId,
         source_system: input.sourceSystem,
         external_id: { in: chunk },
-        doc_type: { in: [...LEGACY_DOC_TYPES_BY_ENTITY[entityType]] },
+        // Documents: any history type, so a changed doc_type is reported as a conflict instead of
+        // creating a second record. Lines only attach to documents of the import's own type group.
+        doc_type: withLines
+          ? { in: [...LEGACY_DOC_TYPES_BY_ENTITY[entityType]] }
+          : { not: LegacyDocumentType.OPEN_ITEM },
       },
       select: {
         id: true,
