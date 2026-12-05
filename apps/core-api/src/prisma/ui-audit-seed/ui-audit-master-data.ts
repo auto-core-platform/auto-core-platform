@@ -1,14 +1,8 @@
 import { CustomerType, EmployeeRole } from '@prisma/client';
 import { CustomerService } from '../../customer/customer.service.js';
 import { VehicleService } from '../../vehicle/vehicle.service.js';
-import { SystemPrismaService } from '../system-prisma.service.js';
-import {
-  loadActor,
-  runAs,
-  service,
-  UI_AUDIT_MECHANIC_EMAIL,
-  type UiAuditSeedContext,
-} from './ui-audit-context.js';
+import { runAs, service, type UiAuditSeedContext } from './ui-audit-context.js';
+import { ensureUiAuditMechanicEmployee } from './ui-audit-mechanic.js';
 
 /** Customers the UI audit seed owns; the email is the idempotency key. */
 const CUSTOMERS = [
@@ -178,7 +172,7 @@ export async function seedUiAuditMasterData(
     main: await upsertBays(ctx, ctx.sites.main, MAIN_BAYS),
     graz: await upsertBays(ctx, ctx.sites.graz, GRAZ_BAYS),
   };
-  const mechanicEmployeeId = await ensureMechanicEmployee(ctx);
+  const mechanicEmployeeId = await ensureUiAuditMechanicEmployee(ctx);
   const advisorEmployeeId = await ensureEmployee(ctx, {
     name: 'Sabine Kern',
     role: EmployeeRole.SERVICE_ADVISOR,
@@ -237,34 +231,6 @@ async function upsertBays(
     ids.push(bay.id);
   }
   return ids;
-}
-
-/** `/mechanic/queue` resolves the signed-in user through `Employee.user_id`. */
-async function ensureMechanicEmployee(
-  ctx: UiAuditSeedContext,
-): Promise<string> {
-  const mechanic = await loadActor(
-    service(ctx, SystemPrismaService),
-    ctx.tenantId,
-    UI_AUDIT_MECHANIC_EMAIL,
-  );
-  const existing = await ctx.prisma.employee.findFirst({
-    where: { tenant_id: ctx.tenantId, user_id: mechanic.userId },
-    select: { id: true },
-  });
-  if (existing) return existing.id;
-  const employee = await ctx.prisma.employee.create({
-    data: {
-      tenant_id: ctx.tenantId,
-      user_id: mechanic.userId,
-      name: 'Lukas Hofer',
-      role: EmployeeRole.MECHANIC,
-      hired_on: new Date('2019-03-01T00:00:00.000Z'),
-      annual_leave_minutes: 25 * 8 * 60,
-    },
-    select: { id: true },
-  });
-  return employee.id;
 }
 
 async function ensureEmployee(
