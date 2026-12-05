@@ -30537,6 +30537,54 @@
           "year"
         ]
       },
+      "TyreSeason": {
+        "type": "string",
+        "enum": [
+          "SUMMER",
+          "WINTER",
+          "ALL_SEASON"
+        ]
+      },
+      "PlannerTyreSetDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "season": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSeason"
+              }
+            ]
+          },
+          "locationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "binLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "worstStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "GOOD",
+              "RECOMMENDED",
+              "URGENT"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "label",
+          "season"
+        ]
+      },
       "PlannerBookingDto": {
         "type": "object",
         "properties": {
@@ -30591,6 +30639,13 @@
           },
           "vehicle": {
             "$ref": "#/components/schemas/PlannerVehicleDto"
+          },
+          "tyreSets": {
+            "description": "Stored tyre sets of the vehicle; only with tyre.set.read.",
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlannerTyreSetDto"
+            }
           }
         },
         "required": [
@@ -46024,14 +46079,6 @@
           "winterSwapMonth",
           "winterSwapDay",
           "dueForSwapDays"
-        ]
-      },
-      "TyreSeason": {
-        "type": "string",
-        "enum": [
-          "SUMMER",
-          "WINTER",
-          "ALL_SEASON"
         ]
       },
       "TyreRimType": {

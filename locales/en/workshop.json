@@ -424,6 +424,10 @@
       "toastSelectVehicle": "Select a vehicle linked to a customer.",
       "toastScheduled": "Workshop order scheduled.",
       "toastCreateFailed": "Failed to create workshop order"
+    },
+    "tyre": {
+      "urgent": "Urgent",
+      "open": "Open tyre set {{label}}"
     }
   },
   "resumeWaitingTasks": {

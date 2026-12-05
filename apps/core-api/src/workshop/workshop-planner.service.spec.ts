@@ -59,6 +59,9 @@ describe('WorkshopPlannerService', () => {
     mockPrisma.workshopHoliday.findMany.mockResolvedValue([]);
     mockPrisma.workshopOrder.findMany.mockResolvedValue([]);
     mockPrisma.leaveRequest.findMany.mockResolvedValue([]);
+    mockPrisma.tyreSet.findMany.mockResolvedValue([]);
+    mockPrisma.tyreMeasurement.groupBy.mockResolvedValue([]);
+    mockPrisma.tyreMeasurement.findMany.mockResolvedValue([]);
   });
 
   it('rejects a planner window wider than 8 days', async () => {
@@ -308,5 +311,105 @@ describe('WorkshopPlannerService', () => {
     expect(result.bookings[0]?.scheduledStartAt).toBeTruthy();
     expect(result.bookings[0]?.scheduledEndAt).toBeTruthy();
     jest.useRealTimers();
+  });
+
+  describe('stored tyre sets', () => {
+    const order = {
+      id: 'wo-1',
+      order_number: 'WO-2026-0074',
+      status: WorkshopOrderStatus.SCHEDULED,
+      bay_id: 'bay-1',
+      mechanic_id: null,
+      mechanic: null,
+      scheduled_start_at: new Date('2026-12-01T08:00:00.000Z'),
+      scheduled_end_at: new Date('2026-12-01T09:00:00.000Z'),
+      customer: null,
+      vehicle: { id: 'v-1', make: 'VW', model: 'Golf', year: 2020, plate: 'W-1' },
+    };
+    const range = {
+      from: '2026-12-01T00:00:00.000Z',
+      to: '2026-12-02T00:00:00.000Z',
+    };
+
+    beforeEach(() => {
+      mockPrisma.workshopOrder.findMany.mockResolvedValue([
+        order,
+        { ...order, id: 'wo-2', order_number: 'WO-2026-0075' },
+      ]);
+      mockPrisma.tyreSet.findMany.mockResolvedValue([
+        {
+          id: 'ts-1',
+          vehicle_id: 'v-1',
+          label: 'Winter',
+          season: 'WINTER',
+          bin_label: 'A3',
+          location: { code: 'R01' },
+        },
+      ]);
+      mockPrisma.tyreMeasurement.groupBy.mockResolvedValue([
+        { tyre_set_id: 'ts-1', _max: { measured_at: new Date('2026-11-01') } },
+      ]);
+      mockPrisma.tyreMeasurement.findMany.mockResolvedValue([
+        {
+          tyre_set_id: 'ts-1',
+          wheels: [
+            { evaluation: { status: 'GOOD' } },
+            { evaluation: { status: 'URGENT' } },
+          ],
+        },
+      ]);
+    });
+
+    it('adds stored sets with one batched tyre-set query', async () => {
+      const result = await service.getPlanner(range);
+
+      expect(mockPrisma.tyreSet.findMany).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.tyreSet.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: TENANT_ID,
+            site_id: 'site-1',
+            status: 'IN_STORAGE',
+            vehicle_id: { in: ['v-1'] },
+          },
+        }),
+      );
+      const expected = [
+        {
+          id: 'ts-1',
+          label: 'Winter',
+          season: 'WINTER',
+          locationCode: 'R01',
+          binLabel: 'A3',
+          worstStatus: 'URGENT',
+        },
+      ];
+      expect(result.bookings.map((b) => b.tyreSets)).toEqual([
+        expected,
+        expected,
+      ]);
+    });
+
+    it('omits tyreSets and skips the query without tyre.set.read', async () => {
+      mockTenantContext.getAuthenticatedUser.mockReturnValueOnce({
+        userId: 'u-2',
+        tenantId: TENANT_ID,
+        role: 'ACCOUNTING',
+      });
+
+      const result = await service.getPlanner(range);
+
+      expect(mockPrisma.tyreSet.findMany).not.toHaveBeenCalled();
+      expect(result.bookings).toHaveLength(2);
+      expect(result.bookings[0]).not.toHaveProperty('tyreSets');
+    });
+
+    it('leaves the booking unchanged when the vehicle has no stored set', async () => {
+      mockPrisma.tyreSet.findMany.mockResolvedValue([]);
+
+      const result = await service.getPlanner(range);
+
+      expect(result.bookings[0]).not.toHaveProperty('tyreSets');
+    });
   });
 });

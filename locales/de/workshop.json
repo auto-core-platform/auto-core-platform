@@ -424,6 +424,10 @@
       "toastSelectVehicle": "Fahrzeug mit verknüpftem Kunden wählen.",
       "toastScheduled": "Werkstattauftrag geplant.",
       "toastCreateFailed": "Werkstattauftrag konnte nicht erstellt werden"
+    },
+    "tyre": {
+      "urgent": "Dringend",
+      "open": "Reifensatz {{label}} öffnen"
     }
   },
   "resumeWaitingTasks": {
