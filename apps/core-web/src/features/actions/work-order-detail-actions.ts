@@ -228,7 +228,7 @@ function taskActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition[
       kind: 'dialog',
       label: t('taskPackage.add'),
       icon: PackagePlus,
-      isAllowedForRole: canOpenBackOfficeDetail,
+      isAllowed: canOpenBackOfficeDetail,
       isEnabled: (record) => isOrderOpen(record) && hasTasks(record),
       children: (record) =>
         taskChildren(ENTITY_ACTION_IDS.workOrderAddPackage, record, (taskId, page) =>
