@@ -4,12 +4,13 @@ import { formatCurrency } from '@/lib/format'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useVehicleStockAgeReport } from '@/api/vehicle-stock'
+import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Skeleton } from '@/components/ui/skeleton'
 
 function AgedStockDashboardWidgetContent() {
   const { t } = useTranslation('vehicles')
   const navigate = useNavigate()
-  const { data, isLoading } = useVehicleStockAgeReport({ bucket: 'over_90', page: 1, limit: 1 })
+  const { data, isLoading, isError, refetch } = useVehicleStockAgeReport({ bucket: 'over_90', page: 1, limit: 1 })
 
   return (
     <Card
@@ -25,12 +26,18 @@ function AgedStockDashboardWidgetContent() {
         <CardTitle className="text-sm font-medium text-muted-foreground">{t('dashboardWidgets.agedStockTitle')}</CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="text-3xl font-bold">
-          {isLoading ? <Skeleton className="h-9 w-12" /> : data?.summary.over_90_count ?? 0}
-        </div>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {t('dashboardWidgets.agedStockCostBasis', { amount: formatCurrency(data?.summary.over_90_cost_basis ?? '0.00') })}
-        </p>
+        {isError ? (
+          <DashboardCardError onRetry={() => void refetch()} />
+        ) : (
+          <>
+            <div className="text-3xl font-bold">
+              {isLoading ? <Skeleton className="h-9 w-12" /> : data?.summary.over_90_count ?? 0}
+            </div>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {t('dashboardWidgets.agedStockCostBasis', { amount: formatCurrency(data?.summary.over_90_cost_basis ?? '0.00') })}
+            </p>
+          </>
+        )}
       </CardContent>
     </Card>
   )

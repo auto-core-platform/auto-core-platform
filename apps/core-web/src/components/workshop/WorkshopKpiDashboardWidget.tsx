@@ -5,6 +5,7 @@ import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
+import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
@@ -15,12 +16,66 @@ function monthRange(offset: number) {
   const now = new Date()
   const start = new Date(now.getFullYear(), now.getMonth() + offset, 1)
   const end = new Date(now.getFullYear(), now.getMonth() + offset + 1, 0)
-  const format = (date: Date) => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+  const format = (date: Date) =>
+    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
   return { from: format(start), to: format(end) }
 }
 
 function percentage(value: string | null | undefined) {
   return value == null ? '—' : formatPercent(Number(value))
+}
+
+type KpiQuery = ReturnType<typeof useWorkshopKpiReport>
+
+function WorkshopKpiBody({ current, previous }: { current: KpiQuery; previous: KpiQuery }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <>
+      {current.isLoading ? (
+        <div className="grid grid-cols-2 gap-3">
+          <span className="sr-only">{t('kpi.loading')}</span>
+          <Skeleton className="h-10 w-full" />
+          <Skeleton className="h-10 w-full" />
+        </div>
+      ) : current.isError ? (
+        <DashboardCardError
+          onRetry={() => {
+            void current.refetch()
+            if (previous.isError) void previous.refetch()
+          }}
+        />
+      ) : current.data ? (
+        <div className="grid grid-cols-2 gap-3 text-sm">
+          <div>
+            <p className="text-muted-foreground">{t('kpi.utilisation')}</p>
+            <p className="font-semibold">
+              {percentage(current.data.totals.utilisation_percent)}{' '}
+              <span className="text-xs font-normal text-muted-foreground">
+                {t('kpi.previousMonth', {
+                  value: percentage(previous.data?.totals.utilisation_percent),
+                })}
+              </span>
+            </p>
+          </div>
+          <div>
+            <p className="text-muted-foreground">{t('kpi.productivity')}</p>
+            <p className="font-semibold">
+              {percentage(current.data.totals.productivity_percent)}{' '}
+              <span className="text-xs font-normal text-muted-foreground">
+                {t('kpi.previousMonth', {
+                  value: percentage(previous.data?.totals.productivity_percent),
+                })}
+              </span>
+            </p>
+          </div>
+        </div>
+      ) : (
+        <Empty className="gap-2 p-2 md:p-2">
+          <EmptyDescription>{t('kpi.empty')}</EmptyDescription>
+        </Empty>
+      )}
+    </>
+  )
 }
 
 export function WorkshopKpiDashboardWidget() {
@@ -43,38 +98,7 @@ export function WorkshopKpiDashboardWidget() {
         <CardTitle>{t('kpi.title')}</CardTitle>
       </CardHeader>
       <CardContent>
-        {current.isLoading ? (
-          <div className="grid grid-cols-2 gap-3">
-            <span className="sr-only">{t('kpi.loading')}</span>
-            <Skeleton className="h-10 w-full" />
-            <Skeleton className="h-10 w-full" />
-          </div>
-        ) : current.data ? (
-          <div className="grid grid-cols-2 gap-3 text-sm">
-            <div>
-              <p className="text-muted-foreground">{t('kpi.utilisation')}</p>
-              <p className="font-semibold">
-                {percentage(current.data.totals.utilisation_percent)}{' '}
-                <span className="text-xs font-normal text-muted-foreground">
-                  {t('kpi.previousMonth', { value: percentage(previous.data?.totals.utilisation_percent) })}
-                </span>
-              </p>
-            </div>
-            <div>
-              <p className="text-muted-foreground">{t('kpi.productivity')}</p>
-              <p className="font-semibold">
-                {percentage(current.data.totals.productivity_percent)}{' '}
-                <span className="text-xs font-normal text-muted-foreground">
-                  {t('kpi.previousMonth', { value: percentage(previous.data?.totals.productivity_percent) })}
-                </span>
-              </p>
-            </div>
-          </div>
-        ) : (
-          <Empty className="gap-2 p-2 md:p-2">
-            <EmptyDescription>{t('kpi.empty')}</EmptyDescription>
-          </Empty>
-        )}
+        <WorkshopKpiBody current={current} previous={previous} />
         <Link
           to="/workshop/reports/kpis"
           className="mt-4 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center"

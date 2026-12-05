@@ -711,6 +711,23 @@ describe('AgentPolicyService.upsertRule', () => {
     );
   });
 
+  it('treats conditions: null like a missing field and keeps platform caps', async () => {
+    const h = buildHarness();
+    h.systemPrisma.agentPolicyRule.findFirst.mockResolvedValue(
+      ruleRow({ conditions_json: { amount_max: 250, customer_facing: true } }),
+    );
+
+    await h.service.upsertRule(ACTION_TYPE, {
+      tier: AgentPolicyTier.PROPOSE,
+      conditions: null,
+    });
+
+    expectRuleWritten(h, {
+      tier: AgentPolicyTier.PROPOSE,
+      conditions_json: { amount_max: 250, customer_facing: true },
+    });
+  });
+
   it('keeps platform conditions the body does not override', async () => {
     const h = buildHarness();
     h.systemPrisma.agentPolicyRule.findFirst.mockResolvedValue(

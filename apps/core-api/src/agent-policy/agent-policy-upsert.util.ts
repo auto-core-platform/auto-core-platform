@@ -40,7 +40,7 @@ export function assertTierNotLooserThanPlatform(
  */
 export function resolveTenantConditions(
   platform: AgentPolicyConditions,
-  override?: AgentPolicyConditions,
+  override?: AgentPolicyConditions | null,
 ): AgentPolicyConditions {
   const conditions = mergeAgentPolicyConditions(platform, override);
   assertConditionsAtLeastAsStrictAs(conditions, platform);

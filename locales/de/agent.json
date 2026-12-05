@@ -68,6 +68,7 @@
     "proposalsLoadError": "Ausstehende Vorschlagsdetails konnten nicht geladen werden. Andere Posteingangseinträge werden weiter unten angezeigt.",
     "triagePageLoadError": "Die nächste Seite des Überwachungs-Posteingangs konnte nicht geladen werden.",
     "openRecord": "Datensatz öffnen",
+    "opensInNewTab": "öffnet in neuem Tab",
     "dueAt": "Fällig",
     "triageReason": {
       "LOANER_RETURN_OVERDUE": "Leihfahrzeug-Rückgabe überfällig",

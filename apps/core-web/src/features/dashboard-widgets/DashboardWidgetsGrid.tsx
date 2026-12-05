@@ -6,6 +6,7 @@ import { useQuery } from '@tanstack/react-query'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { X } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Button } from '@/components/ui/button'
 import { dashboardWidgetKeys } from '@/features/dashboard-widgets/dashboard-widget-keys'
 import {
@@ -55,6 +56,45 @@ function useWidgetRows(widget: DashboardWidget) {
   })
 }
 
+type WidgetCardState = {
+  data: WidgetData | undefined
+  isLoading: boolean
+  error: unknown
+  rows: WidgetData['rows']
+  refetch: () => unknown
+}
+
+function WidgetCardBody({
+  widget,
+  source,
+  state,
+}: {
+  widget: DashboardWidget
+  source: DashboardWidgetTableSource
+  state: WidgetCardState
+}) {
+  const { t } = useTranslation('common')
+  const { data, isLoading, error, rows, refetch } = state
+  if (isLoading) return <p className="text-sm text-muted-foreground">{t('dashboard.loadingWidget')}</p>
+  if (error) {
+    return <DashboardCardError showPlaceholder={false} message={t('dashboard.loadWidgetFailed')} onRetry={() => void refetch()} />
+  }
+  if (!data || rows.length === 0) return <WidgetEmptyMessage data={data} />
+  return (
+    <>
+      <WidgetBody widget={widget} source={source} data={data} />
+      {isPartialResult(widget, data) ? (
+        <p className="mt-2 text-xs text-muted-foreground" data-testid="widget-partial-hint">
+          {t('dashboard.partialResult', {
+            count: data.fetchedCount,
+            total: data.total,
+          })}
+        </p>
+      ) : null}
+    </>
+  )
+}
+
 function DashboardWidgetCard({
   widget,
   source,
@@ -66,9 +106,8 @@ function DashboardWidgetCard({
 }) {
   const { t } = useTranslation('common')
   const navigate = useNavigate()
-  const { data, isLoading, error } = useWidgetRows(widget)
+  const { data, isLoading, error, refetch } = useWidgetRows(widget)
   const rows = useMemo(() => data?.rows ?? [], [data])
-  const hasRows = !isLoading && !error && rows.length > 0
   const displayName = resolveDashboardWidgetDisplayName(widget, source, t)
 
   return (
@@ -89,16 +128,7 @@ function DashboardWidgetCard({
         </Button>
       </CardHeader>
       <CardContent>
-        {isLoading ? <p className="text-sm text-muted-foreground">{t('dashboard.loadingWidget')}</p> : null}
-        {error ? <p className="text-sm text-destructive">{t('dashboard.loadWidgetFailed')}</p> : null}
-        {!isLoading && !error && rows.length === 0 ? <WidgetEmptyMessage data={data} /> : null}
-
-        {hasRows && data ? <WidgetBody widget={widget} source={source} data={data} /> : null}
-        {hasRows && data && isPartialResult(widget, data) ? (
-          <p className="mt-2 text-xs text-muted-foreground" data-testid="widget-partial-hint">
-            {t('dashboard.partialResult', { count: data.fetchedCount, total: data.total })}
-          </p>
-        ) : null}
+        <WidgetCardBody widget={widget} source={source} state={{ data, isLoading, error, rows, refetch }} />
       </CardContent>
     </Card>
   )
@@ -116,9 +146,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
         <CardContent className="pt-6">
           <div className="flex items-center gap-1.5">
             <p className="text-sm text-muted-foreground">{t('dashboard.emptyWidgets')}</p>
-            <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>
-                {t('dashboard.emptyWidgetsHint')}
-              </InfoHint>
+            <InfoHint label={t('dashboard.emptyWidgetsInfoAria')}>{t('dashboard.emptyWidgetsHint')}</InfoHint>
           </div>
         </CardContent>
       </Card>
@@ -129,9 +157,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3 dashboard-widgets-grid">
       {visibleWidgets.map((widget) => {
         const source = sourcesByKey[widget.sourceKey]
-        const displayName = source
-          ? resolveDashboardWidgetDisplayName(widget, source, t)
-          : widget.name
+        const displayName = source ? resolveDashboardWidgetDisplayName(widget, source, t) : widget.name
         if (!source) {
           return (
             <Card key={widget.id}>
@@ -141,7 +167,9 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
                   variant="ghost"
                   size="icon"
                   onClick={() => removeWidget(widget.id)}
-                  aria-label={t('dashboard.removeWidgetAria', { name: displayName })}
+                  aria-label={t('dashboard.removeWidgetAria', {
+                    name: displayName,
+                  })}
                 >
                   <X className="h-4 w-4" />
                 </Button>
@@ -152,14 +180,7 @@ export function DashboardWidgetsGrid({ sourcesByKey }: DashboardWidgetsGridProps
             </Card>
           )
         }
-        return (
-          <DashboardWidgetCard
-            key={widget.id}
-            widget={widget}
-            source={source}
-            onRemove={() => removeWidget(widget.id)}
-          />
-        )
+        return <DashboardWidgetCard key={widget.id} widget={widget} source={source} onRemove={() => removeWidget(widget.id)} />
       })}
     </div>
   )

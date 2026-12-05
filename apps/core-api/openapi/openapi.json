@@ -41509,6 +41509,16 @@
             "type": "string",
             "nullable": true
           },
+          "customer_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "vehicle_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
           "vehicle_registration": {
             "type": "string",
             "nullable": true
@@ -41523,6 +41533,8 @@
           "id",
           "order_number",
           "customer_name",
+          "customer_id",
+          "vehicle_id",
           "vehicle_registration",
           "vehicle_description"
         ]
@@ -41873,7 +41885,13 @@
             ]
           },
           "conditions": {
-            "$ref": "#/components/schemas/AgentPolicyConditionsDto"
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentPolicyConditionsDto"
+              }
+            ]
           },
           "enabled": {
             "type": "boolean",

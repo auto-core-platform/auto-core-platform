@@ -1,5 +1,6 @@
+import { registerGermanUiForTests } from '@/test/german-ui'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { accessForRole } from '@/access/test-access'
 import { useAccess } from '@/access/use-access'
@@ -12,6 +13,8 @@ vi.mock('@/access/use-access', () => ({ useAccess: vi.fn() }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
+
+registerGermanUiForTests()
 
 afterEach(cleanup)
 
@@ -38,5 +41,36 @@ describe('WorkshopKpiDashboardWidget', () => {
 
     expect(screen.queryAllByText('Workshop diesen Monat')).toHaveLength(0)
     expect(useWorkshopKpiReport).toHaveBeenCalledWith(expect.anything(), false)
+  })
+
+  it('shows an error with retry, not the empty text, when loading fails', async () => {
+    const refetch = vi.fn()
+    const previousRefetch = vi.fn()
+    vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useWorkshopKpiReport)
+      .mockReturnValueOnce({ isLoading: false, isError: true, data: undefined, refetch } as never)
+      .mockReturnValueOnce({ isLoading: false, isError: false, data: undefined, refetch: previousRefetch } as never)
+
+    render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+
+    expect(await screen.findByText('Konnte nicht geladen werden')).toBeInTheDocument()
+    expect(screen.queryByText('Noch keine Workshop-Daten für diesen Monat.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Erneut versuchen' }))
+    expect(refetch).toHaveBeenCalledTimes(1)
+    expect(previousRefetch).not.toHaveBeenCalled()
+  })
+
+  it('shows the empty text without retry when the report has no data', () => {
+    vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
+    vi.mocked(useAuthSession).mockReturnValue({ data: { activeSiteId: 'site-1' } } as never)
+    vi.mocked(useMySites).mockReturnValue({ data: [{ id: 'site-1', name: 'Wien' }] } as never)
+    vi.mocked(useWorkshopKpiReport).mockReturnValue({ isLoading: false, isError: false, data: undefined } as never)
+
+    render(<MemoryRouter><WorkshopKpiDashboardWidget /></MemoryRouter>)
+
+    expect(screen.getByText('Noch keine Workshop-Daten für diesen Monat.')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
   })
 })

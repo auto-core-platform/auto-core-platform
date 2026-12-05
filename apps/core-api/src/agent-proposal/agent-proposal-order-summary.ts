@@ -12,6 +12,8 @@ export interface WorkshopOrderCustomerNameSource {
 export interface WorkshopOrderSummarySource {
   id: string;
   order_number: string;
+  customer_id: string | null;
+  vehicle_id: string | null;
   customer: WorkshopOrderCustomerNameSource | null;
   vehicle: {
     plate: string | null;
@@ -35,7 +37,9 @@ export function toWorkshopOrderSummary(
   return {
     id: order.id,
     order_number: order.order_number.trim() || null,
+    customer_id: order.customer ? order.customer_id : null,
     customer_name: formatCustomerName(order.customer),
+    vehicle_id: order.vehicle_id,
     vehicle_registration: order.vehicle.plate?.trim() || null,
     vehicle_description: vehicleDescription || null,
   };
