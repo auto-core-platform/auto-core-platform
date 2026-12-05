@@ -663,6 +663,32 @@
         "yearRange": "{{label}} muss zwischen {{min}} und {{max}} liegen",
         "yearToBeforeFrom": "Baujahr bis muss größer oder gleich Baujahr von sein"
       }
+    },
+    "priceGroups": {
+      "title": "Preisgruppen",
+      "add": "Hinzufügen",
+      "addTitle": "Preisgruppe anlegen",
+      "editTitle": "Preisgruppe bearbeiten",
+      "code": "Code",
+      "name": "Name",
+      "rate": "Stundensatz (€)",
+      "active": "Aktiv",
+      "inactive": "Inaktiv",
+      "save": "Speichern",
+      "cancel": "Abbrechen",
+      "empty": "Keine Preisgruppen",
+      "editAria": "Preisgruppe {{code}} bearbeiten",
+      "errors": {
+        "code": "Code angeben",
+        "name": "Name angeben",
+        "rate": "Stundensatz ab 0 angeben",
+        "duplicate": "Code bereits vergeben"
+      },
+      "toast": {
+        "saved": "Preisgruppe gespeichert",
+        "saveFailed": "Preisgruppe nicht gespeichert",
+        "loadFailed": "Preisgruppen nicht geladen"
+      }
     }
   },
   "voiceTranslation": {

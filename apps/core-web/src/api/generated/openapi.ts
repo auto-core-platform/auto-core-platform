@@ -4365,6 +4365,38 @@ export interface paths {
         patch: operations["LaborController_updateCategory"];
         trace?: never;
     };
+    "/api/labor/price-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LaborController_listPriceGroups"];
+        put?: never;
+        post: operations["LaborController_createPriceGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labor/price-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["LaborController_updatePriceGroup"];
+        trace?: never;
+    };
     "/api/catalog/search": {
         parameters: {
             query?: never;
@@ -7953,6 +7985,7 @@ export interface components {
             phone?: string | null;
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
+            labor_price_group_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -8456,6 +8489,11 @@ export interface components {
              * @description Different payer (bill-to customer); prefilled on new orders.
              */
             default_bill_to_customer_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Labor price group (hourly rate); null clears it.
+             */
+            labor_price_group_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -8628,6 +8666,11 @@ export interface components {
              * @description Different payer (bill-to customer); prefilled on new orders.
              */
             default_bill_to_customer_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Labor price group (hourly rate); null clears it.
+             */
+            labor_price_group_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -9559,6 +9602,7 @@ export interface components {
             phone?: string | null;
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
+            labor_price_group_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -12024,6 +12068,35 @@ export interface components {
             /** @description Default hourly rate for operations in this category */
             default_hourly_rate?: number | null;
             /** @description Whether the category is active */
+            is_active?: boolean;
+        };
+        LaborPriceGroupResponseDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            /** @description Hourly rate with two decimals */
+            hourly_rate: number;
+            is_active: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        LaborPriceGroupsResponseDto: {
+            data: components["schemas"]["LaborPriceGroupResponseDto"][];
+        };
+        CreateLaborPriceGroupDto: {
+            /** @description Code, unique per tenant */
+            code: string;
+            name: string;
+            hourly_rate: number;
+            is_active?: boolean;
+        };
+        UpdateLaborPriceGroupDto: {
+            code?: string;
+            name?: string;
+            hourly_rate?: number;
             is_active?: boolean;
         };
         CatalogExternalPartsItemDto: {
@@ -23816,6 +23889,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": Record<string, never>;
+                };
+            };
+        };
+    };
+    LaborController_listPriceGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPriceGroupsResponseDto"];
+                };
+            };
+        };
+    };
+    LaborController_createPriceGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLaborPriceGroupDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPriceGroupResponseDto"];
+                };
+            };
+        };
+    };
+    LaborController_updatePriceGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLaborPriceGroupDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPriceGroupResponseDto"];
                 };
             };
         };

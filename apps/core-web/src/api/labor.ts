@@ -10,6 +10,7 @@ const LABOR_API = '/api/labor'
 export const laborKeys = {
   all: ['labor'] as const,
   categories: () => [...laborKeys.all, 'categories'] as const,
+  priceGroups: () => [...laborKeys.all, 'price-groups'] as const,
   operations: () => [...laborKeys.all, 'operations'] as const,
   operationsList: (queryParams?: DataTableQueryParams) => [...laborKeys.operations(), queryParams] as const,
   operation: (id: string) => [...laborKeys.all, 'operation', id] as const,
@@ -23,6 +24,10 @@ export type LaborCategoriesResponse = components['schemas']['LaborCategoriesResp
 
 export type CreateLaborCategoryPayload = components['schemas']['CreateLaborCategoryDto']
 export type UpdateLaborCategoryPayload = components['schemas']['UpdateLaborCategoryDto']
+
+export type LaborPriceGroup = components['schemas']['LaborPriceGroupResponseDto']
+export type CreateLaborPriceGroupPayload = components['schemas']['CreateLaborPriceGroupDto']
+export type UpdateLaborPriceGroupPayload = components['schemas']['UpdateLaborPriceGroupDto']
 
 export type LaborOperation = components['schemas']['LaborOperationResponseDto']
 export type ResolvedLaborOperation = components['schemas']['ResolvedLaborOperationResponseDto']
@@ -105,6 +110,39 @@ export function useDeleteLaborCategory() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: laborKeys.categories() })
+    },
+  })
+}
+
+// ── Price groups ──────────────────────────────────────────────────────────────
+
+export function useLaborPriceGroups(enabled = true) {
+  return useQuery<LaborPriceGroup[]>({
+    queryKey: laborKeys.priceGroups(),
+    enabled,
+    queryFn: async () => {
+      const res = await fetchWithAuth(`${LABOR_API}/price-groups`)
+      if (!res.ok) await throwHttpError(res, i18n.t('settings:labor.priceGroups.toast.loadFailed'))
+      const body = (await res.json()) as { data: LaborPriceGroup[] }
+      return body.data
+    },
+  })
+}
+
+export function useSaveLaborPriceGroup() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({ id, data }: { id?: string; data: CreateLaborPriceGroupPayload | UpdateLaborPriceGroupPayload }) => {
+      const res = await fetchWithAuth(id ? `${LABOR_API}/price-groups/${id}` : `${LABOR_API}/price-groups`, {
+        method: id ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (!res.ok) await throwHttpError(res, i18n.t('settings:labor.priceGroups.toast.saveFailed'))
+      return (await res.json()) as LaborPriceGroup
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: laborKeys.priceGroups() })
     },
   })
 }
