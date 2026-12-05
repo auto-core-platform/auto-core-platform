@@ -67,6 +67,7 @@ export const APP_ROUTE_PATHS = {
   workshopBoard: '/workshop/board',
   workshopPlanner: '/workshop/planner',
   workshopCapacity: '/workshop/capacity',
+  workshopBookingRequests: '/workshop/booking-requests',
   workshopLoanerVehicles: '/workshop/loaner-vehicles',
   workshopLoanerBookingPrint: '/workshop/loaner-bookings/:id/print',
   workshopOrderDetail: '/workshop/orders/:id',

@@ -25,6 +25,15 @@ function BankReconciliationGate({ fallback, children }: { fallback: React.ReactN
   return allowed ? <>{children}</> : <>{fallback}</>
 }
 
+function OnlineBookingRequestsGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
+  const sessionQuery = useAuthSession()
+  const access = useAccess()
+  if (access.failed) return <AccessLoadFailed />
+  if (sessionQuery.isPending || !access.ready) return <PageLoader />
+  const allowed = sessionQuery.data?.onlineBookingEnabled === true && can(access, 'online_booking.request.read')
+  return allowed ? <>{children}</> : <>{fallback}</>
+}
+
 export function AppRoutes() {
   const { search, hash } = useLocation()
 
@@ -180,6 +189,14 @@ export function AppRoutes() {
                 <Route path={APP_ROUTE_PATHS.workshopBoard} element={<Lazy.WorkshopBoard />} />
                 <Route path={APP_ROUTE_PATHS.workshopPlanner} element={<Lazy.WorkshopPlannerPage />} />
                 <Route path={APP_ROUTE_PATHS.workshopCapacity} element={<Lazy.WorkshopCapacityPage />} />
+                <Route
+                  path={APP_ROUTE_PATHS.workshopBookingRequests}
+                  element={
+                    <OnlineBookingRequestsGate fallback={<Lazy.NotFoundPage />}>
+                      <Lazy.BookingRequestsPage />
+                    </OnlineBookingRequestsGate>
+                  }
+                />
                 <Route path={APP_ROUTE_PATHS.workshopLoanerVehicles} element={<Lazy.LoanerVehiclesPage />} />
                 <Route path={APP_ROUTE_PATHS.workshopLoanerBookingPrint} element={<LightDocumentRoute><Lazy.LoanerBookingPrintPage /></LightDocumentRoute>} />
                 <Route

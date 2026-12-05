@@ -174,6 +174,8 @@ export type PermissionId =
   | 'notification.outbox.replay'
   | 'online_booking.appointment_type.manage'
   | 'online_booking.appointment_type.read'
+  | 'online_booking.request.decide'
+  | 'online_booking.request.read'
   | 'online_booking.settings.manage'
   | 'online_booking.settings.read'
   | 'parts.requisition.create'

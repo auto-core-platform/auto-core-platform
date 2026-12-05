@@ -79,7 +79,8 @@
     "finance": "Finance settings",
     "settings": "Settings",
     "openCampaigns": "Open campaigns",
-    "legacyOpenItems": "Legacy open items"
+    "legacyOpenItems": "Legacy open items",
+    "workshopBookingRequests": "Booking requests"
   },
   "search": {
     "label": "Search",
