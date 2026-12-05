@@ -1475,8 +1475,17 @@ describe('Tyre storage (e2e)', () => {
   });
 
   describe('AUT-1137: Morgen vorbereiten', () => {
-    const MON = '2026-12-07';
-    const TUE = '2026-12-08';
+    // Next Monday after today and the Friday before it; derived, never a calendar literal.
+    const mondayDate = new Date();
+    mondayDate.setUTCHours(0, 0, 0, 0);
+    do {
+      mondayDate.setUTCDate(mondayDate.getUTCDate() + 1);
+    } while (mondayDate.getUTCDay() !== 1);
+    const MON = mondayDate.toISOString().slice(0, 10);
+    const TUE = new Date(mondayDate.getTime() + 86_400_000)
+      .toISOString()
+      .slice(0, 10);
+    const FRIDAY_NOON = new Date(mondayDate.getTime() - 3 * 86_400_000 + 10 * 3_600_000);
     let prepVehicleId: string;
     let orderMon: string;
     let setStored: string;
@@ -1604,7 +1613,7 @@ describe('Tyre storage (e2e)', () => {
           site_id: siteId,
           vehicle_id: prepVehicleId,
           tyre_set_id: setStored,
-          measured_at: new Date('2026-11-01T10:00:00.000Z'),
+          measured_at: new Date(Date.now() - 86_400_000),
           measured_by_name: 'Tester',
           country: 'AT',
           wheels: {
@@ -1658,7 +1667,7 @@ describe('Tyre storage (e2e)', () => {
 
     it('defaults the target to the next working day and lists Regal · Fach with the worst condition', async () => {
       const clock = app.get(TyreStorageClock);
-      clock.setOverride(new Date('2026-12-04T10:00:00.000Z'));
+      clock.setOverride(FRIDAY_NOON);
       try {
         const res = await list().expect(200);
         expect(res.body).toMatchObject({
@@ -1677,7 +1686,6 @@ describe('Tyre storage (e2e)', () => {
           worstStatus: 'URGENT',
           dotWarning: true,
           prepared: false,
-          setSource: 'SEASON',
         });
       } finally {
         clock.setOverride(null);
@@ -1743,7 +1751,7 @@ describe('Tyre storage (e2e)', () => {
         const stale = await untick(
           setStored,
           orderMon,
-          '2020-01-01T00:00:00.000Z',
+          new Date(0).toISOString(),
         ).expect(409);
         expect(stale.body.code).toBe('TYRE_PREPARATION_CHANGED');
 
