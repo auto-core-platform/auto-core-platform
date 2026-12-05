@@ -51471,7 +51471,8 @@
           },
           "site_id": {
             "type": "string",
-            "description": "Authorized site that owns this inbox item."
+            "nullable": true,
+            "description": "Authorized site that owns this inbox item; null for tenant-wide proposals without a site."
           },
           "reason": {
             "type": "string",

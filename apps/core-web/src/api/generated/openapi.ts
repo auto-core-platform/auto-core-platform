@@ -15410,8 +15410,8 @@ export interface components {
             /** @enum {string} */
             kind: "PENDING_APPROVAL" | "CUSTOMER_WAITING" | "CUSTOMER_DECISION" | "OVERDUE_LOANER";
             entity_id: string;
-            /** @description Authorized site that owns this inbox item. */
-            site_id: string;
+            /** @description Authorized site that owns this inbox item; null for tenant-wide proposals without a site. */
+            site_id: string | null;
             /** @description Stable machine reason code for ordering and display. */
             reason: string;
             created_at: string;

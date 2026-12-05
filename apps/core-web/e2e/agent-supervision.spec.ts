@@ -105,7 +105,8 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
               data: mockProposals.map((proposal) => ({
                 kind: 'PENDING_APPROVAL',
                 entity_id: proposal.id,
-                site_id: 'test-site',
+                // Tenant-wide proposals (payment.*) have no site (AUT-1224)
+                site_id: proposal.id === 'prop-2' ? null : 'test-site',
                 reason: 'AGENT_PROPOSAL_PENDING',
                 created_at: proposal.created_at,
                 due_at: proposal.expires_at,
@@ -165,7 +166,7 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     })
   }
 
-  test('renders safety note behind info icon, proposal queue, and passes axe a11y', async ({ page }) => {
+  test('renders safety note behind info icon, proposal queue, and passes axe a11y', async ({ page }, testInfo) => {
     test.setTimeout(90_000)
     const corePage = new AutoCorePage(page, DE_AGENT.header.title)
     await corePage.navigate('/agent/supervision')
@@ -188,6 +189,10 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     await expect(page.getByTestId('approve-btn-prop-2')).not.toBeVisible()
     await expect(page.getByTestId('reject-btn-prop-2')).toBeVisible()
     await expect(page.getByText(DE_AGENT.approvals.doManually)).toBeVisible()
+    await testInfo.attach('pending-only-tenant-wide-human-only-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
 
     // Axe a11y audit on Approvals view
     await expectNoCriticalA11yViolations(page)

@@ -212,6 +212,21 @@ describe('ApprovalsTab characterization', () => {
       })
     })
 
+    it('shows pending proposals whose triage row has no site', () => {
+      renderTab({
+        proposals: [proposal({ id: 'p-tenant' })],
+        triageItems: [
+          triageItem({
+            kind: 'PENDING_APPROVAL',
+            entity_id: 'p-tenant',
+            site_id: null,
+            reason: 'AGENT_PROPOSAL_PENDING',
+          }),
+        ],
+      })
+      expect(screen.getByTestId('proposal-card-p-tenant')).toBeInTheDocument()
+    })
+
     it('switches to the all-status list and back', () => {
       renderTab({
         proposals: [
