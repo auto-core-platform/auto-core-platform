@@ -249,7 +249,7 @@ describe('Sales Order Workflow (e2e)', () => {
         where: { sales_order_id: order.id },
       });
       expect(mine.map((i) => i.id)).toEqual([order.items[0].id]);
-      const theirs = await prisma.salesOrderItem.findUniqueOrThrow({
+      const theirs = await prisma.salesOrderItem.findFirstOrThrow({
         where: { id: other.items[0].id },
       });
       expect(theirs.sales_order_id).toBe(other.id);
