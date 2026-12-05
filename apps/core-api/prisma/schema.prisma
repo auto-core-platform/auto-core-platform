@@ -1734,6 +1734,8 @@ model Vendor {
   updatedAt         DateTime          @updatedAt
 
   @@index([tenant_id])
+  @@index([tenant_id, name, id])
+  @@index([tenant_id, createdAt, id])
   @@index([name(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_name_trgm_idx")
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_email_trgm_idx")
   @@index([account_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "vendors_account_number_trgm_idx")
@@ -1765,6 +1767,7 @@ model PurchaseOrder {
   @@unique([tenant_id, order_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, site_id])
+  @@index([tenant_id, site_id, createdAt, id])
   @@index([order_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_orders_order_number_trgm_idx")
   @@map("purchase_orders")
 }

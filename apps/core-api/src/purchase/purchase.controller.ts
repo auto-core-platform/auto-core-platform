@@ -8,8 +8,17 @@ import {
   Query,
   HttpCode,
   Patch,
+  Headers,
 } from '@nestjs/common';
-import { ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
+import {
+  ApiCreatedResponse,
+  ApiExtraModels,
+  ApiHeader,
+  ApiOkResponse,
+  ApiOperation,
+  ApiQuery,
+  getSchemaPath,
+} from '@nestjs/swagger';
 import { PurchaseService } from './purchase.service.js';
 import { CreatePurchaseOrderDto } from './dto/create-purchase-order.dto.js';
 import { ReceivePurchaseOrderDto } from './dto/receive-items.dto.js';
@@ -18,15 +27,23 @@ import { UpdatePurchaseOrderItemDto } from './dto/update-purchase-order-item.dto
 import { FindPurchaseOrdersQueryDto } from './dto/find-purchase-orders-query.dto.js';
 import { UpdatePurchaseOrderDto } from './dto/update-purchase-order.dto.js';
 import {
+  PurchaseOrderCursorPageResponseDto,
+  PurchaseOrderPaginatedResponseDto,
   PurchaseOrderResponseDto,
   PurchaseOrderItemResponseDto,
 } from './dto/purchase-order-response.dto.js';
 import { PurchaseOrderQueryBuilder } from './purchase-order-query.builder.js';
-import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
+import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
+import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
+import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
+import { PurchaseOrderListService } from './purchase-order-list.service.js';
 
 @Controller('purchase-orders')
 export class PurchaseController {
-  constructor(private readonly purchaseService: PurchaseService) {}
+  constructor(
+    private readonly purchaseService: PurchaseService,
+    private readonly purchaseOrderList: PurchaseOrderListService,
+  ) {}
 
   @Post()
   @ApiCreatedResponse({ type: PurchaseOrderResponseDto })
@@ -57,9 +74,74 @@ export class PurchaseController {
     return this.purchaseService.markAsSent(id);
   }
 
+  @Get('capped-count')
+  @ApiOperation({
+    operationId: 'PurchaseController_cappedCount',
+    summary: 'Bounded match count for the purchase order list (ADR-0035)',
+  })
+  @ApiQuery({ name: 'status', required: false, schema: { type: 'string' } })
+  @ApiQuery({ name: 'search', required: false, schema: { type: 'string' } })
+  @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
+  @ApiOkResponse({ type: CappedListCountResponseDto })
+  cappedCount(
+    @Query() query: FindPurchaseOrdersQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    return this.purchaseOrderList.cappedListCount(
+      {
+        status: query.status,
+        search: query.search,
+        page: query.page,
+        pageSize: query.pageSize,
+      },
+      scopeContext,
+    );
+  }
+
   @Get()
-  @ApiPaginatedResponse(PurchaseOrderResponseDto)
-  async findAll(@Query() query: FindPurchaseOrdersQueryDto) {
+  @ApiExtraModels(
+    PurchaseOrderPaginatedResponseDto,
+    PurchaseOrderCursorPageResponseDto,
+  )
+  @ApiOkResponse({
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(PurchaseOrderPaginatedResponseDto) },
+        { $ref: getSchemaPath(PurchaseOrderCursorPageResponseDto) },
+      ],
+    },
+  })
+  @ApiListCursorModeQuery()
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    description: 'Cursor mode only. Default 50, maximum 100.',
+    schema: { type: 'integer', minimum: 1 },
+  })
+  @ApiHeader({
+    name: SCOPE_CONTEXT_HEADER,
+    required: false,
+    description: 'Required in cursor mode (ADR-0038).',
+  })
+  async findAll(
+    @Query() query: FindPurchaseOrdersQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    if (query.pagination === 'cursor' || query.cursor) {
+      return this.purchaseOrderList.findAllWithCursor(
+        {
+          status: query.status,
+          search: query.search,
+          sortField: query.sortField,
+          sortDirection: query.sortDirection,
+          limit: query.limit,
+          cursor: query.cursor,
+          page: query.page,
+          pageSize: query.pageSize,
+        },
+        scopeContext,
+      );
+    }
     if (PurchaseOrderQueryBuilder.usesAdvancedQuery(query)) {
       const prismaQuery = PurchaseOrderQueryBuilder.toPrismaQuery(query);
       const result = await this.purchaseService.findAll(prismaQuery);

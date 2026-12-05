@@ -4,6 +4,7 @@ import { DE_FINANCE } from "./helpers/de-finance";
 import deCommon from "../../../locales/de/common.json" with { type: "json" };
 import deWorkshop from "../../../locales/de/workshop.json" with { type: "json" };
 import { AutoCorePage } from "./pom/AutoCorePage";
+import { mockCursorList } from "./utils/cursor-list-mock";
 import { expectNoPageScroll, PHONE_WIDTHS } from "./utils/phone-layout";
 import {
   createMockPurchaseOrder,
@@ -15,9 +16,7 @@ import {
 test('AUT-1037: mobile purchase-order cards show the number, vendor and status', async ({ page }, testInfo) => {
   const vendor = createMockVendor({ name: 'Nordteile' });
   const order = createMockPurchaseOrder({ order_number: 'PO-2026-7049', status: 'PARTIAL', vendor });
-  await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), (route) =>
-    route.fulfill({ json: createMockListResponse([order]) }),
-  );
+  await mockCursorList(page, { path: '/api/purchase-orders', rows: [order] });
 
   for (const width of PHONE_WIDTHS) {
     await page.setViewportSize({ width, height: 812 });

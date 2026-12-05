@@ -35,8 +35,10 @@ type CursorListTable =
   | 'externalIdMapping'
   | 'invoice'
   | 'purchaseInvoice'
+  | 'purchaseOrder'
   | 'salesOrder'
   | 'vehicle'
+  | 'vendor'
   | 'workshopEstimateVersion'
   | 'workshopOrder';
 type CursorListReader = {
