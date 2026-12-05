@@ -19,6 +19,8 @@ type PlannerDayGridProps = {
 const BAY_LABEL_WIDTH = 140
 const SLOT_MIN_WIDTH = 48
 const CARD_MIN_WIDTH = 120
+// Room for the full shelf and the Dringend marker on one line (AUT-1124).
+const TYRE_CARD_MIN_WIDTH = 240
 const TIMELINE_MIN_WIDTH = 480
 const LANE_HEIGHT_REM = 6
 
@@ -43,7 +45,11 @@ function buildDayTimeline(
   ])
   for (const span of [
     ...slotSpans.map((slot) => ({ ...slot, width: SLOT_MIN_WIDTH })),
-    ...bookingSpans.map(({ start, end }) => ({ start, end, width: CARD_MIN_WIDTH })),
+    ...bookingSpans.map(({ booking, start, end }) => ({
+      start,
+      end,
+      width: booking.tyreSets?.length ? TYRE_CARD_MIN_WIDTH : CARD_MIN_WIDTH,
+    })),
   ]) {
     if (!minimumWidthsByEnd.has(span.start)) minimumWidthsByEnd.set(span.start, [])
     const endingHere = minimumWidthsByEnd.get(span.end) ?? []
