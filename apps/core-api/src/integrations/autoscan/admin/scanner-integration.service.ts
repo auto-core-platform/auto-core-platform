@@ -260,7 +260,7 @@ export class ScannerIntegrationService {
         data: {
           tenant_id: actor.tenantId,
           integration_id: id,
-          installation_id: dto.installationId.toLowerCase(),
+          installation_id: dto.installationId,
           name: dto.name?.trim() ?? null,
         },
       }),

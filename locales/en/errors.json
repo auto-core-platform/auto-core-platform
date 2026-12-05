@@ -512,7 +512,7 @@
     "SCANNER_ALREADY_EXISTS": "This scanner entry already exists.",
     "SCANNER_INSTALLATION_UNKNOWN": "Scanner installation unknown.",
     "SCANNER_INTEGRATION_REVOKED": "The scanner integration is revoked.",
-    "SCANNER_MAPPING_LOCATION_INVALID": "The scanner integration is revoked.",
+    "SCANNER_MAPPING_LOCATION_INVALID": "The warehouse root or receiving bin does not belong to the selected site.",
     "SCANNER_MODULE_DISABLED": "Scanner module disabled.",
     "SCANNER_PERMISSION_DENIED": "Scanner permission denied.",
     "SCANNER_USER_INVALID": "The user is not an active member of this tenant.",

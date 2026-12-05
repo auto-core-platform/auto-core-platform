@@ -22,7 +22,7 @@ export const SCANNER_MODULES = [
   'INVENTORY',
   'DEPOT_ORDER',
   'CUSTOMER_ORDER',
-] as const
+] as const satisfies readonly ScannerModuleId[]
 
 export const REQUEST_LOG_PAGE_SIZE = 10
 

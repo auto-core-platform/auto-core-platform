@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  HttpCode,
   Param,
   ParseUUIDPipe,
   Patch,
@@ -72,6 +73,7 @@ export class ScannerIntegrationController {
   }
 
   @Post(':id/revoke')
+  @HttpCode(200)
   @ApiOkResponse({ type: ScannerIntegrationResponseDto })
   revoke(
     @Param('id', ParseUUIDPipe) id: string,

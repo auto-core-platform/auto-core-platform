@@ -226,16 +226,19 @@ test.describe("AUT-1188: scanner settings", () => {
     await mockScanner(page, [seeded]);
     await openScanner(page);
 
+    const smallTargets = () =>
+      page.locator("main button:not([role=checkbox]):visible, main [role=tab]:visible").evaluateAll((nodes) =>
+        nodes.filter((node) => node.getBoundingClientRect().height < 43.5).map((node) => node.textContent?.trim() ?? node.getAttribute("aria-label")),
+      );
     expect(await overflows(page)).toBe(false);
-    const small = await page.locator("main button:not([role=checkbox]):visible, main [role=tab]:visible").evaluateAll((nodes) =>
-      nodes.filter((node) => node.getBoundingClientRect().height < 43.5).map((node) => node.textContent?.trim() ?? node.getAttribute("aria-label")),
-    );
-    expect(small).toEqual([]);
+    expect(await smallTargets()).toEqual([]);
     await testInfo.attach("scanner-modules-de-375", { body: await page.screenshot(), contentType: "image/png" });
 
     for (const section of [S.sections.installations, S.sections.users, S.sections.requests]) {
       await page.getByRole("tab", { name: section }).click();
+      if (section === S.sections.requests) await expect(page.getByText("GetArticles")).toBeVisible();
       expect(await overflows(page)).toBe(false);
+      expect(await smallTargets()).toEqual([]);
     }
     await testInfo.attach("scanner-requests-de-375", { body: await page.screenshot(), contentType: "image/png" });
   });

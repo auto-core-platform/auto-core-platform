@@ -376,7 +376,6 @@
     "retry": "Erneut versuchen"
   },
   "scanner": {
-    "title": "Scanner (autoscan)",
     "infoLabel": "Hinweise zu autoscan",
     "infoAvv": "Vor der Aktivierung ist ein AVV mit der AUTOSCAN GmbH nötig (Cloud-Service).",
     "infoEndpoint": "Endpoint in autoscan: <Cloud-Run-URL>/api/integrations/autoscan/soap",
@@ -474,7 +473,8 @@
         "REFUSED": "Abgelehnt",
         "FAILED": "Fehlgeschlagen"
       }
-    }
+    },
+    "heading": "Integrationen"
   },
   "auditLogs": {
     "filters": {

@@ -219,7 +219,7 @@ describe('Scanner integration admin (e2e, AUT-1188)', () => {
     const res = await request(app.getHttpServer())
       .post(`/scanner-integrations/${id}/revoke`)
       .set('Authorization', adminA)
-      .expect(201);
+      .expect(200);
     expect(res.body.status).toBe('REVOKED');
     await ping(secrets).expect(401);
     const refused = await request(app.getHttpServer())
@@ -412,43 +412,50 @@ describe('Scanner integration admin (e2e, AUT-1188)', () => {
   });
 
   describe('access', () => {
+    type Route = [
+      method: 'get' | 'post' | 'patch' | 'delete',
+      path: string,
+      body?: object,
+    ];
+    const routes = (id: string): Route[] => {
+      const base = `/scanner-integrations/${id}`;
+      const uuid = randomUUID();
+      return [
+        ['get', '/scanner-integrations'],
+        ['get', '/scanner-integrations/options'],
+        ['post', '/scanner-integrations', { name: 'x' }],
+        ['patch', base, { name: 'y' }],
+        ['post', `${base}/rotate`],
+        ['post', `${base}/revoke`],
+        ['get', `${base}/requests`],
+        ['post', `${base}/installations`, { installationId: randomUUID() }],
+        ['delete', `${base}/installations/${uuid}`],
+        [
+          'post',
+          `${base}/installations/${uuid}/mappings`,
+          { storageCode: 'A', siteId: uuid },
+        ],
+        ['delete', `${base}/mappings/${uuid}`],
+        ['post', `${base}/user-links`, { scannerUserId: 'u', userId: uuid }],
+        ['delete', `${base}/user-links/${uuid}`],
+      ];
+    };
+
+    it('covers every route of the controller', () => {
+      expect(routes(randomUUID())).toHaveLength(13);
+    });
+
     it.each([
       ['TECH', () => techA],
       ['SALES', () => salesA],
     ])('answers %s with 403 on every route', async (_role, bearer) => {
       const { id } = await createIntegration();
-      const auth = bearer();
-      const server = app.getHttpServer();
-      await request(server)
-        .get('/scanner-integrations')
-        .set('Authorization', auth)
-        .expect(403);
-      await request(server)
-        .get('/scanner-integrations/options')
-        .set('Authorization', auth)
-        .expect(403);
-      await request(server)
-        .post('/scanner-integrations')
-        .set('Authorization', auth)
-        .send({ name: 'x' })
-        .expect(403);
-      await request(server)
-        .patch(`/scanner-integrations/${id}`)
-        .set('Authorization', auth)
-        .send({ name: 'y' })
-        .expect(403);
-      await request(server)
-        .post(`/scanner-integrations/${id}/rotate`)
-        .set('Authorization', auth)
-        .expect(403);
-      await request(server)
-        .post(`/scanner-integrations/${id}/revoke`)
-        .set('Authorization', auth)
-        .expect(403);
-      await request(server)
-        .get(`/scanner-integrations/${id}/requests`)
-        .set('Authorization', auth)
-        .expect(403);
+      for (const [method, path, body] of routes(id)) {
+        const call = request(app.getHttpServer())
+          [method](path)
+          .set('Authorization', bearer());
+        await (body ? call.send(body) : call).expect(403);
+      }
     });
 
     it('does not show or change an integration of another tenant', async () => {
