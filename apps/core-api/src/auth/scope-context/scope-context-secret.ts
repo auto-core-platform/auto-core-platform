@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { ServiceUnavailableException } from '@nestjs/common';
 
 export type ScopeContextHmacSecrets = {
   current: string;
@@ -6,8 +6,7 @@ export type ScopeContextHmacSecrets = {
 };
 
 export function readScopeContextHmacSecrets(): ScopeContextHmacSecrets {
-  const current =
-    process.env.SCOPE_CONTEXT_HMAC_SECRET?.trim() || deriveTestModeSecret();
+  const current = process.env.SCOPE_CONTEXT_HMAC_SECRET?.trim();
   const previous = process.env.SCOPE_CONTEXT_HMAC_SECRET_PREVIOUS?.trim();
 
   if (current) {
@@ -17,19 +16,13 @@ export function readScopeContextHmacSecrets(): ScopeContextHmacSecrets {
   throw new Error('SCOPE_CONTEXT_HMAC_SECRET is required');
 }
 
-/**
- * Local test-JWT mode (NODE_ENV=test + TEST_JWT_SECRET) needs no extra secret:
- * derive one from TEST_JWT_SECRET. Never used outside NODE_ENV=test.
- */
-function deriveTestModeSecret(): string | undefined {
-  if (process.env.NODE_ENV !== 'test') {
-    return undefined;
+/** Throws 503 naming the missing variable (never its value), so a local misconfiguration is obvious in the response and the log. */
+export function assertScopeContextConfigured(): void {
+  try {
+    readScopeContextHmacSecrets();
+  } catch {
+    throw new ServiceUnavailableException(
+      'Scope context is not configured: SCOPE_CONTEXT_HMAC_SECRET is not set.',
+    );
   }
-  const testJwtSecret = process.env.TEST_JWT_SECRET?.trim();
-  if (!testJwtSecret) {
-    return undefined;
-  }
-  return createHmac('sha256', testJwtSecret)
-    .update('scope-context-hmac-secret')
-    .digest('hex');
 }

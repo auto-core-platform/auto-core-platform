@@ -1,57 +1,36 @@
-import { readScopeContextHmacSecrets } from './scope-context-secret.js';
+import { describe, expect, it } from '@jest/globals';
+import { ServiceUnavailableException } from '@nestjs/common';
+import { assertScopeContextConfigured } from './scope-context-secret.js';
 
-const KEYS = [
-  'NODE_ENV',
-  'TEST_JWT_SECRET',
-  'SCOPE_CONTEXT_HMAC_SECRET',
-  'SCOPE_CONTEXT_HMAC_SECRET_PREVIOUS',
-] as const;
-
-describe('readScopeContextHmacSecrets (AUT-1234)', () => {
-  const saved = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
-
-  beforeEach(() => {
-    for (const key of KEYS) delete process.env[key];
-  });
-
-  afterAll(() => {
-    for (const key of KEYS) {
-      if (saved[key] === undefined) delete process.env[key];
-      else process.env[key] = saved[key];
+describe('assertScopeContextConfigured (AUT-1234)', () => {
+  function withSecret(value: string | undefined, run: () => void): void {
+    const previous = process.env.SCOPE_CONTEXT_HMAC_SECRET;
+    if (value === undefined) delete process.env.SCOPE_CONTEXT_HMAC_SECRET;
+    else process.env.SCOPE_CONTEXT_HMAC_SECRET = value;
+    try {
+      run();
+    } finally {
+      if (previous === undefined) delete process.env.SCOPE_CONTEXT_HMAC_SECRET;
+      else process.env.SCOPE_CONTEXT_HMAC_SECRET = previous;
     }
-  });
+  }
 
-  it('uses the configured secret', () => {
-    process.env.NODE_ENV = 'test';
-    process.env.TEST_JWT_SECRET = 'test-jwt-secret';
-    process.env.SCOPE_CONTEXT_HMAC_SECRET = 'configured';
-    expect(readScopeContextHmacSecrets()).toEqual({ current: 'configured' });
-  });
-
-  it('derives a stable secret from TEST_JWT_SECRET when NODE_ENV=test', () => {
-    process.env.NODE_ENV = 'test';
-    process.env.TEST_JWT_SECRET = 'test-jwt-secret';
-    const first = readScopeContextHmacSecrets();
-    expect(first.current).toMatch(/^[0-9a-f]{64}$/);
-    expect(first.current).not.toBe('test-jwt-secret');
-    expect(readScopeContextHmacSecrets()).toEqual(first);
-  });
-
-  it('still requires the secret in test mode without TEST_JWT_SECRET', () => {
-    process.env.NODE_ENV = 'test';
-    expect(() => readScopeContextHmacSecrets()).toThrow(
-      'SCOPE_CONTEXT_HMAC_SECRET is required',
-    );
-  });
-
-  it.each(['production', 'development', undefined])(
-    'never derives a secret for NODE_ENV=%s',
-    (nodeEnv) => {
-      if (nodeEnv) process.env.NODE_ENV = nodeEnv;
-      process.env.TEST_JWT_SECRET = 'test-jwt-secret';
-      expect(() => readScopeContextHmacSecrets()).toThrow(
-        'SCOPE_CONTEXT_HMAC_SECRET is required',
-      );
+  it.each([undefined, '', '   '])(
+    'returns 503 naming SCOPE_CONTEXT_HMAC_SECRET when it is %p',
+    (value) => {
+      withSecret(value, () => {
+        expect(() => assertScopeContextConfigured()).toThrow(
+          new ServiceUnavailableException(
+            'Scope context is not configured: SCOPE_CONTEXT_HMAC_SECRET is not set.',
+          ),
+        );
+      });
     },
   );
+
+  it('passes when SCOPE_CONTEXT_HMAC_SECRET is set', () => {
+    withSecret('configured-secret', () => {
+      expect(() => assertScopeContextConfigured()).not.toThrow();
+    });
+  });
 });

@@ -92,13 +92,17 @@ function runAdminPsql(config, strategy, psqlArgs, run) {
 
 /**
  * @param {{ pgHost: string, pgPort: number }} config
+ * @param {{ client: string, containerName?: string }} strategy
  * @param {CommandResult & { error?: Error }} result
  */
-function postgresCommandError(config, result) {
+function postgresCommandError(config, strategy, result) {
+  const target =
+    strategy.client === 'docker-exec'
+      ? `via docker exec ${strategy.containerName}`
+      : `at ${config.pgHost}:${config.pgPort}`
   const cause = result.stderr?.trim() || result.error?.message || `exit code ${result.status}`
   return new Error(
-    `Postgres command failed at ${config.pgHost}:${config.pgPort}: ${cause}
-` +
+    `Postgres command failed ${target}: ${cause}\n` +
       'Start docker compose -f docker-compose.worktrees.yml up -d or set ACP_WORKTREE_PG_* / --database-url.',
   )
 }
@@ -118,7 +122,7 @@ export function ensureDatabase(config, dbName, deps = {}) {
   const checkSql = `SELECT 1 FROM pg_database WHERE datname=${sqlDatnameLiteral(dbName)}`
   const check = runAdminPsql(config, strategy, ['-tAc', checkSql], run)
   if (check.status !== 0) {
-    throw postgresCommandError(config, check)
+    throw postgresCommandError(config, strategy, check)
   }
   if (check.stdout?.trim() === '1') {
     return { created: false, client: strategy.client }
@@ -127,7 +131,7 @@ export function ensureDatabase(config, dbName, deps = {}) {
   const createSql = `CREATE DATABASE ${sqlIdentifier(dbName)}`
   const create = runAdminPsql(config, strategy, ['-c', createSql], run)
   if (create.status !== 0) {
-    throw postgresCommandError(config, create)
+    throw postgresCommandError(config, strategy, create)
   }
   return { created: true, client: strategy.client }
 }
@@ -146,7 +150,7 @@ export function dropDatabaseIfExists(config, dbName, deps = {}) {
   const dropSql = `DROP DATABASE IF EXISTS ${sqlIdentifier(dbName)} WITH (FORCE)`
   const result = runAdminPsql(config, strategy, ['-c', dropSql], run)
   if (result.status !== 0) {
-    throw postgresCommandError(config, result)
+    throw postgresCommandError(config, strategy, result)
   }
 }
 

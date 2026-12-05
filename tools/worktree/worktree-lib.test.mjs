@@ -245,6 +245,27 @@ describe('ensureDatabase client selection (integration)', () => {
       },
     )
   })
+
+  it('names the container, not host:port, when docker exec fails', () => {
+    const run = (command) =>
+      command === 'docker'
+        ? { status: 1, stdout: '', stderr: 'Error response from daemon: container is not running' }
+        : { status: 0, stdout: '' }
+    assert.throws(
+      () =>
+        ensureDatabase(
+          { pgHost: 'localhost', pgPort: 5433, pgUser: 'postgres', pgPassword: 'postgres' },
+          'acp_test',
+          { run, strategy: { client: 'docker-exec', containerName: 'acp-worktrees-postgres' } },
+        ),
+      (error) => {
+        assert.match(error.message, /docker exec acp-worktrees-postgres/)
+        assert.doesNotMatch(error.message, /localhost:5433/)
+        assert.match(error.message, /container is not running/)
+        return true
+      },
+    )
+  })
 })
 
 describe('worktree CLI parsing', () => {
