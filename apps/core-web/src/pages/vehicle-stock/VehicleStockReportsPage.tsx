@@ -18,6 +18,7 @@ import {
   VEHICLE_STOCK_REPORT_AGE_BUCKETS,
   type VehicleStockReportTab,
   type VehicleStockReportsActionContext,
+  type VehicleStockReportsActionRecord,
 } from '@/features/actions/vehicle-stock-reports-actions'
 
 type ReportTab = VehicleStockReportTab
@@ -86,6 +87,35 @@ export function serializeMarginCsv(rows: VehicleStockMarginReportRow[], t: Repor
   return serializeCsv([header, ...body])
 }
 
+function exportReportCsv(
+  tab: ReportTab,
+  ageRows: Parameters<typeof serializeStockAgeCsv>[0],
+  marginRows: Parameters<typeof serializeMarginCsv>[0],
+  t: ReportsTranslate,
+) {
+  if (tab === 'age') downloadCsv(serializeStockAgeCsv(ageRows, t), t('reports.csvAgeFilename'))
+  else downloadCsv(serializeMarginCsv(marginRows, t), t('reports.csvMarginFilename'))
+}
+
+type ReportActions = ReturnType<typeof useVehicleStockReportsActions>['actions']
+
+function AgeBucketButtons({ actions, record, runContext, role, bucket, summary }: {
+  actions: ReportActions['buckets']
+  record: VehicleStockReportsActionRecord
+  runContext: VehicleStockReportsActionContext
+  role: string | undefined
+  bucket: string
+  summary: { over_90_count: number; bucket_counts: Record<string, number> } | undefined
+}) {
+  return actions.map((action, index) => {
+    const value = VEHICLE_STOCK_REPORT_AGE_BUCKETS[index]
+    const count = value === 'over_90' ? summary?.over_90_count ?? 0 : summary?.bucket_counts[value] ?? 0
+    return (
+      <RegistryActionButton key={value} action={action} record={record} runContext={runContext} role={role} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} label={`${action.label} (${count})`} />
+    )
+  })
+}
+
 export default function VehicleStockReportsPage() {
   const { t } = useTranslation('vehicleStock')
   useEffect(() => {
@@ -130,30 +160,25 @@ export default function VehicleStockReportsPage() {
   const ageRows = ageReport.data?.data ?? []
   const marginRows = marginReport.data?.data ?? []
   const activeRows = tab === 'age' ? ageRows : marginRows
-  const pageCount = tab === 'age' ? ageReport.data?.meta.pageCount : marginReport.data?.meta.pageCount
-  const isLoading = tab === 'age' ? ageReport.isLoading : marginReport.isLoading
-
-  const stockAgeTableRows = ageRows
-  const marginTableRows = marginRows
+  const activeReport = tab === 'age' ? ageReport : marginReport
+  const isLoading = activeReport.isLoading
 
   const changeTab = (nextTab: ReportTab) => {
     setTab(nextTab)
     setPage(1)
   }
 
-  const actionRecord = { tab, page, pageCount: pageCount ?? 0 }
+  const totalPages = activeReport.data?.meta.pageCount ?? 0
+  const actionRecord = { tab, page, pageCount: totalPages }
   const actionContext: VehicleStockReportsActionContext = {
     navigate,
-    exportCsv: () => downloadCsv(
-      tab === 'age' ? serializeStockAgeCsv(stockAgeTableRows, t) : serializeMarginCsv(marginTableRows, t),
-      tab === 'age' ? t('reports.csvAgeFilename') : t('reports.csvMarginFilename'),
-    ),
+    exportCsv: () => exportReportCsv(tab, ageRows, marginRows, t),
     changeTab,
     setBucket: (next) => { setBucket(next); setPage(1) },
     changePage: (delta) => setPage((current) => current + delta),
   }
   const { role, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext, !isLoading)
-  usePublishVehicleStockReportsRecord(tab, page, pageCount ?? 0)
+  usePublishVehicleStockReportsRecord(tab, page, totalPages)
 
   const ageHeaders = [
     t('reports.ageTable.vehicle'),
@@ -202,15 +227,7 @@ export default function VehicleStockReportsPage() {
         <>
           <div className="flex flex-wrap gap-2" aria-label={t('reports.ageFilterAria')}>
             <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} role={role} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} />
-            {reportActions.buckets.map((action, index) => {
-              const value = VEHICLE_STOCK_REPORT_AGE_BUCKETS[index]
-              const count = value === 'over_90'
-                ? ageReport.data?.summary.over_90_count ?? 0
-                : ageReport.data?.summary.bucket_counts[value] ?? 0
-              return (
-                <RegistryActionButton key={value} action={action} record={actionRecord} runContext={actionContext} role={role} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} label={`${action.label} (${count})`} />
-              )
-            })}
+            <AgeBucketButtons actions={reportActions.buckets} record={actionRecord} runContext={actionContext} role={role} bucket={bucket} summary={ageReport.data?.summary} />
             <Select value={inventoryRole} onValueChange={(value) => { setInventoryRole(value); setPage(1) }}>
               <SelectTrigger className="w-44" aria-label={t('reports.inventoryRolePlaceholder')}><SelectValue placeholder={t('reports.inventoryRolePlaceholder')} /></SelectTrigger>
               <SelectContent>
@@ -233,13 +250,13 @@ export default function VehicleStockReportsPage() {
           <ReportTable
             loading={isLoading}
             headers={ageHeaders}
-            rows={stockAgeTableRows.map((row) => [
+            rows={ageRows.map((row) => [
               `${row.make} ${row.model} (${row.year})`, row.vin ?? emDash, row.plate ?? emDash,
               formatRole(row.inventory_role), row.stock_status ? formatStockStatus(row.stock_status) : emDash,
               row.days_in_stock === null ? t('reports.dateMissing') : t('reports.daysUnit', { count: row.days_in_stock }),
               formatMoney(row.cost_basis), formatMoney(row.asking_price), row.location ?? emDash,
             ])}
-            onRowClick={(index) => navigate(`/vehicle-stock/${stockAgeTableRows[index].id}`)}
+            onRowClick={(index) => navigate(`/vehicle-stock/${ageRows[index].id}`)}
           />
           <p className="text-sm text-muted-foreground">
             {t('reports.over90Summary', {
@@ -265,7 +282,7 @@ export default function VehicleStockReportsPage() {
           <ReportTable
             loading={isLoading}
             headers={marginHeaders}
-            rows={marginTableRows.map((row) => [
+            rows={marginRows.map((row) => [
               formatDate(row.invoice_date), row.sale_number,
               `${row.make} ${row.model} (${row.year})`, formatRole(row.inventory_role),
               formatMoney(row.sale_price), formatMoney(row.cost_basis_snapshot),
@@ -277,7 +294,7 @@ export default function VehicleStockReportsPage() {
       )}
 
       <div className="flex items-center justify-between text-sm">
-        <span>{t('reports.pageSummary', { page, total: pageCount ?? 0 })}</span>
+        <span>{t('reports.pageSummary', { page, total: totalPages })}</span>
         <div className="flex gap-2">
           <RegistryActionButton action={reportActions.previousPage} record={actionRecord} runContext={actionContext} role={role} showIcon={false} variant="outline" />
           <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} role={role} showIcon={false} variant="outline" />
