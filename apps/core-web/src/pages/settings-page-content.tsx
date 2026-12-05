@@ -35,6 +35,7 @@ import { VehicleDataSettingsPanel } from "@/components/settings/vehicle-data-set
 import { MarginRulesTab } from "@/components/settings/MarginRulesTab"
 import { DataImportSettingsTab } from "@/components/settings/data-import/DataImportSettingsTab"
 import { CustomFieldsSettingsTab } from "@/components/settings/CustomFieldsSettingsTab"
+import { TyreStorageSettingsTab } from "@/components/settings/TyreStorageSettingsTab"
 import { OnlineBookingSettingsTab } from "@/components/settings/OnlineBookingSettingsTab"
 import { cn } from "@/lib/utils"
 import { getErrorMessage } from "@/lib/error-utils"
@@ -360,6 +361,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "data-import": () => <DataImportSettingsTab />,
     "custom-fields": () => <CustomFieldsSettingsTab />,
     "online-booking": () => <OnlineBookingSettingsTab />,
+    "tyre-storage": () => <TyreStorageSettingsTab />,
     "team": () => <TeamSettingsTab />,
     "api-keys": () => <ApiKeysSettingsTab />,
     "audit-logs": () => (

@@ -13724,6 +13724,10 @@ export interface components {
             winterSwapMonth: number;
             winterSwapDay: number;
             dueForSwapDays: number;
+            tyreQrScanEnabled: boolean;
+            tyrePrepareListEnabled: boolean;
+            tyreStorageReceiptEnabled: boolean;
+            prepareLeadWorkingDays: number;
         };
         UpdateTyreStorageSettingsDto: {
             /** @description Profile-keyed amber overrides; may only raise defaults. Omission preserves saved values; {} resets them. Legal minima cannot change. */
@@ -13738,6 +13742,10 @@ export interface components {
             winterSwapMonth: number;
             winterSwapDay: number;
             dueForSwapDays: number;
+            tyreQrScanEnabled?: boolean;
+            tyrePrepareListEnabled?: boolean;
+            tyreStorageReceiptEnabled?: boolean;
+            prepareLeadWorkingDays?: number;
         };
         /** @enum {string} */
         TyreRimType: "NONE" | "STEEL" | "ALLOY";

@@ -1,0 +1,138 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAuthSession } from '@/api/auth-session'
+import { TyreStorageSettingsTab } from './TyreStorageSettingsTab'
+
+const mockFetchJsonWithAuth = vi.fn()
+
+vi.mock('@/api/api-error', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/api/api-error')>()
+  return { ...actual, fetchJsonWithAuth: (...args: unknown[]) => mockFetchJsonWithAuth(...args) }
+})
+
+const stored = {
+  recommendationOverrides: {},
+  summerSwapMonth: 4,
+  summerSwapDay: 1,
+  winterSwapMonth: 10,
+  winterSwapDay: 15,
+  dueForSwapDays: 14,
+  tyreQrScanEnabled: false,
+  tyrePrepareListEnabled: true,
+  tyreStorageReceiptEnabled: false,
+  prepareLeadWorkingDays: 1,
+}
+
+let sessionQrFlag = false
+
+function serve() {
+  sessionQrFlag = false
+  mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string; body?: string }) => {
+    if (url === '/api/auth/me') return { tyreQrScanEnabled: sessionQrFlag }
+    if (init?.method === 'PUT') {
+      const body = JSON.parse(init.body ?? '{}')
+      sessionQrFlag = body.tyreQrScanEnabled ?? sessionQrFlag
+      return { ...stored, ...body }
+    }
+    return stored
+  })
+}
+
+function SessionProbe() {
+  const { data } = useAuthSession('test-user')
+  return <output data-testid="session-qr">{String(data?.tyreQrScanEnabled)}</output>
+}
+
+function renderTab() {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <SessionProbe />
+      <TyreStorageSettingsTab />
+    </QueryClientProvider>,
+  )
+}
+
+function putCall() {
+  return mockFetchJsonWithAuth.mock.calls.find((call) => (call[2] as { method?: string } | undefined)?.method === 'PUT')
+}
+
+describe('TyreStorageSettingsTab', () => {
+  beforeEach(() => {
+    serve()
+  })
+  afterEach(() => {
+    cleanup()
+    mockFetchJsonWithAuth.mockReset()
+  })
+
+  it('shows the switches, lead time and swap settings with stored values', async () => {
+    renderTab()
+    expect(await screen.findByRole('checkbox', { name: 'QR-Scan' })).not.toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Morgen vorbereiten' })).toBeChecked()
+    expect(screen.getByRole('checkbox', { name: 'Einlagerungsschein' })).toBeDisabled()
+    expect(screen.getByLabelText('Vorlauf (Arbeitstage)')).toHaveValue(1)
+    expect(screen.getByLabelText('Sommer: Monat')).toHaveValue(4)
+    expect(screen.getByLabelText('Winter: Tag')).toHaveValue(15)
+  })
+
+  it('keeps the receipt switch disabled and out of the PUT body', async () => {
+    renderTab()
+    const receipt = await screen.findByRole('checkbox', { name: 'Einlagerungsschein' })
+    fireEvent.click(receipt)
+    expect(receipt).not.toBeChecked()
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(putCall()).toBeDefined())
+    expect(JSON.parse((putCall()?.[2] as { body: string }).body)).not.toHaveProperty('tyreStorageReceiptEnabled')
+  })
+
+  it('sends prepareLeadWorkingDays 2 with PUT', async () => {
+    renderTab()
+    fireEvent.change(await screen.findByLabelText('Vorlauf (Arbeitstage)'), { target: { value: '2' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(putCall()).toBeDefined())
+    expect(putCall()?.[0]).toBe('/api/tyre-sets/settings')
+    expect(JSON.parse((putCall()?.[2] as { body: string }).body)).toMatchObject({ prepareLeadWorkingDays: 2 })
+  })
+
+  it.each(['0', '11'])('blocks saving lead time %s with an inline error', async (value) => {
+    renderTab()
+    fireEvent.change(await screen.findByLabelText('Vorlauf (Arbeitstage)'), { target: { value } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Ungültiger Wert')
+    expect(screen.getByRole('button', { name: 'Speichern' })).toBeDisabled()
+    expect(putCall()).toBeUndefined()
+  })
+
+  it('sends tyreQrScanEnabled true after switching QR-Scan on', async () => {
+    renderTab()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'QR-Scan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(putCall()).toBeDefined())
+    expect(JSON.parse((putCall()?.[2] as { body: string }).body)).toMatchObject({ tyreQrScanEnabled: true })
+  })
+
+  it('refetches the session after saving so the QR flag is true without a reload', async () => {
+    renderTab()
+    await waitFor(() => expect(screen.getByTestId('session-qr')).toHaveTextContent('false'))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'QR-Scan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(screen.getByTestId('session-qr')).toHaveTextContent('true'))
+  })
+
+  it('keeps the saved lead time in the form after saving', async () => {
+    renderTab()
+    const lead = await screen.findByLabelText('Vorlauf (Arbeitstage)')
+    fireEvent.change(lead, { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(putCall()).toBeDefined())
+    expect(screen.getByLabelText('Vorlauf (Arbeitstage)')).toHaveValue(5)
+  })
+
+  it('shows a retry state when loading fails', async () => {
+    mockFetchJsonWithAuth.mockRejectedValue(new Error('boom'))
+    renderTab()
+    expect(await screen.findByText('Reifenlager-Einstellungen konnten nicht geladen werden.')).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Erneut versuchen' })).toBeVisible()
+  })
+})
