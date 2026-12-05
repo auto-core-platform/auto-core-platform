@@ -6,6 +6,7 @@ export const REGISTERED_SCOPE_EPOCH_WRITER_PATHS = [
   'auth/scope-epoch-access-writes.ts',
   'landing-demo-access/landing-demo-access.cleanup.service.ts',
   'landing-demo-access/landing-demo-access.service.ts',
+  // Registered only because the scan matches tenant.update; it writes online_booking_enabled, not access scope.
   'online-booking/online-booking.service.ts',
   'platform-admin/platform-admin.service.ts',
   'prisma/fixtures/clean-db.ts',

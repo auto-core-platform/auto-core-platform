@@ -23,6 +23,9 @@ CREATE UNIQUE INDEX "workshop_appointment_types_tenant_id_id_key"
   ON "workshop_appointment_types"("tenant_id", "id");
 CREATE UNIQUE INDEX "workshop_appointment_types_tenant_id_name_key"
   ON "workshop_appointment_types"("tenant_id", "name");
+-- Names are unique per tenant regardless of case (the service pre-checks case-insensitively).
+CREATE UNIQUE INDEX "workshop_appointment_types_tenant_id_lower_name_key"
+  ON "workshop_appointment_types"("tenant_id", lower("name"));
 CREATE INDEX "workshop_appointment_types_tenant_id_is_active_sort_order_idx"
   ON "workshop_appointment_types"("tenant_id", "is_active", "sort_order");
 

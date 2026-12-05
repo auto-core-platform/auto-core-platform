@@ -109,6 +109,22 @@ describe('OnlineBookingSettingsTab', () => {
     })
   })
 
+  it('lets an admin set the slug of a site that has none yet', async () => {
+    serve({ enabled: true, publicSlug: null })
+    renderTab()
+
+    fireEvent.change(await screen.findByLabelText('Kennung'), { target: { value: 'zweitstandort' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+
+    await waitFor(() => {
+      const patch = mockFetchJsonWithAuth.mock.calls.find(
+        (call) => (call[2] as { method?: string } | undefined)?.method === 'PATCH',
+      )
+      expect(JSON.parse((patch?.[2] as { body: string }).body)).toEqual({ publicSlug: 'zweitstandort' })
+    })
+    expect(screen.queryByTestId('online-booking-link-value')).not.toBeInTheDocument()
+  })
+
   it('keeps the switch and slug editor read-only for advisors', async () => {
     mockSession.data.activeRole = 'SALES'
     serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })

@@ -1,5 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 
 type MockType = {
@@ -173,6 +174,7 @@ test.describe('Online booking settings (AUT-1147)', () => {
     await page.goto('/settings/online-booking')
     await expect(page.getByTestId('online-booking-types')).toHaveCount(0)
     await expect(page.getByRole('checkbox', { name: 'Online-Buchung aktiv' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: deWorkshop.mechanic.accessDenied.title })).toBeVisible()
     await attach(page, testInfo, 'online-booking-mechanic-denied-de-375')
   })
 

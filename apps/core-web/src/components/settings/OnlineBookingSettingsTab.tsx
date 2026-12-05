@@ -35,12 +35,12 @@ function InfoHint({ hint }: { hint: string }) {
   )
 }
 
-function BookingLinkCard({ slug, canManage }: { slug: string; canManage: boolean }) {
+function BookingLinkCard({ slug, canManage }: { slug: string | null; canManage: boolean }) {
   const { t } = useTranslation(['settings'])
   const updateMutation = useUpdateOnlineBookingSettings()
-  const [draft, setDraft] = React.useState(slug)
-  React.useEffect(() => setDraft(slug), [slug])
-  const link = `${window.location.origin}/book/${slug}`
+  const [draft, setDraft] = React.useState(slug ?? '')
+  React.useEffect(() => setDraft(slug ?? ''), [slug])
+  const link = slug ? `${window.location.origin}/book/${slug}` : null
 
   const handleCopy = async () => {
     try {
@@ -66,6 +66,7 @@ function BookingLinkCard({ slug, canManage }: { slug: string; canManage: boolean
         <h3 className="text-sm font-semibold">{t('settings:onlineBooking.link.title')}</h3>
         <InfoHint hint={t('settings:onlineBooking.link.info')} />
       </div>
+      {link && (
       <div className="flex flex-wrap items-center gap-2">
         <code
           data-testid="online-booking-link-value"
@@ -78,6 +79,7 @@ function BookingLinkCard({ slug, canManage }: { slug: string; canManage: boolean
           {t('settings:onlineBooking.link.copy')}
         </Button>
       </div>
+      )}
       {canManage && (
         <div className="flex flex-wrap items-end gap-2">
           <div className="min-w-0 flex-1 space-y-1.5">
@@ -93,7 +95,7 @@ function BookingLinkCard({ slug, canManage }: { slug: string; canManage: boolean
           <Button
             type="button"
             className="max-sm:min-h-11"
-            disabled={updateMutation.isPending || draft.trim() === slug || draft.trim().length < 3}
+            disabled={updateMutation.isPending || draft.trim() === (slug ?? '') || draft.trim().length < 3}
             onClick={handleSaveSlug}
           >
             {t('settings:onlineBooking.link.save')}
@@ -238,7 +240,7 @@ export function OnlineBookingSettingsTab() {
       </div>
       {settings.enabled && (
         <>
-          {settings.publicSlug && <BookingLinkCard slug={settings.publicSlug} canManage={canManage} />}
+          {(settings.publicSlug || canManage) && <BookingLinkCard slug={settings.publicSlug} canManage={canManage} />}
           <AppointmentTypesCard />
         </>
       )}

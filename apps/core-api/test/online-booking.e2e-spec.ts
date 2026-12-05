@@ -273,7 +273,7 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .expect(400);
   });
 
-  it('Scenario 4: WHEN a mechanic opens the type endpoints THEN create and update are 403', async () => {
+  it('Scenario 4: WHEN a mechanic opens the type endpoints THEN list and create are 403', async () => {
     await request(app.getHttpServer())
       .post('/api/online-booking/appointment-types')
       .set(asTech())
@@ -312,6 +312,67 @@ describe('Online booking flag and appointment types (AUT-1147 e2e)', () => {
       .send({ publicSlug: slug })
       .expect(409);
     expect(conflict.body.code).toBe('ONLINE_BOOKING_SLUG_TAKEN');
+  });
+
+  it('WHEN a second site of an already-enabled tenant is used THEN it gets or can set its own slug', async () => {
+    const tenantPrisma = createTenantAwarePrisma(basePrisma, tenantAId);
+    const first = await tenantPrisma.site.findFirst({
+      where: { id: siteAId },
+      select: { legal_entity_id: true },
+    });
+    const site2 = await tenantPrisma.site.create({
+      data: {
+        tenant_id: tenantAId,
+        legal_entity_id: first!.legal_entity_id,
+        code: `S2-${Date.now()}`,
+        name: 'Zweitstandort',
+      },
+    });
+    const firebaseUid = `e2e-site2-admin-${tenantAId}`;
+    const email = `site2-admin-${tenantAId}@example.com`;
+    const user = await basePrisma.user.create({
+      data: {
+        firebaseUid,
+        email,
+        active_tenant_id: tenantAId,
+        active_site_id: null,
+        memberships: {
+          create: { tenant_id: tenantAId, role: 'ADMIN', is_active: true },
+        },
+      },
+      select: { id: true },
+    });
+    await tenantPrisma.siteMembership.create({
+      data: {
+        tenant_id: tenantAId,
+        user_id: user.id,
+        site_id: site2.id,
+        is_active: true,
+      },
+    });
+    await basePrisma.user.update({
+      where: { id: user.id },
+      data: { active_site_id: site2.id },
+    });
+    const site2Token = createTestAuthToken(
+      app.get<AuthService>(AuthService),
+      { tenantId: tenantAId, firebaseUid, email, role: 'ADMIN' },
+      { role: 'ADMIN' },
+    );
+    const asSite2 = auth(site2Token, tenantAId, site2.id);
+
+    const before = await request(app.getHttpServer())
+      .get('/api/online-booking/settings')
+      .set(asSite2)
+      .expect(200);
+    expect(before.body).toMatchObject({ enabled: true, publicSlug: null });
+
+    const created = await request(app.getHttpServer())
+      .patch('/api/online-booking/settings')
+      .set(asSite2)
+      .send({ publicSlug: `zweit-${Date.now().toString(36)}` })
+      .expect(200);
+    expect(created.body.publicSlug).toMatch(/^zweit-/);
   });
 
   it('Anti-criterion: WHEN tenant B lists or edits types THEN tenant A types are invisible', async () => {
