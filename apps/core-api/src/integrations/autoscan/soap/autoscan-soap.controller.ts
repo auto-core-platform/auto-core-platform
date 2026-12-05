@@ -31,6 +31,9 @@ export class AutoscanSoapController {
   @HttpCode(200)
   @Header('Content-Type', 'text/xml; charset=utf-8')
   handle(@Req() req: SoapRequest): Promise<string> {
+    if (req.scannerDbUnavailable) {
+      return Promise.resolve(this.soap.unhealthy());
+    }
     const action = req.headers.soapaction;
     // `soapCall` and `scannerPrincipal` are set by the body middleware and the guard before this runs.
     return this.soap.process(

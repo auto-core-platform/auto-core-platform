@@ -78,6 +78,7 @@ function typeOfStatus(status: number): FailureType | null {
   ) {
     return 2;
   }
+  if (status === Number(HttpStatus.FORBIDDEN)) return 3;
   if (status === Number(HttpStatus.NOT_FOUND)) return 4;
   return null;
 }

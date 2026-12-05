@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { INestApplication, UnprocessableEntityException } from '@nestjs/common';
 import request from 'supertest';
+import { ScannerLookupService } from '../src/integrations/autoscan/scanner-lookup.service.js';
 import { SCANNER_OPERATION_HANDLERS } from '../src/integrations/autoscan/soap/scanner-operation-handler.js';
 import type { ScannerOperationHandler } from '../src/integrations/autoscan/soap/scanner-operation-handler.js';
 import { serializeField } from '../src/integrations/autoscan/soap/soap-response.js';
@@ -182,6 +185,51 @@ describe('autoscan SOAP endpoint (e2e, AUT-1184)', () => {
     const res = await post(seeded, healthXml, 'GetHealth').expect(200);
 
     expect(field(res.text, 'Status')).toBe('Degraded');
+  });
+
+  it('GetHealth is Unhealthy, not a fault, when the database fails during authentication', async () => {
+    const seeded = await seed();
+    const lookup = jest
+      .spyOn(app.get(ScannerLookupService), 'findForVerification')
+      .mockRejectedValueOnce(new Error('connection refused'));
+    try {
+      const res = await post(seeded, healthXml, 'GetHealth').expect(200);
+
+      expect(field(res.text, 'Status')).toBe('Unhealthy');
+      expect(res.text).not.toContain('connection refused');
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+
+  it('a database failure is still a fault for every other operation', async () => {
+    const seeded = await seed();
+    const lookup = jest
+      .spyOn(app.get(ScannerLookupService), 'findForVerification')
+      .mockRejectedValueOnce(new Error('connection refused'));
+    try {
+      const res = await post(
+        seeded,
+        operationXml(seeded, 'GetStorageInfo'),
+        'GetStorageInfo',
+      ).expect(500);
+      expect(res.text).toContain('<faultcode>soap:Server</faultcode>');
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+
+  it('GetHealth reports the package version', async () => {
+    const seeded = await seed();
+    const res = await post(seeded, healthXml, 'GetHealth').expect(200);
+
+    expect(field(res.text, 'SystemVersion')).toBe(
+      (
+        JSON.parse(readFileSync(resolve('package.json'), 'utf8')) as {
+          version: string;
+        }
+      ).version,
+    );
   });
 
   it('GetHealth with a wrong access key is 401 without a body', async () => {

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { Inject, Injectable } from '@nestjs/common';
 import { BadRequestException } from '@nestjs/common';
 import { PrismaService } from '../../../prisma/prisma.service.js';
@@ -28,7 +31,23 @@ import {
 } from './soap-xml.js';
 
 const SYSTEM_NAME = 'Auto Core Platform';
-const SYSTEM_VERSION = process.env.npm_package_version ?? '0.0.1';
+const SYSTEM_VERSION = readSystemVersion();
+
+/** The API's own `package.json`, one level above `src` and `dist`. `npm_package_version` is unset in the image. */
+function readSystemVersion(): string {
+  try {
+    const file = resolve(
+      dirname(fileURLToPath(import.meta.url)),
+      '../../../../package.json',
+    );
+    const { version } = JSON.parse(readFileSync(file, 'utf8')) as {
+      version?: unknown;
+    };
+    return typeof version === 'string' ? version : 'unknown';
+  } catch {
+    return 'unknown';
+  }
+}
 const CONTRACT_VERSION = '1';
 
 function isScannerOperation(
@@ -152,12 +171,21 @@ export class AutoscanSoapService {
     });
   }
 
+  /** `GetHealth` when authentication could not reach the database. */
+  unhealthy(): string {
+    return this.healthEnvelope('Unhealthy', 'Database unavailable.');
+  }
+
   private async health(principal: ScannerPrincipal): Promise<string> {
     const status = await this.healthState(principal);
+    return this.healthEnvelope(status.state, status.description);
+  }
+
+  private healthEnvelope(state: HealthState, description: string): string {
     return serializeHealth({
-      status: status.state,
+      status: state,
       version: CONTRACT_VERSION,
-      description: status.description,
+      description,
       systemName: SYSTEM_NAME,
       systemVersion: SYSTEM_VERSION,
     });

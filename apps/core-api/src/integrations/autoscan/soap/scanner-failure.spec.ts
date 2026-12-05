@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   NotFoundException,
   UnauthorizedException,
   UnprocessableEntityException,
@@ -42,6 +43,7 @@ describe('mapScannerFailure', () => {
     [new NotFoundException(), 'CUSTOMER_ORDER', 'A40701'],
     [new NotFoundError('x'), 'ARTICLE_STORAGE_INFO', 'A40101'],
     [new BadRequestException(), 'ARTICLE_STORING', 'A10401'],
+    [new ForbiddenException(), 'INVENTORY', 'A30501'],
   ] as const)('maps %p', (error, module, code) => {
     expect(mapScannerFailure(error, module)?.statusCode).toBe(code);
   });

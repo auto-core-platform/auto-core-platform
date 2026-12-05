@@ -22,6 +22,8 @@ export type ScannerRequest = Request & {
   scannerAuthenticationToken?: string;
   /** Set by the SOAP adapter for `GetHealth` only: the Basic credentials alone authenticate it. */
   scannerBasicOnly?: boolean;
+  /** Set only for `GetHealth` when the database failed during authentication: the adapter answers `Unhealthy`. */
+  scannerDbUnavailable?: boolean;
   scannerPrincipal?: ScannerPrincipal;
 };
 
@@ -33,7 +35,8 @@ const BASIC_PREFIX = 'Basic ';
  *
  * Basic credentials and the AuthenticationToken must both match one active integration (constant time). The
  * tenant comes only from that integration. Order: unknown or mismatching secret (401), revoked (401), budget
- * (429). Every request of a known integration leaves one request-log row.
+ * (429). Every request of a known integration that reaches the guard leaves one request-log row; bodies the SOAP
+ * middleware rejects (413, 400) never reach it and leave none.
  */
 @Injectable()
 export class ScannerAuthGuard implements CanActivate {
@@ -44,6 +47,22 @@ export class ScannerAuthGuard implements CanActivate {
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
+    const request = context.switchToHttp().getRequest<ScannerRequest>();
+    try {
+      return await this.authenticate(context);
+    } catch (error) {
+      // GetHealth is a monitoring call: a database failure is its `Unhealthy` answer, not a fault. Only that
+      // fact is exposed, nothing about the caller or the tenant.
+      if (request.scannerBasicOnly && !(error instanceof HttpException)) {
+        request.scannerPrincipal = undefined;
+        request.scannerDbUnavailable = true;
+        return true;
+      }
+      throw error;
+    }
+  }
+
+  private async authenticate(context: ExecutionContext): Promise<boolean> {
     const http = context.switchToHttp();
     const request = http.getRequest<ScannerRequest>();
     const now = new Date();
