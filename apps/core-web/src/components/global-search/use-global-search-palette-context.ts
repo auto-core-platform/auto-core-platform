@@ -10,6 +10,7 @@ import { createPurchaseOrderListActions, createVendorListActions } from '@/featu
 import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
 import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
 import { createVehiclePurchaseActions, createVehicleSaleActions, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
+import { listVehicleStockReportsActions, vehicleStockReportsBucketActionId } from '@/features/actions/vehicle-stock-reports-actions'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextAction, type PaletteContextActionSection } from './global-search-context-actions'
 
@@ -59,6 +60,24 @@ function vehicleSaleNewActions(c: PageActionsCtx): PaletteItems {
   )
 }
 
+/** Report actions need the page's live state, so the palette opens the page with `?action=<id>` and the page runs them. */
+function vehicleStockReportsActions(c: PageActionsCtx): PaletteItems {
+  const open = (id: string) => () => openDialog(c, id)
+  return mapRegistryActionsToPalette(
+    listVehicleStockReportsActions(c.translations.vehicleStock),
+    c.role,
+    { tab: 'age', page: 1, pageCount: 0 },
+    {
+      navigate: c.navigate,
+      exportCsv: open(ENTITY_ACTION_IDS.vehicleStockReportsExportCsv),
+      changeTab: (tab) => openDialog(c, tab === 'age' ? ENTITY_ACTION_IDS.vehicleStockReportsShowAge : ENTITY_ACTION_IDS.vehicleStockReportsShowMargin),
+      setBucket: (bucket) => openDialog(c, vehicleStockReportsBucketActionId(bucket)),
+      changePage: (delta) => openDialog(c, delta < 0 ? ENTITY_ACTION_IDS.vehicleStockReportsPreviousPage : ENTITY_ACTION_IDS.vehicleStockReportsNextPage),
+    },
+    () => '',
+  )
+}
+
 function tyreStorageActions(c: PageActionsCtx): PaletteItems {
   const actions = createTyreStorageListActions(c.inventoryT, c.dueCount)
   return mapRegistryActionsToPalette(actions, c.role, { dueCount: c.dueCount }, {
@@ -88,6 +107,7 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
       { navigate: c.navigate, receive: () => undefined },
       () => '',
     ),
+  [APP_ROUTE_PATHS.vehicleStockReports]: vehicleStockReportsActions,
   [APP_ROUTE_PATHS.vehicleStockSaleNew]: vehicleSaleNewActions,
   [APP_ROUTE_PATHS.purchaseOrders]: (c) =>
     mapRegistryActionsToPalette([createPurchaseOrderListActions(c.translations.finance).create], c.role, {}, { navigate: c.navigate }, () => ''),

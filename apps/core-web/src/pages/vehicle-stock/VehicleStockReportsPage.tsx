@@ -1,9 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { Download } from 'lucide-react'
-import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { TableSkeleton } from '@/components/ui/skeleton-presets'
@@ -13,12 +11,17 @@ import { useVehicleStockAgeReport, useVehicleStockMarginReport, type VehicleStoc
 import { downloadCsv, serializeCsv } from '@/lib/csv'
 import { formatCurrency, formatDate, formatPercent } from '@/lib/format'
 import type { TFunction } from 'i18next'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useVehicleStockReportsActions } from '@/features/actions/use-vehicle-stock-reports-actions'
+import {
+  VEHICLE_STOCK_REPORT_AGE_BUCKETS,
+  type VehicleStockReportTab,
+  type VehicleStockReportsActionContext,
+} from '@/features/actions/vehicle-stock-reports-actions'
 
-type ReportTab = 'age' | 'margin'
+type ReportTab = VehicleStockReportTab
 
 type ReportsTranslate = TFunction<'vehicleStock'>
-
-const AGE_BUCKET_KEYS = ['0_30', '31_60', '61_90', '91_180', 'over_180', 'over_90'] as const
 
 function csvAmount(value: string | null): string {
   return value ? value.replace('.', ',') : ''
@@ -100,15 +103,6 @@ export default function VehicleStockReportsPage() {
 
   const emDash = t('shared.emDash')
 
-  const ageBuckets = useMemo(
-    () =>
-      AGE_BUCKET_KEYS.map((value) => ({
-        value,
-        label: t(`reports.ageBuckets.${value}`),
-      })),
-    [t],
-  )
-
   const formatRole = (role: string) => {
     const key = `reports.roles.${role}` as 'reports.roles.USED'
     return t(key, { defaultValue: role })
@@ -146,6 +140,19 @@ export default function VehicleStockReportsPage() {
     setPage(1)
   }
 
+  const actionRecord = { tab, page, pageCount: pageCount ?? 0 }
+  const actionContext: VehicleStockReportsActionContext = {
+    navigate,
+    exportCsv: () => downloadCsv(
+      tab === 'age' ? serializeStockAgeCsv(stockAgeTableRows, t) : serializeMarginCsv(marginTableRows, t),
+      tab === 'age' ? t('reports.csvAgeFilename') : t('reports.csvMarginFilename'),
+    ),
+    changeTab,
+    setBucket: (next) => { setBucket(next); setPage(1) },
+    changePage: (delta) => setPage((current) => current + delta),
+  }
+  const { role, actions: reportActions } = useVehicleStockReportsActions(t, actionRecord, actionContext)
+
   const ageHeaders = [
     t('reports.ageTable.vehicle'),
     t('reports.ageTable.vin'),
@@ -179,31 +186,27 @@ export default function VehicleStockReportsPage() {
           <p className="text-muted-foreground">{t('reports.description')}</p>
         </div>
         <div className="flex gap-2 max-sm:flex-wrap">
-          <Button variant="outline" onClick={() => navigate('/vehicle-stock')}>{t('reports.stock')}</Button>
-          <Button onClick={() => downloadCsv(
-            tab === 'age' ? serializeStockAgeCsv(stockAgeTableRows, t) : serializeMarginCsv(marginTableRows, t),
-            tab === 'age' ? t('reports.csvAgeFilename') : t('reports.csvMarginFilename'),
-          )}>
-            <Download className="mr-2 h-4 w-4" /> {t('reports.exportCsv')}
-          </Button>
+          <RegistryActionButton action={reportActions.stock} record={actionRecord} runContext={actionContext} role={role} showIcon={false} variant="outline" />
+          <RegistryActionButton action={reportActions.exportCsv} record={actionRecord} runContext={actionContext} role={role} variant="default" />
         </div>
       </div>
 
       <div className="flex gap-2" role="tablist" aria-label={t('reports.tabsAria')}>
-        <Button role="tab" aria-selected={tab === 'age'} variant={tab === 'age' ? 'default' : 'outline'} onClick={() => changeTab('age')}>{t('reports.ageTab')}</Button>
-        <Button role="tab" aria-selected={tab === 'margin'} variant={tab === 'margin' ? 'default' : 'outline'} onClick={() => changeTab('margin')}>{t('reports.marginTab')}</Button>
+        <RegistryActionButton action={reportActions.showAge} record={actionRecord} runContext={actionContext} role={role} showIcon={false} ariaRole="tab" aria-selected={tab === 'age'} variant={tab === 'age' ? 'default' : 'outline'} />
+        <RegistryActionButton action={reportActions.showMargin} record={actionRecord} runContext={actionContext} role={role} showIcon={false} ariaRole="tab" aria-selected={tab === 'margin'} variant={tab === 'margin' ? 'default' : 'outline'} />
       </div>
 
       {tab === 'age' ? (
         <>
           <div className="flex flex-wrap gap-2" aria-label={t('reports.ageFilterAria')}>
-            <Button size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} onClick={() => { setBucket('ALL'); setPage(1) }}>{t('reports.filtersAll')}</Button>
-            {ageBuckets.map((item) => {
-              const count = item.value === 'over_90'
+            <RegistryActionButton action={reportActions.bucketAll} record={actionRecord} runContext={actionContext} role={role} showIcon={false} size="sm" variant={bucket === 'ALL' ? 'default' : 'outline'} />
+            {reportActions.buckets.map((action, index) => {
+              const value = VEHICLE_STOCK_REPORT_AGE_BUCKETS[index]
+              const count = value === 'over_90'
                 ? ageReport.data?.summary.over_90_count ?? 0
-                : ageReport.data?.summary.bucket_counts[item.value] ?? 0
+                : ageReport.data?.summary.bucket_counts[value] ?? 0
               return (
-                <Button key={item.value} size="sm" variant={bucket === item.value ? 'default' : 'outline'} onClick={() => { setBucket(item.value); setPage(1) }}>{item.label} ({count})</Button>
+                <RegistryActionButton key={value} action={action} record={actionRecord} runContext={actionContext} role={role} showIcon={false} size="sm" variant={bucket === value ? 'default' : 'outline'} label={`${action.label} (${count})`} />
               )
             })}
             <Select value={inventoryRole} onValueChange={(value) => { setInventoryRole(value); setPage(1) }}>
@@ -274,8 +277,8 @@ export default function VehicleStockReportsPage() {
       <div className="flex items-center justify-between text-sm">
         <span>{t('reports.pageSummary', { page, total: pageCount ?? 0 })}</span>
         <div className="flex gap-2">
-          <Button variant="outline" disabled={page <= 1} onClick={() => setPage((current) => current - 1)}>{t('reports.paginationPrev')}</Button>
-          <Button variant="outline" disabled={page >= (pageCount ?? 0)} onClick={() => setPage((current) => current + 1)}>{t('reports.paginationNext')}</Button>
+          <RegistryActionButton action={reportActions.previousPage} record={actionRecord} runContext={actionContext} role={role} showIcon={false} variant="outline" />
+          <RegistryActionButton action={reportActions.nextPage} record={actionRecord} runContext={actionContext} role={role} showIcon={false} variant="outline" />
         </div>
       </div>
       {activeRows.length === 0 && !isLoading ? (
