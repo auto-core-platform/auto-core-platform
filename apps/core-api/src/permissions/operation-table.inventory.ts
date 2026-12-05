@@ -173,6 +173,33 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'LaborPackageController.list': op('labor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'LaborPackageController.applicable': op(
+    'labor.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'LaborPackageController.get': op('labor.read', BACK_OFFICE_DEMO, 'tenant'),
+  'LaborPackageController.create': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'LaborPackageController.update': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'LaborPackageController.addVersion': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
+  'LaborPackageController.updateVersion': op(
+    'labor.operation.manage',
+    BACK_OFFICE,
+    'tenant',
+  ),
   'LaborController.getCategories': op('labor.read', BACK_OFFICE_DEMO, 'tenant'),
   'LaborController.createCategory': op(
     'labor.category.manage',

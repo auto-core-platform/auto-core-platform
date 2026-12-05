@@ -38,6 +38,7 @@ type UseWorkOrderDetailActionBindingOptions = {
   access: Access
   checkout: CheckoutState
   openFitmentSearch: (taskId: string) => void
+  openPackagePicker: (taskId: string) => void
   requestDeleteTask: (taskId: string) => void
 }
 
@@ -51,6 +52,7 @@ export function useWorkOrderDetailActionBinding({
   access,
   checkout,
   openFitmentSearch,
+  openPackagePicker,
   requestDeleteTask,
 }: UseWorkOrderDetailActionBindingOptions) {
   const { t } = useTranslation('workshop')
@@ -103,6 +105,7 @@ export function useWorkOrderDetailActionBinding({
         reopenTask: handleReopenTask,
         addTask: () => newTaskInputRef.current?.focus(),
         openFitmentSearch,
+        openPackagePicker,
         requestDeleteTask,
         addNoticeTask: (noticeId) => void runAddNoticeTask(noticeId),
       },
@@ -114,6 +117,7 @@ export function useWorkOrderDetailActionBinding({
       navigate,
       order.customer,
       openFitmentSearch,
+      openPackagePicker,
       requestDeleteTask,
       runAddNoticeTask,
       setIsCheckoutOpen,

@@ -189,6 +189,7 @@
     "VENDOR": "Vendor",
     "PART": "Parts",
     "LABOR_STANDARD_TIME": "Labor standard times",
+    "LABOR_PACKAGE": "Labor packages",
     "LABOR_PRICE_GROUP": "Labor price groups",
     "VEHICLE_NOTICE": "Vehicle notices",
     "STOCK_OPENING_BALANCE": "Opening stock"

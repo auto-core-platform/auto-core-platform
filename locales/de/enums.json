@@ -189,6 +189,7 @@
     "VENDOR": "Lieferant",
     "PART": "Teile",
     "LABOR_STANDARD_TIME": "Vorgabezeiten",
+    "LABOR_PACKAGE": "Arbeitspakete",
     "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
     "VEHICLE_NOTICE": "Fahrzeughinweise",
     "STOCK_OPENING_BALANCE": "Eröffnungsbestand"

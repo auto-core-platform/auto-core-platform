@@ -208,6 +208,10 @@ vi.mock('@/components/labor/LaborCategoriesTab', () => ({
   LaborCategoriesTab: () => <div>Labor tab content</div>,
 }))
 
+vi.mock('@/components/labor/LaborPackagesSection', () => ({
+  LaborPackagesSection: () => <div>Labor packages content</div>,
+}))
+
 vi.mock('@/components/settings/EmployeeSettingsTab', () => ({
   EmployeeSettingsTab: () => <div>Employees tab content</div>,
 }))

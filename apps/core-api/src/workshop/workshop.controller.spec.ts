@@ -12,6 +12,7 @@ import { WorkshopSettingsController } from './workshop-settings.controller.js';
 import { WorkshopPlannerController } from './workshop-planner.controller.js';
 import { WorkshopBoardService } from './workshop-board.service.js';
 import { WorkshopCatalogLineService } from './workshop-catalog-line.service.js';
+import { WorkshopPackageLineService } from './workshop-package-line.service.js';
 import { WorkshopHolidayService } from './workshop-holiday.service.js';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopInvoiceService } from './workshop-invoice.service.js';
@@ -178,6 +179,7 @@ describe('WorkshopOrderTasksController', () => {
       controllers: [WorkshopOrderTasksController],
       providers: [
         { provide: WorkshopCatalogLineService, useValue: {} },
+        { provide: WorkshopPackageLineService, useValue: {} },
         { provide: WorkshopInspectionService, useValue: {} },
         { provide: WorkshopPickPartsService, useValue: {} },
         { provide: WorkshopTaskService, useValue: {} },

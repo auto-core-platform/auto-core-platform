@@ -157,6 +157,9 @@ model Tenant {
   employeeWorkScheduleDays         EmployeeWorkScheduleDay[]
   laborCategories                  LaborCategory[]
   laborPriceGroups                 LaborPriceGroup[]
+  laborPackages                    LaborPackage[]
+  laborPackageVersions             LaborPackageVersion[]
+  laborPackageItems                LaborPackageItem[]
   laborOperations                  LaborOperation[]
   laborFitments                    LaborFitment[]
   laborEntries                     LaborEntry[]
@@ -561,6 +564,11 @@ model LegalEntity {
   representatives                  String?
   payment_terms_days               Int                                   @default(14)
   payment_terms_text               String?
+  shop_supplies_enabled            Boolean                               @default(false)
+  shop_supplies_percent            Decimal?                              @db.Decimal(5, 2)
+  shop_supplies_base               ShopSuppliesBase                      @default(BOTH)
+  shop_supplies_cap_net            Decimal?                              @db.Decimal(10, 2)
+  shop_supplies_revenue_group      String?
   rksv_mode                        RksvMode                              @default(OFF)
   sites                            Site[]
   fiscal_registers                 FiscalRegister[]
@@ -1173,6 +1181,7 @@ model Brand {
   partsRequisitions        PartsRequisition[]
   marginRules              MarginRule[]
   laborOperationsMakeBrand LaborOperation[]        @relation("LaborOperationMakeBrand")
+  laborPackages            LaborPackage[]
 
   @@unique([tenant_id, name]) // tenant-scoped
   @@unique([tenant_id, normalized_name]) // tenant-scoped canonical name
@@ -1331,6 +1340,8 @@ model CatalogItem {
   revision                 BigInt                 @default(0)
   createdAt                DateTime               @default(now())
   updatedAt                DateTime               @updatedAt
+
+  laborPackageItems LaborPackageItem[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
@@ -3815,6 +3826,7 @@ model InvoiceItem {
   line_total          Decimal?      @db.Decimal(10, 2)
   revenue_group_name  String? // Snapshot for accounting export
   accounting_snapshot Json?
+  is_shop_supplies    Boolean       @default(false)
 
   credit_note_items CreditNoteItem[]
 
@@ -5155,6 +5167,9 @@ model WorkshopTaskLineItem {
   actual_hours              Decimal?                         @db.Decimal(10, 2)
   internal_cost_rate        Decimal?                         @db.Decimal(10, 2)
   deferred_part_reservation Boolean                          @default(false)
+  package_version_id        String?                          @db.Uuid
+  package_version           LaborPackageVersion?             @relation(fields: [tenant_id, package_version_id], references: [tenant_id, id], onDelete: Restrict)
+  package_group_id          String?                          @db.Uuid
   parts_reservations        PartsReservation[]
   warranty_claim_lines      WarrantyClaimLine[]
   invoice_items             InvoiceItem[]
@@ -5166,6 +5181,7 @@ model WorkshopTaskLineItem {
   @@index([labor_operation_id])
   @@index([catalog_item_id])
   @@index([labor_category_id])
+  @@index([tenant_id, package_version_id])
   @@index([tenant_id, type, part_execution_status], map: "idx_workshop_task_line_items_part_status")
   @@map("workshop_task_line_items")
 }
@@ -5604,6 +5620,7 @@ model LaborOperation {
   is_active       Boolean                @default(true)
   fitments        LaborFitment[]
   task_line_items WorkshopTaskLineItem[]
+  package_items   LaborPackageItem[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -5661,6 +5678,94 @@ enum ImportEntityType {
   VEHICLE_NOTICE
   LABOR_STANDARD_TIME
   LABOR_PRICE_GROUP
+  LABOR_PACKAGE
+}
+
+enum ShopSuppliesBase {
+  LABOR
+  PARTS
+  BOTH
+}
+
+enum LaborPackageItemType {
+  LABOR
+  PART
+  TEXT
+}
+
+model LaborPackage {
+  id            String                @id @default(uuid()) @db.Uuid
+  tenant_id     String
+  tenant        Tenant                @relation(fields: [tenant_id], references: [id])
+  code          String
+  name          String
+  make_brand_id Int?
+  makeBrand     Brand?                @relation(fields: [make_brand_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  description   String?
+  is_active     Boolean               @default(true)
+  versions      LaborPackageVersion[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, code])
+  @@index([tenant_id])
+  @@index([make_brand_id])
+  @@map("labor_packages")
+}
+
+model LaborPackageVersion {
+  id              String                 @id @default(uuid()) @db.Uuid
+  tenant_id       String
+  tenant          Tenant                 @relation(fields: [tenant_id], references: [id])
+  package_id      String                 @db.Uuid
+  package         LaborPackage           @relation(fields: [tenant_id, package_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: Cascade)
+  version         Int
+  valid_from      DateTime               @db.Date
+  valid_to        DateTime?              @db.Date
+  fixed_price_net Decimal?               @db.Decimal(10, 2)
+  fit_make        String?
+  fit_model       String?
+  fit_year_from   Int?
+  fit_year_to     Int?
+  items           LaborPackageItem[]
+  task_lines      WorkshopTaskLineItem[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, package_id, version])
+  @@index([tenant_id])
+  @@index([package_id, valid_from])
+  @@map("labor_package_versions")
+}
+
+model LaborPackageItem {
+  id                 String               @id @default(uuid()) @db.Uuid
+  tenant_id          String
+  tenant             Tenant               @relation(fields: [tenant_id], references: [id])
+  version_id         String               @db.Uuid
+  version            LaborPackageVersion  @relation(fields: [tenant_id, version_id], references: [tenant_id, id], onDelete: Cascade, onUpdate: Cascade)
+  sort_order         Int                  @default(0)
+  type               LaborPackageItemType
+  description        String?
+  labor_operation_id String?              @db.Uuid
+  labor_operation    LaborOperation?      @relation(fields: [tenant_id, labor_operation_id], references: [tenant_id, id], onDelete: Restrict)
+  catalog_item_id    String?
+  catalog_item       CatalogItem?         @relation(fields: [catalog_item_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  quantity           Decimal              @default(1) @db.Decimal(10, 3)
+  unit_price         Decimal?             @db.Decimal(10, 2)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([tenant_id])
+  @@index([version_id])
+  @@index([labor_operation_id])
+  @@index([catalog_item_id])
+  @@map("labor_package_items")
 }
 
 enum ImportJobStatus {

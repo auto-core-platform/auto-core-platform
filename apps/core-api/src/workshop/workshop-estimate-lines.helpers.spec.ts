@@ -124,4 +124,30 @@ describe('workshop estimate lines', () => {
       },
     ]);
   });
+
+  it('does not block a package text line but still blocks an ordinary zero-price line', () => {
+    const packageText: EstimateSourceLine = {
+      ...labor('line-text', '1', '0'),
+      type: 'FEE',
+      item_no: 'TEXT',
+      description: 'Hinweis',
+      package_version_id: 'ver-1',
+    };
+    const manualTextNoPackage: EstimateSourceLine = {
+      ...packageText,
+      id: 'line-manual',
+      package_version_id: null,
+    };
+
+    expect(
+      collectEstimateCustomerSendBlockers([
+        packageText,
+        manualTextNoPackage,
+        labor('line-zero', '1', '0'),
+      ]).map((blocker) => [blocker.code, blocker.source_line_id]),
+    ).toEqual([
+      ['ZERO_UNIT_PRICE', 'line-manual'],
+      ['ZERO_UNIT_PRICE', 'line-zero'],
+    ]);
+  });
 });

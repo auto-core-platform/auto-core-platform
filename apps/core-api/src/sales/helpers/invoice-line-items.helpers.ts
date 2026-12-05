@@ -26,6 +26,7 @@ export type ExistingDraftItemDiscountSource = {
   description?: string | null;
   line_discount_type?: DiscountType | null;
   line_discount_value?: Prisma.Decimal | null;
+  is_shop_supplies?: boolean;
 };
 
 export type BuildFormattedInvoiceItemsOptions = {
@@ -88,13 +89,17 @@ async function assertWorkshopLineItemsBelongToTenant(
   }
 }
 
-function consumeMatchingItemDiscount(
+function consumeMatchingItem(
   item: InvoiceLineInput,
   pool: ExistingDraftItemDiscountSource[],
 ): {
   lineDiscountType: DiscountType | null;
   lineDiscountValue: Prisma.Decimal | null;
+  isShopSupplies: boolean;
 } {
+  const index = findMatchingExistingItemIndex(item, pool);
+  const matched = index === -1 ? null : pool.splice(index, 1)[0];
+  const isShopSupplies = matched?.is_shop_supplies === true;
   if (
     item.lineDiscountType &&
     item.lineDiscountValue !== undefined &&
@@ -103,16 +108,13 @@ function consumeMatchingItemDiscount(
     return {
       lineDiscountType: item.lineDiscountType,
       lineDiscountValue: new Prisma.Decimal(item.lineDiscountValue),
+      isShopSupplies,
     };
   }
-  const index = findMatchingExistingItemIndex(item, pool);
-  if (index === -1) {
-    return { lineDiscountType: null, lineDiscountValue: null };
-  }
-  const [matched] = pool.splice(index, 1);
   return {
-    lineDiscountType: matched.line_discount_type ?? null,
-    lineDiscountValue: matched.line_discount_value ?? null,
+    lineDiscountType: matched?.line_discount_type ?? null,
+    lineDiscountValue: matched?.line_discount_value ?? null,
+    isShopSupplies,
   };
 }
 
@@ -214,10 +216,8 @@ export async function buildFormattedInvoiceItems(
 
     const quantity = new Prisma.Decimal(item.quantity);
     const unitPrice = new Prisma.Decimal(item.unitPrice);
-    const { lineDiscountType, lineDiscountValue } = consumeMatchingItemDiscount(
-      item,
-      existingPool,
-    );
+    const { lineDiscountType, lineDiscountValue, isShopSupplies } =
+      consumeMatchingItem(item, existingPool);
 
     formattedItems.push({
       tenant_id: tenantId,
@@ -231,6 +231,7 @@ export async function buildFormattedInvoiceItems(
       line_discount_value: lineDiscountValue,
       line_total: quantity.mul(unitPrice),
       revenue_group_name: revenueGroupName,
+      is_shop_supplies: isShopSupplies,
     });
 
     return {

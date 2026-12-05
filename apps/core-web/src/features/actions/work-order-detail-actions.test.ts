@@ -126,3 +126,26 @@ describe('add campaign task registry action', () => {
   })
 })
 
+
+describe('add package registry action', () => {
+  const childId = `${ENTITY_ACTION_IDS.workOrderAddPackage}.task1`
+
+  it('opens the package picker of the task on the page and via ?action from Cmd+K', () => {
+    const navigate = vi.fn()
+    const openPackagePicker = vi.fn()
+    const record = order()
+    const pageContext: WorkOrderDetailActionContext = { navigate, page: { openPackagePicker } }
+    findEntityActionById(definitions, childId, record, pageContext)?.run(record, pageContext)
+    expect(openPackagePicker).toHaveBeenCalledWith('task-1')
+
+    const paletteContext: WorkOrderDetailActionContext = { navigate }
+    findEntityActionById(definitions, childId, record, paletteContext)?.run(record, paletteContext)
+    expect(navigate).toHaveBeenCalledWith('/workshop/orders/order-1?action=workOrder.addPackage.task1')
+  })
+
+  it('is back office only and hidden once the order is invoiced', () => {
+    expect(visibleIds('TECH', order())).not.toContain(ENTITY_ACTION_IDS.workOrderAddPackage)
+    expect(visibleIds('ADMIN', order())).toContain(ENTITY_ACTION_IDS.workOrderAddPackage)
+    expect(visibleIds('ADMIN', order({ status: 'INVOICED' }))).not.toContain(ENTITY_ACTION_IDS.workOrderAddPackage)
+  })
+})

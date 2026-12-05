@@ -225,6 +225,28 @@ export const LABOR_PRICE_GROUP_TEMPLATE: ImportTemplateDefinition = {
   csv_header: 'external_id;code;name;hourly_rate;is_active',
 };
 
+/** Package versions (labor_packages.csv); the items file adds package_version_external_id and line_no. */
+export const LABOR_PACKAGE_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.LABOR_PACKAGE,
+  fields: [
+    { key: 'external_id', label_de: 'Paketversions-Nr', required: true },
+    { key: 'code', label_de: 'Code', required: true },
+    { key: 'name', label_de: 'Name', required: true },
+    { key: 'make', label_de: 'Marke', required: false },
+    { key: 'description', label_de: 'Beschreibung', required: false },
+    { key: 'is_active', label_de: 'Aktiv', required: false },
+    { key: 'version', label_de: 'Version', required: true },
+    { key: 'valid_from', label_de: 'Gültig ab', required: true },
+    { key: 'valid_to', label_de: 'Gültig bis', required: false },
+    { key: 'fixed_price_net', label_de: 'Festpreis netto', required: false },
+    { key: 'fitment_model', label_de: 'Modell', required: false },
+    { key: 'fitment_year_from', label_de: 'Baujahr von', required: false },
+    { key: 'fitment_year_to', label_de: 'Baujahr bis', required: false },
+  ],
+  csv_header:
+    'external_id;code;name;make;description;is_active;version;valid_from;valid_to;fixed_price_net;fitment_model;fitment_year_from;fitment_year_to',
+};
+
 export const LABOR_STANDARD_TIME_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.LABOR_STANDARD_TIME,
   fields: [
