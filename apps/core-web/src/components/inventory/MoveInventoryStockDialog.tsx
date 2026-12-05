@@ -9,7 +9,6 @@ import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -106,13 +105,13 @@ export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone }: M
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[425px]">
+      <DialogContent aria-describedby={undefined} className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[425px]">
         <form onSubmit={handleSubmit} noValidate>
           <DialogHeader>
             <DialogTitle>{t('moveStock.title')}</DialogTitle>
-            <DialogDescription className="break-words">
+            <p className="break-words text-sm text-muted-foreground">
               {item.sku} · {item.name}
-            </DialogDescription>
+            </p>
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <BinSelect

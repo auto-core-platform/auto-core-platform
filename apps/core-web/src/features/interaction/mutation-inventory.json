@@ -30,6 +30,13 @@
       "serverConfirmedReason": "Receiving stock writes a ledger entry. On-hand quantity is derived, so the client must not show a new quantity before the server confirms it."
     },
     {
+      "operationId": "inventory.item.move",
+      "owningHook": "useMoveInventoryStock",
+      "sourceFile": "api/inventory.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A stock move writes a ledger posting group. On-hand quantity per bin is derived and the server refuses reserved stock, so the client must not show new quantities before the server confirms it."
+    },
+    {
       "operationId": "inventory.item.adjust",
       "owningHook": "useAdjustInventoryStock",
       "sourceFile": "api/inventory.ts",
