@@ -1,8 +1,8 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { useDeletePurchaseOrder, usePurchaseOrders } from '@/api/purchase-orders'
 import { Button } from '@/components/ui/button'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Plus } from 'lucide-react'
 import { formatDate } from '@/lib/format'
@@ -13,13 +13,12 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { DataTablePendingIcon, InteractionErrorMarker, isDataTablePendingRow } from '@/components/data-table/data-table-states'
 import type { PendingCreateRow } from '@/features/interaction/use-list-pending-create'
 import type { PurchaseOrder } from '@/api/types'
-import { useAccess } from '@/access/use-access'
-import { ENTITY_ACTION_IDS, toDataTableContextActions } from '@/features/actions/entity-action'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { createPurchaseOrderListActions } from '@/features/actions/purchasing-vendor-actions'
 import { toast } from 'sonner'
 import { DASHBOARD_WIDGET_SOURCE_PURCHASE_ORDERS } from '@/features/dashboard-widgets/sources'
+import { useFinanceRemovableList } from '@/features/actions/use-finance-removable-list'
 import { getErrorMessage } from '@/lib/error-utils'
-import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { usePurchaseOrderPendingCreate } from './usePurchaseOrderPendingCreate'
 
@@ -58,14 +57,7 @@ function getPurchaseOrderTableLoadingState(
 }
 
 export default function PurchaseOrderList() {
-    const { t } = useTranslation('finance')
-    useEffect(() => {
-        void ensureNamespaceLoaded('finance')
-    }, [])
-
-    const navigate = useNavigate()
-    const access = useAccess()
-    const listActions = useMemo(() => createPurchaseOrderListActions(t), [t])
+    const { t, rowBehaviourFor } = useFinanceRemovableList(createPurchaseOrderListActions, '/purchase-orders')
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const { data: responseData, isLoading, dataUpdatedAt } = usePurchaseOrders(queryParams)
     const deleteMutation = useDeletePurchaseOrder()
@@ -147,13 +139,7 @@ export default function PurchaseOrderList() {
                 bypassSkeleton={tableLoading.bypassSkeleton}
                 searchColumn="order_number"
                 searchPlaceholder={t('purchaseOrders.list.searchPlaceholder')}
-                rowBehaviour={{
-                  onRowClick: (row) => navigate(`/purchase-orders/${row.id}`),
-                  getRowContextActions: (row) =>
-                    toDataTableContextActions([listActions.remove], access, row, {
-                      onDelete: handleDelete,
-                    }),
-                }}
+                rowBehaviour={rowBehaviourFor({ onDelete: handleDelete })}
                 {...tableState}
             />
         </>

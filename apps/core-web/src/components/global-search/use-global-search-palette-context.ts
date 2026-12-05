@@ -188,15 +188,16 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   const reportsRecord = useVehicleStockReportsPaletteRecord()
   const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)
+  const contextEnabled = open && !entityPrefixFilter
   const { recordData, recordSection } = usePaletteRecordActions(
     recordRef,
     access,
-    open && !entityPrefixFilter,
+    contextEnabled,
     query,
     translations,
     selectEffectiveCapabilities(session)?.pickerl57a === true,
   )
-  const pageItems = open && !entityPrefixFilter
+  const pageItems = contextEnabled
     ? filterPaletteContextActions(
         listPageActions({ location, navigate, access, translations, inventoryT, dueCount, reportsRecord }),
         query,

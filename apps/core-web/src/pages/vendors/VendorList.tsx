@@ -1,8 +1,6 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useAccess } from '@/access/use-access'
 import { useDeleteVendor, useVendors } from '@/api/vendors'
 import { VendorDialog } from './VendorDialog'
 import { Badge } from '@/components/ui/badge'
@@ -14,12 +12,12 @@ import { DataTableColumnHeader } from '@/components/data-table/data-table-column
 import type { Vendor } from '@/api/types'
 import { toast } from 'sonner'
 import { DASHBOARD_WIDGET_SOURCE_VENDORS } from '@/features/dashboard-widgets/sources'
-import { ENTITY_ACTION_IDS, toDataTableContextActions } from '@/features/actions/entity-action'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { createVendorListActions } from '@/features/actions/purchasing-vendor-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { useFinanceRemovableList } from '@/features/actions/use-finance-removable-list'
 import { useActionDialogParam } from '@/features/actions/use-action-dialog-param'
 import { getErrorMessage } from '@/lib/error-utils'
-import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import { useVendorPendingCreate } from './useVendorPendingCreate'
 
@@ -99,14 +97,7 @@ function parseVendorListData(responseData: ReturnType<typeof useVendors>['data']
 }
 
 export default function VendorList() {
-    const { t } = useTranslation('finance')
-    useEffect(() => {
-        void ensureNamespaceLoaded('finance')
-    }, [])
-
-    const navigate = useNavigate()
-    const access = useAccess()
-    const listActions = useMemo(() => createVendorListActions(t), [t])
+    const { t, access, listActions, rowBehaviourFor } = useFinanceRemovableList(createVendorListActions, '/vendors')
     const { queryParams, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
     const { data: responseData, isLoading, dataUpdatedAt } = useVendors(queryParams)
     const handleDelete = useVendorDelete(t)
@@ -142,13 +133,7 @@ export default function VendorList() {
                 bypassSkeleton={pending.rows.length !== data.length}
                 searchColumn="name"
                 searchPlaceholder={t('vendors.list.searchPlaceholder')}
-                rowBehaviour={{
-                  onRowClick: (row) => navigate(`/vendors/${row.id}`),
-                  getRowContextActions: (row) =>
-                    toDataTableContextActions([listActions.remove], access, row, {
-                      onDelete: handleDelete,
-                    }),
-                }}
+                rowBehaviour={rowBehaviourFor({ onDelete: handleDelete })}
                 {...tableState}
             />
 
