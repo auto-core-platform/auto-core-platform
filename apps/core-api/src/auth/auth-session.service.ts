@@ -1,6 +1,7 @@
 import {
   ForbiddenException,
   Injectable,
+  Logger,
   Optional,
   ServiceUnavailableException,
   UnauthorizedException,
@@ -145,6 +146,8 @@ const USER_ACCESS_SELECT = {
 
 @Injectable()
 export class AuthSessionService {
+  private readonly logger = new Logger(AuthSessionService.name);
+
   constructor(
     private readonly systemPrisma: SystemPrismaService,
     private readonly landingDemoGrants: LandingDemoSignInGrantService,
@@ -373,7 +376,11 @@ export class AuthSessionService {
     // Authorization reads tenant and role from Postgres, so claims are not authoritative.
     try {
       await this.syncUserClaimsFromRecord(userRecord, requestedMembership);
-    } catch {
+    } catch (error) {
+      this.logger.error(
+        'Firebase claims sync failed during switchTenant.',
+        error instanceof Error ? error.stack : String(error),
+      );
       throw new ServiceUnavailableException(
         'Identity provider is unavailable.',
       );

@@ -1,4 +1,4 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import {
   ForbiddenException,
   ServiceUnavailableException,
@@ -441,9 +441,12 @@ describe('AuthSessionService.switchTenant', () => {
   }
 
   function setup(
-    roles: { a: string; b: string } = { a: 'ADMIN', b: 'ADMIN' },
-    activeTenantId = TENANT_A,
+    options: {
+      activeTenantId?: string;
+      memberships?: ReturnType<typeof membership>[];
+    } = {},
   ) {
+    const { activeTenantId = TENANT_A } = options;
     const user = {
       id: 'user-1',
       firebaseUid: 'firebase-user-1',
@@ -452,9 +455,9 @@ describe('AuthSessionService.switchTenant', () => {
       active_site_id: null,
       locale: null,
       platformAdmin: null,
-      memberships: [
-        membership(TENANT_A, roles.a),
-        membership(TENANT_B, roles.b),
+      memberships: options.memberships ?? [
+        membership(TENANT_A, 'ADMIN'),
+        membership(TENANT_B, 'ADMIN'),
       ],
     };
     const update = asyncMock().mockResolvedValue({});
@@ -565,19 +568,8 @@ describe('AuthSessionService.switchTenant', () => {
   });
 
   it('throws 403 for an inactive requested membership', async () => {
-    mockFirebase({});
-    const { service, update, realtime } = setup();
-    const prisma = service['systemPrisma'] as unknown as {
-      user: { findFirst: ReturnType<typeof asyncMock> };
-    };
-    prisma.user.findFirst.mockResolvedValue({
-      id: 'user-1',
-      firebaseUid: 'firebase-user-1',
-      email: 'user@example.com',
-      active_tenant_id: TENANT_A,
-      active_site_id: null,
-      locale: null,
-      platformAdmin: null,
+    const auth = mockFirebase({});
+    const { service, update, updateMany, realtime } = setup({
       memberships: [
         membership(TENANT_A, 'ADMIN'),
         membership(TENANT_B, 'ADMIN', { is_active: false }),
@@ -586,16 +578,33 @@ describe('AuthSessionService.switchTenant', () => {
     await expect(
       service.switchTenant(authUser, TENANT_B),
     ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(auth.getUser).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(realtime.emitSiteContextUpdated).not.toHaveBeenCalled();
+    expect(realtime.emitClaimsUpdated).not.toHaveBeenCalled();
+  });
+
+  it('throws 403 when a demo-only user requests a non-demo tenant', async () => {
+    const auth = mockFirebase({});
+    const { service, update, updateMany, realtime } = setup({
+      memberships: [membership(TENANT_A, 'DEMO'), membership(TENANT_B, 'DEMO')],
+    });
+    await expect(
+      service.switchTenant(authUser, 'tenant-non-demo'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(auth.getUser).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(realtime.emitSiteContextUpdated).not.toHaveBeenCalled();
     expect(realtime.emitClaimsUpdated).not.toHaveBeenCalled();
   });
 
   it('does not write to the DB when the requested tenant is already active', async () => {
     const auth = mockFirebase({});
-    const { service, update, updateMany, realtime } = setup(
-      { a: 'ADMIN', b: 'ADMIN' },
-      TENANT_B,
-    );
+    const { service, update, updateMany, realtime } = setup({
+      activeTenantId: TENANT_B,
+    });
     const session = await service.switchTenant(authUser, TENANT_B);
     expect(session.activeTenant.id).toBe(TENANT_B);
     expect(update).not.toHaveBeenCalled();
