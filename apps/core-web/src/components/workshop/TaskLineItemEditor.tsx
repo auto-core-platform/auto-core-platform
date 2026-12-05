@@ -5,7 +5,16 @@ import { CircleDollarSign, Clock3, Package, Receipt, Trash2 } from 'lucide-react
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { useLaborOperation } from '@/api/labor'
+import { isStagedLaborLoading, type LaborResolveContext, type LaborResolvedHint } from './labor-resolution'
+import {
+  buildLaborMetadata,
+  mergeLineItem,
+  patchLineItem,
+  sumLineItems,
+  toSafeQuantity,
+} from './task-line-item-edits'
+import { StagedLaborHint } from './StagedLaborHint'
+import { useStagedLabor } from './useStagedLaborResolution'
 import { useCatalogSearch } from '@/api/workshop'
 import type {
   CatalogPartSearchItem,
@@ -48,6 +57,8 @@ export interface TaskLineItem {
 
 export interface TaskLineItemEditorProps {
   workshopOrderId: string
+  /** With a vehicle and customer, labor time and rate follow the fitment and price group. */
+  laborContext?: LaborResolveContext
   taskId: string
   lineItems: TaskLineItem[]
   readOnly: boolean
@@ -62,6 +73,8 @@ interface StagedLineItemDraft {
   label: string
   laborOperationId?: string
   standardAw?: number | null
+  hint?: LaborResolvedHint | null
+  isResolving?: boolean
 }
 
 const STABLE_EMPTY_LABOR: LaborOperationSearchItem[] = []
@@ -96,6 +109,7 @@ function getEfficiencyBadgeClass(ratio: number) {
 
 export function TaskLineItemEditor({
   workshopOrderId,
+  laborContext,
   taskId,
   lineItems,
   readOnly,
@@ -124,16 +138,11 @@ export function TaskLineItemEditor({
     workshopOrderId,
     true,
   )
-  const stagedLaborOperationId =
-    stagedLineItem?.type === 'LABOR' ? stagedLineItem.laborOperationId ?? '' : ''
   const {
-    data: stagedLaborOperation,
-    isFetching: isFetchingStagedLaborOperation,
-  } = useLaborOperation(stagedLaborOperationId)
-  const stagedLaborInternalCostRate =
-    typeof stagedLaborOperation?.internalCost === 'number'
-      ? stagedLaborOperation.internalCost
-      : null
+    resolveStagedLabor,
+    internalCostRate: stagedLaborInternalCostRate,
+    isFetchingOperation: isFetchingStagedLaborOperation,
+  } = useStagedLabor(laborContext, stagedLineItem, setStagedLineItem, setNewQty)
   const laborSuggestions = catalogSearch?.labor ?? STABLE_EMPTY_LABOR
   const partSuggestions = catalogSearch?.parts ?? STABLE_EMPTY_PARTS
 
@@ -181,24 +190,9 @@ export function TaskLineItemEditor({
 
   function addOrMergeLineItem(next: TaskLineItem) {
     if (readOnly) return
-    const existing = lineItems.find(
-      (lineItem) =>
-        lineItem.type === next.type &&
-        lineItem.itemNo.toLowerCase() === next.itemNo.toLowerCase(),
-    )
-
-    if (!existing) {
-      onLineItemsChange([...lineItems, next])
-    } else {
-      onLineItemsChange(
-        lineItems.map((lineItem) =>
-          lineItem.id === existing.id
-            ? { ...lineItem, qty: lineItem.qty + next.qty }
-            : lineItem,
-        ),
-      )
-      triggerMergeFeedback(existing.id)
-    }
+    const { items, mergedId } = mergeLineItem(lineItems, next)
+    onLineItemsChange(items)
+    if (mergedId) triggerMergeFeedback(mergedId)
 
     setNewQty('1')
     clearQuickEntry()
@@ -214,6 +208,7 @@ export function TaskLineItemEditor({
       laborOperationId: operation.id,
       standardAw: operation.standardAw,
     })
+    void resolveStagedLabor(operation)
     setSearchQuery(`${operation.code} · ${operation.description}`)
     setDebouncedSearchQuery('')
     setNewQty(String(operation.standardAw))
@@ -253,18 +248,8 @@ export function TaskLineItemEditor({
   }
 
   function confirmStagedItem() {
-    if (readOnly || !stagedLineItem) return
-    const qty = Number(newQty)
-    const safeQty = Number.isFinite(qty) && qty > 0 ? qty : 1
-    const stagedLaborMetadata =
-      stagedLineItem.type === 'LABOR'
-        ? {
-            laborOperationId: stagedLineItem.laborOperationId,
-            standardAw: stagedLineItem.standardAw ?? safeQty,
-            actualHours: null,
-            internalCostRate: stagedLaborInternalCostRate,
-          }
-        : {}
+    if (readOnly || !stagedLineItem || isStagedLaborMetadataLoading) return
+    const safeQty = toSafeQuantity(newQty)
 
     addOrMergeLineItem({
       id: `li-${taskId}-${lineItems.length + 1}`,
@@ -273,7 +258,7 @@ export function TaskLineItemEditor({
       description: stagedLineItem.description,
       qty: safeQty,
       unitPrice: stagedLineItem.unitPrice,
-      ...stagedLaborMetadata,
+      ...buildLaborMetadata(stagedLineItem, safeQty, stagedLaborInternalCostRate),
     })
   }
 
@@ -300,11 +285,7 @@ export function TaskLineItemEditor({
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.qty === nextQty) return
 
-    onLineItemsChange(
-      lineItems.map((lineItem) =>
-        lineItem.id === lineItemId ? { ...lineItem, qty: nextQty } : lineItem,
-      ),
-    )
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { qty: nextQty }))
   }
 
   function updateLineItemUnitPrice(lineItemId: string, nextUnitPrice: number) {
@@ -312,13 +293,7 @@ export function TaskLineItemEditor({
     const target = lineItems.find((lineItem) => lineItem.id === lineItemId)
     if (!target || target.unitPrice === nextUnitPrice) return
 
-    onLineItemsChange(
-      lineItems.map((lineItem) =>
-        lineItem.id === lineItemId
-          ? { ...lineItem, unitPrice: nextUnitPrice }
-          : lineItem,
-      ),
-    )
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { unitPrice: nextUnitPrice }))
   }
 
   function updateLaborActualHours(lineItemId: string, nextActualHours: number | null) {
@@ -327,13 +302,7 @@ export function TaskLineItemEditor({
     if (!target || target.type !== 'LABOR') return
     if ((target.actualHours ?? null) === nextActualHours) return
 
-    onLineItemsChange(
-      lineItems.map((lineItem) =>
-        lineItem.id === lineItemId
-          ? { ...lineItem, actualHours: nextActualHours }
-          : lineItem,
-      ),
-    )
+    onLineItemsChange(patchLineItem(lineItems, lineItemId, { actualHours: nextActualHours }))
   }
 
   function removeLineItem(lineItemId: string) {
@@ -349,19 +318,13 @@ export function TaskLineItemEditor({
     debouncedSearchQuery === normalizedSearchQuery &&
     !isSearchingCatalog &&
     hasResults
-  const isStagedLaborMetadataLoading =
-    stagedLineItem?.type === 'LABOR' &&
-    !!stagedLineItem.laborOperationId &&
-    isFetchingStagedLaborOperation
-  const partsSubtotal = lineItems
-    .filter((item) => item.type === 'PART')
-    .reduce((acc, item) => acc + item.qty * item.unitPrice, 0)
-  const feesSubtotal = lineItems
-    .filter((item) => item.type === 'FEE')
-    .reduce((acc, item) => acc + item.qty * item.unitPrice, 0)
-  const laborSubtotal = lineItems
-    .filter((item) => item.type === 'LABOR')
-    .reduce((acc, item) => acc + item.qty * item.unitPrice, 0)
+  const isStagedLaborMetadataLoading = isStagedLaborLoading(
+    stagedLineItem,
+    isFetchingStagedLaborOperation,
+  )
+  const partsSubtotal = sumLineItems(lineItems, 'PART')
+  const feesSubtotal = sumLineItems(lineItems, 'FEE')
+  const laborSubtotal = sumLineItems(lineItems, 'LABOR')
   const taskTotal = partsSubtotal + feesSubtotal + laborSubtotal
 
   return (
@@ -473,6 +436,7 @@ export function TaskLineItemEditor({
               {stagedLineItem.label}
             </p>
           )}
+          <StagedLaborHint draft={stagedLineItem} />
         </div>
       )}
 

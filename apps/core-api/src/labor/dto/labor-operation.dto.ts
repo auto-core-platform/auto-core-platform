@@ -132,6 +132,14 @@ export class ListLaborOperationsQueryDto {
   @IsUUID()
   categoryId?: string;
 
+  @ApiPropertyOptional({
+    description: 'Only operations of this make (and make-less ones)',
+  })
+  @IsOptional()
+  @Transform(({ value }) => parseOptionalNumber(value as unknown))
+  @IsInt()
+  makeBrandId?: number;
+
   @ApiPropertyOptional({ description: 'Filter by active status' })
   @IsOptional()
   @Transform(({ value }) => parseOptionalBoolean(value as unknown))
@@ -307,4 +315,27 @@ export class LaborOperationSearchResponseDto {
 
   @ApiProperty({ type: () => LaborOperationSearchMetaDto })
   meta!: LaborOperationSearchMetaDto;
+}
+
+export class ResolveLaborOperationQueryDto {
+  @ApiPropertyOptional({ description: 'Vehicle that selects the fitment time' })
+  @IsOptional()
+  @IsString()
+  vehicleId?: string;
+
+  @ApiPropertyOptional({
+    description: 'Customer whose price group selects the hourly rate',
+  })
+  @IsOptional()
+  @IsString()
+  customerId?: string;
+}
+
+export class ResolvedLaborOperationResponseDto {
+  @ApiProperty() standardAw!: number;
+  @ApiProperty() hourlyRate!: number;
+  @ApiProperty({ enum: ['FITMENT', 'OPERATION'] })
+  timeSource!: 'FITMENT' | 'OPERATION';
+  @ApiProperty({ enum: ['PRICE_GROUP', 'OPERATION'] })
+  rateSource!: 'PRICE_GROUP' | 'OPERATION';
 }

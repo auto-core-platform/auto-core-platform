@@ -7025,6 +7025,36 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "price_net": {
               "type": "string",
               "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+            },
+            "make_brand_id": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "standard_aw": {
+              "type": "string",
+              "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+            },
+            "time_source": {
+              "type": "string",
+              "enum": [
+                "FITMENT",
+                "OPERATION"
+              ]
+            },
+            "rate_source": {
+              "type": "string",
+              "enum": [
+                "PRICE_GROUP",
+                "OPERATION"
+              ]
             }
           },
           "required": [
@@ -16983,6 +17013,36 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             "price_net": {
               "type": "string",
               "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+            },
+            "make_brand_id": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "standard_aw": {
+              "type": "string",
+              "pattern": "^-?\\\\d+(\\\\.\\\\d+)?$"
+            },
+            "time_source": {
+              "type": "string",
+              "enum": [
+                "FITMENT",
+                "OPERATION"
+              ]
+            },
+            "rate_source": {
+              "type": "string",
+              "enum": [
+                "PRICE_GROUP",
+                "OPERATION"
+              ]
             }
           },
           "required": [

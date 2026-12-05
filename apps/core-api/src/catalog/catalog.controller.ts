@@ -3,7 +3,6 @@ import {
   ApiExtraModels,
   ApiConflictResponse,
   ApiOkResponse,
-  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -21,6 +20,12 @@ import {
   CatalogExternalSearchQueryDto,
 } from './dto/catalog-external-search-query.dto.js';
 
+import {
+  ApiLaborSearchQuery,
+  LaborSearch,
+  type LaborSearchParams,
+} from '../labor/labor-search-query.js';
+
 @ApiTags('catalog')
 @ApiExtraModels(CatalogExternalPartsItemDto, CatalogExternalLaborItemDto)
 @Controller('catalog')
@@ -32,17 +37,15 @@ export class CatalogController {
 
   @Get('search')
   @ApiOkResponse({ type: CatalogSearchResponseDto })
-  @ApiQuery({ name: 'q', required: true, schema: { type: 'string' } })
-  @ApiQuery({
-    name: 'workshopOrderId',
-    required: true,
-    schema: { type: 'string' },
-  })
+  @ApiLaborSearchQuery()
   search(
-    @Query('q') query: string,
-    @Query('workshopOrderId') workshopOrderId: string,
+    @LaborSearch() { query, workshopOrderId, makeBrandId }: LaborSearchParams,
   ) {
-    return this.catalogService.search(query, workshopOrderId);
+    return this.catalogService.search(
+      query ?? '',
+      workshopOrderId ?? '',
+      makeBrandId,
+    );
   }
 
   @Get('external/search')

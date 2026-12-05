@@ -106,6 +106,7 @@ function memberUser(principal: MatrixPrincipal): AuthenticatedUser {
       expiresAt: null,
       revokedAt: null,
       rateLimitPerMinute: 60,
+      publicApiWriteEnabled: true,
     });
   }
   return {
@@ -202,6 +203,7 @@ async function buildLegacyGuards(routes: readonly RegisteredRoute[]) {
           expiresAt: null,
           revokedAt: null,
           rateLimitPerMinute: 60,
+          publicApiWriteEnabled: true,
         }),
       consumeRateLimit: () => Promise.resolve({ allowed: true }),
       touchLastUsed: () => Promise.resolve(),

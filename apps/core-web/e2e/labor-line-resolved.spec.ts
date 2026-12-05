@@ -1,0 +1,132 @@
+import { test, expect } from '@playwright/test';
+import { WorkshopPOM } from './pom/WorkshopPOM';
+import { AutoCorePage } from './pom/AutoCorePage';
+import { DE_WORKSHOP } from './helpers/de-workshop';
+
+const WORKSHOP_ORDER_ID = 'WS-LABOR-RESOLVE-001';
+const LABOR_ID = '6f1c1f0e-3f5a-4c1e-9d63-5a3c1f0e3f5a';
+const tle = DE_WORKSHOP.taskLineEditor;
+
+const viewports = [
+  { name: '375', width: 375, height: 800 },
+  { name: '1280', width: 1280, height: 900 },
+];
+
+for (const viewport of viewports) {
+  test.describe(`Labor line: resolved time and rate (${viewport.name}px)`, () => {
+    test.use({ viewport: { width: viewport.width, height: viewport.height } });
+
+    test(`adds a labor line with the fitment time and price group rate at ${viewport.name}px`, async ({
+      page,
+    }, testInfo) => {
+      const workshop = new WorkshopPOM(page);
+      const vehicle = { make: 'Skoda', model: 'Octavia' };
+      const savedLineItems: unknown[] = [];
+      await workshop.mockOrderDetails(WORKSHOP_ORDER_ID, vehicle, savedLineItems);
+      let patchedItems: Array<Record<string, unknown>> = [];
+      await page.route(
+        AutoCorePage.apiRouteMatcher(
+          `/api/workshop/orders/${WORKSHOP_ORDER_ID}/tasks/TASK-1/line-items`,
+        ),
+        async (route) => {
+          const body = route.request().postDataJSON() as {
+            items: Array<Record<string, unknown>>;
+          };
+          patchedItems = body.items;
+          savedLineItems.splice(
+            0,
+            savedLineItems.length,
+            ...body.items.map((item, index) => ({
+              ...item,
+              id: `li-${index}`,
+            })),
+          );
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify(workshop.orderPayload(WORKSHOP_ORDER_ID, vehicle, savedLineItems)),
+          });
+        },
+      );
+
+      await page.route(AutoCorePage.apiRouteMatcher('/api/catalog/search'), async (route) => {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            labor: [
+              {
+                id: LABOR_ID,
+                code: 'BRK-001',
+                description: 'Brake pad replacement',
+                standardAw: 1,
+                hourlyRate: 100,
+                categoryName: null,
+              },
+            ],
+            parts: [],
+            meta: { laborCount: 1, partCount: 0, limit: 20 },
+          }),
+        });
+      });
+      await page.route(
+        AutoCorePage.apiRouteMatcher(`/api/labor/operations/${LABOR_ID}/resolved`),
+        async (route) => {
+          expect(route.request().url()).toContain('vehicleId=VEH-1');
+          expect(route.request().url()).toContain('customerId=CUST-1');
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              standardAw: 1.5,
+              hourlyRate: 80,
+              timeSource: 'FITMENT',
+              rateSource: 'PRICE_GROUP',
+            }),
+          });
+        },
+      );
+      await page.route(
+        AutoCorePage.apiRouteMatcher(`/api/labor/operations/${LABOR_ID}`),
+        async (route) => {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ id: LABOR_ID, internalCost: 40 }),
+          });
+        },
+      );
+
+      await workshop.gotoOrder(WORKSHOP_ORDER_ID);
+      await workshop.openTask('General Inspection');
+      await workshop.searchCatalog('brake');
+      await page.getByRole('option', { name: /BRK-001/ }).click();
+
+      await expect(page.getByText(tle.resolvedHint.both)).toBeVisible();
+      await expect(page.getByPlaceholder(tle.qtyPlaceholder)).toHaveValue('1.5');
+      await testInfo.attach(`labor-line-resolved-hint-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+
+      const addButton = page.getByRole('button', { name: tle.add });
+      await expect(addButton).toBeEnabled();
+      await addButton.click();
+
+      await expect(page.getByText('BRK-001').first()).toBeVisible();
+      expect(patchedItems).toEqual([
+        expect.objectContaining({
+          type: 'LABOR',
+          qty: 1.5,
+          unitPrice: 80,
+          standardAw: 1.5,
+        }),
+      ]);
+      await expect(page.getByText(tle.resolvedHint.both)).toHaveCount(0);
+      await testInfo.attach(`labor-line-resolved-added-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+    });
+  });
+}

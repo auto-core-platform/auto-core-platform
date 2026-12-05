@@ -16,6 +16,7 @@ import { PICKERL_TASK_TITLE } from '@/features/workshop/pickerl.constants'
 import type { WorkshopOrder, WorkshopTask, WorkshopTaskStatus } from '@/api/types'
 import { TaskLineItemEditor } from '@/components/workshop/TaskLineItemEditor'
 import type { TaskLineItem } from '@/components/workshop/TaskLineItemEditor'
+import type { LaborResolveContext } from '@/components/workshop/labor-resolution'
 import { TaskLineItemsSavingStatus } from '@/components/workshop/TaskLineItemsSavingStatus'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import {
@@ -172,6 +173,7 @@ function RepairTasksCard({
   newTaskInputRef,
 }: RepairTasksCardProps) {
   const { t } = useTranslation('workshop')
+  const laborContext = { vehicleId: order.vehicle_id, customerId: order.customer_id }
 
   return (
     <Card>
@@ -200,6 +202,7 @@ function RepairTasksCard({
             key={task.id}
             task={task}
             workshopOrderId={order.id}
+            laborContext={laborContext}
             totals={rawTaskTotals.get(task.id)}
             isExpanded={expandedTaskId === task.id}
             isLocked={isLocked}
@@ -352,6 +355,7 @@ function TaskQuickAddForm({
 interface TaskAccordionRowProps {
   task: WorkshopTask
   workshopOrderId: string
+  laborContext: LaborResolveContext
   totals: TaskTotals | undefined
   isExpanded: boolean
   isLocked: boolean
@@ -462,6 +466,7 @@ function TaskRowActions({
 function TaskAccordionRow({
   task,
   workshopOrderId,
+  laborContext,
   totals,
   isExpanded,
   isLocked,
@@ -586,6 +591,7 @@ function TaskAccordionRow({
 
           <TaskLineItemEditor
             workshopOrderId={workshopOrderId}
+            laborContext={laborContext}
             taskId={task.id}
             lineItems={lineItems}
             readOnly={isLocked}

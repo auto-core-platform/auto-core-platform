@@ -118,4 +118,9 @@ export class AuthSessionResponseDto {
 
   @ApiPropertyOptional()
   onlineBookingEnabled?: boolean;
+  @ApiPropertyOptional({
+    description:
+      'Tenant flag public_api_write (default off). Gates the write-scope picker for API keys.',
+  })
+  publicApiWriteEnabled?: boolean;
 }

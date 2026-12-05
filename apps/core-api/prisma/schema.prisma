@@ -55,6 +55,8 @@ model Tenant {
   custom_fields_enabled     Boolean         @default(false)
   /// AUT-1147 ADR-0041 feature flag `online_booking` (default OFF).
   online_booking_enabled    Boolean         @default(false)
+  /// AUT-1149 (ADR-0042 §7) per-tenant flag for public API write scopes (default OFF).
+  public_api_write_enabled  Boolean         @default(false)
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
