@@ -477,11 +477,13 @@ export class SalesOrderService {
 
   async remove(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     await this.prisma.$transaction(async (tx) => {
       const order = await tx.salesOrder.findFirst({
         where: {
           id,
           tenant_id: tenantId,
+          site_id: { in: authorizedSiteIds },
           status: SalesOrderStatus.DRAFT,
           invoice: null,
         },

@@ -97,6 +97,18 @@ function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
+function SalesOrderItemsWithPicking({ order }: { order: SalesOrder }) {
+  const access = useAccess()
+  const releasePicks = useSalesOrderReleasePicksHandler()
+  const canRelease = order.status !== 'INVOICED' && canUpdateSalesOrder(access)
+  return (
+    <SalesOrderItemsCard
+      order={order}
+      onReleaseLine={canRelease ? (itemId) => releasePicks(order.id, itemId) : undefined}
+    />
+  )
+}
+
 function SalesOrderReleasePicksHeaderButton({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
   const access = useAccess()
@@ -128,8 +140,6 @@ export default function SalesOrderDetail() {
     currentLabel: order?.order_number ?? t('orders.detail.breadcrumbFallback'),
   })
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
-  const access = useAccess()
-  const releasePicks = useSalesOrderReleasePicksHandler()
 
   if (!salesLocaleReady) {
     return <DetailSkeleton />
@@ -188,14 +198,7 @@ export default function SalesOrderDetail() {
         </div>
 
         <div className="lg:col-span-2">
-          <SalesOrderItemsCard
-            order={order}
-            onReleaseLine={
-              order.status !== 'INVOICED' && canUpdateSalesOrder(access)
-                ? (itemId) => releasePicks(order.id, itemId)
-                : undefined
-            }
-          />
+          <SalesOrderItemsWithPicking order={order} />
         </div>
       </div>
     </div>
