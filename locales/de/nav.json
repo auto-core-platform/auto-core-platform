@@ -195,6 +195,10 @@
       "createPurchaseBill": {
         "label": "Eingangsrechnung anlegen",
         "description": "Lieferantenrechnung mit Wareneingängen abgleichen."
+      },
+      "createTyreSet": {
+        "label": "Reifensatz einlagern",
+        "description": "Satz, Messung und Lager in einem Schritt"
       }
     }
   },

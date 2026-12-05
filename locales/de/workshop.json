@@ -160,7 +160,8 @@
     "onePoint": "1 Wert",
     "treadHigh": "Über 12 mm: bitte prüfen",
     "unevenWear": "Ungleichmäßiger Verschleiß",
-    "footnote": "Bewertung nach der geringsten gemessenen Profiltiefe je Rad."
+    "footnote": "Bewertung nach der geringsten gemessenen Profiltiefe je Rad.",
+    "changeDetails": "ändern"
   },
   "board": {
     "title": "Werkstattboard",

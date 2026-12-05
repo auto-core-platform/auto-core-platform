@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { UseFormReturn } from 'react-hook-form'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
@@ -140,6 +141,37 @@ function WheelColumn({ form, index, position, enterKeyHint, showHint, onPhoto, m
   )
 }
 
+function detailSummaryLines(form: Form, indices: number[], perWheel: boolean, t: TFunction<'workshop'>): string[] {
+  const wheels = form.getValues('wheels')
+  const shown = perWheel ? indices : indices.slice(0, 1)
+  return shown.map((index) => {
+    const wheel = wheels[index]
+    const text = [wheel.brand, wheel.model, wheel.size].filter(Boolean).join(' ')
+    const parts = [text, wheel.dot ? `DOT ${wheel.dot}` : ''].filter(Boolean).join(' · ')
+    return perWheel ? `${t(`tyreReport.positions.${wheel.position}`)}: ${parts}` : parts
+  })
+}
+
+function hasPrefilledDetails(form: Form, indices: number[]): boolean {
+  const wheels = form.getValues('wheels')
+  return indices.some((index) => Boolean(wheels[index].brand || wheels[index].size || wheels[index].dot))
+}
+
+/** Prefilled details stay out of the way: one line per axle and a button to change them. */
+function AxleDetailSummary({ form, indices, perWheel, onEdit }: { form: Form; indices: number[]; perWheel: boolean; onEdit: () => void }) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className="flex flex-wrap items-center gap-x-3" data-testid="axle-detail-summary">
+      <div className="min-w-0 text-sm">
+        {detailSummaryLines(form, indices, perWheel, t).map((line) => <p key={line} className="break-words">{line}</p>)}
+      </div>
+      <button type="button" className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" onClick={onEdit}>
+        {t('tyreReport.changeDetails')}
+      </button>
+    </div>
+  )
+}
+
 export type AxleKind = 'front' | 'rear' | 'spare'
 
 type Props = {
@@ -154,6 +186,8 @@ type Props = {
   onSeparateChange?: (separate: boolean) => void
   /** Open with "Rad einzeln" on (derived from the loaded wheel values). */
   initialPerWheel: boolean
+  /** Prefilled brand, model, size and DOT show as one summary line until the user asks to change them. */
+  collapseDetails?: boolean
   lastIndex: number
   onPhoto?: (file: File, index: number) => Promise<void>
   mediaUrls: Record<string, string>
@@ -184,10 +218,12 @@ function AxleDetails({ form, axle, indices, rearFollowsFront, perWheel, ariaPref
 }
 
 export function TyreAxleFields({
-  form, axle, indices, rearFollowsFront, separate = true, onSeparateChange, initialPerWheel, lastIndex, onPhoto, mediaUrls,
+  form, axle, indices, rearFollowsFront, separate = true, onSeparateChange, initialPerWheel, collapseDetails = false, lastIndex, onPhoto, mediaUrls,
 }: Props) {
   const { t } = useTranslation('workshop')
   const [perWheel, setPerWheel] = useState(initialPerWheel || indices.length === 1)
+  const [editingDetails, setEditingDetails] = useState(false)
+  const summarised = collapseDetails && !editingDetails && hasPrefilledDetails(form, indices)
   const titles = { front: t('tyreReport.axles.front'), rear: t('tyreReport.axles.rear'), spare: t('tyreReport.positions.SPARE') }
   const title = titles[axle]
   const wheels = form.getValues('wheels')
@@ -216,11 +252,14 @@ export function TyreAxleFields({
           {t('tyreReport.rearDiffers')}
         </Label>
       )}
-      {separate && (
+      {separate && summarised && (
+        <AxleDetailSummary form={form} indices={indices} perWheel={perWheel} onEdit={() => setEditingDetails(true)} />
+      )}
+      {separate && !summarised && (
         <AxleDetails form={form} axle={axle} indices={indices} rearFollowsFront={rearFollowsFront} perWheel={perWheel}
           ariaPrefix={title} />
       )}
-      {separate && indices.length > 1 && (
+      {separate && !summarised && indices.length > 1 && (
         <button type="button" className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" aria-pressed={perWheel} onClick={togglePerWheel}>
           {t('tyreReport.singleWheel')}
         </button>

@@ -121,6 +121,17 @@ describe('palette create entries (shared with the phone Create button)', () => {
     expect(sectionItems).not.toContain('/workshop/planner?action=create')
   })
 
+  it('offers Reifensatz einlagern to OWNER, ADMIN and SALES but not to TECH, DEMO or ACCOUNTING (AUT-1130)', () => {
+    const href = '/workshop/tyre-storage?action=tyreSet.create'
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(createHrefs(role)).toContain(href)
+    }
+    for (const role of ['TECH', 'DEMO', 'ACCOUNTING'] as const) {
+      const items = getGlobalSearchQuickActionSections(null, accessForRole(role)).flatMap((section) => hrefs(section))
+      expect(items).not.toContain(href)
+    }
+  })
+
   it('keeps the intake prefill for the work order entry', () => {
     const customerId = '0b8a0b44-5d53-4b8e-9f5e-1f0d2f6f6a11'
     const items = getGlobalSearchQuickActionSections({ customerId }, accessForRole('ADMIN')).flatMap((section) => hrefs(section))

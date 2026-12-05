@@ -8,8 +8,7 @@ import {
   createMockCustomerDetailResponse,
   createMockWorkshopOrder,
 } from './utils/mock-factories'
-import { deErrorCode } from './helpers/de-errors'
-import { DE_COMMON_ACTIONS, DE_INVENTORY } from './helpers/de-inventory'
+import { DE_INVENTORY } from './helpers/de-inventory'
 import { DE_STATUS } from './helpers/de-enums'
 import { waitForDeNamespace } from './helpers/wait-for-i18n'
 import { expectNoPageScroll } from './utils/phone-layout'
@@ -109,6 +108,22 @@ const mockOnVehicleListTyreSet = {
   season: 'ALL_SEASON',
   status: 'ON_VEHICLE',
   vehiclePlate: 'W-ON-2',
+}
+
+const EINLAGERN = DE_INVENTORY.tyreStorage.einlagern
+const TREAD_LABEL = deWorkshop.tyreReport.positions
+const TREAD_FIELD = 'Geringste Profiltiefe (mm)'
+
+/** Types one lowest tread value into every wheel of the measurement form. */
+async function fillEinlagernTreads(page: Page, value = '4,5') {
+  for (const position of ['FL', 'FR', 'RL', 'RR'] as const) {
+    await page.getByLabel(`${TREAD_LABEL[position]} ${TREAD_FIELD}`).fill(value)
+  }
+}
+
+/** The stepper button; on phones it switches the visible step, from md it scrolls to the section. */
+function einlagernStep(page: Page, step: 'set' | 'measurement' | 'storage'): Locator {
+  return page.getByRole('navigation', { name: EINLAGERN.stepsAria }).getByRole('button', { name: EINLAGERN.steps[step] })
 }
 
 /** Document-relative vertical position, independent of the current scroll offset. */
@@ -348,14 +363,15 @@ test.describe('Reifenlager', () => {
     }
   })
 
-  test('check-in dialog requires location and surfaces 409', async ({ page }) => {
+  test('check-in requires a rack and shows the stored result on 409 TYRE_SET_STATE_CHANGED instead of an error (AUT-1130)', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, 'Reifenlager')
+    let checkedIn = false
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
       if (route.request().method() === 'GET') {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ ...mockTyreSet, status: 'RETURNED', locationId: null }),
+          body: JSON.stringify(checkedIn ? mockTyreSet : { ...mockTyreSet, status: 'RETURNED', locationId: null }),
         })
         return
       }
@@ -377,10 +393,11 @@ test.describe('Reifenlager', () => {
     await page.route(
       AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1/check-in'),
       async (route) => {
+        checkedIn = true
         await route.fulfill({
           status: 409,
           contentType: 'application/json',
-          body: JSON.stringify({ message: 'Tyre set status changed concurrently. Please refresh.' }),
+          body: JSON.stringify({ code: 'TYRE_SET_STATE_CHANGED', message: 'TYRE_SET_STATE_CHANGED: refresh' }),
         })
       },
     )
@@ -391,10 +408,19 @@ test.describe('Reifenlager', () => {
       timeout: 15_000,
     })
     await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
-    await page.getByRole('combobox', { name: DE_INVENTORY.tyreStorage.actionDialog.location }).click()
-    await page.getByRole('option', { name: 'RACK-A' }).click()
-    await page.getByRole('button', { name: DE_COMMON_ACTIONS.confirm }).click()
-    await expect(page.getByText(deErrorCode('HTTP_409'))).toBeVisible()
+    const dialog = page.getByRole('dialog', { name: EINLAGERN.titleExisting })
+    await expect(einlagernStep(page, 'measurement')).toHaveAttribute('aria-current', 'step')
+    await fillEinlagernTreads(page)
+    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    await expect(einlagernStep(page, 'storage')).toHaveAttribute('aria-current', 'step')
+    await expect(dialog.getByText(EINLAGERN.required)).toBeVisible()
+    await page.getByRole('combobox', { name: EINLAGERN.rack }).click()
+    await page.getByRole('option', { name: /RACK-A/ }).click()
+    await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+    await expect(dialog).toBeHidden()
+    await expect(page.getByText(DE_STATUS.IN_STORAGE).first()).toBeVisible()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await testInfo.attach('aut-1130-re-einlagern-state-changed-stored-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('puts the Lagerung card above the wheels on phones and below the report on desktop', async ({ page }, testInfo) => {
@@ -766,7 +792,7 @@ test.describe('Reifenlager', () => {
     })
 
     await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
-    const orderCombobox = page.getByRole('combobox', { name: DE_INVENTORY.tyreStorage.actionDialog.workshopOrderId })
+    const orderCombobox = page.getByRole('combobox', { name: EINLAGERN.order })
     await expect(orderCombobox).toBeVisible()
     await expect(orderCombobox).toContainText('WO-2026-0074')
     await expect(orderCombobox).toContainText('02.12.2026')
@@ -779,6 +805,7 @@ test.describe('Reifenlager', () => {
     await expect(orderCombobox).toBeHidden()
     await page.setViewportSize({ width: 375, height: 812 })
     await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+    await einlagernStep(page, 'storage').click()
     await expect(orderCombobox).toBeVisible()
     await expect(orderCombobox).toContainText('WO-2026-0074')
     await expect(orderCombobox).toContainText('02.12.2026')
@@ -800,7 +827,7 @@ test.describe('Reifenlager', () => {
     })
     await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
 
-    const orderCombobox = page.getByRole('combobox', { name: DE_INVENTORY.tyreStorage.actionDialog.workshopOrderId })
+    const orderCombobox = page.getByRole('combobox', { name: EINLAGERN.order })
     await expect(orderCombobox).toBeVisible()
     await orderCombobox.click()
 
@@ -820,6 +847,7 @@ test.describe('Reifenlager', () => {
 
     await page.setViewportSize({ width: 375, height: 812 })
     await page.getByRole('button', { name: DE_INVENTORY.actions.checkIn }).click()
+    await einlagernStep(page, 'storage').click()
     await expect(orderCombobox).toBeVisible()
     await orderCombobox.click()
 
@@ -1416,3 +1444,169 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
   })
 })
 
+
+test.describe('AUT-1130: one-step Einlagern flow', () => {
+  const customer = createMockCustomerDetailResponse({
+    id: 'cust-1130', first_name: 'Anna', last_name: 'Berger', email: 'anna.berger@example.com',
+    vehicles: [{ id: 'veh-1130', make: 'VW', model: 'Golf', year: 2019, plate: 'W-1130R' }],
+  })
+  const newSet = {
+    ...mockTyreSet, id: 'tyre-set-new', label: 'Winter W-1130R', status: 'IN_STORAGE', locationId: 'loc-r01',
+    locationCode: 'QA1130R-R01', vehicleId: 'veh-1130', vehiclePlate: 'W-1130R', customerName: 'Anna Berger',
+  }
+
+  type Created = { body: Record<string, unknown>; idempotencyKey: string | undefined }
+
+  /** Routes for the list, the pickers, the one create request and the detail page the flow redirects to. */
+  async function mockEinlagernRoutes(page: Page, role = 'ADMIN') {
+    await page.addInitScript((activeRole) => {
+      localStorage.setItem('e2e-active-role', activeRole)
+    }, role)
+    await mockTyreSetListRoutes(page)
+    const created: Created[] = []
+    const checkIns: string[] = []
+    const json = (route: import('@playwright/test').Route, body: unknown, status = 200) =>
+      route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback()
+      created.push({
+        body: route.request().postDataJSON() as Record<string, unknown>,
+        idempotencyKey: route.request().headers()['idempotency-key'],
+      })
+      return json(route, newSet, 201)
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-new'), (route) => json(route, newSet))
+    await page.route(/\/api\/tyre-sets\/[^/]+\/check-in$/, (route) => {
+      checkIns.push(route.request().url())
+      return json(route, newSet)
+    })
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/by-vehicle/veh-1130'), (route) => json(route, { data: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/settings'), (route) => json(route, {
+      recommendationOverrides: {}, summerSwapMonth: 4, summerSwapDay: 15, winterSwapMonth: 10, winterSwapDay: 15,
+      dueForSwapDays: 14, tyreQrScanEnabled: false, tyrePrepareListEnabled: false, tyreStorageReceiptEnabled: false,
+      prepareLeadWorkingDays: 2,
+    }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) => json(route, [
+      { id: 'loc-r01', code: 'QA1130R-R01', name: 'QA1130R-R01', type: 'customer_storage' },
+      { id: 'loc-r02', code: 'QA1130R-R02', name: 'QA1130R-R02', type: 'customer_storage' },
+    ]))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers'), (route) => json(route, createMockListResponse([customer])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/customers/cust-1130'), (route) => json(route, customer))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/orders'), (route) => json(route, createMockListResponse([])))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/bays'), (route) => json(route, { data: [] }))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) =>
+      json(route, [{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }]))
+    return { created, checkIns }
+  }
+
+  async function openFlowFromList(page: Page) {
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await waitForDeNamespace(page, 'inventory')
+    await page.getByRole('button', { name: DE_INVENTORY.actions.tyreSet, exact: true }).click()
+    const dialog = page.getByRole('dialog', { name: EINLAGERN.title })
+    await expect(dialog).toBeVisible()
+    return dialog
+  }
+
+  async function pickCustomerAndSeason(page: Page, dialog: Locator) {
+    await dialog.getByRole('combobox', { name: new RegExp(EINLAGERN.customer) }).click()
+    await page.getByRole('option', { name: /Anna Berger/ }).click()
+    await expect(dialog.getByLabel(EINLAGERN.vehicle)).toHaveValue('veh-1130')
+    await dialog.getByLabel(EINLAGERN.season).selectOption('WINTER')
+    await expect(dialog.getByLabel(EINLAGERN.label)).toHaveValue('Winter W-1130R')
+  }
+
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 375, height: 812 }]) {
+    test(`WHEN an ADMIN opens + Reifensatz without a customer filter and saves THEN one POST /tyre-sets stores the set, a toast shows and the detail opens (${viewport.width})`, async ({ page }, testInfo) => {
+      await page.setViewportSize(viewport)
+      const { created, checkIns } = await mockEinlagernRoutes(page)
+      const dialog = await openFlowFromList(page)
+      await expect(dialog.getByLabel(EINLAGERN.vehicle)).toBeDisabled()
+      await testInfo.attach(`aut-1130-einlagern-flow-empty-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await pickCustomerAndSeason(page, dialog)
+      if (viewport.width < 768) await dialog.getByRole('button', { name: EINLAGERN.next }).click()
+      else await einlagernStep(page, 'measurement').click()
+      await expect(einlagernStep(page, 'measurement')).toHaveAttribute('aria-current', 'step')
+      await dialog.getByLabel(`${deWorkshop.tyreReport.axles.front} ${deWorkshop.tyreReport.fields.brand}`).fill('Conti')
+      await fillEinlagernTreads(page)
+      await testInfo.attach(`aut-1130-einlagern-flow-measurement-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      if (viewport.width < 768) await einlagernStep(page, 'storage').click()
+      await dialog.getByRole('combobox', { name: EINLAGERN.rack }).click()
+      await page.getByRole('option', { name: /QA1130R-R01/ }).click()
+      await testInfo.attach(`aut-1130-einlagern-flow-storage-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await dialog.getByRole('button', { name: EINLAGERN.submit }).click()
+
+      await expect(page.getByText(EINLAGERN.success)).toBeVisible()
+      await expect(page).toHaveURL(/\/workshop\/tyre-storage\/tyre-set-new$/)
+      await expect(page.getByRole('heading', { name: newSet.label, exact: true })).toBeVisible()
+      expect(created).toHaveLength(1)
+      expect(created[0].idempotencyKey).toBeTruthy()
+      expect(created[0].body).toMatchObject({
+        customerId: 'cust-1130', vehicleId: 'veh-1130', season: 'WINTER', locationId: 'loc-r01', label: 'Winter W-1130R',
+      })
+      expect(created[0].body.wheels).toHaveLength(4)
+      expect(created[0].body.wheels).toContainEqual(expect.objectContaining({ position: 'FL', treadMiddleMm: 4.5, season: 'WINTER' }))
+      expect(checkIns).toEqual([])
+      await testInfo.attach(`aut-1130-einlagern-success-detail-de-${viewport.width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
+  test('WHEN the flow is shown at 390px THEN every checkbox hit area is at least 44px and the save button stays in the viewport on the measurement step', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await mockEinlagernRoutes(page)
+    const dialog = await openFlowFromList(page)
+    await pickCustomerAndSeason(page, dialog)
+    await dialog.getByRole('button', { name: EINLAGERN.next }).click()
+
+    const checkboxes = dialog.getByRole('checkbox')
+    expect(await checkboxes.count()).toBeGreaterThan(0)
+    for (const box of await checkboxes.all()) {
+      const hit = await box.locator('xpath=ancestor::label[1]').boundingBox()
+      expect(hit?.height, 'checkbox label height').toBeGreaterThanOrEqual(43.5)
+      expect(hit?.width, 'checkbox label width').toBeGreaterThanOrEqual(43.5)
+    }
+    await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeInViewport({ ratio: 1 })
+    await expectNoPageScroll(page)
+    await testInfo.attach('aut-1130-einlagern-checkboxes-save-pinned-de-390', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN the flow is shown at 1280x800 THEN the dialog is not taller than the viewport and the save button is visible', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1280, height: 800 })
+    await mockEinlagernRoutes(page)
+    const dialog = await openFlowFromList(page)
+    await pickCustomerAndSeason(page, dialog)
+    const box = await page.getByRole('dialog', { name: EINLAGERN.title }).boundingBox()
+    expect(box!.height).toBeLessThanOrEqual(800)
+    await expect(dialog.getByRole('button', { name: EINLAGERN.submit })).toBeInViewport({ ratio: 1 })
+    await testInfo.attach('aut-1130-einlagern-dialog-height-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN a TECH user opens the Reifenlager list and Cmd+K THEN there is no create entry point and no Reifensatz einlagern action', async ({ page }, testInfo) => {
+    await mockEinlagernRoutes(page, 'TECH')
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await waitForDeNamespace(page, 'inventory')
+    await expect(page.locator('[data-action-id="tyreSet.create"]')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: DE_INVENTORY.actions.tyreSet, exact: true })).toHaveCount(0)
+
+    await page.keyboard.press('ControlOrMeta+k')
+    const palette = page.getByRole('dialog')
+    await expect(palette).toBeVisible()
+    await palette.getByRole('combobox').fill('Reifensatz')
+    await expect(palette.getByRole('option', { name: new RegExp(deNav.globalSearch.quickActions.createTyreSet.label) })).toHaveCount(0)
+    await testInfo.attach('aut-1130-tech-no-create-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('WHEN an ADMIN picks Reifensatz einlagern in Cmd+K THEN the same flow opens', async ({ page }, testInfo) => {
+    await mockEinlagernRoutes(page)
+    await new AutoCorePage(page, 'Reifenlager').navigate('/workshop/tyre-storage')
+    await waitForDeNamespace(page, 'inventory')
+    await page.keyboard.press('ControlOrMeta+k')
+    const palette = page.getByRole('dialog')
+    await palette.getByRole('combobox').fill('Reifensatz')
+    await palette.getByRole('option', { name: new RegExp(deNav.globalSearch.quickActions.createTyreSet.label) }).click()
+    await expect(page.getByRole('dialog', { name: EINLAGERN.title })).toBeVisible()
+    await testInfo.attach('aut-1130-cmdk-opens-flow-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})

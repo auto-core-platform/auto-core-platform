@@ -26,6 +26,10 @@ type Props = {
   initial?: Measurement
   /** Season of the tyre set: inherited by all wheels. Without it the form asks for the season once. */
   season?: Season
+  /** The caller asks for the season elsewhere and syncs it with `form.setValue('season', …)`. */
+  seasonAskedElsewhere?: boolean
+  /** Prefilled axle details show as a summary with a change button. */
+  collapseDetails?: boolean
   disabled?: boolean
   submitLabel?: string
   onPhoto?: (file: File) => Promise<string>
@@ -208,12 +212,13 @@ type AxlesProps = {
   modes: ReturnType<typeof deriveAxleModes>
   onPhoto?: (file: File, index: number) => Promise<void>
   mediaUrls: Record<string, string>
+  collapseDetails?: boolean
 }
 
-function MeasurementAxles({ form, hasSpare, modes, onPhoto, mediaUrls }: AxlesProps) {
+function MeasurementAxles({ form, hasSpare, modes, onPhoto, mediaUrls, collapseDetails }: AxlesProps) {
   const [rearSeparate, setRearSeparate] = useState(modes.rearSeparate)
   const lastIndex = hasSpare ? SPARE_INDEX : REAR[1]
-  const shared = { form, lastIndex, onPhoto, mediaUrls }
+  const shared = { form, lastIndex, onPhoto, mediaUrls, collapseDetails }
   const changeRear = (separate: boolean) => {
     if (!separate) copyFrontDetailsToRear(form)
     setRearSeparate(separate)
@@ -278,7 +283,7 @@ function useMeasurementSubmit({ form, busy, onSave, requestFocus }: {
   })
 }
 
-function MeasurementBody({ form, hasSpare, onToggleSpare, modes, needsSeason, locked, pending, onPhoto, mediaUrls }: AxlesProps & {
+function MeasurementBody({ form, hasSpare, onToggleSpare, modes, needsSeason, locked, pending, onPhoto, mediaUrls, collapseDetails }: AxlesProps & {
   onToggleSpare: (checked: boolean) => void
   needsSeason: boolean
   locked: boolean
@@ -291,7 +296,7 @@ function MeasurementBody({ form, hasSpare, onToggleSpare, modes, needsSeason, lo
         <WeightClassField form={form} />
         {needsSeason && <SeasonField form={form} />}
         <SpareWheelToggle hasSpare={hasSpare} onToggle={onToggleSpare} />
-        <MeasurementAxles form={form} hasSpare={hasSpare} modes={modes} onPhoto={onPhoto} mediaUrls={mediaUrls} />
+        <MeasurementAxles form={form} hasSpare={hasSpare} modes={modes} onPhoto={onPhoto} mediaUrls={mediaUrls} collapseDetails={collapseDetails} />
       </fieldset>
       <FormStatusMessages pending={pending} error={form.formState.errors.root?.message} pendingText={t('tyreReport.pendingPhoto')} />
     </>
@@ -320,8 +325,8 @@ export function useTyreMeasurementForm(props: Props) {
   const save = useMeasurementSubmit({ form, busy: disabled || uploading || pending, onSave, requestFocus })
 
   const body = (
-    <MeasurementBody form={form} hasSpare={fields.length === 5} modes={modes} needsSeason={!season} pending={pending}
-      locked={disabled || saving || uploading} onPhoto={capturePhoto} mediaUrls={mediaUrls}
+    <MeasurementBody form={form} hasSpare={fields.length === 5} modes={modes} needsSeason={!season && !props.seasonAskedElsewhere} pending={pending}
+      locked={disabled || saving || uploading} onPhoto={capturePhoto} mediaUrls={mediaUrls} collapseDetails={props.collapseDetails}
       onToggleSpare={(checked) => toggleSpare(checked, append, remove, initial)} />
   )
   const footer = renderSaveFooter({ form, pending, disabled: disabled || uploading, submitLabel, t })
@@ -329,7 +334,7 @@ export function useTyreMeasurementForm(props: Props) {
     ref: formRef, noValidate: true, onSubmit: save, onKeyDown: handleEnterKey,
     className: 'min-w-0 space-y-4 [&_input]:scroll-mb-24 [&_select]:scroll-mb-24',
   }
-  return { formProps, body, footer }
+  return { formProps, body, footer, form }
 }
 
 export function TyreMeasurementForm({ header, children, ...props }: Props & { header?: ReactNode; children?: ReactNode }) {

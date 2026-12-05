@@ -1,0 +1,266 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { toast } from 'sonner'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import deInventory from '../../../../../locales/de/inventory.json'
+import type { components } from '@/api/generated/openapi'
+import type { TyreSet } from '@/api/tyre-storage'
+import { fillTreads, TREAD_LABEL } from '@/features/tyre-report/tyre-report.test-helpers'
+import { measurement } from '@/features/tyre-report/tyre-report.test-fixtures'
+import { registerGermanUiForTests } from '@/test/german-ui'
+import { LAST_LOCATION_STORAGE_KEY } from './tyre-einlagern-model'
+import { TyreSetEinlagernFlow } from './TyreSetEinlagernFlow'
+
+type Measurement = components['schemas']['TyreMeasurementResponseDto']
+
+const mocks = vi.hoisted(() => ({
+  create: vi.fn(),
+  action: vi.fn(),
+  vehicleSets: { data: [] as unknown[] },
+  customer: {
+    id: 'cust-1', type: 'PRIVATE', first_name: 'Anna', last_name: 'Berger',
+    vehicles: [{ id: 'veh-1', make: 'VW', model: 'Golf', year: 2019, plate: 'W-1130R' }],
+  } as Record<string, unknown>,
+}))
+const e = deInventory.tyreStorage.einlagern
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+vi.mock('@/api/tyre-storage', () => ({
+  useCreateTyreSet: () => ({ mutateAsync: mocks.create, isPending: false }),
+  useTyreSetAction: () => ({ mutateAsync: mocks.action, isPending: false }),
+  useTyreSetsByVehicle: () => ({ data: mocks.vehicleSets }),
+  useTyreStorageSettings: () => ({ data: { winterSwapMonth: 10, winterSwapDay: 15, summerSwapMonth: 4, summerSwapDay: 15 } }),
+  tyreStorageKeys: { all: ['tyre-sets'] },
+}))
+vi.mock('@/api/customers', () => ({
+  useCustomer: (id: string) => ({ data: id ? mocks.customer : undefined }),
+}))
+vi.mock('@/api/locations', () => ({
+  useLocations: () => ({ data: [
+    { id: 'rack-1', code: 'R1', name: 'Halle A/B & "x"', type: 'customer_storage' },
+    { id: 'rack-2', code: 'R2', type: 'customer_storage' },
+    { id: 'wh-1', code: 'WH', type: 'warehouse' },
+  ] }),
+}))
+vi.mock('@/api/workshop', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/api/workshop')>()),
+  useWorkshopOrders: () => ({ data: { data: [] }, isLoading: false }),
+}))
+vi.mock('@/api/bays', () => ({ useBays: () => ({ data: { data: [] } }) }))
+vi.mock('@/components/sales/CustomerSearch', () => ({ CustomerSearch: () => <div data-testid="customer-search" /> }))
+
+registerGermanUiForTests()
+
+const winterMeasurement: Measurement = {
+  ...measurement,
+  wheels: measurement.wheels.map((wheel) => ({
+    ...wheel, season: 'WINTER', brand: 'Conti', model: 'WC', size: '205/55 R16', dot: '2321',
+  })),
+}
+const storedSet: TyreSet = {
+  id: 'set-1', number: 'TS-000042', customerId: 'cust-1', vehicleId: 'veh-1', siteId: 'site-1', locationId: 'rack-1',
+  label: 'Winter W-1130R', season: 'WINTER', tyreCount: 4, rimType: 'NONE', status: 'ON_VEHICLE', dotCodes: [], events: [],
+  latestMeasurement: winterMeasurement,
+}
+
+function Url() {
+  return <output aria-label="Pfad">{useLocation().pathname}</output>
+}
+function renderFlow(props: Partial<React.ComponentProps<typeof TyreSetEinlagernFlow>> = {}) {
+  const queryClient = new QueryClient()
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries')
+  const onOpenChange = vi.fn()
+  render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter><TyreSetEinlagernFlow open onOpenChange={onOpenChange} {...props} /><Url /></MemoryRouter>
+    </QueryClientProvider>,
+  )
+  return { onOpenChange, invalidate }
+}
+async function chooseRack(name: string | RegExp) {
+  fireEvent.click(await screen.findByRole('combobox', { name: e.rack }))
+  fireEvent.click(await screen.findByRole('option', { name }))
+}
+function chooseSeason(season: string) {
+  fireEvent.change(screen.getByLabelText(e.season), { target: { value: season } })
+}
+
+beforeEach(() => {
+  Object.assign(Element.prototype, {
+    hasPointerCapture: () => false, setPointerCapture: () => undefined, releasePointerCapture: () => undefined, scrollIntoView: () => undefined,
+  })
+  mocks.create.mockReset().mockResolvedValue({ id: 'new-1' })
+  mocks.action.mockReset().mockResolvedValue({ id: 'set-1' })
+  mocks.vehicleSets = { data: [] }
+  vi.mocked(toast.success).mockClear()
+  vi.mocked(toast.error).mockClear()
+  window.localStorage.clear()
+})
+afterEach(cleanup)
+
+describe('TyreSetEinlagernFlow', () => {
+  it('creates, measures and stores the set with one request and opens the detail', async () => {
+    const { onOpenChange } = renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    await waitFor(() => expect(screen.getByLabelText(e.label)).toHaveValue('Winter W-1130R'))
+    expect((screen.getByLabelText(e.plannedSwapOn) as HTMLInputElement).value).toMatch(/^\d{4}-10-15$/)
+    fillTreads('4,5')
+    await chooseRack(/R2/)
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(1))
+    const { body, idempotencyKey } = mocks.create.mock.calls[0][0]
+    expect(idempotencyKey).toEqual(expect.any(String))
+    expect(body).toMatchObject({
+      customerId: 'cust-1', vehicleId: 'veh-1', season: 'WINTER', label: 'Winter W-1130R', locationId: 'rack-2',
+      wheels: expect.arrayContaining([expect.objectContaining({ position: 'FL', season: 'WINTER', treadMiddleMm: 4.5 })]),
+    })
+    expect(body.wheels).toHaveLength(4)
+    expect(mocks.action).not.toHaveBeenCalled()
+    expect(toast.success).toHaveBeenCalledWith(e.success)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    await waitFor(() => expect(screen.getByLabelText('Pfad')).toHaveTextContent('/workshop/tyre-storage/new-1'))
+    expect(window.localStorage.getItem(LAST_LOCATION_STORAGE_KEY)).toBe('rack-2')
+  })
+
+  it('shows the last set of the same season as axle summary and never prefills treads', async () => {
+    mocks.vehicleSets = { data: [{ ...storedSet, id: 'old-winter' }] }
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+
+    const [front] = await screen.findAllByTestId('axle-detail-summary')
+    expect(front).toHaveTextContent('Conti WC 205/55 R16 · DOT 2321')
+    expect(within(front).getByRole('button', { name: 'ändern' })).toBeVisible()
+    for (const input of screen.getAllByLabelText(new RegExp(TREAD_LABEL.replace(/[()]/g, '\\$&')))) {
+      expect(input).toHaveValue('')
+    }
+  })
+
+  it('does not prefill from a set of another season', async () => {
+    mocks.vehicleSets = { data: [{ ...storedSet, id: 'old-summer', season: 'SUMMER' }] }
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    expect(screen.queryByTestId('axle-detail-summary')).not.toBeInTheDocument()
+  })
+
+  it('uses the order picker and no free text field for the workshop order', async () => {
+    renderFlow({ existing: storedSet })
+    expect(await screen.findByRole('combobox', { name: e.order })).toBeVisible()
+    expect(screen.queryByRole('textbox', { name: new RegExp(e.order, 'i') })).not.toBeInTheDocument()
+  })
+
+  it('skips the set step for Re-Einlagern and checks the set in with its rack preselected', async () => {
+    renderFlow({ existing: storedSet })
+    expect(screen.queryByLabelText(e.customer)).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: e.steps.measurement })).toHaveAttribute('aria-current', 'step')
+    await waitFor(() => expect(screen.getByRole('combobox', { name: e.rack })).toHaveTextContent('Halle A/B & "x" · R1'))
+    fillTreads('5')
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+    await waitFor(() => expect(mocks.action).toHaveBeenCalledTimes(1))
+    expect(mocks.action).toHaveBeenCalledWith({
+      id: 'set-1', action: 'check-in', body: expect.objectContaining({ locationId: 'rack-1', wheels: expect.any(Array) }),
+    })
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('refetches and shows the stored result when a double tap hits 409 TYRE_SET_STATE_CHANGED', async () => {
+    mocks.action.mockRejectedValue({ status: 409, data: { code: 'TYRE_SET_STATE_CHANGED' } })
+    const { onOpenChange, invalidate } = renderFlow({ existing: storedSet })
+    await waitFor(() => expect(screen.getByRole('combobox', { name: e.rack })).toHaveTextContent('R1'))
+    fillTreads('5')
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false))
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['tyre-sets'] })
+    expect(toast.error).not.toHaveBeenCalled()
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByLabelText('Pfad')).toHaveTextContent('/workshop/tyre-storage/set-1'))
+  })
+
+  it('keeps all values and names the problem on 409 TYRE_SET_IDEMPOTENCY_CONFLICT', async () => {
+    mocks.create.mockRejectedValue({ status: 409, data: { code: 'TYRE_SET_IDEMPOTENCY_CONFLICT' } })
+    const { onOpenChange } = renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    fillTreads('4,5')
+    await chooseRack(/R2/)
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Dieser Reifensatz wurde bereits mit anderen Daten gespeichert')
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByLabelText(`Vorne links ${TREAD_LABEL}`)).toHaveValue('4,5')
+    expect(screen.getByLabelText(e.label)).toHaveValue('Winter W-1130R')
+    expect(screen.getByRole('button', { name: e.steps.measurement })).toHaveAttribute('aria-current', 'step')
+  })
+
+  it('sends one Idempotency-Key per opened flow, also for a second attempt', async () => {
+    mocks.create.mockRejectedValueOnce({ status: 500 }).mockResolvedValue({ id: 'new-1' })
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    chooseSeason('WINTER')
+    fillTreads('4,5')
+    await chooseRack(/R2/)
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+    await screen.findByRole('alert')
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+    await waitFor(() => expect(mocks.create).toHaveBeenCalledTimes(2))
+    expect(mocks.create.mock.calls[1][0].idempotencyKey).toBe(mocks.create.mock.calls[0][0].idempotencyKey)
+  })
+
+  it('jumps to the first missing required field and does not send anything', async () => {
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    fillTreads('4,5')
+    fireEvent.click(screen.getByRole('button', { name: e.submit }))
+    await waitFor(() => expect(screen.getByLabelText(e.season)).toHaveFocus())
+    expect(screen.getByLabelText(e.season)).toHaveAttribute('aria-invalid', 'true')
+    expect(screen.getByRole('button', { name: e.steps.set })).toHaveAttribute('aria-current', 'step')
+    expect(mocks.create).not.toHaveBeenCalled()
+  })
+
+  it('asks before discarding edits and keeps every value on Abbrechen', async () => {
+    const { onOpenChange } = renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    fireEvent.change(screen.getByLabelText(e.label), { target: { value: 'Mein Satz' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Schließen' }))
+
+    const alert = await screen.findByRole('alertdialog', { name: e.discard.title })
+    fireEvent.click(within(alert).getByRole('button', { name: e.discard.keep }))
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(onOpenChange).not.toHaveBeenCalled()
+    expect(screen.getByLabelText(e.label)).toHaveValue('Mein Satz')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Schließen' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: e.discard.confirm }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
+  it('closes without a question while nothing was edited', async () => {
+    const { onOpenChange } = renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByLabelText(e.vehicle)).toHaveValue('veh-1'))
+    fireEvent.click(screen.getByRole('button', { name: 'Schließen' }))
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument()
+  })
+
+  it('preselects the last used rack and offers only customer storage racks', async () => {
+    window.localStorage.setItem(LAST_LOCATION_STORAGE_KEY, 'rack-2')
+    renderFlow({ customerId: 'cust-1' })
+    await waitFor(() => expect(screen.getByRole('combobox', { name: e.rack })).toHaveTextContent('R2'))
+    fireEvent.click(screen.getByRole('combobox', { name: e.rack }))
+    const option = await screen.findByRole('option', { name: 'Halle A/B & "x" · R1' })
+    expect(option.textContent).not.toContain('&amp;')
+    expect(option.textContent).not.toContain('&quot;')
+    expect(screen.queryByRole('option', { name: 'WH' })).not.toBeInTheDocument()
+  })
+
+  it('keeps every checkbox in a label with at least 44px height class', async () => {
+    renderFlow({ existing: storedSet })
+    for (const box of await screen.findAllByRole('checkbox')) {
+      expect(box.closest('label')).toHaveClass('min-h-11')
+    }
+  })
+})
