@@ -2386,23 +2386,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/workshop/orders/{id}/tasks/{taskId}/package-lines": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Add the lines of a labor package to a task */
-        post: operations["WorkshopController_addTaskPackage"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/workshop/orders/{id}/pick-parts": {
         parameters: {
             query?: never;
@@ -4460,6 +4443,23 @@ export interface paths {
         options?: never;
         head?: never;
         patch: operations["LaborPackageController_updateVersion"];
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/tasks/{taskId}/package-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add the lines of a labor package to a task */
+        post: operations["WorkshopController_addTaskPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/catalog/search": {
@@ -10123,12 +10123,12 @@ export interface components {
             /** @enum {string|null} */
             partExecutionStatus?: "PENDING_PICK" | "STAGED" | "CONSUMED" | "CANCELLED" | null;
             laborOperationId?: string | null;
-            packageVersionId?: string | null;
-            /** @description Lines added by one package share this id. */
-            packageGroupId?: string | null;
             standardAw?: number | null;
             actualHours?: number | null;
             internalCostRate?: number | null;
+            packageVersionId?: string | null;
+            /** @description Lines added by one package share this id. */
+            packageGroupId?: string | null;
         };
         WorkshopTaskResponseDto: {
             id: string;
@@ -10302,32 +10302,6 @@ export interface components {
         };
         AddWorkshopTaskLineFromCatalogResponseDto: {
             line: components["schemas"]["WorkshopCatalogLineItemResponseDto"];
-            lineItemsVersion: number;
-        };
-        AddWorkshopTaskPackageDto: {
-            /**
-             * Format: uuid
-             * @description Active labor package to expand.
-             */
-            packageId: string;
-        };
-        AddedPackageLineDto: {
-            /** Format: uuid */
-            id: string;
-            /** @enum {string} */
-            type: "LABOR" | "PART" | "FEE";
-            itemNo: string;
-            description: string;
-            qty: number;
-            unitPrice: number;
-        };
-        AddWorkshopTaskPackageResponseDto: {
-            /** Format: uuid */
-            packageVersionId: string;
-            packageVersion: number;
-            /** Format: uuid */
-            packageGroupId: string;
-            lines: components["schemas"]["AddedPackageLineDto"][];
             lineItemsVersion: number;
         };
         PickWorkshopPartsLineDto: {
@@ -12529,6 +12503,32 @@ export interface components {
             description?: Record<string, never> | null;
             name?: string;
             isActive?: boolean;
+        };
+        AddWorkshopTaskPackageDto: {
+            /**
+             * Format: uuid
+             * @description Active labor package to expand.
+             */
+            packageId: string;
+        };
+        AddedPackageLineDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "LABOR" | "PART" | "FEE";
+            itemNo: string;
+            description: string;
+            qty: number;
+            unitPrice: number;
+        };
+        AddWorkshopTaskPackageResponseDto: {
+            /** Format: uuid */
+            packageVersionId: string;
+            packageVersion: number;
+            /** Format: uuid */
+            packageGroupId: string;
+            lines: components["schemas"]["AddedPackageLineDto"][];
+            lineItemsVersion: number;
         };
         CatalogExternalPartsItemDto: {
             externalId: string;
@@ -20892,39 +20892,6 @@ export interface operations {
             };
         };
     };
-    WorkshopController_addTaskPackage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-                taskId: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AddWorkshopTaskPackageDto"];
-            };
-        };
-        responses: {
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AddWorkshopTaskPackageResponseDto"];
-                };
-            };
-            /** @description Order cannot be edited */
-            409: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
     WorkshopController_pickParts: {
         parameters: {
             query?: never;
@@ -24842,6 +24809,39 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["LaborPackageResponseDto"];
                 };
+            };
+        };
+    };
+    WorkshopController_addTaskPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddWorkshopTaskPackageDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddWorkshopTaskPackageResponseDto"];
+                };
+            };
+            /** @description Order cannot be edited */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

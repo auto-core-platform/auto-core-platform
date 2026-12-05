@@ -494,6 +494,89 @@ function countLineTypes(lineItems: TaskLineItem[]) {
   return { partsCount: count('PART'), feesCount: count('FEE'), laborCount: count('LABOR') }
 }
 
+type TaskRowDetailsProps = Pick<
+  TaskAccordionRowProps,
+  | 'task'
+  | 'workshopOrderId'
+  | 'laborContext'
+  | 'isLocked'
+  | 'onTaskLineItemsChange'
+  | 'onTaskMechanicNotesChange'
+  | 'onOpenFitmentSearch'
+  | 'onTaskDelete'
+  | 'canDeleteTask'
+  | 'isDeletingTask'
+  | 'actionBinding'
+> & { lineItems: TaskLineItem[] }
+
+function TaskRowDetails({
+  task,
+  workshopOrderId,
+  laborContext,
+  lineItems,
+  isLocked,
+  onTaskLineItemsChange,
+  onTaskMechanicNotesChange,
+  onOpenFitmentSearch,
+  onTaskDelete,
+  canDeleteTask,
+  isDeletingTask,
+  actionBinding,
+}: TaskRowDetailsProps) {
+  const { t } = useTranslation('workshop')
+  return (
+    <div className='space-y-4 border-t px-3 py-4'>
+      <div className='flex items-center justify-between gap-3'>
+        <div>
+          <div className='text-sm font-semibold'>{task.title}</div>
+          <div className='mt-1 text-xs text-muted-foreground'>{t('taskList.taskDetails')}</div>
+        </div>
+        <TaskRowActions
+          task={task}
+          isLocked={isLocked}
+          onOpenFitmentSearch={onOpenFitmentSearch}
+          onTaskDelete={onTaskDelete}
+          canDeleteTask={canDeleteTask}
+          isDeletingTask={isDeletingTask}
+          actionBinding={actionBinding}
+        />
+      </div>
+
+      {task.title === PICKERL_TASK_TITLE ? (
+        <WorkshopTaskInspectionChecklist
+          orderId={workshopOrderId}
+          taskId={task.id}
+          readOnly={isLocked}
+        />
+      ) : null}
+
+      <TaskLineItemEditor
+        workshopOrderId={workshopOrderId}
+        laborContext={laborContext}
+        taskId={task.id}
+        lineItems={lineItems}
+        readOnly={isLocked}
+        onLineItemsChange={(items) => onTaskLineItemsChange(task.id, items)}
+      />
+      <TaskLineItemsFooter workshopOrderId={workshopOrderId} taskId={task.id} vehicleId={laborContext.vehicleId} locked={isLocked} />
+
+      <div className='space-y-2'>
+        <div className='text-sm font-semibold'>{t('taskList.mechanicNotes')}</div>
+        <InlineEdit
+          mode='textarea'
+          rows={4}
+          placeholder={t('taskList.mechanicNotesPlaceholder')}
+          value={task.mechanicNotes ?? ''}
+          readOnly={isLocked}
+          onSave={(notes) => onTaskMechanicNotesChange(task.id, notes)}
+          emptyText={t('taskList.mechanicNotesEmpty')}
+          ariaLabel={t('taskList.mechanicNotesAria')}
+        />
+      </div>
+    </div>
+  )
+}
+
 function TaskAccordionRow({
   task,
   workshopOrderId,
@@ -573,55 +656,20 @@ function TaskAccordionRow({
       </div>
 
       {isExpanded && (
-        <div className='space-y-4 border-t px-3 py-4'>
-          <div className='flex items-center justify-between gap-3'>
-            <div>
-              <div className='text-sm font-semibold'>{task.title}</div>
-              <div className='mt-1 text-xs text-muted-foreground'>{t('taskList.taskDetails')}</div>
-            </div>
-            <TaskRowActions
-              task={task}
-              isLocked={isLocked}
-              onOpenFitmentSearch={onOpenFitmentSearch}
-              onTaskDelete={onTaskDelete}
-              canDeleteTask={canDeleteTask}
-              isDeletingTask={isDeletingTask}
-              actionBinding={actionBinding}
-            />
-          </div>
-
-          {task.title === PICKERL_TASK_TITLE ? (
-            <WorkshopTaskInspectionChecklist
-              orderId={workshopOrderId}
-              taskId={task.id}
-              readOnly={isLocked}
-            />
-          ) : null}
-
-          <TaskLineItemEditor
-            workshopOrderId={workshopOrderId}
-            laborContext={laborContext}
-            taskId={task.id}
-            lineItems={lineItems}
-            readOnly={isLocked}
-            onLineItemsChange={(items) => onTaskLineItemsChange(task.id, items)}
-          />
-          <TaskLineItemsFooter workshopOrderId={workshopOrderId} taskId={task.id} vehicleId={laborContext.vehicleId} locked={isLocked} />
-
-          <div className='space-y-2'>
-            <div className='text-sm font-semibold'>{t('taskList.mechanicNotes')}</div>
-            <InlineEdit
-              mode='textarea'
-              rows={4}
-              placeholder={t('taskList.mechanicNotesPlaceholder')}
-              value={task.mechanicNotes ?? ''}
-              readOnly={isLocked}
-              onSave={(notes) => onTaskMechanicNotesChange(task.id, notes)}
-              emptyText={t('taskList.mechanicNotesEmpty')}
-              ariaLabel={t('taskList.mechanicNotesAria')}
-            />
-          </div>
-        </div>
+        <TaskRowDetails
+          task={task}
+          workshopOrderId={workshopOrderId}
+          laborContext={laborContext}
+          lineItems={lineItems}
+          isLocked={isLocked}
+          onTaskLineItemsChange={onTaskLineItemsChange}
+          onTaskMechanicNotesChange={onTaskMechanicNotesChange}
+          onOpenFitmentSearch={onOpenFitmentSearch}
+          onTaskDelete={onTaskDelete}
+          canDeleteTask={canDeleteTask}
+          isDeletingTask={isDeletingTask}
+          actionBinding={actionBinding}
+        />
       )}
     </div>
   )

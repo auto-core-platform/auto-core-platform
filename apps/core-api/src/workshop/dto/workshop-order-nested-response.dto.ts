@@ -102,6 +102,15 @@ export class WorkshopTaskLineItemResponseDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   laborOperationId?: string | null;
 
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  standardAw?: number | null;
+
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  actualHours?: number | null;
+
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  internalCostRate?: number | null;
+
   @ApiProperty({ type: String, required: false, nullable: true })
   packageVersionId?: string | null;
 
@@ -112,15 +121,6 @@ export class WorkshopTaskLineItemResponseDto {
     description: 'Lines added by one package share this id.',
   })
   packageGroupId?: string | null;
-
-  @ApiProperty({ type: Number, required: false, nullable: true })
-  standardAw?: number | null;
-
-  @ApiProperty({ type: Number, required: false, nullable: true })
-  actualHours?: number | null;
-
-  @ApiProperty({ type: Number, required: false, nullable: true })
-  internalCostRate?: number | null;
 }
 
 export class WorkshopTaskResponseDto {

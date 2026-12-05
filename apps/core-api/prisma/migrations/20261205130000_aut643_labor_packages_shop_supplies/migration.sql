@@ -121,7 +121,7 @@ ALTER TABLE "workshop_task_line_items" ADD CONSTRAINT "workshop_task_line_items_
 ALTER TABLE "labor_packages" ADD CONSTRAINT "labor_packages_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "labor_packages" ADD CONSTRAINT "labor_packages_make_brand_id_fkey" FOREIGN KEY ("make_brand_id") REFERENCES "brands"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "labor_packages" ADD CONSTRAINT "labor_packages_make_brand_id_fkey" FOREIGN KEY ("tenant_id", "make_brand_id") REFERENCES "brands"("tenant_id", "id") ON DELETE SET NULL ("make_brand_id") ON UPDATE CASCADE;
 
 -- AddForeignKey
 ALTER TABLE "labor_package_versions" ADD CONSTRAINT "labor_package_versions_tenant_id_fkey" FOREIGN KEY ("tenant_id") REFERENCES "tenants"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
@@ -139,7 +139,7 @@ ALTER TABLE "labor_package_items" ADD CONSTRAINT "labor_package_items_tenant_id_
 ALTER TABLE "labor_package_items" ADD CONSTRAINT "labor_package_items_tenant_id_labor_operation_id_fkey" FOREIGN KEY ("tenant_id", "labor_operation_id") REFERENCES "labor_operations"("tenant_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
 
 -- AddForeignKey
-ALTER TABLE "labor_package_items" ADD CONSTRAINT "labor_package_items_catalog_item_id_fkey" FOREIGN KEY ("catalog_item_id") REFERENCES "catalog_items"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+ALTER TABLE "labor_package_items" ADD CONSTRAINT "labor_package_items_catalog_item_id_fkey" FOREIGN KEY ("tenant_id", "catalog_item_id") REFERENCES "catalog_items"("tenant_id", "id") ON DELETE SET NULL ("catalog_item_id") ON UPDATE CASCADE;
 
 
 ALTER TABLE "labor_package_versions" ADD CONSTRAINT "labor_package_versions_valid_range_check"

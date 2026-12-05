@@ -7988,58 +7988,6 @@
         ]
       }
     },
-    "/api/workshop/orders/{id}/tasks/{taskId}/package-lines": {
-      "post": {
-        "operationId": "WorkshopController_addTaskPackage",
-        "parameters": [
-          {
-            "name": "id",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "taskId",
-            "required": true,
-            "in": "path",
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/AddWorkshopTaskPackageDto"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/AddWorkshopTaskPackageResponseDto"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Order cannot be edited"
-          }
-        },
-        "summary": "Add the lines of a labor package to a task",
-        "tags": [
-          "Workshop"
-        ]
-      }
-    },
     "/api/workshop/orders/{id}/pick-parts": {
       "post": {
         "operationId": "WorkshopController_pickParts",
@@ -14479,6 +14427,58 @@
         },
         "tags": [
           "labor"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/tasks/{taskId}/package-lines": {
+      "post": {
+        "operationId": "WorkshopController_addTaskPackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWorkshopTaskPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddWorkshopTaskPackageResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Order cannot be edited"
+          }
+        },
+        "summary": "Add the lines of a labor package to a task",
+        "tags": [
+          "Workshop"
         ]
       }
     },
@@ -34021,15 +34021,6 @@
             "type": "string",
             "nullable": true
           },
-          "packageVersionId": {
-            "type": "string",
-            "nullable": true
-          },
-          "packageGroupId": {
-            "type": "string",
-            "nullable": true,
-            "description": "Lines added by one package share this id."
-          },
           "standardAw": {
             "type": "number",
             "nullable": true
@@ -34041,6 +34032,15 @@
           "internalCostRate": {
             "type": "number",
             "nullable": true
+          },
+          "packageVersionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "packageGroupId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Lines added by one package share this id."
           }
         },
         "required": [
@@ -34689,88 +34689,6 @@
         },
         "required": [
           "line",
-          "lineItemsVersion"
-        ]
-      },
-      "AddWorkshopTaskPackageDto": {
-        "type": "object",
-        "properties": {
-          "packageId": {
-            "type": "string",
-            "format": "uuid",
-            "description": "Active labor package to expand."
-          }
-        },
-        "required": [
-          "packageId"
-        ]
-      },
-      "AddedPackageLineDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "type": {
-            "type": "string",
-            "enum": [
-              "LABOR",
-              "PART",
-              "FEE"
-            ]
-          },
-          "itemNo": {
-            "type": "string"
-          },
-          "description": {
-            "type": "string"
-          },
-          "qty": {
-            "type": "number"
-          },
-          "unitPrice": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "id",
-          "type",
-          "itemNo",
-          "description",
-          "qty",
-          "unitPrice"
-        ]
-      },
-      "AddWorkshopTaskPackageResponseDto": {
-        "type": "object",
-        "properties": {
-          "packageVersionId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "packageVersion": {
-            "type": "number"
-          },
-          "packageGroupId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "lines": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/AddedPackageLineDto"
-            }
-          },
-          "lineItemsVersion": {
-            "type": "number"
-          }
-        },
-        "required": [
-          "packageVersionId",
-          "packageVersion",
-          "packageGroupId",
-          "lines",
           "lineItemsVersion"
         ]
       },
@@ -42419,6 +42337,88 @@
             "type": "boolean"
           }
         }
+      },
+      "AddWorkshopTaskPackageDto": {
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Active labor package to expand."
+          }
+        },
+        "required": [
+          "packageId"
+        ]
+      },
+      "AddedPackageLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "LABOR",
+              "PART",
+              "FEE"
+            ]
+          },
+          "itemNo": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "unitPrice": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "itemNo",
+          "description",
+          "qty",
+          "unitPrice"
+        ]
+      },
+      "AddWorkshopTaskPackageResponseDto": {
+        "type": "object",
+        "properties": {
+          "packageVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packageVersion": {
+            "type": "number"
+          },
+          "packageGroupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddedPackageLineDto"
+            }
+          },
+          "lineItemsVersion": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "packageVersionId",
+          "packageVersion",
+          "packageGroupId",
+          "lines",
+          "lineItemsVersion"
+        ]
       },
       "CatalogExternalPartsItemDto": {
         "type": "object",

@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { WorkshopPackageLineService } from '../workshop/workshop-package-line.service.js';
+import { WorkshopPackageLineController } from './workshop-package-line.controller.js';
 import { LaborController } from './labor.controller.js';
 import { LaborService } from './labor.service.js';
 import { LaborPackageController } from './labor-package.controller.js';
@@ -8,7 +10,16 @@ import { LaborCategoryService } from './labor-category.service.js';
 
 @Module({
   imports: [PrismaModule],
-  controllers: [LaborController, LaborPackageController],
-  providers: [LaborService, LaborCategoryService, LaborPackageService],
+  controllers: [
+    LaborController,
+    LaborPackageController,
+    WorkshopPackageLineController,
+  ],
+  providers: [
+    LaborService,
+    LaborCategoryService,
+    LaborPackageService,
+    WorkshopPackageLineService,
+  ],
 })
 export class LaborModule {}

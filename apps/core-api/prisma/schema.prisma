@@ -5748,7 +5748,7 @@ model LaborPackage {
   code          String
   name          String
   make_brand_id Int?
-  makeBrand     Brand?                @relation(fields: [make_brand_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  makeBrand     Brand?                @relation(fields: [tenant_id, make_brand_id], references: [tenant_id, id], onDelete: SetNull, onUpdate: Cascade)
   description   String?
   is_active     Boolean               @default(true)
   versions      LaborPackageVersion[]
@@ -5802,7 +5802,7 @@ model LaborPackageItem {
   labor_operation_id String?              @db.Uuid
   labor_operation    LaborOperation?      @relation(fields: [tenant_id, labor_operation_id], references: [tenant_id, id], onDelete: Restrict)
   catalog_item_id    String?
-  catalog_item       CatalogItem?         @relation(fields: [catalog_item_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  catalog_item       CatalogItem?         @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id], onDelete: SetNull, onUpdate: Cascade)
   quantity           Decimal              @default(1) @db.Decimal(10, 3)
   unit_price         Decimal?             @db.Decimal(10, 2)
 

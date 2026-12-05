@@ -1,5 +1,4 @@
 import { WorkshopNoticeTaskService } from './workshop-notice-task.service.js';
-import { WorkshopPackageLineService } from './workshop-package-line.service.js';
 import './workshop-estimate-send-propose.preview-install.js';
 import { Module, forwardRef } from '@nestjs/common';
 import { CommonModule } from '../common/index.js';
@@ -139,7 +138,6 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopOverrunNoticeService,
     WorkshopWaitingTasksService,
     WorkshopNoticeTaskService,
-    WorkshopPackageLineService,
     WorkshopOrderReadyEmailService,
     WorkshopEstimatePdfService,
     WorkshopEstimatePdfRenderer,

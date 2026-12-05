@@ -166,24 +166,44 @@ describe('Labor packages (e2e)', () => {
 
   it.each([
     ['get', '/api/labor/packages'],
-    ['get', '/api/labor/packages/applicable?vehicleId=00000000-0000-4000-8000-000000000001'],
+    [
+      'get',
+      '/api/labor/packages/applicable?vehicleId=00000000-0000-4000-8000-000000000001',
+    ],
     ['get', '/api/labor/packages/00000000-0000-4000-8000-000000000002'],
     ['post', '/api/labor/packages'],
     ['patch', '/api/labor/packages/00000000-0000-4000-8000-000000000002'],
-    ['post', '/api/labor/packages/00000000-0000-4000-8000-000000000002/versions'],
+    [
+      'post',
+      '/api/labor/packages/00000000-0000-4000-8000-000000000002/versions',
+    ],
     [
       'patch',
       '/api/labor/packages/00000000-0000-4000-8000-000000000002/versions/00000000-0000-4000-8000-000000000003',
     ],
-  ] as const)('is 403 for a role without package permissions: %s %s', async (method, url) => {
-    await request(app.getHttpServer())
-      [method](url)
-      .set('Authorization', techBearer)
-      .send({ code: `${PREFIX}E-${ts}`, name: 'Paket E', version: version() })
-      .expect(403);
-  });
+  ] as const)(
+    'is 403 for a role without package permissions: %s %s',
+    async (method, url) => {
+      await request(app.getHttpServer())
+        [method](url)
+        .set('Authorization', techBearer)
+        .send({ code: `${PREFIX}E-${ts}`, name: 'Paket E', version: version() })
+        .expect(403);
+    },
+  );
 
   describe('adding a package to a task', () => {
+    const addPackageLines = (
+      authorization: string,
+      packageId: string,
+      status: number,
+    ) =>
+      request(app.getHttpServer())
+        .post(`/api/workshop/orders/${orderId}/tasks/${taskId}/package-lines`)
+        .set('Authorization', authorization)
+        .send({ packageId })
+        .expect(status);
+
     let orderId: string;
     let taskId: string;
     let vehicleId: string;
@@ -271,11 +291,7 @@ describe('Labor packages (e2e)', () => {
           }),
         })
         .expect(201);
-      await request(app.getHttpServer())
-        .post(`/api/workshop/orders/${orderId}/tasks/${taskId}/package-lines`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ packageId: created.body.id })
-        .expect(201);
+      await addPackageLines(`Bearer ${authToken}`, created.body.id, 201);
       const lines = await prisma.workshopTaskLineItem.findMany({
         where: { workshop_task_id: taskId, package_version_id: { not: null } },
       });
@@ -297,19 +313,15 @@ describe('Labor packages (e2e)', () => {
           version: version({ validFrom: isoDay(10) }),
         })
         .expect(201);
-      await request(app.getHttpServer())
-        .post(`/api/workshop/orders/${orderId}/tasks/${taskId}/package-lines`)
-        .set('Authorization', `Bearer ${authToken}`)
-        .send({ packageId: created.body.id })
-        .expect(422);
+      await addPackageLines(`Bearer ${authToken}`, created.body.id, 422);
     });
 
     it('is 403 for a role without line edit rights', async () => {
-      await request(app.getHttpServer())
-        .post(`/api/workshop/orders/${orderId}/tasks/${taskId}/package-lines`)
-        .set('Authorization', techBearer)
-        .send({ packageId: '00000000-0000-4000-8000-000000000000' })
-        .expect(403);
+      await addPackageLines(
+        techBearer,
+        '00000000-0000-4000-8000-000000000000',
+        403,
+      );
     });
   });
 });
