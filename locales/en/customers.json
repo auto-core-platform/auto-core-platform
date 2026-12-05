@@ -93,7 +93,7 @@
     "liftRestrictionFailed": "Could not lift restriction",
     "updated": "Customer updated",
     "updateFailed": "Failed to update customer",
-    "noVehicleForService": "No vehicle found. Add a vehicle first to create a workshop order.",
+    "addVehicle": "Vehicle",
     "tabs": {
       "activity": "Activity",
       "overview": "Overview",

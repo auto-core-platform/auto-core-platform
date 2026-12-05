@@ -99,6 +99,29 @@ vi.mock('@/components/workshop/StartServiceDialog', () => ({
   ),
 }))
 
+vi.mock('@/components/vehicles/VehicleDialog', () => ({
+  VehicleDialog: (props: {
+    open?: boolean
+    defaultCustomer?: { id: string }
+    onOpenChange?: (open: boolean) => void
+    onSaved?: (vehicle: { id: string; year: number; make: string; model: string; plate: string | null }) => void
+  }) =>
+    props.open ? (
+      <div data-testid='vehicle-dialog'>
+        <span data-testid='vehicle-dialog-customer-id'>{props.defaultCustomer?.id}</span>
+        <button
+          type='button'
+          onClick={() => {
+            props.onSaved?.({ id: 'veh-new', year: 2021, make: 'Skoda', model: 'Fabia', plate: null })
+            props.onOpenChange?.(false)
+          }}
+        >
+          save-vehicle
+        </button>
+      </div>
+    ) : null,
+}))
+
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
   fn as unknown as ReturnType<typeof vi.fn>
 
@@ -562,7 +585,7 @@ describe('CustomerDetail characterization', () => {
       renderDetail(orderCustomer())
       openTab(detail.tabs.activeOrders)
 
-      const rows = within(screen.getByRole('tabpanel')).getAllByRole('button')
+      const rows = within(screen.getByRole('tabpanel')).getAllByRole('button').filter((row) => row.getAttribute('aria-label'))
       expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
         fill(detail.aria.openSalesOrder, { number: '#abcdef12' }),
         fill(detail.aria.openServiceOrder, { number: '#wo-nonumber' }),
@@ -641,7 +664,7 @@ describe('CustomerDetail characterization', () => {
       renderDetail(invoiceCustomer())
       openTab(detail.tabs.invoices)
 
-      const rows = within(screen.getByRole('tabpanel')).getAllByRole('button')
+      const rows = within(screen.getByRole('tabpanel')).getAllByRole('button').filter((row) => row.getAttribute('aria-label'))
       expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
         fill(detail.aria.openInvoice, { number: 'RE-2026-0001' }),
         fill(detail.aria.openInvoice, { number: 'inv-2' }),
@@ -692,7 +715,7 @@ describe('CustomerDetail characterization', () => {
       renderDetail(baseCustomer({ vehicle_parties: [audiOwner, bmwPreviousOwner] }))
       openTab(detail.tabs.vehicles)
 
-      const rows = within(screen.getByRole('tabpanel')).getAllByRole('button')
+      const rows = within(screen.getByRole('tabpanel')).getAllByRole('button').filter((row) => row.getAttribute('aria-label'))
       expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual([
         fill(detail.aria.openVehicle, { make: 'Audi', model: 'A3' }),
         fill(detail.aria.openVehicle, { make: 'BMW', model: '320d' }),
@@ -765,14 +788,38 @@ describe('CustomerDetail characterization', () => {
   })
 
   describe('start service', () => {
-    it('shows an error and opens nothing when the customer has no vehicle', () => {
+    it('opens the vehicle dialog for a customer without vehicle and no error toast', () => {
       renderDetail(baseCustomer())
 
       fireEvent.click(screen.getByRole('button', { name: detail.startService }))
 
-      expect(toast.error).toHaveBeenCalledWith(detail.noVehicleForService)
+      expect(toast.error).not.toHaveBeenCalled()
+      expect(screen.getByTestId('vehicle-dialog-customer-id')).toHaveTextContent('12345678-aaaa-bbbb')
       expect(screen.queryByTestId('start-service')).not.toBeInTheDocument()
-      expect(screen.queryByText(detail.selectVehicleTitle)).not.toBeInTheDocument()
+    })
+
+    it('opens the service dialog with the new vehicle after the vehicle is saved', () => {
+      renderDetail(baseCustomer())
+
+      fireEvent.click(screen.getByRole('button', { name: detail.startService }))
+      fireEvent.click(screen.getByRole('button', { name: 'save-vehicle' }))
+
+      expect(JSON.parse(screen.getByTestId('start-service-props').textContent ?? '')).toEqual({
+        customerId: '12345678-aaaa-bbbb',
+        vehicleId: 'veh-new',
+        vehicleDescription: '2021 Skoda Fabia',
+      })
+    })
+
+    it('opens the vehicle dialog from the vehicles tab without the service dialog', () => {
+      renderDetail(baseCustomer())
+      openTab(detail.tabs.vehicles)
+
+      fireEvent.click(screen.getByRole('button', { name: detail.addVehicle }))
+      expect(screen.getByTestId('vehicle-dialog-customer-id')).toHaveTextContent('12345678-aaaa-bbbb')
+      fireEvent.click(screen.getByRole('button', { name: 'save-vehicle' }))
+
+      expect(screen.queryByTestId('start-service')).not.toBeInTheDocument()
     })
 
     it('starts the service dialog directly for a single vehicle, describing it with its plate', () => {

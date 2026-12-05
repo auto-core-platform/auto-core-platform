@@ -93,7 +93,7 @@
     "liftRestrictionFailed": "Einschränkung konnte nicht aufgehoben werden",
     "updated": "Kunde aktualisiert",
     "updateFailed": "Kunde konnte nicht aktualisiert werden",
-    "noVehicleForService": "Kein Fahrzeug vorhanden. Legen Sie zuerst ein Fahrzeug an, um einen Werkstattauftrag zu erstellen.",
+    "addVehicle": "Fahrzeug",
     "tabs": {
       "activity": "Verlauf",
       "overview": "Übersicht",

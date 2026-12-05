@@ -40,6 +40,10 @@ interface VehicleDialogProps {
      * submits only once per opening, so a double click cannot create the vehicle twice.
      */
     onCreate?: (payload: components['schemas']['CreateVehicleDto']) => void
+    /** Create from a customer page: the owner is fixed and shown as text instead of the search. */
+    defaultCustomer?: Customer
+    /** Called with the saved vehicle once the server confirmed the create. */
+    onSaved?: (vehicle: Vehicle) => void
 }
 
 type VehicleFormValues = Omit<components['schemas']['CreateVehicleDto'], 'customer_id'>
@@ -82,10 +86,35 @@ function regulatoryFromVehicle(
     }
 }
 
-export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenChange, onCreate }: VehicleDialogProps) {
+const customerOrNone = (customer?: Customer): Customer | null => customer ?? null
+
+function VehicleCustomerField({ fixedCustomer, value, onChange }: {
+    fixedCustomer?: Customer
+    value: Customer | null
+    onChange: (customer: Customer | null) => void
+}) {
+    const { t } = useTranslation('vehicles')
+    return (
+        <div className="space-y-2">
+            <FormLabel>{fixedCustomer ? t('dialog.customer') : t('dialog.customerOptional')}</FormLabel>
+            {fixedCustomer ? (
+                <p data-testid="vehicle-dialog-customer" className="text-sm">
+                    {fixedCustomer.type === 'COMPANY'
+                        ? fixedCustomer.company_name
+                        : `${fixedCustomer.first_name} ${fixedCustomer.last_name}`}
+                </p>
+            ) : (
+                <CustomerSearch value={value} onChange={onChange} />
+            )}
+        </div>
+    )
+}
+
+export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenChange, onCreate, defaultCustomer, onSaved }: VehicleDialogProps) {
     const { t } = useTranslation(['vehicles', 'common'])
+    const resetCustomer = customerOrNone(defaultCustomer)
     const [open, setOpen] = useState(false)
-    const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(vehicle?.customer || null)
+    const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(vehicle?.customer || resetCustomer)
     const isEdit = !!vehicle
     const [regulatoryValues, setRegulatoryValues] = useState<VehicleRegulatoryValues>(
         () => regulatoryFromVehicle(vehicle),
@@ -107,10 +136,11 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
         vehicleId: vehicle?.id,
         isOpen,
         onCreate,
+        onSaved,
         finish: () => {
             handleOpenChange(false)
             form.reset()
-            setSelectedCustomer(null)
+            setSelectedCustomer(resetCustomer)
         },
     })
     const onSubmit = (data: VehicleFormValues) =>
@@ -130,17 +160,17 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
             setRegulatoryValues(regulatoryFromVehicle(vehicle))
         } else {
             form.reset(DEFAULT_VEHICLE)
-            setSelectedCustomer(null)
+            setSelectedCustomer(resetCustomer)
             setRegulatoryValues(EMPTY_REGULATORY)
         }
-    }, [vehicle, form])
+    }, [vehicle, resetCustomer, form])
 
     const handleOpenChange = (newOpen: boolean) => {
         setOpen(newOpen)
         onOpenChange?.(newOpen)
         if (!newOpen && !isEdit) {
             form.reset()
-            setSelectedCustomer(null)
+            setSelectedCustomer(resetCustomer)
         }
     }
 
@@ -244,13 +274,11 @@ export function VehicleDialog({ vehicle, trigger, open: controlledOpen, onOpenCh
                             />
                         </div>
 
-                        <div className="space-y-2">
-                            <FormLabel>{t('vehicles:dialog.customerOptional')}</FormLabel>
-                            <CustomerSearch
-                                value={selectedCustomer}
-                                onChange={setSelectedCustomer}
-                            />
-                        </div>
+                        <VehicleCustomerField
+                            fixedCustomer={defaultCustomer}
+                            value={selectedCustomer}
+                            onChange={setSelectedCustomer}
+                        />
 
                         <VehicleRegulatorySection
                             mode="form"
