@@ -7,6 +7,7 @@ import { ScopeContextResponseHeadersInterceptor } from './scope-context-response
 import {
   FirebaseScopeContextIdpAdapter,
   SCOPE_CONTEXT_IDP_PORT,
+  selectScopeContextIdpAdapter,
   TestScopeContextIdpAdapter,
 } from './scope-context-idp.port.js';
 import { ScopeContextLogoutService } from './scope-context-logout.service.js';
@@ -27,9 +28,7 @@ import { ScopeContextSnapshotService } from './scope-context-snapshot.service.js
     {
       provide: SCOPE_CONTEXT_IDP_PORT,
       useFactory: (jwtService: JwtService) =>
-        process.env.NODE_ENV === 'test'
-          ? new TestScopeContextIdpAdapter(jwtService)
-          : new FirebaseScopeContextIdpAdapter(),
+        selectScopeContextIdpAdapter(process.env.NODE_ENV, jwtService),
       inject: [JwtService],
     },
     {
