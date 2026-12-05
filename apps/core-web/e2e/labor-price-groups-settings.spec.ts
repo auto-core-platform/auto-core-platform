@@ -82,7 +82,7 @@ test.describe('AUT-1177: labor price groups settings', () => {
     const row = page.getByTestId('price-group-row').filter({ hasText: 'SYN-NEW' });
     await expect(row).toContainText('Synthetic new');
     await expect(row).toContainText('88,25');
-    await testInfo.attach('aut-1177-price-group-created-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    await testInfo.attach('aut-1177-price-group-created-de-1280', { body: await page.getByTestId('price-groups-section').screenshot(), contentType: 'image/png' });
 
     await page.getByTestId('price-groups-section').getByRole('button', { name: new RegExp(t.add) }).click();
     const again = page.getByRole('dialog', { name: t.addTitle });
@@ -109,7 +109,7 @@ test.describe('AUT-1177: labor price groups settings', () => {
       expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
       expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
     }
-    await testInfo.attach('aut-1177-price-groups-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    await testInfo.attach('aut-1177-price-groups-de-375', { body: await page.getByTestId('price-groups-section').screenshot(), contentType: 'image/png' });
   });
 
   test('WHEN Cmd+K is searched for Preisgruppen THEN the action opens the section', async ({ page }, testInfo) => {

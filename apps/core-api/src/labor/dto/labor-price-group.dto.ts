@@ -7,6 +7,7 @@ import {
   IsOptional,
   IsString,
   MaxLength,
+  Max,
   Min,
 } from 'class-validator';
 
@@ -59,6 +60,7 @@ export class CreateLaborPriceGroupDto {
   @ApiProperty({ minimum: 0 })
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(99999999.99)
   hourly_rate!: number;
 
   @ApiPropertyOptional()
@@ -88,6 +90,7 @@ export class UpdateLaborPriceGroupDto {
   @IsOptional()
   @IsNumber({ maxDecimalPlaces: 2 })
   @Min(0)
+  @Max(99999999.99)
   hourly_rate?: number;
 
   @ApiPropertyOptional()
