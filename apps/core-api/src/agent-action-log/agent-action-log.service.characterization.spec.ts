@@ -1,6 +1,10 @@
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { AgentActionLogService } from './agent-action-log.service.js';
+import {
+  AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES,
+  AGENT_TRACE_DETAIL_MAX_LOGS,
+  AgentActionLogService,
+} from './agent-action-log.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
@@ -396,6 +400,111 @@ describe('AgentActionLogService characterization', () => {
       expect(error).toMatchObject({
         message: `No agent action log entries found for trace ${traceId}`,
       });
+    });
+
+    const auditRow = (index: number) => ({
+      id: `audit-${index}`,
+      tenant_id: 'tenant-1',
+      entity_type: 'Customer',
+      entity_id: 'customer-1',
+      action: 'UPDATE',
+      actor_user_id: null,
+      actor_email: null,
+      actor_role: null,
+      actor_type: 'AGENT',
+      request_id: traceId,
+      source: 'API',
+      ip_address: null,
+      user_agent: null,
+      before: null,
+      after: null,
+      diff: null,
+      changed_fields: null,
+      redacted_fields: null,
+      occurred_at: new Date(Date.UTC(2026, 9, 10, 10, 0, 0)),
+    });
+
+    it('queries audit entries with the lowercase trace id for an uppercase UUID', async () => {
+      const upper = traceId.toUpperCase();
+      prisma.agentActionLog.findMany.mockResolvedValue([logRow()]);
+      prisma.auditLog.findMany.mockResolvedValue([auditRow(1)]);
+
+      const result = await service.findByTraceId(upper);
+
+      expect(prisma.agentActionLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', trace_id: traceId },
+        }),
+      );
+      expect(prisma.auditLog.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { tenant_id: 'tenant-1', request_id: traceId },
+        }),
+      );
+      expect(result.auditEntries).toHaveLength(1);
+    });
+
+    it('reports the lowercase trace id when an uppercase trace is not found', async () => {
+      prisma.agentActionLog.findMany.mockResolvedValue([]);
+
+      await expect(
+        service.findByTraceId(traceId.toUpperCase()),
+      ).rejects.toThrow(
+        `No agent action log entries found for trace ${traceId}`,
+      );
+    });
+
+    it('returns everything and flags nothing truncated at exactly the limits', async () => {
+      prisma.agentActionLog.findMany.mockResolvedValue(
+        Array.from({ length: AGENT_TRACE_DETAIL_MAX_LOGS }, (_, i) =>
+          logRow({ id: `log-${i}` }),
+        ),
+      );
+      prisma.auditLog.findMany.mockResolvedValue(
+        Array.from({ length: AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES }, (_, i) =>
+          auditRow(i),
+        ),
+      );
+
+      const result = await service.findByTraceId(traceId);
+
+      expect(result.logs).toHaveLength(AGENT_TRACE_DETAIL_MAX_LOGS);
+      expect(result.auditEntries).toHaveLength(
+        AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES,
+      );
+      expect(result.logsTruncated).toBe(false);
+      expect(result.auditEntriesTruncated).toBe(false);
+    });
+
+    it('caps logs and audit entries at 500 and flags truncation, keeping tenant filter and ordering', async () => {
+      prisma.agentActionLog.findMany.mockResolvedValue(
+        Array.from({ length: AGENT_TRACE_DETAIL_MAX_LOGS + 1 }, (_, i) =>
+          logRow({ id: `log-${i}` }),
+        ),
+      );
+      prisma.auditLog.findMany.mockResolvedValue(
+        Array.from(
+          { length: AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES + 1 },
+          (_, i) => auditRow(i),
+        ),
+      );
+
+      const result = await service.findByTraceId(traceId);
+
+      expect(prisma.agentActionLog.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', trace_id: traceId },
+        orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+        take: AGENT_TRACE_DETAIL_MAX_LOGS + 1,
+      });
+      expect(prisma.auditLog.findMany).toHaveBeenCalledWith({
+        where: { tenant_id: 'tenant-1', request_id: traceId },
+        orderBy: { occurred_at: 'asc' },
+        take: AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES + 1,
+      });
+      expect(result.logs).toHaveLength(500);
+      expect(result.auditEntries).toHaveLength(500);
+      expect(result.logsTruncated).toBe(true);
+      expect(result.auditEntriesTruncated).toBe(true);
     });
 
     it('returns a next cursor only when more rows exist beyond the default page of 20', async () => {

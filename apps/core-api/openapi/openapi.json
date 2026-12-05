@@ -40604,11 +40604,21 @@
             "items": {
               "$ref": "#/components/schemas/AuditLogResponseDto"
             }
+          },
+          "logsTruncated": {
+            "type": "boolean",
+            "description": "True when more log rows exist than returned."
+          },
+          "auditEntriesTruncated": {
+            "type": "boolean",
+            "description": "True when more audit rows exist than returned."
           }
         },
         "required": [
           "logs",
-          "auditEntries"
+          "auditEntries",
+          "logsTruncated",
+          "auditEntriesTruncated"
         ]
       },
       "NotificationOutboxReplayRequestDto": {
