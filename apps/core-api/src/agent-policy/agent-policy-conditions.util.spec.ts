@@ -61,6 +61,12 @@ describe('agent policy conditions strictness', () => {
     expect(mergeAgentPolicyConditions(platform)).toEqual(platform);
   });
 
+  it('treats a null override like a missing one and returns a copy', () => {
+    const merged = mergeAgentPolicyConditions(platform, null);
+    expect(merged).toEqual(platform);
+    expect(merged).not.toBe(platform);
+  });
+
   it('ignores explicit undefined fields from DTO instances', () => {
     expect(
       mergeAgentPolicyConditions(platform, {

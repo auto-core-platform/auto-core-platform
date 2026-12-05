@@ -40381,7 +40381,13 @@
             ]
           },
           "conditions": {
-            "$ref": "#/components/schemas/AgentPolicyConditionsDto"
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AgentPolicyConditionsDto"
+              }
+            ]
           },
           "enabled": {
             "type": "boolean",
