@@ -65,12 +65,10 @@ describe('AuthSessionService effective capabilities', () => {
             bank_reconciliation_enabled: bankReconciliationEnabled,
           }),
         },
-        tyreStorageSettings: {
-          findFirst: asyncMock().mockResolvedValue(tyreSettings),
-        },
         tenant: {
           findFirst: asyncMock().mockResolvedValue({
             custom_fields_enabled: customFieldsEnabled,
+            tyreStorageSettings: tyreSettings,
           }),
         },
       } as unknown as SystemPrismaService,

@@ -230,47 +230,47 @@ export class AuthSessionService {
     userId: string,
   ): Promise<AuthSession> {
     const tenantId = session.activeTenant.id;
-    const [membership, financeSettings, tenantFlags, tyreSettings] =
-      await Promise.all([
-        session.activeSiteId
-          ? this.systemPrisma.siteMembership.findFirst({
-              where: {
+    const [membership, financeSettings, tenantFlags] = await Promise.all([
+      session.activeSiteId
+        ? this.systemPrisma.siteMembership.findFirst({
+            where: {
+              tenant_id: tenantId,
+              user_id: userId,
+              site_id: session.activeSiteId,
+              is_active: true,
+              tenantMember: { tenant_id: tenantId, is_active: true },
+              site: {
                 tenant_id: tenantId,
-                user_id: userId,
-                site_id: session.activeSiteId,
+                id: session.activeSiteId,
                 is_active: true,
-                tenantMember: { tenant_id: tenantId, is_active: true },
-                site: {
-                  tenant_id: tenantId,
-                  id: session.activeSiteId,
-                  is_active: true,
-                  legal_entity: { tenant_id: tenantId, is_active: true },
-                },
+                legal_entity: { tenant_id: tenantId, is_active: true },
               },
-              select: {
-                site: {
-                  select: { legal_entity: { select: { country_iso: true } } },
-                },
+            },
+            select: {
+              site: {
+                select: { legal_entity: { select: { country_iso: true } } },
               },
-            })
-          : Promise.resolve(null),
-        this.systemPrisma.financeSettings.findFirst({
-          where: { tenant_id: tenantId },
-          select: { bank_reconciliation_enabled: true },
-        }),
-        this.systemPrisma.tenant?.findFirst?.({
-          where: { id: tenantId },
-          select: { custom_fields_enabled: true },
-        }) ?? Promise.resolve(null),
-        this.systemPrisma.tyreStorageSettings?.findFirst?.({
-          where: { tenant_id: tenantId },
-          select: {
-            tyre_qr_scan_enabled: true,
-            tyre_prepare_list_enabled: true,
-            tyre_storage_receipt_enabled: true,
+            },
+          })
+        : Promise.resolve(null),
+      this.systemPrisma.financeSettings.findFirst({
+        where: { tenant_id: tenantId },
+        select: { bank_reconciliation_enabled: true },
+      }),
+      this.systemPrisma.tenant?.findFirst?.({
+        where: { id: tenantId },
+        select: {
+          custom_fields_enabled: true,
+          tyreStorageSettings: {
+            select: {
+              tyre_qr_scan_enabled: true,
+              tyre_prepare_list_enabled: true,
+              tyre_storage_receipt_enabled: true,
+            },
           },
-        }) ?? Promise.resolve(null),
-      ]);
+        },
+      }) ?? Promise.resolve(null),
+    ]);
     return {
       ...session,
       effectiveCapabilities: membership
@@ -280,10 +280,12 @@ export class AuthSessionService {
       bankReconciliationEnabled:
         financeSettings?.bank_reconciliation_enabled ?? false,
       customFieldsEnabled: tenantFlags?.custom_fields_enabled ?? false,
-      tyreQrScanEnabled: tyreSettings?.tyre_qr_scan_enabled ?? false,
-      tyrePrepareListEnabled: tyreSettings?.tyre_prepare_list_enabled ?? false,
+      tyreQrScanEnabled:
+        tenantFlags?.tyreStorageSettings?.tyre_qr_scan_enabled ?? false,
+      tyrePrepareListEnabled:
+        tenantFlags?.tyreStorageSettings?.tyre_prepare_list_enabled ?? false,
       tyreStorageReceiptEnabled:
-        tyreSettings?.tyre_storage_receipt_enabled ?? false,
+        tenantFlags?.tyreStorageSettings?.tyre_storage_receipt_enabled ?? false,
     };
   }
 
