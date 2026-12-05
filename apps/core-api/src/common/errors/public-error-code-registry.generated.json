@@ -1359,6 +1359,10 @@
       "public": false,
       "params": []
     },
+    "LABOR_OPERATION_UNKNOWN": {
+      "public": false,
+      "params": []
+    },
     "LABOR_PRICE_GROUP_UNKNOWN": {
       "public": false,
       "params": []

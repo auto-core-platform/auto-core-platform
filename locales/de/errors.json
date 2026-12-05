@@ -341,6 +341,7 @@
     "INVOICE_SOURCE_OWNERSHIP_CHANGED": "Die Eigentümerschaft der Rechnungsquelle hat sich während der Buchung geändert.",
     "LABOR_CATEGORY_UNKNOWN": "Die Arbeitskategorie wurde nicht gefunden. Bitte prüfen Sie die Kategorie; der Import erfolgt ohne Kategorie.",
     "LABOR_NOT_AVAILABLE": "Arbeitsposition erfordert einen konfigurierten Arbeitsvorgang.",
+    "LABOR_OPERATION_UNKNOWN": "Der Arbeitsvorgang wurde nicht gefunden. Bitte prüfen Sie Marke und Code oder importieren Sie den Vorgang zuerst.",
     "LABOR_PRICE_GROUP_UNKNOWN": "Die Arbeitspreisgruppe wurde nicht gefunden. Bitte prüfen Sie den Code; der Kunde wird ohne Preisgruppe importiert.",
     "LANDING_DEMO_ACCOUNT_CONFLICT": "Demo-Zugang kann für diese E-Mail nicht bereitgestellt werden.",
     "LANDING_DEMO_CAPTCHA_FAILED": "Die Sicherheitsprüfung konnte nicht bestanden werden.",

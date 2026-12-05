@@ -258,6 +258,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The model year is invalid. Enter a year between 1900 and 2100.',
   LABOR_CATEGORY_UNKNOWN:
     'The labor category was not found. Check the category; the row is imported without it.',
+  LABOR_OPERATION_UNKNOWN:
+    'The labor operation was not found. Check make and code or import the operation first.',
   LABOR_PRICE_GROUP_UNKNOWN:
     'The labor price group was not found. Check the code; the customer is imported without a group.',
   PRICE_JUMP_EXCEEDED:

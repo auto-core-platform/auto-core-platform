@@ -1,0 +1,138 @@
+import { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
+import type { ImportAuditWriter } from './import-audit.writer.js';
+import { applyStandardTimeImportRow } from './labor-standard-time-import.apply.js';
+
+function createTxMock() {
+  return {
+    laborOperation: { findFirst: jest.fn() },
+    laborFitment: {
+      create: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
+      delete: jest.fn(),
+      deleteMany: jest.fn(),
+    },
+    externalIdMapping: { create: jest.fn(), upsert: jest.fn() },
+    importJobRow: { update: jest.fn() },
+  };
+}
+
+const audit = { writeEntityAudit: jest.fn() } as unknown as ImportAuditWriter;
+const ctx = {
+  tenantId: 'tenant-1',
+  job: { id: 'job-1', source_system: 'synthetic:src', options_json: {} },
+  actorUserId: 'user-1',
+  audit,
+};
+const asTx = (tx: ReturnType<typeof createTxMock>) =>
+  tx as unknown as Prisma.TransactionClient;
+
+const payload = {
+  external_id: 'ST-1',
+  labor_operation_id: 'op-1',
+  make: 'Example Make',
+  model: 'Model A',
+  year_from: 2010,
+  year_to: 2015,
+  engine_code: null,
+  standard_aw: 1.5,
+};
+
+describe('labor standard time import apply', () => {
+  beforeEach(() => jest.clearAllMocks());
+
+  it('creates a fitment of the tenant operation with its external id mapping', async () => {
+    const tx = createTxMock();
+    tx.laborOperation.findFirst.mockResolvedValue({ id: 'op-1' });
+    tx.laborFitment.create.mockResolvedValue({
+      id: 'f1',
+      ...payload,
+      standard_aw: new Prisma.Decimal('1.5'),
+    });
+    await applyStandardTimeImportRow(asTx(tx), ctx, {
+      row_no: 1,
+      action: ImportRowAction.CREATE,
+      entity_id: null,
+      external_id: 'ST-1',
+      normalized_json: payload,
+    });
+    expect(tx.laborOperation.findFirst).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: 'op-1' },
+      select: { id: true },
+    });
+    const { data } = tx.laborFitment.create.mock.calls[0][0];
+    expect(data).toMatchObject({
+      tenant_id: 'tenant-1',
+      labor_operation_id: 'op-1',
+      model: 'Model A',
+      year_from: 2010,
+    });
+    expect(String(data.standard_aw)).toBe('1.5');
+    expect(tx.externalIdMapping.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          entity_type: ImportEntityType.LABOR_STANDARD_TIME,
+          external_id: 'ST-1',
+          entity_id: 'f1',
+        }),
+      }),
+    );
+  });
+
+  it('fails a create whose operation is gone', async () => {
+    const tx = createTxMock();
+    tx.laborOperation.findFirst.mockResolvedValue(null);
+    await expect(
+      applyStandardTimeImportRow(asTx(tx), ctx, {
+        row_no: 1,
+        action: ImportRowAction.CREATE,
+        entity_id: null,
+        external_id: 'ST-1',
+        normalized_json: payload,
+      }),
+    ).rejects.toThrow();
+    expect(tx.laborFitment.create).not.toHaveBeenCalled();
+  });
+
+  it('updates only the time inside the tenant and never deletes', async () => {
+    const tx = createTxMock();
+    const stored = {
+      id: 'f1',
+      ...payload,
+      standard_aw: new Prisma.Decimal('1'),
+    };
+    tx.laborFitment.findFirst.mockResolvedValue(stored);
+    tx.laborFitment.update.mockResolvedValue({
+      ...stored,
+      standard_aw: new Prisma.Decimal('1.5'),
+    });
+    await applyStandardTimeImportRow(asTx(tx), ctx, {
+      row_no: 1,
+      action: ImportRowAction.UPDATE,
+      entity_id: 'f1',
+      external_id: 'ST-1',
+      normalized_json: payload,
+    });
+    expect(tx.laborFitment.findFirst).toHaveBeenCalledWith({
+      where: { tenant_id: 'tenant-1', id: 'f1' },
+    });
+    const { data } = tx.laborFitment.update.mock.calls[0][0];
+    expect(Object.keys(data)).toEqual(['standard_aw']);
+    expect(tx.laborFitment.delete).not.toHaveBeenCalled();
+    expect(tx.laborFitment.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it('fails a stale update whose fitment is gone', async () => {
+    const tx = createTxMock();
+    tx.laborFitment.findFirst.mockResolvedValue(null);
+    await expect(
+      applyStandardTimeImportRow(asTx(tx), ctx, {
+        row_no: 1,
+        action: ImportRowAction.UPDATE,
+        entity_id: 'f1',
+        external_id: 'ST-1',
+        normalized_json: payload,
+      }),
+    ).rejects.toThrow();
+  });
+});

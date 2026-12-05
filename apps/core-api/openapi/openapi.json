@@ -17438,6 +17438,7 @@
                       "SUPPLIER_PRICE_LIST",
                       "LABOR_OPERATION",
                       "LABOR_PRICE_GROUP",
+                      "LABOR_STANDARD_TIME",
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
                       "VENDOR",
@@ -17493,6 +17494,7 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "LABOR_PRICE_GROUP",
+                "LABOR_STANDARD_TIME",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VENDOR",
@@ -17651,6 +17653,7 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "LABOR_PRICE_GROUP",
+                "LABOR_STANDARD_TIME",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
                 "VENDOR",
@@ -43474,6 +43477,7 @@
           "SUPPLIER_PRICE_LIST",
           "LABOR_OPERATION",
           "LABOR_PRICE_GROUP",
+          "LABOR_STANDARD_TIME",
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
           "VENDOR",
@@ -43559,6 +43563,17 @@
                   "code",
                   "name",
                   "hourly_rate"
+                ]
+              },
+              {
+                "entity_type": "LABOR_STANDARD_TIME",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "make",
+                  "code",
+                  "model",
+                  "standard_aw"
                 ]
               },
               {

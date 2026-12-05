@@ -41,7 +41,7 @@ The extractor stays in a separate private repository. ACP code, fixtures, docume
 | `parts.csv` | Defined | PART; AUT-625 |
 | `stock_opening.csv` | Defined | STOCK_OPENING_BALANCE; AUT-626 |
 | `labor_operations.csv` | Defined | LABOR_OPERATION; AUT-637 |
-| `labor_standard_times.csv` | Defined | LABOR_STANDARD_TIME; AUT-637 |
+| `labor_standard_times.csv` | Defined, handler wired | LABOR_STANDARD_TIME; AUT-637, AUT-1176 |
 | `labor_price_groups.csv` | Defined, handler wired | LABOR_PRICE_GROUP; AUT-637, AUT-1174 |
 | `labor_packages.csv` | Defined | LABOR_PACKAGE headers/versions; AUT-643 |
 | `labor_package_items.csv` | Defined | LABOR_PACKAGE child rows; AUT-643 |
@@ -234,7 +234,11 @@ The make prefix plus the original code produces the tenant-unique ACP LaborOpera
 | engine_code | O text | Optional exact vehicle engine-code qualifier. |
 | standard_aw | R hours | Fitment-specific allocated hours, overrides operation default. |
 
-Resolve operation by `(resolved make, original code)` from this bundle or mapped operations. Reject overlapping year intervals for the same operation/model/engine qualifier; reject overlaps between an unqualified engine row and a specific-engine row for the same model, so matching a vehicle is never ambiguous. No match uses operation.standard_aw. Customer labor-price-group rate overrides operation.hourly_rate (AUT-637); imported money/time never silently rewrites a committed invoice.
+Resolve operation by `(resolved make, original code)`: the make-prefixed operation code of the tenant (same prefix rule and `labor_make_prefixes` option as `labor_operations.csv`). Import `labor_operations.csv` first; an unknown operation is a row error.
+
+Import behavior (AUT-1176): upsert a `LaborFitment` per row, matched within the operation by `(make, model, year_from, year_to, engine_code)` (make via brand or alias, model and engine case-insensitive). A new key creates a fitment with `standard_aw`; a matching key with another `standard_aw` is updated only with `update_existing`; an unchanged re-run is a no-op. `ExternalIdMapping` records `external_id`. `standard_aw` must be greater than zero with at most 2 decimals; `year_from` must not be after `year_to`. A repeated key in one file is a row error. An `external_id` mapped to a fitment with another key is a row error. Fitments of other origin with a different key are never changed or deleted; the import never deletes fitments missing from the file. The import checks identical keys only; the overlap rules below are checked by the extractor.
+
+ Reject overlapping year intervals for the same operation/model/engine qualifier; reject overlaps between an unqualified engine row and a specific-engine row for the same model, so matching a vehicle is never ambiguous. No match uses operation.standard_aw. Customer labor-price-group rate overrides operation.hourly_rate (AUT-637); imported money/time never silently rewrites a committed invoice.
 
 ### `labor_packages.csv`
 
