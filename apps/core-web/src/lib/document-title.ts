@@ -97,6 +97,8 @@ export const ROUTE_SECTION_TITLES: Record<RoutePattern, RouteTitleKey> = {
   [APP_ROUTE_PATHS.workshopOrderCheckIn]: 'modules.workshopOrders',
   [APP_ROUTE_PATHS.workshopOrderWarrantyClaims]: 'routeTitles.workshopOrderWarrantyClaims',
   [APP_ROUTE_PATHS.tyreStorage]: 'modules.tyreStorage',
+  [APP_ROUTE_PATHS.tyreStoragePrepare]: 'routeTitles.tyrePrepare',
+  [APP_ROUTE_PATHS.tyreStoragePreparePrint]: 'routeTitles.tyrePrepare',
   [APP_ROUTE_PATHS.tyreStorageDetail]: 'modules.tyreStorage',
   [MECHANIC_ROUTE_PATHS.queue]: 'routeTitles.mechanicQueue',
   [MECHANIC_ROUTE_PATHS.taskDetail]: 'routeTitles.mechanicTask',

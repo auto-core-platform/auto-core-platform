@@ -20,6 +20,13 @@ const mockPrisma = {
   workshopOrder: {
     count: jest.fn(),
   },
+  workshopTask: {
+    count: jest.fn(),
+  },
+  workshopBookingRequest: {
+    count: jest.fn(),
+  },
+  $transaction: jest.fn(),
 };
 
 describe('BayService', () => {
@@ -43,6 +50,12 @@ describe('BayService', () => {
       }),
     );
     jest.clearAllMocks();
+    mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
+      fn(mockPrisma),
+    );
+    mockPrisma.workshopOrder.count.mockResolvedValue(0);
+    mockPrisma.workshopTask.count.mockResolvedValue(0);
+    mockPrisma.workshopBookingRequest.count.mockResolvedValue(0);
   });
 
   it('lists active bays by default', async () => {
@@ -159,6 +172,59 @@ describe('BayService', () => {
     expect(result).toEqual({ id: 'bay-1', deleted: true });
     expect(mockPrisma.bay.deleteMany).toHaveBeenCalledWith({
       where: { id: 'bay-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+    });
+  });
+
+  describe('hard delete of inactive bay', () => {
+    beforeEach(() => {
+      mockPrisma.bay.findFirst.mockResolvedValue({
+        ...baseBay,
+        is_active: false,
+      });
+    });
+
+    it.each([
+      ['workshopOrder', 2, '2 workshop orders'],
+      ['workshopTask', 3, '3 workshop tasks'],
+      ['workshopBookingRequest', 1, '1 booking requests'],
+    ] as const)(
+      'returns 409 naming the reference kind when %s is referenced',
+      async (model, count, message) => {
+        mockPrisma[model].count.mockResolvedValue(count);
+
+        const result = service.remove('bay-1');
+
+        await expect(result).rejects.toThrow(ConflictException);
+        await expect(result).rejects.toThrow(message);
+        expect(mockPrisma.bay.deleteMany).not.toHaveBeenCalled();
+      },
+    );
+
+    it('counts inside a serializable transaction scoped by tenant', async () => {
+      await service.remove('bay-1');
+
+      expect(mockPrisma.$transaction).toHaveBeenCalledWith(
+        expect.any(Function),
+        { isolationLevel: 'Serializable' },
+      );
+      expect(mockPrisma.workshopTask.count).toHaveBeenCalledWith({
+        where: { bay_id: 'bay-1', tenant_id: 'tenant-1' },
+      });
+      expect(mockPrisma.workshopBookingRequest.count).toHaveBeenCalledWith({
+        where: { bay_id: 'bay-1', tenant_id: 'tenant-1' },
+      });
+      expect(mockPrisma.bay.deleteMany).toHaveBeenCalledTimes(1);
+    });
+
+    it('maps a serialization conflict to 409', async () => {
+      mockPrisma.$transaction.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('conflict', {
+          code: 'P2034',
+          clientVersion: '0',
+        }),
+      );
+
+      await expect(service.remove('bay-1')).rejects.toThrow(ConflictException);
     });
   });
 });

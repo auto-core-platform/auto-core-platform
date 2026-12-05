@@ -10,6 +10,7 @@ import * as Sentry from '@sentry/node';
 import { PdfWorker } from '../common/pdf/pdf-worker.decorator.js';
 import { CreditNotePdfService } from '../credit-notes/credit-note-pdf.service.js';
 import { InvoicePdfService } from '../invoices/invoice-pdf.service.js';
+import { TyreReceiptService } from '../tyre-storage/receipt/tyre-receipt.service.js';
 import { VehicleSaleKaufvertragPdfService } from '../vehicle-stock/kaufvertrag/kaufvertrag-pdf.service.js';
 import { WarrantyClaimPdfService } from '../warranty-claim/warranty-claim-pdf.service.js';
 import { WorkshopEstimatePdfService } from '../workshop/workshop-estimate-pdf.service.js';
@@ -50,6 +51,7 @@ export class PdfWorkerController {
     private readonly workshopEstimatePdfService: WorkshopEstimatePdfService,
     private readonly warrantyClaimPdfService: WarrantyClaimPdfService,
     private readonly kaufvertragPdfService: VehicleSaleKaufvertragPdfService,
+    private readonly tyreReceiptService: TyreReceiptService,
   ) {}
 
   @Post('invoices/:id/pdf/worker')
@@ -109,6 +111,22 @@ export class PdfWorkerController {
         label: 'warranty claim',
         tagKey: 'claimId',
         id: claimId,
+        error,
+        logger: this.logger,
+      });
+    }
+  }
+
+  @Post('tyre-sets/events/:id/receipt/worker')
+  @PdfWorker('tyre-receipt')
+  async generateTyreReceiptPdf(@Param('id', ParseUUIDPipe) id: string) {
+    try {
+      await this.tyreReceiptService.generateNow(id);
+    } catch (error) {
+      handleNonRetryablePdfWorkerError({
+        label: 'tyre receipt',
+        tagKey: 'tyreSetEventId',
+        id,
         error,
         logger: this.logger,
       });

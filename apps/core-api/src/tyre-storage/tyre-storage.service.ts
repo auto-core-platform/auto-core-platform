@@ -465,6 +465,8 @@ export class TyreStorageService {
             odometer: dto.odometer,
             tread_depth_mm_json: (dto.treadDepthMm ??
               undefined) as Prisma.InputJsonValue,
+            bin_label: set.bin_label,
+            note: dto.conditionNotes,
             created_by_user_id: userId,
           },
         });
@@ -975,6 +977,15 @@ async function lockMeasuredSite(
   await lockSitesAndAssertActive(tx, draft.tenantId, [draft.set.site_id]);
 }
 
+/** Fach at event time: the new Fach for CHECK_IN/MOVED, else the one left. */
+function eventBinLabel(draft: LocationEventDraft): string | null {
+  const { eventType, dto, set } = draft;
+  const placing = eventType === 'CHECK_IN' || eventType === 'MOVED';
+  return placing && dto.binLabel !== undefined
+    ? normalizeBinLabel(dto.binLabel)
+    : set.bin_label;
+}
+
 function locationEventData(
   draft: LocationEventDraft,
 ): Prisma.TyreSetEventUncheckedCreateInput {
@@ -992,6 +1003,7 @@ function locationEventData(
     note: dto.note,
     employee_id: dto.employeeId,
     created_by_user_id: draft.userId,
+    bin_label: eventBinLabel(draft),
   };
 }
 
@@ -1016,6 +1028,7 @@ function toCheckInDto(dto: CreateTyreSetDto): TyreSetLocationActionDto {
     locationId: dto.locationId,
     binLabel: dto.binLabel,
     odometer: dto.odometer,
+    note: dto.conditionNotes,
     treadDepthMm: dto.treadDepthMm,
     wheels: dto.wheels,
     weightClass: dto.weightClass,
