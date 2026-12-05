@@ -1,0 +1,145 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Patch,
+  Post,
+  Query,
+} from '@nestjs/common';
+import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
+import {
+  CreateScannerInstallationDto,
+  CreateScannerIntegrationDto,
+  CreateScannerStorageMappingDto,
+  CreateScannerUserLinkDto,
+  ListScannerRequestsQueryDto,
+  ScannerIntegrationListResponseDto,
+  ScannerIntegrationResponseDto,
+  ScannerIntegrationWithSecretsResponseDto,
+  ScannerOptionsResponseDto,
+  ScannerRequestLogPageResponseDto,
+  UpdateScannerIntegrationDto,
+} from './scanner-integration.dto.js';
+import { ScannerIntegrationService } from './scanner-integration.service.js';
+
+/**
+ * Settings → Integrations → Scanner (autoscan) for OWNER and ADMIN sessions (ADR-0044 section 11). Not mapped
+ * to a public scope, so an API key can never call these routes.
+ */
+@ApiTags('scanner-integrations')
+@Controller('scanner-integrations')
+export class ScannerIntegrationController {
+  constructor(private readonly integrations: ScannerIntegrationService) {}
+
+  @Get()
+  @ApiOkResponse({ type: ScannerIntegrationListResponseDto })
+  list(): Promise<ScannerIntegrationListResponseDto> {
+    return this.integrations.list();
+  }
+
+  @Get('options')
+  @ApiOkResponse({ type: ScannerOptionsResponseDto })
+  options(): Promise<ScannerOptionsResponseDto> {
+    return this.integrations.options();
+  }
+
+  @Post()
+  @ApiCreatedResponse({ type: ScannerIntegrationWithSecretsResponseDto })
+  create(
+    @Body() dto: CreateScannerIntegrationDto,
+  ): Promise<ScannerIntegrationWithSecretsResponseDto> {
+    return this.integrations.create(dto);
+  }
+
+  @Patch(':id')
+  @ApiOkResponse({ type: ScannerIntegrationResponseDto })
+  update(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: UpdateScannerIntegrationDto,
+  ): Promise<ScannerIntegrationResponseDto> {
+    return this.integrations.update(id, dto);
+  }
+
+  @Post(':id/rotate')
+  @ApiCreatedResponse({ type: ScannerIntegrationWithSecretsResponseDto })
+  rotate(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ScannerIntegrationWithSecretsResponseDto> {
+    return this.integrations.rotate(id);
+  }
+
+  @Post(':id/revoke')
+  @ApiOkResponse({ type: ScannerIntegrationResponseDto })
+  revoke(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ScannerIntegrationResponseDto> {
+    return this.integrations.revoke(id);
+  }
+
+  @Post(':id/installations')
+  @ApiCreatedResponse({ type: ScannerIntegrationResponseDto })
+  addInstallation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateScannerInstallationDto,
+  ): Promise<ScannerIntegrationResponseDto> {
+    return this.integrations.addInstallation(id, dto);
+  }
+
+  @Delete(':id/installations/:installationRowId')
+  @ApiOkResponse({ type: ScannerIntegrationResponseDto })
+  removeInstallation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('installationRowId', ParseUUIDPipe) installationRowId: string,
+  ): Promise<ScannerIntegrationResponseDto> {
+    return this.integrations.removeInstallation(id, installationRowId);
+  }
+
+  @Post(':id/installations/:installationRowId/mappings')
+  @ApiCreatedResponse({ type: ScannerIntegrationResponseDto })
+  addMapping(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('installationRowId', ParseUUIDPipe) installationRowId: string,
+    @Body() dto: CreateScannerStorageMappingDto,
+  ): Promise<ScannerIntegrationResponseDto> {
+    return this.integrations.addMapping(id, installationRowId, dto);
+  }
+
+  @Delete(':id/mappings/:mappingId')
+  @ApiOkResponse({ type: ScannerIntegrationResponseDto })
+  removeMapping(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('mappingId', ParseUUIDPipe) mappingId: string,
+  ): Promise<ScannerIntegrationResponseDto> {
+    return this.integrations.removeMapping(id, mappingId);
+  }
+
+  @Post(':id/user-links')
+  @ApiCreatedResponse({ type: ScannerIntegrationResponseDto })
+  addUserLink(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: CreateScannerUserLinkDto,
+  ): Promise<ScannerIntegrationResponseDto> {
+    return this.integrations.addUserLink(id, dto);
+  }
+
+  @Delete(':id/user-links/:linkId')
+  @ApiOkResponse({ type: ScannerIntegrationResponseDto })
+  removeUserLink(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('linkId', ParseUUIDPipe) linkId: string,
+  ): Promise<ScannerIntegrationResponseDto> {
+    return this.integrations.removeUserLink(id, linkId);
+  }
+
+  @Get(':id/requests')
+  @ApiOkResponse({ type: ScannerRequestLogPageResponseDto })
+  listRequests(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query() query: ListScannerRequestsQueryDto,
+  ): Promise<ScannerRequestLogPageResponseDto> {
+    return this.integrations.listRequests(id, query);
+  }
+}

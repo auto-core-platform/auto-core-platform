@@ -1,0 +1,80 @@
+---
+title: "Scanner (autoscan)"
+description: "Connect the autoscan scanner: endpoint, credentials, mappings and module switches."
+---
+
+With the **autoscan** integration, staff book stock with a scanner. Every booking runs as the linked ACP user, with that user's permissions.
+
+Only **OWNER** and **ADMIN** see the setting: gear icon → **Scanner (autoscan)**.
+
+<Warning>
+A data processing agreement (AVV) with AUTOSCAN GmbH is required before you enable the integration. The cloud service processes customer names and licence plates.
+</Warning>
+
+## Set up
+
+<Steps>
+  <Step title="Create the integration">
+    **+ Integration** → name (recommended: one integration per branch). Username, access key and `AuthenticationToken` are shown **once**. Copy them now and enter them in autoscan.
+  </Step>
+  <Step title="Register the installation">
+    **Installations** tab → enter the `InstallationId` from autoscan. An unknown installation is refused.
+  </Step>
+  <Step title="Map storage codes">
+    Per installation: autoscan storage code → site, optional warehouse root, optional receiving bin. The root and the bin must belong to the chosen site.
+  </Step>
+  <Step title="Link users">
+    **Users** tab → assign each autoscan `UserId` to a staff member. Without a link, writes are not allowed.
+  </Step>
+  <Step title="Turn on modules">
+    **Modules** tab → enable only the modules you use. All modules are off by default.
+  </Step>
+</Steps>
+
+## Endpoint and credentials
+
+| Value | Content |
+| --- | --- |
+| Endpoint | `<Cloud Run URL>/api/integrations/autoscan/soap` |
+| Authentication | HTTP Basic: username and access key |
+| `AuthenticationToken` | in every request body |
+
+Use the API's **direct Cloud Run URL**, not the Firebase Hosting address.
+
+**Rotate key** creates new credentials (again shown once). The old credentials answer `401` at once. **Revoke** blocks the integration for good.
+
+## Recommended `Settings-dmsendpoints.JSON` values
+
+| Setting | Recommendation |
+| --- | --- |
+| Endpoint URL | as above, with the full path |
+| Username / password | username and access key of the integration |
+| `AuthenticationToken` | value of the integration |
+| `ServiceToDmsTimeoutSeconds` | set it explicitly, with margin above the measured API cold start (value from the AS-0c measurement); do not keep the 60-second default |
+| Modules | enable only the modules turned on in ACP |
+| Tyre thresholds (tread depth, DOT age) | keep them **equal** in autoscan and in the ACP tyre report settings |
+
+## Modules
+
+| Module | Purpose |
+| --- | --- |
+| Articles & storage info | Find articles, storage bins, move stock |
+| Goods receipt | Receive purchase orders |
+| Put-away | Store received goods |
+| Stocktake | Record counts |
+| Tyre depot | Check tyre sets in and out, record conditions |
+| Customer order | Pick parts for orders |
+
+**Read without user** allows read actions with no linked user. Default: off.
+
+## After a timeout
+
+autoscan sends a booking only once and shows only its own message on a timeout. ACP may already have processed the booking.
+
+<Warning>
+After a timeout or connection error, reopen the container and check the shown total before you book again. Otherwise the booking is duplicated.
+</Warning>
+
+## Check requests
+
+The **Requests** tab shows the request log: action, outcome, HTTP status, duration and time. It holds no content and no credentials.

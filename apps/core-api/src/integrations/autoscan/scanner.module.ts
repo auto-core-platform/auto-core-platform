@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
+import { AuditModule } from '../../audit/audit.module.js';
 import { CommonModule } from '../../common/common.module.js';
 import { PrismaModule } from '../../prisma/prisma.module.js';
+import { ScannerIntegrationController } from './admin/scanner-integration.controller.js';
+import { ScannerIntegrationService } from './admin/scanner-integration.service.js';
 import { ScannerAuthGuard } from './scanner-auth.guard.js';
 import { ScannerAuthService } from './scanner-auth.service.js';
 import { ScannerLookupService } from './scanner-lookup.service.js';
@@ -13,8 +16,10 @@ import { ScannerRequestResolver } from './scanner-request-resolver.service.js';
  * installation, user link, module flag and permission. The SOAP endpoint (AS-1b) builds on it.
  */
 @Module({
-  imports: [PrismaModule, CommonModule],
+  imports: [PrismaModule, CommonModule, AuditModule],
+  controllers: [ScannerIntegrationController],
   providers: [
+    ScannerIntegrationService,
     ScannerLookupService,
     ScannerAuthService,
     ScannerAuthGuard,

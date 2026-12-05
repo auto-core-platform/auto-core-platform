@@ -38,7 +38,8 @@
     "auditLogs": "Änderungsprotokoll und Aktivitäten einsehen.",
     "notifications": "E-Mail- und Systembenachrichtigungen steuern.",
     "onlineBooking": "Online-Termine für Kunden.",
-    "tyreStorage": "QR-Scan, Vorbereiten, Einlagerungsschein."
+    "tyreStorage": "QR-Scan, Vorbereiten, Einlagerungsschein.",
+    "scanner": "Scanner-Integration mit autoscan einrichten."
   },
   "tabs": {
     "finance": "Finanzen",
@@ -61,7 +62,8 @@
     "notifications": "Benachrichtigungen",
     "customFields": "Eigene Felder",
     "onlineBooking": "Online-Buchung",
-    "tyreStorage": "Reifenlager"
+    "tyreStorage": "Reifenlager",
+    "scanner": "Scanner (autoscan)"
   },
   "employees": {
     "createButton": "+ Mitarbeiter"
@@ -372,6 +374,107 @@
       "revokeFailed": "API-Schlüssel konnte nicht widerrufen werden"
     },
     "retry": "Erneut versuchen"
+  },
+  "scanner": {
+    "title": "Scanner (autoscan)",
+    "infoLabel": "Hinweise zu autoscan",
+    "infoAvv": "Vor der Aktivierung ist ein AVV mit der AUTOSCAN GmbH nötig (Cloud-Service).",
+    "infoEndpoint": "Endpoint in autoscan: <Cloud-Run-URL>/api/integrations/autoscan/soap",
+    "createButton": "+ Integration",
+    "loadFailed": "Scanner-Integrationen konnten nicht geladen werden",
+    "retry": "Erneut versuchen",
+    "emptyState": "Noch keine Integration. Legen Sie eine an.",
+    "usernameLabel": "Benutzername",
+    "lastUsed": "Zuletzt verwendet",
+    "never": "Nie",
+    "sections": {
+      "modules": "Module",
+      "installations": "Installationen",
+      "users": "Benutzer",
+      "requests": "Anfragen"
+    },
+    "modules": {
+      "ARTICLE_STORAGE_INFO": "Artikel & Lagerinfo",
+      "ARTICLE_ACCEPTING": "Wareneingang",
+      "ARTICLE_STORING": "Einlagerung",
+      "INVENTORY": "Inventur",
+      "DEPOT_ORDER": "Reifendepot",
+      "CUSTOMER_ORDER": "Kundenauftrag"
+    },
+    "anonymousReads": "Lesen ohne Benutzer",
+    "actions": {
+      "rotate": "Schlüssel erneuern",
+      "revoke": "Widerrufen",
+      "remove": "Entfernen",
+      "copy": "Kopieren"
+    },
+    "toast": {
+      "updateFailed": "Änderung fehlgeschlagen",
+      "copied": "Kopiert",
+      "copyFailed": "Kopieren fehlgeschlagen",
+      "actionFailed": "Aktion fehlgeschlagen"
+    },
+    "createDialog": {
+      "title": "Neue Integration",
+      "name": "Name",
+      "namePlaceholder": "Filiale Wien",
+      "submit": "Anlegen",
+      "creating": "Wird angelegt…",
+      "nameRequired": "Name eingeben."
+    },
+    "secretsDialog": {
+      "title": "Zugangsdaten (einmalig sichtbar)",
+      "username": "Benutzername",
+      "accessKey": "Zugangsschlüssel",
+      "token": "AuthenticationToken",
+      "done": "Fertig"
+    },
+    "rotateDialog": {
+      "title": "Schlüssel erneuern?",
+      "description": "Die alten Zugangsdaten von \"{{name}}\" sind sofort ungültig.",
+      "confirm": "Erneuern"
+    },
+    "revokeDialog": {
+      "title": "Integration widerrufen?",
+      "description": "\"{{name}}\" wird sofort gesperrt. Das ist endgültig.",
+      "confirm": "Widerrufen"
+    },
+    "installations": {
+      "idLabel": "Installations-ID",
+      "nameLabel": "Name",
+      "add": "Installation hinzufügen",
+      "empty": "Keine Installation.",
+      "idInvalid": "Gültige ID (GUID) eingeben."
+    },
+    "mappings": {
+      "storageCode": "Lagercode",
+      "site": "Standort",
+      "warehouse": "Lagerwurzel",
+      "receivingBin": "Wareneingangsplatz",
+      "none": "Keine",
+      "add": "Zuordnung hinzufügen",
+      "empty": "Keine Zuordnung.",
+      "siteRequired": "Lagercode und Standort wählen."
+    },
+    "links": {
+      "scannerUserId": "autoscan-Benutzer-ID",
+      "staffUser": "Mitarbeiter",
+      "add": "Verknüpfung hinzufügen",
+      "empty": "Keine Verknüpfung.",
+      "required": "ID und Mitarbeiter wählen."
+    },
+    "requests": {
+      "empty": "Noch keine Anfragen.",
+      "status": "HTTP",
+      "previous": "Zurück",
+      "next": "Weiter",
+      "page": "Seite {{page}} von {{count}}",
+      "outcomes": {
+        "EXECUTED": "Ausgeführt",
+        "REFUSED": "Abgelehnt",
+        "FAILED": "Fehlgeschlagen"
+      }
+    }
   },
   "auditLogs": {
     "filters": {
