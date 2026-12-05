@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { OnlineBookingNotificationService } from '../src/online-booking/online-booking-notification.service.js';
 import type { OnlineBookingRejectionReason } from '../src/online-booking/online-booking-emails.js';
+import { findOccupyingHolds } from '../src/workshop/workshop-booking-holds.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
@@ -30,10 +31,16 @@ describe('Online booking confirmation and rejection emails (AUT-1155 e2e)', () =
   /** A request in the given status. `verified` false models a request whose OTP never succeeded. */
   async function createRequest(
     status: Status,
-    options: { verified?: boolean; locale?: 'de' | 'en' } = {},
+    options: {
+      verified?: boolean;
+      locale?: 'de' | 'en';
+      dayOffset?: number;
+    } = {},
   ): Promise<string> {
     const id = randomUUID();
-    const start = new Date(Date.now() + 3 * 86_400_000);
+    const start = new Date(
+      Date.now() + (3 + (options.dayOffset ?? 0)) * 86_400_000,
+    );
     start.setUTCMinutes(0, 0, 0);
     const verified = options.verified ?? true;
     await prisma.workshopBookingRequest.create({
@@ -55,6 +62,7 @@ describe('Online booking confirmation and rejection emails (AUT-1155 e2e)', () =
         scheduled_end_at: verified
           ? new Date(start.getTime() + 3_600_000)
           : null,
+        hold_expires_at: verified ? new Date(Date.now() + 86_400_000) : null,
         pending_expires_at: new Date(Date.now() + 15 * 60_000),
       },
     });
@@ -157,11 +165,39 @@ describe('Online booking confirmation and rejection emails (AUT-1155 e2e)', () =
     }
     const expiredRow = (await rowsFor(expired))[0];
     expect(expiredRow.payload).toMatchObject({ reason: 'EXPIRED' });
-    // The slot is free: an expired hold no longer occupies its bay.
-    const occupying = await prisma.workshopBookingRequest.count({
-      where: { tenant_id: tenantId, id: expired, status: 'HELD' },
+  });
+
+  it('Scenario 2: THEN the slot is already free, while a still HELD request occupies it and gets no notice', async () => {
+    const window = (dayOffset: number) => {
+      const from = new Date(Date.now() + (3 + dayOffset) * 86_400_000);
+      from.setUTCMinutes(0, 0, 0);
+      return { from, to: new Date(from.getTime() + 3_600_000) };
+    };
+    const find = (dayOffset: number) =>
+      findOccupyingHolds(prisma, {
+        tenantId,
+        siteId,
+        now: new Date(),
+        bayId,
+        overlapping: window(dayOffset),
+      });
+    const held = await createRequest('HELD', { dayOffset: 10 });
+    const rejected = await createRequest('REJECTED', { dayOffset: 11 });
+    const expired = await createRequest('EXPIRED', { dayOffset: 12 });
+
+    expect((await find(10)).map((hold) => hold.id)).toEqual([held]);
+    await expect(reject(held, 'NO_CAPACITY')).resolves.toEqual({
+      status: 'skipped',
+      reason: 'WRONG_STATUS',
     });
-    expect(occupying).toBe(0);
+    expect(await rowsFor(held)).toHaveLength(0);
+
+    await reject(rejected, 'NO_CAPACITY');
+    await reject(expired, 'EXPIRED');
+    expect(await find(11)).toEqual([]);
+    expect(await find(12)).toEqual([]);
+    expect(await rowsFor(rejected)).toHaveLength(1);
+    expect(await rowsFor(expired)).toHaveLength(1);
   });
 
   it('Scenario 3: WHEN the same accept is retried THEN no second email occurrence is created', async () => {
@@ -206,6 +242,8 @@ describe('Online booking confirmation and rejection emails (AUT-1155 e2e)', () =
   });
 
   it('Anti-criterion: every row written is an EMAIL row', async () => {
+    await accept(await createRequest('ACCEPTED'));
+    await reject(await createRequest('REJECTED'), 'OTHER');
     const rows = await prisma.notificationOutbox.findMany({
       where: {
         tenant_id: tenantId,

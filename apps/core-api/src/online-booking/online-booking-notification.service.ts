@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import {
   NotificationChannel,
   NotificationEventType,
@@ -93,6 +93,8 @@ function workshopFacts(row: RequestRow) {
  */
 @Injectable()
 export class OnlineBookingNotificationService {
+  private readonly logger = new Logger(OnlineBookingNotificationService.name);
+
   constructor(
     @Inject(NotificationOutboxService)
     private readonly outbox: NotificationOutboxService,
@@ -179,7 +181,7 @@ export class OnlineBookingNotificationService {
     const eligible = await this.loadEligibleRequest(tx, input, spec);
     if ('skipped' in eligible) return eligible.skipped;
     const { row, recipient } = eligible;
-    const draft = this.tryRender(() =>
+    const draft = this.tryRender(input, () =>
       spec.render(row, row.locale === 'en' ? 'en' : 'de', recipient),
     );
     if (!draft) return { status: 'skipped', reason: 'NOT_BUILDABLE' };
@@ -244,10 +246,22 @@ export class OnlineBookingNotificationService {
     return { row, recipient };
   }
 
-  private tryRender(render: () => EmailDraft | null): EmailDraft | null {
+  private tryRender(
+    ids: { tenantId: string; requestId: string },
+    render: () => EmailDraft | null,
+  ): EmailDraft | null {
     try {
-      return render();
-    } catch {
+      const draft = render();
+      if (!draft) {
+        this.logger.warn(
+          `Online booking email not written: tenant ${ids.tenantId}, request ${ids.requestId}: appointment time missing`,
+        );
+      }
+      return draft;
+    } catch (error) {
+      this.logger.warn(
+        `Online booking email not written: tenant ${ids.tenantId}, request ${ids.requestId}: ${error instanceof Error ? error.message : 'render failed'}`,
+      );
       return null;
     }
   }
