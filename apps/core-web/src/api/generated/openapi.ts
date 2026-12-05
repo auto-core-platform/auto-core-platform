@@ -12029,16 +12029,16 @@ export interface components {
             items: components["schemas"]["LaborPackageItemInputDto"][];
         };
         CreateLaborPackageDto: {
-            code: string;
-            name: string;
             makeBrandId?: Record<string, never> | null;
             description?: Record<string, never> | null;
+            code: string;
+            name: string;
             version: components["schemas"]["LaborPackageVersionInputDto"];
         };
         UpdateLaborPackageDto: {
-            name?: string;
             makeBrandId?: Record<string, never> | null;
             description?: Record<string, never> | null;
+            name?: string;
             isActive?: boolean;
         };
         CatalogExternalPartsItemDto: {

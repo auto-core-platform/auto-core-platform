@@ -106,6 +106,14 @@ async function loadContext(
   };
 }
 
+function rowExternalId(
+  record: Record<string, string>,
+  input: ImportDryRunInput,
+): string | null {
+  const raw = record[input.mapping.external_id ?? ''];
+  return raw ? raw.trim() || null : null;
+}
+
 function planCsvRow(
   rowNo: number,
   record: Record<string, string>,
@@ -117,8 +125,7 @@ function planCsvRow(
     ? normalizePackageItemRow(record, input.mapping)
     : normalizePackageVersionRow(record, input.mapping);
   if (!normalized.row) {
-    const extId = record[input.mapping.external_id ?? '']?.trim() || null;
-    return errorRow(rowNo, extId, normalized.issues);
+    return errorRow(rowNo, rowExternalId(record, input), normalized.issues);
   }
   return normalized.row.kind === 'ITEM'
     ? planPackageItemRow(rowNo, normalized.row, ctx, input.options)
@@ -138,15 +145,12 @@ export async function planLaborPackageDryRun(
     ImportEntityType.LABOR_PACKAGE,
     input.planBudget,
   );
-  return planParsedCsvRowsWithBudget(
-    parsed,
-    input.planBudget,
-    (rowNo, record) =>
-      guardDryRunGroupCap(
-        oversized,
-        rowNo,
-        record[input.mapping.external_id ?? ''] ?? null,
-        () => planCsvRow(rowNo, record, input, ctx),
-      ),
-  );
+  const planRow = (rowNo: number, record: Record<string, string>) =>
+    guardDryRunGroupCap(
+      oversized,
+      rowNo,
+      record[input.mapping.external_id ?? ''] ?? null,
+      () => planCsvRow(rowNo, record, input, ctx),
+    );
+  return planParsedCsvRowsWithBudget(parsed, input.planBudget, planRow);
 }

@@ -100,21 +100,9 @@ function nullable(value: string): string | null {
   return value === '' ? null : value;
 }
 
-export function normalizePackageVersionRow(
-  record: Record<string, string>,
-  mapping: Record<string, string>,
-): { row: NormalizedPackageVersion | null; issues: ImportRowIssue[] } {
-  const issues: ImportRowIssue[] = [];
-  const get = (field: string) => cell(record, mapping, field);
-  for (const field of ['external_id', 'code', 'name']) {
-    if (!get(field)) issues.push(requiredIssue(field));
-  }
-  const version = parsePositiveInt(get('version'));
-  if (version === null) {
-    issues.push(
-      invalidIssue('version', 'version must be an integer of 1 or more'),
-    );
-  }
+type Getter = (field: string) => string;
+
+function normalizeValidity(get: Getter, issues: ImportRowIssue[]) {
   const validFrom = parseIsoDay(get('valid_from'));
   if (validFrom === null) {
     issues.push(
@@ -127,7 +115,10 @@ export function normalizePackageVersionRow(
       invalidIssue('valid_to', 'valid_to must not be before valid_from'),
     );
   }
-  const priceRaw = get('fixed_price_net');
+  return { validFrom, validTo };
+}
+
+function normalizePrice(priceRaw: string, issues: ImportRowIssue[]) {
   const price = priceRaw ? parseMoney(priceRaw) : null;
   if (priceRaw && price === null) {
     issues.push(
@@ -137,10 +128,10 @@ export function normalizePackageVersionRow(
       ),
     );
   }
-  const isActive = parseBool(get('is_active'));
-  if (isActive === undefined) {
-    issues.push(invalidIssue('is_active', 'is_active must be true or false'));
-  }
+  return price;
+}
+
+function normalizeFitment(get: Getter, issues: ImportRowIssue[]) {
   const make = nullable(get('make'));
   const fitModel = nullable(get('fitment_model'));
   if (fitModel && !make) {
@@ -164,6 +155,31 @@ export function normalizePackageVersionRow(
       ),
     );
   }
+  return { make, fitModel, yearFrom, yearTo };
+}
+
+export function normalizePackageVersionRow(
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+): { row: NormalizedPackageVersion | null; issues: ImportRowIssue[] } {
+  const issues: ImportRowIssue[] = [];
+  const get = (field: string) => cell(record, mapping, field);
+  for (const field of ['external_id', 'code', 'name']) {
+    if (!get(field)) issues.push(requiredIssue(field));
+  }
+  const version = parsePositiveInt(get('version'));
+  if (version === null) {
+    issues.push(
+      invalidIssue('version', 'version must be an integer of 1 or more'),
+    );
+  }
+  const { validFrom, validTo } = normalizeValidity(get, issues);
+  const price = normalizePrice(get('fixed_price_net'), issues);
+  const isActive = parseBool(get('is_active'));
+  if (isActive === undefined) {
+    issues.push(invalidIssue('is_active', 'is_active must be true or false'));
+  }
+  const { make, fitModel, yearFrom, yearTo } = normalizeFitment(get, issues);
   if (
     issues.length > 0 ||
     version === null ||
@@ -195,6 +211,25 @@ export function normalizePackageVersionRow(
 
 const ITEM_TYPES = new Set(['LABOR', 'PART', 'TEXT']);
 
+function textItemIssues(
+  hasRef: string,
+  description: string,
+  quantity: number | null,
+  priceRaw: string,
+): ImportRowIssue[] {
+  const issues: ImportRowIssue[] = [];
+  if (hasRef)
+    issues.push(invalidIssue('type', 'TEXT takes no operation or part'));
+  if (!description) issues.push(requiredIssue('description'));
+  if (quantity !== 0) {
+    issues.push(invalidIssue('quantity', 'TEXT quantity must be 0.000'));
+  }
+  if (priceRaw) {
+    issues.push(invalidIssue('unit_price', 'TEXT takes no unit_price'));
+  }
+  return issues;
+}
+
 function itemRefIssues(
   type: string,
   op: string,
@@ -218,13 +253,7 @@ function itemRefIssues(
     );
   }
   if (type === 'TEXT') {
-    if (op || part)
-      issues.push(invalidIssue('type', 'TEXT takes no operation or part'));
-    if (!description) issues.push(requiredIssue('description'));
-    if (quantity !== 0)
-      issues.push(invalidIssue('quantity', 'TEXT quantity must be 0.000'));
-    if (priceRaw)
-      issues.push(invalidIssue('unit_price', 'TEXT takes no unit_price'));
+    issues.push(...textItemIssues(op || part, description, quantity, priceRaw));
   } else if (quantity !== null && quantity <= 0) {
     issues.push(invalidIssue('quantity', 'quantity must be above 0'));
   }

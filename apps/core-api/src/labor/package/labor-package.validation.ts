@@ -22,25 +22,33 @@ function invalidItems(message: string): never {
   });
 }
 
+function assertTextItem(item: LaborPackageItemInputDto, hasRef: boolean) {
+  if (hasRef || !item.description?.trim()) {
+    invalidItems('A text item needs only a description.');
+  }
+  if (item.quantity !== 0 || (item.unitPrice ?? null) !== null) {
+    invalidItems('A text item has quantity 0 and no price.');
+  }
+}
+
 function assertItemRefs(item: LaborPackageItemInputDto): void {
   const hasOp = Boolean(
     item.laborOperationId || item.laborOperationCode?.trim(),
   );
   const hasPart = Boolean(item.catalogItemId || item.catalogItemSku?.trim());
-  if (item.type === 'LABOR' && (!hasOp || hasPart)) {
-    invalidItems('A labor item needs exactly a labor operation.');
-  }
-  if (item.type === 'PART' && (!hasPart || hasOp)) {
-    invalidItems('A part item needs exactly a catalog part.');
-  }
   if (item.type === 'TEXT') {
-    if (hasOp || hasPart || !item.description?.trim()) {
-      invalidItems('A text item needs only a description.');
-    }
-    if (item.quantity !== 0 || (item.unitPrice ?? null) !== null) {
-      invalidItems('A text item has quantity 0 and no price.');
-    }
-  } else if (!(item.quantity > 0)) {
+    assertTextItem(item, hasOp || hasPart);
+    return;
+  }
+  const refsOk = item.type === 'LABOR' ? hasOp && !hasPart : hasPart && !hasOp;
+  if (!refsOk) {
+    invalidItems(
+      item.type === 'LABOR'
+        ? 'A labor item needs exactly a labor operation.'
+        : 'A part item needs exactly a catalog part.',
+    );
+  }
+  if (!(item.quantity > 0)) {
     invalidItems('Labor and part items need a quantity above 0.');
   }
 }

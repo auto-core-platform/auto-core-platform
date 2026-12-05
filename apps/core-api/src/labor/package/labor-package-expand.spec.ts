@@ -135,3 +135,37 @@ describe('distributeFixedPrice', () => {
     expect(residual.toFixed(2)).toBe('25.00');
   });
 });
+
+describe('expandPackageItems fallbacks', () => {
+  it('prefers the item price and description over operation and part defaults', () => {
+    const labor1 = {
+      ...labor('1', '90'),
+      unit_price: dec('70'),
+      description: 'Custom',
+    };
+    const part1 = {
+      ...part('2', '10'),
+      unit_price: dec('8'),
+      description: 'Own part',
+    };
+    const lines = expandPackageItems([labor1, part1], null, base);
+    expect(lines[0]).toMatchObject({
+      description: 'Custom',
+      hourly_rate_snapshot: dec('70'),
+    });
+    expect(lines[1]).toMatchObject({
+      description: 'Own part',
+      item_no: 'OIL-5W30',
+    });
+    expect(netTotal(lines).toFixed(2)).toBe('86.00');
+  });
+
+  it('falls back to the package name and zero price without references', () => {
+    const bareLabor = { ...labor('1', '90'), labor_operation: null };
+    const barePart = { ...part('1', '10'), catalog_item: null };
+    const lines = expandPackageItems([bareLabor, barePart], null, base);
+    expect(lines.map((l) => l.description)).toEqual(['Service A', 'Service A']);
+    expect(lines.map((l) => l.item_no)).toEqual(['LABOR', 'PART']);
+    expect(netTotal(lines).toFixed(2)).toBe('0.00');
+  });
+});

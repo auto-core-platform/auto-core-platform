@@ -31,7 +31,7 @@ const open = () => {
 describe('TaskPackagePicker', () => {
   it('shows the empty state when no package fits the vehicle', async () => {
     open()
-    expect(await screen.findByText('Kein passendes Paket')).toBeTruthy()
+    expect((await screen.findByText('Kein passendes Paket')).textContent).toBe('Kein passendes Paket')
   })
 
   it('adds the chosen package and confirms', async () => {
@@ -40,7 +40,7 @@ describe('TaskPackagePicker', () => {
     open()
     fireEvent.click(await screen.findByText('Service'))
     await waitFor(() => expect(state.add).toHaveBeenCalledWith('p1'))
-    await waitFor(() => expect(state.toast.success).toHaveBeenCalled())
+    await waitFor(() => expect(state.toast.success).toHaveBeenCalledWith('Paket hinzugefügt'))
   })
 
   it('reports a failed add', async () => {
@@ -48,7 +48,7 @@ describe('TaskPackagePicker', () => {
     state.add.mockRejectedValue(new Error('boom'))
     open()
     fireEvent.click(await screen.findByText('Service'))
-    await waitFor(() => expect(state.toast.error).toHaveBeenCalled())
+    await waitFor(() => expect(state.toast.error).toHaveBeenCalledWith('Paket konnte nicht hinzugefügt werden'))
   })
 })
 

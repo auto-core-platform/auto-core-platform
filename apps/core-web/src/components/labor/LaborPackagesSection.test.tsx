@@ -33,7 +33,7 @@ afterEach(() => {
 describe('LaborPackagesSection', () => {
   it('shows the empty state', () => {
     renderSection()
-    expect(screen.getByTestId('labor-packages-empty')).toBeTruthy()
+    expect(screen.getByTestId('labor-packages-empty').textContent).toBe('Noch keine Arbeitspakete')
   })
 
   it('lists packages with latest version', () => {

@@ -143,7 +143,20 @@ export class LaborPackageVersionInputDto {
   items!: LaborPackageItemInputDto[];
 }
 
-export class CreateLaborPackageDto {
+export class LaborPackageMetaDto {
+  @ApiPropertyOptional({ nullable: true })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsInt()
+  makeBrandId?: number | null;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 2000 })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsString()
+  @MaxLength(2000)
+  description?: string | null;
+}
+
+export class CreateLaborPackageDto extends LaborPackageMetaDto {
   @ApiProperty({ maxLength: 40 })
   @IsString()
   @MinLength(1)
@@ -156,41 +169,19 @@ export class CreateLaborPackageDto {
   @MaxLength(120)
   name!: string;
 
-  @ApiPropertyOptional({ nullable: true })
-  @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsInt()
-  makeBrandId?: number | null;
-
-  @ApiPropertyOptional({ nullable: true, maxLength: 2000 })
-  @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsString()
-  @MaxLength(2000)
-  description?: string | null;
-
   @ApiProperty({ type: LaborPackageVersionInputDto })
   @ValidateNested()
   @Type(() => LaborPackageVersionInputDto)
   version!: LaborPackageVersionInputDto;
 }
 
-export class UpdateLaborPackageDto {
+export class UpdateLaborPackageDto extends LaborPackageMetaDto {
   @ApiPropertyOptional({ maxLength: 120 })
   @IsOptional()
   @IsString()
   @MinLength(1)
   @MaxLength(120)
   name?: string;
-
-  @ApiPropertyOptional({ nullable: true })
-  @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsInt()
-  makeBrandId?: number | null;
-
-  @ApiPropertyOptional({ nullable: true, maxLength: 2000 })
-  @ValidateIf((_, value) => value !== undefined && value !== null)
-  @IsString()
-  @MaxLength(2000)
-  description?: string | null;
 
   @ApiPropertyOptional()
   @IsOptional()
