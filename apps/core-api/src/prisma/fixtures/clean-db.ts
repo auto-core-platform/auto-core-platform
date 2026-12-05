@@ -201,6 +201,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     clean: (p) => p.bankStatementImport.deleteMany(),
   },
   {
+    table: 'invoice_dunning_states',
+    clean: (p) => p.invoiceDunningState.deleteMany(),
+  },
+  {
     table: 'invoices',
     clean: async (p) => {
       await p.invoice.deleteMany({
@@ -375,6 +379,10 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   {
     table: 'pickerl_contact_logs',
     clean: (p) => p.pickerlContactLog.deleteMany(),
+  },
+  {
+    table: 'customer_dunning_blocks',
+    clean: (p) => p.customerDunningBlock.deleteMany(),
   },
   {
     table: 'customer_notes',

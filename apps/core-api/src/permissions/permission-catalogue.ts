@@ -179,6 +179,11 @@ const DEFINITIONS = [
     'View revenue analytics',
   ],
   [
+    'finance.dunning.block.update',
+    'Mahnsperre setzen und aufheben',
+    'Set and clear dunning block',
+  ],
+  [
     'finance.revenue_group.create',
     'Erlösgruppe anlegen',
     'Create revenue group',

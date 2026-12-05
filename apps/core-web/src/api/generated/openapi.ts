@@ -1939,6 +1939,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/dunning/customers/{customerId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["DunningBlockController_setCustomerBlock"];
+        post?: never;
+        delete: operations["DunningBlockController_clearCustomerBlock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/dunning/invoices/{invoiceId}/block": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["DunningBlockController_setInvoiceBlock"];
+        post?: never;
+        delete: operations["DunningBlockController_clearInvoiceBlock"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/brands": {
         parameters: {
             query?: never;
@@ -9144,6 +9176,7 @@ export interface components {
             next_vehicle_sale_number: number;
             vehicle_sale_prefix: string;
             bank_reconciliation_enabled: boolean;
+            dunning_enabled: boolean;
         };
         UpdateFinanceSettingsDto: {
             fiscal_year_start_month?: number;
@@ -9151,6 +9184,7 @@ export interface components {
             next_invoice_number?: number;
             invoice_prefix?: string;
             bank_reconciliation_enabled?: boolean;
+            dunning_enabled?: boolean;
         };
         RevenueGroupResponseDto: {
             id: number;
@@ -9501,6 +9535,19 @@ export interface components {
         ListBankTransactionsResponseDto: {
             data: components["schemas"]["BankTransactionItemDto"][];
             meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
+        /** @enum {string} */
+        DunningBlockReason: "COMPLAINT" | "INSTALMENT_AGREEMENT" | "OTHER";
+        SetDunningBlockDto: {
+            reason?: components["schemas"]["DunningBlockReason"];
+            /** @description Block ends after this calendar day (YYYY-MM-DD). */
+            blockUntil?: Record<string, never> | null;
+        };
+        DunningBlockStateDto: {
+            blocked: boolean;
+            reason: components["schemas"]["DunningBlockReason"] | null;
+            /** @description YYYY-MM-DD */
+            blockUntil: Record<string, never> | null;
         };
         CreateBrandDto: {
             name: string;
@@ -19873,6 +19920,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListBankTransactionsResponseDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_setCustomerBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDunningBlockDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_clearCustomerBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_setInvoiceBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetDunningBlockDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
+                };
+            };
+        };
+    };
+    DunningBlockController_clearInvoiceBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoiceId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningBlockStateDto"];
                 };
             };
         };
