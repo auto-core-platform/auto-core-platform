@@ -98,6 +98,8 @@ export type AuthSession = {
   tyrePrepareListEnabled: boolean;
   tyreStorageReceiptEnabled: boolean;
   customFieldsEnabled: boolean;
+  onlineBookingEnabled: boolean;
+  publicApiWriteEnabled: boolean;
 };
 
 const USER_ACCESS_SELECT = {
@@ -261,6 +263,8 @@ export class AuthSessionService {
         where: { id: tenantId },
         select: {
           custom_fields_enabled: true,
+          online_booking_enabled: true,
+          public_api_write_enabled: true,
           tyreStorageSettings: {
             select: {
               tyre_qr_scan_enabled: true,
@@ -280,12 +284,14 @@ export class AuthSessionService {
       bankReconciliationEnabled:
         financeSettings?.bank_reconciliation_enabled ?? false,
       customFieldsEnabled: tenantFlags?.custom_fields_enabled ?? false,
+      onlineBookingEnabled: tenantFlags?.online_booking_enabled ?? false,
       tyreQrScanEnabled:
         tenantFlags?.tyreStorageSettings?.tyre_qr_scan_enabled ?? false,
       tyrePrepareListEnabled:
         tenantFlags?.tyreStorageSettings?.tyre_prepare_list_enabled ?? false,
       tyreStorageReceiptEnabled:
         tenantFlags?.tyreStorageSettings?.tyre_storage_receipt_enabled ?? false,
+      publicApiWriteEnabled: tenantFlags?.public_api_write_enabled ?? false,
     };
   }
 
@@ -496,6 +502,8 @@ export class AuthSessionService {
       tyrePrepareListEnabled: false,
       tyreStorageReceiptEnabled: false,
       customFieldsEnabled: false,
+      onlineBookingEnabled: false,
+      publicApiWriteEnabled: false,
       effectiveLocale: resolveUserLanguage(user.locale, defaultLocale),
     };
 

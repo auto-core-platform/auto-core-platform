@@ -13668,6 +13668,14 @@
         "operationId": "LaborController_search",
         "parameters": [
           {
+            "name": "makeBrandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
             "name": "q",
             "required": true,
             "in": "query",
@@ -13732,6 +13740,15 @@
             "schema": {
               "minimum": 1,
               "maximum": 100,
+              "type": "number"
+            }
+          },
+          {
+            "name": "makeBrandId",
+            "required": false,
+            "in": "query",
+            "description": "Only operations of this make (and make-less ones)",
+            "schema": {
               "type": "number"
             }
           },
@@ -13926,6 +13943,54 @@
         ]
       }
     },
+    "/api/labor/operations/{id}/resolved": {
+      "get": {
+        "operationId": "LaborController_getResolvedOperation",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "description": "Customer whose price group selects the hourly rate",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": false,
+            "in": "query",
+            "description": "Vehicle that selects the fitment time",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolvedLaborOperationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
     "/api/labor/categories": {
       "get": {
         "operationId": "LaborController_getCategories",
@@ -14041,6 +14106,14 @@
       "get": {
         "operationId": "CatalogController_search",
         "parameters": [
+          {
+            "name": "makeBrandId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          },
           {
             "name": "q",
             "required": true,
@@ -20394,6 +20467,154 @@
         ]
       }
     },
+    "/api/online-booking/settings": {
+      "get": {
+        "operationId": "OnlineBookingController_getSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineBookingSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Online booking flag and public slug of the site",
+        "tags": [
+          "online-booking"
+        ]
+      },
+      "patch": {
+        "operationId": "OnlineBookingController_updateSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateOnlineBookingSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OnlineBookingSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Toggle online booking or change the public slug",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/appointment-types": {
+      "get": {
+        "operationId": "OnlineBookingController_listAppointmentTypes",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/WorkshopAppointmentTypeResponseDto"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "summary": "List appointment types of the tenant",
+        "tags": [
+          "online-booking"
+        ]
+      },
+      "post": {
+        "operationId": "OnlineBookingController_createAppointmentType",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkshopAppointmentTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentTypeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Create an appointment type",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/appointment-types/{id}": {
+      "patch": {
+        "operationId": "OnlineBookingController_updateAppointmentType",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWorkshopAppointmentTypeDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkshopAppointmentTypeResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Update an appointment type",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/workshop/commands/interpret": {
       "post": {
         "description": "Local resolution only. No provider call and no domain write; one replay row is stored for the command.",
@@ -21637,6 +21858,13 @@
           },
           "customFieldsEnabled": {
             "type": "boolean"
+          },
+          "onlineBookingEnabled": {
+            "type": "boolean"
+          },
+          "publicApiWriteEnabled": {
+            "type": "boolean",
+            "description": "Tenant flag public_api_write (default off). Gates the write-scope picker for API keys."
           }
         },
         "required": [
@@ -39174,6 +39402,37 @@
           "meta"
         ]
       },
+      "ResolvedLaborOperationResponseDto": {
+        "type": "object",
+        "properties": {
+          "standardAw": {
+            "type": "number"
+          },
+          "hourlyRate": {
+            "type": "number"
+          },
+          "timeSource": {
+            "type": "string",
+            "enum": [
+              "FITMENT",
+              "OPERATION"
+            ]
+          },
+          "rateSource": {
+            "type": "string",
+            "enum": [
+              "PRICE_GROUP",
+              "OPERATION"
+            ]
+          }
+        },
+        "required": [
+          "standardAw",
+          "hourlyRate",
+          "timeSource",
+          "rateSource"
+        ]
+      },
       "LaborOperationFitmentDto": {
         "type": "object",
         "properties": {
@@ -43827,6 +44086,9 @@
           "customFieldsEnabled": {
             "type": "boolean"
           },
+          "publicApiWriteEnabled": {
+            "type": "boolean"
+          },
           "memberCount": {
             "type": "number"
           },
@@ -43845,6 +44107,7 @@
           "slug",
           "isActive",
           "customFieldsEnabled",
+          "publicApiWriteEnabled",
           "memberCount",
           "createdAt",
           "updatedAt"
@@ -43920,6 +44183,9 @@
             "type": "boolean"
           },
           "customFieldsEnabled": {
+            "type": "boolean"
+          },
+          "publicApiWriteEnabled": {
             "type": "boolean"
           }
         }
@@ -47700,6 +47966,112 @@
           }
         }
       },
+      "OnlineBookingSettingsResponseDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "publicSlug": {
+            "type": "string",
+            "nullable": true
+          },
+          "siteId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "enabled",
+          "publicSlug",
+          "siteId"
+        ]
+      },
+      "UpdateOnlineBookingSettingsDto": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "publicSlug": {
+            "type": "string",
+            "example": "werkstatt-wien"
+          }
+        }
+      },
+      "WorkshopAppointmentTypeResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "defaultDurationMinutes": {
+            "type": "number"
+          },
+          "isOnlineBookable": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "sortOrder": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "defaultDurationMinutes",
+          "isOnlineBookable",
+          "isActive",
+          "sortOrder"
+        ]
+      },
+      "CreateWorkshopAppointmentTypeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "defaultDurationMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "isOnlineBookable": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "name",
+          "defaultDurationMinutes"
+        ]
+      },
+      "UpdateWorkshopAppointmentTypeDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 80
+          },
+          "defaultDurationMinutes": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 600
+          },
+          "isOnlineBookable": {
+            "type": "boolean"
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
       "WorkshopCommandPositionLineDto": {
         "type": "object",
         "properties": {
@@ -48519,7 +48891,8 @@
                 "vehicles:read",
                 "invoices:read",
                 "workshop-orders:read",
-                "stock:read"
+                "stock:read",
+                "appointments:write"
               ]
             }
           },
@@ -48590,7 +48963,7 @@
           "scopes": {
             "type": "array",
             "minItems": 1,
-            "description": "Read scopes granted to the key. Write scopes are not available in v1.",
+            "description": "Scopes granted to the key. A write scope needs the public_api_write flag and a creator who holds its permissions at every active site.",
             "items": {
               "type": "string",
               "enum": [
@@ -48598,7 +48971,8 @@
                 "vehicles:read",
                 "invoices:read",
                 "workshop-orders:read",
-                "stock:read"
+                "stock:read",
+                "appointments:write"
               ]
             }
           },
@@ -48637,7 +49011,8 @@
                 "vehicles:read",
                 "invoices:read",
                 "workshop-orders:read",
-                "stock:read"
+                "stock:read",
+                "appointments:write"
               ]
             }
           },

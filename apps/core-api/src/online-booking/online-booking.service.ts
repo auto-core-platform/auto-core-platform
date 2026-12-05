@@ -1,0 +1,323 @@
+import {
+  ConflictException,
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { randomBytes } from 'node:crypto';
+import { SiteContextService } from '../common/services/site-context.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import {
+  CreateWorkshopAppointmentTypeDto,
+  UpdateOnlineBookingSettingsDto,
+  UpdateWorkshopAppointmentTypeDto,
+} from './dto/online-booking.dto.js';
+import {
+  APPOINTMENT_TYPE_SEEDS,
+  MAX_PUBLIC_SLUG_LENGTH,
+  ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN_CODE,
+  ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND_CODE,
+  ONLINE_BOOKING_DISABLED_CODE,
+  ONLINE_BOOKING_SLUG_TAKEN_CODE,
+} from './online-booking.constants.js';
+
+type AppointmentTypeRow = {
+  id: string;
+  name: string;
+  default_duration_minutes: number;
+  is_online_bookable: boolean;
+  is_active: boolean;
+  sort_order: number;
+};
+
+function mapType(row: AppointmentTypeRow) {
+  return {
+    id: row.id,
+    name: row.name,
+    defaultDurationMinutes: row.default_duration_minutes,
+    isOnlineBookable: row.is_online_bookable,
+    isActive: row.is_active,
+    sortOrder: row.sort_order,
+  };
+}
+
+const ADMIN_ROLES: readonly string[] = ['OWNER', 'ADMIN'];
+const ADVISOR_ROLES: readonly string[] = ['OWNER', 'ADMIN', 'SALES'];
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    error instanceof Prisma.PrismaClientKnownRequestError &&
+    error.code === 'P2002'
+  );
+}
+
+/** `[a-z0-9-]` base of a generated slug; the random suffix keeps it globally unique. */
+export function buildPublicSlug(siteName: string, suffix: string): string {
+  const base = siteName
+    .normalize('NFKD')
+    .replace(/[̀-ͯ]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, MAX_PUBLIC_SLUG_LENGTH - suffix.length - 1);
+  return base ? `${base}-${suffix}` : `werkstatt-${suffix}`;
+}
+
+@Injectable()
+export class OnlineBookingService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
+  ) {}
+
+  /** Defence in depth next to the operation table (ADR-0013 roles). */
+  private assertRole(allowed: readonly string[]) {
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    if (!role || !allowed.includes(role)) {
+      throw new ForbiddenException('Missing permission for this operation.');
+    }
+  }
+
+  async getSettings() {
+    this.assertRole(ADVISOR_ROLES);
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.findSiteId();
+    const tenant = await this.prisma.tenant.findFirst({
+      where: { id: tenantId },
+      select: { online_booking_enabled: true },
+    });
+    const enabled = tenant?.online_booking_enabled ?? false;
+    const settings =
+      enabled && siteId
+        ? await this.prisma.workshopOnlineBookingSettings.findFirst({
+            where: { tenant_id: tenantId, site_id: siteId },
+            select: { public_slug: true },
+          })
+        : null;
+    return {
+      enabled,
+      siteId: enabled ? siteId : null,
+      publicSlug: settings?.public_slug ?? null,
+    };
+  }
+
+  async updateSettings(dto: UpdateOnlineBookingSettingsDto) {
+    this.assertRole(ADMIN_ROLES);
+    const tenantId = await this.tenantContext.getTenantId();
+    if (dto.enabled !== undefined) {
+      await this.setEnabled(tenantId, dto.enabled);
+    }
+    if (dto.publicSlug !== undefined) {
+      await this.setPublicSlug(tenantId, dto.publicSlug);
+    }
+    return this.getSettings();
+  }
+
+  private async setEnabled(tenantId: string, enabled: boolean) {
+    await this.prisma.$transaction(async (tx) => {
+      const tenant = await tx.tenant.update({
+        where: { id: tenantId },
+        data: { online_booking_enabled: enabled },
+        select: { default_locale: true },
+      });
+      if (!enabled) return;
+      const existing = await tx.workshopAppointmentType.count({
+        where: { tenant_id: tenantId },
+      });
+      if (existing === 0) {
+        const locale = tenant.default_locale === 'en' ? 'en' : 'de';
+        await tx.workshopAppointmentType.createMany({
+          data: APPOINTMENT_TYPE_SEEDS.map((seed, index) => ({
+            tenant_id: tenantId,
+            name: seed[locale],
+            default_duration_minutes: seed.minutes,
+            is_online_bookable: true,
+            sort_order: index,
+            seed_key: seed.key,
+          })),
+        });
+      }
+    });
+    if (enabled) {
+      await this.ensureSiteSlug(tenantId);
+    }
+  }
+
+  private async ensureSiteSlug(tenantId: string) {
+    const siteId = await this.siteContext.findSiteId();
+    if (!siteId) return;
+    const existing = await this.prisma.workshopOnlineBookingSettings.findFirst({
+      where: { tenant_id: tenantId, site_id: siteId },
+      select: { id: true },
+    });
+    if (existing) return;
+    const site = await this.prisma.site.findFirst({
+      where: { id: siteId, tenant_id: tenantId },
+      select: { name: true },
+    });
+    if (!site) return;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        await this.prisma.workshopOnlineBookingSettings.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: siteId,
+            public_slug: buildPublicSlug(
+              site.name,
+              randomBytes(3).toString('hex'),
+            ),
+          },
+        });
+        return;
+      } catch (error) {
+        if (!isUniqueViolation(error)) throw error;
+        const raced = await this.prisma.workshopOnlineBookingSettings.findFirst(
+          {
+            where: { tenant_id: tenantId, site_id: siteId },
+            select: { id: true },
+          },
+        );
+        if (raced) return;
+      }
+    }
+  }
+
+  private async setPublicSlug(tenantId: string, publicSlug: string) {
+    await this.assertEnabled(tenantId);
+    const siteId = await this.siteContext.getSiteId();
+    try {
+      await this.prisma.workshopOnlineBookingSettings.upsert({
+        where: { tenant_id_site_id: { tenant_id: tenantId, site_id: siteId } },
+        create: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          public_slug: publicSlug,
+        },
+        update: { public_slug: publicSlug },
+      });
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException({
+          code: ONLINE_BOOKING_SLUG_TAKEN_CODE,
+          message: 'This booking link is already in use.',
+        });
+      }
+      throw error;
+    }
+  }
+
+  private async assertEnabled(tenantId: string) {
+    const tenant = await this.prisma.tenant.findFirst({
+      where: { id: tenantId },
+      select: { online_booking_enabled: true },
+    });
+    if (!tenant?.online_booking_enabled) {
+      throw new ForbiddenException({
+        code: ONLINE_BOOKING_DISABLED_CODE,
+        message: 'Online booking is not enabled for this tenant.',
+      });
+    }
+  }
+
+  async listAppointmentTypes() {
+    this.assertRole(ADVISOR_ROLES);
+    const tenantId = await this.tenantContext.getTenantId();
+    const rows = await this.prisma.workshopAppointmentType.findMany({
+      where: { tenant_id: tenantId },
+      orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
+    });
+    return rows.map(mapType);
+  }
+
+  async createAppointmentType(dto: CreateWorkshopAppointmentTypeDto) {
+    this.assertRole(ADVISOR_ROLES);
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.assertNameFree(tenantId, dto.name);
+    const last = await this.prisma.workshopAppointmentType.aggregate({
+      where: { tenant_id: tenantId },
+      _max: { sort_order: true },
+    });
+    try {
+      const created = await this.prisma.workshopAppointmentType.create({
+        data: {
+          tenant_id: tenantId,
+          name: dto.name,
+          default_duration_minutes: dto.defaultDurationMinutes,
+          is_online_bookable: dto.isOnlineBookable ?? false,
+          sort_order: (last._max.sort_order ?? -1) + 1,
+        },
+      });
+      return mapType(created);
+    } catch (error) {
+      throw this.mapNameConflict(error);
+    }
+  }
+
+  async updateAppointmentType(
+    id: string,
+    dto: UpdateWorkshopAppointmentTypeDto,
+  ) {
+    this.assertRole(ADVISOR_ROLES);
+    const tenantId = await this.tenantContext.getTenantId();
+    const existing = await this.prisma.workshopAppointmentType.findFirst({
+      where: { id, tenant_id: tenantId },
+    });
+    if (!existing) {
+      throw new NotFoundException({
+        code: ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND_CODE,
+        message: 'Appointment type not found.',
+      });
+    }
+    if (dto.name !== undefined) {
+      await this.assertNameFree(tenantId, dto.name, id);
+    }
+    try {
+      const updated = await this.prisma.workshopAppointmentType.update({
+        where: { id, tenant_id: tenantId },
+        data: {
+          ...(dto.name !== undefined && { name: dto.name }),
+          ...(dto.defaultDurationMinutes !== undefined && {
+            default_duration_minutes: dto.defaultDurationMinutes,
+          }),
+          ...(dto.isOnlineBookable !== undefined && {
+            is_online_bookable: dto.isOnlineBookable,
+          }),
+          ...(dto.isActive !== undefined && { is_active: dto.isActive }),
+        },
+      });
+      return mapType(updated);
+    } catch (error) {
+      throw this.mapNameConflict(error);
+    }
+  }
+
+  private async assertNameFree(
+    tenantId: string,
+    name: string,
+    exceptId?: string,
+  ) {
+    const clash = await this.prisma.workshopAppointmentType.findFirst({
+      where: {
+        tenant_id: tenantId,
+        name: { equals: name, mode: 'insensitive' },
+        ...(exceptId && { id: { not: exceptId } }),
+      },
+      select: { id: true },
+    });
+    if (clash) throw this.nameTakenException();
+  }
+
+  private mapNameConflict(error: unknown): unknown {
+    return isUniqueViolation(error) ? this.nameTakenException() : error;
+  }
+
+  private nameTakenException() {
+    return new ConflictException({
+      code: ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN_CODE,
+      message: 'An appointment type with this name already exists.',
+    });
+  }
+}

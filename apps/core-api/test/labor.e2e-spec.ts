@@ -581,4 +581,235 @@ describe('Labor Module (e2e)', () => {
         .expect(403);
     });
   });
+
+  // ── resolved time and rate (AUT-1175) ───────────────────────────────────
+
+  describe('GET /api/labor/operations/:id/resolved', () => {
+    const ts = Date.now();
+    let operationId: string;
+    let vehicleId: string;
+    let customerId: string;
+    let groupId: string;
+    let otherTenant: TestTenantResult;
+    let otherVehicleId: string;
+    let otherCustomerId: string;
+
+    const resolvedUrl = (query: string) =>
+      `/api/labor/operations/${operationId}/resolved${query}`;
+
+    beforeAll(async () => {
+      const group = await prisma.laborPriceGroup.create({
+        data: {
+          tenant_id: tenantId,
+          code: `${PREFIX}PG-${ts}`,
+          name: 'Resolved group',
+          hourly_rate: 80,
+        },
+      });
+      groupId = group.id;
+      const customer = await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          first_name: 'Resolve',
+          last_name: 'Tester',
+          email: `${PREFIX}resolve-${ts}@test.com`,
+          labor_price_group_id: groupId,
+        },
+      });
+      customerId = customer.id;
+      const vehicle = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          vin: `${PREFIX}RESOLVE-${ts}`,
+          make: 'Skoda',
+          model: 'Octavia',
+          year: 2019,
+        },
+      });
+      vehicleId = vehicle.id;
+      const operation = await prisma.laborOperation.create({
+        data: {
+          tenant_id: tenantId,
+          code: `${PREFIX}RESOLVE-${ts}`,
+          description: 'Resolve operation',
+          standard_aw: 1.5,
+          hourly_rate: 100,
+          fitments: {
+            create: [
+              {
+                tenant_id: tenantId,
+                make: 'SKODA',
+                model: 'octavia',
+                year_from: 2015,
+                standard_aw: 2.25,
+              },
+            ],
+          },
+        },
+      });
+      operationId = operation.id;
+
+      const base = app.get<PrismaService>(PrismaService);
+      otherTenant = await createTestTenant(base);
+      const otherPrisma = createTenantAwarePrisma(base, otherTenant.tenantId);
+      otherVehicleId = (
+        await otherPrisma.vehicle.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            vin: `${PREFIX}OTHER-${ts}`,
+            make: 'Skoda',
+            model: 'Octavia',
+            year: 2019,
+          },
+        })
+      ).id;
+      otherCustomerId = (
+        await otherPrisma.customer.create({
+          data: {
+            tenant_id: otherTenant.tenantId,
+            first_name: 'Other',
+            last_name: 'Tenant',
+            email: `${PREFIX}other-${ts}@test.com`,
+          },
+        })
+      ).id;
+    });
+
+    afterAll(async () => {
+      const base = app.get<PrismaService>(PrismaService);
+      const otherPrisma = createTenantAwarePrisma(base, otherTenant.tenantId);
+      await otherPrisma.vehicle.deleteMany({ where: { id: otherVehicleId } });
+      await otherPrisma.customer.deleteMany({ where: { id: otherCustomerId } });
+      await prisma.laborFitment.deleteMany({
+        where: { labor_operation_id: operationId },
+      });
+      await prisma.laborOperation.deleteMany({ where: { id: operationId } });
+      await prisma.customer.deleteMany({ where: { id: customerId } });
+      await prisma.vehicle.deleteMany({ where: { id: vehicleId } });
+      await prisma.laborPriceGroup.deleteMany({ where: { id: groupId } });
+    });
+
+    it('returns the fitment time and the price group rate', async () => {
+      const res = await request(app.getHttpServer())
+        .get(resolvedUrl(`?vehicleId=${vehicleId}&customerId=${customerId}`))
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      expect(res.body).toEqual({
+        standardAw: 2.25,
+        hourlyRate: 80,
+        timeSource: 'FITMENT',
+        rateSource: 'PRICE_GROUP',
+      });
+    });
+
+    it('returns the operation values without vehicle and customer', async () => {
+      const res = await request(app.getHttpServer())
+        .get(resolvedUrl(''))
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+
+      expect(res.body).toEqual({
+        standardAw: 1.5,
+        hourlyRate: 100,
+        timeSource: 'OPERATION',
+        rateSource: 'OPERATION',
+      });
+    });
+
+    it("never uses another tenant's vehicle or customer → 404", async () => {
+      await request(app.getHttpServer())
+        .get(resolvedUrl(`?vehicleId=${otherVehicleId}`))
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(404);
+      await request(app.getHttpServer())
+        .get(resolvedUrl(`?customerId=${otherCustomerId}`))
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(404);
+    });
+
+    it('is 403 for a role without labor.read', async () => {
+      const techBearer = await createMemberBearer(
+        app.get<PrismaService>(PrismaService),
+        app.get(AuthService),
+        otherTenant,
+        'TECH',
+      );
+
+      await request(app.getHttpServer())
+        .get(resolvedUrl(''))
+        .set('Authorization', techBearer)
+        .expect(403);
+    });
+
+    it('does not reprice stored lines when the group rate changes later', async () => {
+      const site = await prisma.site.findFirstOrThrow({
+        where: { code: 'MAIN' },
+      });
+      const order = await prisma.workshopOrder.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: site.id,
+          customer_id: customerId,
+          vehicle_id: vehicleId,
+          order_number: `WO-${PREFIX}resolve-${ts}`,
+          status: 'INTAKE',
+          odometer: 0,
+          fuel_level: 50,
+        },
+      });
+      const task = await prisma.workshopTask.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_order_id: order.id,
+          title: 'Resolve task',
+        },
+      });
+      const line = await prisma.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_id: task.id,
+          type: 'LABOR',
+          item_no: 'RESOLVE',
+          description: 'Resolve line',
+          quantity: 2.25,
+          unit_price: 80,
+          hourly_rate_snapshot: 80,
+          standard_aw: 2.25,
+          labor_operation_id: operationId,
+        },
+      });
+
+      try {
+        await prisma.laborPriceGroup.updateMany({
+          where: { id: groupId },
+          data: { hourly_rate: 120 },
+        });
+        await prisma.laborFitment.updateMany({
+          where: { labor_operation_id: operationId },
+          data: { standard_aw: 3 },
+        });
+
+        const res = await request(app.getHttpServer())
+          .get(resolvedUrl(`?vehicleId=${vehicleId}&customerId=${customerId}`))
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+        expect(res.body).toMatchObject({ standardAw: 3, hourlyRate: 120 });
+
+        const stored = await prisma.workshopTaskLineItem.findFirstOrThrow({
+          where: { id: line.id },
+        });
+        expect(Number(stored.unit_price)).toBe(80);
+        expect(Number(stored.hourly_rate_snapshot)).toBe(80);
+        expect(Number(stored.standard_aw)).toBe(2.25);
+        expect(Number(stored.quantity)).toBe(2.25);
+      } finally {
+        await prisma.workshopTaskLineItem.deleteMany({
+          where: { id: line.id },
+        });
+        await prisma.workshopTask.deleteMany({ where: { id: task.id } });
+        await prisma.workshopOrder.deleteMany({ where: { id: order.id } });
+      }
+    });
+  });
 });

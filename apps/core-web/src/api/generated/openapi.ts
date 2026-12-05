@@ -4300,6 +4300,22 @@ export interface paths {
         patch: operations["LaborController_updateOperation"];
         trace?: never;
     };
+    "/api/labor/operations/{id}/resolved": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LaborController_getResolvedOperation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/labor/categories": {
         parameters: {
             query?: never;
@@ -6240,6 +6256,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/online-booking/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Online booking flag and public slug of the site */
+        get: operations["OnlineBookingController_getSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Toggle online booking or change the public slug */
+        patch: operations["OnlineBookingController_updateSettings"];
+        trace?: never;
+    };
+    "/api/online-booking/appointment-types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List appointment types of the tenant */
+        get: operations["OnlineBookingController_listAppointmentTypes"];
+        put?: never;
+        /** Create an appointment type */
+        post: operations["OnlineBookingController_createAppointmentType"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/appointment-types/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update an appointment type */
+        patch: operations["OnlineBookingController_updateAppointmentType"];
+        trace?: never;
+    };
     "/api/workshop/commands/interpret": {
         parameters: {
             query?: never;
@@ -6612,6 +6681,9 @@ export interface components {
             tyrePrepareListEnabled: boolean;
             tyreStorageReceiptEnabled: boolean;
             customFieldsEnabled?: boolean;
+            onlineBookingEnabled?: boolean;
+            /** @description Tenant flag public_api_write (default off). Gates the write-scope picker for API keys. */
+            publicApiWriteEnabled?: boolean;
         };
         SwitchTenantDto: {
             /** Format: uuid */
@@ -11523,6 +11595,14 @@ export interface components {
             data: components["schemas"]["LaborOperationResponseDto"][];
             meta: components["schemas"]["PaginatedLaborOperationsMetaDto"];
         };
+        ResolvedLaborOperationResponseDto: {
+            standardAw: number;
+            hourlyRate: number;
+            /** @enum {string} */
+            timeSource: "FITMENT" | "OPERATION";
+            /** @enum {string} */
+            rateSource: "PRICE_GROUP" | "OPERATION";
+        };
         LaborOperationFitmentDto: {
             /** @description Vehicle make */
             make: string;
@@ -12914,6 +12994,7 @@ export interface components {
             slug: string;
             isActive: boolean;
             customFieldsEnabled: boolean;
+            publicApiWriteEnabled: boolean;
             memberCount: number;
             /** Format: date-time */
             createdAt: string;
@@ -12940,6 +13021,7 @@ export interface components {
             slug?: string;
             isActive?: boolean;
             customFieldsEnabled?: boolean;
+            publicApiWriteEnabled?: boolean;
         };
         LogLevelOverrideDto: {
             /**
@@ -14246,6 +14328,36 @@ export interface components {
             /** @example Kopie: Offene Rechnungen */
             name?: string;
         };
+        OnlineBookingSettingsResponseDto: {
+            enabled: boolean;
+            publicSlug: string | null;
+            siteId: string | null;
+        };
+        UpdateOnlineBookingSettingsDto: {
+            enabled?: boolean;
+            /** @example werkstatt-wien */
+            publicSlug?: string;
+        };
+        WorkshopAppointmentTypeResponseDto: {
+            id: string;
+            name: string;
+            defaultDurationMinutes: number;
+            isOnlineBookable: boolean;
+            isActive: boolean;
+            sortOrder: number;
+        };
+        CreateWorkshopAppointmentTypeDto: {
+            name: string;
+            defaultDurationMinutes: number;
+            /** @default false */
+            isOnlineBookable: boolean;
+        };
+        UpdateWorkshopAppointmentTypeDto: {
+            name?: string;
+            defaultDurationMinutes?: number;
+            isOnlineBookable?: boolean;
+            isActive?: boolean;
+        };
         WorkshopCommandPositionLineDto: {
             preset_key?: string;
             /** @enum {string} */
@@ -14492,7 +14604,7 @@ export interface components {
              * @example acp_live_3f9a2c1b
              */
             keyPrefix: string;
-            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read")[];
+            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read" | "appointments:write")[];
             /** @enum {string} */
             status: "ACTIVE" | "REVOKED" | "EXPIRED";
             /** Format: date-time */
@@ -14512,8 +14624,8 @@ export interface components {
         CreateTenantApiKeyDto: {
             /** @description Label shown in the key list. */
             name: string;
-            /** @description Read scopes granted to the key. Write scopes are not available in v1. */
-            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read")[];
+            /** @description Scopes granted to the key. A write scope needs the public_api_write flag and a creator who holds its permissions at every active site. */
+            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read" | "appointments:write")[];
             /**
              * Format: date-time
              * @description Optional expiry. Must be in the future.
@@ -14529,7 +14641,7 @@ export interface components {
              * @example acp_live_3f9a2c1b
              */
             keyPrefix: string;
-            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read")[];
+            scopes: ("customers:read" | "vehicles:read" | "invoices:read" | "workshop-orders:read" | "stock:read" | "appointments:write")[];
             /** @enum {string} */
             status: "ACTIVE" | "REVOKED" | "EXPIRED";
             /** Format: date-time */
@@ -22938,6 +23050,7 @@ export interface operations {
     LaborController_search: {
         parameters: {
             query: {
+                makeBrandId?: number;
                 q: string;
                 workshopOrderId: string;
             };
@@ -22966,6 +23079,8 @@ export interface operations {
                 isActive?: boolean;
                 /** @description Items per page */
                 limit?: number;
+                /** @description Only operations of this make (and make-less ones) */
+                makeBrandId?: number;
                 /** @description Page number (1-based) */
                 page?: number;
                 /** @description Search term matching code or description */
@@ -23081,6 +23196,32 @@ export interface operations {
             };
         };
     };
+    LaborController_getResolvedOperation: {
+        parameters: {
+            query?: {
+                /** @description Customer whose price group selects the hourly rate */
+                customerId?: string;
+                /** @description Vehicle that selects the fitment time */
+                vehicleId?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedLaborOperationResponseDto"];
+                };
+            };
+        };
+    };
     LaborController_getCategories: {
         parameters: {
             query?: never;
@@ -23170,6 +23311,7 @@ export interface operations {
     CatalogController_search: {
         parameters: {
             query: {
+                makeBrandId?: number;
                 q: string;
                 workshopOrderId: string;
             };
@@ -27072,6 +27214,115 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedViewDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingController_getSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineBookingSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingController_updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateOnlineBookingSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlineBookingSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingController_listAppointmentTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"][];
+                };
+            };
+        };
+    };
+    OnlineBookingController_createAppointmentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateWorkshopAppointmentTypeDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingController_updateAppointmentType: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateWorkshopAppointmentTypeDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"];
                 };
             };
         };

@@ -66,6 +66,7 @@ export class ApiKeyAuthenticatorService {
       expiresAt: row.expires_at,
       revokedAt: row.revoked_at,
       rateLimitPerMinute: row.tenant.api_rate_limit_per_minute,
+      publicApiWriteEnabled: row.tenant.public_api_write_enabled,
     };
   }
 

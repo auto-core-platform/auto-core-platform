@@ -1,5 +1,5 @@
 /** Version of the permission catalogue. Raise it with every added, renamed or removed identifier. */
-export const PERMISSION_CATALOGUE_VERSION = 10;
+export const PERMISSION_CATALOGUE_VERSION = 11;
 
 /**
  * Operation-based permission identifiers (ADR-0034 section 1): `[id, German (de-AT) label, English label]`.
@@ -444,6 +444,26 @@ const DEFINITIONS = [
     'notification.outbox.replay',
     'Fehlgeschlagene Benachrichtigungen wiederholen',
     'Replay failed notifications',
+  ],
+  [
+    'online_booking.appointment_type.manage',
+    'Terminarten verwalten',
+    'Manage appointment types',
+  ],
+  [
+    'online_booking.appointment_type.read',
+    'Terminarten ansehen',
+    'View appointment types',
+  ],
+  [
+    'online_booking.settings.manage',
+    'Online-Buchung einstellen',
+    'Manage online booking',
+  ],
+  [
+    'online_booking.settings.read',
+    'Online-Buchung ansehen',
+    'View online booking',
   ],
   [
     'parts.requisition.create',

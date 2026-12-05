@@ -69,6 +69,7 @@ describe('AuthSessionService effective capabilities', () => {
           findFirst: asyncMock().mockResolvedValue({
             custom_fields_enabled: customFieldsEnabled,
             tyreStorageSettings: tyreSettings,
+            public_api_write_enabled: false,
           }),
         },
       } as unknown as SystemPrismaService,

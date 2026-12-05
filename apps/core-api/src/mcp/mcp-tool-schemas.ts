@@ -563,6 +563,20 @@ export const listCatalogItemsInputSchema = z.object({
     .describe(
       'Parts: true excludes superseded items. Labor: is_active. Omit for both',
     ),
+  make_brand_id: z
+    .number()
+    .int()
+    .positive()
+    .optional()
+    .describe(
+      'Labor only: operations of this make (brand ID) plus make-less ones',
+    ),
+  vehicle_id: uuidSchema
+    .optional()
+    .describe('Labor only: vehicle that selects the fitment standard time'),
+  customer_id: uuidSchema
+    .optional()
+    .describe('Labor only: customer whose price group sets the hourly rate'),
   pageSize: pageSizeCamelSchema.describe('Items per page: default 10, max 25'),
   cursor: positionCursorSchema(mcpCatalogItemPositionSchema)
     .optional()

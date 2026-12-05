@@ -8,8 +8,16 @@ import {
 import { AuditLogAction } from '@prisma/client';
 import { AuditService } from '../../audit/audit.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
+import {
+  PUBLIC_API_WRITE_SCOPE_PERMISSIONS,
+  isPublicApiWriteScope,
+  type PublicApiWriteScope,
+} from '../public-api-scopes.js';
 import type { PermissionId } from '../../permissions/permission-catalogue.js';
-import { PermissionResolver } from '../../permissions/permission-resolver.js';
+import {
+  PermissionResolver,
+  type EffectiveAccess,
+} from '../../permissions/permission-resolver.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import {
   TenantApiKeyCreatedResponseDto,
@@ -78,8 +86,14 @@ export class TenantApiKeyService {
     dto: CreateTenantApiKeyDto,
     now: Date = new Date(),
   ): Promise<TenantApiKeyCreatedResponseDto> {
-    const { tenantId, actorUserId } =
+    const { tenantId, actorUserId, access } =
       await this.assertKeyManager('api_key.create');
+    await this.assertWriteScopesGrantable(
+      tenantId,
+      actorUserId,
+      access,
+      dto.scopes,
+    );
 
     const pepper = resolveApiKeyPepper();
     if (!pepper) {
@@ -183,11 +197,73 @@ export class TenantApiKeyService {
     return toResponse(current, now);
   }
 
+  /**
+   * ADR-0042 sections 3 and 7: a write scope needs the tenant flag, and the creator must hold every
+   * permission of the scope (site permissions at every active site). Admin status does not bypass it.
+   */
+  private async assertWriteScopesGrantable(
+    tenantId: string,
+    actorUserId: string,
+    access: EffectiveAccess,
+    scopes: readonly string[],
+  ): Promise<void> {
+    const writeScopes = scopes.filter(isPublicApiWriteScope);
+    if (writeScopes.length === 0) {
+      return;
+    }
+
+    const tenant = await this.prisma.tenant.findFirst({
+      where: { id: tenantId },
+      select: { public_api_write_enabled: true },
+    });
+    if (!tenant?.public_api_write_enabled) {
+      throw new ForbiddenException({
+        code: 'PUBLIC_API_WRITE_DISABLED',
+        message: 'Public API write access is not enabled for this tenant.',
+      });
+    }
+
+    const [sites, memberships] = await Promise.all([
+      this.prisma.site.findMany({
+        where: { tenant_id: tenantId, is_active: true },
+        select: { id: true },
+      }),
+      this.prisma.siteMembership.findMany({
+        where: {
+          tenant_id: tenantId,
+          user_id: actorUserId,
+          is_active: true,
+          tenantMember: { is_active: true },
+        },
+        select: { site_id: true },
+      }),
+    ]);
+    const memberSiteIds = new Set(memberships.map((m) => m.site_id));
+    const holdsAtEverySite = sites.every((site) => memberSiteIds.has(site.id));
+
+    for (const scope of writeScopes as PublicApiWriteScope[]) {
+      const required = PUBLIC_API_WRITE_SCOPE_PERMISSIONS[scope];
+      const holdsTenant = required.tenant.every((p) =>
+        access.permissions.has(p),
+      );
+      const holdsSite =
+        required.site.every((p) => access.permissions.has(p)) &&
+        holdsAtEverySite;
+      if (!holdsTenant || !holdsSite) {
+        throw new ForbiddenException({
+          code: 'API_KEY_SCOPE_EXCEEDS_CREATOR',
+          message: `You cannot grant the ${scope} scope: it exceeds your own permissions.`,
+        });
+      }
+    }
+  }
+
   private async assertKeyManager(
     permission: Extract<PermissionId, `api_key.${string}`>,
   ): Promise<{
     tenantId: string;
     actorUserId: string;
+    access: EffectiveAccess;
   }> {
     const user = this.tenantContext.getAuthenticatedUser();
     const tenantId = user?.tenantId;
@@ -204,7 +280,7 @@ export class TenantApiKeyService {
       throw new ForbiddenException(KEY_MANAGER_DENIED_MESSAGE);
     }
 
-    return { tenantId, actorUserId: actor.id };
+    return { tenantId, actorUserId: actor.id, access };
   }
 }
 

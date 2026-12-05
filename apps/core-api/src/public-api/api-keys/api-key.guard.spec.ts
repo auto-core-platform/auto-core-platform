@@ -15,6 +15,9 @@ class SampleController {
   @RequirePublicApiScope('customers:read')
   scoped(): void {}
 
+  @RequirePublicApiScope('appointments:write')
+  writeScoped(): void {}
+
   unmapped(): void {}
 
   @Public()
@@ -30,6 +33,7 @@ const PRINCIPAL = {
   expiresAt: null,
   revokedAt: null,
   rateLimitPerMinute: 60,
+  publicApiWriteEnabled: false,
 };
 
 function createContext(
@@ -84,6 +88,62 @@ describe('ApiKeyAuthGuard', () => {
       tenantContext as never,
       audit as never,
     );
+  });
+
+  describe('write scopes (ADR-0042)', () => {
+    it('refuses a write route with PUBLIC_API_WRITE_DISABLED when the tenant flag is off, even with the scope', async () => {
+      authenticator.verifyToken.mockResolvedValue({
+        ...PRINCIPAL,
+        scopes: ['appointments:write'],
+      });
+      const { context } = createContext('writeScoped');
+
+      await expect(guard.canActivate(context)).rejects.toMatchObject({
+        response: expect.objectContaining({
+          code: 'PUBLIC_API_WRITE_DISABLED',
+        }),
+      });
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({ httpStatus: 403, reason: 'write_disabled' }),
+      );
+      expect(authenticator.consumeRateLimit).not.toHaveBeenCalled();
+    });
+
+    it('refuses a write route for a read-only key when the flag is on', async () => {
+      authenticator.verifyToken.mockResolvedValue({
+        ...PRINCIPAL,
+        publicApiWriteEnabled: true,
+      });
+      const { context } = createContext('writeScoped');
+
+      await expect(guard.canActivate(context)).rejects.toThrow(
+        'API key is missing the appointments:write scope.',
+      );
+      expect(audit.record).toHaveBeenCalledWith(
+        expect.objectContaining({ reason: 'missing_scope' }),
+      );
+    });
+
+    it('allows a write route with the scope and the flag on', async () => {
+      authenticator.verifyToken.mockResolvedValue({
+        ...PRINCIPAL,
+        scopes: ['appointments:write'],
+        publicApiWriteEnabled: true,
+      });
+      const { context } = createContext('writeScoped');
+
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    });
+
+    it('keeps read routes working for a key with a write scope when the flag is off', async () => {
+      authenticator.verifyToken.mockResolvedValue({
+        ...PRINCIPAL,
+        scopes: ['customers:read', 'appointments:write'],
+      });
+      const { context } = createContext('scoped');
+
+      await expect(guard.canActivate(context)).resolves.toBe(true);
+    });
   });
 
   it('ignores requests without a Bearer token so the session guard can decide', async () => {

@@ -9,6 +9,7 @@
   "ALREADY_IMPORTED": "Gespeicherte Ansichten wurden bereits übernommen.",
   "ANNAHME_CHECK": "Annahme-Check.",
   "API_KEYS_NOT_CONFIGURED": "API-Schlüssel sind für diese Umgebung nicht konfiguriert.",
+  "API_KEY_SCOPE_EXCEEDS_CREATOR": "Sie können nur Rechte vergeben, die Sie selbst an allen aktiven Standorten haben.",
   "AT_RECIPIENT_UID_REQUIRED": "Empfänger-UID ist erforderlich.",
   "AUDIO_EMPTY": "Die Sprachaufnahme ist leer.",
   "AUDIO_TOO_LARGE": "Die Sprachaufnahme ist größer als 25 MB.",
@@ -438,6 +439,7 @@
   "PRESET_NOT_CONFIGURED": "Die Leistung ist erkannt, aber am Standort nicht hinterlegt.",
   "PRICE_JUMP_EXCEEDED": "Die Preisänderung überschreitet den erlaubten Schwellenwert. Bitte prüfen Sie den neuen Preis.",
   "PROVIDER_READ_FAILED": "Anbieter konnte nicht gelesen werden.",
+  "PUBLIC_API_WRITE_DISABLED": "Schreibzugriff über die öffentliche API ist für diesen Mandanten nicht aktiviert.",
   "PUSH_MESSAGE_REJECTED": "Der Push-Dienst hat die Nachricht als ungültig abgelehnt.",
   "PUSH_PROVIDER_UNAVAILABLE": "Der Push-Dienst hat die Nachricht nicht angenommen. Sie wird erneut versucht.",
   "READY_EMAIL_BLOCKED": "Die Abholbenachrichtigung kann erst gesendet werden, wenn die Kundenkontaktdaten vollständig sind.",
@@ -604,5 +606,9 @@
   "CUSTOMER_BILL_TO_NOT_FOUND": "Rechnungsempfänger nicht gefunden.",
   "IMPORT_LEGACY_PDF_PENDING": "Das Original-PDF ist nicht in dieser Datei enthalten und wird nicht gespeichert.",
   "IMPORT_UNKNOWN_SITE": "Der Standort wurde nicht gefunden. Der Altbeleg wird ohne Standort gespeichert.",
-  "IMPORT_UNKNOWN_LEGAL_ENTITY": "Die Firma wurde nicht gefunden. Der Altbeleg wird ohne Firma gespeichert."
+  "IMPORT_UNKNOWN_LEGAL_ENTITY": "Die Firma wurde nicht gefunden. Der Altbeleg wird ohne Firma gespeichert.",
+  "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": "Eine Terminart mit diesem Namen existiert bereits.",
+  "ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND": "Die Terminart wurde nicht gefunden.",
+  "ONLINE_BOOKING_DISABLED": "Die Online-Terminbuchung ist nicht aktiviert.",
+  "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben."
 }

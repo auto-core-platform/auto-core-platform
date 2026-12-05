@@ -60,6 +60,7 @@ describe('MCP catalog and price read mappers', () => {
         code: 'OIL-SERVICE',
         description: 'Oil service',
         hourly_rate: dec('95'),
+        make_brand_id: 12,
       });
 
       expect(row).toEqual({
@@ -69,6 +70,7 @@ describe('MCP catalog and price read mappers', () => {
         type: 'labor',
         unit: 'h',
         price_net: '95.00',
+        make_brand_id: 12,
       });
     });
   });

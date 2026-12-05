@@ -396,6 +396,7 @@ function SearchPalette({
     paletteContext.intakePrefill,
     savedViewActions.savedViews,
     Boolean(authSession?.customFieldsEnabled),
+    Boolean(authSession?.onlineBookingEnabled),
   )
   const savedViewManageSection = getSavedViewManageSection(
     sessionMeta.roleInfo,

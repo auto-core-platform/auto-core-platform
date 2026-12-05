@@ -83,6 +83,18 @@ describe('global search navigation targets', () => {
       '/settings/custom-fields',
     )
   })
+
+  it('offers online booking settings to admins always, advisors once on, never to mechanics', () => {
+    const entry = '/settings/online-booking'
+    const sectionFor = (role: NavAccessContext['activeRole'], enabled: boolean) =>
+      hrefs(getSettingsSection(context(role), getNavigationSection(context(role)), false, enabled))
+
+    expect(sectionFor('ADMIN', false)).toContain(entry)
+    expect(sectionFor('OWNER', true)).toContain(entry)
+    expect(sectionFor('SALES', false)).not.toContain(entry)
+    expect(sectionFor('SALES', true)).toContain(entry)
+    expect(sectionFor('TECH', true)).not.toContain(entry)
+  })
 })
 
 describe('palette create entries (shared with the phone Create button)', () => {

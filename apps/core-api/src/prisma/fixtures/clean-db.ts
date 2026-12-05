@@ -542,6 +542,14 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'vendors', clean: (p) => p.vendor.deleteMany() },
   { table: 'brands', clean: (p) => p.brand.deleteMany() },
+  {
+    table: 'workshop_online_booking_settings',
+    clean: (p) => p.workshopOnlineBookingSettings.deleteMany(),
+  },
+  {
+    table: 'workshop_appointment_types',
+    clean: (p) => p.workshopAppointmentType.deleteMany(),
+  },
   { table: 'bays', clean: (p) => p.bay.deleteMany() },
   { table: 'employees', clean: (p) => p.employee.deleteMany() },
   {
