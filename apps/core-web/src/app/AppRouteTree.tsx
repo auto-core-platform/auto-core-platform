@@ -216,6 +216,10 @@ export function MechanicRoutes() {
     <AnimatedRouteTreeShell layoutGroupId="mechanic-routes">
               <Route element={<LazyNamespaceLayout namespaces={['inventory']} />}>
                 <Route path={APP_ROUTE_PATHS.tyreStoragePrepare} element={<TyrePrepareGate><Lazy.TyrePreparePage /></TyrePrepareGate>} />
+                <Route
+                  path={APP_ROUTE_PATHS.tyreStoragePreparePrint}
+                  element={<TyrePrepareGate><LightDocumentRoute><Lazy.TyrePreparePrintPage /></LightDocumentRoute></TyrePrepareGate>}
+                />
               </Route>
               <Route element={<WorkshopNamespaceLayout />}>
                 <Route path={MECHANIC_ROUTE_PATHS.queue} element={<Lazy.MechanicQueuePage />} />

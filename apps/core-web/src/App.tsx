@@ -275,6 +275,7 @@ export function ShellRouter(props: ShellRouterProps) {
   const mechanicDetailPath = mechanicMode && (
     matchPath({ path: APP_ROUTE_PATHS.workshopOrderDetail, end: true }, location.pathname) !== null ||
     matchPath({ path: APP_ROUTE_PATHS.tyreStoragePrepare, end: true }, location.pathname) !== null ||
+    matchPath({ path: APP_ROUTE_PATHS.tyreStoragePreparePrint, end: true }, location.pathname) !== null ||
     matchPath({ path: APP_ROUTE_PATHS.tyreStorageDetail, end: true }, location.pathname) !== null
   )
   const mechanicRoute = isMechanicPath(location.pathname) || mechanicDetailPath

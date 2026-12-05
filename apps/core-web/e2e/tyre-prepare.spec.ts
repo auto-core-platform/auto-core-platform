@@ -258,5 +258,10 @@ test.describe('Reifen vorbereiten (AUT-1140)', () => {
     await expect(toggle).toHaveAttribute('aria-pressed', 'true')
     expect(state.puts).toBe(1)
     await attach(page, testInfo, 'tyre-prepare-tech-ticked-de-375')
+
+    // The print link works for TECH too (it opens in a new tab; the mocks live on this page, so follow its href here).
+    const href = await page.getByRole('link', { name: 'Drucken' }).getAttribute('href')
+    await page.goto(href ?? '')
+    await expect(page.getByTestId('prepare-print-box')).toHaveCount(3)
   })
 })
