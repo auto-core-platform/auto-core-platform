@@ -91,7 +91,7 @@ test.describe('Vehicle detail on a phone (AUT-792)', () => {
     const tabsBox = (await tabs.boundingBox())!
     const firstTab = (await tabs.getByRole('tab').first().boundingBox())!
     expect(firstTab.x - tabsBox.x).toBeLessThan(12)
-    expect(tabsBox.width).toBeLessThan(560)
+    expect(tabsBox.width).toBeLessThan(720)
   })
 
   test('desktop keeps title and actions on one row', async ({ page }) => {

@@ -15860,6 +15860,180 @@
         ]
       }
     },
+    "/api/legacy-documents": {
+      "get": {
+        "operationId": "LegacyDocumentController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Opaque cursor of the previous page",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customer_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "vehicle_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyDocumentListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "List imported legacy documents (read-only)",
+        "tags": [
+          "LegacyDocument"
+        ]
+      }
+    },
+    "/api/legacy-documents/{id}": {
+      "get": {
+        "operationId": "LegacyDocumentController_findOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyDocumentDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Legacy document was not found"
+          }
+        },
+        "summary": "Read one legacy document with lines by job",
+        "tags": [
+          "LegacyDocument"
+        ]
+      }
+    },
+    "/api/legacy-documents/{id}/pdf": {
+      "get": {
+        "operationId": "LegacyDocumentController_getPdf",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No original PDF stored"
+          }
+        },
+        "summary": "Download the original PDF of a legacy document",
+        "tags": [
+          "LegacyDocument"
+        ]
+      }
+    },
+    "/api/legacy-documents/{id}/legal-hold": {
+      "patch": {
+        "operationId": "LegacyDocumentController_setLegalHold",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetLegacyDocumentHoldDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyDocumentDetailDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Legacy document was not found"
+          }
+        },
+        "summary": "Set or release the legal hold (audited)",
+        "tags": [
+          "LegacyDocument"
+        ]
+      }
+    },
     "/api/vehicle-equipment-options": {
       "get": {
         "operationId": "VehicleEquipmentController_listOptions",
@@ -18206,6 +18380,8 @@
                       "SUPPLIER_PRICE_LIST",
                       "LABOR_OPERATION",
                       "LABOR_PRICE_GROUP",
+                      "LEGACY_INVOICE",
+                      "LEGACY_SERVICE_ORDER",
                       "LABOR_STANDARD_TIME",
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
@@ -18265,6 +18441,8 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "LABOR_PRICE_GROUP",
+                "LEGACY_INVOICE",
+                "LEGACY_SERVICE_ORDER",
                 "LABOR_STANDARD_TIME",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
@@ -18427,6 +18605,8 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "LABOR_PRICE_GROUP",
+                "LEGACY_INVOICE",
+                "LEGACY_SERVICE_ORDER",
                 "LABOR_STANDARD_TIME",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
@@ -42784,6 +42964,463 @@
           "createdAt"
         ]
       },
+      "LegacyDocumentType": {
+        "type": "string",
+        "enum": [
+          "INVOICE",
+          "CREDIT_MEMO",
+          "SERVICE_ORDER",
+          "QUOTE",
+          "OPEN_ITEM",
+          "WARRANTY_CLAIM",
+          "SERVICE_CONTRACT",
+          "TYRE_ORDER",
+          "VEHICLE_HISTORY_SUMMARY"
+        ]
+      },
+      "LegacyDocumentOrigin": {
+        "type": "string",
+        "enum": [
+          "SOURCE",
+          "PRIOR_SYSTEM"
+        ]
+      },
+      "LegacyDocumentSummaryDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentType"
+              }
+            ]
+          },
+          "origin": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentOrigin"
+              }
+            ]
+          },
+          "doc_no": {
+            "type": "string"
+          },
+          "doc_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "order_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "vehicle_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "vin_snapshot": {
+            "type": "string",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "net_total": {
+            "type": "string"
+          },
+          "vat_total": {
+            "type": "string"
+          },
+          "gross_total": {
+            "type": "string"
+          },
+          "detail_level": {
+            "type": "string",
+            "enum": [
+              "LINES",
+              "SUMMARY"
+            ]
+          },
+          "summary_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "has_pdf": {
+            "type": "boolean"
+          },
+          "legal_hold": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "doc_type",
+          "origin",
+          "doc_no",
+          "doc_date",
+          "order_no",
+          "customer_id",
+          "vehicle_id",
+          "vin_snapshot",
+          "mileage",
+          "currency",
+          "net_total",
+          "vat_total",
+          "gross_total",
+          "detail_level",
+          "summary_text",
+          "has_pdf",
+          "legal_hold"
+        ]
+      },
+      "LegacyDocumentListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDocumentSummaryDto"
+            }
+          },
+          "next_cursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "data",
+          "next_cursor"
+        ]
+      },
+      "LegacyDocumentVatBucketDto": {
+        "type": "object",
+        "properties": {
+          "tax_code": {
+            "type": "string"
+          },
+          "vat_rate": {
+            "type": "string"
+          },
+          "vat_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "net": {
+            "type": "string"
+          },
+          "vat": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "tax_code",
+          "vat_rate",
+          "vat_note",
+          "net",
+          "vat",
+          "gross"
+        ]
+      },
+      "CostBearer": {
+        "type": "string",
+        "enum": [
+          "CUSTOMER",
+          "WARRANTY",
+          "GOODWILL",
+          "INTERNAL"
+        ]
+      },
+      "LegacyDocumentLineType": {
+        "type": "string",
+        "enum": [
+          "LABOR",
+          "PART",
+          "EXTERNAL_SERVICE",
+          "FEE",
+          "TEXT"
+        ]
+      },
+      "LegacyDocumentLineDto": {
+        "type": "object",
+        "properties": {
+          "line_no": {
+            "type": "number"
+          },
+          "line_type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentLineType"
+              }
+            ]
+          },
+          "code": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "unit_price": {
+            "type": "string"
+          },
+          "discount_pct": {
+            "type": "string"
+          },
+          "net": {
+            "type": "string"
+          },
+          "vat_rate": {
+            "type": "string"
+          },
+          "vat": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "vat_note": {
+            "type": "string",
+            "nullable": true
+          },
+          "cost_bearer": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "cost_bearer_label": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "line_no",
+          "line_type",
+          "code",
+          "description",
+          "quantity",
+          "unit",
+          "unit_price",
+          "discount_pct",
+          "net",
+          "vat_rate",
+          "vat",
+          "gross",
+          "vat_note",
+          "cost_bearer",
+          "cost_bearer_label"
+        ]
+      },
+      "LegacyDocumentJobDto": {
+        "type": "object",
+        "properties": {
+          "job_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "job_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "cost_bearer": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CostBearer"
+              }
+            ]
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDocumentLineDto"
+            }
+          }
+        },
+        "required": [
+          "job_no",
+          "job_text",
+          "cost_bearer",
+          "lines"
+        ]
+      },
+      "LegacyDocumentDetailDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "doc_type": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentType"
+              }
+            ]
+          },
+          "origin": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LegacyDocumentOrigin"
+              }
+            ]
+          },
+          "doc_no": {
+            "type": "string"
+          },
+          "doc_date": {
+            "type": "string",
+            "format": "date"
+          },
+          "order_no": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "vehicle_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "vin_snapshot": {
+            "type": "string",
+            "nullable": true
+          },
+          "mileage": {
+            "type": "number",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "net_total": {
+            "type": "string"
+          },
+          "vat_total": {
+            "type": "string"
+          },
+          "gross_total": {
+            "type": "string"
+          },
+          "detail_level": {
+            "type": "string",
+            "enum": [
+              "LINES",
+              "SUMMARY"
+            ]
+          },
+          "summary_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "has_pdf": {
+            "type": "boolean"
+          },
+          "legal_hold": {
+            "type": "boolean"
+          },
+          "bill_to_customer_id": {
+            "type": "string",
+            "nullable": true,
+            "format": "uuid"
+          },
+          "source_system": {
+            "type": "string"
+          },
+          "payload_sha256": {
+            "type": "string"
+          },
+          "file_sha256": {
+            "type": "string",
+            "nullable": true
+          },
+          "retain_until": {
+            "type": "string",
+            "format": "date"
+          },
+          "vat_breakdown": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDocumentVatBucketDto"
+            }
+          },
+          "jobs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyDocumentJobDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "doc_type",
+          "origin",
+          "doc_no",
+          "doc_date",
+          "order_no",
+          "customer_id",
+          "vehicle_id",
+          "vin_snapshot",
+          "mileage",
+          "currency",
+          "net_total",
+          "vat_total",
+          "gross_total",
+          "detail_level",
+          "summary_text",
+          "has_pdf",
+          "legal_hold",
+          "bill_to_customer_id",
+          "source_system",
+          "payload_sha256",
+          "file_sha256",
+          "retain_until",
+          "vat_breakdown",
+          "jobs"
+        ]
+      },
+      "SetLegacyDocumentHoldDto": {
+        "type": "object",
+        "properties": {
+          "legal_hold": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 500
+          }
+        },
+        "required": [
+          "legal_hold"
+        ]
+      },
       "VehicleEquipmentOptionDto": {
         "type": "object",
         "properties": {
@@ -45809,6 +46446,87 @@
           "difference"
         ]
       },
+      "ImportDocumentTotalsAmountsDto": {
+        "type": "object",
+        "properties": {
+          "row_count": {
+            "type": "number"
+          },
+          "net": {
+            "type": "string",
+            "description": "Net total (two decimals; signed for a difference)."
+          },
+          "vat": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "row_count",
+          "net",
+          "vat",
+          "gross"
+        ]
+      },
+      "ImportDocumentTotalsBucketDto": {
+        "type": "object",
+        "properties": {
+          "row_count": {
+            "type": "number"
+          },
+          "net": {
+            "type": "string",
+            "description": "Net total (two decimals; signed for a difference)."
+          },
+          "vat": {
+            "type": "string"
+          },
+          "gross": {
+            "type": "string"
+          },
+          "year_month": {
+            "type": "string",
+            "example": "2019-09"
+          },
+          "doc_type": {
+            "type": "string",
+            "enum": [
+              "INVOICE",
+              "CREDIT_MEMO"
+            ]
+          },
+          "control": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportDocumentTotalsAmountsDto"
+              }
+            ]
+          },
+          "difference": {
+            "nullable": true,
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ImportDocumentTotalsAmountsDto"
+              }
+            ]
+          }
+        },
+        "required": [
+          "row_count",
+          "net",
+          "vat",
+          "gross",
+          "year_month",
+          "doc_type",
+          "control",
+          "difference"
+        ]
+      },
       "ImportJobTotalsDto": {
         "type": "object",
         "properties": {
@@ -45832,6 +46550,12 @@
           },
           "stock_value": {
             "$ref": "#/components/schemas/ImportStockValueTotalsDto"
+          },
+          "document_totals": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ImportDocumentTotalsBucketDto"
+            }
           },
           "custom_field_counts": {
             "type": "object",
@@ -46300,6 +47024,8 @@
           "SUPPLIER_PRICE_LIST",
           "LABOR_OPERATION",
           "LABOR_PRICE_GROUP",
+          "LEGACY_INVOICE",
+          "LEGACY_SERVICE_ORDER",
           "LABOR_STANDARD_TIME",
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
@@ -46389,6 +47115,20 @@
                   "code",
                   "name",
                   "hourly_rate"
+                ]
+              },
+              {
+                "entity_type": "LEGACY_INVOICE",
+                "wizard": false,
+                "required_fields": [
+                  "external_id"
+                ]
+              },
+              {
+                "entity_type": "LEGACY_SERVICE_ORDER",
+                "wizard": false,
+                "required_fields": [
+                  "external_id"
                 ]
               },
               {
