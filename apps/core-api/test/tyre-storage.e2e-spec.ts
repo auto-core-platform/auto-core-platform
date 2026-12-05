@@ -238,7 +238,7 @@ describe('Tyre storage (e2e)', () => {
       tyreStorageReceiptEnabled: false,
     });
 
-    const row = await prisma.tyreStorageSettings.create({
+    const row = await tenantPrisma.tyreStorageSettings.create({
       data: { tenant_id: tenantId },
     });
     expect(row).toMatchObject({
@@ -248,7 +248,7 @@ describe('Tyre storage (e2e)', () => {
       prepare_lead_working_days: 1,
     });
 
-    await prisma.tyreStorageSettings.update({
+    await tenantPrisma.tyreStorageSettings.update({
       where: { id: row.id },
       data: { tyre_qr_scan_enabled: true },
     });
@@ -264,13 +264,13 @@ describe('Tyre storage (e2e)', () => {
 
     for (const invalid of [0, 11]) {
       await expect(
-        prisma.tyreStorageSettings.update({
+        tenantPrisma.tyreStorageSettings.update({
           where: { id: row.id },
           data: { prepare_lead_working_days: invalid },
         }),
       ).rejects.toThrow();
     }
-    await prisma.tyreStorageSettings.delete({ where: { id: row.id } });
+    await tenantPrisma.tyreStorageSettings.delete({ where: { id: row.id } });
   });
 
   it('creates a set, records events, and keeps state aligned with the ledger', async () => {
