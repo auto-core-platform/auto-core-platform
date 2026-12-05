@@ -6513,6 +6513,57 @@ export interface paths {
         patch: operations["OnlineBookingController_updateAppointmentType"];
         trace?: never;
     };
+    "/api/online-booking/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open (held) booking requests of the active site */
+        get: operations["OnlineBookingRequestsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/requests/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a held booking request and schedule its order */
+        post: operations["OnlineBookingRequestsController_accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a held booking request and free its slot */
+        post: operations["OnlineBookingRequestsController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/online-booking/{slug}/slots": {
         parameters: {
             query?: never;
@@ -15211,6 +15262,39 @@ export interface components {
             defaultDurationMinutes?: number;
             isOnlineBookable?: boolean;
             isActive?: boolean;
+        };
+        BookingRequestListItemDto: {
+            id: string;
+            customerName: string;
+            email: string;
+            plate: string;
+            phone: string | null;
+            vehicleLabel: string | null;
+            message: string | null;
+            appointmentTypeName: string;
+            bayName: string | null;
+            slotStartAt: string;
+            slotEndAt: string;
+            holdExpiresAt: string;
+        };
+        BookingRequestListResponseDto: {
+            items: components["schemas"]["BookingRequestListItemDto"][];
+        };
+        AcceptBookingRequestDto: {
+            /** @description Existing customer; matched by email or created when omitted. */
+            customerId?: string;
+            /** @description Existing vehicle; matched by plate or created when omitted. */
+            vehicleId?: string;
+        };
+        BookingRequestDecisionResponseDto: {
+            requestId: string;
+            /** @enum {string} */
+            status: "ACCEPTED" | "REJECTED";
+            orderId: string | null;
+        };
+        RejectBookingRequestDto: {
+            /** @enum {string} */
+            reason: "NO_CAPACITY" | "SERVICE_NOT_OFFERED" | "CONTACT_US" | "OTHER";
         };
         PublicAppointmentTypeDto: {
             /** Format: uuid */
@@ -28966,6 +29050,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestListResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptBookingRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestDecisionResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectBookingRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestDecisionResponseDto"];
                 };
             };
         };

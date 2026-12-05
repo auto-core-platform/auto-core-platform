@@ -4346,6 +4346,9 @@ model WorkshopOrder {
   mechanic            Employee?        @relation("WorkshopOrderMechanic", fields: [mechanic_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   bay_id              String?
   bay                 Bay?             @relation(fields: [bay_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// AUT-1153 ADR-0041 §7: the accepted online booking request this order came from.
+  online_booking_request_id String?
+  online_booking_request WorkshopBookingRequest? @relation(fields: [tenant_id, online_booking_request_id], references: [tenant_id, id], onDelete: Restrict)
 
   odometer                        Int
   fuel_level                      Int // 0-100
@@ -4385,6 +4388,7 @@ model WorkshopOrder {
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
   @@unique([tenant_id, order_number]) // tenant-scoped
+  @@unique([tenant_id, online_booking_request_id])
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@index([tenant_id, site_id, createdAt, id])
@@ -6425,6 +6429,16 @@ enum WorkshopBookingRequestStatus {
   EXPIRED
 }
 
+/// AUT-1153 ADR-0041 §8: fixed reasons of a rejected or expired request. No free text reaches the customer.
+enum WorkshopBookingRequestReason {
+  NO_CAPACITY
+  SERVICE_NOT_OFFERED
+  CONTACT_US
+  OTHER
+  EXPIRED
+  ONLINE_BOOKING_DISABLED
+}
+
 /// AUT-1151 ADR-0041 §4: a public booking request. Only a verified HELD request occupies a bay.
 model WorkshopBookingRequest {
   id                  String                              @id @default(uuid())
@@ -6459,9 +6473,15 @@ model WorkshopBookingRequest {
   hold_expires_at     DateTime?
   /// An unverified request expires 15 minutes after submit.
   pending_expires_at  DateTime
+  /// AUT-1153: set on reject and on hold expiry.
+  reason              WorkshopBookingRequestReason?
+  /// AUT-1153: when staff accepted or rejected, or when the cron expired the hold.
+  decided_at          DateTime?
   createdAt           DateTime                            @default(now())
   updatedAt           DateTime                            @updatedAt
   idempotencyKeys     WorkshopBookingRequestIdempotency[]
+  /// AUT-1153: the order created on accept. The FK lives on the order (ADR-0041 §7).
+  order               WorkshopOrder?
 
   @@unique([tenant_id, id])
   @@index([tenant_id, site_id, status, hold_expires_at])

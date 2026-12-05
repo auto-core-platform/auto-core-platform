@@ -1787,6 +1787,14 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_REQUEST_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_REQUEST_NOT_HELD": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_SLOT_TAKEN": {
       "public": true,
       "params": []

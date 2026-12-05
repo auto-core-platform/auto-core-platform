@@ -415,7 +415,8 @@
         "GOOD": "Good",
         "RECOMMENDED": "Borderline",
         "URGENT": "Urgent"
-      }
+      },
+      "qrAlt": "QR code for tyre set"
     },
     "form": {
       "editTitle": "Edit tyre set",
@@ -450,6 +451,30 @@
       "addSet": "Add set",
       "edit": "Edit",
       "swapDate": "Swap {{date}}"
+    },
+    "scan": {
+      "action": "Scan tyre label",
+      "title": "Scan label",
+      "cameraLabel": "Camera",
+      "torch": "Light",
+      "cameraDenied": "No camera access. Enter the code.",
+      "cameraUnavailable": "No camera. Enter the code.",
+      "codeLabel": "Code",
+      "codePlaceholder": "Code or link",
+      "open": "Open",
+      "close": "Close",
+      "resolving": "Looking up…",
+      "error": {
+        "notFound": "No tyre set found",
+        "ambiguous": "Code not unique",
+        "failed": "Lookup failed"
+      },
+      "resolveFailed": "Lookup failed",
+      "switchSite": {
+        "title": "Switch site?",
+        "confirm": "Switch",
+        "cancel": "Cancel"
+      }
     }
   }
 }

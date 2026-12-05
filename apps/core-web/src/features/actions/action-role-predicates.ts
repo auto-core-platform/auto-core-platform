@@ -208,6 +208,11 @@ export function canPrintTyreSetTag(access: Access | null | undefined): boolean {
   return isSignedInMember(access)
 }
 
+/** Scanning a tyre label needs the same sign-in as reading tyre sets; the API (resolve) enforces the rest. */
+export function canScanTyreLabel(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
+}
+
 /** Stock transfer creation is a back-office action (TECH stays in mechanic shell). */
 export function canCreateStockTransfer(access: Access | null | undefined): boolean {
   return isSignedInMember(access) && !isMechanicProfile(access)

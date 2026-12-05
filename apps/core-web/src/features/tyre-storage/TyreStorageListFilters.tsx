@@ -18,6 +18,8 @@ import {
   SelectValue,
 } from '@/components/ui/select'
 
+import { openTyreLabelFromText } from '@/features/tyre-qr/tyre-label-scan-store'
+import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
 import { TYRE_STORAGE_FILTER_ALL, type TyreStorageListViewMode } from './tyre-storage-list-constants'
 import {
   countActiveTyreStorageFilters,
@@ -171,6 +173,7 @@ function CollapsibleFilterFields({
 
 export function TyreStorageListFilters(props: TyreStorageListFiltersProps) {
   const { t } = useTranslation('inventory')
+  const scanEnabled = useTyreQrScanEnabled()
   const [filtersOpen, setFiltersOpen] = useState(false)
   // Radix only mounts closed content when it is hidden for good, so the panel id is wired by hand.
   const panelId = useId()
@@ -198,6 +201,15 @@ export function TyreStorageListFilters(props: TyreStorageListFiltersProps) {
             placeholder={t('tyreStorage.list.filters.searchPlateVin')}
             value={props.search}
             onChange={(event) => props.onSearchChange(event.target.value)}
+            onPaste={(event) => {
+              if (openTyreLabelFromText(event.clipboardData.getData('text'), scanEnabled)) {
+                event.preventDefault()
+                props.onSearchChange('')
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && openTyreLabelFromText(props.search, scanEnabled)) props.onSearchChange('')
+            }}
             disabled={filtersLocked}
           />
         </div>
