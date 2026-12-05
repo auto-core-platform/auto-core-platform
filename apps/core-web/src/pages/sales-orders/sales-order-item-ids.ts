@@ -19,7 +19,6 @@ export function attachSavedItemIds(
     if (
       !serverId ||
       !snapshot ||
-      row.order_item_id === serverId ||
       row.order_item_id ||
       snapshot.order_item_id ||
       row.description !== snapshot.description ||

@@ -4,7 +4,7 @@ import { AuthService } from '../src/auth/auth.service.js';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createTenantAwarePrisma, createTestAuthToken, createTestTenant, resolveTestMainSiteId } from './tenant-test-utils.js';
+import { createMemberBearer, createTenantAwarePrisma, createTestAuthToken, createTestTenant, resolveTestMainSiteId, type TestTenantResult } from './tenant-test-utils.js';
 import {
   seedInvoiceReadyCustomer,
   seedReadySellerAndAccountingProfile,
@@ -15,6 +15,8 @@ describe('Sales Order Workflow (e2e)', () => {
   let app: INestApplication;
   let authToken: string;
   let prisma: PrismaService;
+  let basePrisma: PrismaService;
+  let tenant: TestTenantResult;
   let customerId: string;
   let catalogItemId: string;
   let locationId: string;
@@ -24,7 +26,9 @@ describe('Sales Order Workflow (e2e)', () => {
 
     prisma = app.get<PrismaService>(PrismaService);
 
+    basePrisma = prisma;
     const testTenant = await createTestTenant(prisma);
+    tenant = testTenant;
     prisma = createTenantAwarePrisma(prisma, testTenant.tenantId);
     authToken = createTestAuthToken(app.get(AuthService), testTenant);
 
@@ -235,6 +239,28 @@ describe('Sales Order Workflow (e2e)', () => {
       expect(
         await prisma.salesOrderItem.count({ where: { sales_order_id: order.id } }),
       ).toBe(2);
+    });
+
+    it('403 for a TECH member patching items by id and leaves the lines unchanged', async () => {
+      const order = await createOrder([line('A', 1)]);
+      const techBearer = await createMemberBearer(
+        basePrisma,
+        app.get(AuthService),
+        tenant,
+        'TECH',
+      );
+
+      await request(app.getHttpServer())
+        .patch(`/api/sales-orders/${order.id}`)
+        .set('Authorization', techBearer)
+        .send({ items: [{ id: order.items[0].id, ...line('A', 9) }] })
+        .expect(403);
+
+      const stored = await prisma.salesOrderItem.findMany({
+        where: { sales_order_id: order.id },
+      });
+      expect(stored.map((i) => i.id)).toEqual([order.items[0].id]);
+      expect(Number(stored[0].quantity)).toBe(1);
     });
 
     it('rejects an item id of another order with 422 and changes nothing', async () => {

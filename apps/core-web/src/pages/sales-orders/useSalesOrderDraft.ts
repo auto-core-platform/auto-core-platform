@@ -44,14 +44,19 @@ export function useSalesOrderDraft(
       saved = await createMutationRef.current.mutateAsync({ ...payload, signal })
       orderIdRef.current = saved.id
     }
-    lastSavedRef.current = serialized
+    // Record what was actually sent (with the new ids merged by position). The payload is a copy
+    // taken before the request: the form snapshot is live, so edits made while the request was in
+    // flight must stay different from it and get saved.
+    const sentItems = payload.items.map((row, index) => ({
+      ...row,
+      id: row.id ?? saved.items?.[index]?.id,
+    }))
+    lastSavedRef.current = JSON.stringify({ ...payload, items: sentItems })
 
     // Keep line ids stable: later saves send them so the server updates instead of recreating.
-    const withIds = attachSavedItemIds(snapshot.items, form.getValues('items'), saved.items ?? [])
-    if (withIds) {
-      form.setValue('items', withIds, { shouldDirty: false })
-      lastSavedRef.current = JSON.stringify(toPayload(form.getValues()))
-    }
+    const sentRows = payload.items.map(({ id, ...row }) => ({ ...row, order_item_id: id }))
+    const withIds = attachSavedItemIds(sentRows, form.getValues('items'), saved.items ?? [])
+    if (withIds) form.setValue('items', withIds, { shouldDirty: false })
   }, [toPayload, form])
 
   const { saveStatus, triggerAutoSave } = useDebouncedAutoSave<SalesOrderForm>({
