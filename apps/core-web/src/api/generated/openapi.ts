@@ -26694,7 +26694,7 @@ export interface operations {
                     "application/json": components["schemas"]["BayDeleteResponseDto"];
                 };
             };
-            /** @description Bay is referenced by workshop orders */
+            /** @description Bay is referenced by workshop orders, tasks or booking requests */
             409: {
                 headers: {
                     [name: string]: unknown;
