@@ -1,0 +1,422 @@
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import request from 'supertest';
+import { serializeCsv } from '../src/import/csv-parse.util.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import {
+  LEGACY_DOC_MAPPING,
+  LEGACY_LINE_MAPPING,
+  legacyDocRecord,
+  legacyLineRecord,
+} from '../src/import/legacy-document-import.fixture.js';
+import { hashSourceRow } from '../src/import/legacy-document-import.logic.js';
+import {
+  createImportTestClient,
+  setupImportE2eSuite,
+} from './helpers/import-e2e-suite.js';
+import {
+  createTenantAwarePrisma,
+  createTestAuthToken,
+} from './tenant-test-utils.js';
+
+const SOURCE = 'synthetic-legacy';
+const FIXTURE_MANIFEST = JSON.parse(
+  readFileSync(
+    join(process.cwd(), 'test/fixtures/migration-csv-v1/manifest.json'),
+    'utf8',
+  ),
+) as Record<string, any>;
+
+describe('Legacy document import and read API (e2e)', () => {
+  const suite = setupImportE2eSuite('aut629-legacy');
+  const docs = createImportTestClient(suite, {
+    entityType: 'LEGACY_INVOICE',
+    sourceSystem: SOURCE,
+    headers: Object.keys(LEGACY_DOC_MAPPING),
+    auditEntityTypes: ['LegacyDocument'],
+  });
+  const serviceOrders = createImportTestClient(suite, {
+    entityType: 'LEGACY_SERVICE_ORDER',
+    sourceSystem: SOURCE,
+    headers: Object.keys(LEGACY_DOC_MAPPING),
+    auditEntityTypes: ['LegacyDocument'],
+  });
+  const lines = createImportTestClient(suite, {
+    entityType: 'LEGACY_INVOICE',
+    sourceSystem: SOURCE,
+    headers: Object.keys(LEGACY_LINE_MAPPING),
+    auditEntityTypes: ['LegacyDocument'],
+  });
+
+  beforeEach(async () => {
+    for (const t of [suite.tenant, suite.otherTenant]) {
+      await createTenantAwarePrisma(
+        suite.basePrisma,
+        t.tenantId,
+      ).importSource.create({
+        data: { tenant_id: t.tenantId, key: SOURCE, label: 'Synthetic' },
+      });
+    }
+  });
+
+  const get = (path: string, bearer = suite.token) =>
+    request(suite.app.getHttpServer())
+      .get(`/api${path}`)
+      .set('Authorization', `Bearer ${bearer}`);
+
+  async function importHistory() {
+    await docs.applyJob((await docs.dryRun([legacyDocRecord()])).id);
+    await lines.applyJob(
+      (
+        await lines.dryRun([
+          legacyLineRecord(),
+          legacyLineRecord({
+            external_id: 'HL002',
+            line_no: '2',
+            description: 'Oil',
+            line_type: 'PART',
+            job_no: 'J2',
+            job_text: 'Oil change',
+            cost_bearer_label: 'GOODWILL',
+          }),
+        ])
+      ).id,
+    );
+    return suite.prisma.legacyDocument.findFirstOrThrow({
+      where: { tenant_id: suite.tenant.tenantId, external_id: 'H001' },
+      include: { lines: true },
+    });
+  }
+
+  async function roleToken(role: 'TECH' | 'SALES' | 'ACCOUNTING') {
+    const uid = `e2e-${role}-${suite.tenant.tenantId}`;
+    const email = `${uid}@example.com`;
+    await suite.basePrisma.user.create({
+      data: {
+        firebaseUid: uid,
+        email,
+        active_tenant_id: suite.tenant.tenantId,
+        memberships: {
+          create: { tenant_id: suite.tenant.tenantId, role, is_active: true },
+        },
+      },
+    });
+    return createTestAuthToken(suite.app.get(AuthService), {
+      tenantId: suite.tenant.tenantId,
+      firebaseUid: uid,
+      email,
+      role,
+    });
+  }
+
+  it('imports documents and lines with hashes, retention and cost bearers', async () => {
+    const doc = await importHistory();
+    expect(doc).toMatchObject({
+      doc_no: 'OLD-001',
+      origin: 'SOURCE',
+      legal_hold: false,
+    });
+    expect(doc.payload_sha256).toMatch(/^[a-f0-9]{64}$/);
+    // The evidence is verifiable from the database alone: the stored source cells hash to the stored digest.
+    const sourceRow = (
+      doc.payload_json as { source_row: Record<string, string> }
+    ).source_row;
+    expect(hashSourceRow(sourceRow)).toBe(doc.payload_sha256);
+    for (const line of doc.lines) {
+      const stored = line.payload_json as {
+        source_row: Record<string, string>;
+        payload_sha256: string;
+      };
+      expect(hashSourceRow(stored.source_row)).toBe(stored.payload_sha256);
+    }
+    expect(doc.retain_until.toISOString().slice(0, 10)).toBe(
+      `${doc.doc_date.getUTCFullYear() + 7}-12-31`,
+    );
+    expect(doc.lines.map((l) => [l.line_no, l.cost_bearer])).toEqual(
+      expect.arrayContaining([
+        [1, 'CUSTOMER'],
+        [2, 'GOODWILL'],
+      ]),
+    );
+    expect(
+      await suite.prisma.invoice.count({
+        where: { tenant_id: suite.tenant.tenantId },
+      }),
+    ).toBe(0);
+  });
+
+  it('warns and stores unknown references unlinked', async () => {
+    const job = await docs.dryRun([legacyDocRecord()]);
+    const rows = await docs.rowsOf(job.id);
+    expect(rows[0].warnings?.map((w: { code: string }) => w.code)).toEqual(
+      expect.arrayContaining([
+        'IMPORT_UNKNOWN_CUSTOMER',
+        'IMPORT_UNKNOWN_VEHICLE',
+      ]),
+    );
+    await docs.applyJob(job.id);
+    expect(
+      await suite.prisma.legacyDocument.findFirstOrThrow({
+        where: { tenant_id: suite.tenant.tenantId },
+      }),
+    ).toMatchObject({ customer_id: null, vehicle_id: null });
+  });
+
+  it('is idempotent and reports a changed source row as conflict', async () => {
+    const before = await importHistory();
+    const replay = await docs.dryRun([legacyDocRecord()]);
+    expect(replay.totals).toMatchObject({ create: 0, skip: 1, error: 0 });
+    const linesReplay = await lines.dryRun([legacyLineRecord()]);
+    expect(linesReplay.totals).toMatchObject({ create: 0, skip: 1, error: 0 });
+
+    const changed = await docs.dryRun([legacyDocRecord({ doc_no: 'OLD-999' })]);
+    expect(changed.totals).toMatchObject({ create: 0, error: 1 });
+    const [row] = await docs.rowsOf(changed.id);
+    expect(row.errors?.[0]).toMatchObject({
+      code: 'IMPORT_EVIDENCE_IMMUTABLE',
+    });
+    const after = await suite.prisma.legacyDocument.findFirstOrThrow({
+      where: { id: before.id },
+    });
+    expect(after.doc_no).toBe('OLD-001');
+    expect(after.payload_sha256).toBe(before.payload_sha256);
+  });
+
+  it('reports a changed doc_type as a conflict instead of creating a second record', async () => {
+    await importHistory();
+    const job = await serviceOrders.dryRun([
+      legacyDocRecord({ doc_type: 'SERVICE_ORDER' }),
+    ]);
+    const [row] = await serviceOrders.rowsOf(job.id);
+    expect(row.action).toBe('ERROR');
+    expect(row.errors?.map((e: { code: string }) => e.code)).toEqual([
+      'IMPORT_EVIDENCE_IMMUTABLE',
+    ]);
+    expect(
+      await suite.prisma.legacyDocument.count({
+        where: { tenant_id: suite.tenant.tenantId, external_id: 'H001' },
+      }),
+    ).toBe(1);
+  });
+
+  it('keeps open items of the open-item import out of the history API', async () => {
+    const doc = await importHistory();
+    const tenantId = suite.tenant.tenantId;
+    const entity = await suite.prisma.legalEntity.create({
+      data: {
+        tenant_id: tenantId,
+        name: 'Synthetic Legal Entity',
+        country_iso: 'AT',
+      },
+    });
+    const run = await suite.prisma.migrationRun.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: entity.id,
+        source_system: SOURCE,
+        name: 'Synthetic migration',
+        cutover_date: doc.doc_date,
+        manifest_json: {},
+        manifest_sha256: '0'.repeat(64),
+      },
+    });
+    const open = await suite.prisma.legacyDocument.create({
+      data: {
+        tenant_id: tenantId,
+        source_system: SOURCE,
+        external_id: 'OPEN-1',
+        migration_run_id: run.id,
+        doc_type: 'OPEN_ITEM',
+        origin: 'PRIOR_SYSTEM',
+        doc_no: 'OPEN-DOC-1',
+        doc_date: doc.doc_date,
+        currency: 'EUR',
+        net_total: 10,
+        vat_total: 2,
+        gross_total: 12,
+        remaining_amount: 12,
+        payload_json: {},
+        payload_sha256: '0'.repeat(64),
+        retain_until: doc.retain_until,
+        import_job_id: doc.import_job_id,
+      },
+    });
+    const list = await get('/legacy-documents').expect(200);
+    expect(list.body.data.map((d: { doc_no: string }) => d.doc_no)).toEqual([
+      'OLD-001',
+    ]);
+    await get(`/legacy-documents/${open.id}`).expect(404);
+    await get(`/legacy-documents/${open.id}/pdf`).expect(404);
+    await request(suite.app.getHttpServer())
+      .patch(`/api/legacy-documents/${open.id}/legal-hold`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .send({ legal_hold: true })
+      .expect(404);
+  });
+
+  it('serves list and detail grouped by job, scoped to the tenant', async () => {
+    const doc = await importHistory();
+    const list = await get('/legacy-documents').expect(200);
+    expect(list.body.data).toHaveLength(1);
+    const detail = await get(`/legacy-documents/${doc.id}`).expect(200);
+    expect(detail.body.jobs.map((j: { job_no: string }) => j.job_no)).toEqual([
+      'J1',
+      'J2',
+    ]);
+    expect(detail.body.retain_until).toBe(
+      `${doc.doc_date.getUTCFullYear() + 7}-12-31`,
+    );
+
+    expect(
+      (await get('/legacy-documents', suite.otherToken)).body.data,
+    ).toEqual([]);
+    await get(`/legacy-documents/${doc.id}`, suite.otherToken).expect(404);
+  });
+
+  it('enforces the role matrix: tech is denied, accounting may read, only admins hold', async () => {
+    const doc = await importHistory();
+    const tech = await roleToken('TECH');
+    for (const path of [
+      '/legacy-documents',
+      `/legacy-documents/${doc.id}`,
+      `/legacy-documents/${doc.id}/pdf`,
+    ]) {
+      await get(path, tech).expect(403);
+    }
+    await get(
+      `/legacy-documents/${doc.id}`,
+      await roleToken('ACCOUNTING'),
+    ).expect(200);
+    await request(suite.app.getHttpServer())
+      .patch(`/api/legacy-documents/${doc.id}/legal-hold`)
+      .set('Authorization', `Bearer ${await roleToken('SALES')}`)
+      .send({ legal_hold: true })
+      .expect(403);
+  });
+
+  it('audits a legal hold toggle and keeps the document otherwise unchanged', async () => {
+    const doc = await importHistory();
+    const response = await request(suite.app.getHttpServer())
+      .patch(`/api/legacy-documents/${doc.id}/legal-hold`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .send({ legal_hold: true, reason: 'tax audit' })
+      .expect(200);
+    expect(response.body.legal_hold).toBe(true);
+    const audits = await suite.prisma.auditLog.findMany({
+      where: {
+        tenant_id: suite.tenant.tenantId,
+        entity_type: 'LegacyDocument',
+        entity_id: doc.id,
+        action: 'UPDATE',
+      },
+    });
+    expect(audits).toHaveLength(1);
+    expect(audits[0].after).toMatchObject({ legal_hold: true });
+    const after = await suite.prisma.legacyDocument.findFirstOrThrow({
+      where: { id: doc.id },
+    });
+    expect(after.payload_sha256).toBe(doc.payload_sha256);
+  });
+
+  describe('manifest control sums per year-month', () => {
+    const headers = Object.keys(LEGACY_DOC_MAPPING);
+    const yearMonth = legacyDocRecord().doc_date.slice(0, 7);
+    const rows = [
+      legacyDocRecord(),
+      legacyDocRecord({ external_id: 'H002', doc_no: 'OLD-002' }),
+    ];
+
+    function uploadWithControl(net: string) {
+      const csv = Buffer.from(
+        serializeCsv(
+          headers,
+          rows.map((row) => headers.map((header) => row[header] ?? '')),
+          ';',
+        ),
+        'utf8',
+      );
+      const manifest = {
+        ...FIXTURE_MANIFEST,
+        files: [
+          {
+            name: 'legacy_documents.csv',
+            sha256: createHash('sha256').update(csv).digest('hex'),
+            row_count: rows.length,
+          },
+        ],
+        control_totals: {
+          ...FIXTURE_MANIFEST.control_totals,
+          counts_by_type: { legacy_documents: rows.length },
+          stock_value: null,
+          domain_counts: {
+            ...FIXTURE_MANIFEST.control_totals.domain_counts,
+            legacy_documents: {
+              INVOICE: rows.length,
+              CREDIT_MEMO: 0,
+              SERVICE_ORDER: 0,
+              QUOTE: 0,
+              WARRANTY_CLAIM: 0,
+              SERVICE_CONTRACT: 0,
+              TYRE_ORDER: 0,
+              VEHICLE_HISTORY_SUMMARY: 0,
+            },
+          },
+          document_totals: [
+            {
+              year_month: yearMonth,
+              doc_type: 'INVOICE',
+              row_count: rows.length,
+              net,
+              vat: '40.00',
+              gross: '240.00',
+            },
+          ],
+        },
+      };
+      return request(suite.app.getHttpServer())
+        .post('/api/imports')
+        .set('Authorization', `Bearer ${suite.token}`)
+        .field('entityType', 'LEGACY_INVOICE')
+        .field('sourceSystem', SOURCE)
+        .field('mapping', JSON.stringify(LEGACY_DOC_MAPPING))
+        .field('options', JSON.stringify({ migration_manifest: manifest }))
+        .attach('file', csv, 'legacy_documents.csv');
+    }
+
+    it('reports the year-month totals with a zero difference when they match', async () => {
+      const response = await uploadWithControl('200.00');
+      expect(response.status).toBe(201);
+      expect(response.body.totals.document_totals).toEqual([
+        {
+          year_month: yearMonth,
+          doc_type: 'INVOICE',
+          row_count: 2,
+          net: '200.00',
+          vat: '40.00',
+          gross: '240.00',
+          control: {
+            row_count: 2,
+            net: '200.00',
+            vat: '40.00',
+            gross: '240.00',
+          },
+          difference: { row_count: 0, net: '0.00', vat: '0.00', gross: '0.00' },
+        },
+      ]);
+    });
+
+    it('shows the difference in the report when a control sum is off', async () => {
+      const response = await uploadWithControl('210.00').expect(201);
+      const [bucket] = response.body.totals.document_totals;
+      expect(bucket.net).toBe('200.00');
+      expect(bucket.control.net).toBe('210.00');
+      expect(bucket.difference).toEqual({
+        row_count: 0,
+        net: '-10.00',
+        vat: '0.00',
+        gross: '0.00',
+      });
+    });
+  });
+});

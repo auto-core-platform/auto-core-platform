@@ -4805,6 +4805,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/legacy-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List imported legacy documents (read-only) */
+        get: operations["LegacyDocumentController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legacy-documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read one legacy document with lines by job */
+        get: operations["LegacyDocumentController_findOne"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legacy-documents/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the original PDF of a legacy document */
+        get: operations["LegacyDocumentController_getPdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/legacy-documents/{id}/legal-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set or release the legal hold (audited) */
+        patch: operations["LegacyDocumentController_setLegalHold"];
+        trace?: never;
+    };
     "/api/vehicle-equipment-options": {
         parameters: {
             query?: never;
@@ -12738,6 +12806,112 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        /** @enum {string} */
+        LegacyDocumentType: "INVOICE" | "CREDIT_MEMO" | "SERVICE_ORDER" | "QUOTE" | "OPEN_ITEM" | "WARRANTY_CLAIM" | "SERVICE_CONTRACT" | "TYRE_ORDER" | "VEHICLE_HISTORY_SUMMARY";
+        /** @enum {string} */
+        LegacyDocumentOrigin: "SOURCE" | "PRIOR_SYSTEM";
+        LegacyDocumentSummaryDto: {
+            /** Format: uuid */
+            id: string;
+            doc_type: components["schemas"]["LegacyDocumentType"];
+            origin: components["schemas"]["LegacyDocumentOrigin"];
+            doc_no: string;
+            /** Format: date */
+            doc_date: string;
+            order_no: string | null;
+            /** Format: uuid */
+            customer_id: string | null;
+            /** Format: uuid */
+            vehicle_id: string | null;
+            vin_snapshot: string | null;
+            mileage: number | null;
+            currency: string;
+            net_total: string;
+            vat_total: string;
+            gross_total: string;
+            /** @enum {string} */
+            detail_level: "LINES" | "SUMMARY";
+            summary_text: string | null;
+            has_pdf: boolean;
+            legal_hold: boolean;
+        };
+        LegacyDocumentListResponseDto: {
+            data: components["schemas"]["LegacyDocumentSummaryDto"][];
+            next_cursor: string | null;
+        };
+        LegacyDocumentVatBucketDto: {
+            tax_code: string;
+            vat_rate: string;
+            vat_note: string | null;
+            net: string;
+            vat: string;
+            gross: string;
+        };
+        /** @enum {string} */
+        CostBearer: "CUSTOMER" | "WARRANTY" | "GOODWILL" | "INTERNAL";
+        /** @enum {string} */
+        LegacyDocumentLineType: "LABOR" | "PART" | "EXTERNAL_SERVICE" | "FEE" | "TEXT";
+        LegacyDocumentLineDto: {
+            line_no: number;
+            line_type: components["schemas"]["LegacyDocumentLineType"];
+            code: string;
+            description: string;
+            quantity: string;
+            unit: string;
+            unit_price: string;
+            discount_pct: string;
+            net: string;
+            vat_rate: string;
+            vat: string;
+            gross: string;
+            vat_note: string | null;
+            cost_bearer: components["schemas"]["CostBearer"] | null;
+            cost_bearer_label: string | null;
+        };
+        LegacyDocumentJobDto: {
+            job_no: string | null;
+            job_text: string | null;
+            cost_bearer: components["schemas"]["CostBearer"] | null;
+            lines: components["schemas"]["LegacyDocumentLineDto"][];
+        };
+        LegacyDocumentDetailDto: {
+            /** Format: uuid */
+            id: string;
+            doc_type: components["schemas"]["LegacyDocumentType"];
+            origin: components["schemas"]["LegacyDocumentOrigin"];
+            doc_no: string;
+            /** Format: date */
+            doc_date: string;
+            order_no: string | null;
+            /** Format: uuid */
+            customer_id: string | null;
+            /** Format: uuid */
+            vehicle_id: string | null;
+            vin_snapshot: string | null;
+            mileage: number | null;
+            currency: string;
+            net_total: string;
+            vat_total: string;
+            gross_total: string;
+            /** @enum {string} */
+            detail_level: "LINES" | "SUMMARY";
+            summary_text: string | null;
+            has_pdf: boolean;
+            legal_hold: boolean;
+            /** Format: uuid */
+            bill_to_customer_id: string | null;
+            source_system: string;
+            payload_sha256: string;
+            file_sha256: string | null;
+            /** Format: date */
+            retain_until: string;
+            vat_breakdown: components["schemas"]["LegacyDocumentVatBucketDto"][];
+            jobs: components["schemas"]["LegacyDocumentJobDto"][];
+        };
+        SetLegacyDocumentHoldDto: {
+            legal_hold: boolean;
+            reason?: string;
+        };
         VehicleEquipmentOptionDto: {
             /** Format: uuid */
             id: string;
@@ -13696,6 +13870,26 @@ export interface components {
             control: string | null;
             difference: string | null;
         };
+        ImportDocumentTotalsAmountsDto: {
+            row_count: number;
+            /** @description Net total (two decimals; signed for a difference). */
+            net: string;
+            vat: string;
+            gross: string;
+        };
+        ImportDocumentTotalsBucketDto: {
+            row_count: number;
+            /** @description Net total (two decimals; signed for a difference). */
+            net: string;
+            vat: string;
+            gross: string;
+            /** @example 2019-09 */
+            year_month: string;
+            /** @enum {string} */
+            doc_type: "INVOICE" | "CREDIT_MEMO";
+            control: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
+            difference: components["schemas"]["ImportDocumentTotalsAmountsDto"] | null;
+        };
         ImportJobTotalsDto: {
             rows: number;
             create: number;
@@ -13704,6 +13898,7 @@ export interface components {
             error: number;
             flagged_jumps?: number;
             stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
+            document_totals?: components["schemas"]["ImportDocumentTotalsBucketDto"][];
             custom_field_counts?: {
                 [key: string]: number;
             };
@@ -13851,7 +14046,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -13907,6 +14102,20 @@ export interface components {
              *           "code",
              *           "name",
              *           "hourly_rate"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "LEGACY_INVOICE",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "LEGACY_SERVICE_ORDER",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id"
              *         ]
              *       },
              *       {
@@ -25146,6 +25355,119 @@ export interface operations {
             };
         };
     };
+    LegacyDocumentController_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor of the previous page */
+                cursor?: string;
+                customer_id?: string;
+                limit?: number;
+                vehicle_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyDocumentListResponseDto"];
+                };
+            };
+        };
+    };
+    LegacyDocumentController_findOne: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyDocumentDetailDto"];
+                };
+            };
+            /** @description Legacy document was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LegacyDocumentController_getPdf: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description No original PDF stored */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LegacyDocumentController_setLegalHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetLegacyDocumentHoldDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyDocumentDetailDto"];
+                };
+            };
+            /** @description Legacy document was not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     VehicleEquipmentController_listOptions: {
         parameters: {
             query?: {
@@ -26661,7 +26983,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -26696,7 +27018,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -26768,7 +27090,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 sourceSystem: string;
             };
             header?: never;
