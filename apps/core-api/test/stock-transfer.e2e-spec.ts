@@ -626,11 +626,12 @@ describe('Stock transfers MAIN <-> GRZ (AUT-466, e2e)', () => {
   // earlier BEGIN..COMMIT window (28): its ledger posting resolves authorized
   // sites through listAuthorizedSiteIds() on the pool, outside `tx` (receive
   // passes authorizedSiteIds). That lookup is constant per request, so it does not
-  // change the per-quantity growth this bound guards.
+  // change the per-quantity growth this bound guards. AUT-1185: ship and receive
+  // write the ledger, which now resolves the principal's user id once (+1 statement).
   const DISTINCT_QUANTITY_BOUND = {
     approve: { equalQuantityStatements: 15, groupsPerExtraQuantity: 1 },
-    ship: { equalQuantityStatements: 26, groupsPerExtraQuantity: 2 },
-    receive: { equalQuantityStatements: 27, groupsPerExtraQuantity: 2 },
+    ship: { equalQuantityStatements: 27, groupsPerExtraQuantity: 2 },
+    receive: { equalQuantityStatements: 28, groupsPerExtraQuantity: 2 },
   } as const;
 
   it.each(['approve', 'ship', 'receive'] as const)(

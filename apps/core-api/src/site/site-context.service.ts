@@ -6,6 +6,7 @@ import {
   forwardRef,
 } from '@nestjs/common';
 import type { Prisma, Site } from '@prisma/client';
+import { getExplicitSiteId } from '../common/services/explicit-site.storage.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
@@ -18,6 +19,10 @@ import { PrismaService } from '../prisma/prisma.service.js';
  *  - the site is `is_active`,
  *  - the caller has an active `TenantMember` in that tenant,
  *  - the caller has an active `SiteMembership` on that site.
+ *
+ * Inside `runWithExplicitSite` (ADR-0044) the explicit site replaces
+ * `active_site_id` with the same membership validation, is never persisted,
+ * and narrows `listAuthorizedSiteIds()` to that site.
  *
  * Operational APIs call `getSiteId()` — never `?siteId=` or `X-Site-Id`
  * (ruling 7). Missing or invalid context is **422 `ACTIVE_SITE_REQUIRED`**
@@ -83,15 +88,17 @@ export class SiteContextService {
       where: { firebaseUid: authUser.userId },
       select: { id: true, active_tenant_id: true, active_site_id: true },
     });
-    if (!user?.active_site_id) {
+    const explicitSiteId = getExplicitSiteId();
+    const siteId = explicitSiteId ?? user?.active_site_id;
+    if (!user || !siteId) {
       return null;
     }
-    if (user.active_tenant_id !== tenantId) {
+    if (!explicitSiteId && user.active_tenant_id !== tenantId) {
       return null;
     }
 
     const site = await this.prisma.site.findFirst({
-      where: { id: user.active_site_id, is_active: true },
+      where: { id: siteId, tenant_id: tenantId, is_active: true },
     });
     if (!site) {
       return null;
@@ -160,7 +167,13 @@ export class SiteContextService {
       },
       select: { site_id: true },
     });
-    return [...new Set(memberships.map((membership) => membership.site_id))];
+    const siteIds = [
+      ...new Set(memberships.map((membership) => membership.site_id)),
+    ];
+    const explicitSiteId = getExplicitSiteId();
+    return explicitSiteId
+      ? siteIds.filter((siteId) => siteId === explicitSiteId)
+      : siteIds;
   }
 
   private activeSiteRequiredException(): UnprocessableEntityException {

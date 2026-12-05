@@ -31,6 +31,8 @@ export type FindWorkshopSlotsInput = {
   holidays: WorkshopHoliday[];
   openingHours: WorkshopOpeningHour[];
   orders: PlannerBookableOrder[];
+  /** Verified online holds; they occupy their bay like a booked order (ADR-0041 §6.1). */
+  holds?: { bayId: string; start: Date; end: Date }[];
   now: Date;
 };
 
@@ -149,6 +151,17 @@ function slotFits(
   return !occupancies.some((occupied) => halfOpenOverlaps(candidate, occupied));
 }
 
+function addHoldOccupancies(
+  occupanciesByBay: Map<string, TimeWindow[]>,
+  holds: { bayId: string; start: Date; end: Date }[] = [],
+): void {
+  for (const hold of holds) {
+    const list = occupanciesByBay.get(hold.bayId) ?? [];
+    list.push({ start: hold.start, end: hold.end });
+    occupanciesByBay.set(hold.bayId, list);
+  }
+}
+
 /**
  * Lists free bay windows of at least `durationMinutes` inside site opening hours,
  * aligned to `slotMinutes`, using the same occupancy rules as the planner grid.
@@ -183,6 +196,8 @@ export function findWorkshopSlots(
     list.push(span);
     occupanciesByBay.set(order.bay_id, list);
   }
+
+  addHoldOccupancies(occupanciesByBay, input.holds);
 
   const localDates = eachLocalDate(
     input.range.from,

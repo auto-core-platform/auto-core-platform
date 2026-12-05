@@ -1,4 +1,5 @@
 import { PrismaService } from '../prisma/prisma.service.js';
+import { findOccupyingHolds } from './workshop-booking-holds.js';
 import type { PlannerBookableOrder } from './workshop-planner.bookings.js';
 import {
   plannerBayFilter,
@@ -36,7 +37,8 @@ export async function loadSiteSlotData(
   },
 ): Promise<SiteSlotData> {
   const { tenantId, siteId, range, bayId } = input;
-  const [bays, settings, holidays, orders] = await Promise.all([
+  const now = new Date();
+  const [bays, settings, holidays, orders, holds] = await Promise.all([
     deps.prisma.bay.findMany({
       where: {
         tenant_id: tenantId,
@@ -67,6 +69,14 @@ export async function loadSiteSlotData(
         vehicle: { select: { id: true, make: true, model: true, year: true } },
       },
     }),
+    // Verified online holds occupy their bay like a booked order (ADR-0041 §6.1).
+    findOccupyingHolds(deps.prisma, {
+      tenantId,
+      siteId,
+      now,
+      bayId,
+      overlapping: { from: range.from, to: range.to },
+    }),
   ]);
   return {
     timeZone: settings.timezone,
@@ -75,6 +85,7 @@ export async function loadSiteSlotData(
     holidays,
     openingHours: settings.openingHours,
     orders: orders as PlannerBookableOrder[],
-    now: new Date(),
+    holds,
+    now,
   };
 }

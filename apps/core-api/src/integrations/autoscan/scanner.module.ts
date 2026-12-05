@@ -15,6 +15,7 @@ import { ScannerLookupService } from './scanner-lookup.service.js';
 import { ScannerRequestLogInterceptor } from './scanner-request-log.interceptor.js';
 import { ScannerRequestLogService } from './scanner-request-log.service.js';
 import { ScannerRequestResolver } from './scanner-request-resolver.service.js';
+import { ScannerSiteRunner } from './scanner-site-runner.service.js';
 
 /**
  * autoscan scanner integration foundation (ADR-0044 section 2): auth guard, request log and the resolver for
@@ -35,6 +36,7 @@ import { ScannerRequestResolver } from './scanner-request-resolver.service.js';
     ScannerRequestLogService,
     ScannerRequestLogInterceptor,
     ScannerRequestResolver,
+    ScannerSiteRunner,
   ],
   // The guard and the interceptor are instantiated in the module of the controller that uses them, so their
   // dependencies are exported with them.
@@ -44,6 +46,7 @@ import { ScannerRequestResolver } from './scanner-request-resolver.service.js';
     ScannerRequestLogService,
     ScannerRequestLogInterceptor,
     ScannerRequestResolver,
+    ScannerSiteRunner,
   ],
 })
 export class ScannerModule implements NestModule {
