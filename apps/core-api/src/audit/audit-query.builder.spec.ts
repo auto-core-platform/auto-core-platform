@@ -208,10 +208,11 @@ describe('AuditQueryBuilder', () => {
   });
 
   describe('buildOrderBy', () => {
-    it('should return default ordering by occurred_at desc', () => {
-      expect(AuditQueryBuilder.buildOrderBy()).toEqual({
-        occurred_at: 'desc',
-      });
+    it('should return default ordering by occurred_at desc with id desc as unique tie-breaker', () => {
+      expect(AuditQueryBuilder.buildOrderBy()).toEqual([
+        { occurred_at: 'desc' },
+        { id: 'desc' },
+      ]);
     });
   });
 

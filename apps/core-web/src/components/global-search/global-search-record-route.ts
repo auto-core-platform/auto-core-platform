@@ -17,6 +17,8 @@ export type GlobalSearchRecordRef =
   /** The loaner fleet page: the focused fleet row, or an empty id for the page-level actions. */
   | { entity: 'loaner_vehicle'; id: string }
   | { entity: 'loaner_booking'; id: string }
+  /** The booking request list: page-level accept and reject actions (the id stays empty). */
+  | { entity: 'booking_request'; id: string }
   | { entity: 'vehicle_stock'; id: string }
   /** A focused row of the vehicle stock list (a draft purchase id, or a stock vehicle id). */
   | { entity: 'vehicle_stock_list'; id: string }
@@ -102,6 +104,10 @@ export function parseGlobalSearchRecordRef(
 
   if (matchPath({ path: APP_ROUTE_PATHS.workshopLoanerVehicles, end: true }, pathname)) {
     return { entity: 'loaner_vehicle', id: focusedListRowId ?? '' }
+  }
+
+  if (matchPath({ path: APP_ROUTE_PATHS.workshopBookingRequests, end: true }, pathname)) {
+    return { entity: 'booking_request', id: '' }
   }
 
   for (const route of DETAIL_ROUTE_ENTITIES) {

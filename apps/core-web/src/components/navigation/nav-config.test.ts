@@ -157,15 +157,16 @@ describe('nav config: no route lost', () => {
     expect(ALL_ITEMS.map((item) => item.to)).toContain(route)
   })
 
-  it('adds the stock reports, estimates, bank reconciliation and open campaigns entries and keeps one entry per route', () => {
+  it('adds the stock reports, estimates, bank reconciliation, booking requests and open campaigns entries and keeps one entry per route', () => {
     const routes = ALL_ITEMS.map((item) => item.to)
 
     expect(routes).toContain('/vehicle-stock/reports')
     expect(routes).toContain('/workshop/estimates')
     expect(routes).toContain('/finance/bank-reconciliation')
+    expect(routes).toContain('/workshop/booking-requests')
     expect(routes).toContain(CAMPAIGNS)
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 4)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 5)
   })
 })
 
@@ -317,5 +318,26 @@ describe('nav config: structure and labels', () => {
       'groups.finance',
       'groups.administration',
     ])
+  })
+})
+
+describe('nav config: booking requests (AUT-1153)', () => {
+  const context = (role: 'OWNER' | 'SALES' | 'TECH', onlineBookingEnabled?: boolean): NavAccessContext => ({
+    access: accessForRole(role),
+    platformRole: null,
+    capabilities: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true },
+    onlineBookingEnabled,
+  })
+
+  it.each([false, undefined])('hides /workshop/booking-requests when onlineBookingEnabled is %s', (enabled) => {
+    expect(visibleRoutes(context('OWNER', enabled))).not.toContain('/workshop/booking-requests')
+  })
+
+  it.each(['OWNER', 'SALES'] as const)('shows it for %s when the flag is on', (role) => {
+    expect(visibleRoutes(context(role, true))).toContain('/workshop/booking-requests')
+  })
+
+  it('hides it for a mechanic even when the flag is on', () => {
+    expect(visibleRoutes(context('TECH', true))).not.toContain('/workshop/booking-requests')
   })
 })

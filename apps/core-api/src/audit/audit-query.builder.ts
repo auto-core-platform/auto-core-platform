@@ -85,9 +85,8 @@ export function mapAuditLogRecordToDto(record: AuditLog): AuditLogResponseDto {
 export class AuditQueryBuilder {
   static readonly DEFAULT_PAGE = 1;
   static readonly DEFAULT_LIMIT = 20;
-  static readonly DEFAULT_ORDER_BY: Prisma.AuditLogOrderByWithRelationInput = {
-    occurred_at: 'desc',
-  };
+  static readonly DEFAULT_ORDER_BY: Prisma.AuditLogOrderByWithRelationInput[] =
+    [{ occurred_at: 'desc' }, { id: 'desc' }];
 
   static resolvePagination(
     page?: number,
@@ -182,7 +181,7 @@ export class AuditQueryBuilder {
     ];
   }
 
-  static buildOrderBy(): Prisma.AuditLogOrderByWithRelationInput {
+  static buildOrderBy(): Prisma.AuditLogOrderByWithRelationInput[] {
     return this.DEFAULT_ORDER_BY;
   }
 
