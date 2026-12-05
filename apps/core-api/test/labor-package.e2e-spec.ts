@@ -316,6 +316,39 @@ describe('Labor packages (e2e)', () => {
       await addPackageLines(`Bearer ${authToken}`, created.body.id, 422);
     });
 
+    it('does not block the estimate send on a package text line, but still on an ordinary zero-price line', async () => {
+      const created = await createPackage('H').expect(201);
+      await addPackageLines(`Bearer ${authToken}`, created.body.id, 201);
+      await request(app.getHttpServer())
+        .post(`/api/workshop/orders/${orderId}/estimates`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({})
+        .expect(201);
+      const blockedDescriptions = async () => {
+        const list = await request(app.getHttpServer())
+          .get(`/api/workshop/orders/${orderId}/estimates`)
+          .set('Authorization', `Bearer ${authToken}`)
+          .expect(200);
+        return (
+          list.body.data[0].customer_send_blockers as { description: string }[]
+        ).map((blocker) => blocker.description);
+      };
+      expect(await blockedDescriptions()).toEqual([]);
+
+      await prisma.workshopTaskLineItem.create({
+        data: {
+          tenant_id: tenantId,
+          workshop_task_id: taskId,
+          type: 'FEE',
+          item_no: 'FREE',
+          description: 'Ohne Preis',
+          quantity: 1,
+          unit_price: 0,
+        },
+      });
+      expect(await blockedDescriptions()).toEqual(['Ohne Preis']);
+    });
+
     it('is 403 for a role without line edit rights', async () => {
       await addPackageLines(
         techBearer,

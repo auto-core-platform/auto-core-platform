@@ -36,7 +36,7 @@ export type EstimateSourceLine = {
   unit_price: Prisma.Decimal;
   part_execution_status: WorkshopPartLineExecutionStatus | null;
   fitment_notes?: string | null;
-  package_version_id?: string | null;
+  package_version_id: string | null;
 };
 
 export type EstimateCustomerSendBlockerCode =
