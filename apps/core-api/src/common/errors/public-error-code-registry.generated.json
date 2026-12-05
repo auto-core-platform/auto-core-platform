@@ -1783,6 +1783,14 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_REQUEST_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_REQUEST_NOT_HELD": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_SLOT_TAKEN": {
       "public": true,
       "params": []
@@ -2240,6 +2248,18 @@
       "params": []
     },
     "TYRE_PREPARE_NO_WORKING_DAY": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_FROZEN": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_LEGAL_TEXT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_SIGNATURE_INVALID": {
       "public": true,
       "params": []
     },

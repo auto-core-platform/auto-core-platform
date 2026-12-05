@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 import { fetchWithAuth } from './client'
 import { throwHttpError } from '@/lib/error-utils'
+import { i18n } from '@/lib/i18n'
 
 export type WebhookEndpoint = components['schemas']['WebhookEndpointResponseDto']
 export type WebhookEndpointWithSecret = components['schemas']['WebhookEndpointWithSecretResponseDto']
@@ -32,7 +33,7 @@ export function useWebhookEndpoints(enabled = true) {
     queryFn: async () => {
       const response = await fetchWithAuth('/api/webhook-endpoints')
       if (!response.ok) {
-        await throwHttpError(response, 'Failed to load webhook endpoints')
+        await throwHttpError(response, i18n.t('settings:webhooks.loadFailed'))
       }
       return response.json()
     },
@@ -44,7 +45,7 @@ export function useCreateWebhookEndpoint() {
   return useMutation({
     mutationKey: [...webhookEndpointKeys.all, 'create'],
     mutationFn: (payload: CreateWebhookEndpointPayload) =>
-      postJson<WebhookEndpointWithSecret>('/api/webhook-endpoints', 'Failed to create webhook endpoint', payload),
+      postJson<WebhookEndpointWithSecret>('/api/webhook-endpoints', i18n.t('settings:webhooks.toast.createFailed'), payload),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: webhookEndpointKeys.all })
     },
@@ -56,7 +57,7 @@ export function useRotateWebhookEndpoint() {
   return useMutation({
     mutationKey: [...webhookEndpointKeys.all, 'rotate'],
     mutationFn: (id: string) =>
-      postJson<WebhookEndpointWithSecret>(`/api/webhook-endpoints/${id}/rotate`, 'Failed to rotate webhook secret'),
+      postJson<WebhookEndpointWithSecret>(`/api/webhook-endpoints/${id}/rotate`, i18n.t('settings:webhooks.toast.rotateFailed')),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: webhookEndpointKeys.all })
     },
@@ -68,7 +69,7 @@ export function useRevokeWebhookEndpoint() {
   return useMutation({
     mutationKey: [...webhookEndpointKeys.all, 'revoke'],
     mutationFn: (id: string) =>
-      postJson<WebhookEndpoint>(`/api/webhook-endpoints/${id}/revoke`, 'Failed to revoke webhook endpoint'),
+      postJson<WebhookEndpoint>(`/api/webhook-endpoints/${id}/revoke`, i18n.t('settings:webhooks.toast.revokeFailed')),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: webhookEndpointKeys.all })
     },
@@ -79,6 +80,6 @@ export function useTestPingWebhookEndpoint() {
   return useMutation({
     mutationKey: [...webhookEndpointKeys.all, 'test-ping'],
     mutationFn: (id: string) =>
-      postJson<WebhookTestPingResult>(`/api/webhook-endpoints/${id}/test-ping`, 'Failed to send test ping'),
+      postJson<WebhookTestPingResult>(`/api/webhook-endpoints/${id}/test-ping`, i18n.t('settings:webhooks.toast.pingFailed')),
   })
 }
