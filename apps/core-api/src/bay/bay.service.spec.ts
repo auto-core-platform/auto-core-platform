@@ -183,26 +183,22 @@ describe('BayService', () => {
       });
     });
 
-    it('returns 409 when referenced by workshop tasks', async () => {
-      mockPrisma.workshopTask.count.mockResolvedValue(3);
+    it.each([
+      ['workshopOrder', 2, '2 workshop orders'],
+      ['workshopTask', 3, '3 workshop tasks'],
+      ['workshopBookingRequest', 1, '1 booking requests'],
+    ] as const)(
+      'returns 409 naming the reference kind when %s is referenced',
+      async (model, count, message) => {
+        mockPrisma[model].count.mockResolvedValue(count);
 
-      await expect(service.remove('bay-1')).rejects.toThrow(/3 workshop tasks/);
-      expect(mockPrisma.bay.deleteMany).not.toHaveBeenCalled();
-    });
+        const result = service.remove('bay-1');
 
-    it('returns 409 when referenced by booking requests', async () => {
-      mockPrisma.workshopBookingRequest.count.mockResolvedValue(1);
-
-      await expect(service.remove('bay-1')).rejects.toThrow(ConflictException);
-      expect(mockPrisma.bay.deleteMany).not.toHaveBeenCalled();
-    });
-
-    it('returns 409 when referenced by workshop orders', async () => {
-      mockPrisma.workshopOrder.count.mockResolvedValue(2);
-
-      await expect(service.remove('bay-1')).rejects.toThrow(ConflictException);
-      expect(mockPrisma.bay.deleteMany).not.toHaveBeenCalled();
-    });
+        await expect(result).rejects.toThrow(ConflictException);
+        await expect(result).rejects.toThrow(message);
+        expect(mockPrisma.bay.deleteMany).not.toHaveBeenCalled();
+      },
+    );
 
     it('counts inside a serializable transaction scoped by tenant', async () => {
       await service.remove('bay-1');
