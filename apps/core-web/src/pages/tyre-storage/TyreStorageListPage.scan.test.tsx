@@ -9,6 +9,7 @@ import * as tyreStorageListApi from '@/api/tyre-storage-list'
 import * as locationsApi from '@/api/locations'
 import { closeTyreLabelScanner, useTyreLabelScanRequest } from '@/features/tyre-qr/tyre-label-scan-store'
 import { registerGermanUiForTests } from '@/test/german-ui'
+import deInventory from '../../../../../locales/de/inventory.json'
 import TyreStorageListPage from './TyreStorageListPage'
 
 const flag = vi.hoisted(() => ({ enabled: true }))
@@ -76,7 +77,7 @@ describe('TyreStorageListPage label scan (AUT-1136)', () => {
 
   it('opens the set when a label URL is pasted into the plate search', () => {
     renderPage()
-    const search = screen.getByPlaceholderText('Kennzeichen oder FIN')
+    const search = screen.getByPlaceholderText(deInventory.tyreStorage.list.filters.searchPlateVin)
 
     fireEvent.paste(search, { clipboardData: { getData: () => `https://app.example/workshop/tyre-storage/${SET_ID}` } })
 
@@ -85,7 +86,7 @@ describe('TyreStorageListPage label scan (AUT-1136)', () => {
 
   it('opens the set when a keyboard-wedge scanner types the code and presses Enter', () => {
     renderPage()
-    const search = screen.getByPlaceholderText('Kennzeichen oder FIN')
+    const search = screen.getByPlaceholderText(deInventory.tyreStorage.list.filters.searchPlateVin)
 
     fireEvent.change(search, { target: { value: '3F2A9C1E' } })
     fireEvent.keyDown(search, { key: 'Enter' })
@@ -96,7 +97,7 @@ describe('TyreStorageListPage label scan (AUT-1136)', () => {
   it('keeps a plate search a plate search and ignores pasted labels with the flag off', () => {
     flag.enabled = false
     renderPage()
-    const search = screen.getByPlaceholderText('Kennzeichen oder FIN')
+    const search = screen.getByPlaceholderText(deInventory.tyreStorage.list.filters.searchPlateVin)
 
     fireEvent.paste(search, { clipboardData: { getData: () => SET_ID } })
     fireEvent.change(search, { target: { value: 'W-1130QA' } })
