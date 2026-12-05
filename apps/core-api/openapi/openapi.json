@@ -1206,7 +1206,7 @@
             "name": "endDate",
             "required": false,
             "in": "query",
-            "description": "End date filter (ISO string)",
+            "description": "End date filter: YYYY-MM-DD or full ISO-8601 timestamp",
             "schema": {
               "type": "string"
             }
@@ -1265,7 +1265,7 @@
             "name": "startDate",
             "required": false,
             "in": "query",
-            "description": "Start date filter (ISO string)",
+            "description": "Start date filter: YYYY-MM-DD or full ISO-8601 timestamp",
             "schema": {
               "type": "string"
             }

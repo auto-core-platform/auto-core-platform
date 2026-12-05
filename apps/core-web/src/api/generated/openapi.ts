@@ -16657,7 +16657,7 @@ export interface operations {
                 action?: "CREATE" | "UPDATE" | "DELETE";
                 /** @description Filter by actor user ID */
                 actorUserId?: string;
-                /** @description End date filter (ISO string) */
+                /** @description End date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 endDate?: string;
                 /** @description Filter by entity ID */
                 entityId?: string;
@@ -16669,7 +16669,7 @@ export interface operations {
                 page?: number;
                 /** @description Free-text search across entityId, actorEmail, and requestId */
                 search?: string;
-                /** @description Start date filter (ISO string) */
+                /** @description Start date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 startDate?: string;
             };
             header?: never;
