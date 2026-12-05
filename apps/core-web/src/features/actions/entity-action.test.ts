@@ -19,6 +19,7 @@ import {
   useLiftCustomerLegacyRestrictionAction,
 } from './customer-vehicle-page-actions'
 import { createCustomerNoteActions } from './customer-note-actions'
+import { createLegacyDocumentActions } from '@/features/legacy-history/legacy-document-actions'
 import { createCustomerRowActions } from './customer-row-actions'
 import { createSalesOrderRowActions } from './sales-order-row-actions'
 import { createEstimateRowActions } from './estimate-row-actions'
@@ -207,6 +208,7 @@ describe('entity action registry helpers', () => {
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).deleteItem,
       ...Object.values(createVendorListActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),
+      ...Object.values(createLegacyDocumentActions(passthroughT as TFunction<'common'>)),
       createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
     ]
 

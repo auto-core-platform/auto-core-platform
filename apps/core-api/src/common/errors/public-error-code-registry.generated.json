@@ -1099,6 +1099,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_LEGACY_PDF_PENDING": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_MAKE_REQUIRED": {
       "public": true,
       "params": []
@@ -1219,11 +1223,19 @@
       "public": true,
       "params": []
     },
+    "IMPORT_UNKNOWN_LEGAL_ENTITY": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_UNKNOWN_OWNER": {
       "public": true,
       "params": []
     },
     "IMPORT_UNKNOWN_REVENUE_GROUP": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNKNOWN_SITE": {
       "public": true,
       "params": []
     },
@@ -1739,11 +1751,39 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_CAPTCHA_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_CONTACT_WORKSHOP": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_DISABLED": {
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_IDEMPOTENCY_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_OTP_EXPIRED": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_OTP_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_REQUEST_GONE": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_SLOT_TAKEN": {
       "public": true,
       "params": []
     },
@@ -2031,7 +2071,19 @@
       "public": true,
       "params": []
     },
+    "SCANNER_ALREADY_EXISTS": {
+      "public": true,
+      "params": []
+    },
     "SCANNER_INSTALLATION_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_INTEGRATION_REVOKED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_MAPPING_LOCATION_INVALID": {
       "public": true,
       "params": []
     },
@@ -2040,6 +2092,18 @@
       "params": []
     },
     "SCANNER_PERMISSION_DENIED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_SITE_NOT_ALLOWED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_STORAGE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_USER_INVALID": {
       "public": true,
       "params": []
     },

@@ -1,0 +1,113 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { MemoryRouter, useLocation } from 'react-router-dom'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import deCommon from '../../../../../locales/de/common.json'
+import { accessForRole } from '@/access/test-access'
+import { LegacyHistoryTab } from './LegacyHistoryTab'
+
+const fetchMock = vi.fn()
+vi.mock('@/api/api-error', () => ({
+  fetchJsonWithAuth: (...args: unknown[]) => fetchMock(...args),
+}))
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole('SALES'),
+}))
+
+const summary = (id: string, docNo: string) => ({
+  id,
+  doc_type: 'INVOICE',
+  origin: 'PRIOR_SYSTEM',
+  doc_no: docNo,
+  doc_date: '2019-09-30',
+  customer_id: 'c1',
+  gross_total: '12.00',
+})
+
+const detail = {
+  ...summary('d1', 'OLD-001'),
+  has_pdf: false,
+  retain_until: '2026-12-31',
+  legal_hold: false,
+  summary_text: null,
+  jobs: [
+    {
+      job_no: 'J1',
+      job_text: null,
+      cost_bearer: null,
+      lines: [
+        {
+          line_no: 1,
+          line_type: 'LABOR',
+          code: 'OP1',
+          description: 'Labor',
+          quantity: '1.000',
+          unit: 'h',
+          net: '100.00',
+        },
+      ],
+    },
+  ],
+}
+
+function Location() {
+  const location = useLocation()
+  return <span data-testid='location'>{`${location.pathname}${location.search}`}</span>
+}
+
+function renderTab(initialEntry = '/customers/c1') {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[initialEntry]}>
+        <LegacyHistoryTab scope={{ customerId: 'c1' }} />
+        <Location />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  )
+}
+
+afterEach(() => {
+  cleanup()
+  fetchMock.mockReset()
+})
+
+describe('LegacyHistoryTab', () => {
+  it('follows next_cursor with a load-more control instead of stopping at one page', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('cursor=abc')
+          ? { data: [summary('d2', 'OLD-002')], next_cursor: null }
+          : { data: [summary('d1', 'OLD-001')], next_cursor: 'abc' },
+      ),
+    )
+    renderTab()
+    expect(await screen.findByText('OLD-001')).toBeInTheDocument()
+    expect(screen.queryByText('OLD-002')).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: deCommon.legacyHistory.loadMore }))
+
+    expect(await screen.findByText('OLD-002')).toBeInTheDocument()
+    expect(screen.getByText('OLD-001')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: deCommon.legacyHistory.loadMore })).not.toBeInTheDocument()
+  })
+
+  it('shows quantities in the German format and opens the correction from ?action=', async () => {
+    fetchMock.mockImplementation((url: string) =>
+      Promise.resolve(
+        url.includes('/api/legacy-documents/d1') ? detail : { data: [summary('d1', 'OLD-001')], next_cursor: null },
+      ),
+    )
+    renderTab()
+    fireEvent.click(await screen.findByRole('button', { name: /OLD-001/ }))
+    expect(await screen.findByText(/· 1 h/)).toBeInTheDocument()
+    expect(screen.queryByText(/1\.000/)).not.toBeInTheDocument()
+    cleanup()
+
+    renderTab('/customers/c1?action=legacyDocument.createCorrection')
+    fireEvent.click(await screen.findByRole('button', { name: /OLD-001/ }))
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent('/sales-orders/new?legacyDocNo=OLD-001&customerId=c1'),
+    )
+  })
+})

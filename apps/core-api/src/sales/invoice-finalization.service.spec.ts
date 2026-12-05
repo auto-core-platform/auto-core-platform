@@ -38,6 +38,7 @@ describe('InvoiceFinalizationService', () => {
 
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([]),
+    user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-owner-1' }) },
     invoiceSequence: {
       upsert: jest.fn().mockResolvedValue({ current: 1 }),
     },
@@ -347,19 +348,38 @@ describe('InvoiceFinalizationService', () => {
     });
     tx.salesOrder.updateMany.mockResolvedValue({ count: 1 });
 
-    await service.finalizeInTransaction(tx as never, 'tenant-1', {
-      id: 'inv-1',
-      sales_order_id: 'so-1',
-      status: InvoiceStatus.DRAFT,
-      items: [
-        {
-          catalog_item_id: 'catalog-1',
-          description: 'Filter',
-          quantity: 1,
-        },
-      ],
-    } as never);
+    await service.finalizeInTransaction(
+      tx as never,
+      'tenant-1',
+      {
+        id: 'inv-1',
+        sales_order_id: 'so-1',
+        status: InvoiceStatus.DRAFT,
+        items: [
+          {
+            catalog_item_id: 'catalog-1',
+            description: 'Filter',
+            quantity: 1,
+          },
+        ],
+      } as never,
+      { userId: 'firebase-1' },
+    );
 
+    expect(tx.user.findFirst).toHaveBeenCalledWith({
+      where: { firebaseUid: 'firebase-1' },
+      select: { id: true },
+    });
+    expect(tx.inventoryTransaction.createManyAndReturn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: [
+          expect.objectContaining({
+            type: 'SALE_ISSUE',
+            created_by_user_id: 'user-owner-1',
+          }),
+        ],
+      }),
+    );
     expect(tx.inventoryStock.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: expect.objectContaining({

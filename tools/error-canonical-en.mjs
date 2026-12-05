@@ -284,6 +284,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The external ID is already linked to a fitment with another make, model, years or engine. Check the row.',
   LABOR_FITMENT_STANDARD_AW_INVALID:
     'The standard time must be greater than zero (max. 2 decimals).',
+  SCANNER_MAPPING_LOCATION_INVALID:
+    'The warehouse root or receiving bin does not belong to the selected site.',
   LABOR_OPERATION_UNKNOWN:
     'The labor operation was not found. Check make and code or import the operation first.',
   LABOR_PRICE_GROUP_UNKNOWN:

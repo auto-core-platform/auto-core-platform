@@ -26,6 +26,36 @@ export class ImportStockValueTotalsDto {
   difference!: string | null;
 }
 
+export class ImportDocumentTotalsAmountsDto {
+  @ApiProperty()
+  row_count!: number;
+
+  @ApiProperty({
+    description: 'Net total (two decimals; signed for a difference).',
+  })
+  net!: string;
+
+  @ApiProperty()
+  vat!: string;
+
+  @ApiProperty()
+  gross!: string;
+}
+
+export class ImportDocumentTotalsBucketDto extends ImportDocumentTotalsAmountsDto {
+  @ApiProperty({ example: '2019-09' })
+  year_month!: string;
+
+  @ApiProperty({ enum: ['INVOICE', 'CREDIT_MEMO'] })
+  doc_type!: 'INVOICE' | 'CREDIT_MEMO';
+
+  @ApiProperty({ nullable: true, type: () => ImportDocumentTotalsAmountsDto })
+  control!: ImportDocumentTotalsAmountsDto | null;
+
+  @ApiProperty({ nullable: true, type: () => ImportDocumentTotalsAmountsDto })
+  difference!: ImportDocumentTotalsAmountsDto | null;
+}
+
 export class ImportJobTotalsDto {
   @ApiProperty()
   rows!: number;
@@ -47,6 +77,9 @@ export class ImportJobTotalsDto {
 
   @ApiPropertyOptional({ type: () => ImportStockValueTotalsDto })
   stock_value?: ImportStockValueTotalsDto;
+
+  @ApiPropertyOptional({ type: () => [ImportDocumentTotalsBucketDto] })
+  document_totals?: ImportDocumentTotalsBucketDto[];
 
   @ApiPropertyOptional({
     type: 'object',

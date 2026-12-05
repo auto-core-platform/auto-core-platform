@@ -278,6 +278,47 @@ export const ADMIN_OPERATIONS: OperationTable = {
   'TenantApiKeyController.list': op('api_key.read', ADMINS, 'tenant'),
   'TenantApiKeyController.create': op('api_key.create', ADMINS, 'tenant'),
   'TenantApiKeyController.revoke': op('api_key.revoke', ADMINS, 'tenant'),
+  'ScannerIntegrationController.list': op('api_key.read', ADMINS, 'tenant'),
+  'ScannerIntegrationController.options': op('api_key.read', ADMINS, 'tenant'),
+  'ScannerIntegrationController.listRequests': op(
+    'api_key.read',
+    ADMINS,
+    'tenant',
+  ),
+  'ScannerIntegrationController.create': op('api_key.create', ADMINS, 'tenant'),
+  'ScannerIntegrationController.update': op('api_key.create', ADMINS, 'tenant'),
+  'ScannerIntegrationController.rotate': op('api_key.create', ADMINS, 'tenant'),
+  'ScannerIntegrationController.addInstallation': op(
+    'api_key.create',
+    ADMINS,
+    'tenant',
+  ),
+  'ScannerIntegrationController.removeInstallation': op(
+    'api_key.create',
+    ADMINS,
+    'tenant',
+  ),
+  'ScannerIntegrationController.addMapping': op(
+    'api_key.create',
+    ADMINS,
+    'tenant',
+  ),
+  'ScannerIntegrationController.removeMapping': op(
+    'api_key.create',
+    ADMINS,
+    'tenant',
+  ),
+  'ScannerIntegrationController.addUserLink': op(
+    'api_key.create',
+    ADMINS,
+    'tenant',
+  ),
+  'ScannerIntegrationController.removeUserLink': op(
+    'api_key.create',
+    ADMINS,
+    'tenant',
+  ),
+  'ScannerIntegrationController.revoke': op('api_key.revoke', ADMINS, 'tenant'),
   'TenantLocaleController.getCurrent': op(
     'tenant.locale.read',
     BACK_OFFICE_DEMO,

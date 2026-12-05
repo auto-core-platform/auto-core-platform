@@ -101,6 +101,9 @@ This document defines when deletion is allowed in Auto Core Platform.
 | WorkshopHoliday | Yes | Hard delete allowed (site-scoped). Not referenced by orders. Removing a holiday only changes future grid hours for that site. |
 | LoanerVehicle | Conditional | Soft-disable via `active = false` preferred. Hard delete only when no `LoanerBooking` rows reference the fleet entry. |
 | LoanerBooking | Status lifecycle | No hard delete. Use `CANCELLED`, `RETURNED`, or `NO_SHOW`. Hand-over/return fields are retained for audit. |
+| WorkshopBookingRequest | Status lifecycle | Not deletable by users (ADR-0041 §7). Statuses `PENDING_VERIFICATION`, `HELD`, `ACCEPTED`, `REJECTED`, `EXPIRED`; only a `HELD` request with `hold_expires_at > now` occupies a bay. The booking-request retention job (N1-3b) deletes unverified rows and anonymises the rest. |
+| WorkshopBookingRequestIdempotency | No | Deleted only with the request it belongs to. |
+| WorkshopAltchaChallenge | Expired rows | A solved challenge row is deleted once it has expired (ADR-0041 §4.1). |
 | WorkshopOrder | Conditional | Hard delete allowed only while `SCHEDULED` (planner no-show). Blocked from `INTAKE` onward unless a future cancel API is added. An order with an estimate is never hard-deleted (`ON DELETE RESTRICT`). A `WarrantyClaim` on the order also blocks hard delete (`RESTRICT`); claims cannot be filed on a `SCHEDULED` order. |
 | WorkshopEstimate | Conditional | One Kostenvoranschlag per workshop order (`KV-YYYY-XXXX`). No hard-delete endpoint in v1. Retained with its order. |
 | WorkshopEstimateVersion | Retention-bound | No delete endpoint. A `DRAFT` version is replaced by sending or by a later revision. `SENT` and later versions are immutable: snapshot, `snapshot_sha256` and PDF archive are written once. Only `status` moves (`SUPERSEDED`, `APPROVED`, `DECLINED`, `EXPIRED`). Removal only after `retain_until` has passed and `legal_hold` is false (ADR-0025 §10). |

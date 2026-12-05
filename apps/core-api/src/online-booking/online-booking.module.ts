@@ -1,21 +1,41 @@
 import { Module } from '@nestjs/common';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { WorkshopModule } from '../workshop/workshop.module.js';
 import { OnlineBookingEnabledGuard } from './online-booking-enabled.guard.js';
 import { OnlineBookingController } from './online-booking.controller.js';
 import { OnlineBookingService } from './online-booking.service.js';
+import { OnlineBookingPublicController } from './online-booking-public.controller.js';
+import {
+  NoopOnlineBookingOtpDelivery,
+  OnlineBookingOtpDelivery,
+} from './online-booking-otp.js';
+import { OnlineBookingNotificationService } from './online-booking-notification.service.js';
+import { OnlineBookingRequestService } from './online-booking-request.service.js';
 import { PublicOnlineBookingController } from './public-online-booking.controller.js';
 import { PublicOnlineBookingLookup } from './public-online-booking.lookup.js';
 import { PublicOnlineBookingService } from './public-online-booking.service.js';
 
 @Module({
-  imports: [PrismaModule, WorkshopModule],
-  controllers: [OnlineBookingController, PublicOnlineBookingController],
+  imports: [PrismaModule, WorkshopModule, NotificationsModule],
+  controllers: [
+    OnlineBookingController,
+    PublicOnlineBookingController,
+    OnlineBookingPublicController,
+  ],
   providers: [
     OnlineBookingService,
     OnlineBookingEnabledGuard,
     PublicOnlineBookingLookup,
     PublicOnlineBookingService,
+    OnlineBookingRequestService,
+    OnlineBookingNotificationService,
+    // The OTP mail is not part of N1-5 (confirmation and rejection only); this port stays unbound.
+    {
+      provide: OnlineBookingOtpDelivery,
+      useClass: NoopOnlineBookingOtpDelivery,
+    },
   ],
+  exports: [OnlineBookingNotificationService],
 })
 export class OnlineBookingModule {}
