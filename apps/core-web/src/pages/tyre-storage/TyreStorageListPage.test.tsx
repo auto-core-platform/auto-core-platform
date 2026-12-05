@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as tyreStorageApi from '@/api/tyre-storage'
 import * as locationsApi from '@/api/locations'
@@ -128,5 +128,104 @@ describe('TyreStorageListPage', () => {
         headers: { 'Accept-Language': language },
       })
     })
+  })
+})
+
+describe('TyreStorageListPage due view (AUT-1123)', () => {
+  const base = {
+    season: 'WINTER',
+    status: 'IN_STORAGE',
+    locationCode: 'RACK-A',
+    binLabel: 'B-4',
+    customerPhone: '+43650113001',
+    nextWorkshopOrder: null,
+    latestMeasurement: null,
+  }
+  const dueRows = [
+    {
+      ...base,
+      id: 'w',
+      label: 'Winterräder W-1130QA',
+      vehiclePlate: 'W-1130QA',
+      plannedSwapOn: '2026-12-05',
+      nextWorkshopOrder: { id: 'o1', orderNumber: 'WO-2026-0074', scheduledStartAt: '2026-12-01T08:00:00.000Z' },
+    },
+    {
+      ...base,
+      id: 't',
+      label: 'Winterräder T-1130QA',
+      vehiclePlate: 'T-1130QA',
+      plannedSwapOn: '2026-12-05',
+      nextWorkshopOrder: { id: 'o2', orderNumber: 'WO-2026-0075', scheduledStartAt: '2026-12-02T08:00:00.000Z' },
+      latestMeasurement: { worstStatus: 'URGENT' },
+    },
+    {
+      ...base,
+      id: 'u',
+      label: 'Winterräder U-1',
+      vehiclePlate: 'U-1',
+      plannedSwapOn: '2026-12-03',
+      latestMeasurement: { worstStatus: 'GOOD' },
+    },
+  ]
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-30T09:00:00.000Z'))
+    vi.mocked(tyreStorageApi.useTyreSets).mockReturnValue({
+      data: { data: [], meta: { pageCount: 1 } },
+      isLoading: false,
+    } as never)
+    vi.mocked(tyreStorageApi.useDueTyreSets).mockReturnValue({
+      data: { data: dueRows },
+      isLoading: false,
+    } as never)
+    vi.mocked(locationsApi.useLocations).mockReturnValue({ data: [] } as never)
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  function groupOf(heading: string) {
+    return within(screen.getByRole('heading', { name: new RegExp(heading) }).closest('section')!)
+  }
+
+  it('groups booked sets by appointment day and links the order', () => {
+    renderPage('/workshop/tyre-storage?action=tyreSet.showDue')
+    const due = deInventory.tyreStorage.list.due
+
+    const tomorrow = groupOf(due.groups.tomorrow)
+    expect(tomorrow.getByText('W-1130QA')).toBeInTheDocument()
+    expect(tomorrow.getByRole('link', { name: 'WO-2026-0074' })).toHaveAttribute('href', '/workshop/orders/o1')
+    const dayAfter = groupOf(due.groups.dayAfter)
+    expect(dayAfter.getByText('T-1130QA')).toBeInTheDocument()
+    expect(dayAfter.getByRole('link', { name: 'WO-2026-0075' })).toBeInTheDocument()
+  })
+
+  it('puts sets without an open order into Ohne Termin', () => {
+    renderPage('/workshop/tyre-storage?action=tyreSet.showDue')
+    const unbooked = groupOf(deInventory.tyreStorage.list.due.groups.unbooked)
+    expect(unbooked.getByText('U-1')).toBeInTheDocument()
+    expect(unbooked.queryByRole('link', { name: /WO-/ })).not.toBeInTheDocument()
+  })
+
+  it('shows Dringend only for an urgent measurement and a tappable phone with location', () => {
+    renderPage('/workshop/tyre-storage?action=tyreSet.showDue')
+    const due = deInventory.tyreStorage.list.due
+    expect(groupOf(due.groups.dayAfter).getByText(due.urgency.URGENT)).toBeInTheDocument()
+    expect(groupOf(due.groups.unbooked).queryByText(due.urgency.URGENT)).not.toBeInTheDocument()
+    expect(groupOf(due.groups.unbooked).queryByText(due.urgency.RECOMMENDED)).not.toBeInTheDocument()
+    expect(groupOf(due.groups.tomorrow).getByText('RACK-A · B-4')).toBeInTheDocument()
+    expect(groupOf(due.groups.tomorrow).getByRole('link', { name: '+43650113001' })).toHaveAttribute(
+      'href',
+      'tel:+43650113001',
+    )
+  })
+
+  it('shows the empty state without rows', () => {
+    vi.mocked(tyreStorageApi.useDueTyreSets).mockReturnValue({ data: { data: [] }, isLoading: false } as never)
+    renderPage('/workshop/tyre-storage?action=tyreSet.showDue')
+    expect(screen.getByText(deInventory.tyreStorage.list.due.empty)).toBeInTheDocument()
   })
 })

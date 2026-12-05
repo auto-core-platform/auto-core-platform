@@ -82,7 +82,7 @@ $ npm run test:cov
 
 ## HTTP-triggered crons (AUT-715)
 
-Core-api scheduled jobs normally run in-process via `@nestjs/schedule` (`SCHEDULER_MODE=in-process`, the default). On Cloud Run with CPU throttling, Infra can switch QA core-api to **HTTP mode** so Cloud Scheduler hits `POST /api/internal/cron/:jobName` on the service `run.app` URL (OIDC, not Firebase session auth).
+QA core-api runs cron in **HTTP mode** (`SCHEDULER_MODE=http`, set in `cloudbuild.yaml`): Cloud Scheduler hits `POST /api/internal/cron/:jobName` on the service `run.app` URL (OIDC, not Firebase session auth). Local development and any environment without `SCHEDULER_MODE` use in-process crons via `@nestjs/schedule` (`in-process`, the default). Job list, schedules, adding a job and rollback: [core-api-http-cron runbook](../../docs/internal/05-Runbooks/core-api-http-cron.md).
 
 | Variable | When required | Purpose |
 | --- | --- | --- |
@@ -90,7 +90,7 @@ Core-api scheduled jobs normally run in-process via `@nestjs/schedule` (`SCHEDUL
 | `CRON_OIDC_AUDIENCE` | Required when `SCHEDULER_MODE=http` | Must match the core-api Cloud Run URL used as the scheduler target (token `aud`). |
 | `CRON_INVOKER_SA_EMAIL` | Required when `SCHEDULER_MODE=http` | Service account email Cloud Scheduler uses; token `email` must match and be verified. |
 
-Pdf-worker deploy sets `SCHEDULER_MODE=off`. Until Infra overrides cloudbuild substitutions, QA core-api stays `SCHEDULER_MODE=in-process` (placeholders for the OIDC vars are wired but not validated in that mode).
+Pdf-worker deploy sets `SCHEDULER_MODE=off`. `cloudbuild.staging.yaml` never sets `SCHEDULER_MODE`, so it stays in-process.
 
 Example manual invoke (replace placeholders; never commit real URLs or emails):
 

@@ -77,7 +77,8 @@
     "bankReconciliation": "Bank reconciliation",
     "purchaseBills": "Purchase Bills",
     "finance": "Finance settings",
-    "settings": "Settings"
+    "settings": "Settings",
+    "legacyOpenItems": "Legacy open items"
   },
   "search": {
     "label": "Search",

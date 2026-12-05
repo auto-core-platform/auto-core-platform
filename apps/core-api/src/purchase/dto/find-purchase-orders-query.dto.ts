@@ -48,4 +48,24 @@ export class FindPurchaseOrdersQueryDto {
   @IsOptional()
   @IsIn(['asc', 'desc'])
   sortDirection?: 'asc' | 'desc';
+
+  @ApiPropertyOptional({ enum: ['offset', 'cursor'] })
+  @IsOptional()
+  @IsIn(['offset', 'cursor'])
+  pagination?: 'offset' | 'cursor';
+
+  @ApiPropertyOptional({
+    description:
+      'Opaque cursor from meta.nextCursor of the previous cursor page',
+  })
+  @IsOptional()
+  @IsString()
+  cursor?: string;
+
+  @ApiPropertyOptional({
+    description: 'Cursor mode only. Default 50, maximum 100.',
+  })
+  @IsOptional()
+  @IsString()
+  limit?: string;
 }

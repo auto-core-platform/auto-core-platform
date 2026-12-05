@@ -101,6 +101,7 @@ type ParityTestPrisma = {
   laborCategory: { findMany: jest.Mock };
   marginRule: { findMany: jest.Mock };
   brand: { findMany: jest.Mock };
+  vehicleMakeAlias: { findMany: jest.Mock };
   financeSettings: { findFirst: jest.Mock };
   catalogItem: { findMany: jest.Mock };
   vendorArticle: { findMany: jest.Mock };
@@ -118,6 +119,7 @@ function emptyParityPrisma(): ParityTestPrisma {
     laborCategory: { findMany: jest.fn().mockResolvedValue([]) },
     marginRule: { findMany: jest.fn().mockResolvedValue([]) },
     brand: { findMany: jest.fn().mockResolvedValue([]) },
+    vehicleMakeAlias: { findMany: jest.fn().mockResolvedValue([]) },
     financeSettings: { findFirst: jest.fn().mockResolvedValue(null) },
     catalogItem: { findMany: jest.fn().mockResolvedValue([]) },
     vendorArticle: { findMany: jest.fn().mockResolvedValue([]) },

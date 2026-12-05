@@ -133,6 +133,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     vehicle_stock: vehicleStockQuery.isLoading,
     vehicle_stock_list: false,
     vehicle_purchase: false,
+    vehicle_listing: false,
     vehicle_sale: false,
     hr_leave: false,
     stock_transfer: false,

@@ -12,6 +12,7 @@ import {
   Prisma,
 } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { LedgerService } from '../inventory/ledger.service.js';
 import { RequestContextService } from '../common/services/request-context.service.js';
 import { DecisionUseCaseHooksService } from '../decision/decision-use-case-hooks.service.js';
 import { DecisionLiveApplyService } from '../decision/decision-live-apply.service.js';
@@ -101,6 +102,7 @@ export class ImportService {
     private readonly requestContext: RequestContextService,
     decisionHooks: DecisionUseCaseHooksService,
     decisionLive: DecisionLiveApplyService,
+    ledger: LedgerService,
   ) {
     this.audit = new ImportAuditWriter(tenantContext);
     this.jobStore = new ImportJobStore(prisma);
@@ -120,6 +122,7 @@ export class ImportService {
       decisionHooks,
       decisionLive,
       requestContext,
+      ledger,
     });
     this.orchestration = new ImportWorkerOrchestration({
       logger: this.logger,

@@ -30,11 +30,15 @@ import {
 
 type CursorListTable =
   | 'catalogItem'
+  | 'creditNote'
   | 'customer'
   | 'externalIdMapping'
   | 'invoice'
+  | 'purchaseInvoice'
+  | 'purchaseOrder'
   | 'salesOrder'
   | 'vehicle'
+  | 'vendor'
   | 'workshopEstimateVersion'
   | 'workshopOrder';
 type CursorListReader = {

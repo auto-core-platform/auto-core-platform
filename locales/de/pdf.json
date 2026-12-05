@@ -45,6 +45,7 @@
     "creditTitle": "Rechnungskorrektur",
     "legacyTitle": "Invoice",
     "recipientLabel": "Rechnungsempfänger",
+    "orderedByLabel": "Auftraggeber",
     "billToLabel": "Bill to:",
     "invoiceNumberLabel": "Rechnungsnummer",
     "creditNumberLabel": "Belegnummer",

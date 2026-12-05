@@ -98,6 +98,12 @@ export const SALES_OPERATIONS: OperationTable = {
     'site',
     ['site_membership'],
   ),
+  'CreditNotesController.cappedCount': op(
+    'credit_note.read',
+    BACK_OFFICE_ACCOUNTING,
+    'site',
+    ['site_membership'],
+  ),
   'CreditNotesController.getPdf': op(
     'credit_note.read',
     BACK_OFFICE_ACCOUNTING,
@@ -221,6 +227,21 @@ export const SALES_OPERATIONS: OperationTable = {
   ),
   'AccountingExportController.download': op(
     'accounting_export.download',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.list': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.customerSummary': op(
+    'legacy_open_item.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'LegacyOpenItemController.exportCsv': op(
+    'legacy_open_item.export',
     ADMINS_ACCOUNTING,
     'tenant',
   ),

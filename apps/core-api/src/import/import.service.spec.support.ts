@@ -21,6 +21,7 @@ import { ImportJobStore } from './import-job.store.js';
 import { ImportAuditWriter } from './import-audit.writer.js';
 import { RowByRowApplyRunner } from './import-row-apply.runner.js';
 import { SupplierChunkedApplyRunner } from './supplier-price-list-apply.runner.js';
+import { LedgerService } from '../inventory/ledger.service.js';
 import { createImportHandlers } from './import-entity-type.registry.js';
 import { ImportUploadFlow } from './import-upload-flow.js';
 import { ImportApplyDispatcher } from './import-apply-dispatcher.js';
@@ -260,6 +261,7 @@ export function setupImportHarness(): ImportHarness {
           useValue: harness.decisionLive,
         },
         { provide: RequestContextService, useValue: harness.requestContext },
+        { provide: LedgerService, useValue: { recordTransactions: jest.fn() } },
         { provide: SystemPrismaService, useValue: harness.systemPrisma },
         {
           provide: ImportFileStorageService,
@@ -316,6 +318,7 @@ export function setupImportCollaborators(
       decisionHooks: harness.decisionHooks as never,
       decisionLive: harness.decisionLive as never,
       requestContext: harness.requestContext as never,
+      ledger: { recordTransactions: jest.fn() } as never,
     });
     const orchestration = new ImportWorkerOrchestration({
       logger,

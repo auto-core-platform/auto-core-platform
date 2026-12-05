@@ -28,6 +28,11 @@ export function canApplyWorkshopCommand(role: string | null | undefined): boolea
   return role === 'OWNER' || role === 'ADMIN'
 }
 
+/** Setting a bill-to customer or a workshop order bill-to: every desktop role except mechanics (TECH gets 403 from the API). */
+export function canEditBillTo(role: string | null | undefined): boolean {
+  return role !== undefined && role !== null && role !== '' && role !== 'TECH'
+}
+
 export function canOpenCustomer(role: string | null | undefined): boolean {
   return role !== ''
 }
@@ -82,6 +87,11 @@ export function canOpenWorkshopOrder(role: string | null | undefined): boolean {
 /** Mechanics (TECH) stay on the mechanic shell; back-office roles can open invoices, vehicle stock, and inventory details (consistent with canOpenCustomer/Vehicle/WorkshopOrder). */
 export function canOpenBackOfficeDetail(role: string | null | undefined): boolean {
   return role !== '' && role !== 'TECH'
+}
+
+/** Vehicle stock reports are open to every signed-in role (nav item and route have no role guard). */
+export function canViewVehicleStockReports(role: string | null | undefined): boolean {
+  return role !== ''
 }
 
 export function canCheckInWorkshopOrder(role: string | null | undefined): boolean {

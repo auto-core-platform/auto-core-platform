@@ -1,0 +1,95 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsBoolean,
+  IsInt,
+  IsOptional,
+  IsUUID,
+  Max,
+  Min,
+} from 'class-validator';
+
+export class LegacyOpenItemQueryDto {
+  @ApiPropertyOptional({ description: 'Only items past their due date' })
+  @IsOptional()
+  @Transform(({ value }) => value === true || value === 'true')
+  @IsBoolean()
+  overdue?: boolean;
+
+  @ApiPropertyOptional({ format: 'uuid' })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
+}
+
+export class LegacyOpenItemListQueryDto extends LegacyOpenItemQueryDto {
+  @ApiPropertyOptional({ default: 1, minimum: 1 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  page?: number;
+
+  @ApiPropertyOptional({ default: 50, minimum: 1, maximum: 200 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(200)
+  pageSize?: number;
+}
+
+export class LegacyOpenItemResponseDto {
+  @ApiProperty() id!: string;
+  @ApiProperty({ nullable: true, type: String }) customer_id!: string | null;
+  @ApiProperty() customer_name!: string;
+  @ApiProperty() doc_type!: string;
+  @ApiProperty() doc_no!: string;
+  @ApiProperty() doc_date!: string;
+  @ApiProperty({ nullable: true, type: String }) due_date!: string | null;
+  @ApiProperty() currency!: string;
+  @ApiProperty() original_amount!: string;
+  @ApiProperty() remaining_amount!: string;
+  @ApiProperty() overdue!: boolean;
+}
+
+export class LegacyOpenItemCustomerTotalDto {
+  @ApiProperty({ nullable: true, type: String }) customer_id!: string | null;
+  @ApiProperty() customer_name!: string;
+  @ApiProperty() count!: number;
+  @ApiProperty() remaining_amount!: string;
+}
+
+export class LegacyOpenItemTotalsDto {
+  @ApiProperty() remaining_amount!: string;
+  @ApiProperty({ type: [LegacyOpenItemCustomerTotalDto] })
+  by_customer!: LegacyOpenItemCustomerTotalDto[];
+}
+
+export class LegacyOpenItemCustomerOptionDto {
+  @ApiProperty() customer_id!: string;
+  @ApiProperty() customer_name!: string;
+}
+
+export class LegacyOpenItemListResponseDto {
+  @ApiProperty({ nullable: true, type: String }) as_of!: string | null;
+  @ApiProperty() page!: number;
+  @ApiProperty() page_size!: number;
+  @ApiProperty({ description: 'Items in the filtered snapshot' })
+  total!: number;
+  @ApiProperty({ type: [LegacyOpenItemCustomerOptionDto] })
+  customers!: LegacyOpenItemCustomerOptionDto[];
+  @ApiProperty({ type: [LegacyOpenItemResponseDto] })
+  items!: LegacyOpenItemResponseDto[];
+  @ApiProperty({ type: LegacyOpenItemTotalsDto })
+  totals!: LegacyOpenItemTotalsDto;
+}
+
+export class LegacyOpenItemCustomerSummaryDto {
+  @ApiProperty() customer_id!: string;
+  @ApiProperty({ nullable: true, type: String }) as_of!: string | null;
+  @ApiProperty() count!: number;
+  @ApiProperty() overdue_count!: number;
+  @ApiProperty() net_open_amount!: string;
+  @ApiProperty() currency!: string;
+}

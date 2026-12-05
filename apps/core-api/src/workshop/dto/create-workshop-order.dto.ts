@@ -32,6 +32,17 @@ export class CreateWorkshopOrderDto {
   @IsNotEmpty()
   customerId?: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description:
+      'Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to.',
+  })
+  @IsOptional()
+  @IsUUID()
+  billToCustomerId?: string | null;
+
   @ApiProperty({ format: 'uuid' })
   @IsUUID()
   @IsNotEmpty()

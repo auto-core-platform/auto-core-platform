@@ -9,6 +9,7 @@ import { TyreStorageClock } from '../src/tyre-storage/tyre-storage.clock.js';
 import { normalizePlate } from '../src/vehicle/vehicle-plate.util.js';
 import {
   cleanupTestTenantGraph,
+  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -21,6 +22,7 @@ describe('Tyre storage (e2e)', () => {
   let tenantPrisma: PrismaService;
   let authToken: string;
   let otherAuthToken: string;
+  let tenantFixture: Awaited<ReturnType<typeof createTestTenant>>;
   let tenantId: string;
   let userId: string;
   let siteId: string;
@@ -93,6 +95,7 @@ describe('Tyre storage (e2e)', () => {
 
     const basePrisma = app.get(PrismaService);
     const tenant = await createTestTenant(basePrisma, 'tyre-storage');
+    tenantFixture = tenant;
     tenantId = tenant.tenantId;
     tenantPrisma = createTenantAwarePrisma(basePrisma, tenantId);
     authToken = createTestAuthToken(app.get(AuthService), tenant);
@@ -224,6 +227,52 @@ describe('Tyre storage (e2e)', () => {
     await teardownTestApp(app);
   });
 
+  it('AUT-1132: new settings rows default all tyre flags off and lead time 1; session reads them', async () => {
+    const missing = await request(app.getHttpServer())
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(missing.body).toMatchObject({
+      tyreQrScanEnabled: false,
+      tyrePrepareListEnabled: false,
+      tyreStorageReceiptEnabled: false,
+    });
+
+    const row = await tenantPrisma.tyreStorageSettings.create({
+      data: { tenant_id: tenantId },
+    });
+    expect(row).toMatchObject({
+      tyre_qr_scan_enabled: false,
+      tyre_prepare_list_enabled: false,
+      tyre_storage_receipt_enabled: false,
+      prepare_lead_working_days: 1,
+    });
+
+    await tenantPrisma.tyreStorageSettings.update({
+      where: { id: row.id },
+      data: { tyre_qr_scan_enabled: true },
+    });
+    const enabled = await request(app.getHttpServer())
+      .get('/api/auth/me')
+      .set('Authorization', `Bearer ${authToken}`)
+      .expect(200);
+    expect(enabled.body).toMatchObject({
+      tyreQrScanEnabled: true,
+      tyrePrepareListEnabled: false,
+      tyreStorageReceiptEnabled: false,
+    });
+
+    for (const invalid of [0, 11]) {
+      await expect(
+        tenantPrisma.tyreStorageSettings.update({
+          where: { id: row.id },
+          data: { prepare_lead_working_days: invalid },
+        }),
+      ).rejects.toThrow();
+    }
+    await tenantPrisma.tyreStorageSettings.delete({ where: { id: row.id } });
+  });
+
   it('creates a set, records events, and keeps state aligned with the ledger', async () => {
     const createRes = await request(app.getHttpServer())
       .post('/api/tyre-sets')
@@ -290,7 +339,9 @@ describe('Tyre storage (e2e)', () => {
       .get('/api/tyre-sets/due-for-swap')
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
-    expect(dueRes.body.data.some((row: { id: string }) => row.id === setId)).toBe(false);
+    expect(
+      dueRes.body.data.some((row: { id: string }) => row.id === setId),
+    ).toBe(false);
 
     const checkInRes = await request(app.getHttpServer())
       .post(`/api/tyre-sets/${setId}/check-in`)
@@ -442,7 +493,13 @@ describe('Tyre storage (e2e)', () => {
       .set('Authorization', `Bearer ${authToken}`)
       .expect(404);
 
-    for (const path of ['check-out', 'check-in', 'move', 'dispose', 'inspect']) {
+    for (const path of [
+      'check-out',
+      'check-in',
+      'move',
+      'dispose',
+      'inspect',
+    ]) {
       await request(app.getHttpServer())
         .post(`/api/tyre-sets/${branchSet.id}/${path}`)
         .set('Authorization', `Bearer ${authToken}`)
@@ -458,24 +515,26 @@ describe('Tyre storage (e2e)', () => {
       .get('/api/tyre-sets')
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
-    expect(list.body.data.some((row: { id: string }) => row.id === branchSet.id)).toBe(
-      false,
-    );
+    expect(
+      list.body.data.some((row: { id: string }) => row.id === branchSet.id),
+    ).toBe(false);
 
     const due = await request(app.getHttpServer())
       .get('/api/tyre-sets/due-for-swap')
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
-    expect(due.body.data.some((row: { id: string }) => row.id === branchSet.id)).toBe(
-      false,
-    );
+    expect(
+      due.body.data.some((row: { id: string }) => row.id === branchSet.id),
+    ).toBe(false);
 
     const byVehicle = await request(app.getHttpServer())
       .get(`/api/tyre-sets/by-vehicle/${vehicleId}`)
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
     expect(
-      byVehicle.body.data.some((row: { id: string }) => row.id === branchSet.id),
+      byVehicle.body.data.some(
+        (row: { id: string }) => row.id === branchSet.id,
+      ),
     ).toBe(false);
   });
 
@@ -667,9 +726,7 @@ describe('Tyre storage (e2e)', () => {
           minimumTreadMm: 3.5,
           treadPointsMeasured: 1,
           status: 'URGENT',
-          reasonCodes: expect.arrayContaining([
-            'AT_WINTER_TREAD_INSUFFICIENT',
-          ]),
+          reasonCodes: expect.arrayContaining(['AT_WINTER_TREAD_INSUFFICIENT']),
         }),
       });
     }
@@ -740,7 +797,9 @@ describe('Tyre storage (e2e)', () => {
       .get('/api/tyre-sets')
       .set('Authorization', `Bearer ${authToken}`)
       .expect(200);
-    const row = list.body.data.find((item: { id: string }) => item.id === setId);
+    const row = list.body.data.find(
+      (item: { id: string }) => item.id === setId,
+    );
     expect(row.latestMeasurement.id).toBe(inspected.body.latestMeasurement.id);
 
     const plain = await createMeasuredSet('No readings', vehicleId);
@@ -898,21 +957,118 @@ describe('Tyre storage (e2e)', () => {
     expect(rejected.body.code).toBe('TYRE_MEASUREMENT_VEHICLE_REQUIRED');
 
     const media = await setAction(created.id, 'check-out', {
-      wheels: [{ ...wheelAt('FL', 5), mediaId: '00000000-0000-4000-8000-000000000000' }],
+      wheels: [
+        {
+          ...wheelAt('FL', 5),
+          mediaId: '00000000-0000-4000-8000-000000000000',
+        },
+      ],
     }).expect(400);
     expect(media.body.code).toBe('TYRE_MEASUREMENT_MEDIA_INVALID');
   });
 
-  it.each(['ACCOUNTING', 'TECH'] as const)(
-    'returns 403 when %s exports the due CSV',
-    async (role) => {
+  it('links the earliest open same-site order to due rows and ignores other sites and closed orders (AUT-1123)', async () => {
+    const clock = app.get(TyreStorageClock);
+    // Fixed scenario clock: day 0 at 00:00 UTC, offsets in whole days.
+    const at = (days: number, hour = 0) =>
+      new Date(Date.UTC(2026, 10, 30 + days, hour));
+    clock.setOverride(at(0, 9));
+    try {
+      const dueVehicleId = await createPlateSearchVehicle('W-1123QA');
+      const dueSet = await tenantPrisma.tyreSet.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          vehicle_id: dueVehicleId,
+          site_id: siteId,
+          location_id: storageLocationId,
+          label: 'AUT-1123 due',
+          season: 'WINTER',
+          status: 'IN_STORAGE',
+          planned_swap_on: at(5),
+        },
+      });
+      const unbookedVehicleId = await createPlateSearchVehicle('W-1123UB');
+      const unbookedSet = await tenantPrisma.tyreSet.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          vehicle_id: unbookedVehicleId,
+          site_id: siteId,
+          location_id: storageLocationId,
+          label: 'AUT-1123 unbooked',
+          season: 'WINTER',
+          status: 'IN_STORAGE',
+          planned_swap_on: at(6),
+        },
+      });
+      const order = (
+        suffix: string,
+        orderSiteId: string,
+        status: 'SCHEDULED' | 'COMPLETED',
+        startsAt: Date,
+        orderVehicleId = dueVehicleId,
+      ) =>
+        tenantPrisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: orderSiteId,
+            vehicle_id: orderVehicleId,
+            order_number: `WO-1123-${suffix}`,
+            status,
+            odometer: 100,
+            fuel_level: 50,
+            scheduled_start_at: startsAt,
+          },
+        });
+      await order('OTHERSITE', branchSiteId, 'SCHEDULED', at(0, 10));
+      await order('DONE', siteId, 'COMPLETED', at(1, 7));
+      await order('PAST', siteId, 'SCHEDULED', at(-1, 8));
+      await order('LATER', siteId, 'SCHEDULED', at(3, 8));
+      const next = await order('NEXT', siteId, 'SCHEDULED', at(1, 8));
+      await order('DONE-UB', siteId, 'COMPLETED', at(1, 8), unbookedVehicleId);
+
+      const res = await request(app.getHttpServer())
+        .get('/api/tyre-sets/due-for-swap')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const byId = new Map<string, { nextWorkshopOrder: unknown }>(
+        res.body.data.map((row: { id: string }) => [row.id, row]),
+      );
+      expect(byId.get(dueSet.id)?.nextWorkshopOrder).toEqual({
+        id: next.id,
+        orderNumber: 'WO-1123-NEXT',
+        scheduledStartAt: at(1, 8).toISOString(),
+      });
+      expect(byId.get(unbookedSet.id)?.nextWorkshopOrder).toBeNull();
+
+      const csv = await request(app.getHttpServer())
+        .get('/api/tyre-sets/due-for-swap/export')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(csv.text.split('\n')[0]).toContain(
+        'appointment_at,workshop_order_number,condition',
+      );
+      expect(csv.text).toContain(`${at(1, 8).toISOString()},WO-1123-NEXT`);
+    } finally {
+      clock.setOverride(null);
+    }
+  });
+
+  it.each([
+    ['/api/tyre-sets/due-for-swap/export', 'ACCOUNTING'],
+    ['/api/tyre-sets/due-for-swap/export', 'TECH'],
+    ['/api/tyre-sets/due-for-swap', 'ACCOUNTING'],
+  ] as const)(
+    'returns 403 for GET %s as %s',
+    async (path, role) => {
       await tenantPrisma.tenantMember.updateMany({
         where: { tenant_id: tenantId, user_id: userId },
         data: { role },
       });
       try {
         await request(app.getHttpServer())
-          .get('/api/tyre-sets/due-for-swap/export')
+          .get(path)
           .set('Authorization', `Bearer ${authToken}`)
           .expect(403);
       } finally {
@@ -1069,5 +1225,190 @@ describe('Tyre storage (e2e)', () => {
       },
     });
     expect(checkInCount).toBe(2);
+  });
+
+  describe('one-transaction create (AUT-1128)', () => {
+    const fourWheels = (extra: Record<string, unknown> = {}) =>
+      (['FL', 'FR', 'RL', 'RR'] as const).map((position) => ({
+        position,
+        treadMiddleMm: 6,
+        season: 'WINTER',
+        brand: position.startsWith('F') ? 'Front brand' : 'Rear brand',
+        model: 'Alpin',
+        size: position.startsWith('F') ? '225/45 R17' : '245/40 R17',
+        dot: position.startsWith('F') ? '2321' : '1822',
+        ...extra,
+      }));
+
+    const postSet = (
+      body: object,
+      options: { key?: string; token?: string } = {},
+    ) => {
+      const req = request(app.getHttpServer())
+        .post('/api/tyre-sets')
+        .set('Authorization', options.token ?? `Bearer ${authToken}`);
+      if (options.key) req.set('Idempotency-Key', options.key);
+      return req.send(body);
+    };
+
+    const baseBody = (label: string, extra: object = {}) => ({
+      customerId,
+      vehicleId,
+      locationId: storageLocationId,
+      label,
+      season: 'WINTER',
+      ...extra,
+    });
+
+    const counts = async () => ({
+      sets: await tenantPrisma.tyreSet.count({
+        where: { tenant_id: tenantId },
+      }),
+      events: await tenantPrisma.tyreSetEvent.count({
+        where: { tenant_id: tenantId },
+      }),
+      measurements: await tenantPrisma.tyreMeasurement.count({
+        where: { tenant_id: tenantId },
+      }),
+    });
+
+    it('creates set, CHECK_IN event and measurement in one request', async () => {
+      const res = await postSet(
+        baseBody('One step', { binLabel: ' a7 ', wheels: fourWheels() }),
+      ).expect(201);
+      expect(res.body).toMatchObject({
+        status: 'IN_STORAGE',
+        locationId: storageLocationId,
+        binLabel: 'A7',
+        brand: 'Front brand',
+        model: 'Alpin',
+        dimension: '225/45 R17',
+      });
+      expect(res.body.latestMeasurement.wheels).toHaveLength(4);
+      const events = await tenantPrisma.tyreSetEvent.findMany({
+        where: { tenant_id: tenantId, tyre_set_id: res.body.id },
+      });
+      expect(events).toHaveLength(1);
+      expect(events[0].event_type).toBe('CHECK_IN');
+      expect(events[0].to_location_id).toBe(storageLocationId);
+      const measurements = await tenantPrisma.tyreMeasurement.findMany({
+        where: { tenant_id: tenantId, tyre_set_id: res.body.id },
+      });
+      expect(measurements).toHaveLength(1);
+      expect(measurements[0].tyre_set_event_id).toBe(events[0].id);
+    });
+
+    it('writes nothing when the measurement is invalid', async () => {
+      const before = await counts();
+      const invalid = await postSet(
+        baseBody('Atomic invalid', {
+          wheels: fourWheels({
+            mediaId: '11111111-1111-4111-8111-111111111111',
+          }),
+        }),
+      ).expect(400);
+      expect(invalid.body.code).toBe('TYRE_MEASUREMENT_MEDIA_INVALID');
+      await postSet(
+        baseBody('Atomic range', {
+          wheels: [{ ...fourWheels()[0], treadMiddleMm: -1 }],
+        }),
+      ).expect(400);
+      await postSet(
+        baseBody('Atomic no vehicle', {
+          vehicleId: undefined,
+          wheels: fourWheels(),
+        }),
+      ).expect(422);
+      expect(await counts()).toEqual(before);
+    });
+
+    it('rolls back set and CHECK_IN when the measurement write fails in the transaction', async () => {
+      const before = await counts();
+      const failed = await postSet(
+        baseBody('Atomic rollback', {
+          wheels: fourWheels({ dot: '0099' }),
+        }),
+      ).expect(400);
+      expect(failed.body.code).toBe('TYRE_DOT_INVALID_WEEK');
+      expect(await counts()).toEqual(before);
+      expect(
+        await tenantPrisma.tyreSet.count({
+          where: { tenant_id: tenantId, label: 'Atomic rollback' },
+        }),
+      ).toBe(0);
+    });
+
+    it('returns the first set for a repeated Idempotency-Key', async () => {
+      const key = `idem-${Date.now()}-same`;
+      const body = baseBody('Idempotent', { wheels: fourWheels() });
+      const first = await postSet(body, { key }).expect(201);
+      const second = await postSet(body, { key }).expect(200);
+      expect(second.body.id).toBe(first.body.id);
+      expect(
+        await tenantPrisma.tyreSet.count({
+          where: { tenant_id: tenantId, label: 'Idempotent' },
+        }),
+      ).toBe(1);
+    });
+
+    it('rejects the same key with a different payload', async () => {
+      const key = `idem-${Date.now()}-diff`;
+      await postSet(baseBody('Idem diff'), { key }).expect(201);
+      const conflict = await postSet(baseBody('Idem diff other'), {
+        key,
+      }).expect(409);
+      expect(conflict.body.code).toBe('TYRE_SET_IDEMPOTENCY_CONFLICT');
+    });
+
+    it('does not share keys across users', async () => {
+      const key = `idem-${Date.now()}-user`;
+      const otherUser = await createMemberBearer(
+        prisma,
+        app.get(AuthService),
+        tenantFixture,
+        'OWNER',
+      );
+      const owner = await prisma.user.update({
+        where: { firebaseUid: `e2e-owner-${tenantId}` },
+        data: { active_site_id: siteId },
+      });
+      await tenantPrisma.siteMembership.create({
+        data: { tenant_id: tenantId, user_id: owner.id, site_id: siteId },
+      });
+      const mine = await postSet(baseBody('Idem user'), { key }).expect(201);
+      const theirs = await postSet(baseBody('Idem user'), {
+        key,
+        token: otherUser,
+      }).expect(201);
+      expect(theirs.body.id).not.toBe(mine.body.id);
+    });
+
+    it.each(['TECH', 'ACCOUNTING'] as const)(
+      'refuses a one-step create for %s with 403 and writes nothing',
+      async (role) => {
+        const before = await counts();
+        await tenantPrisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId, user_id: userId },
+          data: { role },
+        });
+        try {
+          await postSet(baseBody('Role denied', { wheels: fourWheels() }), {
+            key: `idem-${Date.now()}-${role}`,
+          }).expect(403);
+        } finally {
+          await tenantPrisma.tenantMember.updateMany({
+            where: { tenant_id: tenantId, user_id: userId },
+            data: { role: 'ADMIN' },
+          });
+        }
+        expect(await counts()).toEqual(before);
+      },
+    );
+
+    it('creates without wheels like before', async () => {
+      const res = await postSet(baseBody('No wheels')).expect(201);
+      expect(res.body.status).toBe('IN_STORAGE');
+      expect(res.body.latestMeasurement).toBeNull();
+    });
   });
 });

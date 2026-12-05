@@ -27,6 +27,9 @@ export function toRenderableInvoiceSnapshot(
     notes: snapshot.notes,
     tax_mode: snapshot.tax_mode,
     customer: snapshot.customer,
+    ...(snapshot.ordering_customer
+      ? { ordering_customer: snapshot.ordering_customer }
+      : {}),
     vehicle: snapshot.vehicle,
     items: snapshot.items.map((item) => ({
       description: item.description,

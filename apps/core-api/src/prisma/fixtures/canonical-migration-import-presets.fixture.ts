@@ -15,6 +15,8 @@ export async function seedCanonicalMigrationImportPresets(
   await seedCanonicalMigrationImportSource(prisma, tenantId);
 
   const entityTypes: ImportEntityType[] = [
+    ImportEntityType.LABOR_PRICE_GROUP,
+    ImportEntityType.LABOR_STANDARD_TIME,
     ImportEntityType.CUSTOMER,
     ImportEntityType.VEHICLE,
     ImportEntityType.VENDOR,

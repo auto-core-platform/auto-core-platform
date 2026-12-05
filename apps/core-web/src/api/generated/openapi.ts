@@ -493,6 +493,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the purchase order list (ADR-0035) */
+        get: operations["PurchaseController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders/{id}": {
         parameters: {
             query?: never;
@@ -551,6 +568,23 @@ export interface paths {
         get: operations["PurchaseInvoiceController_findAll"];
         put?: never;
         post: operations["PurchaseInvoiceController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-invoices/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the incoming bill list (ADR-0035) */
+        get: operations["PurchaseInvoiceController_cappedCount"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -907,6 +941,23 @@ export interface paths {
         get: operations["VendorController_findAll"];
         put?: never;
         post: operations["VendorController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the supplier list (ADR-0035) */
+        get: operations["VendorController_cappedCount"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1736,6 +1787,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["AccountingExportReadinessController_readiness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/legacy-open-items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/legacy-open-items/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_exportCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/finance/legacy-open-items/customers/{customerId}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LegacyOpenItemController_customerSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4039,6 +4138,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/credit-notes/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the credit note list (ADR-0035) */
+        get: operations["CreditNotesController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/credit-notes": {
         parameters: {
             query?: never;
@@ -4046,6 +4162,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** List credit notes. Offset page by default; `pagination=cursor` returns a keyset page (ADR-0035). */
         get: operations["CreditNotesController_list"];
         put?: never;
         post?: never;
@@ -6439,6 +6556,9 @@ export interface components {
             formatLocale: string;
             effectiveCapabilities: components["schemas"]["EffectiveCapabilitiesDto"] | null;
             bankReconciliationEnabled: boolean;
+            tyreQrScanEnabled: boolean;
+            tyrePrepareListEnabled: boolean;
+            tyreStorageReceiptEnabled: boolean;
             customFieldsEnabled?: boolean;
         };
         SwitchTenantDto: {
@@ -6895,6 +7015,14 @@ export interface components {
         ReceivePurchaseOrderDto: {
             items: components["schemas"]["ReceiveItemDto"][];
         };
+        PurchaseOrderPaginatedResponseDto: {
+            data: components["schemas"]["PurchaseOrderResponseDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        PurchaseOrderCursorPageResponseDto: {
+            data: components["schemas"]["PurchaseOrderResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
         UpdatePurchaseOrderDto: {
             /**
              * @description Target site ID to retarget this purchase order to (DRAFT only)
@@ -6983,6 +7111,10 @@ export interface components {
         PurchaseInvoicePaginatedResponseDto: {
             data: components["schemas"]["PurchaseInvoiceResponseDto"][];
             meta: components["schemas"]["PaginationMetaDto"];
+        };
+        PurchaseInvoiceCursorPageResponseDto: {
+            data: components["schemas"]["PurchaseInvoiceResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
         };
         UnbilledReceiptItemDto: {
             purchaseOrderItemId: string;
@@ -7358,6 +7490,14 @@ export interface components {
             activeSiteId: string | null;
         };
         CreateVendorDto: Record<string, never>;
+        VendorPaginatedResponseDto: {
+            data: components["schemas"]["VendorResponseDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        VendorCursorPageResponseDto: {
+            data: components["schemas"]["VendorResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
         UpdateVendorDto: Record<string, never>;
         VendorArticleCatalogItemDto: {
             /** @example item-uuid */
@@ -7436,6 +7576,8 @@ export interface components {
         };
         /** @enum {string} */
         CustomerBlockLevel: "NONE" | "INVOICING" | "ALL";
+        /** @enum {string} */
+        CustomerSalutation: "MR" | "MS" | "NEUTRAL" | "COMPANY";
         CustomerResponseDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -7455,6 +7597,7 @@ export interface components {
             contact_email_ok?: boolean;
             phone?: string | null;
             vat_id?: string | null;
+            default_bill_to_customer_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -7462,6 +7605,12 @@ export interface components {
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -7923,8 +8072,19 @@ export interface components {
             address_zip?: string;
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
+            /**
+             * Format: uuid
+             * @description Different payer (bill-to customer); prefilled on new orders.
+             */
+            default_bill_to_customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -8019,6 +8179,14 @@ export interface components {
             pageCount: number;
             hasMore: boolean;
         };
+        CustomerBillToSummaryDto: {
+            id: string;
+            /** @enum {string} */
+            type: "PRIVATE" | "COMPANY";
+            company_name?: string | null;
+            first_name: string;
+            last_name: string;
+        };
         CustomerDetailResponseDto: {
             readonly legacy_ids: components["schemas"]["LegacyIdDto"][];
             id: string;
@@ -8057,6 +8225,7 @@ export interface components {
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
             default_bill_to_customer_id?: string | null;
+            default_bill_to_customer?: components["schemas"]["CustomerBillToSummaryDto"] | null;
             labor_price_group_id?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
@@ -8075,8 +8244,19 @@ export interface components {
             address_zip?: string;
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
+            /**
+             * Format: uuid
+             * @description Different payer (bill-to customer); prefilled on new orders.
+             */
+            default_bill_to_customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -8381,6 +8561,51 @@ export interface components {
             tenantWideBlockers: components["schemas"]["AccountingExportBlockerDto"][];
             data: components["schemas"]["AccountingExportReadinessDocumentDto"][];
             meta: components["schemas"]["AccountingExportReadinessMetaDto"];
+        };
+        LegacyOpenItemCustomerOptionDto: {
+            customer_id: string;
+            customer_name: string;
+        };
+        LegacyOpenItemResponseDto: {
+            id: string;
+            customer_id: string | null;
+            customer_name: string;
+            doc_type: string;
+            doc_no: string;
+            doc_date: string;
+            due_date: string | null;
+            currency: string;
+            original_amount: string;
+            remaining_amount: string;
+            overdue: boolean;
+        };
+        LegacyOpenItemCustomerTotalDto: {
+            customer_id: string | null;
+            customer_name: string;
+            count: number;
+            remaining_amount: string;
+        };
+        LegacyOpenItemTotalsDto: {
+            remaining_amount: string;
+            by_customer: components["schemas"]["LegacyOpenItemCustomerTotalDto"][];
+        };
+        LegacyOpenItemListResponseDto: {
+            as_of: string | null;
+            page: number;
+            page_size: number;
+            /** @description Items in the filtered snapshot */
+            total: number;
+            customers: components["schemas"]["LegacyOpenItemCustomerOptionDto"][];
+            items: components["schemas"]["LegacyOpenItemResponseDto"][];
+            totals: components["schemas"]["LegacyOpenItemTotalsDto"];
+        };
+        LegacyOpenItemCustomerSummaryDto: {
+            customer_id: string;
+            as_of: string | null;
+            count: number;
+            overdue_count: number;
+            net_open_amount: string;
+            currency: string;
         };
         BankMatchReasonDto: {
             /** @enum {string} */
@@ -8932,6 +9157,7 @@ export interface components {
             contact_email_ok?: boolean;
             phone?: string | null;
             vat_id?: string | null;
+            default_bill_to_customer_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -8939,6 +9165,12 @@ export interface components {
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -9054,6 +9286,11 @@ export interface components {
             createPickerlTask?: boolean;
             /** Format: uuid */
             customerId?: string;
+            /**
+             * Format: uuid
+             * @description Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to.
+             */
+            billToCustomerId?: string | null;
             /** Format: uuid */
             vehicleId: string;
             purpose?: components["schemas"]["WorkshopOrderPurpose"];
@@ -9080,6 +9317,19 @@ export interface components {
             last_name: string;
             email?: string | null;
             phone?: string | null;
+        };
+        WorkshopBillToCustomerDto: {
+            id: string;
+            /** @enum {string} */
+            type: "PRIVATE" | "COMPANY";
+            company_name?: string | null;
+            first_name: string;
+            last_name: string;
+            email?: string | null;
+            phone?: string | null;
+            /** @enum {string} */
+            block_level?: "NONE" | "INVOICING" | "ALL";
+            block_reason?: string | null;
         };
         WorkshopVehicleSummaryDto: {
             id: string;
@@ -9193,6 +9443,8 @@ export interface components {
             staging_location_id?: string | null;
             stagingLocationId?: string | null;
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
+            /** @description Payer (Rechnungsempfänger) when different from the customer. */
+            bill_to_customer?: components["schemas"]["WorkshopBillToCustomerDto"] | null;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
@@ -9219,6 +9471,11 @@ export interface components {
             mechanicId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
+            /**
+             * Format: uuid
+             * @description Payer; null clears it. Rejected once the order is invoiced.
+             */
+            billToCustomerId?: string | null;
             /** Format: uuid */
             siteId?: string;
             /** Format: uuid */
@@ -11118,6 +11375,10 @@ export interface components {
             pdfGeneratedAt?: string | null;
             pdfGenerationError?: string | null;
         };
+        CreditNoteCursorPageResponseDto: {
+            data: components["schemas"]["CreditNoteResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
         CreditNotePartialLineDto: {
             originalItemId: string;
             /** @example 1.000 */
@@ -12715,6 +12976,12 @@ export interface components {
         ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP";
         /** @enum {string} */
         ImportJobStatus: "DRY_RUN_DONE" | "APPLYING" | "APPLIED" | "FAILED" | "CANCELLED" | "UNDONE" | "PARTIALLY_UNDONE" | "UNDOING";
+        ImportStockValueTotalsDto: {
+            /** @description Planned stock value in EUR (two decimals). */
+            total: string;
+            control: string | null;
+            difference: string | null;
+        };
         ImportJobTotalsDto: {
             rows: number;
             create: number;
@@ -12722,6 +12989,7 @@ export interface components {
             skip: number;
             error: number;
             flagged_jumps?: number;
+            stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             custom_field_counts?: {
                 [key: string]: number;
             };
@@ -12869,7 +13137,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -12918,6 +13186,27 @@ export interface components {
              *         ]
              *       },
              *       {
+             *         "entity_type": "LABOR_PRICE_GROUP",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "code",
+             *           "name",
+             *           "hourly_rate"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "LABOR_STANDARD_TIME",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "make",
+             *           "code",
+             *           "model",
+             *           "standard_aw"
+             *         ]
+             *       },
+             *       {
              *         "entity_type": "VEHICLE_PARTY",
              *         "wizard": false,
              *         "required_fields": [
@@ -12934,6 +13223,24 @@ export interface components {
              *           "external_id",
              *           "vehicle_external_id",
              *           "kind"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "LEGACY_OPEN_ITEM",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "customer_external_id",
+             *           "legal_entity_code",
+             *           "doc_type",
+             *           "doc_no",
+             *           "doc_date",
+             *           "currency",
+             *           "original_amount",
+             *           "remaining_amount",
+             *           "balance_as_of",
+             *           "instalments",
+             *           "legal_hold"
              *         ]
              *       },
              *       {
@@ -12954,6 +13261,18 @@ export interface components {
              *           "name",
              *           "unit",
              *           "retail_price"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "STOCK_OPENING_BALANCE",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "part_external_id",
+             *           "site_code",
+             *           "bin_code",
+             *           "quantity",
+             *           "unit_cost"
              *         ]
              *       },
              *       {
@@ -13212,6 +13531,12 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        TyreSetNextWorkshopOrderDto: {
+            id: string;
+            orderNumber: string;
+            /** Format: date-time */
+            scheduledStartAt: string;
+        };
         TyreSetResponseDto: {
             id: string;
             customerId: string;
@@ -13236,6 +13561,8 @@ export interface components {
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
+            /** @description Due-for-swap list only: earliest open scheduled order of the same vehicle and site. */
+            nextWorkshopOrder?: components["schemas"]["TyreSetNextWorkshopOrderDto"] | null;
             customerName?: string;
             vehiclePlate?: string | null;
             customerPhone?: string | null;
@@ -13249,42 +13576,6 @@ export interface components {
             FR?: number;
             RL?: number;
             RR?: number;
-        };
-        CreateTyreSetDto: {
-            customerId: string;
-            vehicleId?: string;
-            locationId?: string;
-            label: string;
-            season: components["schemas"]["TyreSeason"];
-            /** @default 4 */
-            tyreCount: number;
-            rimType?: components["schemas"]["TyreRimType"];
-            brand?: string;
-            model?: string;
-            /** @example 245/45 R18 */
-            dimension?: string;
-            dotCodes?: string[];
-            treadDepthMm?: components["schemas"]["TreadDepthDto"];
-            conditionNotes?: string;
-            binLabel?: string;
-            /** Format: date */
-            plannedSwapOn?: string;
-        };
-        UpdateTyreSetDto: {
-            vehicleId?: Record<string, never>;
-            label?: string;
-            season?: components["schemas"]["TyreSeason"];
-            tyreCount?: number;
-            rimType?: components["schemas"]["TyreRimType"];
-            brand?: Record<string, never>;
-            model?: Record<string, never>;
-            dimension?: Record<string, never>;
-            dotCodes?: string[];
-            treadDepthMm?: components["schemas"]["TreadDepthDto"];
-            conditionNotes?: Record<string, never>;
-            binLabel?: Record<string, never>;
-            /** Format: date */
-            plannedSwapOn?: string;
         };
         CreateTyreWheelDto: {
             /** @enum {string} */
@@ -13311,6 +13602,51 @@ export interface components {
             dot?: string | null;
             /** Format: uuid */
             mediaId?: string | null;
+        };
+        CreateTyreSetDto: {
+            customerId: string;
+            vehicleId?: string;
+            locationId?: string;
+            label: string;
+            season: components["schemas"]["TyreSeason"];
+            /** @default 4 */
+            tyreCount: number;
+            rimType?: components["schemas"]["TyreRimType"];
+            brand?: string;
+            model?: string;
+            /** @example 245/45 R18 */
+            dimension?: string;
+            dotCodes?: string[];
+            treadDepthMm?: components["schemas"]["TreadDepthDto"];
+            conditionNotes?: string;
+            binLabel?: string;
+            /** Format: date */
+            plannedSwapOn?: string;
+            /** @description Measurement recorded with the CHECK_IN; requires vehicleId and locationId. */
+            wheels?: components["schemas"]["CreateTyreWheelDto"][];
+            /**
+             * @description Weight class for the readings; defaults to UP_TO_3500_KG.
+             * @enum {string}
+             */
+            weightClass?: "UP_TO_3500_KG" | "OVER_3500_KG";
+            workshopOrderId?: string;
+            odometer?: number;
+        };
+        UpdateTyreSetDto: {
+            vehicleId?: Record<string, never>;
+            label?: string;
+            season?: components["schemas"]["TyreSeason"];
+            tyreCount?: number;
+            rimType?: components["schemas"]["TyreRimType"];
+            brand?: Record<string, never>;
+            model?: Record<string, never>;
+            dimension?: Record<string, never>;
+            dotCodes?: string[];
+            treadDepthMm?: components["schemas"]["TreadDepthDto"];
+            conditionNotes?: Record<string, never>;
+            binLabel?: Record<string, never>;
+            /** Format: date */
+            plannedSwapOn?: string;
         };
         TyreSetLocationActionDto: {
             locationId?: string;
@@ -15009,14 +15345,23 @@ export interface operations {
     PurchaseController_findAll: {
         parameters: {
             query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: number;
                 page?: number;
                 pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
                 status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "all";
             };
-            header?: never;
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -15027,9 +15372,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
-                        data?: components["schemas"]["PurchaseOrderResponseDto"][];
-                    };
+                    "application/json": components["schemas"]["PurchaseOrderPaginatedResponseDto"] | components["schemas"]["PurchaseOrderCursorPageResponseDto"];
                 };
             };
         };
@@ -15099,6 +15442,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_cappedCount: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                page?: number;
+                pageSize?: number;
+                pagination?: "offset" | "cursor";
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                sortField?: string;
+                status?: string;
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
                 };
             };
         };
@@ -15285,14 +15661,26 @@ export interface operations {
     PurchaseInvoiceController_findAll: {
         parameters: {
             query: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: number;
                 order: string;
                 page: string;
                 pageSize: string;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
                 sortBy: string;
+                sortDirection?: "asc" | "desc";
+                /** @description Cursor mode only: `due_date` (default), `invoice_date`, `createdAt` or `vendor_invoice_number`. */
+                sortField?: string;
                 status: string;
                 vendorId: string;
             };
-            header?: never;
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -15303,7 +15691,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PurchaseInvoicePaginatedResponseDto"];
+                    "application/json": components["schemas"]["PurchaseInvoicePaginatedResponseDto"] | components["schemas"]["PurchaseInvoiceCursorPageResponseDto"];
                 };
             };
         };
@@ -15327,6 +15715,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseInvoiceResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseInvoiceController_cappedCount: {
+        parameters: {
+            query?: {
+                status?: string;
+                vendorId?: string;
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
                 };
             };
         };
@@ -15989,13 +16401,22 @@ export interface operations {
     VendorController_findAll: {
         parameters: {
             query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: number;
                 page?: number;
                 pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
             };
-            header?: never;
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -16006,9 +16427,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
-                        data?: components["schemas"]["VendorResponseDto"][];
-                    };
+                    "application/json": components["schemas"]["VendorPaginatedResponseDto"] | components["schemas"]["VendorCursorPageResponseDto"];
                 };
             };
         };
@@ -16032,6 +16451,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorResponseDto"];
+                };
+            };
+        };
+    };
+    VendorController_cappedCount: {
+        parameters: {
+            query: {
+                page: string;
+                pageSize: string;
+                search?: string;
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
                 };
             };
         };
@@ -17602,6 +18046,73 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AccountingExportReadinessResponseDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemController_list: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                /** @description Only items past their due date */
+                overdue?: boolean;
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemListResponseDto"];
+                };
+            };
+        };
+    };
+    LegacyOpenItemController_exportCsv: {
+        parameters: {
+            query?: {
+                customerId?: string;
+                /** @description Only items past their due date */
+                overdue?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    LegacyOpenItemController_customerSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customerId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LegacyOpenItemCustomerSummaryDto"];
                 };
             };
         };
@@ -21995,15 +22506,15 @@ export interface operations {
             };
         };
     };
-    CreditNotesController_list: {
+    CreditNotesController_cappedCount: {
         parameters: {
             query?: {
-                limit?: number;
                 originalInvoiceId?: string;
-                page?: number;
                 search?: string;
             };
-            header?: never;
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -22014,9 +22525,43 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
+                };
+            };
+        };
+    };
+    CreditNotesController_list: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                limit?: number;
+                originalInvoiceId?: string;
+                page?: number;
+                /** @description Use `cursor` for ADR-0035 keyset paging (needs the Scope Context header). Omit keeps page/limit. */
+                pagination?: "offset" | "cursor";
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                /** @description Cursor mode only: `createdAt` (default) or `date`. */
+                sortField?: "createdAt" | "date";
+            };
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["PaginatedResponseDto"] & {
                         data?: components["schemas"]["CreditNoteResponseDto"][];
-                    };
+                    }) | components["schemas"]["CreditNoteCursorPageResponseDto"];
                 };
             };
         };
@@ -24755,7 +25300,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -24790,7 +25335,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -24862,7 +25407,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 sourceSystem: string;
             };
             header?: never;
@@ -25388,7 +25933,10 @@ export interface operations {
     TyreStorageController_create: {
         parameters: {
             query?: never;
-            header?: never;
+            header?: {
+                /** @description Repeats with the same key and payload return the first set (200). */
+                "Idempotency-Key"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -25398,6 +25946,14 @@ export interface operations {
             };
         };
         responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreSetResponseDto"];
+                };
+            };
             201: {
                 headers: {
                     [name: string]: unknown;

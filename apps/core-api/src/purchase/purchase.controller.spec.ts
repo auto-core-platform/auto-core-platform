@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common/constants';
 const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
 import { PurchaseController } from './purchase.controller.js';
+import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseService } from './purchase.service.js';
 import type { PurchaseOrderWithRelations } from './purchase.service.js';
 import { PurchaseOrderResponseDto } from './dto/purchase-order-response.dto.js';
@@ -68,7 +69,10 @@ describe('PurchaseController', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PurchaseController],
-      providers: [{ provide: PurchaseService, useValue: service }],
+      providers: [
+        { provide: PurchaseService, useValue: service },
+        { provide: PurchaseOrderListService, useValue: {} },
+      ],
     }).compile();
 
     controller = module.get<PurchaseController>(PurchaseController);
@@ -174,7 +178,7 @@ describe('PurchaseController', () => {
         { data: [sampleOrder], total: 1 },
         query,
       );
-      expect(result.meta.page).toBe(2);
+      expect(result).toMatchObject({ meta: { page: 2 } });
     });
 
     it('uses legacy list path for open/all status without other filters', async () => {

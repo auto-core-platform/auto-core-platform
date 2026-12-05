@@ -1,0 +1,212 @@
+import { ImportRowAction, Prisma } from '@prisma/client';
+import { ApplyRowStaleError } from './import-apply.errors.js';
+import { ImportAuditWriter } from './import-audit.writer.js';
+import {
+  applyLegacyOpenItemRow,
+  openItemRetainUntil,
+  publishOpenItemSnapshot,
+} from './legacy-open-item-import.apply.js';
+import type { NormalizedOpenItemRow } from './legacy-open-item-import.logic.js';
+
+const ITEM: NormalizedOpenItemRow = {
+  external_id: 'OI001',
+  document_external_id: 'H001',
+  customer_external_id: 'C001',
+  customer_id: 'customer-1',
+  legal_entity_code: 'SELLER_A',
+  legal_entity_id: 'entity-1',
+  site_code: null,
+  item_type: 'INVOICE',
+  doc_no: 'OLD-001',
+  doc_date: '2026-09-30',
+  due_date: '2026-10-14',
+  currency: 'EUR',
+  original_amount: '120.00',
+  remaining_amount: '70.00',
+  balance_as_of: '2026-11-01',
+  instalments: [],
+  legal_hold: false,
+};
+
+function makeTx(existing: { id: string; payload_sha256: string } | null) {
+  const created: Prisma.LegacyDocumentUncheckedCreateInput[] = [];
+  const tx = {
+    importJob: {
+      findFirst: jest.fn().mockResolvedValue({ migration_run_id: 'run-1' }),
+    },
+    customer: { findFirst: jest.fn().mockResolvedValue({ id: 'customer-1' }) },
+    legacyDocument: {
+      findFirst: jest.fn().mockResolvedValue(existing),
+      create: jest.fn(
+        async ({
+          data,
+        }: {
+          data: Prisma.LegacyDocumentUncheckedCreateInput;
+        }) => {
+          created.push(data);
+          return { id: 'doc-1' };
+        },
+      ),
+      updateMany: jest.fn().mockResolvedValue({ count: 3 }),
+      aggregate: jest.fn().mockResolvedValue({
+        _sum: { remaining_amount: new Prisma.Decimal('58') },
+      }),
+    },
+    importJobRow: { update: jest.fn().mockResolvedValue({}) },
+    migrationRun: {
+      findFirst: jest.fn().mockResolvedValue({
+        legal_entity_id: 'entity-1',
+        manifest_json: {
+          kind: 'open_items_snapshot',
+          open_items_as_of: ITEM.balance_as_of,
+        },
+      }),
+      updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+    },
+    invoice: { create: jest.fn() },
+    payment: { create: jest.fn() },
+    invoiceSettlement: { create: jest.fn() },
+  };
+  return { tx, created };
+}
+
+const audit = {
+  writeEntityAudit: jest.fn().mockResolvedValue(undefined),
+} as unknown as ImportAuditWriter;
+
+const ctx = {
+  tenantId: 'tenant-a',
+  job: { id: 'job-1', source_system: 'legacy-dms', options_json: {} },
+  actorUserId: 'user-1',
+  audit,
+};
+
+const row = {
+  row_no: 2,
+  action: ImportRowAction.CREATE,
+  entity_id: null,
+  external_id: 'OI001',
+  normalized_json: ITEM as unknown as Prisma.JsonObject,
+};
+
+describe('applyLegacyOpenItemRow', () => {
+  it('stores one OPEN_ITEM legacy document and never touches invoices or payments', async () => {
+    const { tx, created } = makeTx(null);
+    await applyLegacyOpenItemRow(
+      tx as unknown as Prisma.TransactionClient,
+      ctx,
+      row,
+    );
+    expect(created).toHaveLength(1);
+    expect(created[0]).toMatchObject({
+      doc_type: 'OPEN_ITEM',
+      origin: 'PRIOR_SYSTEM',
+      migration_run_id: 'run-1',
+      customer_id: 'customer-1',
+      legal_hold: false,
+    });
+    expect((created[0].remaining_amount as Prisma.Decimal).toString()).toBe(
+      '70',
+    );
+    expect((created[0].gross_total as Prisma.Decimal).toString()).toBe('120');
+    expect(created[0].retain_until).toEqual(
+      new Date('2033-12-31T00:00:00.000Z'),
+    );
+    expect(tx.invoice.create).not.toHaveBeenCalled();
+    expect(tx.payment.create).not.toHaveBeenCalled();
+    expect(tx.invoiceSettlement.create).not.toHaveBeenCalled();
+  });
+
+  it('treats an identical replay as a no-op and a changed row as stale', async () => {
+    const first = makeTx(null);
+    await applyLegacyOpenItemRow(
+      first.tx as unknown as Prisma.TransactionClient,
+      ctx,
+      row,
+    );
+    const sha = (
+      first.tx.legacyDocument.create.mock.calls[0][0] as {
+        data: { payload_sha256: string };
+      }
+    ).data.payload_sha256;
+
+    const replay = makeTx({ id: 'doc-1', payload_sha256: sha });
+    await applyLegacyOpenItemRow(
+      replay.tx as unknown as Prisma.TransactionClient,
+      ctx,
+      row,
+    );
+    expect(replay.tx.legacyDocument.create).not.toHaveBeenCalled();
+
+    const changed = makeTx({ id: 'doc-1', payload_sha256: 'f'.repeat(64) });
+    await expect(
+      applyLegacyOpenItemRow(
+        changed.tx as unknown as Prisma.TransactionClient,
+        ctx,
+        row,
+      ),
+    ).rejects.toBeInstanceOf(ApplyRowStaleError);
+  });
+
+  it.each([
+    ['legal entity', { legal_entity_id: 'entity-2' }],
+    ['snapshot date', { balance_as_of: '2026-01-01' }],
+  ])('refuses a row whose %s differs from the run', async (_name, change) => {
+    const { tx } = makeTx(null);
+    await expect(
+      applyLegacyOpenItemRow(tx as unknown as Prisma.TransactionClient, ctx, {
+        ...row,
+        normalized_json: { ...ITEM, ...change },
+      }),
+    ).rejects.toBeInstanceOf(ApplyRowStaleError);
+    expect(tx.legacyDocument.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a row whose customer vanished since the preview', async () => {
+    const { tx } = makeTx(null);
+    tx.customer.findFirst.mockResolvedValue(null);
+    await expect(
+      applyLegacyOpenItemRow(
+        tx as unknown as Prisma.TransactionClient,
+        ctx,
+        row,
+      ),
+    ).rejects.toBeInstanceOf(ApplyRowStaleError);
+    expect(tx.legacyDocument.create).not.toHaveBeenCalled();
+  });
+});
+
+describe('publishOpenItemSnapshot', () => {
+  it('supersedes older snapshots of the legal entity and keeps them', async () => {
+    const { tx } = makeTx(null);
+    await publishOpenItemSnapshot(
+      tx as unknown as Prisma.TransactionClient,
+      'tenant-a',
+      'run-2',
+    );
+    expect(tx.legacyDocument.updateMany).toHaveBeenCalledWith({
+      where: expect.objectContaining({
+        tenant_id: 'tenant-a',
+        doc_type: 'OPEN_ITEM',
+        legal_entity_id: 'entity-1',
+        migration_run_id: { not: 'run-2' },
+        superseded_by_run_id: null,
+      }),
+      data: { superseded_by_run_id: 'run-2' },
+    });
+    expect(tx.migrationRun.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: {
+          status: 'APPLIED',
+          manifest_json: expect.objectContaining({ control_sum: '58.00' }),
+        },
+      }),
+    );
+  });
+});
+
+it('retains an open item until 31 December seven years after the document year', () => {
+  expect(openItemRetainUntil('2024-02-29')).toEqual(
+    new Date('2031-12-31T00:00:00.000Z'),
+  );
+});

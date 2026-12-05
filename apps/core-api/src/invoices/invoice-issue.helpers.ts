@@ -1,4 +1,8 @@
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { InvoiceStatus, Prisma, WorkshopOrderStatus } from '@prisma/client';
 import {
   assertInvoiceHasSourceDocument,
@@ -36,6 +40,30 @@ export function assertInvoiceEligibleForIssue(invoice: {
     sales_order_id: invoice.sales_order_id ?? null,
     vehicle_sale_id: invoice.vehicle_sale_id ?? null,
   });
+}
+
+export const INVOICE_BILL_TO_CHANGED_CODE = 'INVOICE_BILL_TO_CHANGED';
+
+/** The draft was made out to the payer of that moment; it must still be the order's payer when it is issued. */
+export function assertInvoicePayerMatchesOrder(invoice: {
+  customer_id: string;
+  workshop_order?: {
+    customer_id: string | null;
+    bill_to_customer_id: string | null;
+  } | null;
+}): void {
+  const order = invoice.workshop_order;
+  if (!order) {
+    return;
+  }
+  const payerId = order.bill_to_customer_id ?? order.customer_id;
+  if (payerId !== invoice.customer_id) {
+    throw new ConflictException({
+      code: INVOICE_BILL_TO_CHANGED_CODE,
+      message:
+        'The bill-to customer of the order changed after the draft was created. Create the draft again.',
+    });
+  }
 }
 
 export async function executeIssueInvoice(
@@ -99,6 +127,7 @@ export async function executeIssueInvoice(
   }
 
   assertInvoiceEligibleForIssue(invoice);
+  assertInvoicePayerMatchesOrder(invoice);
 
   if (invoice.customer) {
     await assertCustomerNotBlocked({

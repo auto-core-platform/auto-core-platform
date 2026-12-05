@@ -677,7 +677,12 @@ describe('Tyre measurements (e2e)', () => {
 
   it('allows TECH to upload, list, and attach tyre photos on a work order without a check-in', async () => {
     const pngBytes = await sharp({
-      create: { width: 4, height: 4, channels: 3, background: { r: 10, g: 20, b: 30 } },
+      create: {
+        width: 4,
+        height: 4,
+        channels: 3,
+        background: { r: 10, g: 20, b: 30 },
+      },
     })
       .png()
       .toBuffer();
@@ -689,7 +694,9 @@ describe('Tyre measurements (e2e)', () => {
     });
     try {
       const uploaded = await request(app.getHttpServer())
-        .post(`/api/workshop-orders/${noCheckInOrderId}/tyre-measurements/media`)
+        .post(
+          `/api/workshop-orders/${noCheckInOrderId}/tyre-measurements/media`,
+        )
         .set('Authorization', `Bearer ${a.token}`)
         .field('client_upload_id', clientUploadId)
         .attach('file', pngBytes, 'tyre-fl.png')
@@ -704,7 +711,9 @@ describe('Tyre measurements (e2e)', () => {
       });
 
       const retried = await request(app.getHttpServer())
-        .post(`/api/workshop-orders/${noCheckInOrderId}/tyre-measurements/media`)
+        .post(
+          `/api/workshop-orders/${noCheckInOrderId}/tyre-measurements/media`,
+        )
         .set('Authorization', `Bearer ${a.token}`)
         .field('client_upload_id', clientUploadId)
         .attach('file', pngBytes, 'tyre-fl.png')
@@ -846,5 +855,51 @@ describe('Tyre measurements (e2e)', () => {
         data: { role: 'ADMIN' },
       });
     }
+  });
+
+  it('stores front-axle brand, size and every distinct DOT on a one-step create', async () => {
+    const customer = await a.db.customer.create({
+      data: {
+        tenant_id: a.tenantId,
+        first_name: 'Pilot',
+        last_name: 'Customer',
+        type: 'PRIVATE',
+      },
+    });
+    const location = await a.db.storageLocation.create({
+      data: {
+        tenant_id: a.tenantId,
+        site_id: a.site.id,
+        code: 'DOT-RACK',
+        name: 'DOT rack',
+        type: 'customer_storage',
+      },
+    });
+    const axle = (positions: string[], size: string, dot: string) =>
+      positions.map((position) => ({
+        position,
+        treadMiddleMm: 6,
+        season: 'WINTER',
+        brand: 'Axle brand',
+        size,
+        dot,
+      }));
+    const res = await request(app.getHttpServer())
+      .post('/api/tyre-sets')
+      .set('Authorization', `Bearer ${a.token}`)
+      .send({
+        customerId: customer.id,
+        vehicleId: a.vehicle.id,
+        locationId: location.id,
+        label: 'DOT mix',
+        season: 'WINTER',
+        wheels: [
+          ...axle(['FL', 'FR'], '225/45 R17', '2321'),
+          ...axle(['RL', 'RR'], '245/40 R17', '1822'),
+        ],
+      })
+      .expect(201);
+    expect(res.body.dimension).toBe('225/45 R17');
+    expect([...res.body.dotCodes].sort()).toEqual(['1822', '2321']);
   });
 });

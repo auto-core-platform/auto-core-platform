@@ -1,0 +1,450 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import request from 'supertest';
+import {
+  parseMigrationManifestJson,
+  validateMigrationBundle,
+} from '../src/import/migration-manifest.validator.js';
+import { AuthService } from '../src/auth/auth.service.js';
+import {
+  createImportTestClient,
+  setupImportE2eSuite,
+} from './helpers/import-e2e-suite.js';
+import { createTestAuthToken } from './tenant-test-utils.js';
+
+const SOURCE = 'synthetic-import';
+const HEADERS = [
+  'external_id',
+  'document_external_id',
+  'customer_external_id',
+  'legal_entity_code',
+  'site_code',
+  'doc_type',
+  'doc_no',
+  'doc_date',
+  'due_date',
+  'currency',
+  'original_amount',
+  'remaining_amount',
+  'balance_as_of',
+  'instalments',
+  'legal_hold',
+];
+const LEGAL_ENTITY = 'Synthetic Seller';
+const CUSTOMER_HEADERS = ['external_id', 'type', 'company_name'];
+
+/** ISO day relative to today, so the overdue split never depends on the calendar. */
+function day(offset: number): string {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() + offset);
+  return date.toISOString().slice(0, 10);
+}
+
+/** Raw upload bytes: serializeCsv would prefix negative amounts with an apostrophe. */
+function csv(rows: Record<string, string>[]): Buffer {
+  const lines = rows.map((row) =>
+    HEADERS.map((header) => row[header]).join(';'),
+  );
+  return Buffer.from([HEADERS.join(';'), ...lines].join('\n'), 'utf8');
+}
+
+function item(overrides: Record<string, string> = {}): Record<string, string> {
+  return {
+    external_id: 'OI001',
+    document_external_id: '',
+    customer_external_id: 'C001',
+    legal_entity_code: LEGAL_ENTITY,
+    site_code: '',
+    doc_type: 'INVOICE',
+    doc_no: 'OLD-001',
+    doc_date: day(-60),
+    due_date: day(-30),
+    currency: 'EUR',
+    original_amount: '120.00',
+    remaining_amount: '70.00',
+    balance_as_of: day(-1),
+    instalments: '[]',
+    legal_hold: 'false',
+    ...overrides,
+  };
+}
+
+const SNAPSHOT = () => [
+  item(),
+  item({
+    external_id: 'OI002',
+    doc_type: 'CREDIT_MEMO',
+    doc_no: 'OLD-C01',
+    due_date: '',
+    original_amount: '-12.00',
+    remaining_amount: '-12.00',
+  }),
+  item({
+    external_id: 'OI003',
+    customer_external_id: 'C002',
+    doc_no: 'OLD-002',
+    due_date: day(30),
+    original_amount: '30.00',
+    remaining_amount: '30.00',
+  }),
+];
+
+describe('Legacy open item import (e2e)', () => {
+  const suite = setupImportE2eSuite('aut630-open');
+  const open = createImportTestClient(suite, {
+    entityType: 'LEGACY_OPEN_ITEM',
+    sourceSystem: SOURCE,
+    headers: HEADERS,
+    auditEntityTypes: ['LegacyDocument'],
+  });
+  const customers = createImportTestClient(suite, {
+    entityType: 'CUSTOMER',
+    sourceSystem: SOURCE,
+    headers: CUSTOMER_HEADERS,
+    auditEntityTypes: ['Customer'],
+  });
+  let customerIds: Record<string, string>;
+
+  const get = (path: string, bearer = suite.token) =>
+    request(suite.app.getHttpServer())
+      .get(`/api/finance/legacy-open-items${path}`)
+      .set('Authorization', `Bearer ${bearer}`);
+
+  beforeEach(async () => {
+    await suite.prisma.importSource.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        key: SOURCE,
+        label: 'Synthetic Import',
+      },
+    });
+    await suite.prisma.legalEntity.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        name: LEGAL_ENTITY,
+        country_iso: 'AT',
+      },
+    });
+    const job = await customers.dryRun([
+      { external_id: 'C001', type: 'COMPANY', company_name: 'Alpha GmbH' },
+      { external_id: 'C002', type: 'COMPANY', company_name: 'Beta GmbH' },
+    ]);
+    await customers.applyJob(job.id);
+    customerIds = Object.fromEntries(
+      (await customers.mappings()).map((row) => [
+        row.external_id,
+        row.entity_id,
+      ]),
+    );
+  });
+
+  async function importSnapshot(rows: Record<string, string>[]) {
+    const job = await open.dryRun(csv(rows));
+    return open.applyJob(job.id);
+  }
+
+  /** Dry-runs a good row plus a blocked one, checks the block reason, then applies the job. */
+  async function applyWithBlockedSecondRow(
+    good: Record<string, string>,
+    blocked: Record<string, string>,
+    code: string,
+  ) {
+    const job = await open.dryRun(csv([item(good), item(blocked)]));
+    expect(job.totals).toMatchObject({ create: 1, error: 1 });
+    expect((await open.rowsOf(job.id))[1].errors).toEqual([
+      expect.objectContaining({ code }),
+    ]);
+    await open.applyJob(job.id);
+  }
+
+  async function countFinancialRows() {
+    const { prisma } = suite;
+    return Promise.all([
+      prisma.invoice.count(),
+      prisma.payment.count(),
+      prisma.accountingExport.count(),
+    ]);
+  }
+
+  it('imports a snapshot read-only: totals match the control sum and no invoice or payment is created', async () => {
+    const before = await countFinancialRows();
+    const job = await open.dryRun(csv(SNAPSHOT()));
+    expect(job.totals).toMatchObject({ rows: 3, create: 3, error: 0 });
+    expect(
+      await suite.prisma.legacyDocument.count({
+        where: { tenant_id: suite.tenant.tenantId },
+      }),
+    ).toBe(0);
+    await open.applyJob(job.id);
+
+    const docs = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId, doc_type: 'OPEN_ITEM' },
+    });
+    expect(docs).toHaveLength(3);
+    expect(docs.every((doc) => doc.migration_run_id !== null)).toBe(true);
+    expect(await countFinancialRows()).toEqual(before);
+
+    const list = (await get('').expect(200)).body;
+    expect(list.as_of).toBe(day(-1));
+    expect(list.totals.remaining_amount).toBe('88.00');
+    expect(list.total).toBe(3);
+    expect(
+      Object.fromEntries(
+        list.totals.by_customer.map(
+          (entry: { customer_name: string; remaining_amount: string }) => [
+            entry.customer_name,
+            entry.remaining_amount,
+          ],
+        ),
+      ),
+    ).toEqual({ 'Alpha GmbH': '58.00', 'Beta GmbH': '30.00' });
+  });
+
+  it('filters by overdue and customer, exports CSV and summarises a customer', async () => {
+    await importSnapshot(SNAPSHOT());
+
+    const overdue = (await get('?overdue=true').expect(200)).body;
+    expect(
+      overdue.items.map((entry: { doc_no: string }) => entry.doc_no),
+    ).toEqual(['OLD-001']);
+    const byCustomer = (
+      await get(`?customerId=${customerIds.C002}`).expect(200)
+    ).body;
+    expect(byCustomer.items).toHaveLength(1);
+    expect(byCustomer.totals.remaining_amount).toBe('30.00');
+
+    const csv = await get('/export')
+      .expect(200)
+      .expect('Content-Type', /text\/csv/);
+    const lines = csv.text.trim().split('\n');
+    expect(lines).toHaveLength(4);
+    expect(csv.text).toContain('-12.00');
+
+    const summary = (
+      await get(`/customers/${customerIds.C001}/summary`).expect(200)
+    ).body;
+    expect(summary).toMatchObject({
+      count: 2,
+      overdue_count: 1,
+      net_open_amount: '58.00',
+      currency: 'EUR',
+    });
+  });
+
+  it('replaces the snapshot on a new run and keeps the older one marked superseded', async () => {
+    await importSnapshot(SNAPSHOT());
+    await importSnapshot([
+      item({
+        external_id: 'OI100',
+        doc_no: 'NEW-001',
+        remaining_amount: '20.00',
+      }),
+    ]);
+
+    const list = (await get('').expect(200)).body;
+    expect(list.items.map((entry: { doc_no: string }) => entry.doc_no)).toEqual(
+      ['NEW-001'],
+    );
+    expect(list.totals.remaining_amount).toBe('20.00');
+
+    const docs = await suite.prisma.legacyDocument.findMany({
+      where: { tenant_id: suite.tenant.tenantId, doc_type: 'OPEN_ITEM' },
+    });
+    expect(docs).toHaveLength(4);
+    expect(
+      docs.filter((doc) => doc.superseded_by_run_id !== null),
+    ).toHaveLength(3);
+    const runs = await suite.prisma.migrationRun.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+    });
+    expect(runs.map((run) => run.status)).toEqual(['APPLIED', 'APPLIED']);
+  });
+
+  it('blocks a snapshot with an unknown customer and keeps the current one', async () => {
+    await importSnapshot(SNAPSHOT());
+    await applyWithBlockedSecondRow(
+      { external_id: 'OI200', doc_no: 'NEW-002' },
+      { external_id: 'OI201', customer_external_id: 'C999', doc_no: 'NEW-003' },
+      'IMPORT_UNKNOWN_CUSTOMER',
+    );
+
+    const list = (await get('').expect(200)).body;
+    expect(list.items).toHaveLength(3);
+    expect(list.totals.remaining_amount).toBe('88.00');
+  });
+
+  it('blocks rows of a second legal entity and keeps the current snapshot on a re-import', async () => {
+    await suite.prisma.legalEntity.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        name: 'Synthetic Seller Two',
+        country_iso: 'AT',
+      },
+    });
+    await importSnapshot(SNAPSHOT());
+    await applyWithBlockedSecondRow(
+      { external_id: 'OI300', doc_no: 'NEW-300' },
+      {
+        external_id: 'OI301',
+        doc_no: 'NEW-301',
+        legal_entity_code: 'Synthetic Seller Two',
+      },
+      'IMPORT_LEGAL_ENTITY_MISMATCH',
+    );
+
+    const list = (await get('').expect(200)).body;
+    expect(list.total).toBe(3);
+    expect(list.totals.remaining_amount).toBe('88.00');
+
+    await importSnapshot([
+      item({
+        external_id: 'OI400',
+        doc_no: 'NEW-400',
+        legal_entity_code: 'Synthetic Seller Two',
+        remaining_amount: '15.00',
+      }),
+    ]);
+    const second = (await get('').expect(200)).body;
+    expect(second.total).toBe(4);
+    expect(second.totals.remaining_amount).toBe('103.00');
+
+    await importSnapshot([
+      item({
+        external_id: 'OI500',
+        doc_no: 'NEW-500',
+        remaining_amount: '5.00',
+      }),
+    ]);
+    const replaced = (await get('').expect(200)).body;
+    expect(replaced.total).toBe(2);
+    expect(replaced.totals.remaining_amount).toBe('20.00');
+  });
+
+  it('stores the control sum of the whole snapshot when it spans several apply batches', async () => {
+    const rows = Array.from({ length: 120 }, (_, index) =>
+      item({
+        external_id: `OIB${index}`,
+        doc_no: `BATCH-${index}`,
+        original_amount: '2.00',
+        remaining_amount: '1.50',
+      }),
+    );
+    await importSnapshot(rows);
+    const runs = await suite.prisma.migrationRun.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+    });
+    expect(runs).toHaveLength(1);
+    expect(runs[0].manifest_json).toMatchObject({ control_sum: '180.00' });
+    const list = (await get('?pageSize=1').expect(200)).body;
+    expect(list.total).toBe(120);
+    expect(list.totals.remaining_amount).toBe('180.00');
+  });
+
+  it('pages the list while totals and customer options cover the whole filtered snapshot', async () => {
+    await importSnapshot(SNAPSHOT());
+    const first = (await get('?page=1&pageSize=2').expect(200)).body;
+    expect(first).toMatchObject({ page: 1, page_size: 2, total: 3 });
+    expect(first.items).toHaveLength(2);
+    expect(first.totals.remaining_amount).toBe('88.00');
+    const second = (await get('?page=2&pageSize=2').expect(200)).body;
+    expect(second.items).toHaveLength(1);
+
+    const filtered = (
+      await get(`?customerId=${customerIds.C002}&pageSize=1`).expect(200)
+    ).body;
+    expect(filtered.total).toBe(1);
+    expect(
+      filtered.customers.map((c: { customer_name: string }) => c.customer_name),
+    ).toEqual(['Alpha GmbH', 'Beta GmbH']);
+    await get('?pageSize=500').expect(400);
+  });
+
+  it('reconciles the fixture manifest control total and the list equals it', async () => {
+    const dir = join(process.cwd(), 'test/fixtures/migration-csv-v1');
+    const manifest = parseMigrationManifestJson(
+      readFileSync(join(dir, 'manifest-open-items.json')),
+    );
+    const fixture = readFileSync(join(dir, 'open_items.csv'));
+    const declared = manifest.control_totals.open_items as string;
+    const upload = (file: Buffer, options: object) =>
+      request(suite.app.getHttpServer())
+        .post('/api/imports')
+        .set('Authorization', `Bearer ${suite.token}`)
+        .field('entityType', 'LEGACY_OPEN_ITEM')
+        .field('sourceSystem', SOURCE)
+        .field(
+          'mapping',
+          JSON.stringify(Object.fromEntries(HEADERS.map((h) => [h, h]))),
+        )
+        .field('options', JSON.stringify(options))
+        .attach('file', file, 'open_items.csv');
+
+    const job = await customers.dryRun([
+      { external_id: 'cust-001', type: 'COMPANY', company_name: 'Fixture One' },
+      { external_id: 'cust-002', type: 'COMPANY', company_name: 'Fixture Two' },
+    ]);
+    await customers.applyJob(job.id);
+
+    const bundle = (open_items: Buffer) => ({
+      manifest,
+      files: {
+        'customers.csv': readFileSync(join(dir, 'customers.csv')),
+        'open_items.csv': open_items,
+      },
+    });
+    expect(validateMigrationBundle(bundle(fixture))).toEqual([]);
+    const tampered = Buffer.from(
+      fixture.toString('utf8').replace('70.00', '71.00'),
+    );
+    expect(
+      validateMigrationBundle(bundle(tampered)).map((issue) => issue.code),
+    ).toContain('MIGRATION_CONTROL_TOTAL_MISMATCH');
+
+    const response = await upload(fixture, {}).expect(201);
+    expect(response.body.totals).toMatchObject({ create: 3, error: 0 });
+    await open.applyJob(response.body.id);
+
+    const list = (await get('').expect(200)).body;
+    expect(list.as_of).toBe(manifest.control_totals.open_items_as_of);
+    expect(list.totals.remaining_amount).toBe(declared);
+    const perCustomer = list.totals.by_customer.reduce(
+      (sum: number, entry: { remaining_amount: string }) =>
+        sum + Math.round(Number(entry.remaining_amount) * 100),
+      0,
+    );
+    expect(perCustomer / 100).toBe(Number(declared));
+  });
+
+  it('is limited to admins and accountants and isolated per tenant', async () => {
+    await importSnapshot(SNAPSHOT());
+    const salesUid = `e2e-sales-${suite.tenant.tenantId}`;
+    const salesEmail = `${salesUid}@example.com`;
+    await suite.basePrisma.user.create({
+      data: {
+        firebaseUid: salesUid,
+        email: salesEmail,
+        active_tenant_id: suite.tenant.tenantId,
+        memberships: {
+          create: {
+            tenant_id: suite.tenant.tenantId,
+            role: 'SALES',
+            is_active: true,
+          },
+        },
+      },
+    });
+    const sales = createTestAuthToken(suite.app.get(AuthService), {
+      tenantId: suite.tenant.tenantId,
+      firebaseUid: salesUid,
+      email: salesEmail,
+      role: 'SALES',
+    });
+    await get('', sales).expect(403);
+    await get('/export', sales).expect(403);
+    await get(`/customers/${customerIds.C001}/summary`, sales).expect(403);
+
+    const other = (await get('', suite.otherToken).expect(200)).body;
+    expect(other.items).toEqual([]);
+    expect(other.totals.remaining_amount).toBe('0.00');
+  });
+});

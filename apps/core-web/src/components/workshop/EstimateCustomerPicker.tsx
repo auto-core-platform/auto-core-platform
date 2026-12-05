@@ -1,16 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Check, ChevronsUpDown, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
-import { useCustomers } from '@/api/customers'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { getCustomerListRowLabel } from '@/features/actions/customer-row-actions'
+import { useCustomerPickerSearch } from '@/components/customers/use-customer-picker-search'
 import { cn } from '@/lib/utils'
-
-const SEARCH_DEBOUNCE_MS = 300
-const PICKER_PAGE_SIZE = 10
 
 type EstimateCustomerPickerProps = {
   customerId: string
@@ -22,19 +19,7 @@ type EstimateCustomerPickerProps = {
 export function EstimateCustomerPicker({ customerId, customerName, onChange }: EstimateCustomerPickerProps) {
   const { t } = useTranslation('workshop')
   const [open, setOpen] = useState(false)
-  const [input, setInput] = useState('')
-  const [search, setSearch] = useState('')
-
-  useEffect(() => {
-    const timeout = setTimeout(() => setSearch(input.trim()), SEARCH_DEBOUNCE_MS)
-    return () => clearTimeout(timeout)
-  }, [input])
-
-  const { data, isLoading } = useCustomers(
-    { page: 1, pageSize: PICKER_PAGE_SIZE, search: search || undefined, filters: [] },
-    { enabled: open },
-  )
-  const customers = data?.data ?? []
+  const { input, setInput, customers, isLoading } = useCustomerPickerSearch(open)
 
   return (
     <div className="flex min-w-0 items-center gap-1">

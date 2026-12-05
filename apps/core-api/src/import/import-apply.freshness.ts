@@ -23,6 +23,16 @@ const TARGET_LOOKUPS: Partial<Record<ImportEntityType, TargetLookup>> = {
     found(
       await tx.laborOperation.findFirst({ where: { tenant_id: tenantId, id } }),
     ),
+  [ImportEntityType.LABOR_PRICE_GROUP]: async (tx, tenantId, id) =>
+    found(
+      await tx.laborPriceGroup.findFirst({
+        where: { tenant_id: tenantId, id },
+      }),
+    ),
+  [ImportEntityType.LABOR_STANDARD_TIME]: async (tx, tenantId, id) =>
+    found(
+      await tx.laborFitment.findFirst({ where: { tenant_id: tenantId, id } }),
+    ),
   [ImportEntityType.VEHICLE_PARTY]: async (tx, tenantId, id) =>
     found(
       await tx.vehicleParty.findFirst({ where: { tenant_id: tenantId, id } }),

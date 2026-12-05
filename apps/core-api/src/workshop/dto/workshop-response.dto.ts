@@ -5,6 +5,7 @@ import { WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
 import { DryRunMetaDto } from '../../dry-run/dto/dry-run-response.dto.js';
 import { WorkshopReadyEmailNoticeDto } from './workshop-ready-email-notice.dto.js';
 import {
+  WorkshopBillToCustomerDto,
   WorkshopCustomerSummaryDto,
   WorkshopInvoiceSummaryDto,
   WorkshopLaborSummaryDto,
@@ -62,6 +63,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
     nullable: true,
   })
   customer?: WorkshopCustomerSummaryDto | null;
+
+  @ApiProperty({
+    type: () => WorkshopBillToCustomerDto,
+    required: false,
+    nullable: true,
+    description: 'Payer (Rechnungsempfänger) when different from the customer.',
+  })
+  bill_to_customer?: WorkshopBillToCustomerDto | null;
 
   @ApiProperty({ type: () => WorkshopVehicleSummaryDto })
   vehicle!: WorkshopVehicleSummaryDto;

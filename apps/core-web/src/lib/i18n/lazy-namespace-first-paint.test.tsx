@@ -9,6 +9,7 @@ import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { useDueTyreSets, useTyreSet, useTyreSets, useTyreSetsByCustomer, useTyreSetsByVehicle } from '@/api/tyre-storage'
 import { useLocations } from '@/api/locations'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
+import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
 import { useVehicleStockListState } from '@/api/vehicle-stock-list'
 import { LazyNamespaceLayout } from '@/features/i18n/LazyNamespaceLayout'
 import TyreStorageListPage from '@/pages/tyre-storage/TyreStorageListPage'
@@ -79,6 +80,7 @@ vi.mock('@/features/actions/use-auth-role', () => ({
 vi.mock('@/api/locations', () => ({ useLocations: vi.fn() }))
 vi.mock('@/api/usePurchaseInvoices')
 vi.mock('@/api/vehicle-stock-list', () => ({ useVehicleStockListState: vi.fn() }))
+vi.mock('@/api/purchase-invoice-list', () => ({ usePurchaseInvoiceListState: vi.fn() }))
 vi.mock('@/features/onboarding-checklist/OnboardingChecklist', () => ({
   OnboardingChecklist: () => null,
 }))
@@ -255,7 +257,10 @@ describe('lazy namespace first paint (AUT-945)', () => {
       rows: [],
       tableProps: { pageCount: 1 },
     } as never)
-    vi.mocked(purchaseApi.usePurchaseInvoices).mockReturnValue({ data: [], isLoading: false } as never)
+    vi.mocked(usePurchaseInvoiceListState).mockReturnValue({
+      bills: [],
+      tableProps: { pageCount: 1, isLoading: false },
+    } as never)
     vi.mocked(purchaseApi.useDeletePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn() } as never)
 
     const { unmount: unmountStock } = renderWithProviders(

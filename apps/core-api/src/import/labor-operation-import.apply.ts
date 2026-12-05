@@ -23,6 +23,7 @@ import {
   assignImportUpdateFields,
   isBlankValue,
 } from './import-update-data.util.js';
+import { resolveLaborMakeBrandId } from './labor-operation-make.js';
 import type {
   ImportJobOptions,
   NormalizedLaborFitmentRow,
@@ -42,7 +43,14 @@ type LaborSnapshotFields = {
   hourly_rate: Prisma.Decimal;
   internal_cost: Prisma.Decimal | null;
   category_id: string | null;
+  make_brand_id?: number | null;
 };
+
+function readMake(payload: Record<string, unknown>): string | null {
+  return typeof payload.make === 'string' && payload.make.trim()
+    ? payload.make.trim()
+    : null;
+}
 
 function readFitment(
   payload: Record<string, unknown>,
@@ -142,6 +150,7 @@ function buildLaborUpdateData(
   existing: LaborSnapshotFields,
   payload: Record<string, unknown>,
   options: ImportJobOptions,
+  makeBrandId: number | null,
 ): Prisma.LaborOperationUpdateInput {
   const existingPlain = {
     code: existing.code,
@@ -151,11 +160,14 @@ function buildLaborUpdateData(
     internal_cost:
       existing.internal_cost !== null ? Number(existing.internal_cost) : null,
     category_id: existing.category_id,
+    make_brand_id: existing.make_brand_id ?? null,
   };
   return assignImportUpdateFields(
     existingPlain,
     [
-      ['code', payload.code],
+      // A make-scoped operation keeps its code; a prefix change never re-codes it.
+      ['code', makeBrandId === null ? payload.code : null],
+      ['make_brand_id', makeBrandId],
       ['description', payload.description],
       ['standard_aw', payload.standard_aw],
       ['hourly_rate', payload.hourly_rate],
@@ -174,9 +186,14 @@ async function createLaborOperation(
   payload: Record<string, unknown>,
 ): Promise<void> {
   const fitment = readFitment(payload);
+  const make = readMake(payload);
+  const makeBrandId = make
+    ? await resolveLaborMakeBrandId(tx, ctx.tenantId, make)
+    : null;
   const created = await tx.laborOperation.create({
     data: {
       tenant_id: ctx.tenantId,
+      make_brand_id: makeBrandId,
       code: String(payload.code),
       description: String(payload.description),
       standard_aw: payload.standard_aw as Prisma.Decimal | number,
@@ -244,7 +261,16 @@ async function updateLaborOperation(
   if (!before) {
     throw new ApplyRowStaleError();
   }
-  const updateData = buildLaborUpdateData(before, payload, options);
+  const make = readMake(payload);
+  const makeBrandId = make
+    ? await resolveLaborMakeBrandId(tx, ctx.tenantId, make)
+    : null;
+  const updateData = buildLaborUpdateData(
+    before,
+    payload,
+    options,
+    makeBrandId,
+  );
   await tx.laborOperation.update({
     where: { id: entityId },
     data: updateData,
@@ -300,6 +326,7 @@ export async function applyLaborOperationImportRow(
   const options = (ctx.job.options_json as ImportJobOptions) ?? {};
   delete payload.external_id;
   delete payload.category_name;
+  delete payload.source_code;
 
   if (row.action === ImportRowAction.CREATE) {
     await createLaborOperation(tx, ctx, row.row_no, externalId, payload);

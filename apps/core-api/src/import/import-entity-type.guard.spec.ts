@@ -10,6 +10,8 @@ describe('import type handler registry', () => {
     for (const entityType of [
       ImportEntityType.CUSTOMER,
       ImportEntityType.LABOR_OPERATION,
+      ImportEntityType.LABOR_PRICE_GROUP,
+      ImportEntityType.LABOR_STANDARD_TIME,
       ImportEntityType.VEHICLE_PARTY,
       ImportEntityType.VEHICLE_DUE_DATE,
       ImportEntityType.VENDOR,
@@ -22,10 +24,7 @@ describe('import type handler registry', () => {
   });
 
   it('rejects schema-only import entity types with IMPORT_INVALID_ENTITY_TYPE', () => {
-    for (const entityType of [
-      ImportEntityType.LABOR_PRICE_GROUP,
-      ImportEntityType.LEGACY_INVOICE,
-    ]) {
+    for (const entityType of [ImportEntityType.LEGACY_INVOICE]) {
       expect(() => parseImportEntityType(entityType)).toThrow(
         expect.objectContaining({
           response: expect.objectContaining({

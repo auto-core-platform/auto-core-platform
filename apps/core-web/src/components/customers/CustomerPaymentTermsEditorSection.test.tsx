@@ -1,0 +1,67 @@
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { CustomerPaymentTermsEditorSection } from './CustomerPaymentTermsEditorSection'
+import * as customersApi from '@/api/customers'
+import { deCustomers } from '@/test/de-customers'
+
+vi.mock('@/api/customers')
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+const T = deCustomers.dialog.paymentTerms
+
+describe('CustomerPaymentTermsEditorSection (detail page)', () => {
+  const update = vi.fn()
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    update.mockResolvedValue({ id: 'cust-1' })
+    vi.mocked(customersApi.useUpdateCustomer).mockReturnValue({
+      mutateAsync: update,
+      isPending: false,
+    } as unknown as ReturnType<typeof customersApi.useUpdateCustomer>)
+  })
+
+  afterEach(() => cleanup())
+
+  it('shows the stored terms and saves changed values', async () => {
+    render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={30} text="Netto 30" />)
+    expect((screen.getByLabelText(T.days) as HTMLInputElement).value).toBe('30')
+
+    fireEvent.change(screen.getByLabelText(T.days), { target: { value: '14' } })
+    fireEvent.change(screen.getByLabelText(T.text), { target: { value: 'Netto 14' } })
+    fireEvent.click(screen.getByRole('button', { name: T.save }))
+
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith({
+        id: 'cust-1',
+        data: { payment_terms_days: 14, payment_terms_text: 'Netto 14' },
+      }),
+    )
+  })
+
+  it('clears the terms with null when emptied', async () => {
+    render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={30} text="Netto 30" />)
+    fireEvent.change(screen.getByLabelText(T.days), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText(T.text), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('button', { name: T.save }))
+
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith({
+        id: 'cust-1',
+        data: { payment_terms_days: null, payment_terms_text: null },
+      }),
+    )
+  })
+
+  it.each([
+    ['-1', T.errors.range.replace('{{max}}', '365')],
+    ['2.5', T.errors.integer],
+  ])('refuses %s with a field error and sends nothing', async (value, message) => {
+    render(<CustomerPaymentTermsEditorSection customerId="cust-1" days={null} text={null} />)
+    fireEvent.change(screen.getByLabelText(T.days), { target: { value } })
+    fireEvent.click(screen.getByRole('button', { name: T.save }))
+
+    expect(await screen.findByText(message)).toBeTruthy()
+    expect(update).not.toHaveBeenCalled()
+  })
+})

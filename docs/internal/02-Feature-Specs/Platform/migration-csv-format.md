@@ -39,10 +39,10 @@ The extractor stays in a separate private repository. ACP code, fixtures, docume
 | `vehicles.csv` | Defined | VEHICLE; dealer-stock activation remains separately gated |
 | `vendors.csv` | Defined | VENDOR; AUT-625 |
 | `parts.csv` | Defined | PART; AUT-625 |
-| `stock_opening.csv` | Defined | STOCK_OPENING_BALANCE; AUT-626 |
+| `stock_opening.csv` | Implemented | STOCK_OPENING_BALANCE; AUT-626 |
 | `labor_operations.csv` | Defined | LABOR_OPERATION; AUT-637 |
-| `labor_standard_times.csv` | Defined | LABOR_STANDARD_TIME; AUT-637 |
-| `labor_price_groups.csv` | Defined | LABOR_PRICE_GROUP; AUT-637 |
+| `labor_standard_times.csv` | Defined, handler wired | LABOR_STANDARD_TIME; AUT-637, AUT-1176 |
+| `labor_price_groups.csv` | Defined, handler wired | LABOR_PRICE_GROUP; AUT-637, AUT-1174 |
 | `labor_packages.csv` | Defined | LABOR_PACKAGE headers/versions; AUT-643 |
 | `labor_package_items.csv` | Defined | LABOR_PACKAGE child rows; AUT-643 |
 | `vehicle_parties.csv` | [Defined in 1.1 — AUT-647](migration-csv-vehicles.md) | VEHICLE_PARTY; AUT-641 |
@@ -110,7 +110,7 @@ Table order is the exact header order. Optional text/date/reference values defau
 | payment_terms_days | O integer | 0–3650; no guessed payment term when blank. |
 | payment_terms_text | O text | Agreed payment wording. |
 | bill_to_external_id | O id | CUSTOMER reference; no self, cycles or chains longer than one edge (AUT-638). |
-| labor_price_group_code | O code | Resolve unique labor_price_groups.code within the same namespace. |
+| labor_price_group_code | O code | Resolve unique labor_price_groups.code of the tenant at apply time. Unknown code: row warning, customer imported without group. Import `labor_price_groups.csv` first. |
 | last_activity_date | O date | Latest qualifying business activity, not extraction timestamp; must not be after cutover_date. |
 | has_open_matters | R boolean | Upstream aggregation of open orders/receivables, warranty/goodwill, stored tyres or legal hold. |
 | privacy_objection | R boolean | No inferred consent; preserve restrictive meaning. |
@@ -191,6 +191,8 @@ Only actual parts belong here; vehicles/equipment are excluded upstream. Externa
 
 One row per resolved `(part, site, location, cutover_date)`; two external IDs resolving to the same tuple error. Effective date is manifest cutover_date; reference_id is `migration-opening:<cutover_date>`. AUT-626 posts INITIAL_BALANCE through inventory services, never direct stock-cache writes. Replay unchanged is no-op; changed rehearsal quantity posts only the authorized delta and is refused after any subsequent non-opening movement. Cost-only differences also block automatic apply pending explicit reconciliation; do not disguise them as quantity deltas. Missing bins follow a reviewed AUT-626 site-local creation/default mapping with warning, not creation of a site or legal entity.
 
+AUT-626 handler: the handler is API-only (no wizard) and needs the manifest `cutover_date`. Bin handling is set with the job option `missing_bin_mode` (`create` by default; `default_location` with `default_location_code`), always with a warning per row. Each row's delta against the posted `migration-opening:<cutover_date>` entries is posted as `INITIAL_BALANCE` with the row's `unit_cost` as `cost_basis`, through `LedgerService`. The idempotency key per (part, location, cutover date) is stored in `ExternalIdMapping`. The dry-run totals carry `stock_value` with the planned total, the manifest control sum and their difference.
+
 Control stock value = sum of each row's `quantity * unit_cost`, rounded half-up to two decimals **per row**, then summed, in EUR; include zero rows. Target quantity bounds and total stock capacity must be checked, not only each row. Manifest totals describe this canonical valuation, not an unconverted source gross valuation.
 
 ### `labor_price_groups.csv`
@@ -198,10 +200,12 @@ Control stock value = sum of each row's `quantity * unit_cost`, rounded half-up 
 | Column | Value | Rule / ACP meaning |
 |---|---|---|
 | external_id | R id | LABOR_PRICE_GROUP identity. |
-| code | R code | Unique within company file; existing tenant code conflict requires explicit identity mapping. |
+| code | R code | Unique within the file (case-insensitive; a duplicate is a row error). An existing tenant group with the same code is matched and updated, never duplicated. |
 | name | R text | Display name. |
-| hourly_rate | R money | Strictly positive net EUR per hour. |
+| hourly_rate | R money | Net EUR per hour, zero or more, at most 2 decimals. Negative, non-numeric or more than 2 decimals is a row error. |
 | is_active | O boolean | Creation default true. |
+
+Upsert by `(tenant, code)` with an `ExternalIdMapping` for `external_id`; an unchanged re-run is a no-op. An import never deletes a group missing from the file.
 
 ### `labor_operations.csv`
 
@@ -217,7 +221,7 @@ Control stock value = sum of each row's `quantity * unit_cost`, rounded half-up 
 | category_name | O text | Exact tenant LaborCategory name; unknown warns and leaves category unset on creation. |
 | is_active | O boolean | Creation default true. |
 
-The configured, immutable make prefix plus original code produces tenant-unique ACP LaborOperation.code (AUT-637). E.g. synthetic make “Example Make” with prefix EX- and code 001 produces EX-001. Two alias names resolving to the same make/code conflict, not two operations. Preserve original code as external_operation_code; existing mapping identity remains external_id. Prefix configuration is persisted outside the file and cannot change on retry. Reject resulting tenant-code collisions and field-length overflow. No make guessing from operation text.
+The make prefix plus the original code produces the tenant-unique ACP LaborOperation.code (AUT-637). Example: synthetic make “Example Make” with prefix EX- and code 001 produces EX-001. The prefix is an import option per make (`labor_make_prefixes`, keyed by make name); default is the first two letters of the normalised make, uppercase, plus `-`. The dry-run lists the resulting codes. `make_brand_id` is set from the make: an existing make brand or alias is reused, otherwise the brand is created. Re-import matches by `external_id`; a changed description or rate updates the operation, unchanged input is a no-op, and an existing code is never re-coded by a changed prefix option. The same make and code twice, or two makes that produce the same code, is a row error. Rows without `make` import as before (code unchanged). Two alias names resolving to the same make/code conflict (row error), not two operations; alias and brand names share one prefix. The original code is not stored separately (no column); it remains in the import file.
 
 ### `labor_standard_times.csv`
 
@@ -232,7 +236,11 @@ The configured, immutable make prefix plus original code produces tenant-unique 
 | engine_code | O text | Optional exact vehicle engine-code qualifier. |
 | standard_aw | R hours | Fitment-specific allocated hours, overrides operation default. |
 
-Resolve operation by `(resolved make, original code)` from this bundle or mapped operations. Reject overlapping year intervals for the same operation/model/engine qualifier; reject overlaps between an unqualified engine row and a specific-engine row for the same model, so matching a vehicle is never ambiguous. No match uses operation.standard_aw. Customer labor-price-group rate overrides operation.hourly_rate (AUT-637); imported money/time never silently rewrites a committed invoice.
+Resolve operation by `(resolved make, original code)`: the make-prefixed operation code of the tenant (same prefix rule and `labor_make_prefixes` option as `labor_operations.csv`). Import `labor_operations.csv` first; an unknown operation is a row error, and so is a code that belongs to an operation of another make (two makes can share a default prefix). An existing operation keeps its code when `labor_make_prefixes` changes, so use the same prefix option as in the operation import; otherwise every row is an unknown-operation error.
+
+Import behavior (AUT-1176): upsert a `LaborFitment` per row, matched within the operation by `(make, model, year_from, year_to, engine_code)` (make via brand or alias, model and engine case-insensitive). A new key creates a fitment with `standard_aw`; a matching key with another `standard_aw` is updated only with `update_existing`; an unchanged re-run is a no-op. `ExternalIdMapping` records `external_id`. `standard_aw` must be greater than zero with at most 2 decimals; `year_from` must not be after `year_to`. A repeated key in one file is a row error. An `external_id` mapped to a fitment with another key is a row error. Fitments of other origin with a different key are never changed or deleted; the import never deletes fitments missing from the file. The import checks identical keys only; the overlap rules below are checked by the extractor.
+
+Reject overlapping year intervals for the same operation/model/engine qualifier; reject overlaps between an unqualified engine row and a specific-engine row for the same model, so matching a vehicle is never ambiguous. No match uses operation.standard_aw. Customer labor-price-group rate overrides operation.hourly_rate (AUT-637); imported money/time never silently rewrites a committed invoice.
 
 ### `labor_packages.csv`
 

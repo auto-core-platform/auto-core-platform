@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { throwHttpError } from "@/lib/error-utils";
 import { i18n } from "@/lib/i18n";
 import type { PurchaseOrder } from "./types";
@@ -6,13 +6,23 @@ import { fetchWithAuth } from "./client";
 import type { DataTableQueryParams } from "@/hooks/useDataTableQuery";
 import { buildDataTableUrl } from "./data-table-query";
 import { inventoryKeys } from "./inventory";
+import type { CursorListQueryParams } from "./cursor-list";
+import { readOffsetPage } from "./cursor-recovery";
+import { readScopedOffset, scopedOffsetKey } from "./offset-scope-gate";
 
 const PO_API = "/api/purchase-orders";
 
 export const purchaseOrderKeys = {
   all: ["purchase-orders"] as const,
+  lists: () => [...purchaseOrderKeys.all, "list"] as const,
   list: (queryParams?: DataTableQueryParams) =>
-    [...purchaseOrderKeys.all, "list", queryParams] as const,
+    [...purchaseOrderKeys.lists(), queryParams] as const,
+  /** Cursor chain, separate from the offset list so a page refresh never restarts the other mode. */
+  cursorLists: () => [...purchaseOrderKeys.all, "cursor"] as const,
+  cursorList: (params: CursorListQueryParams) =>
+    [...purchaseOrderKeys.cursorLists(), params] as const,
+  cappedCount: (filters: CursorListQueryParams) =>
+    [...purchaseOrderKeys.all, "capped-count", filters] as const,
   detail: (id: string) => [...purchaseOrderKeys.all, "detail", id] as const,
 };
 
@@ -26,21 +36,31 @@ type PurchaseOrderListResponse = {
   };
 };
 
-export function usePurchaseOrders(queryParams?: DataTableQueryParams) {
+export function usePurchaseOrders(
+  queryParams?: DataTableQueryParams,
+  /** Offset fallback under the scope gate. Cursor mode leaves this idle. */
+  options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
+) {
+  const scopeDigest = options?.scopeDigest;
   return useQuery<PurchaseOrderListResponse>({
-    queryKey: purchaseOrderKeys.list(queryParams),
-    queryFn: async () => {
-      const url = buildDataTableUrl(PO_API, queryParams, {
-        sortFieldMap: { vendor: "vendor.name" },
-        searchFallbackFilterFields: ["order_number"],
-        exactFilterMap: { status: "status" },
-      });
+    queryKey: scopedOffsetKey(purchaseOrderKeys.list(queryParams), scopeDigest),
+    enabled: options?.enabled ?? true,
+    ...(options?.fresh ? { staleTime: 0 } : {}),
+    queryFn: () =>
+      readScopedOffset(scopeDigest, () =>
+        readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, async () => {
+          const url = buildDataTableUrl(PO_API, queryParams, {
+            sortFieldMap: { vendor: "vendor.name" },
+            searchFallbackFilterFields: ["order_number"],
+            exactFilterMap: { status: "status" },
+          });
 
-      const res = await fetchWithAuth(url);
-      if (!res.ok) throw new Error("Failed to fetch purchase orders");
-      return res.json();
-    },
-    placeholderData: (previousData) => previousData,
+          const res = await fetchWithAuth(url);
+          if (!res.ok) throw new Error("Failed to fetch purchase orders");
+          return res.json();
+        }),
+      ),
+    placeholderData: keepPreviousData,
   });
 }
 

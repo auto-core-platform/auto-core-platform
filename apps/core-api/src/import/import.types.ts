@@ -12,8 +12,16 @@ export type ImportJobOptions = {
   accepted_row_numbers?: number[];
   price_jump_threshold_percent?: number;
   vendor_id?: string;
+  /** Labor operations: code prefix per make (normalised make to prefix, for example `MB-`). */
+  labor_make_prefixes?: Record<string, string>;
   /** Migration cutover day (`YYYY-MM-DD`), taken from the canonical manifest. */
   cutover_date?: string;
+  /** Stock opening: missing bins are created under the site (default) or mapped to `default_location_code`. */
+  missing_bin_mode?: 'create' | 'default_location';
+  /** Stock opening: site-local code of the location that receives rows with an unknown bin. */
+  default_location_code?: string;
+  /** Stock opening: manifest control stock value (`0.00`) the dry-run total is compared with. */
+  stock_value_control?: string;
   /** GDPR activity filter (on by default for incadea sources). */
   gdpr_activity_filter?: boolean;
   apply_failure_reason?:
@@ -34,6 +42,12 @@ export type ImportJobTotals = {
   skip: number;
   error: number;
   flagged_jumps?: number;
+  /** Stock opening dry-run valuation against the manifest control sum. */
+  stock_value?: {
+    total: string;
+    control: string | null;
+    difference: string | null;
+  };
   custom_field_counts?: Record<string, number>;
 };
 
@@ -56,6 +70,11 @@ export type NormalizedCustomerRow = {
   address_zip: string | null;
   address_city: string | null;
   address_country: string | null;
+  labor_price_group_code?: string;
+  /** Payer of this customer's invoices; resolved in a second pass once all customers exist. */
+  bill_to_external_id?: string;
+  /** Set on a payer whose dependents come earlier in the file; apply links them once the payer exists. */
+  has_deferred_bill_to_dependents?: true;
   custom_fields?: Record<string, unknown>;
   legacy_restricted?: boolean;
   legacy_restricted_reason?: string | null;
@@ -82,6 +101,10 @@ export type NormalizedLaborOperationRow = {
   category_name: string | null;
   category_id: string | null;
   fitment: NormalizedLaborFitmentRow | null;
+  /** Source make; with it, `code` is the prefixed code. */
+  make?: string | null;
+  /** Code as delivered by the source, before the make prefix. */
+  source_code?: string;
 };
 
 export type NormalizedSupplierPriceListRow = {

@@ -9,6 +9,7 @@ import { PurchaseInvoiceStatus, Prisma } from '@prisma/client';
 import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
 import {
   aggregatePoItemTotals,
@@ -386,11 +387,10 @@ export class PurchaseInvoiceService {
     const normalizedOrder = order === 'desc' ? 'desc' : 'asc';
     const skip = (page - 1) * pageSize;
 
-    const where: Prisma.PurchaseInvoiceWhereInput = {
-      tenant_id: tenantId,
-      ...(vendorId && { vendor_id: vendorId }),
-      ...(status && { status }),
-    };
+    const where = buildPurchaseInvoiceListWhere(tenantId, {
+      vendorId,
+      status,
+    });
 
     const [data, total] = await Promise.all([
       this.prisma.purchaseInvoice.findMany({

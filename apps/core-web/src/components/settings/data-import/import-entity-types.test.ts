@@ -44,8 +44,12 @@ describe('import entity types from the core-api registry', () => {
     expect(() => toImportEntityTypeUi(entry.entity_type)).toThrow(UnknownImportEntityTypeError)
   })
 
-  it('keeps the two API-only types out of the wizard', () => {
+  it('keeps the API-only types out of the wizard', () => {
     expect(apiOnlyEntries.map((entry) => entry.entity_type).sort()).toEqual([
+      'LABOR_PRICE_GROUP',
+      'LABOR_STANDARD_TIME',
+      'LEGACY_OPEN_ITEM',
+      'STOCK_OPENING_BALANCE',
       'VEHICLE_DUE_DATE',
       'VEHICLE_PARTY',
     ])

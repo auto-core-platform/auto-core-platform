@@ -46,6 +46,14 @@ export type CustomerMatchContext = {
   duplicateNameKeys: Set<string>;
   externalIdSeenInFile: Map<string, number>;
   emailSeenInFile: Map<string, number>;
+  /** Tenant price group codes; absent where the caller does not resolve price groups. */
+  priceGroupCodes?: ReadonlySet<string>;
+  /** External ids of the uploaded file, so a bill-to may point at a later row. */
+  fileExternalIds?: ReadonlySet<string>;
+  /** Bill-to id of each row of the file, to spot chains inside the file. */
+  fileBillToById?: ReadonlyMap<string, string>;
+  /** Payers that a row earlier in the file names as bill-to. */
+  payersWithEarlierDependents?: ReadonlySet<string>;
 };
 
 function cellValue(
@@ -141,11 +149,130 @@ function validateVatId(
   return { vatId, issues, warnings: [] };
 }
 
+/** The known price group code of a customer row, or a warning and no group. */
+function resolvePriceGroupField(
+  raw: string,
+  known: ReadonlySet<string> | undefined,
+  warnings: ImportRowIssue[],
+): { labor_price_group_code?: string } {
+  if (!raw || !known) {
+    return {};
+  }
+  if (!known.has(raw)) {
+    warnings.push({
+      code: 'LABOR_PRICE_GROUP_UNKNOWN',
+      message: `Labor price group "${raw}" not found; imported without group`,
+      field: 'labor_price_group_code',
+    });
+    return {};
+  }
+  return { labor_price_group_code: raw };
+}
+
+/** A row's own id as bill-to is an error; a known id is kept for the second pass. */
+function resolveBillToField(
+  record: Record<string, string>,
+  mapping: Record<string, string>,
+  externalId: string,
+  issues: ImportRowIssue[],
+): { bill_to_external_id?: string } {
+  const raw = cellValue(record, mapping, 'bill_to_external_id');
+  if (!raw) {
+    return {};
+  }
+  if (raw === externalId) {
+    issues.push({
+      code: 'CUSTOMER_BILL_TO_SELF',
+      message: 'A customer cannot be its own bill-to customer',
+      field: 'bill_to_external_id',
+    });
+    return {};
+  }
+  return { bill_to_external_id: raw };
+}
+
+/** Drops a bill-to id that neither the file nor the tenant's earlier imports know, with a row warning. */
+export function warnOnUnknownBillTo(
+  row: NormalizedCustomerRow,
+  context: CustomerMatchContext,
+  warnings: ImportRowIssue[],
+): NormalizedCustomerRow {
+  const billTo = row.bill_to_external_id;
+  if (
+    !billTo ||
+    context.mappingByExternalId.has(billTo) ||
+    context.fileExternalIds?.has(billTo)
+  ) {
+    return row;
+  }
+  warnings.push({
+    code: 'CUSTOMER_BILL_TO_EXTERNAL_ID_UNKNOWN',
+    message: `Bill-to customer "${billTo}" not found; imported without bill-to`,
+    field: 'bill_to_external_id',
+  });
+  const withoutBillTo = { ...row };
+  delete withoutBillTo.bill_to_external_id;
+  return withoutBillTo;
+}
+
+/** Drops a bill-to whose payer has a bill-to of its own (a chain): the row is imported without it, with a warning. */
+export function warnOnBillToChain(
+  row: NormalizedCustomerRow,
+  context: CustomerMatchContext,
+  warnings: ImportRowIssue[],
+): NormalizedCustomerRow {
+  const billTo = row.bill_to_external_id;
+  if (!billTo) {
+    return row;
+  }
+  const payerEntityId = context.mappingByExternalId.get(billTo);
+  const payerHasOwnBillTo =
+    context.fileBillToById?.has(billTo) ||
+    Boolean(
+      payerEntityId &&
+      context.customerById.get(payerEntityId)?.bill_to_external_id,
+    );
+  if (!payerHasOwnBillTo) {
+    return row;
+  }
+  warnings.push({
+    code: 'CUSTOMER_BILL_TO_CHAIN',
+    message: `Bill-to customer "${billTo}" has its own bill-to; imported without bill-to`,
+    field: 'bill_to_external_id',
+  });
+  const withoutBillTo = { ...row };
+  delete withoutBillTo.bill_to_external_id;
+  return withoutBillTo;
+}
+
+/** Marks a payer that earlier rows of the file point at, so apply knows to link them afterwards. */
+export function markPayerWithEarlierDependents(
+  row: NormalizedCustomerRow,
+  context: CustomerMatchContext,
+): NormalizedCustomerRow {
+  return context.payersWithEarlierDependents?.has(row.external_id)
+    ? { ...row, has_deferred_bill_to_dependents: true }
+    : row;
+}
+
+function consentColumnWarnings(
+  record: Record<string, string>,
+): ImportRowIssue[] {
+  return Object.keys(record)
+    .filter((key) => CONSENT_COLUMN_KEYS.has(key.trim().toLowerCase()))
+    .map((key) => ({
+      code: 'IMPORT_CONSENT_COLUMN_IGNORED',
+      message: `Consent/marketing column "${key}" is ignored`,
+      field: key,
+    }));
+}
+
 export function normalizeCustomerRow(
   record: Record<string, string>,
   mapping: Record<string, string>,
   options: ImportJobOptions,
   customFieldsContext?: CustomFieldsDryRunContext,
+  priceGroupCodes?: ReadonlySet<string>,
 ): {
   row: NormalizedCustomerRow | null;
   issues: ImportRowIssue[];
@@ -154,16 +281,7 @@ export function normalizeCustomerRow(
   const issues: ImportRowIssue[] = [];
   const warnings: ImportRowIssue[] = [];
 
-  for (const key of Object.keys(record)) {
-    const normalizedKey = key.trim().toLowerCase();
-    if (CONSENT_COLUMN_KEYS.has(normalizedKey)) {
-      warnings.push({
-        code: 'IMPORT_CONSENT_COLUMN_IGNORED',
-        message: `Consent/marketing column "${key}" is ignored`,
-        field: key,
-      });
-    }
-  }
+  warnings.push(...consentColumnWarnings(record));
 
   const externalId = cellValue(record, mapping, 'external_id');
   const gdpr = evaluateCustomerGdprRow(record, mapping, options);
@@ -211,6 +329,12 @@ export function normalizeCustomerRow(
   issues.push(...vatResult.issues);
   warnings.push(...vatResult.warnings);
 
+  const priceGroupField = resolvePriceGroupField(
+    cellValue(record, mapping, 'labor_price_group_code'),
+    priceGroupCodes,
+    warnings,
+  );
+
   const customFields = extractDryRunCustomFields(
     record,
     customFieldsContext,
@@ -231,6 +355,8 @@ export function normalizeCustomerRow(
     address_city: cellValue(record, mapping, 'address_city') || null,
     address_country: country || null,
     custom_fields: customFields,
+    ...priceGroupField,
+    ...resolveBillToField(record, mapping, externalId, issues),
     ...gdprNormalizedFields(gdpr),
   };
 
@@ -246,6 +372,7 @@ const NON_PROFILE_PAYLOAD_KEYS = new Set([
   'legacy_restricted_reason',
   'privacy_objection',
   'mail_stop',
+  'has_deferred_bill_to_dependents',
 ]);
 
 export function customerComparableForUpdate(
@@ -272,6 +399,15 @@ function buildCustomerPayload(row: NormalizedCustomerRow) {
     address_zip: row.address_zip,
     address_city: row.address_city,
     address_country: row.address_country,
+    ...(row.labor_price_group_code
+      ? { labor_price_group_code: row.labor_price_group_code }
+      : {}),
+    ...(row.bill_to_external_id
+      ? { bill_to_external_id: row.bill_to_external_id }
+      : {}),
+    ...(row.has_deferred_bill_to_dependents
+      ? { has_deferred_bill_to_dependents: true }
+      : {}),
     ...(row.custom_fields ? { custom_fields: row.custom_fields } : {}),
     ...(row.legacy_restricted !== undefined
       ? { legacy_restricted: row.legacy_restricted }

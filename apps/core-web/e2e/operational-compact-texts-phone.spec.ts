@@ -813,39 +813,31 @@ test.describe('AUT-1036: Kompakte Texte follow-up (leftover subtitles and helper
     await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
       route.fulfill(json({ data: [] })),
     )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-orders'), (route) =>
-      route.fulfill(
-        json({
-          data: [
-            {
-              id: 'po-1',
-              po_number: 'PO-2026-0001',
-              status: 'DRAFT',
-              order_date: '2026-06-15T00:00:00.000Z',
-              vendor: { id: 'v-1', name: 'Bosch Automotive' },
-              items: [{ id: 'poi-1' }],
-            },
-          ],
-          meta: { total: 1, page: 1, limit: 10, pageCount: 1 },
-        }),
-      ),
-    )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
-      route.fulfill(
-        json({
-          data: [
-            {
-              id: 'v-1',
-              name: 'Bosch Automotive',
-              email: 'orders@bosch.example',
-              phone: '+43 1 555 0100',
-              brands: [],
-            },
-          ],
-          meta: { total: 1, page: 1, limit: 10, pageCount: 1 },
-        }),
-      ),
-    )
+    await mockCursorList(page, {
+      path: '/api/purchase-orders',
+      rows: [
+        {
+          id: 'po-1',
+          po_number: 'PO-2026-0001',
+          status: 'DRAFT',
+          order_date: '2026-06-15T00:00:00.000Z',
+          vendor: { id: 'v-1', name: 'Bosch Automotive' },
+          items: [{ id: 'poi-1' }],
+        },
+      ],
+    })
+    await mockCursorList(page, {
+      path: '/api/vendors',
+      rows: [
+        {
+          id: 'v-1',
+          name: 'Bosch Automotive',
+          email: 'orders@bosch.example',
+          phone: '+43 1 555 0100',
+          brands: [],
+        },
+      ],
+    })
     await page.route(AutoCorePage.apiRouteMatcher('/api/purchase-invoices'), (route) =>
       route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })),
     )
