@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
-import { Copy, Info, Pencil, Plus } from 'lucide-react'
+import { Copy, Pencil, Plus } from 'lucide-react'
 import { toast } from 'sonner'
 import { useAuthSession } from '@/api/auth-session'
 import {
@@ -17,23 +17,9 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { TooltipHint } from '@/components/ui/tooltip'
+import { InfoHint } from '@/components/ui/info-hint'
 import { AppointmentTypeDialog } from './AppointmentTypeDialog'
 import { SettingsLoadFailedState, SettingsTabLoadingState } from './settings-tab-shared'
-
-function InfoHint({ hint }: { hint: string }) {
-  return (
-    <TooltipHint hint={hint}>
-      <button
-        type="button"
-        aria-label={hint}
-        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md text-muted-foreground sm:min-h-8 sm:min-w-8"
-      >
-        <Info className="h-4 w-4" />
-      </button>
-    </TooltipHint>
-  )
-}
 
 function BookingLinkCard({ slug, canManage }: { slug: string | null; canManage: boolean }) {
   const { t } = useTranslation(['settings'])
@@ -65,7 +51,7 @@ function BookingLinkCard({ slug, canManage }: { slug: string | null; canManage: 
     <section className="space-y-3" data-testid="online-booking-link">
       <div className="flex items-center gap-1">
         <h3 className="text-sm font-semibold">{t('settings:onlineBooking.link.title')}</h3>
-        <InfoHint hint={t('settings:onlineBooking.link.info')} />
+        <InfoHint label={t('settings:onlineBooking.link.info')}>{t('settings:onlineBooking.link.info')}</InfoHint>
       </div>
       {link && (
       <div className="flex flex-wrap items-center gap-2">
@@ -237,7 +223,7 @@ export function OnlineBookingSettingsTab() {
           className="h-5 w-5"
         />
         <Label htmlFor="online-booking-enabled">{t('settings:onlineBooking.enabled')}</Label>
-        <InfoHint hint={t('settings:onlineBooking.enabledHint')} />
+        <InfoHint label={t('settings:onlineBooking.enabledHint')}>{t('settings:onlineBooking.enabledHint')}</InfoHint>
       </div>
       {settings.enabled && (
         <>
