@@ -43,6 +43,7 @@ function BookingLinkCard({ slug, canManage }: { slug: string | null; canManage: 
   const link = slug ? `${window.location.origin}/book/${slug}` : null
 
   const handleCopy = async () => {
+    if (!link) return
     try {
       await navigator.clipboard.writeText(link)
       toast.success(t('settings:onlineBooking.link.copied'))
