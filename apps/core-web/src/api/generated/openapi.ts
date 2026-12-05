@@ -1747,6 +1747,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/finance/dunning/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["DunningSettingsController_getSettings"];
+        put: operations["DunningSettingsController_updateSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/finance/accounting-exports/preview": {
         parameters: {
             query?: never;
@@ -4397,6 +4413,135 @@ export interface paths {
         patch: operations["LaborController_updateCategory"];
         trace?: never;
     };
+    "/api/labor/price-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LaborController_listPriceGroups"];
+        put?: never;
+        post: operations["LaborController_createPriceGroup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labor/price-groups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["LaborController_updatePriceGroup"];
+        trace?: never;
+    };
+    "/api/labor/packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LaborPackageController_list"];
+        put?: never;
+        post: operations["LaborPackageController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labor/packages/applicable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LaborPackageController_applicable"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labor/packages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["LaborPackageController_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["LaborPackageController_update"];
+        trace?: never;
+    };
+    "/api/labor/packages/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["LaborPackageController_addVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/labor/packages/{id}/versions/{versionId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["LaborPackageController_updateVersion"];
+        trace?: never;
+    };
+    "/api/workshop/orders/{id}/tasks/{taskId}/package-lines": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Add the lines of a labor package to a task */
+        post: operations["WorkshopController_addTaskPackage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/catalog/search": {
         parameters: {
             query?: never;
@@ -6599,6 +6744,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/online-booking/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site profile and online-bookable appointment types
+         * @description Workshop name, address and bookable types. Unknown slug and disabled online booking answer 404.
+         */
+        get: operations["PublicOnlineBookingController_getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/online-booking/{slug}/slots": {
         parameters: {
             query?: never;
@@ -8105,6 +8270,12 @@ export interface components {
             representatives?: string | null;
             payment_terms_days: number;
             payment_terms_text?: string | null;
+            shop_supplies_enabled: boolean;
+            shop_supplies_percent?: string | null;
+            /** @enum {string} */
+            shop_supplies_base: "LABOR" | "PARTS" | "BOTH";
+            shop_supplies_cap_net?: string | null;
+            shop_supplies_revenue_group?: string | null;
             seller_readiness: components["schemas"]["LegalEntitySellerReadinessDto"];
             /** @enum {string} */
             rksv_mode: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV";
@@ -8238,6 +8409,13 @@ export interface components {
             representatives?: string;
             paymentTermsDays?: number;
             paymentTermsText?: string;
+            /** @description Automatic shop supplies surcharge on drafts. */
+            shopSuppliesEnabled?: boolean;
+            shopSuppliesPercent?: number | null;
+            /** @enum {string} */
+            shopSuppliesBase?: "LABOR" | "PARTS" | "BOTH";
+            shopSuppliesCapNet?: number | null;
+            shopSuppliesRevenueGroup?: string | null;
             /** @enum {string} */
             rksvMode?: "OFF" | "UNKNOWN" | "REQUIRED_EXTERNAL_KASSE" | "REQUIRED_ACP_RKSV";
         };
@@ -8415,6 +8593,7 @@ export interface components {
             phone?: string | null;
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
+            labor_price_group_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -8918,6 +9097,11 @@ export interface components {
              * @description Different payer (bill-to customer); prefilled on new orders.
              */
             default_bill_to_customer_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Labor price group (hourly rate); null clears it.
+             */
+            labor_price_group_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -9090,6 +9274,11 @@ export interface components {
              * @description Different payer (bill-to customer); prefilled on new orders.
              */
             default_bill_to_customer_id?: string | null;
+            /**
+             * Format: uuid
+             * @description Labor price group (hourly rate); null clears it.
+             */
+            labor_price_group_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -9196,6 +9385,7 @@ export interface components {
             next_vehicle_sale_number: number;
             vehicle_sale_prefix: string;
             bank_reconciliation_enabled: boolean;
+            dunning_enabled: boolean;
         };
         UpdateFinanceSettingsDto: {
             fiscal_year_start_month?: number;
@@ -9203,6 +9393,7 @@ export interface components {
             next_invoice_number?: number;
             invoice_prefix?: string;
             bank_reconciliation_enabled?: boolean;
+            dunning_enabled?: boolean;
         };
         RevenueGroupResponseDto: {
             id: number;
@@ -9226,6 +9417,44 @@ export interface components {
             data: components["schemas"]["RevenueAnalyticsSliceDto"][];
             total: number;
             period: string;
+        };
+        DunningLevelResponseDto: {
+            level: number;
+            days_after_due: number;
+            /** @description Derived: days since the previous level (null for level 0). */
+            days_after_previous: number | null;
+            payment_deadline_days: number;
+            min_amount: number;
+            fee_amount_private: number | null;
+            postage_amount_private: number | null;
+            consumer_fee_agb_confirmed: boolean;
+            fee_amount_company: number | null;
+            text_de: string;
+            text_en: string;
+        };
+        DunningSettingsResponseDto: {
+            b2b_flat_fee_enabled: boolean;
+            /** @description Fixed § 458 UGB flat fee, applied once per invoice. */
+            b2b_flat_fee_amount: number;
+            levels: components["schemas"]["DunningLevelResponseDto"][];
+        };
+        DunningLevelInputDto: {
+            level: number;
+            /** @description Days after the invoice due date (cumulative). */
+            days_after_due: number;
+            payment_deadline_days: number;
+            min_amount: number;
+            fee_amount_private?: number | null;
+            postage_amount_private?: number | null;
+            /** @description Required (true) when fee_amount_private is greater than 0. */
+            consumer_fee_agb_confirmed?: boolean;
+            fee_amount_company?: number | null;
+            text_de: string;
+            text_en: string;
+        };
+        UpdateDunningSettingsDto: {
+            b2b_flat_fee_enabled?: boolean;
+            levels: components["schemas"]["DunningLevelInputDto"][];
         };
         PreviewAccountingExportDto: {
             legalEntityId: string;
@@ -10021,6 +10250,7 @@ export interface components {
             phone?: string | null;
             vat_id?: string | null;
             default_bill_to_customer_id?: string | null;
+            labor_price_group_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -10218,6 +10448,9 @@ export interface components {
             standardAw?: number | null;
             actualHours?: number | null;
             internalCostRate?: number | null;
+            packageVersionId?: string | null;
+            /** @description Lines added by one package share this id. */
+            packageGroupId?: string | null;
         };
         WorkshopTaskResponseDto: {
             id: string;
@@ -12027,6 +12260,10 @@ export interface components {
             /** @example WO-2026-0001 */
             order_number: string | null;
             customer_name: string | null;
+            /** Format: uuid */
+            customer_id: string | null;
+            /** Format: uuid */
+            vehicle_id: string | null;
             vehicle_registration: string | null;
             /** @example 2019 Volkswagen Golf */
             vehicle_description: string | null;
@@ -12135,7 +12372,7 @@ export interface components {
         UpsertAgentPolicyRuleDto: {
             /** @enum {string} */
             tier: "AUTO" | "PROPOSE" | "HUMAN_ONLY";
-            conditions?: components["schemas"]["AgentPolicyConditionsDto"];
+            conditions?: components["schemas"]["AgentPolicyConditionsDto"] | null;
             /** @default true */
             enabled: boolean;
         };
@@ -12491,6 +12728,166 @@ export interface components {
             default_hourly_rate?: number | null;
             /** @description Whether the category is active */
             is_active?: boolean;
+        };
+        LaborPriceGroupResponseDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            /** @description Hourly rate with two decimals */
+            hourly_rate: number;
+            is_active: boolean;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        LaborPriceGroupsResponseDto: {
+            data: components["schemas"]["LaborPriceGroupResponseDto"][];
+        };
+        CreateLaborPriceGroupDto: {
+            /** @description Code, unique per tenant */
+            code: string;
+            name: string;
+            hourly_rate: number;
+            is_active?: boolean;
+        };
+        UpdateLaborPriceGroupDto: {
+            code?: string;
+            name?: string;
+            hourly_rate?: number;
+            is_active?: boolean;
+        };
+        LaborPackageItemResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "LABOR" | "PART" | "TEXT";
+            sort_order: number;
+            description?: Record<string, never> | null;
+            /** Format: uuid */
+            labor_operation_id?: Record<string, never> | null;
+            labor_operation_code?: Record<string, never> | null;
+            catalog_item_id?: Record<string, never> | null;
+            catalog_item_sku?: Record<string, never> | null;
+            /** @description Decimal string. */
+            quantity: string;
+            /** @description Decimal string. */
+            unit_price?: Record<string, never> | null;
+        };
+        LaborPackageVersionResponseDto: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+            /** @example 2026-01-01 */
+            valid_from: string;
+            /** @example 2026-12-31 */
+            valid_to?: Record<string, never> | null;
+            /** @description Decimal string. */
+            fixed_price_net?: Record<string, never> | null;
+            fit_make?: Record<string, never> | null;
+            fit_model?: Record<string, never> | null;
+            fit_year_from?: Record<string, never> | null;
+            fit_year_to?: Record<string, never> | null;
+            items: components["schemas"]["LaborPackageItemResponseDto"][];
+        };
+        LaborPackageResponseDto: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name: string;
+            make_brand_id?: Record<string, never> | null;
+            make_brand_name?: Record<string, never> | null;
+            description?: Record<string, never> | null;
+            is_active: boolean;
+            versions: components["schemas"]["LaborPackageVersionResponseDto"][];
+        };
+        LaborPackageListResponseDto: {
+            items: components["schemas"]["LaborPackageResponseDto"][];
+            nextCursor: string | null;
+        };
+        ApplicableLaborPackageDto: {
+            /** Format: uuid */
+            package_id: string;
+            code: string;
+            name: string;
+            /** Format: uuid */
+            version_id: string;
+            version: number;
+            /** @description Decimal string. */
+            fixed_price_net?: Record<string, never> | null;
+        };
+        ApplicableLaborPackagesResponseDto: {
+            items: components["schemas"]["ApplicableLaborPackageDto"][];
+            /** @description More matches exist; narrow with search. */
+            hasMore: boolean;
+        };
+        LaborPackageItemInputDto: {
+            /** @enum {string} */
+            type: "LABOR" | "PART" | "TEXT";
+            /** Format: uuid */
+            laborOperationId?: Record<string, never> | null;
+            catalogItemId?: Record<string, never> | null;
+            /** @description Labor operation code; used when no id is given. */
+            laborOperationCode?: Record<string, never> | null;
+            /** @description Part SKU; used when no id is given. */
+            catalogItemSku?: Record<string, never> | null;
+            description?: Record<string, never> | null;
+            /** @description Hours for labor, pieces for parts. */
+            quantity: number;
+            unitPrice?: Record<string, never> | null;
+        };
+        LaborPackageVersionInputDto: {
+            /** @example 2026-01-01 */
+            validFrom: string;
+            /** @example 2026-12-31 */
+            validTo?: Record<string, never> | null;
+            /** @description Fixed net price; null prices the package from its lines. */
+            fixedPriceNet?: Record<string, never> | null;
+            fitMake?: Record<string, never> | null;
+            fitModel?: Record<string, never> | null;
+            fitYearFrom?: Record<string, never> | null;
+            fitYearTo?: Record<string, never> | null;
+            items: components["schemas"]["LaborPackageItemInputDto"][];
+        };
+        CreateLaborPackageDto: {
+            makeBrandId?: Record<string, never> | null;
+            description?: Record<string, never> | null;
+            code: string;
+            name: string;
+            version: components["schemas"]["LaborPackageVersionInputDto"];
+        };
+        UpdateLaborPackageDto: {
+            makeBrandId?: Record<string, never> | null;
+            description?: Record<string, never> | null;
+            name?: string;
+            isActive?: boolean;
+        };
+        AddWorkshopTaskPackageDto: {
+            /**
+             * Format: uuid
+             * @description Active labor package to expand.
+             */
+            packageId: string;
+        };
+        AddedPackageLineDto: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            type: "LABOR" | "PART" | "FEE";
+            itemNo: string;
+            description: string;
+            qty: number;
+            unitPrice: number;
+        };
+        AddWorkshopTaskPackageResponseDto: {
+            /** Format: uuid */
+            packageVersionId: string;
+            packageVersion: number;
+            /** Format: uuid */
+            packageGroupId: string;
+            lines: components["schemas"]["AddedPackageLineDto"][];
+            lineItemsVersion: number;
         };
         CatalogExternalPartsItemDto: {
             externalId: string;
@@ -14067,7 +14464,7 @@ export interface components {
             oemConcerns?: components["schemas"]["UpdateCatalogProviderOemConcernDto"][];
         };
         /** @enum {string} */
-        ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP";
+        ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE";
         /** @enum {string} */
         ImportJobStatus: "DRY_RUN_DONE" | "APPLYING" | "APPLIED" | "FAILED" | "CANCELLED" | "UNDONE" | "PARTIALLY_UNDONE" | "UNDOING";
         ImportStockValueTotalsDto: {
@@ -14252,7 +14649,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -14308,6 +14705,17 @@ export interface components {
              *           "code",
              *           "name",
              *           "hourly_rate"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "LABOR_PACKAGE",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "code",
+             *           "name",
+             *           "version",
+             *           "valid_from"
              *         ]
              *       },
              *       {
@@ -15360,6 +15768,21 @@ export interface components {
             id: string;
             name: string;
             durationMinutes: number;
+        };
+        PublicSiteProfileDto: {
+            /** @description Workshop display name (the site name) */
+            workshopName: string;
+            addressStreet: string | null;
+            addressZip: string | null;
+            addressCity: string | null;
+            timezone: string;
+            /** @description Booking horizon in days */
+            maxDaysAhead: number;
+            /** @description Earliest bookable start, hours from now */
+            minLeadHours: number;
+            /** @description How long a verified hold lasts, in hours */
+            holdTtlHours: number;
+            appointmentTypes: components["schemas"]["PublicAppointmentTypeDto"][];
         };
         PublicSlotDto: {
             startAt: string;
@@ -19615,6 +20038,48 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevenueAnalyticsResponseDto"];
+                };
+            };
+        };
+    };
+    DunningSettingsController_getSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningSettingsResponseDto"];
+                };
+            };
+        };
+    };
+    DunningSettingsController_updateSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateDunningSettingsDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DunningSettingsResponseDto"];
                 };
             };
         };
@@ -24754,6 +25219,277 @@ export interface operations {
             };
         };
     };
+    LaborController_listPriceGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPriceGroupsResponseDto"];
+                };
+            };
+        };
+    };
+    LaborController_createPriceGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLaborPriceGroupDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPriceGroupResponseDto"];
+                };
+            };
+        };
+    };
+    LaborController_updatePriceGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLaborPriceGroupDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPriceGroupResponseDto"];
+                };
+            };
+        };
+    };
+    LaborPackageController_list: {
+        parameters: {
+            query?: {
+                /** @description Cursor from the previous page. */
+                cursor?: string;
+                /** @description Include inactive packages. */
+                includeInactive?: string;
+                /** @description Page size (1-200, default 100). */
+                limit?: string;
+                /** @description Matches code or name. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPackageListResponseDto"];
+                };
+            };
+        };
+    };
+    LaborPackageController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateLaborPackageDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPackageResponseDto"];
+                };
+            };
+        };
+    };
+    LaborPackageController_applicable: {
+        parameters: {
+            query: {
+                /** @description Matches code or name. */
+                search?: string;
+                vehicleId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicableLaborPackagesResponseDto"];
+                };
+            };
+        };
+    };
+    LaborPackageController_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPackageResponseDto"];
+                };
+            };
+        };
+    };
+    LaborPackageController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLaborPackageDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPackageResponseDto"];
+                };
+            };
+        };
+    };
+    LaborPackageController_addVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaborPackageVersionInputDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPackageResponseDto"];
+                };
+            };
+        };
+    };
+    LaborPackageController_updateVersion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                versionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaborPackageVersionInputDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LaborPackageResponseDto"];
+                };
+            };
+        };
+    };
+    WorkshopController_addTaskPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                taskId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddWorkshopTaskPackageDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddWorkshopTaskPackageResponseDto"];
+                };
+            };
+            /** @description Order cannot be edited */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     CatalogController_search: {
         parameters: {
             query: {
@@ -27351,7 +28087,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -27386,7 +28122,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -27458,7 +28194,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_PACKAGE" | "LEGACY_INVOICE" | "LEGACY_SERVICE_ORDER" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LEGACY_OPEN_ITEM" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 sourceSystem: string;
             };
             header?: never;
@@ -29256,6 +29992,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BookingRequestDecisionResponseDto"];
                 };
+            };
+        };
+    };
+    PublicOnlineBookingController_getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSiteProfileDto"];
+                };
+            };
+            /** @description Not available. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

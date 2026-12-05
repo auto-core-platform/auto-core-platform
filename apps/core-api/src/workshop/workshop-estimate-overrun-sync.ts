@@ -33,6 +33,7 @@ const ORDER_LINES_SELECT = {
           quantity: true,
           unit_price: true,
           part_execution_status: true,
+          package_version_id: true,
         },
       },
     },

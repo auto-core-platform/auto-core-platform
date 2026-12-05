@@ -110,6 +110,17 @@ export class WorkshopTaskLineItemResponseDto {
 
   @ApiProperty({ type: Number, required: false, nullable: true })
   internalCostRate?: number | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  packageVersionId?: string | null;
+
+  @ApiProperty({
+    type: String,
+    required: false,
+    nullable: true,
+    description: 'Lines added by one package share this id.',
+  })
+  packageGroupId?: string | null;
 }
 
 export class WorkshopTaskResponseDto {

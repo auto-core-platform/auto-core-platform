@@ -274,6 +274,11 @@
         "range": "Enter 0 to {{max}} days."
       },
       "save": "Save"
+    },
+    "priceGroup": {
+      "label": "Price group",
+      "none": "None",
+      "inactiveSuffix": "inactive"
     }
   },
   "activity": {

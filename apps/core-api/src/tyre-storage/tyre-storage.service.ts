@@ -5,7 +5,12 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, type TyreSet, type TyreSetEvent } from '@prisma/client';
+import {
+  Prisma,
+  type TyreMeasurementSource,
+  type TyreSet,
+  type TyreSetEvent,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -84,6 +89,13 @@ type LocationEventDraft = {
   dto: TyreSetLocationActionDto;
   userId: string | null;
   actorId: string | null;
+  measurement: TyreEventMeasurementOptions;
+};
+
+/** How a measurement recorded with an event is stored; the web default is a plain `CAPTURE`. */
+export type TyreEventMeasurementOptions = {
+  source?: TyreMeasurementSource;
+  sourceRef?: string;
 };
 
 type EventTargetRequest = {
@@ -452,6 +464,7 @@ export class TyreStorageService {
           dto: toCheckInDto(dto),
           userId,
           actorId: actor?.id ?? null,
+          measurement: {},
         });
       } else if (dto.locationId) {
         await tx.tyreSetEvent.create({
@@ -616,14 +629,19 @@ export class TyreStorageService {
   }
 
   /** Condition-only ledger entry; technicians may record it. */
-  async inspect(id: string, dto: TyreSetLocationActionDto) {
-    return this.recordLocationEvent(id, 'INSPECTED', dto);
+  async inspect(
+    id: string,
+    dto: TyreSetLocationActionDto,
+    measurement: TyreEventMeasurementOptions = {},
+  ) {
+    return this.recordLocationEvent(id, 'INSPECTED', dto, measurement);
   }
 
   private async recordLocationEvent(
     id: string,
     eventType: LocationEventType,
     dto: TyreSetLocationActionDto,
+    measurement: TyreEventMeasurementOptions = {},
   ) {
     if (eventType === 'INSPECTED') {
       assertTyreStorageInspect(this.tenantContext);
@@ -666,6 +684,7 @@ export class TyreStorageService {
         dto,
         userId: this.tenantContext.getAuthenticatedUser()?.userId ?? null,
         actorId: actor?.id ?? null,
+        measurement,
       }),
     );
 
@@ -798,6 +817,8 @@ export class TyreStorageService {
       actorId,
       wheels,
       weightClass: draft.dto.weightClass,
+      source: draft.measurement.source,
+      sourceRef: draft.measurement.sourceRef,
     });
   }
 

@@ -1,15 +1,18 @@
+import { useTranslation } from 'react-i18next'
 import { useQueryClient, type QueryKey } from '@tanstack/react-query'
 
 import {
   getProtectedGeneration,
   getScopeContextDigest,
   handshakeBeforeExplicitListRefresh,
+  retryScopeHandshake,
 } from '@/auth/scope-context-client'
 import {
   useScopeContextDigest,
   useScopeContextQuarantined,
   useScopeContextReady,
   useScopeExplicitRefreshRequired,
+  useScopeHandshakeBlocking,
 } from '@/auth/use-scope-context-digest'
 import { StaleScopeResponseError } from './cursor-list-api-error'
 
@@ -20,7 +23,9 @@ import { StaleScopeResponseError } from './cursor-list-api-error'
  * `listFamilyKey`) while an explicit refresh is due.
  */
 export function useOffsetScopeGate(listFamilyKey: QueryKey) {
+  const { t } = useTranslation('common')
   const queryClient = useQueryClient()
+  const failed = useScopeHandshakeBlocking()
   const digest = useScopeContextDigest()
   const ready = useScopeContextReady()
   const quarantined = useScopeContextQuarantined()
@@ -33,7 +38,9 @@ export function useOffsetScopeGate(listFamilyKey: QueryKey) {
     digest,
     enabled: ready && !quarantined,
     hidden: quarantined,
-    waiting: !ready || quarantined,
+    waiting: (!ready || quarantined) && !failed,
+    failed,
+    failedMessage: failed ? t('dataTable.loading.scopeFailed') : undefined,
     onScopeRefresh: explicitRefreshRequired ? refresh : undefined,
   }
 }
@@ -65,6 +72,16 @@ type OffsetQueryState = { isLoading: boolean; isPending?: boolean; isError: bool
 
 /** DataTable props of an offset fallback list under its scope gate. */
 export function scopedOffsetTableProps(query: OffsetQueryState, scope: OffsetScopeGate, pageCount: number) {
+  if (scope.failed) {
+    return {
+      pageCount,
+      isLoading: false,
+      isError: true,
+      onRetry: () => void retryScopeHandshake(),
+      fetchErrorMessage: scope.failedMessage,
+      onScopeRefresh: undefined,
+    }
+  }
   return {
     pageCount,
     isLoading: Boolean(query.isPending ?? query.isLoading) || query.isLoading || scope.waiting,

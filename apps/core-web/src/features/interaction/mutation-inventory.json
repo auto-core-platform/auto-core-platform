@@ -184,6 +184,13 @@
       "serverConfirmedReason": "Deletion is refused while purchase orders, purchase invoices, vehicle purchases or vendor articles are linked. The server decides."
     },
     {
+      "operationId": "labor.price-group.save",
+      "owningHook": "useSaveLaborPriceGroup",
+      "sourceFile": "api/labor.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Price group codes are unique per tenant; the server validates the code and answers with the saved group before the list shows it."
+    },
+    {
       "operationId": "customer.create",
       "owningHook": "useCreateCustomer",
       "classification": "server-confirmed",
@@ -568,6 +575,13 @@
       "serverConfirmedReason": "Toggling online booking or the public slug enforces OWNER/ADMIN role, seeds the default appointment types on first enable, and rejects a slug already used by another workshop."
     },
     {
+      "operationId": "agentProposal.batchApply",
+      "owningHook": "useBatchApplyAgentProposals",
+      "sourceFile": "api/agent-proposals.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Each proposal is re-evaluated against the current policy and applied in its own transaction on the server; the answer lists applied and failed ids with a reason."
+    },
+    {
       "operationId": "onlineBooking.acceptRequest",
       "owningHook": "useAcceptBookingRequest",
       "sourceFile": "api/online-booking.ts",
@@ -629,6 +643,20 @@
       "sourceFile": "api/useBankReconciliation.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Undoing a bank reconciliation confirmation or ignore reverses the settlement allocation under version lock and restores invoice and transaction state on the server."
+    },
+    {
+      "operationId": "labor.package.save",
+      "owningHook": "usePackageMutation",
+      "sourceFile": "api/labor-packages.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Package and version writes are checked against validity overlaps and tenant references on the server; the list refreshes from the stored result."
+    },
+    {
+      "operationId": "workshop.task.addPackage",
+      "owningHook": "useAddTaskPackage",
+      "sourceFile": "api/labor-packages.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server picks the version valid today for the vehicle and distributes the fixed price over the lines; the client cannot predict the lines."
     },
     {
       "operationId": "scanner.integration.admin",

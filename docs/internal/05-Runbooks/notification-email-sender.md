@@ -64,7 +64,7 @@ Three messages render from `apps/core-api/src/notifications/templates/customer-e
 - Observe APM (only when `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` are set): the approval route is excluded from HTTP tracing (`buildObserveRootOptions`, `http.ignore`). Before go-live, check that Observe's error capture does not record the request URL of this route.
 - Before go-live, the infrastructure request logs (Cloud Run request logs, and the Firebase Hosting rewrite of `/api/**` to Cloud Run) must exclude or redact `/api/public/estimate-approvals/` and `/approve/`. Those logs record paths outside the application. This is a condition of the AUT-373 security review.
 - Audit rows for a public decision carry actor `SYSTEM` with the pseudo user `public-estimate-approval`. The customer's decision and its evidence are in `workshop_estimate_approvals`.
-- `trust proxy` is set globally, so the client IP used for the per-IP limit and recorded as evidence can be spoofed through `X-Forwarded-For`. This pre-dates phase 5; a hop-count setting is a follow-up.
+- `trust proxy` is limited to `TRUSTED_PROXY_HOPS` (default 1, the Google front end) plus the ranges in `TRUSTED_PROXY_CIDRS`, so the client IP used for the per-IP limit and recorded as evidence cannot be forged through `X-Forwarded-For`. The deployed values must match the measured topology (AUT-1181).
 - `pdf_sha256` stays empty when the customer decides before the PDF archive completes. `content_sha256` always covers the decided snapshot.
 - Not built yet: the three-year nulling of the IP address and the user agent in the evidence (ADR-0025 §10) has no job. Until it exists, the evidence keeps both.
 
@@ -150,7 +150,7 @@ Stored error text is generic. Provider response bodies are never stored.
 - A lost attempt (an expired lease) waits the same backoff as a failed send when the recovery sweep releases it. A Cloud Tasks redelivery of the same wake-up can reclaim an expired claim at once, so that resend has no backoff.
 - Replay is built (§5a). It writes no audit row yet, so an admin replay leaves no entry beyond the row's `updatedAt`. An audit entry is a follow-up.
 - The IP address and the user agent in the approval evidence are kept. The three-year nulling job (ADR-0025 §10) is not built (§2c).
-- The `trust proxy` hop count is a follow-up (§2c). The per-IP limit and the recorded IP both depend on it.
+- The `trust proxy` setting (`TRUSTED_PROXY_HOPS`, `TRUSTED_PROXY_CIDRS`, AUT-1181) must match the deployed topology (§2c). The per-IP limit and the recorded IP both depend on it.
 - ADR-0025 §4 and decision D9 still say 409 for an invalid link. §7 and the code answer 404 or 410, and the code follows §7. Amending the ADR is an owner decision (§7).
 - Deferred to later tickets, not in phase 6: the advisor-recorded approval (AUT-355), the overrun notice, the FAGG information and the approval confirmation email.
 
@@ -162,7 +162,7 @@ Customer estimate emails stay off until each of these holds:
 2. The lawyer has signed off the copy (AUT-360 D19, D23) and the approval wording (§2c).
 3. Owner decision on how the recovery sweep runs: a Cloud Scheduler job, or CPU allocation with a minimum instance. Each costs money. Until one is chosen, retries and the sweep can wait for a request (§6).
 4. AUT-373 security review: the Cloud Run request logs, the Firebase Hosting rewrite and Observe's error capture exclude or redact `/api/public/estimate-approvals/` and `/approve/` (§2c).
-5. The `trust proxy` hop count is set for the deployed topology and verified there (§2c).
+5. `TRUSTED_PROXY_HOPS` and `TRUSTED_PROXY_CIDRS` are set for the deployed topology and verified there (§2c).
 6. Owner decision on ADR-0025 §4 and D9 (409, or 404 and 410 as the code does), recorded in the ADR.
 7. Owner decision on the IP and user-agent retention: the job (ADR-0025 §10) is built, or the owner accepts keeping both until it is.
 8. The owner has approved `CUSTOMER_ESTIMATE_SEND_ENABLED` for customer sends (§4, step 5).

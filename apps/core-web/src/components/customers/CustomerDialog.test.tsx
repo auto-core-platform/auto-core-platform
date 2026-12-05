@@ -18,6 +18,9 @@ vi.mock('react-router-dom', async () => {
 })
 
 vi.mock('@/api/customers')
+vi.mock('@/api/labor', () => ({
+  useLaborPriceGroups: () => ({ data: [] }),
+}))
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: vi.fn(() => ({ data: { activeRole: 'OWNER' } })),
 }))

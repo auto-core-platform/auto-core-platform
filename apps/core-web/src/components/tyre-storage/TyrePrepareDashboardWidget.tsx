@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import { useTyrePrepareEnabled, useTyrePrepareList } from '@/api/tyre-prepare'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { DashboardCardError } from '@/components/dashboard/DashboardCardError'
 import { Skeleton } from '@/components/ui/skeleton'
 import { countOpen, countUrgentOpen } from '@/features/tyre-prepare/tyre-prepare-model'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
@@ -12,7 +13,7 @@ import { formatIsoDateOnly } from '@/lib/format'
 function TyrePrepareDashboardWidgetContent() {
   const { t } = useTranslation('inventory')
   const navigate = useNavigate()
-  const { data, isLoading } = useTyrePrepareList(undefined)
+  const { data, isLoading, isError, refetch } = useTyrePrepareList(undefined)
   const items = data?.items ?? []
 
   return (
@@ -34,6 +35,8 @@ function TyrePrepareDashboardWidgetContent() {
       <CardContent className="space-y-1">
         {isLoading ? (
           <Skeleton className="h-9 w-24" />
+        ) : isError ? (
+          <DashboardCardError onRetry={() => void refetch()} />
         ) : data?.state === 'TYRE_PREPARE_TOO_MANY' ? (
           <p className="text-sm">{t('tyreStorage.prepare.tooMany')}</p>
         ) : (
