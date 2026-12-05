@@ -22,3 +22,4 @@ export * from './send-workshop-estimate-version.dto.js';
 export * from './find-all-workshop-orders-query.dto.js';
 export * from './update-workshop-inspection.dto.js';
 export * from './workshop-inspection-response.dto.js';
+export * from './add-workshop-task-package.dto.js';
