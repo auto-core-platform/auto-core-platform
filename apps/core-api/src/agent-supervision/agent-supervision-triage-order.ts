@@ -80,6 +80,15 @@ export function encodeSupervisionTriageCursor(
   return Buffer.from(JSON.stringify(cursor), 'utf8').toString('base64url');
 }
 
+/** Accepts only canonical ISO strings as produced by `encodeSupervisionTriageCursor`. */
+function isServerIsoDate(value: unknown): boolean {
+  if (typeof value !== 'string') {
+    return false;
+  }
+  const time = new Date(value).getTime();
+  return !Number.isNaN(time) && new Date(time).toISOString() === value;
+}
+
 export function decodeSupervisionTriageCursor(
   raw: string | undefined,
 ): SupervisionTriageCursor | null {
@@ -95,8 +104,8 @@ export function decodeSupervisionTriageCursor(
       parsed === null ||
       typeof parsed.kind !== 'string' ||
       !Object.prototype.hasOwnProperty.call(KIND_RANK, parsed.kind) ||
-      (parsed.due_at !== null && typeof parsed.due_at !== 'string') ||
-      typeof parsed.created_at !== 'string' ||
+      (parsed.due_at !== null && !isServerIsoDate(parsed.due_at)) ||
+      !isServerIsoDate(parsed.created_at) ||
       typeof parsed.entity_id !== 'string' ||
       parsed.entity_id.length === 0
     ) {
