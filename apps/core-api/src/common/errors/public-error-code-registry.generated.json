@@ -2007,6 +2007,22 @@
       "public": true,
       "params": []
     },
+    "SCANNER_INSTALLATION_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_MODULE_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_PERMISSION_DENIED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_USER_NOT_LINKED": {
+      "public": true,
+      "params": []
+    },
     "SEAT_HEATING": {
       "public": false,
       "params": []

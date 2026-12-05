@@ -36,7 +36,7 @@ for (const width of [1280, 375] as const) {
   test.describe(`Settings overview and navigation at ${width}px (AUT-1051)`, () => {
     test.use({ viewport: { width, height: 900 } })
 
-    test('admin sees all 19 tiles in 4 groups, search filters them, and clicking a tile opens the subpage with breadcrumb', async ({ page }, testInfo) => {
+    test('admin sees all 20 tiles in 4 groups, search filters them, and clicking a tile opens the subpage with breadcrumb', async ({ page }, testInfo) => {
       await mockApi(page)
       await new AutoCorePage(page, '').navigate('/settings')
 
@@ -51,7 +51,7 @@ for (const width of [1280, 375] as const) {
       }
 
       const tiles = page.locator('[data-testid^="settings-group-"] a')
-      await expect(tiles).toHaveCount(19)
+      await expect(tiles).toHaveCount(20)
 
       if (width === 375) {
         const firstBox = (await tiles.first().boundingBox())!
@@ -74,7 +74,7 @@ for (const width of [1280, 375] as const) {
           contentType: 'image/png',
         })
         await search.fill('')
-        await expect(tiles).toHaveCount(19)
+        await expect(tiles).toHaveCount(20)
       }
 
       await page.getByRole('link', { name: new RegExp(deSettings.tabs.hours) }).click()
@@ -105,7 +105,8 @@ test.describe('Settings overview non-admin visibility (AUT-1051)', () => {
     await new AutoCorePage(page, '').navigate('/settings')
 
     const tiles = page.locator('[data-testid^="settings-group-"] a')
-    await expect(tiles).toHaveCount(10)
+    await expect(tiles).toHaveCount(11)
+    await expect(tiles.filter({ hasText: deSettings.tabs.tyreStorage })).toHaveCount(1)
     await expect(page.getByRole('link', { name: new RegExp(deSettings.tabs.auditLogs) })).toHaveCount(0)
     await expect(page.getByRole('link', { name: new RegExp(deSettings.tabs.team) })).toHaveCount(0)
     await testInfo.attach('settings-overview-non-admin-1280', {

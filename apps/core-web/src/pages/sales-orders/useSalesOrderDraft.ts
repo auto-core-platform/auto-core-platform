@@ -4,6 +4,7 @@ import type { UseFormReturn } from 'react-hook-form'
 import { useCreateSalesOrder, useUpdateSalesOrder } from '@/api/sales-orders'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
 import type { SalesOrderForm, SalesOrderPayload } from './sales-order-form'
+import { attachSavedItemIds } from './sales-order-item-ids'
 
 /** Debounced draft autosave for the sales order form, plus the "done" navigation. */
 export function useSalesOrderDraft(
@@ -32,18 +33,33 @@ export function useSalesOrderDraft(
     const serialized = JSON.stringify(payload)
     if (serialized === lastSavedRef.current) return
 
+    let saved: { id: string; items: { id: string }[] }
     if (orderIdRef.current) {
-      await updateMutationRef.current.mutateAsync({
+      saved = await updateMutationRef.current.mutateAsync({
         id: orderIdRef.current,
         data: payload,
         signal,
       })
     } else {
-      const created = await createMutationRef.current.mutateAsync({ ...payload, signal })
-      orderIdRef.current = created.id
+      saved = await createMutationRef.current.mutateAsync({ ...payload, signal })
+      orderIdRef.current = saved.id
     }
-    lastSavedRef.current = serialized
-  }, [toPayload])
+    // Record what was actually sent (with the new ids merged by position). The payload is a copy
+    // taken before the request: the form snapshot is live, so edits made while the request was in
+    // flight must stay different from it and get saved.
+    const sentItems = payload.items.map((row, index) => ({
+      ...row,
+      id: row.id ?? saved.items?.[index]?.id,
+    }))
+    lastSavedRef.current = JSON.stringify({ ...payload, items: sentItems })
+
+    // Keep line ids stable: later saves send them so the server updates instead of recreating.
+    const sentRows = payload.items.map(({ id, ...row }) => ({ ...row, order_item_id: id }))
+    // One path per row: replacing the whole array would regenerate the row keys and remount the inputs.
+    for (const { index, id } of attachSavedItemIds(sentRows, form.getValues('items'), saved.items ?? [])) {
+      form.setValue(`items.${index}.order_item_id`, id, { shouldDirty: false })
+    }
+  }, [toPayload, form])
 
   const { saveStatus, triggerAutoSave } = useDebouncedAutoSave<SalesOrderForm>({
     save: saveDraft,

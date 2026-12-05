@@ -117,6 +117,8 @@ describe('SalesOrderService', () => {
       findFirst: jest.fn(),
     },
     salesOrderItem: {
+      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn(),
       deleteMany: jest.fn(),
       createMany: jest.fn(),
     },
@@ -180,6 +182,7 @@ describe('SalesOrderService', () => {
     );
     transactionContext.salesOrder.create.mockResolvedValue({
       id: 'so-1',
+      items: [],
       vehicle,
     });
 

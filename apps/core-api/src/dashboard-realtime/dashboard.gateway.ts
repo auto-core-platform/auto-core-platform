@@ -235,10 +235,18 @@ export function createWebSocketOriginCheck(origins: string[]) {
   };
 }
 
+/**
+ * Explicit engine.io message buffer limit (defence in depth, AUT-1178). The web
+ * client emits nothing beyond the handshake auth packet (a JWT, a few KB), so
+ * 64 KB leaves ample headroom while capping unauthenticated polling bodies.
+ */
+export const DASHBOARD_MAX_HTTP_BUFFER_SIZE = 64 * 1024;
+
 @Public()
 @WebSocketGateway({
   namespace: '/dashboard-realtime',
   path: '/api/socket.io',
+  maxHttpBufferSize: DASHBOARD_MAX_HTTP_BUFFER_SIZE,
   cors: {
     origin: allowedOrigins,
     credentials: true,

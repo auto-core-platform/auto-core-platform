@@ -560,6 +560,7 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     BACK_OFFICE_TECH,
     'site',
   ),
+  'TyreStorageController.cappedCount': op('tyre.set.read', BACK_OFFICE, 'site'),
   'TyreStorageController.findOne': op(
     'tyre.set.detail.read',
     BACK_OFFICE_TECH,

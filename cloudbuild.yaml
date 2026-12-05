@@ -124,7 +124,7 @@ steps:
   - id: migrate-db
     # Migrate after both images build, so a failed build leaves the DB untouched.
     waitFor: [build-api-image, build-pdf-worker-image]
-    name: node:26.13.1
+    name: node:26.14.0
     entrypoint: bash
     secretEnv:
       - DATABASE_URL
@@ -213,7 +213,7 @@ steps:
           --quiet
 
   - id: build-frontend
-    name: node:26.13.1
+    name: node:26.14.0
     entrypoint: bash
     secretEnv:
       - VITE_FIREBASE_API_KEY
