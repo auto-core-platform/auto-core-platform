@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { isVendorUpdateOptimisticEligible } from '@/features/interaction/parts-purchasing-update-eligibility'
 import { optimisticMutationOptions } from '@/lib/optimistic-mutation'
 import { patchRecordInCache, restoreRecordFields } from '@/lib/optimistic-record-patch'
@@ -9,13 +9,20 @@ import { fetchWithAuth } from './client'
 import type { DataTableQueryParams } from '@/hooks/useDataTableQuery'
 import { buildDataTableUrl } from './data-table-query'
 import type { Vendor, VendorArticle } from './types'
+import type { CursorListQueryParams } from './cursor-list'
+import { readOffsetPage } from './cursor-recovery'
+import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 
 const VENDORS_API = '/api/vendors'
 
 export const vendorKeys = {
     all: ['vendors'] as const,
     lists: () => [...vendorKeys.all, 'list'] as const,
-    list: (queryParams?: DataTableQueryParams) => [...vendorKeys.all, 'list', queryParams] as const,
+    list: (queryParams?: DataTableQueryParams) => [...vendorKeys.lists(), queryParams] as const,
+    /** Cursor chain, separate from the offset list so a page refresh never restarts the other mode. */
+    cursorLists: () => [...vendorKeys.all, 'cursor'] as const,
+    cursorList: (params: CursorListQueryParams) => [...vendorKeys.cursorLists(), params] as const,
+    cappedCount: (filters: CursorListQueryParams) => [...vendorKeys.all, 'capped-count', filters] as const,
     detail: (id: string) => [...vendorKeys.all, 'detail', id] as const,
     articles: (vendorId: string) => [...vendorKeys.all, 'articles', vendorId] as const,
 }
@@ -30,17 +37,28 @@ type VendorListResponse = {
     }
 }
 
-export function useVendors(queryParams?: DataTableQueryParams) {
+export function useVendors(
+    queryParams?: DataTableQueryParams,
+    /** Offset fallback under the scope gate. Cursor mode leaves this idle. */
+    options?: { enabled?: boolean; offsetEpisodeKey?: string; fresh?: boolean; scopeDigest?: string },
+) {
+    const scopeDigest = options?.scopeDigest
     return useQuery<VendorListResponse>({
-        queryKey: vendorKeys.list(queryParams),
-        queryFn: async () => {
-            const url = buildDataTableUrl(VENDORS_API, queryParams, {
-                searchFallbackFilterFields: ['name'],
-            })
-            const res = await fetchWithAuth(url)
-            if (!res.ok) throw new Error('Failed to fetch vendors')
-            return res.json()
-        },
+        queryKey: scopedOffsetKey(vendorKeys.list(queryParams), scopeDigest),
+        enabled: options?.enabled ?? true,
+        ...(options?.fresh ? { staleTime: 0 } : {}),
+        placeholderData: keepPreviousData,
+        queryFn: () =>
+            readScopedOffset(scopeDigest, () =>
+                readOffsetPage(options?.offsetEpisodeKey, queryParams?.page, async () => {
+                    const url = buildDataTableUrl(VENDORS_API, queryParams, {
+                        searchFallbackFilterFields: ['name'],
+                    })
+                    const res = await fetchWithAuth(url)
+                    if (!res.ok) throw new Error('Failed to fetch vendors')
+                    return res.json()
+                }),
+            ),
     })
 }
 

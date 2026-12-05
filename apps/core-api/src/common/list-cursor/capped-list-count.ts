@@ -64,6 +64,34 @@ export async function cappedPurchaseInvoiceListCount(
   return cappedCountFromRows(rows);
 }
 
+/** Bounded match count for purchase orders (ADR-0035 §5); site-scoped, runs inside the scope-context snapshot. */
+export async function cappedPurchaseOrderListCount(
+  db: {
+    purchaseOrder: Pick<Prisma.TransactionClient['purchaseOrder'], 'findMany'>;
+  },
+  where: Prisma.PurchaseOrderWhereInput,
+): Promise<CappedListCountResult> {
+  const rows = await db.purchaseOrder.findMany({
+    where,
+    select: { id: true },
+    take: LIST_COUNT_PROBE_TAKE,
+  });
+  return cappedCountFromRows(rows);
+}
+
+/** Bounded match count for suppliers (vendors, ADR-0035 §5); tenant-scoped. */
+export async function cappedVendorListCount(
+  db: { vendor: Pick<Prisma.TransactionClient['vendor'], 'findMany'> },
+  where: Prisma.VendorWhereInput,
+): Promise<CappedListCountResult> {
+  const rows = await db.vendor.findMany({
+    where,
+    select: { id: true },
+    take: LIST_COUNT_PROBE_TAKE,
+  });
+  return cappedCountFromRows(rows);
+}
+
 /** Bounded match count for dealer stock vehicles (ADR-0035 §5). */
 export async function cappedVehicleListCount(
   db: { vehicle: Pick<Prisma.TransactionClient['vehicle'], 'findMany'> },

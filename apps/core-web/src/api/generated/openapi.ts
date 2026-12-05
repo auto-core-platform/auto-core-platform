@@ -493,6 +493,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/purchase-orders/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the purchase order list (ADR-0035) */
+        get: operations["PurchaseController_cappedCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/purchase-orders/{id}": {
         parameters: {
             query?: never;
@@ -924,6 +941,23 @@ export interface paths {
         get: operations["VendorController_findAll"];
         put?: never;
         post: operations["VendorController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/vendors/capped-count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Bounded match count for the supplier list (ADR-0035) */
+        get: operations["VendorController_cappedCount"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -6914,6 +6948,14 @@ export interface components {
         ReceivePurchaseOrderDto: {
             items: components["schemas"]["ReceiveItemDto"][];
         };
+        PurchaseOrderPaginatedResponseDto: {
+            data: components["schemas"]["PurchaseOrderResponseDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        PurchaseOrderCursorPageResponseDto: {
+            data: components["schemas"]["PurchaseOrderResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
         UpdatePurchaseOrderDto: {
             /**
              * @description Target site ID to retarget this purchase order to (DRAFT only)
@@ -7381,6 +7423,14 @@ export interface components {
             activeSiteId: string | null;
         };
         CreateVendorDto: Record<string, never>;
+        VendorPaginatedResponseDto: {
+            data: components["schemas"]["VendorResponseDto"][];
+            meta: components["schemas"]["PaginationMetaDto"];
+        };
+        VendorCursorPageResponseDto: {
+            data: components["schemas"]["VendorResponseDto"][];
+            meta: components["schemas"]["ListCursorPageMetaDto"];
+        };
         UpdateVendorDto: Record<string, never>;
         VendorArticleCatalogItemDto: {
             /** @example item-uuid */
@@ -15088,14 +15138,23 @@ export interface operations {
     PurchaseController_findAll: {
         parameters: {
             query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: number;
                 page?: number;
                 pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
                 status?: "DRAFT" | "SENT" | "PARTIAL" | "COMPLETED" | "open" | "all";
             };
-            header?: never;
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -15106,9 +15165,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
-                        data?: components["schemas"]["PurchaseOrderResponseDto"][];
-                    };
+                    "application/json": components["schemas"]["PurchaseOrderPaginatedResponseDto"] | components["schemas"]["PurchaseOrderCursorPageResponseDto"];
                 };
             };
         };
@@ -15178,6 +15235,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PurchaseOrderResponseDto"];
+                };
+            };
+        };
+    };
+    PurchaseController_cappedCount: {
+        parameters: {
+            query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: string;
+                page?: number;
+                pageSize?: number;
+                pagination?: "offset" | "cursor";
+                search?: string;
+                sortDirection?: "asc" | "desc";
+                sortField?: string;
+                status?: string;
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
                 };
             };
         };
@@ -16104,13 +16194,22 @@ export interface operations {
     VendorController_findAll: {
         parameters: {
             query?: {
+                /** @description Opaque cursor from meta.nextCursor of the previous cursor page */
+                cursor?: string;
+                /** @description Cursor mode only. Default 50, maximum 100. */
+                limit?: number;
                 page?: number;
                 pageSize?: number;
+                /** @description Use `cursor` for keyset paging (pilot). Omit or `offset` keeps the existing page/limit contract. */
+                pagination?: "offset" | "cursor";
                 search?: string;
                 sortDirection?: "asc" | "desc";
                 sortField?: string;
             };
-            header?: never;
+            header?: {
+                /** @description Required in cursor mode (ADR-0038). */
+                "X-ACP-Scope-Context"?: string;
+            };
             path?: never;
             cookie?: never;
         };
@@ -16121,9 +16220,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["PaginatedResponseDto"] & {
-                        data?: components["schemas"]["VendorResponseDto"][];
-                    };
+                    "application/json": components["schemas"]["VendorPaginatedResponseDto"] | components["schemas"]["VendorCursorPageResponseDto"];
                 };
             };
         };
@@ -16147,6 +16244,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["VendorResponseDto"];
+                };
+            };
+        };
+    };
+    VendorController_cappedCount: {
+        parameters: {
+            query: {
+                page: string;
+                pageSize: string;
+                search?: string;
+            };
+            header: {
+                "X-ACP-Scope-Context": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CappedListCountResponseDto"];
                 };
             };
         };

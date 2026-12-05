@@ -7,6 +7,7 @@ import {
 } from '@nestjs/common/constants';
 const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
 import { PurchaseController } from './purchase.controller.js';
+import { PurchaseOrderListService } from './purchase-order-list.service.js';
 import { PurchaseService } from './purchase.service.js';
 import type { PurchaseOrderWithRelations } from './purchase.service.js';
 import { PurchaseOrderResponseDto } from './dto/purchase-order-response.dto.js';
@@ -68,7 +69,10 @@ describe('PurchaseController', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [PurchaseController],
-      providers: [{ provide: PurchaseService, useValue: service }],
+      providers: [
+        { provide: PurchaseService, useValue: service },
+        { provide: PurchaseOrderListService, useValue: {} },
+      ],
     }).compile();
 
     controller = module.get<PurchaseController>(PurchaseController);
