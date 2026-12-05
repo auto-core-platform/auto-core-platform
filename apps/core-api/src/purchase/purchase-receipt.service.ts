@@ -20,7 +20,6 @@ import {
 } from '../inventory/ledger.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import { SiteService } from '../site/site.service.js';
 import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import {
   bindStatusUpdateMany,
@@ -166,23 +165,32 @@ export class PurchaseReceiptService {
     private readonly prisma: PrismaService,
     private readonly ledgerService: LedgerService,
     private readonly tenantContext: TenantContextService,
-    private readonly siteService: SiteService,
     private readonly siteContext: SiteContextService,
   ) {}
 
   /**
-   * Resolves the default warehouse and general bin for the tenant.
-   * If either does not exist, it is created automatically.
+   * Resolves the warehouse and general bin of the receipt's own site
+   * (optionally narrowed to a given warehouse root).
+   * If either does not exist in that site, it is created automatically.
    */
   async resolveWarehouseAndGeneralBin(
     tx: Prisma.TransactionClient,
     tenantId: string,
+    siteId: string,
+    warehouseRootId?: string,
   ): Promise<{ warehouse: StorageLocation; generalBin: StorageLocation }> {
-    const siteId = await this.siteService.resolveDefaultSiteId(tenantId);
     let warehouse = await tx.storageLocation.findFirst({
-      where: { tenant_id: tenantId, site_id: siteId, type: 'warehouse' },
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        type: 'warehouse',
+        ...(warehouseRootId ? { id: warehouseRootId } : {}),
+      },
     });
 
+    if (!warehouse && warehouseRootId) {
+      throw new NotFoundException('Warehouse not found in the receipt site');
+    }
     if (!warehouse) {
       warehouse = await tx.storageLocation.create({
         data: {
@@ -264,6 +272,7 @@ export class PurchaseReceiptService {
       const { generalBin } = await this.resolveWarehouseAndGeneralBin(
         tx,
         tenantId,
+        po.site_id ?? siteId,
       );
 
       const { ledgerEntries, affectedTaskIds } = await this.applyReceiptItems(

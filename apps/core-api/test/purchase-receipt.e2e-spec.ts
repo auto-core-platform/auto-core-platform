@@ -10,6 +10,7 @@ import {
   createTestAuthToken,
   createTestTenant,
   purgeTestInventoryTransactions,
+  resolveTestMainSiteId,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
@@ -303,6 +304,123 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
           expect(Number(item.quantity_received)).toBe(Number(item.quantity));
         });
       }
+    });
+  });
+  describe('AUT-1180: free stock books into the receipt site General Bin', () => {
+    async function receiveOne(quantity: number) {
+      const poResponse = await createPurchaseOrder([
+        { catalogItemId, quantity, unitCost: 10 },
+      ]);
+      await request(app.getHttpServer())
+        .post(`/api/purchase-orders/${poResponse.body.id}/receive`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          items: [
+            { itemId: poItemIdFor(poResponse, catalogItemId), quantity },
+          ],
+        })
+        .expect(201);
+      return poResponse.body.id as string;
+    }
+
+    async function generalBinStockQty(siteId: string): Promise<number> {
+      const bins = await prisma.storageLocation.findMany({
+        where: { site_id: siteId, type: 'bin', name: 'General Bin' },
+      });
+      const stocks = await prisma.inventoryStock.findMany({
+        where: {
+          catalog_item_id: catalogItemId,
+          location_id: { in: bins.map((bin) => bin.id) },
+        },
+      });
+      return stocks.reduce((sum, row) => sum + Number(row.quantity_on_hand), 0);
+    }
+
+    it('WHEN a PO of site B is received while A is the default site THEN stock lands on B General Bin (A unchanged) and B gets its own warehouse', async () => {
+      const siteA = await resolveTestMainSiteId(basePrisma, tenantId);
+      const user = await prisma.user.findFirstOrThrow({
+        where: { active_tenant_id: tenantId },
+      });
+
+      // Site A: receive once so A has its warehouse and General Bin.
+      await receiveOne(2);
+      const aQtyBefore = await generalBinStockQty(siteA);
+      expect(aQtyBefore).toBeGreaterThanOrEqual(2);
+      const warehousesA = await prisma.storageLocation.count({
+        where: { site_id: siteA, type: 'warehouse' },
+      });
+
+      const legalEntity = await prisma.legalEntity.findFirstOrThrow({
+        where: { tenant_id: tenantId },
+      });
+      const siteB = await prisma.site.create({
+        data: {
+          tenant_id: tenantId,
+          legal_entity_id: legalEntity.id,
+          code: 'SITEB',
+          name: 'Site B',
+          timezone: 'Europe/Vienna',
+          slot_minutes: 30,
+          holiday_country_iso: 'AT',
+          is_active: true,
+        },
+      });
+      await prisma.siteMembership.create({
+        data: {
+          tenant_id: tenantId,
+          user_id: user.id,
+          site_id: siteB.id,
+          is_active: true,
+        },
+      });
+      await basePrisma.user.update({
+        where: { id: user.id },
+        data: { active_site_id: siteB.id },
+      });
+
+      try {
+        const poId = await receiveOne(3);
+
+        const po = await prisma.purchaseOrder.findFirstOrThrow({
+          where: { id: poId },
+        });
+        expect(po.site_id).toBe(siteB.id);
+
+        const warehousesB = await prisma.storageLocation.findMany({
+          where: { site_id: siteB.id, type: 'warehouse' },
+        });
+        const binsB = await prisma.storageLocation.findMany({
+          where: { site_id: siteB.id, type: 'bin', name: 'General Bin' },
+        });
+        expect(warehousesB).toHaveLength(1);
+        expect(binsB).toHaveLength(1);
+        expect(binsB[0].parent_id).toBe(warehousesB[0].id);
+
+        const ledger = await prisma.inventoryTransaction.findFirstOrThrow({
+          where: { reference_id: po.order_number },
+        });
+        expect(ledger.location_id).toBe(binsB[0].id);
+
+        expect(await generalBinStockQty(siteB.id)).toBe(3);
+        expect(await generalBinStockQty(siteA)).toBe(aQtyBefore);
+        expect(
+          await prisma.storageLocation.count({
+            where: { site_id: siteA, type: 'warehouse' },
+          }),
+        ).toBe(warehousesA);
+      } finally {
+        await basePrisma.user.update({
+          where: { id: user.id },
+          data: { active_site_id: siteA },
+        });
+      }
+    });
+
+    it('WHEN a PO is received in the default site THEN stock stays on that site General Bin', async () => {
+      const siteA = await resolveTestMainSiteId(basePrisma, tenantId);
+      const before = await generalBinStockQty(siteA);
+      await receiveOne(1);
+      expect(await generalBinStockQty(siteA)).toBe(before + 1);
     });
   });
 });
