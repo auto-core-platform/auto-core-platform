@@ -1,3 +1,5 @@
+import type { PrismaService } from '../../../prisma/prisma.service.js';
+
 /** A storage location as the scope walk needs it. */
 export type ScopeLocation = {
   id: string;
@@ -32,4 +34,17 @@ export function collectScopeIds(
     }
   }
   return scope;
+}
+
+/** `collectScopeIds` over the site's live locations. */
+export async function loadScopeIds(
+  prisma: Pick<PrismaService, 'storageLocation'>,
+  siteId: string,
+  rootId: string | null,
+): Promise<Set<string>> {
+  const locations = await prisma.storageLocation.findMany({
+    where: { site_id: siteId, deletedAt: null },
+    select: { id: true, parent_id: true },
+  });
+  return collectScopeIds(locations, rootId);
 }

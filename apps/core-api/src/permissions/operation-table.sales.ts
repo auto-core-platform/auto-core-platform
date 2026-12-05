@@ -198,6 +198,16 @@ export const SALES_OPERATIONS: OperationTable = {
     ADMINS,
     'tenant',
   ),
+  'DunningSettingsController.getSettings': op(
+    'finance.dunning.read',
+    ADMINS_ACCOUNTING,
+    'tenant',
+  ),
+  'DunningSettingsController.updateSettings': op(
+    'finance.dunning.settings.update',
+    ADMINS,
+    'tenant',
+  ),
   'FinanceController.getRevenueGroups': op(
     'finance.revenue_group.read',
     BACK_OFFICE_DEMO_ACCOUNTING,

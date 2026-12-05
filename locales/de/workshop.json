@@ -1797,6 +1797,77 @@
     "taskAddedToast": "Aufgabe hinzugefügt.",
     "taskFailed": "Aufgabe konnte nicht hinzugefügt werden."
   },
+  "publicBooking": {
+    "pageTitle": "Termin buchen",
+    "title": "Termin buchen",
+    "loading": "Lädt …",
+    "notFoundTitle": "Seite nicht verfügbar",
+    "notFound": "Diese Buchungsseite gibt es nicht.",
+    "loadFailed": "Laden fehlgeschlagen. Bitte später erneut versuchen.",
+    "retry": "Erneut versuchen",
+    "step": {
+      "type": "1. Terminart",
+      "slot": "2. Termin",
+      "contact": "3. Ihre Daten"
+    },
+    "typeGroup": "Terminart",
+    "duration": "{{minutes}} Min.",
+    "pickTypeFirst": "Zuerst Terminart wählen.",
+    "slotsLoading": "Termine werden geladen …",
+    "slotsFailed": "Termine konnten nicht geladen werden.",
+    "noSlots": "Keine freien Termine in diesem Zeitraum.",
+    "earlier": "Früher",
+    "later": "Später",
+    "slotsAria": "Freie Zeiten am {{day}}",
+    "chosen": "Gewählt: {{slot}}",
+    "fields": {
+      "name": "Name",
+      "email": "E-Mail",
+      "plate": "Kennzeichen",
+      "phone": "Telefon (optional)",
+      "vehicle": "Fahrzeug (optional)",
+      "message": "Nachricht (optional)",
+      "code": "Code aus der E-Mail"
+    },
+    "privacy": {
+      "title": "Datenschutz",
+      "controller": "Verantwortlich: {{name}}{{address}}.",
+      "purpose": "Zweck: Terminanfrage bearbeiten. Rechtsgrundlage: Art. 6 Abs. 1 lit. b DSGVO.",
+      "retention": "Speicherung: unbestätigt 7 Tage, sonst bis 90 Tage nach Abschluss.",
+      "noMarketing": "Kein Marketing."
+    },
+    "validation": {
+      "type": "Bitte Terminart wählen.",
+      "slot": "Bitte einen Termin wählen.",
+      "name": "Bitte Namen angeben.",
+      "email": "Bitte gültige E-Mail angeben.",
+      "plate": "Bitte Kennzeichen angeben.",
+      "code": "Bitte 6-stelligen Code eingeben."
+    },
+    "submit": "Weiter",
+    "submitting": "Wird geprüft …",
+    "verify": "Termin reservieren",
+    "verifying": "Wird reserviert …",
+    "codeTitle": "E-Mail bestätigen",
+    "codeSent": "Code gesendet an {{email}}.",
+    "slotTaken": "Dieser Termin ist nicht mehr frei. Bitte neu wählen:",
+    "nextSlots": "Nächste freie Termine",
+    "errors": {
+      "400": "Eingaben prüfen und erneut versuchen.",
+      "404": "Diese Buchungsseite gibt es nicht.",
+      "409": "Das hat nicht geklappt. Bitte erneut versuchen.",
+      "410": "Anfrage abgelaufen. Bitte neu starten.",
+      "429": "Zu viele Versuche. Bitte später erneut.",
+      "0": "Keine Verbindung. Bitte erneut versuchen.",
+      "default": "Das hat nicht geklappt. Bitte erneut versuchen."
+    },
+    "done": {
+      "title": "Termin reserviert",
+      "slot": "{{slot}} · {{type}}",
+      "pending": "Die Werkstatt bestätigt per E-Mail.",
+      "holdUntil": "Reserviert bis {{date}}."
+    }
+  },
   "taskPackage": {
     "add": "Paket hinzufügen",
     "search": "Paket suchen",

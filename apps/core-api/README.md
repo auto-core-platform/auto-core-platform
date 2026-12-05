@@ -100,6 +100,42 @@ curl -sS -X POST \
   "https://core-api-PLACEHOLDER.run.app/api/internal/cron/notification-outbox-recovery"
 ```
 
+## UI audit demo seed (AUT-1232)
+
+Fills the tenant `default-workshop` with realistic working data, so that UI audits and screenshots
+see populated lists instead of empty states.
+
+```bash
+npx prisma migrate deploy
+npx prisma db seed
+npm run db:seed:ui-audit --workspace=core-api
+```
+
+- The script builds core-api and boots the compiled Nest app context. All data goes through the
+  real services, so numbering, ledger entries and status transitions are the same as in the UI.
+- It is idempotent. Rows carry `UIA-` markers (order notes, invoice numbers, idempotency keys), and
+  a second run creates nothing.
+- Dates are relative to today (Europe/Vienna). All texts are German.
+- It does not need dealer-stock vehicles from `prisma db seed` (see AUT-1229). It buys its own.
+- Without `INVOICE_PDF_BUCKET`, issued invoice PDFs are kept in process memory and discarded. The
+  invoice rows and numbers are real.
+- The process sets `CUSTOMER_ESTIMATE_SEND_ENABLED` and `INVOICE_BRANDING_WRITER_ENABLED` for itself.
+  No customer e-mail is sent.
+- It turns on bank reconciliation for the tenant and imports one demo camt.053 statement.
+- It adds tenant agent rules: `workshop_order.add_line` and `customer.update` are PROPOSE, so
+  `/agent/supervision` shows open proposals with their trace.
+- Log in as `tablet-mechanic@auto.core.at` to see today's tasks in `/mechanic/queue`.
+- The admin `testauto@auto.core.at` gets its own employee record (Thomas Brunner, workshop manager,
+  booked as service advisor) with a leave entitlement for the current year and a few clock times,
+  so "Mein Urlaub" in `/hr/leave` and the own clock in `/hr/clock` work for the admin.
+
+| Route | Why it can look empty |
+| --- | --- |
+| `/finance/legacy-open-items` | Filled only by a legacy migration import. |
+| `/finance/accounting-export-readiness` | The default filter is the previous month. Choose the current month. |
+| `/workshop/intake` | A search form. It lists results after a search. |
+| Articles below minimum stock | Not possible. The schema has no minimum stock field. |
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

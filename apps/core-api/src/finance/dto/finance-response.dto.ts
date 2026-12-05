@@ -45,6 +45,9 @@ export class FinanceSettingsResponseDto {
 
   @ApiProperty()
   split_invoicing_enabled!: boolean;
+
+  @ApiProperty()
+  dunning_enabled!: boolean;
 }
 
 export class RevenueGroupResponseDto {

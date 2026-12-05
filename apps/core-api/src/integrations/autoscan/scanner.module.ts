@@ -1,5 +1,9 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { createArticleHandlers } from './articles/article-handlers.js';
+import { createDepotHandlers } from './depot/depot-handlers.js';
+import { ScannerDepotReadService } from './depot/depot-read.service.js';
+import { ScannerDepotWriteService } from './depot/depot-write.service.js';
+import { TyreStorageModule } from '../../tyre-storage/tyre-storage.module.js';
 import { ScannerArticleReadService } from './articles/scanner-article-read.service.js';
 import { AuditModule } from '../../audit/audit.module.js';
 import { ScannerIntegrationController } from './admin/scanner-integration.controller.js';
@@ -27,21 +31,33 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
  * installation, user link, module flag and permission. The SOAP endpoint (AS-1b) is `soap/`.
  */
 @Module({
-  imports: [PrismaModule, CommonModule, AuditModule],
+  imports: [PrismaModule, CommonModule, AuditModule, TyreStorageModule],
   controllers: [AutoscanSoapController, ScannerIntegrationController],
   providers: [
     ScannerIntegrationService,
     AutoscanSoapService,
     ScannerLocaleService,
     ScannerArticleReadService,
+    ScannerDepotReadService,
+    ScannerDepotWriteService,
     // Operation tickets add their handlers here (ADR-0044 section 13).
     {
       provide: SCANNER_OPERATION_HANDLERS,
       useFactory: (
         runner: ScannerSiteRunner,
         reader: ScannerArticleReadService,
-      ): ScannerOperationHandler[] => createArticleHandlers(runner, reader),
-      inject: [ScannerSiteRunner, ScannerArticleReadService],
+        depotReader: ScannerDepotReadService,
+        depotWriter: ScannerDepotWriteService,
+      ): ScannerOperationHandler[] => [
+        ...createArticleHandlers(runner, reader),
+        ...createDepotHandlers(runner, depotReader, depotWriter),
+      ],
+      inject: [
+        ScannerSiteRunner,
+        ScannerArticleReadService,
+        ScannerDepotReadService,
+        ScannerDepotWriteService,
+      ],
     },
     ScannerLookupService,
     ScannerAuthService,

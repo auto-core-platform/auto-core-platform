@@ -65,6 +65,7 @@ model Tenant {
   altchaChallenges                 WorkshopAltchaChallenge[]
   revenueGroups                    RevenueGroup[]
   financeSettings                  FinanceSettings?
+  dunningLevels                    DunningLevel[]
   voiceTranslationSettings         VoiceTranslationSettings?
   brands                           Brand[]
   catalogItems                     CatalogItem[]
@@ -1149,12 +1150,39 @@ model FinanceSettings {
   bank_reconciliation_enabled    Boolean   @default(false)
   /// AUT-640 split invoicing (cost bearer per line). OFF = one invoice per workshop order.
   split_invoicing_enabled        Boolean   @default(false)
+  dunning_enabled                Boolean   @default(false)
+  // AUT-1079: one B2B flat fee (40 EUR, § 458 UGB) applied once per invoice; the amount is not configurable.
+  dunning_b2b_flat_fee_enabled   Boolean   @default(true)
 
   updatedAt DateTime @updatedAt
 
   @@unique([tenant_id]) // tenant-scoped
   @@index([tenant_id])
   @@map("finance_settings")
+}
+
+// AUT-1079: dunning level 0 = payment reminder, 1..5 = reminders. Days are cumulative after the due date.
+// No interest fields (AUT-1073 Vorgabe 4). Fees are nullable; level 0 never carries a fee.
+model DunningLevel {
+  id                         String   @id @default(uuid())
+  tenant_id                  String
+  tenant                     Tenant   @relation(fields: [tenant_id], references: [id])
+  level                      Int
+  days_after_due             Int
+  payment_deadline_days      Int
+  min_amount                 Decimal  @default(0) @db.Decimal(12, 2)
+  fee_amount_private         Decimal? @db.Decimal(12, 2)
+  postage_amount_private     Decimal? @db.Decimal(12, 2)
+  consumer_fee_agb_confirmed Boolean  @default(false)
+  fee_amount_company         Decimal? @db.Decimal(12, 2)
+  text_de                    String   @default("")
+  text_en                    String   @default("")
+  createdAt                  DateTime @default(now())
+  updatedAt                  DateTime @updatedAt
+
+  @@unique([tenant_id, level])
+  @@index([tenant_id])
+  @@map("dunning_levels")
 }
 
 model VoiceTranslationSettings {

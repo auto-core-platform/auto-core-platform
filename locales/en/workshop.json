@@ -1797,6 +1797,77 @@
     "taskAddedToast": "Task added.",
     "taskFailed": "The task could not be added."
   },
+  "publicBooking": {
+    "pageTitle": "Book appointment",
+    "title": "Book an appointment",
+    "loading": "Loading …",
+    "notFoundTitle": "Page not available",
+    "notFound": "This booking page does not exist.",
+    "loadFailed": "Loading failed. Please try again later.",
+    "retry": "Try again",
+    "step": {
+      "type": "1. Appointment type",
+      "slot": "2. Time",
+      "contact": "3. Your details"
+    },
+    "typeGroup": "Appointment type",
+    "duration": "{{minutes}} min",
+    "pickTypeFirst": "Choose a type first.",
+    "slotsLoading": "Loading times …",
+    "slotsFailed": "Times could not be loaded.",
+    "noSlots": "No free times in this period.",
+    "earlier": "Earlier",
+    "later": "Later",
+    "slotsAria": "Free times on {{day}}",
+    "chosen": "Chosen: {{slot}}",
+    "fields": {
+      "name": "Name",
+      "email": "Email",
+      "plate": "Licence plate",
+      "phone": "Phone (optional)",
+      "vehicle": "Vehicle (optional)",
+      "message": "Message (optional)",
+      "code": "Code from the email"
+    },
+    "privacy": {
+      "title": "Privacy",
+      "controller": "Controller: {{name}}{{address}}.",
+      "purpose": "Purpose: handle your appointment request. Legal basis: Art. 6(1)(b) GDPR.",
+      "retention": "Retention: unverified 7 days, otherwise up to 90 days after completion.",
+      "noMarketing": "No marketing."
+    },
+    "validation": {
+      "type": "Please choose a type.",
+      "slot": "Please choose a time.",
+      "name": "Please enter your name.",
+      "email": "Please enter a valid email.",
+      "plate": "Please enter the plate.",
+      "code": "Please enter the 6-digit code."
+    },
+    "submit": "Continue",
+    "submitting": "Checking …",
+    "verify": "Reserve appointment",
+    "verifying": "Reserving …",
+    "codeTitle": "Confirm email",
+    "codeSent": "Code sent to {{email}}.",
+    "slotTaken": "This time is no longer free. Please choose again:",
+    "nextSlots": "Next free times",
+    "errors": {
+      "400": "Check your input and try again.",
+      "404": "This booking page does not exist.",
+      "409": "That did not work. Please try again.",
+      "410": "Request expired. Please start again.",
+      "429": "Too many attempts. Please try later.",
+      "0": "No connection. Please try again.",
+      "default": "That did not work. Please try again."
+    },
+    "done": {
+      "title": "Appointment reserved",
+      "slot": "{{slot}} · {{type}}",
+      "pending": "The workshop confirms by email.",
+      "holdUntil": "Held until {{date}}."
+    }
+  },
   "taskPackage": {
     "add": "Add package",
     "search": "Search package",

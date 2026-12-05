@@ -5827,6 +5827,56 @@
         ]
       }
     },
+    "/api/finance/dunning/settings": {
+      "get": {
+        "operationId": "DunningSettingsController_getSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      },
+      "put": {
+        "operationId": "DunningSettingsController_updateSettings",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateDunningSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DunningSettingsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance-dunning"
+        ]
+      }
+    },
     "/api/finance/accounting-exports/preview": {
       "post": {
         "operationId": "AccountingExportController_preview",
@@ -22068,6 +22118,44 @@
         ]
       }
     },
+    "/api/public/online-booking/{slug}": {
+      "get": {
+        "description": "Workshop name, address and bookable types. Unknown slug and disabled online booking answer 404.",
+        "operationId": "PublicOnlineBookingController_getProfile",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSiteProfileDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not available."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Site profile and online-bookable appointment types",
+        "tags": [
+          "public-online-booking"
+        ]
+      }
+    },
     "/api/public/online-booking/{slug}/slots": {
       "get": {
         "description": "Start and end times only. Window of at most 8 days. Unknown slug, disabled online booking and unknown type all answer 404.",
@@ -31123,6 +31211,9 @@
           },
           "split_invoicing_enabled": {
             "type": "boolean"
+          },
+          "dunning_enabled": {
+            "type": "boolean"
           }
         },
         "required": [
@@ -31139,7 +31230,8 @@
           "next_vehicle_sale_number",
           "vehicle_sale_prefix",
           "bank_reconciliation_enabled",
-          "split_invoicing_enabled"
+          "split_invoicing_enabled",
+          "dunning_enabled"
         ]
       },
       "UpdateFinanceSettingsDto": {
@@ -31164,6 +31256,9 @@
           "split_invoicing_enabled": {
             "type": "boolean",
             "description": "Split invoicing (AUT-640): one invoice per cost bearer and payer. OWNER only."
+          },
+          "dunning_enabled": {
+            "type": "boolean"
           }
         }
       },
@@ -31323,6 +31418,152 @@
           "data",
           "total",
           "period"
+        ]
+      },
+      "DunningLevelResponseDto": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "number"
+          },
+          "days_after_due": {
+            "type": "number"
+          },
+          "days_after_previous": {
+            "type": "number",
+            "nullable": true,
+            "description": "Derived: days since the previous level (null for level 0)."
+          },
+          "payment_deadline_days": {
+            "type": "number"
+          },
+          "min_amount": {
+            "type": "number"
+          },
+          "fee_amount_private": {
+            "type": "number",
+            "nullable": true
+          },
+          "postage_amount_private": {
+            "type": "number",
+            "nullable": true
+          },
+          "consumer_fee_agb_confirmed": {
+            "type": "boolean"
+          },
+          "fee_amount_company": {
+            "type": "number",
+            "nullable": true
+          },
+          "text_de": {
+            "type": "string"
+          },
+          "text_en": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "days_after_due",
+          "days_after_previous",
+          "payment_deadline_days",
+          "min_amount",
+          "fee_amount_private",
+          "postage_amount_private",
+          "consumer_fee_agb_confirmed",
+          "fee_amount_company",
+          "text_de",
+          "text_en"
+        ]
+      },
+      "DunningSettingsResponseDto": {
+        "type": "object",
+        "properties": {
+          "b2b_flat_fee_enabled": {
+            "type": "boolean"
+          },
+          "b2b_flat_fee_amount": {
+            "type": "number",
+            "description": "Fixed § 458 UGB flat fee, applied once per invoice."
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningLevelResponseDto"
+            }
+          }
+        },
+        "required": [
+          "b2b_flat_fee_enabled",
+          "b2b_flat_fee_amount",
+          "levels"
+        ]
+      },
+      "DunningLevelInputDto": {
+        "type": "object",
+        "properties": {
+          "level": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 5
+          },
+          "days_after_due": {
+            "type": "number",
+            "description": "Days after the invoice due date (cumulative)."
+          },
+          "payment_deadline_days": {
+            "type": "number"
+          },
+          "min_amount": {
+            "type": "number"
+          },
+          "fee_amount_private": {
+            "type": "number",
+            "nullable": true
+          },
+          "postage_amount_private": {
+            "type": "number",
+            "nullable": true
+          },
+          "consumer_fee_agb_confirmed": {
+            "type": "boolean",
+            "description": "Required (true) when fee_amount_private is greater than 0."
+          },
+          "fee_amount_company": {
+            "type": "number",
+            "nullable": true
+          },
+          "text_de": {
+            "type": "string"
+          },
+          "text_en": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "level",
+          "days_after_due",
+          "payment_deadline_days",
+          "min_amount",
+          "text_de",
+          "text_en"
+        ]
+      },
+      "UpdateDunningSettingsDto": {
+        "type": "object",
+        "properties": {
+          "b2b_flat_fee_enabled": {
+            "type": "boolean"
+          },
+          "levels": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/DunningLevelInputDto"
+            }
+          }
+        },
+        "required": [
+          "levels"
         ]
       },
       "PreviewAccountingExportDto": {
@@ -52593,6 +52834,59 @@
           "id",
           "name",
           "durationMinutes"
+        ]
+      },
+      "PublicSiteProfileDto": {
+        "type": "object",
+        "properties": {
+          "workshopName": {
+            "type": "string",
+            "description": "Workshop display name (the site name)"
+          },
+          "addressStreet": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressZip": {
+            "type": "string",
+            "nullable": true
+          },
+          "addressCity": {
+            "type": "string",
+            "nullable": true
+          },
+          "timezone": {
+            "type": "string"
+          },
+          "maxDaysAhead": {
+            "type": "number",
+            "description": "Booking horizon in days"
+          },
+          "minLeadHours": {
+            "type": "number",
+            "description": "Earliest bookable start, hours from now"
+          },
+          "holdTtlHours": {
+            "type": "number",
+            "description": "How long a verified hold lasts, in hours"
+          },
+          "appointmentTypes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicAppointmentTypeDto"
+            }
+          }
+        },
+        "required": [
+          "workshopName",
+          "addressStreet",
+          "addressZip",
+          "addressCity",
+          "timezone",
+          "maxDaysAhead",
+          "minLeadHours",
+          "holdTtlHours",
+          "appointmentTypes"
         ]
       },
       "PublicSlotDto": {

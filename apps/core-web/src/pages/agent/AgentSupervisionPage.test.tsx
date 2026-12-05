@@ -11,8 +11,11 @@ import {
   useAgentProposals,
   useAgentProposalsByIds,
   useApproveAgentProposal,
+  useBatchApplyAgentProposals,
   useRejectAgentProposal,
 } from '@/api/agent-proposals'
+import { accessForRole } from '@/access/test-access'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useAgentSupervisionTriage } from '@/api/agent-supervision-triage'
 import { useAgentActions, useAgentActionTraceDetail } from '@/api/agent-actions'
 import { useDecisionShadowLogs } from '@/api/decision-shadow-logs'
@@ -38,7 +41,12 @@ vi.mock('@/api/decision-shadow-logs', () => ({
   useDecisionShadowLogs: vi.fn(),
 }))
 
+vi.mock('@/features/actions/use-action-access', () => ({
+  useActionAccess: vi.fn(),
+}))
+
 vi.mock('@/api/agent-proposals', () => ({
+  useBatchApplyAgentProposals: vi.fn(),
   useAgentProposals: vi.fn(),
   useAgentProposalsByIds: vi.fn(),
   useApproveAgentProposal: vi.fn(),
@@ -303,6 +311,12 @@ describe('AgentSupervisionPage', () => {
       mutateAsync: mockMutateReject,
       isPending: false,
     } as unknown as ReturnType<typeof useRejectAgentProposal>)
+
+    vi.mocked(useActionAccess).mockReturnValue(accessForRole('OWNER'))
+    vi.mocked(useBatchApplyAgentProposals).mockReturnValue({
+      mutateAsync: vi.fn(),
+      isPending: false,
+    } as unknown as ReturnType<typeof useBatchApplyAgentProposals>)
 
     vi.mocked(useAgentActions).mockReturnValue({
       data: { pages: [{ data: mockLogs, nextCursor: null }] },

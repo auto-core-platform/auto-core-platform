@@ -51,4 +51,9 @@ export class UpdateFinanceSettingsDto {
   @IsOptional()
   @IsBoolean()
   split_invoicing_enabled?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  dunning_enabled?: boolean;
 }
