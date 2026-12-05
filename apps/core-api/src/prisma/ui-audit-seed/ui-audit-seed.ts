@@ -3,6 +3,7 @@ import { seedUiAuditAgent } from './ui-audit-agent.js';
 import { seedUiAuditBank } from './ui-audit-bank.js';
 import { loadUiAuditSeedContext, runAs } from './ui-audit-context.js';
 import { seedUiAuditMasterData } from './ui-audit-master-data.js';
+import { checkUiAuditMechanicQueue } from './ui-audit-mechanic.js';
 import { seedUiAuditHr } from './ui-audit-hr.js';
 import {
   seedUiAuditLoaners,
@@ -35,5 +36,6 @@ export async function runUiAuditSeed(
     await seedUiAuditHr(ctx, master);
     await seedUiAuditAgent(ctx, master, workshop.orderIds);
     await seedUiAuditVehicles(ctx, master);
+    await checkUiAuditMechanicQueue(ctx, master.mechanicEmployeeId);
   });
 }
