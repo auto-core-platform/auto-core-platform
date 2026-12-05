@@ -179,6 +179,17 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'service_job',
     'Scheduler call. Cron OIDC identity and HTTP cron mode guards.',
   ),
+  'PublicAppointmentsController.request': apiKey(
+    'appointments:write',
+    'workshop.order.create',
+    'Public API v1. Tenant API key with the appointments:write scope. Runs the MCP write pipeline, PROPOSE only.',
+    BACK_OFFICE_ACCOUNTING,
+  ),
+  'PublicAppointmentsController.slots': apiKey(
+    'appointments:write',
+    'workshop.order.read',
+    'Public API v1. Tenant API key with the appointments:write scope. Free slots only, no bay.',
+  ),
   'PublicCustomersController.list': apiKey(
     'customers:read',
     'customer.read',
