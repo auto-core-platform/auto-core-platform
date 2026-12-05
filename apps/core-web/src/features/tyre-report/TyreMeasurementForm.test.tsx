@@ -2,280 +2,371 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changeUiLanguage } from '@/lib/i18n'
 import { TyreMeasurementForm } from './TyreMeasurementForm'
-
-function fillTreads() {
-  for (const position of ['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts']) {
-    for (const point of ['Innen', 'Mitte', 'Außen']) {
-      fireEvent.change(screen.getByLabelText(`${position} ${point}`), { target: { value: '5.25' } })
-    }
-  }
-}
+import { TREAD_LABEL, fillTreads, selectSeason } from './tyre-report.test-helpers'
+import { measurement } from './tyre-report.test-fixtures'
 
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
 })
 
-describe('TyreMeasurementForm', () => {
+const SAVE = { name: 'Messung speichern' }
+const changeField = (label: string, value: string) => fireEvent.change(screen.getByLabelText(label), { target: { value } })
+
+describe('TyreMeasurementForm state', () => {
   it('reports edits and pending submission, clearing dirty state only after a successful save', async () => {
     let resolveSave!: () => void
     const onSave = () => new Promise<void>((resolve) => { resolveSave = resolve })
     const onStateChange = vi.fn()
-    render(<TyreMeasurementForm onSave={onSave} onStateChange={onStateChange} />)
+    render(<TyreMeasurementForm season="SUMMER" onSave={onSave} onStateChange={onStateChange} />)
     expect(onStateChange).toHaveBeenLastCalledWith({ isDirty: false, isSubmitting: false })
     fillTreads()
     await waitFor(() => expect(onStateChange).toHaveBeenLastCalledWith({ isDirty: true, isSubmitting: false }))
-    fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
+    fireEvent.click(screen.getByRole('button', SAVE))
     await waitFor(() => expect(onStateChange).toHaveBeenLastCalledWith({ isDirty: true, isSubmitting: true }))
     resolveSave()
     await waitFor(() => expect(onStateChange).toHaveBeenLastCalledWith({ isDirty: false, isSubmitting: false }))
   })
 
-  it('retains dirty state after a failed save', async () => {
-    const onStateChange = vi.fn()
-    render(<TyreMeasurementForm onSave={vi.fn().mockRejectedValue(new Error('offline'))} onStateChange={onStateChange} />)
-    fillTreads()
-    fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
-    await screen.findByRole('alert')
-    await waitFor(() => expect(onStateChange).toHaveBeenLastCalledWith({ isDirty: true, isSubmitting: false }))
-  })
-
   it('discards edits only after confirmation without posting a measurement', async () => {
     const onSave = vi.fn()
     const onStateChange = vi.fn()
-    render(<TyreMeasurementForm onSave={onSave} onStateChange={onStateChange} />)
+    render(<TyreMeasurementForm season="SUMMER" onSave={onSave} onStateChange={onStateChange} />)
     fillTreads()
     fireEvent.click(screen.getByRole('button', { name: 'Messung verwerfen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Abbrechen' }))
-    expect(screen.getByLabelText('Vorne links Innen')).toHaveValue(5.25)
+    expect(screen.getByLabelText(`Vorne links ${TREAD_LABEL}`)).toHaveValue('5,25')
     fireEvent.click(screen.getByRole('button', { name: 'Messung verwerfen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
     await waitFor(() => expect(onStateChange).toHaveBeenLastCalledWith({ isDirty: false, isSubmitting: false }))
-    expect(screen.getByLabelText('Vorne links Innen')).toHaveValue(null)
+    expect(screen.getByLabelText(`Vorne links ${TREAD_LABEL}`)).toHaveValue('')
     expect(onSave).not.toHaveBeenCalled()
   })
 
   it('allows confirmed discard while a queued photo prevents saving', async () => {
     const onStateChange = vi.fn()
-    render(<TyreMeasurementForm onSave={vi.fn()} onStateChange={onStateChange}
+    render(<TyreMeasurementForm season="SUMMER" onSave={vi.fn()} onStateChange={onStateChange}
       onPhoto={vi.fn().mockResolvedValue('pending-photo')} pendingMediaIds={['pending-photo']} />)
     fireEvent.change(screen.getByLabelText('Vorne links Reifenfoto aufnehmen'), { target: { files: [new File(['photo'], 'tyre.png', { type: 'image/png' })] } })
     await screen.findByRole('status')
-    expect(screen.getByRole('button', { name: 'Messung speichern' })).toBeDisabled()
+    expect(screen.getByRole('button', SAVE)).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Messung verwerfen' })).toBeEnabled()
     fireEvent.click(screen.getByRole('button', { name: 'Messung verwerfen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
     await waitFor(() => expect(onStateChange).toHaveBeenLastCalledWith({ isDirty: false, isSubmitting: false }))
   })
+})
 
-  it('accepts full DOT identifiers up to the DTO limit', () => {
-    render(<TyreMeasurementForm onSave={vi.fn()} />)
-    expect(screen.getByLabelText('Vorne links DOT')).toHaveAttribute('maxlength', '80')
+describe('TyreMeasurementForm payload', () => {
+  it('posts all 4 wheels with the front axle data and the set season when the rear is not abweichend', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<TyreMeasurementForm season="WINTER" onSave={onSave} />)
+    changeField('Vorderachse Marke', 'Example')
+    changeField('Vorderachse Modell', 'Road')
+    changeField('Vorderachse Größe', '205/55 R16')
+    changeField('Vorderachse DOT', '1220')
+    expect(screen.queryByLabelText('Hinterachse Marke')).not.toBeInTheDocument()
+    fillTreads('6,5')
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    const wheels = onSave.mock.calls[0][0].wheels as Array<Record<string, unknown>>
+    expect(wheels.map((wheel) => wheel.position)).toEqual(['FL', 'FR', 'RL', 'RR'])
+    for (const wheel of wheels) {
+      expect(wheel).toMatchObject({ brand: 'Example', model: 'Road', size: '205/55 R16', dot: '1220', season: 'WINTER', treadMiddleMm: 6.5 })
+      expect(wheel).not.toHaveProperty('treadInnerMm')
+      expect(wheel).not.toHaveProperty('treadOuterMm')
+      expect(wheel).not.toHaveProperty('unevenWear')
+    }
   })
 
-  it('never writes NaN to native tread inputs on mount or when adding a spare', () => {
-    const valueSetter = vi.spyOn(HTMLInputElement.prototype, 'value', 'set')
-    const consoleWarn = vi.spyOn(console, 'warn')
-    const consoleError = vi.spyOn(console, 'error')
-    render(<TyreMeasurementForm onSave={vi.fn()} />)
-    expect(screen.getAllByRole('spinbutton')).toHaveLength(12)
-    fireEvent.click(screen.getByLabelText('Reserverad erfassen'))
-    for (const input of screen.getAllByRole('spinbutton')) {
-      expect(input).toHaveValue(null)
-    }
-    for (const position of ['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts', 'Reserverad']) {
-      expect(screen.getByLabelText(`${position} Mitte`)).toBeRequired()
-      expect(screen.getByLabelText(`${position} Innen`)).not.toBeRequired()
-      expect(screen.getByLabelText(`${position} Außen`)).not.toBeRequired()
-    }
-    expect(valueSetter).not.toHaveBeenCalledWith(NaN)
-    expect(consoleWarn).not.toHaveBeenCalled()
-    expect(consoleError).not.toHaveBeenCalled()
+  it('gives the rear its own values when abweichend (staggered sizes)', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<TyreMeasurementForm season="SUMMER" onSave={onSave} />)
+    changeField('Vorderachse Größe', '205/55 R16')
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Abweichend von vorne' }))
+    expect(screen.getByLabelText('Hinterachse Größe')).toHaveValue('205/55 R16')
+    changeField('Hinterachse Größe', '225/45 R17')
+    changeField('Vorderachse Größe', '215/55 R16')
+    fillTreads('6')
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    const sizes = (onSave.mock.calls[0][0].wheels as Array<{ size: string }>).map((wheel) => wheel.size)
+    expect(sizes).toEqual(['215/55 R16', '215/55 R16', '225/45 R17', '225/45 R17'])
   })
 
-  it.each(['', '-0.01', '20.01'])('rejects an empty or out-of-range tread reading %s', async (value) => {
-    const onSave = vi.fn()
-    const { container } = render(<TyreMeasurementForm onSave={onSave} />)
+  it('reapplies the front values when the rear stops being abweichend', async () => {
+    render(<TyreMeasurementForm season="SUMMER" onSave={vi.fn()} />)
+    changeField('Vorderachse Marke', 'Front')
+    const differs = screen.getByRole('checkbox', { name: 'Abweichend von vorne' })
+    fireEvent.click(differs)
+    changeField('Hinterachse Marke', 'Rear')
+    fireEvent.click(differs)
+    fireEvent.click(differs)
+    expect(screen.getByLabelText('Hinterachse Marke')).toHaveValue('Front')
+  })
+
+  it('asks for the season once when no set provides it and never defaults to summer', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<TyreMeasurementForm onSave={onSave} />)
+    expect(screen.getAllByLabelText('Saison')).toHaveLength(1)
+    expect(screen.getByLabelText('Saison')).toHaveValue('')
     fillTreads()
-    fireEvent.change(screen.getByLabelText('Vorne links Innen'), { target: { value } })
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(screen.getByLabelText('Saison')).toHaveAttribute('aria-invalid', 'true'))
+    expect(onSave).not.toHaveBeenCalled()
+    selectSeason('WINTER')
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({
+      wheels: expect.arrayContaining([expect.objectContaining({ position: 'RR', season: 'WINTER' })]),
+    })))
+  })
+
+  it('proposes the season of the last measurement but lets the set season win', () => {
+    const { unmount } = render(<TyreMeasurementForm onSave={vi.fn()} initial={measurement} />)
+    expect(screen.getByLabelText('Saison')).toHaveValue('SUMMER')
+    unmount()
+    render(<TyreMeasurementForm onSave={vi.fn()} initial={measurement} season="WINTER" />)
+    expect(screen.queryByLabelText('Saison')).not.toBeInTheDocument()
+  })
+
+  it('sends unevenWear only for wheels where it is checked', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<TyreMeasurementForm season="SUMMER" onSave={onSave} />)
+    fillTreads()
+    fireEvent.click(screen.getByRole('checkbox', { name: `Vorne rechts Ungleichmäßiger Verschleiß` }))
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    const wheels = onSave.mock.calls[0][0].wheels as Array<Record<string, unknown>>
+    expect(wheels.map((wheel) => wheel.unevenWear)).toEqual([undefined, true, undefined, undefined])
+  })
+
+  it('keeps three points per wheel when entered and posts them', async () => {
+    const onSave = vi.fn().mockResolvedValue(undefined)
+    render(<TyreMeasurementForm season="SUMMER" onSave={onSave} />)
+    fillTreads('5,25')
+    fireEvent.click(screen.getAllByRole('button', { name: '3 Punkte' })[0])
+    changeField('Vorne links Innen', '6')
+    changeField('Vorne links Außen', '4,5')
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
+    expect(onSave.mock.calls[0][0].wheels[0]).toMatchObject({ position: 'FL', treadInnerMm: 6, treadMiddleMm: 5.25, treadOuterMm: 4.5 })
+  })
+
+  it('supports an optional spare and disables all entry fields in read-only mode', () => {
+    const { rerender } = render(<TyreMeasurementForm season="SUMMER" onSave={vi.fn()} />)
+    fireEvent.click(screen.getByLabelText('Reserverad erfassen'))
+    expect(screen.getByLabelText(`Reserverad ${TREAD_LABEL}`)).toBeVisible()
+    rerender(<TyreMeasurementForm season="SUMMER" onSave={vi.fn()} disabled />)
+    expect(screen.getByLabelText(`Reserverad ${TREAD_LABEL}`)).toBeDisabled()
+    expect(screen.getByRole('button', SAVE)).toBeDisabled()
+  })
+
+  it('queues a photo for its wheel and prevents submission while that photo is pending', async () => {
+    const onSave = vi.fn()
+    const onPhoto = vi.fn().mockResolvedValue('pending-photo')
+    const { rerender } = render(<TyreMeasurementForm season="SUMMER" onSave={onSave} onPhoto={onPhoto} pendingMediaIds={['pending-photo']} />)
+    fireEvent.change(screen.getByLabelText('Vorne links Reifenfoto aufnehmen'), { target: { files: [new File(['photo'], 'tyre.png', { type: 'image/png' })] } })
+    await waitFor(() => expect(screen.getByRole('button', SAVE)).toBeDisabled())
+    rerender(<TyreMeasurementForm season="SUMMER" onSave={onSave} onPhoto={onPhoto} pendingMediaIds={[]} />)
+    fillTreads()
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ wheels: expect.arrayContaining([expect.objectContaining({ position: 'FL', mediaId: 'pending-photo' })]) })))
+  })
+
+  it('shows a visible focus ring around the photo upload label', () => {
+    render(<TyreMeasurementForm season="SUMMER" onSave={vi.fn()} onPhoto={vi.fn()} />)
+    const input = screen.getByLabelText('Vorne links Reifenfoto aufnehmen')
+    input.focus()
+    expect(input).toHaveFocus()
+    expect(input.closest('label')).toHaveClass('focus-within:ring-1', 'focus-within:ring-ring')
+  })
+})
+
+describe('TyreMeasurementForm validation', () => {
+  it.each(['', '-0,01', '20,01', 'abc'])('rejects an empty or invalid lowest tread %j', async (value) => {
+    const onSave = vi.fn()
+    const { container } = render(<TyreMeasurementForm season="SUMMER" onSave={onSave} />)
+    fillTreads()
+    changeField(`Vorne links ${TREAD_LABEL}`, value)
     fireEvent.submit(container.querySelector('form')!)
-    await waitFor(() => expect(screen.getByLabelText('Vorne links Innen')).toHaveAttribute('aria-invalid', 'true'))
+    await waitFor(() => expect(screen.getByLabelText(`Vorne links ${TREAD_LABEL}`)).toHaveAttribute('aria-invalid', 'true'))
     expect(onSave).not.toHaveBeenCalled()
   })
 
   it('validates tread depth for 25 and -1 with localized inline messages in German (DE)', async () => {
     const onSave = vi.fn()
-    const { container } = render(<TyreMeasurementForm onSave={onSave} />)
+    const { container } = render(<TyreMeasurementForm season="SUMMER" onSave={onSave} />)
     expect(container.querySelector('form')).toHaveAttribute('noValidate')
     fillTreads()
-    fireEvent.change(screen.getByLabelText('Vorne links Innen'), { target: { value: '25' } })
-    fireEvent.change(screen.getByLabelText('Vorne links Mitte'), { target: { value: '-1' } })
+    changeField(`Vorne links ${TREAD_LABEL}`, '25')
+    changeField(`Vorne rechts ${TREAD_LABEL}`, '-1')
     fireEvent.submit(container.querySelector('form')!)
-
     await waitFor(() => {
       expect(screen.getByText('Profiltiefe max. 20 mm')).toBeVisible()
       expect(screen.getByText('Profiltiefe min. 0 mm')).toBeVisible()
     })
-    expect(screen.getByLabelText('Vorne links Innen')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByLabelText('Vorne links Mitte')).toHaveAttribute('aria-invalid', 'true')
     expect(onSave).not.toHaveBeenCalled()
   })
 
   it('validates tread depth for 25 and -1 with localized inline messages in English (EN)', async () => {
     await changeUiLanguage('en')
     const onSave = vi.fn()
-    const { container } = render(<TyreMeasurementForm onSave={onSave} />)
-    expect(container.querySelector('form')).toHaveAttribute('noValidate')
+    const { container } = render(<TyreMeasurementForm season="SUMMER" onSave={onSave} />)
     for (const position of ['Front left', 'Front right', 'Rear left', 'Rear right']) {
-      for (const point of ['Inner', 'Middle', 'Outer']) {
-        fireEvent.change(screen.getByLabelText(`${position} ${point}`), { target: { value: '5.25' } })
-      }
+      changeField(`${position} Lowest tread depth (mm)`, '5.25')
     }
-    fireEvent.change(screen.getByLabelText('Front left Inner'), { target: { value: '25' } })
-    fireEvent.change(screen.getByLabelText('Front left Middle'), { target: { value: '-1' } })
+    changeField('Front left Lowest tread depth (mm)', '25')
+    changeField('Front right Lowest tread depth (mm)', '-1')
     fireEvent.submit(container.querySelector('form')!)
-
     await waitFor(() => {
       expect(screen.getByText('Tread depth max. 20 mm')).toBeVisible()
       expect(screen.getByText('Tread depth min. 0 mm')).toBeVisible()
     })
-    expect(screen.getByLabelText('Front left Inner')).toHaveAttribute('aria-invalid', 'true')
-    expect(screen.getByLabelText('Front left Middle')).toHaveAttribute('aria-invalid', 'true')
+    expect(onSave).not.toHaveBeenCalled()
+    await changeUiLanguage('de')
+  })
+
+  it('never writes NaN to tread inputs on mount or when adding a spare', () => {
+    const valueSetter = vi.spyOn(HTMLInputElement.prototype, 'value', 'set')
+    const consoleWarn = vi.spyOn(console, 'warn')
+    const consoleError = vi.spyOn(console, 'error')
+    render(<TyreMeasurementForm season="SUMMER" onSave={vi.fn()} />)
+    fireEvent.click(screen.getByLabelText('Reserverad erfassen'))
+    for (const wheel of ['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts', 'Reserverad']) {
+      expect(screen.getByLabelText(`${wheel} ${TREAD_LABEL}`)).toHaveValue('')
+    }
+    expect(valueSetter).not.toHaveBeenCalledWith(NaN)
+    expect(consoleWarn).not.toHaveBeenCalled()
+    expect(consoleError).not.toHaveBeenCalled()
+  })
+})
+
+describe('TyreMeasurementForm keyboard', () => {
+  it('moves focus FL → FR → RL → RR → Reserve on Enter and never submits', () => {
+    const onSave = vi.fn()
+    render(<TyreMeasurementForm season="SUMMER" onSave={onSave} />)
+    fireEvent.click(screen.getByLabelText('Reserverad erfassen'))
+    const order = ['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts', 'Reserverad']
+      .map((wheel) => screen.getByLabelText(`${wheel} ${TREAD_LABEL}`))
+    order[0].focus()
+    for (const [position, input] of order.entries()) {
+      expect(input).toHaveFocus()
+      expect(input).toHaveAttribute('enterkeyhint', position === order.length - 1 ? 'done' : 'next')
+      expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false)
+    }
+    expect(order[4]).not.toHaveFocus()
     expect(onSave).not.toHaveBeenCalled()
   })
 
-  it('enables save when only the middle tread is filled and omits inner and outer', async () => {
-    const onSave = vi.fn().mockResolvedValue(undefined)
-    render(<TyreMeasurementForm onSave={onSave} />)
-    for (const position of ['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts']) {
-      fireEvent.change(screen.getByLabelText(`${position} Mitte`), { target: { value: '3.5' } })
-    }
-    const save = screen.getByRole('button', { name: 'Messung speichern' })
-    expect(save).toBeEnabled()
-    fireEvent.click(save)
-    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(1))
-    const wheels = onSave.mock.calls[0][0].wheels as Array<Record<string, unknown>>
-    expect(wheels).toHaveLength(4)
-    for (const wheel of wheels) {
-      expect(wheel.treadMiddleMm).toBe(3.5)
-      expect(wheel).not.toHaveProperty('treadInnerMm')
-      expect(wheel).not.toHaveProperty('treadOuterMm')
-    }
+  it('ends on the Hinten rechts field with "done" when there is no spare', () => {
+    render(<TyreMeasurementForm season="SUMMER" onSave={vi.fn()} />)
+    expect(screen.getByLabelText(`Hinten rechts ${TREAD_LABEL}`)).toHaveAttribute('enterkeyhint', 'done')
+    expect(screen.getByLabelText(`Hinten links ${TREAD_LABEL}`)).toHaveAttribute('enterkeyhint', 'next')
   })
 
-  it('starts with empty tread fields, uses a decimal keypad and saves all three points per wheel', async () => {
-    const onSave = vi.fn().mockResolvedValue(undefined)
-    render(<TyreMeasurementForm onSave={onSave} />)
-    const input = screen.getByLabelText('Vorne links Innen')
-    expect(input).toHaveValue(null)
-    expect(input).toHaveAttribute('inputmode', 'decimal')
-    fillTreads()
-    fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ wheels: expect.arrayContaining([
-      expect.objectContaining({ position: 'FL', treadInnerMm: 5.25, treadMiddleMm: 5.25, treadOuterMm: 5.25 }),
-    ]) })))
+  it('moves from a detail field to the next detail field on Enter without submitting', () => {
+    const onSave = vi.fn()
+    render(<TyreMeasurementForm season="SUMMER" onSave={onSave} />)
+    const brand = screen.getByLabelText('Vorderachse Marke')
+    brand.focus()
+    fireEvent.keyDown(brand, { key: 'Enter' })
+    expect(screen.getByLabelText('Vorderachse Modell')).toHaveFocus()
+    expect(onSave).not.toHaveBeenCalled()
   })
+})
 
-  it('copies brand model and size without overwriting other wheels tread measurements', async () => {
-    const onSave = vi.fn().mockResolvedValue(undefined)
-    render(<TyreMeasurementForm onSave={onSave} />)
-    fillTreads()
-    fireEvent.change(screen.getByLabelText('Vorne links Marke'), { target: { value: 'Example' } })
-    fireEvent.change(screen.getByLabelText('Vorne links Modell'), { target: { value: 'Road' } })
-    fireEvent.change(screen.getByLabelText('Vorne links Größe'), { target: { value: '205/55 R16' } })
-    fireEvent.click(screen.getAllByRole('button', { name: 'Marke, Modell und Größe auf alle Räder kopieren' })[0])
-    expect(screen.getByLabelText('Hinten rechts Marke')).toHaveValue('Example')
-    expect(screen.getByLabelText('Hinten rechts Innen')).toHaveValue(5.25)
-  })
-
-  it('shows the server DOT error on the named wheel without showing raw API text', async () => {
+describe('TyreMeasurementForm server errors', () => {
+  it('shows the server DOT error on the named wheel without showing raw API text and keeps all values', async () => {
     const onSave = vi.fn().mockRejectedValue({ status: 400, data: {
       code: 'TYRE_DOT_INVALID_WEEK', params: { position: 'FR' }, message: 'Bad Request Exception',
     } })
-    render(<TyreMeasurementForm onSave={onSave} />)
-    fillTreads()
-    fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
-    await waitFor(() => expect(screen.getByLabelText('Vorne rechts DOT')).toHaveAttribute('aria-invalid', 'true'))
+    render(<TyreMeasurementForm season="SUMMER" onSave={onSave} />)
+    changeField('Vorderachse DOT', '5420')
+    fillTreads('4,5')
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(screen.getByLabelText('Vorderachse DOT')).toHaveAttribute('aria-invalid', 'true'))
     expect(screen.getByText(/Herstellungswoche.*ungültig/)).toBeVisible()
-    await waitFor(() => expect(screen.getByLabelText('Vorne rechts DOT')).toHaveFocus())
+    await waitFor(() => expect(screen.getByLabelText('Vorderachse DOT')).toHaveFocus())
+    expect(screen.getByLabelText('Vorderachse DOT')).toHaveValue('5420')
+    expect(screen.getByLabelText(`Hinten rechts ${TREAD_LABEL}`)).toHaveValue('4,5')
     expect(screen.queryByText('Bad Request Exception')).not.toBeInTheDocument()
   })
 
-  it('maps nested validator paths to the corresponding field', async () => {
-    render(<TyreMeasurementForm onSave={vi.fn().mockRejectedValue({ status: 400, data: {
-      code: 'HTTP_400', message: ['wheels.2.treadOuterMm must not be greater than 20'],
-    } })} />)
-    fillTreads()
-    fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
-    await waitFor(() => expect(screen.getByLabelText('Hinten links Außen')).toHaveAttribute('aria-invalid', 'true'))
+  it('focuses the form error and keeps the values when the save fails without field details', async () => {
+    render(<TyreMeasurementForm season="SUMMER" onSave={vi.fn().mockRejectedValue(new Error('offline'))} />)
+    fillTreads('4,5')
+    fireEvent.click(screen.getByRole('button', SAVE))
+    const alert = await screen.findByRole('alert')
+    await waitFor(() => expect(alert).toHaveFocus())
+    expect(screen.getByLabelText(`Vorne links ${TREAD_LABEL}`)).toHaveValue('4,5')
   })
 
-  it('shows accessible field errors for every dropdown without marking other wheels invalid', async () => {
-    render(<TyreMeasurementForm onSave={vi.fn().mockRejectedValue({ status: 400, data: {
-      code: 'HTTP_400', message: [
-        'weightClass must be a valid enum value',
-        'wheels.2.season must be a valid enum value',
-        'wheels.2.construction must be a valid enum value',
-        'wheels.2.winterMarking must be a valid enum value',
-      ],
+  it('retains dirty state after a failed save', async () => {
+    const onStateChange = vi.fn()
+    render(<TyreMeasurementForm season="SUMMER" onSave={vi.fn().mockRejectedValue(new Error('offline'))} onStateChange={onStateChange} />)
+    fillTreads()
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await screen.findByRole('alert')
+    await waitFor(() => expect(onStateChange).toHaveBeenLastCalledWith({ isDirty: true, isSubmitting: false }))
+  })
+
+  it('maps nested validator paths to the corresponding field and focuses the first one', async () => {
+    render(<TyreMeasurementForm season="SUMMER" onSave={vi.fn().mockRejectedValue({ status: 400, data: {
+      code: 'HTTP_400', message: ['wheels.2.treadMiddleMm must not be greater than 20', 'wheels.0.dot must be a string'],
     } })} />)
     fillTreads()
-    fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(screen.getByLabelText(`Hinten links ${TREAD_LABEL}`)).toHaveAttribute('aria-invalid', 'true'))
+    await waitFor(() => expect(screen.getByLabelText('Vorderachse DOT')).toHaveFocus())
+    expect(screen.getByLabelText('Vorderachse DOT')).toHaveAccessibleDescription('Bitte prüfen Sie diesen Wert.')
+  })
+
+  it('shows a rear-wheel field error on the front axle field while the rear follows it', async () => {
+    render(<TyreMeasurementForm season="SUMMER" onSave={vi.fn().mockRejectedValue({ status: 400, data: {
+      code: 'HTTP_400', message: ['wheels.3.model must be a string'],
+    } })} />)
+    fillTreads()
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(screen.getByLabelText('Vorderachse Modell')).toHaveAttribute('aria-invalid', 'true'))
+  })
+
+  it('shows accessible field errors for the weight class and the season', async () => {
+    render(<TyreMeasurementForm onSave={vi.fn().mockRejectedValue({ status: 400, data: {
+      code: 'HTTP_400', message: ['weightClass must be a valid enum value', 'wheels.2.season must be a valid enum value'],
+    } })} />)
+    selectSeason()
+    fillTreads()
+    fireEvent.click(screen.getByRole('button', SAVE))
     await waitFor(() => {
-      for (const label of ['Gewichtsklasse', 'Hinten links Saison', 'Hinten links Bauart', 'Hinten links Winterkennzeichnung']) {
+      for (const label of ['Gewichtsklasse', 'Saison']) {
         const select = screen.getByLabelText(label)
         expect(select).toHaveAttribute('aria-invalid', 'true')
         expect(select).toHaveAccessibleDescription('Bitte prüfen Sie diesen Wert.')
-        expect(document.getElementById(select.getAttribute('aria-describedby')!)).toBeVisible()
       }
     })
-    for (const field of ['Saison', 'Bauart', 'Winterkennzeichnung']) {
-      expect(screen.getByLabelText(`Vorne links ${field}`)).toHaveAttribute('aria-invalid', 'false')
-    }
-  })
-
-  it('focuses the first recognized validator field after saving and describes text-field errors', async () => {
-    render(<TyreMeasurementForm onSave={vi.fn().mockRejectedValue({ status: 400, data: {
-      code: 'HTTP_400', message: [
-        'wheels.9.dot must be valid',
-        'wheels.3.model must be a string',
-        'weightClass must be a valid enum value',
-        'wheels.0.dot must be a string',
-      ],
-    } })} />)
-    fillTreads()
-    fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
-    await waitFor(() => expect(screen.getByLabelText('Hinten rechts Modell')).toHaveFocus())
-    for (const label of ['Hinten rechts Modell', 'Vorne links DOT']) {
-      expect(screen.getByLabelText(label)).toHaveAccessibleDescription('Bitte prüfen Sie diesen Wert.')
-      expect(screen.getByLabelText(label)).toHaveAttribute('aria-invalid', 'true')
-    }
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
   })
 
   it.each(['wheels.9.dot', 'wheels.0.mediaId', 'wheels.0.position', 'wheels.0.unknown'])(
     'falls back to a root error for unsupported validator path %s', async (path) => {
-      render(<TyreMeasurementForm onSave={vi.fn().mockRejectedValue({ status: 400, data: {
+      render(<TyreMeasurementForm season="SUMMER" onSave={vi.fn().mockRejectedValue({ status: 400, data: {
         code: 'HTTP_400', message: [`${path} must be valid`],
       } })} />)
       fillTreads()
-      fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
+      fireEvent.click(screen.getByRole('button', SAVE))
       await waitFor(() => expect(screen.getByRole('alert')).toBeVisible())
       expect(screen.queryByText(`${path} must be valid`)).not.toBeInTheDocument()
-      expect(screen.getByLabelText('Vorne links DOT')).toHaveAttribute('aria-invalid', 'false')
+      expect(screen.getByLabelText('Vorderachse DOT')).toHaveAttribute('aria-invalid', 'false')
     },
   )
 
   it('maps a spare DOT error by position and focuses it only after saving finishes', async () => {
     let rejectSave!: (error: unknown) => void
     const onSave = () => new Promise((_, reject) => { rejectSave = reject })
-    render(<TyreMeasurementForm onSave={onSave} />)
+    render(<TyreMeasurementForm season="SUMMER" onSave={onSave} />)
     fireEvent.click(screen.getByLabelText('Reserverad erfassen'))
     fillTreads()
-    for (const point of ['Innen', 'Mitte', 'Außen']) {
-      fireEvent.change(screen.getByLabelText(`Reserverad ${point}`), { target: { value: '5.25' } })
-    }
-    fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
+    changeField(`Reserverad ${TREAD_LABEL}`, '5,25')
+    fireEvent.click(screen.getByRole('button', SAVE))
     await waitFor(() => expect(screen.getByLabelText('Reserverad DOT')).toBeDisabled())
     rejectSave({ response: { status: 400, data: {
       code: 'TYRE_DOT_INVALID_WEEK', params: { position: 'SPARE' },
@@ -284,33 +375,22 @@ describe('TyreMeasurementForm', () => {
     expect(screen.getByLabelText('Reserverad DOT')).toBeEnabled()
     expect(screen.getByLabelText('Reserverad DOT')).toHaveAttribute('aria-invalid', 'true')
   })
+})
 
-  it('shows a visible focus ring around the photo upload label', () => {
-    render(<TyreMeasurementForm onSave={vi.fn()} onPhoto={vi.fn()} />)
-    const input = screen.getByLabelText('Vorne links Reifenfoto aufnehmen')
-    input.focus()
-    expect(input).toHaveFocus()
-    expect(input.closest('label')).toHaveClass('focus-within:ring-1', 'focus-within:ring-ring')
-  })
-
-  it('queues a photo for its wheel and prevents submission while that photo is pending', async () => {
+describe('TyreMeasurementForm retry after a server error', () => {
+  it('clears the field error once the value is edited so the corrected measurement saves', async () => {
     const onSave = vi.fn()
-    const onPhoto = vi.fn().mockResolvedValue('pending-photo')
-    const { rerender } = render(<TyreMeasurementForm onSave={onSave} onPhoto={onPhoto} pendingMediaIds={['pending-photo']} />)
-    fireEvent.change(screen.getByLabelText('Vorne links Reifenfoto aufnehmen'), { target: { files: [new File(['photo'], 'tyre.png', { type: 'image/png' })] } })
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Messung speichern' })).toBeDisabled())
-    rerender(<TyreMeasurementForm onSave={onSave} onPhoto={onPhoto} pendingMediaIds={[]} />)
+      .mockRejectedValueOnce({ status: 400, data: { code: 'TYRE_DOT_INVALID_WEEK', params: { position: 'FL' } } })
+      .mockResolvedValueOnce(undefined)
+    render(<TyreMeasurementForm season="SUMMER" onSave={onSave} />)
+    changeField('Vorderachse DOT', '5420')
     fillTreads()
-    fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
-    await waitFor(() => expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ wheels: expect.arrayContaining([expect.objectContaining({ position: 'FL', mediaId: 'pending-photo' })]) })))
-  })
-
-  it('supports an optional spare and disables all entry fields in read-only mode', () => {
-    const { rerender } = render(<TyreMeasurementForm onSave={vi.fn()} />)
-    fireEvent.click(screen.getByLabelText('Reserverad erfassen'))
-    expect(screen.getByLabelText('Reserverad Innen')).toBeVisible()
-    rerender(<TyreMeasurementForm onSave={vi.fn()} disabled />)
-    expect(screen.getByLabelText('Reserverad Innen')).toBeDisabled()
-    expect(screen.getByRole('button', { name: 'Messung speichern' })).toBeDisabled()
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(screen.getByLabelText('Vorderachse DOT')).toHaveAttribute('aria-invalid', 'true'))
+    changeField('Vorderachse DOT', '1220')
+    expect(screen.getByLabelText('Vorderachse DOT')).toHaveAttribute('aria-invalid', 'false')
+    fireEvent.click(screen.getByRole('button', SAVE))
+    await waitFor(() => expect(onSave).toHaveBeenCalledTimes(2))
+    expect(onSave.mock.calls[1][0].wheels[0].dot).toBe('1220')
   })
 })

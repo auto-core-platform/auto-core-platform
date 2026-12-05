@@ -1,7 +1,17 @@
 import { ConflictException } from '@nestjs/common';
-import { AgentProposalStatus, WorkshopOrderPurpose, WorkshopOrderStatus } from '@prisma/client';
+import {
+  AgentProposalStatus,
+  WorkshopOrderPurpose,
+  WorkshopOrderStatus,
+} from '@prisma/client';
 import { AgentProposalService } from './agent-proposal.service.js';
-import { createAgentProposalSpecHarness, createMockProposal, proposalId, tenantId, userId } from './agent-proposal.spec.support.js';
+import {
+  createAgentProposalSpecHarness,
+  createMockProposal,
+  proposalId,
+  tenantId,
+  userId,
+} from './agent-proposal.spec.support.js';
 
 describe('AgentProposalService approve lines', () => {
   let service: AgentProposalService;
@@ -9,7 +19,8 @@ describe('AgentProposalService approve lines', () => {
   let mockAgentPolicyService: any;
 
   beforeEach(() => {
-    ({ service, mockPrisma, mockAgentPolicyService } = createAgentProposalSpecHarness());
+    ({ service, mockPrisma, mockAgentPolicyService } =
+      createAgentProposalSpecHarness());
   });
 
   describe('approveProposal: workshop line items', () => {
@@ -142,6 +153,7 @@ describe('AgentProposalService approve lines', () => {
         action_type: 'workshop_order.add_line',
         payload_json: {
           order_id: 'wo-1',
+          unit_price: 10,
           amount_eur: -50,
           quantity: 1,
         },

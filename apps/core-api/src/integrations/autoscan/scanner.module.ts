@@ -1,4 +1,6 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { createArticleHandlers } from './articles/article-handlers.js';
+import { ScannerArticleReadService } from './articles/scanner-article-read.service.js';
 import { AuditModule } from '../../audit/audit.module.js';
 import { ScannerIntegrationController } from './admin/scanner-integration.controller.js';
 import { ScannerIntegrationService } from './admin/scanner-integration.service.js';
@@ -8,7 +10,10 @@ import { AutoscanSoapController } from './soap/autoscan-soap.controller.js';
 import { AutoscanSoapService } from './soap/autoscan-soap.service.js';
 import { SoapBodyMiddleware } from './soap/soap-body.middleware.js';
 import { ScannerLocaleService } from './soap/scanner-locale.service.js';
-import { SCANNER_OPERATION_HANDLERS } from './soap/scanner-operation-handler.js';
+import {
+  SCANNER_OPERATION_HANDLERS,
+  type ScannerOperationHandler,
+} from './soap/scanner-operation-handler.js';
 import { ScannerAuthGuard } from './scanner-auth.guard.js';
 import { ScannerAuthService } from './scanner-auth.service.js';
 import { ScannerLookupService } from './scanner-lookup.service.js';
@@ -28,8 +33,16 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
     ScannerIntegrationService,
     AutoscanSoapService,
     ScannerLocaleService,
-    // Operation tickets add their handlers here; none are implemented yet (ADR-0044 section 13).
-    { provide: SCANNER_OPERATION_HANDLERS, useValue: [] },
+    ScannerArticleReadService,
+    // Operation tickets add their handlers here (ADR-0044 section 13).
+    {
+      provide: SCANNER_OPERATION_HANDLERS,
+      useFactory: (
+        runner: ScannerSiteRunner,
+        reader: ScannerArticleReadService,
+      ): ScannerOperationHandler[] => createArticleHandlers(runner, reader),
+      inject: [ScannerSiteRunner, ScannerArticleReadService],
+    },
     ScannerLookupService,
     ScannerAuthService,
     ScannerAuthGuard,

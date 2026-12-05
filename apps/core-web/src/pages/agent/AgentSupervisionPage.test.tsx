@@ -234,6 +234,8 @@ const mockTraceDetail = {
       occurredAt: '2026-10-04T12:05:01.000Z',
     },
   ],
+  logsTruncated: false,
+  auditEntriesTruncated: false,
 }
 
 function triageItemsFromProposals(

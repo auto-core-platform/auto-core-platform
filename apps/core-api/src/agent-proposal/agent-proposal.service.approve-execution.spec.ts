@@ -1,7 +1,18 @@
-import { BadRequestException, ConflictException, UnprocessableEntityException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { AgentPolicyTier, AgentProposalStatus, Prisma } from '@prisma/client';
 import { AgentProposalService } from './agent-proposal.service.js';
-import { createAgentProposalSpecHarness, createMockProposal, commandId, proposalId, tenantId, userId } from './agent-proposal.spec.support.js';
+import {
+  createAgentProposalSpecHarness,
+  createMockProposal,
+  commandId,
+  proposalId,
+  tenantId,
+  userId,
+} from './agent-proposal.spec.support.js';
 
 describe('AgentProposalService approve execution', () => {
   let service: AgentProposalService;
@@ -10,7 +21,8 @@ describe('AgentProposalService approve execution', () => {
   let mockAgentActionLog: any;
 
   beforeEach(() => {
-    ({ service, mockPrisma, mockAgentPolicyService, mockAgentActionLog } = createAgentProposalSpecHarness());
+    ({ service, mockPrisma, mockAgentPolicyService, mockAgentActionLog } =
+      createAgentProposalSpecHarness());
   });
 
   describe('approveProposal: state guards, failures and dispatch', () => {
@@ -110,14 +122,16 @@ describe('AgentProposalService approve execution', () => {
 
       await service.approveProposal(proposalId);
 
-      expect(mockPrisma.workshopCommandSession.deleteMany).toHaveBeenCalledWith({
-        where: { tenant_id: tenantId, command_id: { in: [commandId] } },
-      });
+      expect(mockPrisma.workshopCommandSession.deleteMany).toHaveBeenCalledWith(
+        {
+          where: { tenant_id: tenantId, command_id: { in: [commandId] } },
+        },
+      );
     });
 
-    it('normalizes amount_cents and amountCents to amount_eur by dividing by 100 in extractPolicyContext', async () => {
+    it('normalizes unit_price_cents to amount_eur by dividing by 100 in extractPolicyContext', async () => {
       const proposal = createMockProposal({
-        payload_json: { order_id: 'wo-1', amount_cents: 25000 },
+        payload_json: { order_id: 'wo-1', unit_price_cents: 25000 },
       });
       mockPrisma.agentProposal.findFirst
         .mockResolvedValueOnce(proposal)
@@ -142,7 +156,7 @@ describe('AgentProposalService approve execution', () => {
 
     it('refuses approval when payload amount_cents exceeds policy conditions threshold', async () => {
       const proposal = createMockProposal({
-        payload_json: { order_id: 'wo-1', amount_cents: 60000 }, // 600 EUR
+        payload_json: { order_id: 'wo-1', unit_price_cents: 60000 }, // 600 EUR
       });
       mockPrisma.agentProposal.findFirst.mockResolvedValue(proposal);
       mockAgentPolicyService.evaluate.mockResolvedValue({
@@ -233,7 +247,8 @@ describe('AgentProposalService approve execution', () => {
         },
       });
 
-      const lineItemCreate = mockPrisma.workshopTaskLineItem.create.mock.calls[0][0];
+      const lineItemCreate =
+        mockPrisma.workshopTaskLineItem.create.mock.calls[0][0];
       expect(lineItemCreate).toMatchObject({
         data: {
           tenant_id: tenantId,
@@ -316,6 +331,5 @@ describe('AgentProposalService approve execution', () => {
         },
       });
     });
-
   });
 });

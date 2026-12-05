@@ -3,12 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import deInventory from '../../../../../locales/de/inventory.json'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { TyreSetActionDialog } from './TyreSetActionDialog'
+import { fillTreads } from '@/features/tyre-report/tyre-report.test-helpers'
 
 const { mutateAsync, useLocations, useWorkshopOrders, useBays } = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
   useLocations: vi.fn(() => ({ data: [
     { id: 'rack-1', code: 'Rack 1', type: 'customer_storage' },
     { id: 'rack-2', code: 'Rack 2', type: 'customer_storage' },
+    { id: 'rack-3', name: 'Halle A', code: 'R3', type: 'customer_storage' },
     { id: 'warehouse-1', code: 'Warehouse', type: 'warehouse' },
   ] })),
   useWorkshopOrders: vi.fn(() => ({
@@ -64,17 +66,9 @@ beforeEach(() => {
   useBays.mockClear()
 })
 
-function fillTreads() {
-  for (const position of ['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts']) {
-    for (const point of ['Innen', 'Mitte', 'Außen']) {
-      fireEvent.change(screen.getByLabelText(`${position} ${point}`), { target: { value: '5.25' } })
-    }
-  }
-}
-
 function renderDialog(action: 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect', vehicleId: string | null = 'vehicle-1') {
   const onOpenChange = vi.fn()
-  render(<TyreSetActionDialog open onOpenChange={onOpenChange} tyreSetId="set-1" action={action} vehicleId={vehicleId} />)
+  render(<TyreSetActionDialog open onOpenChange={onOpenChange} tyreSetId="set-1" action={action} vehicleId={vehicleId} season="SUMMER" />)
   return onOpenChange
 }
 
@@ -106,7 +100,7 @@ describe('TyreSetActionDialog', () => {
   it.each(['check-in', 'check-out', 'inspect'] as const)('offers optional measurements for %s without nested forms or hotel photos', async (action) => {
     renderDialog(action)
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Reifenmessung erfassen' }))
-    expect(screen.getByLabelText('Vorne links Innen')).toHaveValue(null)
+    expect(screen.getByLabelText('Vorne links Geringste Profiltiefe (mm)')).toHaveValue('')
     expect(document.querySelectorAll('form')).toHaveLength(1)
     expect(document.querySelector('form form')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Bestätigen' })).not.toBeInTheDocument()
@@ -144,7 +138,7 @@ describe('TyreSetActionDialog', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'set-1', action: 'check-in', body: expect.objectContaining({
       locationId: 'rack-1', odometer: 42000, note: 'Checked', workshopOrderId: 'order-1', weightClass: 'OVER_3500_KG',
-      wheels: expect.arrayContaining([expect.objectContaining({ position: 'FL', treadInnerMm: 5.25, treadMiddleMm: 5.25, treadOuterMm: 5.25 })]),
+      wheels: expect.arrayContaining([expect.objectContaining({ position: 'FL', treadMiddleMm: 5.25, season: 'SUMMER' })]),
     }) }))
     expect(close).toHaveBeenCalledWith(false)
   })
@@ -163,7 +157,7 @@ describe('TyreSetActionDialog', () => {
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Reifenmessung erfassen' }))
     fillTreads()
     fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
-    await waitFor(() => expect(screen.getByLabelText('Vorne rechts DOT')).toHaveAttribute('aria-invalid', 'true'))
+    await waitFor(() => expect(screen.getByLabelText('Vorderachse DOT')).toHaveAttribute('aria-invalid', 'true'))
     expect(close).not.toHaveBeenCalled()
     expect(screen.queryByText('Bad Request Exception')).not.toBeInTheDocument()
   })
@@ -194,5 +188,38 @@ describe('TyreSetActionDialog', () => {
     renderDialog('check-out', null)
     await screen.findByRole('dialog')
     expect(screen.queryByRole('checkbox', { name: 'Reifenmessung erfassen' })).not.toBeInTheDocument()
+  })
+
+  it('renders the form as the direct dialog child with the measurement footer pinned', async () => {
+    renderDialog('inspect')
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Reifenmessung erfassen' }))
+    const dialog = screen.getByRole('dialog')
+    const form = dialog.querySelector(':scope > form')
+    expect(form).not.toBeNull()
+    const save = screen.getByRole('button', { name: 'Messung speichern' })
+    expect(save.closest('.shrink-0')?.parentElement).toBe(form)
+    expect(form?.querySelector('.dialog-body')).toContainElement(screen.getByLabelText('Vorne links Geringste Profiltiefe (mm)'))
+    expect(dialog.className).toContain('max-sm:h-dvh')
+    expect(dialog.className).toContain('--kb-inset')
+  })
+
+  it('uses a numeric keypad for the odometer', async () => {
+    renderDialog('check-in')
+    expect(await screen.findByLabelText(deInventory.tyreStorage.actionDialog.odometer)).toHaveAttribute('inputmode', 'numeric')
+  })
+
+  it('shows the location name next to its rack code', async () => {
+    renderDialog('check-in')
+    fireEvent.click(await screen.findByRole('combobox', { name: deInventory.tyreStorage.actionDialog.location }))
+    expect(await screen.findByRole('option', { name: 'Halle A · R3' })).toBeVisible()
+  })
+
+  it('does not submit on Enter in the odometer field', async () => {
+    renderDialog('check-out')
+    const odometer = await screen.findByLabelText(deInventory.tyreStorage.actionDialog.odometer)
+    fireEvent.change(odometer, { target: { value: '1000' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Reifenmessung erfassen' }))
+    fireEvent.keyDown(odometer, { key: 'Enter' })
+    expect(mutateAsync).not.toHaveBeenCalled()
   })
 })
