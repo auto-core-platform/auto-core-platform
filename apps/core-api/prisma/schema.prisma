@@ -6534,7 +6534,7 @@ model InventoryCountLine {
   updatedAt DateTime @updatedAt
 
   @@unique([tenant_id, id])
-  @@unique([count_id, catalog_item_id, location_id])
+  @@unique([tenant_id, count_id, catalog_item_id, location_id])
   @@index([tenant_id, count_id])
   @@map("inventory_count_lines")
 }

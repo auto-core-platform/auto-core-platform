@@ -16,6 +16,10 @@ import {
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
 
+function isoDaysFromNow(days: number): string {
+  return new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+}
+
 type CountBody = {
   id: string;
   countNumber: string;
@@ -59,7 +63,7 @@ describe('Inventory count (e2e)', () => {
     const res = await http()
       .post('/api/inventory-counts')
       .set('Authorization', authorization)
-      .send({ scope: 'SITE', effectiveDate: '2026-12-31', ...overrides })
+      .send({ scope: 'SITE', effectiveDate: isoDaysFromNow(0), ...overrides })
       .expect(201);
     return res.body as CountBody;
   }
@@ -282,7 +286,7 @@ describe('Inventory count (e2e)', () => {
     await http()
       .post('/api/inventory-counts')
       .set('Authorization', tech)
-      .send({ scope: 'SITE', effectiveDate: '2026-12-31' })
+      .send({ scope: 'SITE', effectiveDate: isoDaysFromNow(0) })
       .expect(403);
     await http()
       .get('/api/inventory-counts')
@@ -305,7 +309,8 @@ describe('Inventory count (e2e)', () => {
 
   it('anti-criterion: posted ledger rows are dated now, not by the effective date', async () => {
     await receive(10);
-    const created = await createCount({ effectiveDate: '2020-01-15' });
+    const pastDay = isoDaysFromNow(-400);
+    const created = await createCount({ effectiveDate: pastDay });
     const opened = await act(created.id, 'open', 200);
     await enter(created.id, opened.lines[0].id, 8);
     await act(created.id, 'complete', 200);
@@ -315,12 +320,12 @@ describe('Inventory count (e2e)', () => {
 
     const [row] = await countAdjustments();
     expect(row.createdAt.getTime()).toBeGreaterThanOrEqual(before - 5000);
-    expect(row.createdAt.getFullYear()).toBeGreaterThan(2020);
+    expect(row.createdAt.toISOString().slice(0, 10)).not.toBe(pastDay);
     const detail = await http()
       .get(`/api/inventory-counts/${created.id}`)
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(200);
-    expect(detail.body.effectiveDate).toBe('2020-01-15');
+    expect(detail.body.effectiveDate).toBe(pastDay);
   });
 
   it('anti-criterion: count entries are never updated or deleted, negative quantities are refused', async () => {
@@ -449,12 +454,16 @@ describe('Inventory count (e2e)', () => {
     await http()
       .post('/api/inventory-counts')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ scope: 'WAREHOUSE', effectiveDate: '2026-12-31' })
+      .send({ scope: 'WAREHOUSE', effectiveDate: isoDaysFromNow(0) })
       .expect(400);
     await http()
       .post('/api/inventory-counts')
       .set('Authorization', `Bearer ${adminToken}`)
-      .send({ scope: 'SITE', itemIds: [itemId], effectiveDate: '2026-12-31' })
+      .send({
+        scope: 'SITE',
+        itemIds: [itemId],
+        effectiveDate: isoDaysFromNow(0),
+      })
       .expect(400);
   });
 

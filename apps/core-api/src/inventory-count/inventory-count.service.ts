@@ -225,7 +225,7 @@ export class InventoryCountService {
       }
       const ledgerHead = await tx.inventoryTransaction.aggregate({
         _max: { seq: true },
-        where: { tenant_id: access.tenantId },
+        where: { tenant_id: access.tenantId, site_id: access.siteId },
       });
       const quantity = new Decimal(dto.quantity);
       await tx.inventoryCountEntry.create({

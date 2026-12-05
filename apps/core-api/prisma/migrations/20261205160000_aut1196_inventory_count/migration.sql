@@ -95,7 +95,7 @@ CREATE INDEX "inventory_count_lines_tenant_id_count_id_idx" ON "inventory_count_
 CREATE UNIQUE INDEX "inventory_count_lines_tenant_id_id_key" ON "inventory_count_lines"("tenant_id", "id");
 
 -- CreateIndex
-CREATE UNIQUE INDEX "inventory_count_lines_count_id_catalog_item_id_location_id_key" ON "inventory_count_lines"("count_id", "catalog_item_id", "location_id");
+CREATE UNIQUE INDEX "inventory_count_lines_tenant_id_count_id_catalog_item_id_lo_key" ON "inventory_count_lines"("tenant_id", "count_id", "catalog_item_id", "location_id");
 
 -- CreateIndex
 CREATE INDEX "inventory_count_entries_tenant_id_line_id_counted_at_idx" ON "inventory_count_entries"("tenant_id", "line_id", "counted_at");
