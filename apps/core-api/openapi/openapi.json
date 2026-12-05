@@ -21081,6 +21081,15 @@
           "bankReconciliationEnabled": {
             "type": "boolean"
           },
+          "tyreQrScanEnabled": {
+            "type": "boolean"
+          },
+          "tyrePrepareListEnabled": {
+            "type": "boolean"
+          },
+          "tyreStorageReceiptEnabled": {
+            "type": "boolean"
+          },
           "customFieldsEnabled": {
             "type": "boolean"
           }
@@ -21097,7 +21106,10 @@
           "defaultLocale",
           "formatLocale",
           "effectiveCapabilities",
-          "bankReconciliationEnabled"
+          "bankReconciliationEnabled",
+          "tyreQrScanEnabled",
+          "tyrePrepareListEnabled",
+          "tyreStorageReceiptEnabled"
         ]
       },
       "SwitchTenantDto": {

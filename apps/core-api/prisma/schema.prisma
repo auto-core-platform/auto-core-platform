@@ -4774,6 +4774,10 @@ model TyreStorageSettings {
   winter_swap_day          Int      @default(1)
   due_for_swap_days        Int      @default(30)
   recommendation_overrides Json     @default("{}")
+  tyre_qr_scan_enabled         Boolean @default(false)
+  tyre_prepare_list_enabled    Boolean @default(false)
+  tyre_storage_receipt_enabled Boolean @default(false)
+  prepare_lead_working_days    Int     @default(1)
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
 

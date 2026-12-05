@@ -29,6 +29,9 @@ const sessionFixture: AuthSession = {
   formatLocale: 'de-AT',
   effectiveCapabilities: null,
   bankReconciliationEnabled: false,
+  tyreQrScanEnabled: false,
+  tyrePrepareListEnabled: false,
+  tyreStorageReceiptEnabled: false,
 }
 
 describe('resolveAuthenticatedSessionGate', () => {

@@ -12,6 +12,9 @@ const session: AuthSession = {
   locale: null, effectiveLocale: 'de', defaultLocale: 'de', formatLocale: 'de-AT',
   effectiveCapabilities: capabilities,
   bankReconciliationEnabled: false,
+  tyreQrScanEnabled: false,
+  tyrePrepareListEnabled: false,
+  tyreStorageReceiptEnabled: false,
 }
 
 describe('selectEffectiveCapabilities', () => {
