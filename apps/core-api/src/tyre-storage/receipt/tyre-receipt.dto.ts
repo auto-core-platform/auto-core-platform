@@ -25,11 +25,25 @@ export class TyreReceiptSignatureDto {
 export class TyreReceiptResponseDto {
   @ApiProperty() eventId!: string;
   @ApiProperty() receiptNo!: string;
-  @ApiProperty({ description: 'sha256 of the frozen PDF bytes' })
-  sha256!: string;
-  @ApiProperty({ format: 'date-time' }) generatedAt!: string;
-  @ApiProperty({ example: 'tyre-storage-receipt-v1.0' })
-  legalVersion!: string;
+  @ApiProperty({
+    enum: ['READY', 'PENDING'],
+    description: 'PENDING: queued for the PDF worker; repeat the request later',
+  })
+  status!: 'READY' | 'PENDING';
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description: 'sha256 of the frozen PDF bytes',
+  })
+  sha256!: string | null;
+  @ApiProperty({ format: 'date-time', nullable: true, type: String })
+  generatedAt!: string | null;
+  @ApiProperty({
+    example: 'tyre-storage-receipt-v1.0',
+    nullable: true,
+    type: String,
+  })
+  legalVersion!: string | null;
   @ApiProperty() signed!: boolean;
 }
 

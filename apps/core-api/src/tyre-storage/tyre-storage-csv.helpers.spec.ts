@@ -43,12 +43,16 @@ describe('escapeCsvPhone', () => {
     expect(escapeCsvPhone(value)).toBe(value);
   });
 
-  it.each(['+SUM(1)', '+43abc', '=cmd', '@SUM', '-1+1', '\t+43650113001'])(
-    'keeps the formula guard for the non-phone %j',
-    (value) => {
-      expect(escapeCsvPhone(value)).toBe(`'${value}`);
-    },
-  );
+  it.each([
+    '+SUM(1)',
+    '+43abc',
+    '=cmd',
+    '@SUM',
+    '-1+1',
+    '\t+43650113001',
+  ])('keeps the formula guard for the non-phone %j', (value) => {
+    expect(escapeCsvPhone(value)).toBe(`'${value}`);
+  });
 
   it('guards a phone-shaped formula injection even when quoting applies', () => {
     expect(escapeCsvPhone('+43650113001=HYPERLINK("x")')).toBe(

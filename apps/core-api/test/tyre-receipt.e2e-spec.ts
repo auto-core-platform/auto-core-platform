@@ -293,6 +293,7 @@ describe('Tyre storage receipt (e2e)', () => {
     const first = await generate(setId, eventId).expect(200);
     expect(first.body).toMatchObject({
       eventId,
+      status: 'READY',
       legalVersion: 'tyre-storage-receipt-v1.0',
       signed: false,
     });
@@ -557,27 +558,29 @@ describe('Tyre storage receipt (e2e)', () => {
     expect(stored.sha256).toBe(row.receipt_pdf_sha256);
   });
 
-  it('shows only the IN_STORAGE set for a Fach that a checked-out set left', async () => {
-    const old = await checkedInSet('Old occupant', 'q-7');
+  it('shows the Fach only for the IN_STORAGE set in the global search', async () => {
+    const old = await checkedInSet('Altbelegung', 'q-7');
     await api()
       .post(`/api/tyre-sets/${old.setId}/check-out`)
       .set(auth())
       .send({})
       .expect(200);
-    const fresh = await checkedInSet('New occupant', 'q-7');
-    const res = await api()
-      .get('/api/tyre-sets')
-      .query({ status: 'IN_STORAGE', pageSize: 100 })
-      .set(auth())
-      .expect(200);
-    const occupants = res.body.data.filter(
-      (row: { binLabel: string | null }) => row.binLabel === 'Q-7',
-    );
-    expect(occupants.map((row: { id: string }) => row.id)).toEqual([
-      fresh.setId,
-    ]);
-    expect(
-      res.body.data.some((row: { id: string }) => row.id === old.setId),
-    ).toBe(false);
+    const fresh = await checkedInSet('Neubelegung', 'q-7');
+    const subtitleOf = async (q: string, id: string) => {
+      const res = await api()
+        .get('/api/search')
+        .query({ q })
+        .set(auth())
+        .expect(200);
+      const group = res.body.groups.find(
+        (g: { type: string }) => g.type === 'tyre_set',
+      );
+      return group.results.find((r: { id: string }) => r.id === id)
+        ?.subtitle as string | undefined;
+    };
+    expect(await subtitleOf('Neubelegung', fresh.setId)).toContain('Q-7');
+    const oldSubtitle = await subtitleOf('Altbelegung', old.setId);
+    expect(oldSubtitle).toBeDefined();
+    expect(oldSubtitle).not.toContain('Q-7');
   });
 });

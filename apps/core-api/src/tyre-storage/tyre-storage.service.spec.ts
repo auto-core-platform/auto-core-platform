@@ -552,15 +552,13 @@ describe('TyreStorageService', () => {
   });
 
   describe('exportDueForSwapCsv (AUT-1121)', () => {
-    function mockDueRow(
-      overrides: {
-        season?: 'WINTER' | 'SUMMER' | 'ALL_SEASON';
-        label?: string;
-        phone?: string | null;
-        firstName?: string;
-        email?: string | null;
-      } = {},
-    ) {
+    function mockDueRow(overrides: {
+      season?: 'WINTER' | 'SUMMER' | 'ALL_SEASON';
+      label?: string;
+      phone?: string | null;
+      firstName?: string;
+      email?: string | null;
+    } = {}) {
       mockPrisma.tyreSet.findMany.mockResolvedValue([
         {
           id: setId,

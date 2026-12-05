@@ -39,7 +39,9 @@ export class TyreReceiptController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('eventId', ParseUUIDPipe) eventId: string,
   ) {
-    return this.receipts.generate(id, eventId);
+    return this.receipts.requestGeneration(id, eventId, {
+      targetBaseUrl: process.env.CLOUD_TASKS_TARGET_BASE_URL ?? '',
+    });
   }
 
   @Get()

@@ -14000,12 +14000,17 @@ export interface components {
         TyreReceiptResponseDto: {
             eventId: string;
             receiptNo: string;
+            /**
+             * @description PENDING: queued for the PDF worker; repeat the request later
+             * @enum {string}
+             */
+            status: "READY" | "PENDING";
             /** @description sha256 of the frozen PDF bytes */
-            sha256: string;
+            sha256: string | null;
             /** Format: date-time */
-            generatedAt: string;
+            generatedAt: string | null;
             /** @example tyre-storage-receipt-v1.0 */
-            legalVersion: string;
+            legalVersion: string | null;
             signed: boolean;
         };
         TyreReceiptSignatureDto: {

@@ -47197,17 +47197,28 @@
           "receiptNo": {
             "type": "string"
           },
+          "status": {
+            "type": "string",
+            "enum": [
+              "READY",
+              "PENDING"
+            ],
+            "description": "PENDING: queued for the PDF worker; repeat the request later"
+          },
           "sha256": {
             "type": "string",
+            "nullable": true,
             "description": "sha256 of the frozen PDF bytes"
           },
           "generatedAt": {
             "type": "string",
-            "format": "date-time"
+            "format": "date-time",
+            "nullable": true
           },
           "legalVersion": {
             "type": "string",
-            "example": "tyre-storage-receipt-v1.0"
+            "example": "tyre-storage-receipt-v1.0",
+            "nullable": true
           },
           "signed": {
             "type": "boolean"
@@ -47216,6 +47227,7 @@
         "required": [
           "eventId",
           "receiptNo",
+          "status",
           "sha256",
           "generatedAt",
           "legalVersion",
