@@ -56,12 +56,12 @@ describe('AUT-1199 tyre set number backfill (e2e)', () => {
       await tx.$executeRawUnsafe(`
         INSERT INTO pg_temp."tyre_sets" ("id", "tenant_id", "customer_id", "site_id", "label", "season", "createdAt", "updatedAt")
         VALUES
-          ('c3', 'tenant-a', 'c', 's', 'third', 'WINTER', '2026-01-03', NOW()),
-          ('a1', 'tenant-a', 'c', 's', 'first', 'WINTER', '2026-01-01', NOW()),
-          ('b1', 'tenant-b', 'c', 's', 'only', 'SUMMER', '2026-02-01', NOW()),
-          ('b2', 'tenant-b', 'c', 's', 'later', 'SUMMER', '2026-02-02', NOW()),
-          ('b0', 'tenant-b', 'c', 's', 'earlier', 'SUMMER', '2026-01-15', NOW()),
-          ('a2', 'tenant-a', 'c', 's', 'second', 'WINTER', '2026-01-02', NOW())
+          ('c3', 'tenant-a', 'c', 's', 'third', 'WINTER', NOW() - INTERVAL '3 days', NOW()),
+          ('a1', 'tenant-a', 'c', 's', 'first', 'WINTER', NOW() - INTERVAL '5 days', NOW()),
+          ('b1', 'tenant-b', 'c', 's', 'only', 'SUMMER', NOW() - INTERVAL '2 days', NOW()),
+          ('b2', 'tenant-b', 'c', 's', 'later', 'SUMMER', NOW() - INTERVAL '1 day', NOW()),
+          ('b0', 'tenant-b', 'c', 's', 'earlier', 'SUMMER', NOW() - INTERVAL '4 days', NOW()),
+          ('a2', 'tenant-a', 'c', 's', 'second', 'WINTER', NOW() - INTERVAL '4 days 12 hours', NOW())
       `);
       await tx.$executeRawUnsafe(BACKFILL);
       await tx.$executeRawUnsafe(SEED_SEQUENCES);
