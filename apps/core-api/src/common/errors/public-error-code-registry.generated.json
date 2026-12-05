@@ -507,6 +507,10 @@
       "public": true,
       "params": []
     },
+    "DUNNING_BLOCK_REASON_REQUIRED": {
+      "public": false,
+      "params": []
+    },
     "DUPLICATE_CUSTOMER": {
       "public": false,
       "params": []

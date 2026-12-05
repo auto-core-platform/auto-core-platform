@@ -19,6 +19,10 @@ import { teardownTestApp } from './test-lifecycle.js';
 type Fixture = Awaited<ReturnType<typeof bankFixture>>;
 
 describe('Dunning block (e2e)', () => {
+  // 30 days ahead of the same clock the records are created with.
+  const blockUntil = new Date(Date.now() + 30 * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
   let app: INestApplication;
   let base: PrismaService;
   let prisma: PrismaService;
@@ -102,7 +106,7 @@ describe('Dunning block (e2e)', () => {
     const invoice = await fixture.invoice('DUN-NO-REASON');
     await invoiceBlock(invoice.id).send({}).expect(422);
     await customerBlock(await customerId())
-      .send({ blockUntil: '2099-01-01' })
+      .send({ blockUntil })
       .expect(422);
     expect(
       await prisma.invoiceDunningState.count({
@@ -119,12 +123,12 @@ describe('Dunning block (e2e)', () => {
   it('audits setting and clearing an invoice block with before/after', async () => {
     const invoice = await fixture.invoice('DUN-AUDIT-INV');
     const set = await invoiceBlock(invoice.id)
-      .send({ reason: 'COMPLAINT', blockUntil: '2099-01-31' })
+      .send({ reason: 'COMPLAINT', blockUntil })
       .expect(200);
     expect(set.body).toEqual({
       blocked: true,
       reason: 'COMPLAINT',
-      blockUntil: '2099-01-31',
+      blockUntil,
     });
     const state = await prisma.invoiceDunningState.findFirstOrThrow({
       where: { invoice_id: invoice.id },
@@ -137,7 +141,7 @@ describe('Dunning block (e2e)', () => {
     );
     expect(rows[0]).toMatchObject({
       before: { invoiceId: invoice.id, blocked: false, reason: null },
-      after: { blocked: true, reason: 'COMPLAINT', blockUntil: '2099-01-31' },
+      after: { blocked: true, reason: 'COMPLAINT', blockUntil },
     });
     expect(rows[1]).toMatchObject({
       before: { blocked: true, reason: 'COMPLAINT' },
