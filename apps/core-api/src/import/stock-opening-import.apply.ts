@@ -54,7 +54,11 @@ async function createBin(
   }
   const scope = { tenant_id: ctx.tenantId, site_id: site.id };
   const existing = await tx.storageLocation.findFirst({
-    where: { ...scope, code: payload.location_code },
+    where: {
+      tenant_id: ctx.tenantId,
+      site_id: site.id,
+      code: payload.location_code,
+    },
     select: { id: true, deletedAt: true, type: true },
   });
   if (existing) {
@@ -101,6 +105,7 @@ async function assertOpeningUnchanged(
   const posted = await tx.inventoryTransaction.aggregate({
     where: {
       ...where,
+      site_id: payload.site_id,
       type: TransactionType.INITIAL_BALANCE,
       reference_id: reference,
     },

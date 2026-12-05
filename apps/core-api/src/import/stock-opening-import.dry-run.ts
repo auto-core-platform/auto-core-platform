@@ -88,6 +88,7 @@ async function loadLedgerState(
   prisma: PrismaService,
   tenantId: string,
   cutoverDate: string,
+  siteIds: string[],
   partIds: string[],
   locationIds: string[],
 ) {
@@ -96,6 +97,7 @@ async function loadLedgerState(
   }
   const scope = {
     tenant_id: tenantId,
+    site_id: { in: siteIds },
     item_id: { in: partIds },
     location_id: { in: locationIds },
   };
@@ -103,6 +105,7 @@ async function loadLedgerState(
     prisma.inventoryTransaction.findMany({
       where: {
         ...scope,
+        site_id: { in: siteIds },
         type: TransactionType.INITIAL_BALANCE,
         reference_id: stockOpeningReference(cutoverDate),
       },
@@ -117,6 +120,7 @@ async function loadLedgerState(
     prisma.inventoryTransaction.findMany({
       where: {
         ...scope,
+        site_id: { in: siteIds },
         NOT: {
           type: TransactionType.INITIAL_BALANCE,
           reference_id: { startsWith: 'migration-opening:' },
@@ -127,6 +131,7 @@ async function loadLedgerState(
     prisma.inventoryStock.findMany({
       where: {
         tenant_id: tenantId,
+        site_id: { in: siteIds },
         catalog_item_id: { in: partIds },
         location_id: { in: locationIds },
       },
@@ -226,6 +231,7 @@ async function loadContext(
     prisma,
     tenantId,
     cutoverDate,
+    siteIds,
     [...new Set(partMappings.map((m) => m.entity_id))],
     locationIds,
   );
