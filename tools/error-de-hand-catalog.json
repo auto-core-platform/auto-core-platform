@@ -254,6 +254,7 @@
   "IMPORT_JOB_PURGED": "Die zwischengespeicherten Zeilen dieses Imports wurden gelöscht. Bitte laden Sie die Datei erneut hoch und führen Sie den Probelauf erneut aus.",
   "IMPORT_JOB_STALE": "Der Probelauf ist nicht mehr aktuell. Bitte führen Sie ihn erneut aus.",
   "IMPORT_LABOR_CODE_CONFLICT": "Die externe Nummer und der Arbeitscode gehören zu verschiedenen Arbeitsvorgängen. Bitte prüfen Sie beide Werte.",
+  "IMPORT_LABOR_CODE_OTHER_MAKE": "Der Arbeitscode gehört bereits zu einer anderen Marke.",
   "IMPORT_LABOR_CODE_REQUIRED": "Der Arbeitscode fehlt. Bitte ergänzen Sie ihn in dieser Zeile.",
   "IMPORT_LABOR_DESCRIPTION_REQUIRED": "Die Beschreibung des Arbeitsvorgangs fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
   "IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED": "Für die Verwendbarkeit fehlen Marke oder Modell. Bitte ergänzen Sie beide Angaben.",

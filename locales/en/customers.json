@@ -260,7 +260,18 @@
     "zip": "ZIP",
     "country": "Country",
     "cancel": "Cancel",
-    "save": "Save"
+    "save": "Save",
+    "paymentTerms": {
+      "section": "Payment terms",
+      "days": "Payment term (days)",
+      "daysHint": "Empty: company default",
+      "text": "Payment text",
+      "errors": {
+        "integer": "Enter a whole number.",
+        "range": "Enter 0 to {{max}} days."
+      },
+      "save": "Save"
+    }
   },
   "activity": {
     "loading": "Loading activity…",

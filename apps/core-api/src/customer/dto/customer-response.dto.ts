@@ -72,6 +72,12 @@ export class CustomerResponseDto extends DryRunMetaDto {
   @ApiProperty({ type: String, required: false, nullable: true })
   block_reason?: string | null;
 
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  payment_terms_days?: number | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  payment_terms_text?: string | null;
+
   @ApiProperty({
     enum: CustomerSalutation,
     enumName: 'CustomerSalutation',

@@ -1,4 +1,5 @@
 import type { ImportJobOptions } from './import.types.js';
+import { normalizeLaborMakePrefixes } from './labor-operation-make.js';
 
 function rowNumbersOrUndefined(value: unknown): number[] | undefined {
   if (!Array.isArray(value)) {
@@ -51,6 +52,9 @@ export function normalizeImportOptions(
       options.price_jump_threshold_percent,
     ),
     vendor_id: trimmedStringOrUndefined(options.vendor_id),
+    labor_make_prefixes: normalizeLaborMakePrefixes(
+      options.labor_make_prefixes,
+    ),
     ...(options.include_returned_history === true
       ? { include_returned_history: true }
       : {}),
