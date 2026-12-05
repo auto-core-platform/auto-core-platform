@@ -202,10 +202,13 @@ export function TyreStorageListFilters(props: TyreStorageListFiltersProps) {
             value={props.search}
             onChange={(event) => props.onSearchChange(event.target.value)}
             onPaste={(event) => {
-              if (openTyreLabelFromText(event.clipboardData.getData('text'), scanEnabled)) event.preventDefault()
+              if (openTyreLabelFromText(event.clipboardData.getData('text'), scanEnabled)) {
+                event.preventDefault()
+                props.onSearchChange('')
+              }
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter') openTyreLabelFromText(props.search, scanEnabled)
+              if (event.key === 'Enter' && openTyreLabelFromText(props.search, scanEnabled)) props.onSearchChange('')
             }}
             disabled={filtersLocked}
           />

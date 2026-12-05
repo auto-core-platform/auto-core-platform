@@ -126,9 +126,17 @@ function ScannerBody({ initialCode, onClose }: Props) {
     pendingCode.current = null
     void open(code)
   }, [open])
-  const busy = flow.state.kind !== 'idle'
+  const kind = flow.state.kind
+  const lastTried = useRef<string | null>(null)
+  const lastFailed = useRef<string | null>(null)
+  useEffect(() => {
+    if (kind === 'error') lastFailed.current = lastTried.current
+  }, [kind])
+  // Keep scanning after a failed lookup, but never re-resolve the text that just failed.
   const onDecoded = (text: string) => {
-    if (!busy) void open(text)
+    if (kind === 'resolving' || kind === 'switchSite' || text === lastFailed.current) return
+    lastTried.current = text
+    void open(text)
   }
 
   return (

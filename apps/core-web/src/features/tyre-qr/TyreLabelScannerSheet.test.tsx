@@ -149,6 +149,25 @@ describe('TyreLabelScannerSheet (AUT-1136)', () => {
     expect(screen.getByTestId('path')).not.toHaveTextContent(SET_ID)
   })
 
+  it('keeps scanning after a failed lookup and opens the next valid label', async () => {
+    mockCamera('granted')
+    const foreign = 'https://other.example/x'
+    const valid = `https://app.example/workshop/tyre-storage/${SET_ID}`
+    mocks.resolve.mockImplementation(async (text: string) => {
+      if (text === foreign) throw Object.assign(new Error('x'), { data: { code: 'TYRE_SET_NOT_FOUND' } })
+      return { id: SET_ID, siteId: 'site-a', siteName: 'Wien' }
+    })
+    mocks.detect.mockResolvedValue([{ rawValue: foreign }])
+    renderSheet()
+
+    expect(await screen.findByText('Kein Reifensatz gefunden')).toBeInTheDocument()
+    await new Promise((resolve) => setTimeout(resolve, 600))
+    expect(mocks.resolve.mock.calls.filter(([text]) => text === foreign)).toHaveLength(1)
+
+    mocks.detect.mockResolvedValue([{ rawValue: valid }])
+    await waitFor(() => expect(screen.getByTestId('path')).toHaveTextContent(SET_ID))
+  })
+
   it('stops every camera track when the sheet closes', async () => {
     mockCamera('granted')
     renderSheet()

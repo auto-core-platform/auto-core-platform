@@ -97,6 +97,7 @@ export function useCameraScan(onDecoded: (text: string) => void) {
         })
         if (!cancelled) setStatus('scanning')
       } catch {
+        stopTracks(stream)
         if (!cancelled) setStatus('unavailable')
       }
     }
@@ -112,7 +113,10 @@ export function useCameraScan(onDecoded: (text: string) => void) {
   const toggleTorch = () => {
     const next = !torchOn
     const constraints = { advanced: [{ torch: next }] } as unknown as MediaTrackConstraints
-    void trackRef.current?.applyConstraints(constraints).then(() => setTorchOn(next))
+    void trackRef.current
+      ?.applyConstraints(constraints)
+      .then(() => setTorchOn(next))
+      .catch(() => setTorchAvailable(false))
   }
 
   return { videoRef, status, torchAvailable, torchOn, toggleTorch }

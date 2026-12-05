@@ -15,6 +15,8 @@ describe('tyre label helpers', () => {
     [` ${ID} `, 'url-or-id'],
     [`https://app.example/workshop/tyre-storage/${ID}`, 'url-or-id'],
     ['W-1130QA', null],
+    [`https://app.example/customers/${ID}`, null],
+    [`see ${ID}`, null],
     ['Muster', null],
     ['', null],
   ] as const)('classifies %s as %s', (text, kind) => {
