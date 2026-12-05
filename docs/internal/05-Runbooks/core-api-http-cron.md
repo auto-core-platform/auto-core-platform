@@ -12,7 +12,7 @@ Source: `CORE_API_CRON_SCHEDULER_SCHEDULES` in `apps/core-api/src/scheduler/core
 | --- | --- | --- |
 | `cron-autoscout24-dms-deactivation-retry` | `*/20 * * * *` | Europe/Vienna |
 | `cron-customer-consent-proof-purge` | `23 3 * * *` | Europe/Vienna |
-| `cron-customer-note-retention-purge` | `29 3 * * *` | Europe/Vienna |
+| `cron-customer-note-retention-purge` | `29 3 * * *` | Europe/Vienna (not yet created on QA, added after 2026-11-02) |
 | `cron-document-branding-extraction-recovery` | `*/20 * * * *` | Europe/Vienna |
 | `cron-document-branding-upload-recovery` | `*/20 * * * *` | Europe/Vienna |
 | `cron-domain-event-consumer-recovery` | `*/20 * * * *` | Europe/Vienna |
@@ -20,7 +20,7 @@ Source: `CORE_API_CRON_SCHEDULER_SCHEDULES` in `apps/core-api/src/scheduler/core
 | `cron-import-job-row-purge` | `31 3 * * *` | Europe/Vienna |
 | `cron-import-job-upload-purge` | `47 3 * * *` | Europe/Vienna |
 | `cron-import-job-worker-recovery` | `*/20 * * * *` | Europe/Vienna |
-| `cron-inventory-price-ops-job` | `0 * * * *` | Europe/Vienna |
+| `cron-inventory-price-ops-job` | `0 * * * *` | Europe/Vienna (not yet created on QA, added after 2026-11-02) |
 | `cron-landing-demo-access-cleanup` | `0 3 * * *` | Europe/Vienna |
 | `cron-mechanic-shift-close` | `59 23 * * *` | Europe/Vienna |
 | `cron-notification-outbox-recovery` | `*/20 * * * *` | Europe/Vienna |
@@ -31,7 +31,9 @@ Source: `CORE_API_CRON_SCHEDULER_SCHEDULES` in `apps/core-api/src/scheduler/core
 | `cron-workshop-check-in-orphan-upload-cleanup` | `*/20 * * * *` | Europe/Vienna |
 | `cron-workshop-command-session-purge` | `0 * * * *` | Europe/Vienna |
 
-The registry holds 20 names, but QA runs only 18 Scheduler jobs. **Open:** Infra still has to name the two registry jobs that are not scheduled on QA. Until then every row above is listed as scheduled. Once Infra confirms, set those two entries to `null` in `CORE_API_CRON_SCHEDULER_SCHEDULES` (the guard accepts `null` for "deliberately not scheduled"), and mark them "not scheduled on QA" in the table.
+The registry holds 20 names; QA runs 18 Scheduler jobs. The two rows marked "not yet created on QA" were added to the registry after QA moved to Cloud Scheduler on 2026-11-02 (`inventory-price-ops-job` in AUT-931, `customer-note-retention-purge` in AUT-1040). They are listed in `CORE_API_CRON_SCHEDULER_PENDING_ON_QA`; their schedules are the intended ones, not live ones.
+
+**Action for Infra:** create `cron-inventory-price-ops-job` (`0 * * * *`) and `cron-customer-note-retention-purge` (`29 3 * * *`), or confirm in the PR that they are intentionally excluded (then set the entry to `null`). After creation, remove the job from `CORE_API_CRON_SCHEDULER_PENDING_ON_QA` and the "not yet created" mark.
 
 ## Add a Scheduler job for a new registry job
 
@@ -39,7 +41,7 @@ The registry holds 20 names, but QA runs only 18 Scheduler jobs. **Open:** Infra
 2. Add the schedule to `CORE_API_CRON_SCHEDULER_SCHEDULES` (`core-api-cron-scheduler-jobs.ts`). `core-api-cron-scheduler-jobs.spec.ts` fails until you do (drift guard).
 3. Add the row to the table above.
 4. Ask Infra to create the Scheduler job after merge (same name `cron-<jobName>`, schedule, `Europe/Vienna`, target `<core-api URL>/api/internal/cron/<jobName>`, OIDC service account `cron-invoker`, audience = core-api URL).
-5. Release checklist: when the release diff touches `core-api-cron-job-names.ts` or `core-api-cron-scheduler-jobs.ts`, confirm every row above that is scheduled on QA exists as a Scheduler job (see [release.md](./release.md)).
+5. Release checklist: when the release diff touches `core-api-cron-job-names.ts` or `core-api-cron-scheduler-jobs.ts`, confirm every row above that is not marked "not yet created" exists as a Scheduler job (see [release.md](./release.md)).
 
 ## Roll back to in-process mode
 

@@ -31,6 +31,18 @@ export const CORE_API_CRON_SCHEDULER_SCHEDULES = {
   'workshop-command-session-purge': '0 * * * *',
 } as const satisfies Record<CoreApiCronJobName, string | null>;
 
+/**
+ * Registry jobs added after QA moved to Cloud Scheduler (2026-11-02) whose Scheduler job
+ * has not been created on QA yet. They keep their intended schedule above, but are NOT
+ * live on QA. Not `null`: these are missing jobs, not deliberate exclusions. Remove an
+ * entry once Infra has created the job (or switch it to `null` if Infra confirms it is
+ * intentionally excluded).
+ */
+export const CORE_API_CRON_SCHEDULER_PENDING_ON_QA = [
+  'inventory-price-ops-job',
+  'customer-note-retention-purge',
+] as const satisfies readonly CoreApiCronJobName[];
+
 export function findCronSchedulerDrift(
   registryNames: readonly string[],
   schedules: Record<string, string | null>,

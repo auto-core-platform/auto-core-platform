@@ -1,5 +1,6 @@
 import { CORE_API_CRON_JOB_NAMES } from './core-api-cron-job-names.js';
 import {
+  CORE_API_CRON_SCHEDULER_PENDING_ON_QA,
   CORE_API_CRON_SCHEDULER_SCHEDULES,
   CORE_API_CRON_SCHEDULER_TIME_ZONE,
   findCronSchedulerDrift,
@@ -15,37 +16,45 @@ describe('Cloud Scheduler drift guard (AUT-903)', () => {
     ).toEqual({ missing: [], unknown: [] });
   });
 
-  it('passes on a matching fixture', () => {
-    expect(
-      findCronSchedulerDrift(['a-job', 'b-job'], {
-        'a-job': '0 * * * *',
-        'b-job': '*/20 * * * *',
-      }),
-    ).toEqual({ missing: [], unknown: [] });
+  it.each([
+    [
+      'passes on a matching fixture',
+      ['a-job', 'b-job'],
+      { 'a-job': '0 * * * *', 'b-job': '*/20 * * * *' },
+      { missing: [], unknown: [] },
+    ],
+    [
+      'accepts null for a registry job that is deliberately not scheduled',
+      ['a-job', 'b-job'],
+      { 'a-job': '0 * * * *', 'b-job': null },
+      { missing: [], unknown: [] },
+    ],
+    [
+      'fails on a fixture with an unmatched registry job',
+      ['a-job', 'new-job'],
+      { 'a-job': '0 * * * *' },
+      { missing: ['new-job'], unknown: [] },
+    ],
+    [
+      'flags a schedule whose registry job was removed',
+      ['a-job'],
+      { 'a-job': '0 * * * *', 'old-job': '0 * * * *' },
+      { missing: [], unknown: ['old-job'] },
+    ],
+  ])('%s', (_title, names, schedules, expected) => {
+    expect(findCronSchedulerDrift(names, schedules)).toEqual(expected);
   });
 
-  it('accepts null for a registry job that is deliberately not scheduled', () => {
+  it('has 18 live QA Scheduler jobs; the pending ones are registry jobs', () => {
     expect(
-      findCronSchedulerDrift(['a-job', 'b-job'], {
-        'a-job': '0 * * * *',
-        'b-job': null,
-      }),
-    ).toEqual({ missing: [], unknown: [] });
-  });
-
-  it('fails on a fixture with an unmatched registry job', () => {
+      CORE_API_CRON_SCHEDULER_PENDING_ON_QA.every((name) =>
+        CORE_API_CRON_JOB_NAMES.includes(name),
+      ),
+    ).toBe(true);
     expect(
-      findCronSchedulerDrift(['a-job', 'new-job'], { 'a-job': '0 * * * *' }),
-    ).toEqual({ missing: ['new-job'], unknown: [] });
-  });
-
-  it('flags a schedule whose registry job was removed', () => {
-    expect(
-      findCronSchedulerDrift(['a-job'], {
-        'a-job': '0 * * * *',
-        'old-job': '0 * * * *',
-      }),
-    ).toEqual({ missing: [], unknown: ['old-job'] });
+      CORE_API_CRON_JOB_NAMES.length -
+        CORE_API_CRON_SCHEDULER_PENDING_ON_QA.length,
+    ).toBe(18);
   });
 
   it('uses five-field cron expressions', () => {
