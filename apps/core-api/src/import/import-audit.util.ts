@@ -5,6 +5,7 @@ export function pickLaborAuditSnapshot(operation: {
   hourly_rate: { toString(): string } | number;
   internal_cost: { toString(): string } | number | null;
   category_id: string | null;
+  make_brand_id?: number | null;
   fitments?: Array<{
     make: string;
     model: string;
@@ -23,6 +24,7 @@ export function pickLaborAuditSnapshot(operation: {
         ? Number(operation.internal_cost)
         : null,
     category_id: operation.category_id,
+    make_brand_id: operation.make_brand_id ?? null,
     fitments: (operation.fitments ?? []).map((fitment) => ({
       make: fitment.make,
       model: fitment.model,

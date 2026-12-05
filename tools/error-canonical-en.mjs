@@ -157,6 +157,8 @@ export const CANONICAL_EN_MESSAGES = {
     'The dry-run is no longer current. Run it again.',
   IMPORT_LABOR_CODE_CONFLICT:
     'The external ID and labor code refer to different labor operations. Check both values.',
+  IMPORT_LABOR_CODE_OTHER_MAKE:
+    'The labor code already belongs to another make.',
   IMPORT_LABOR_CODE_REQUIRED:
     'The labor code is missing. Enter a code for this row.',
   IMPORT_LABOR_DESCRIPTION_REQUIRED:
