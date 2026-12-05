@@ -49,6 +49,7 @@ export const WorkshopPickList = lazyWithRetry(() => import('@/pages/workshop/Wor
 export const WorkshopBoard = lazyWithRetry(() => import('@/pages/workshop/WorkshopBoard'))
 export const loadWorkshopPlannerPage = () => import('@/pages/workshop/WorkshopPlannerPage')
 export const WorkshopPlannerPage = lazyWithRetry(loadWorkshopPlannerPage)
+export const BookingRequestsPage = lazyWithRetry(() => import('@/pages/workshop/BookingRequestsPage'))
 export const WorkshopCapacityPage = lazyWithRetry(() => import('@/pages/workshop/WorkshopCapacityPage'))
 export const LoanerVehiclesPage = lazyWithRetry(() => import('@/pages/workshop/LoanerVehiclesPage'))
 export const LoanerBookingPrintPage = lazyWithRetry(() => import('@/pages/workshop/LoanerBookingPrintPage'))

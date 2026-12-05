@@ -21,6 +21,7 @@ import { useVendor } from '@/api/vendors'
 import { useVehicleNotices } from '@/api/vehicle-notices'
 import { selectNoticeTargets } from '@/pages/vehicles/vehicle-notice-model'
 import { useWarrantyClaims } from '@/api/warranty-claims'
+import { useBookingRequests } from '@/api/online-booking'
 import { useLoanerBooking, useLoanerBookings, useLoanerFleet } from '@/api/loaner-vehicles'
 import type { GlobalSearchRecordRef } from './global-search-record-route'
 
@@ -38,7 +39,10 @@ function usePaletteActionLists(recordRef: GlobalSearchRecordRef | null, enabled:
   const loanerEnabled = enabled && recordRef?.entity === 'loaner_vehicle'
   const loanerFleetQuery = useLoanerFleet(undefined, { enabled: loanerEnabled })
   const loanerBookingsQuery = useLoanerBookings(undefined, { enabled: loanerEnabled })
+  const bookingRequestsQuery = useBookingRequests({ enabled: enabled && recordRef?.entity === 'booking_request' })
   return {
+    bookingRequests: bookingRequestsQuery.data,
+    isLoadingBookingRequests: bookingRequestsQuery.isLoading,
     warrantyClaims: warrantyClaimsQuery.data?.data,
     loanerFleet: loanerFleetQuery.data?.data,
     loanerBookings: loanerBookingsQuery.data?.data,
@@ -116,7 +120,7 @@ function isRecordContextLoading(
 
 export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | null, enabled: boolean, access: Access | null | undefined, inspectionEnabled: boolean) {
   const orderData = useOrderPaletteData(idOfEntity(recordRef, 'workshop_order', enabled), access)
-  const { isLoadingLoaners, ...actionLists } = usePaletteActionLists(recordRef, enabled)
+  const { isLoadingLoaners, isLoadingBookingRequests, ...actionLists } = usePaletteActionLists(recordRef, enabled)
   const loanerBookingQuery = useLoanerBooking(idOfEntity(recordRef, 'loaner_booking', enabled))
   const customerId = idOfEntity(recordRef, 'customer', enabled)
   const customerQuery = useCustomer<CustomerDetailResponse>(customerId)
@@ -140,6 +144,7 @@ export function useGlobalSearchRecordData(recordRef: GlobalSearchRecordRef | nul
     tyre_set: tyreSetQuery.isLoading,
     loaner_vehicle: isLoadingLoaners,
     loaner_booking: loanerBookingQuery.isLoading,
+    booking_request: isLoadingBookingRequests,
     credit_note: creditNoteQuery.isLoading,
     sales_order: salesOrderQuery.isLoading,
     purchase_order: purchaseOrderData.isLoading,

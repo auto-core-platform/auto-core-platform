@@ -12,6 +12,7 @@ import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleKeys } from "@/api/vehicles";
 import { vehicleStockKeys } from "@/api/vehicle-stock";
 import { vendorKeys } from "@/api/vendors";
+import { bookingRequestKeys } from "@/api/online-booking";
 import { workshopKeys } from "@/api/workshop";
 import { authSessionKeys } from "@/api/auth-session";
 import { tyrePrepareKeys } from "@/api/tyre-prepare";
@@ -128,6 +129,10 @@ const entityInvalidationMap: Record<
   PAYMENT: {
     dashboardSourceKeys: ["invoices"],
     domainQueryKeys: [invoiceKeys.all],
+  },
+  WORKSHOP_BOOKING_REQUEST: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [bookingRequestKeys.all, workshopKeys.all],
   },
   FISCAL_RECEIPT: {
     dashboardSourceKeys: ["invoices"],

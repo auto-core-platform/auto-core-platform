@@ -3,6 +3,7 @@ import { AutoCorePage } from '../pom/AutoCorePage';
 import { DE_SETTINGS } from '../helpers/de-settings';
 import { A11Y_SMOKE_IDS, A11Y_SMOKE_PATHS_BY_NAME } from './a11y-smoke-route-paths';
 import inventoryDe from '../../../../locales/de/inventory.json' with { type: 'json' };
+import workshopDe from '../../../../locales/de/workshop.json' with { type: 'json' };
 import financeDe from '../../../../locales/de/finance.json' with { type: 'json' };
 import {
   createMockBay,
@@ -432,6 +433,38 @@ export const A11Y_SMOKE_ROUTES: A11ySmokeRoute[] = [
     ready: async (page) => {
       await titleReady(financeDe.bankReconciliation.title)(page);
       await expect(page.getByText('RE-2026-0901').first()).toBeVisible();
+    },
+  },
+  {
+    name: 'booking requests',
+    path: A11Y_SMOKE_PATHS_BY_NAME['booking requests'],
+    mock: async (page) => {
+      await page.addInitScript(() => {
+        window.localStorage.setItem('e2e-online-booking-enabled', 'true');
+      });
+      await mockShellApis(page);
+      await mockApi(page, '/api/online-booking/requests', {
+        items: [
+          {
+            id: 'req-a11y-1',
+            customerName: 'Erika Muster',
+            email: 'erika@example.com',
+            plate: 'W 123 AB',
+            phone: null,
+            vehicleLabel: 'VW Golf',
+            message: null,
+            appointmentTypeName: 'Service',
+            bayName: 'Bay 1',
+            slotStartAt: '2026-12-10T09:00:00.000Z',
+            slotEndAt: '2026-12-10T10:00:00.000Z',
+            holdExpiresAt: '2026-12-09T09:00:00.000Z',
+          },
+        ],
+      });
+    },
+    ready: async (page) => {
+      await titleReady(workshopDe.bookingRequests.title)(page);
+      await expect(page.getByText('Erika Muster').first()).toBeVisible();
     },
   },
   {
