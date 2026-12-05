@@ -20,6 +20,8 @@ import { ScannerRequestLogService } from './scanner-request-log.service.js';
  */
 export type ScannerRequest = Request & {
   scannerAuthenticationToken?: string;
+  /** Set by the SOAP adapter for `GetHealth` only: the Basic credentials alone authenticate it. */
+  scannerBasicOnly?: boolean;
   scannerPrincipal?: ScannerPrincipal;
 };
 
@@ -48,7 +50,7 @@ export class ScannerAuthGuard implements CanActivate {
     const basic = readBasicCredentials(request.headers.authorization);
     const token = request.scannerAuthenticationToken;
     const claimedTenantId = basic && parseScannerUsername(basic.username);
-    if (!basic || !token || !claimedTenantId) {
+    if (!basic || !claimedTenantId || (!token && !request.scannerBasicOnly)) {
       throw new UnauthorizedException();
     }
     // Scopes the integration lookup to the claimed tenant. The matched row's tenant replaces it below.

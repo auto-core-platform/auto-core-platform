@@ -1,0 +1,91 @@
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  UnauthorizedException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import {
+  ConflictError,
+  NotFoundError,
+} from '../../../common/errors/application-errors.js';
+import { ScannerError } from '../scanner-errors.js';
+import { mapScannerFailure } from './scanner-failure.js';
+import { createIntegrationsTranslator } from '../../../common/i18n/integrations-i18n.js';
+
+describe('mapScannerFailure', () => {
+  it('keeps the A309xx code of a scanner error', () => {
+    expect(
+      mapScannerFailure(new ScannerError('SCANNER_MODULE_DISABLED'), undefined),
+    ).toMatchObject({
+      statusCode: 'A30903',
+      message: 'Module is not enabled.',
+    });
+  });
+
+  it('maps a 422 conflict to type 2 in the module context', () => {
+    expect(
+      mapScannerFailure(
+        new UnprocessableEntityException('secret detail'),
+        'INVENTORY',
+      ),
+    ).toEqual({
+      statusCode: 'A20501',
+      message: 'The request conflicts with the current state.',
+      displayKey: 'scanner.errors.type2',
+    });
+  });
+
+  it.each([
+    [new ConflictException(), 'ARTICLE_ACCEPTING', 'A20301'],
+    [new ConflictError('x'), 'DEPOT_ORDER', 'A20601'],
+    [new NotFoundException(), 'CUSTOMER_ORDER', 'A40701'],
+    [new NotFoundError('x'), 'ARTICLE_STORAGE_INFO', 'A40101'],
+    [new BadRequestException(), 'ARTICLE_STORING', 'A10401'],
+  ] as const)('maps %p', (error, module, code) => {
+    expect(mapScannerFailure(error, module)?.statusCode).toBe(code);
+  });
+
+  it('does not map auth failures or unexpected errors', () => {
+    expect(
+      mapScannerFailure(new UnauthorizedException(), 'INVENTORY'),
+    ).toBeNull();
+    expect(mapScannerFailure(new Error('boom'), 'INVENTORY')).toBeNull();
+  });
+
+  it('never puts the error message into the result', () => {
+    const mapped = mapScannerFailure(
+      new ConflictError('tenant data 4711'),
+      'INVENTORY',
+    );
+    expect(JSON.stringify(mapped)).not.toContain('4711');
+  });
+
+  it('has a de and en DisplayMessage for every mapped key', () => {
+    const keys = [
+      'type1',
+      'type2',
+      'type3',
+      'type4',
+      'A10901',
+      'A10902',
+      'A30901',
+      'A30902',
+      'A30903',
+      'A30904',
+    ].map((key) => `scanner.errors.${key}`);
+    for (const key of keys) {
+      for (const language of ['de', 'en'] as const) {
+        const text = createIntegrationsTranslator(language)(key);
+        expect(text).not.toBe(key);
+        expect(text.length).toBeGreaterThan(0);
+      }
+    }
+    expect(createIntegrationsTranslator('de')('scanner.errors.A30903')).toBe(
+      'Dieses Modul ist nicht aktiviert.',
+    );
+    expect(createIntegrationsTranslator('en')('scanner.errors.A30903')).toBe(
+      'This module is not enabled.',
+    );
+  });
+});
