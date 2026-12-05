@@ -143,6 +143,10 @@ export class TyreStorageService {
       winter_swap_month: dto.winterSwapMonth,
       winter_swap_day: dto.winterSwapDay,
       due_for_swap_days: dto.dueForSwapDays,
+      tyre_qr_scan_enabled: dto.tyreQrScanEnabled,
+      tyre_prepare_list_enabled: dto.tyrePrepareListEnabled,
+      tyre_storage_receipt_enabled: dto.tyreStorageReceiptEnabled,
+      prepare_lead_working_days: dto.prepareLeadWorkingDays,
       ...(overrides === undefined
         ? {}
         : { recommendation_overrides: overrides }),
@@ -926,6 +930,10 @@ export class TyreStorageService {
       winterSwapMonth: settings.winter_swap_month,
       winterSwapDay: settings.winter_swap_day,
       dueForSwapDays: settings.due_for_swap_days,
+      tyreQrScanEnabled: settings.tyre_qr_scan_enabled,
+      tyrePrepareListEnabled: settings.tyre_prepare_list_enabled,
+      tyreStorageReceiptEnabled: settings.tyre_storage_receipt_enabled,
+      prepareLeadWorkingDays: settings.prepare_lead_working_days,
       recommendationOverrides: validateTyreThresholdOverrides(
         settings.recommendation_overrides ?? {},
       ),
