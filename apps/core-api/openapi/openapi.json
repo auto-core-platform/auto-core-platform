@@ -14146,6 +14146,96 @@
         ]
       }
     },
+    "/api/labor/price-groups": {
+      "get": {
+        "operationId": "LaborController_listPriceGroups",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPriceGroupsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      },
+      "post": {
+        "operationId": "LaborController_createPriceGroup",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLaborPriceGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPriceGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/price-groups/{id}": {
+      "patch": {
+        "operationId": "LaborController_updatePriceGroup",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLaborPriceGroupDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPriceGroupResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
     "/api/catalog/search": {
       "get": {
         "operationId": "CatalogController_search",
@@ -26255,6 +26345,10 @@
             "type": "string",
             "nullable": true
           },
+          "labor_price_group_id": {
+            "type": "string",
+            "nullable": true
+          },
           "address_street": {
             "type": "string",
             "nullable": true
@@ -28178,6 +28272,12 @@
             "nullable": true,
             "description": "Different payer (bill-to customer); prefilled on new orders."
           },
+          "labor_price_group_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Labor price group (hourly rate); null clears it."
+          },
           "custom_fields": {
             "type": "object",
             "additionalProperties": true,
@@ -28876,6 +28976,12 @@
             "format": "uuid",
             "nullable": true,
             "description": "Different payer (bill-to customer); prefilled on new orders."
+          },
+          "labor_price_group_id": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true,
+            "description": "Labor price group (hourly rate); null clears it."
           },
           "custom_fields": {
             "type": "object",
@@ -32236,6 +32342,10 @@
             "nullable": true
           },
           "default_bill_to_customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "labor_price_group_id": {
             "type": "string",
             "nullable": true
           },
@@ -40909,6 +41019,101 @@
           "is_active": {
             "type": "boolean",
             "description": "Whether the category is active"
+          }
+        }
+      },
+      "LaborPriceGroupResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hourly_rate": {
+            "type": "number",
+            "description": "Hourly rate with two decimals"
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "hourly_rate",
+          "is_active",
+          "created_at",
+          "updated_at"
+        ]
+      },
+      "LaborPriceGroupsResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborPriceGroupResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateLaborPriceGroupDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Code, unique per tenant"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hourly_rate": {
+            "type": "number",
+            "minimum": 0
+          },
+          "is_active": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "hourly_rate"
+        ]
+      },
+      "UpdateLaborPriceGroupDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "hourly_rate": {
+            "type": "number",
+            "minimum": 0
+          },
+          "is_active": {
+            "type": "boolean"
           }
         }
       },

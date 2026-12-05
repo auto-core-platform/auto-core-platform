@@ -111,6 +111,8 @@
     "CUSTOMER_IDENTITY_INCOMPLETE": "Die Kundenidentität ist für die Rechnungsstellung unvollständig.",
     "CUSTOMER_IS_BILL_TO": "Dieser Kunde ist bei Aufträgen als Rechnungsempfänger eingetragen. Entfernen Sie ihn dort zuerst.",
     "CUSTOMER_NO_CHANGES": "Die übermittelten Änderungen entsprechen den aktuellen Kundendaten.",
+    "CUSTOMER_PRICE_GROUP_INACTIVE": "Die Preisgruppe ist inaktiv.",
+    "CUSTOMER_PRICE_GROUP_NOT_FOUND": "Preisgruppe nicht gefunden.",
     "CUSTOMER_PROPOSAL_INVALID": "Der Kundenvorschlag ist ungültig oder unvollständig.",
     "CUSTOMER_RETENTION_BLOCKS_DELETE": "Dieser Kunde kann nicht gelöscht werden, solange Kontakteinstellungen oder Einwilligungsnachweise aufbewahrt werden. Nutzen Sie die Löschverarbeitung oder warten Sie das Ende der Aufbewahrungsfrist ab.",
     "CUSTOMER_STALE_PROPOSAL": "Die Kundendaten haben sich seit dem Vorschlag geändert. Bitte neu vorschlagen.",

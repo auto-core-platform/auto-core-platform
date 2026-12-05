@@ -177,6 +177,13 @@
       "serverConfirmedReason": "Deletion is refused while purchase orders, purchase invoices, vehicle purchases or vendor articles are linked. The server decides."
     },
     {
+      "operationId": "labor.price-group.save",
+      "owningHook": "useSaveLaborPriceGroup",
+      "sourceFile": "api/labor.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Price group codes are unique per tenant; the server validates the code and answers with the saved group before the list shows it."
+    },
+    {
       "operationId": "customer.create",
       "owningHook": "useCreateCustomer",
       "classification": "server-confirmed",
