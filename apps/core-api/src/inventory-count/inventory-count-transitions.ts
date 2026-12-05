@@ -1,7 +1,13 @@
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { InventoryCountStatus, Prisma } from '@prisma/client';
 
 type Status = InventoryCountStatus;
+
+/** Tenant and active site of the caller; counts of other sites do not exist for them. */
+export interface CountAccess {
+  tenantId: string;
+  siteId: string;
+}
 
 /** ADR-0011 guarded transitions: the only legal status moves of a count. */
 export const INVENTORY_COUNT_TRANSITIONS: Readonly<
@@ -29,7 +35,7 @@ export function invalidCountState(current: Status): ConflictException {
  */
 export async function transitionInventoryCount(
   tx: Prisma.TransactionClient,
-  tenantId: string,
+  access: CountAccess,
   countId: string,
   from: readonly Status[],
   to: Status,
@@ -39,15 +45,27 @@ export async function transitionInventoryCount(
     INVENTORY_COUNT_TRANSITIONS[status].includes(to),
   );
   const result = await tx.inventoryCount.updateMany({
-    where: { id: countId, tenant_id: tenantId, status: { in: legal } },
+    where: {
+      id: countId,
+      tenant_id: access.tenantId,
+      site_id: access.siteId,
+      status: { in: legal },
+    },
     data: { ...data, status: to, version: { increment: 1 } },
   });
   if (result.count === 1) {
     return;
   }
   const current = await tx.inventoryCount.findFirst({
-    where: { id: countId, tenant_id: tenantId },
+    where: {
+      id: countId,
+      tenant_id: access.tenantId,
+      site_id: access.siteId,
+    },
     select: { status: true },
   });
-  throw invalidCountState(current?.status ?? from[0]);
+  if (!current) {
+    throw new NotFoundException(`Inventory count ${countId} not found`);
+  }
+  throw invalidCountState(current.status);
 }

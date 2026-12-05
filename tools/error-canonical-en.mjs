@@ -316,7 +316,7 @@ export const CANONICAL_EN_MESSAGES = {
   BRAND_ASSET_QUARANTINE_MISSING:
     'The uploaded file is no longer available. Please upload it again.',
   INVENTORY_COUNT_INVALID_STATE:
-    'The stocktake is {{status}} and does not allow this action.',
+    'The current stocktake status does not allow this action.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
   BRAND_LOGO_TOO_LARGE:

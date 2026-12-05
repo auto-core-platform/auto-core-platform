@@ -66,3 +66,14 @@ export function planInventoryCountPosting(
   }
   return { rows, blocked };
 }
+
+/** On-hand at a ledger position: current on-hand minus the moves booked after it. */
+export function onHandAtLedgerSeq(
+  currentOnHand: Decimal,
+  moves: readonly { seq: bigint; quantity: Decimal }[],
+  seq: bigint,
+): Decimal {
+  return moves
+    .filter((move) => move.seq > seq)
+    .reduce((onHand, move) => onHand.sub(move.quantity), currentOnHand);
+}

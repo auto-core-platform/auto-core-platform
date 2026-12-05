@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import {
+  onHandAtLedgerSeq,
   planInventoryCountPosting,
   type CountPostingLineInput,
 } from './inventory-count-posting.plan.js';
@@ -70,5 +71,18 @@ describe('planInventoryCountPosting', () => {
     ]);
 
     expect(plan.rows[0].difference.toString()).toBe('4');
+  });
+});
+
+describe('onHandAtLedgerSeq', () => {
+  it('removes only the moves booked after the entry position', () => {
+    const moves = [
+      { seq: 5n, quantity: new Decimal(4) },
+      { seq: 9n, quantity: new Decimal(3) },
+    ];
+
+    expect(onHandAtLedgerSeq(new Decimal(13), moves, 5n).toString()).toBe('10');
+    expect(onHandAtLedgerSeq(new Decimal(13), moves, 9n).toString()).toBe('13');
+    expect(onHandAtLedgerSeq(new Decimal(13), moves, 4n).toString()).toBe('6');
   });
 });

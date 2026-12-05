@@ -31,6 +31,7 @@ import {
 } from './inventory-count-serializer.js';
 import {
   invalidCountState,
+  type CountAccess,
   transitionInventoryCount,
 } from './inventory-count-transitions.js';
 
@@ -54,11 +55,6 @@ function assertScopeShape(dto: CreateInventoryCountDto): void {
       'itemIds are required for, and only allowed on, an item list count.',
     );
   }
-}
-
-interface CountAccess {
-  tenantId: string;
-  siteId: string;
 }
 
 @Injectable()
@@ -128,11 +124,11 @@ export class InventoryCountService {
   async open(id: string): Promise<InventoryCountResponseDto> {
     const access = await this.access();
     await this.prisma.$transaction(async (tx) => {
-      await transitionInventoryCount(tx, access.tenantId, id, [DRAFT], OPEN, {
+      await transitionInventoryCount(tx, access, id, [DRAFT], OPEN, {
         opened_at: new Date(),
       });
       const count = await tx.inventoryCount.findFirstOrThrow({
-        where: { id, tenant_id: access.tenantId },
+        where: { id, tenant_id: access.tenantId, site_id: access.siteId },
       });
       const seeds = await snapshotCountScope(tx, {
         tenantId: access.tenantId,
@@ -215,13 +211,7 @@ export class InventoryCountService {
         throw new NotFoundException(`Inventory count line ${lineId} not found`);
       }
       if (count.status === OPEN) {
-        await transitionInventoryCount(
-          tx,
-          access.tenantId,
-          id,
-          [OPEN],
-          COUNTING,
-        );
+        await transitionInventoryCount(tx, access, id, [OPEN], COUNTING);
       }
       const ledgerHead = await tx.inventoryTransaction.aggregate({
         _max: { seq: true },
@@ -268,14 +258,9 @@ export class InventoryCountService {
   async complete(id: string): Promise<InventoryCountResponseDto> {
     const access = await this.access();
     await this.prisma.$transaction(async (tx) => {
-      await transitionInventoryCount(
-        tx,
-        access.tenantId,
-        id,
-        [COUNTING],
-        COMPLETED,
-        { completed_at: new Date() },
-      );
+      await transitionInventoryCount(tx, access, id, [COUNTING], COMPLETED, {
+        completed_at: new Date(),
+      });
       await this.auditCount(tx, id, 'inventory_count.complete', {});
     });
     return this.load(this.prisma, access, id);
@@ -284,7 +269,7 @@ export class InventoryCountService {
   async post(id: string): Promise<InventoryCountResponseDto> {
     const access = await this.access();
     const userId = await this.resolveUserId();
-    await this.posting.post(access.tenantId, id, userId);
+    await this.posting.post(access, id, userId);
     return this.load(this.prisma, access, id);
   }
 
@@ -293,7 +278,7 @@ export class InventoryCountService {
     await this.prisma.$transaction(async (tx) => {
       await transitionInventoryCount(
         tx,
-        access.tenantId,
+        access,
         id,
         [DRAFT, OPEN, COUNTING, COMPLETED],
         CANCELLED,

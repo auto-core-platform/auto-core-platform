@@ -1349,9 +1349,7 @@
     },
     "INVENTORY_COUNT_INVALID_STATE": {
       "public": true,
-      "params": [
-        "status"
-      ]
+      "params": []
     },
     "INVENTORY_COUNT_POSTING_BELOW_RESERVED": {
       "public": true,

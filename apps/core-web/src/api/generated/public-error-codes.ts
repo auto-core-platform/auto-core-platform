@@ -493,7 +493,6 @@ export const PUBLIC_API_ERROR_CODE_PARAMS: Partial<Record<PublicApiErrorCode, re
   BRAND_LOGO_TOO_LARGE: ["maxMiB"],
   IMPORT_APPLY_IN_PROGRESS: ["leaseExpiresAt"],
   IMPORT_JOB_NOT_UNDOABLE: ["reason"],
-  INVENTORY_COUNT_INVALID_STATE: ["status"],
   INVENTORY_COUNT_POSTING_BELOW_RESERVED: ["sku","locationCode"],
   TYRE_DOT_FUTURE_DATE: ["position"],
   TYRE_DOT_INVALID_FORMAT: ["position"],

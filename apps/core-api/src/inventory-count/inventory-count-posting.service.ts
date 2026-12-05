@@ -14,11 +14,15 @@ import { AuditService } from '../audit/audit.service.js';
 import { LedgerService } from '../inventory/ledger.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import {
+  onHandAtLedgerSeq,
   planInventoryCountPosting,
   type CountPostingBlockedLine,
   type CountPostingLineInput,
 } from './inventory-count-posting.plan.js';
-import { transitionInventoryCount } from './inventory-count-transitions.js';
+import {
+  transitionInventoryCount,
+  type CountAccess,
+} from './inventory-count-transitions.js';
 
 import Decimal = Prisma.Decimal;
 
@@ -39,6 +43,12 @@ function blockedBelowReserved(
   });
 }
 
+/** A site-wide count posts hundreds of lines in one transaction. */
+const POSTING_TRANSACTION_OPTIONS = {
+  maxWait: 10_000,
+  timeout: 60_000,
+} as const;
+
 @Injectable()
 export class InventoryCountPostingService {
   constructor(
@@ -52,21 +62,22 @@ export class InventoryCountPostingService {
    * first, so a concurrent second post fails before touching the ledger.
    */
   async post(
-    tenantId: string,
+    access: CountAccess,
     countId: string,
     userId: string | null,
   ): Promise<void> {
+    const { tenantId } = access;
     await this.prisma.$transaction(async (tx) => {
       await transitionInventoryCount(
         tx,
-        tenantId,
+        access,
         countId,
         [InventoryCountStatus.COMPLETED],
         InventoryCountStatus.POSTED,
         { posted_at: new Date() },
       );
       const count = await tx.inventoryCount.findFirstOrThrow({
-        where: { id: countId, tenant_id: tenantId },
+        where: { id: countId, tenant_id: tenantId, site_id: access.siteId },
         select: { count_number: true, site_id: true },
       });
       const inputs = await this.loadPostingInputs(
@@ -104,7 +115,7 @@ export class InventoryCountPostingService {
         },
         tx,
       );
-    });
+    }, POSTING_TRANSACTION_OPTIONS);
   }
 
   private async loadPostingInputs(
@@ -142,34 +153,58 @@ export class InventoryCountPostingService {
         stock,
       ]),
     );
-    return Promise.all(
-      lines.map(async (line) => {
-        const latest = line.entries[0];
-        const ledgerSum = await tx.inventoryTransaction.aggregate({
-          _sum: { quantity: true },
-          where: {
-            tenant_id: tenantId,
-            site_id: siteId,
-            item_id: line.catalog_item_id,
-            location_id: line.location_id,
-            seq: { lte: latest.ledger_seq_at_count },
-          },
-        });
-        const stock = stockByKey.get(
-          `${line.catalog_item_id}|${line.location_id}`,
-        );
-        return {
-          lineId: line.id,
-          itemId: line.catalog_item_id,
-          locationId: line.location_id,
-          sku: line.catalog_item.sku,
-          locationCode: line.location.code,
-          countedQty: latest.quantity,
-          onHandAtCount: ledgerSum._sum.quantity ?? new Decimal(0),
-          currentOnHand: stock?.quantity_on_hand ?? new Decimal(0),
-          currentReserved: stock?.quantity_reserved ?? new Decimal(0),
-        };
-      }),
+    const minSeq = lines.reduce(
+      (min, line) =>
+        line.entries[0].ledger_seq_at_count < min
+          ? line.entries[0].ledger_seq_at_count
+          : min,
+      lines[0]?.entries[0].ledger_seq_at_count ?? 0n,
     );
+    // One set-based read of the moves after the earliest entry; on-hand at an
+    // entry is the current on-hand minus the moves booked after its position.
+    const laterMoves =
+      lines.length === 0
+        ? []
+        : await tx.inventoryTransaction.findMany({
+            where: {
+              tenant_id: tenantId,
+              site_id: siteId,
+              item_id: { in: lines.map((line) => line.catalog_item_id) },
+              location_id: { in: lines.map((line) => line.location_id) },
+              seq: { gt: minSeq },
+            },
+            select: {
+              item_id: true,
+              location_id: true,
+              seq: true,
+              quantity: true,
+            },
+          });
+    return lines.map((line) => {
+      const latest = line.entries[0];
+      const stock = stockByKey.get(
+        `${line.catalog_item_id}|${line.location_id}`,
+      );
+      const currentOnHand = stock?.quantity_on_hand ?? new Decimal(0);
+      return {
+        lineId: line.id,
+        itemId: line.catalog_item_id,
+        locationId: line.location_id,
+        sku: line.catalog_item.sku,
+        locationCode: line.location.code,
+        countedQty: latest.quantity,
+        onHandAtCount: onHandAtLedgerSeq(
+          currentOnHand,
+          laterMoves.filter(
+            (move) =>
+              move.item_id === line.catalog_item_id &&
+              move.location_id === line.location_id,
+          ),
+          latest.ledger_seq_at_count,
+        ),
+        currentOnHand,
+        currentReserved: stock?.quantity_reserved ?? new Decimal(0),
+      };
+    });
   }
 }

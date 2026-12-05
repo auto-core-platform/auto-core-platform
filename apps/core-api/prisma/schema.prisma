@@ -4242,19 +4242,19 @@ enum WorkshopVoiceNoteDraftStatus {
 }
 
 model Bay {
-  id              String                   @id @default(uuid())
-  tenant_id       String
-  tenant          Tenant                   @relation(fields: [tenant_id], references: [id])
-  site_id         String
-  site            Site                     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
-  name            String
-  is_active       Boolean                  @default(true)
-  sort_order      Int                      @default(0)
-  workshopOrders  WorkshopOrder[]
-  workshopTasks   WorkshopTask[]           @relation("WorkshopTaskBay")
+  id             String          @id @default(uuid())
+  tenant_id      String
+  tenant         Tenant          @relation(fields: [tenant_id], references: [id])
+  site_id        String
+  site           Site            @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  name           String
+  is_active      Boolean         @default(true)
+  sort_order     Int             @default(0)
+  workshopOrders WorkshopOrder[]
+  workshopTasks  WorkshopTask[]  @relation("WorkshopTaskBay")
   bookingRequests WorkshopBookingRequest[]
-  createdAt       DateTime                 @default(now())
-  updatedAt       DateTime                 @updatedAt
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, name])
@@ -5004,23 +5004,23 @@ model TyreStorageSettings {
 }
 
 model TyreSet {
-  id                  String               @id @default(uuid())
+  id                  String            @id @default(uuid())
   tenant_id           String
-  tenant              Tenant               @relation(fields: [tenant_id], references: [id])
+  tenant              Tenant            @relation(fields: [tenant_id], references: [id])
   /// TS-NNNNNN, sequential per tenant, never reused (TyreSetSequence).
   number              String
   customer_id         String
-  customer            Customer             @relation(fields: [customer_id], references: [id])
+  customer            Customer          @relation(fields: [customer_id], references: [id])
   vehicle_id          String?
-  vehicle             Vehicle?             @relation(fields: [vehicle_id], references: [id])
+  vehicle             Vehicle?          @relation(fields: [vehicle_id], references: [id])
   site_id             String
-  site                Site                 @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  site                Site              @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   location_id         String?
-  location            StorageLocation?     @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: SetNull)
+  location            StorageLocation?  @relation(fields: [tenant_id, site_id, location_id], references: [tenant_id, site_id, id], onDelete: SetNull)
   label               String
   season              TyreSeason
-  tyre_count          Int                  @default(4)
-  rim_type            TyreRimType          @default(NONE)
+  tyre_count          Int               @default(4)
+  rim_type            TyreRimType       @default(NONE)
   brand               String?
   model               String?
   dimension           String?
@@ -5028,19 +5028,19 @@ model TyreSet {
   tread_depth_mm_json Json?
   positions_json      Json?
   condition_notes     String?
-  status              TyreSetStatus        @default(IN_STORAGE)
-  stored_since        DateTime?            @db.Date
-  last_change_on      DateTime?            @db.Date
-  planned_swap_on     DateTime?            @db.Date
+  status              TyreSetStatus     @default(IN_STORAGE)
+  stored_since        DateTime?         @db.Date
+  last_change_on      DateTime?         @db.Date
+  planned_swap_on     DateTime?         @db.Date
   bin_label           String?
   created_by_user_id  String?
-  idempotency_key     String?              @db.VarChar(128)
-  request_hash        String?              @db.Char(64)
+  idempotency_key     String?           @db.VarChar(128)
+  request_hash        String?           @db.Char(64)
   events              TyreSetEvent[]
   preparations        TyreSetPreparation[]
   tyre_measurements   TyreMeasurement[]
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @updatedAt
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, number])
@@ -6361,7 +6361,7 @@ model WorkshopAppointmentType {
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
 
-  bookingRequests WorkshopBookingRequest[]
+  bookingRequests          WorkshopBookingRequest[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
@@ -6371,27 +6371,27 @@ model WorkshopAppointmentType {
 
 /// AUT-1147 ADR-0041 §3: per-site online booking settings (public slug only in N1-2a).
 model WorkshopOnlineBookingSettings {
-  id                   String   @id @default(uuid())
-  tenant_id            String
-  tenant               Tenant   @relation(fields: [tenant_id], references: [id])
-  site_id              String
-  site                 Site     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  id          String   @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant   @relation(fields: [tenant_id], references: [id])
+  site_id     String
+  site        Site     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   /// Globally unique through a raw-SQL index in the migration (ADR-0041 §3); the schema lint forbids a global @unique.
-  public_slug          String   @db.VarChar(48)
+  public_slug String   @db.VarChar(48)
   /// AUT-1151 ADR-0041 §6: max online bookings per local day at this site.
-  daily_online_cap     Int      @default(4)
+  daily_online_cap     Int @default(4)
   /// Max unexpired HELD requests at this site.
-  max_open_holds       Int      @default(20)
+  max_open_holds       Int @default(20)
   /// Max share (1-100) of the day's bookable bay-minutes that online bookings may occupy.
-  online_share_percent Int      @default(50)
+  online_share_percent Int @default(50)
   /// Lifetime of a verified hold (2-72 hours).
-  hold_ttl_hours       Int      @default(24)
+  hold_ttl_hours       Int @default(24)
   /// Earliest bookable slot start relative to now.
-  min_lead_hours       Int      @default(24)
+  min_lead_hours       Int @default(24)
   /// Booking horizon in days.
-  max_days_ahead       Int      @default(42)
-  createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  max_days_ahead       Int @default(42)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
 
   @@unique([tenant_id, site_id])
   @@unique([tenant_id, public_slug])

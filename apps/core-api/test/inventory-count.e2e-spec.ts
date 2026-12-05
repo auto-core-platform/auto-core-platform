@@ -467,6 +467,95 @@ describe('Inventory count (e2e)', () => {
       .expect(400);
   });
 
+  it('answers 404 and changes nothing for a count of another site on open, cancel, complete and post', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    const mainSite = await tenantPrisma.site.findFirstOrThrow({
+      where: { id: siteId },
+    });
+    const otherSite = await tenantPrisma.site.create({
+      data: {
+        tenant_id: tenantId,
+        legal_entity_id: mainSite.legal_entity_id,
+        code: 'OTHER',
+        name: 'Other site',
+        timezone: mainSite.timezone,
+        holiday_country_iso: mainSite.holiday_country_iso,
+        is_active: true,
+      },
+    });
+    const statuses = ['DRAFT', 'COUNTING', 'COMPLETED'] as const;
+    const foreign = await Promise.all(
+      statuses.map((status, index) =>
+        tenantPrisma.inventoryCount.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: otherSite.id,
+            count_number: `IV-OTHER-${index}`,
+            scope: 'SITE',
+            effective_date: new Date(isoDaysFromNow(0)),
+            status,
+          },
+        }),
+      ),
+    );
+
+    await act(foreign[0].id, 'open', 404);
+    await act(foreign[0].id, 'cancel', 404);
+    await act(foreign[1].id, 'complete', 404);
+    await act(foreign[2].id, 'post', 404);
+
+    const after = await tenantPrisma.inventoryCount.findMany({
+      where: { site_id: otherSite.id },
+      orderBy: { count_number: 'asc' },
+    });
+    expect(after.map((count) => [count.status, count.version])).toEqual([
+      ['DRAFT', 1],
+      ['COUNTING', 1],
+      ['COMPLETED', 1],
+    ]);
+    expect(await tenantPrisma.inventoryCountLine.count()).toBe(0);
+  });
+
+  it('posts a site count with many lines in one go', async () => {
+    const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
+    const lineCount = 60;
+    const bins = await Promise.all(
+      Array.from({ length: lineCount }, (_, index) =>
+        tenantPrisma.storageLocation.create({
+          data: {
+            tenant_id: tenantId,
+            code: `BIN-BULK-${index}`,
+            name: `Bulk bin ${index}`,
+            type: LocationType.bin,
+            site_id: siteId,
+          },
+        }),
+      ),
+    );
+    await tenantPrisma.inventoryStock.createMany({
+      data: bins.map((bin) => ({
+        tenant_id: tenantId,
+        site_id: siteId,
+        catalog_item_id: itemId,
+        location_id: bin.id,
+        quantity_on_hand: 10,
+      })),
+    });
+    const created = await createCount();
+    const opened = await act(created.id, 'open', 200);
+    expect(opened.lines).toHaveLength(lineCount);
+    for (const line of opened.lines) {
+      await enter(created.id, line.id, 7);
+    }
+    await act(created.id, 'complete', 200);
+
+    await act(created.id, 'post', 200);
+
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(lineCount);
+    expect(rows.every((row) => row.quantity.toString() === '-3')).toBe(true);
+  });
+
   it('cancels a completed count without ledger rows', async () => {
     const completed = await countedAndCompleted(8);
 
