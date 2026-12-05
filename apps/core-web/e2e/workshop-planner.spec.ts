@@ -189,7 +189,7 @@ test.describe('Blueprint: Workshop Planner', () => {
   }
 
   for (const mode of ['day', 'week'] as const) {
-    for (const width of [1280, 390]) {
+    for (const width of [1280, 390, 375]) {
       test(`AUT-1124: ${mode} block shows the stored set shelf and Dringend at ${width}px`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 812 })
         await openLayout(page, mode, [
@@ -201,6 +201,9 @@ test.describe('Blueprint: Workshop Planner', () => {
         await chip.scrollIntoViewIfNeeded()
         await expect(chip).toContainText('QA1130R-R02 · QA1130R-R02-B1')
         await expect(chip).toContainText('Dringend')
+        const shelf = chip.getByText('QA1130R-R02 · QA1130R-R02-B1', { exact: true })
+        await expect(shelf).toBeInViewport()
+        expect(await shelf.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
         const [chipBox, cardBox] = await Promise.all([
           visibleBox(chip),
           visibleBox(page.getByTestId('planner-booking-0075')),

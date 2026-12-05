@@ -43,7 +43,7 @@ describe('PlannerBookingBlock tyre chip', () => {
       { date: '2026-08-21', timezone: 'Europe/Vienna' },
     )
 
-    expect(within(screen.getByTestId('planner-tyre-chip-0075')).getByText(/planner.tyre.urgent|^(Urgent|Dringend)$/)).toBeVisible()
+    expect(within(screen.getByTestId('planner-tyre-chip-0075')).getByText(/^(Urgent|Dringend)$/)).toBeVisible()
   })
 
   it('leaves the block unchanged without stored sets', () => {

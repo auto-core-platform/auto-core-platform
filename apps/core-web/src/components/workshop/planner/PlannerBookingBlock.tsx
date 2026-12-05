@@ -44,11 +44,9 @@ function BookingDetails({
         </div>
       ) : (
         <>
-          <div className="flex w-full min-w-0 items-center gap-1">
-            {status}
-            {chip}
-          </div>
-          {booking.mechanicName && (
+          {status}
+          {chip}
+          {!chip && booking.mechanicName && (
             <p className="max-w-full truncate text-muted-foreground">{booking.mechanicName}</p>
           )}
         </>
