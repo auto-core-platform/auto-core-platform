@@ -211,7 +211,6 @@ export async function seedDemoGewaehrleistungSales(
             },
             ledger_entries: {
               create: {
-                tenant_id: tenantId,
                 entry_type: VehicleLedgerEntryType.PURCHASE,
                 amount: basis,
                 posting_date: purchaseDate,

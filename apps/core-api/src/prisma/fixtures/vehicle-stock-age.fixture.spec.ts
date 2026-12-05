@@ -13,6 +13,8 @@ describe('seedVehicleStockAgeDemo', () => {
 
     expect(prisma.vehicle.create).toHaveBeenCalledTimes(5);
     for (const [{ data }] of prisma.vehicle.create.mock.calls) {
+      expect(data.ledger_entries.create.entry_type).toBe('PURCHASE');
+      expect(data.ledger_entries.create).not.toHaveProperty('tenant_id');
       expect(data.stock_received_at).toEqual(data.purchases.create.received_at);
       expect(data.stock_cost_basis).toBe(data.purchases.create.purchase_price);
       expect(data.plate_normalized).toBe(
