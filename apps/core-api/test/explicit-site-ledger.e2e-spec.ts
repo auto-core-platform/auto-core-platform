@@ -184,6 +184,7 @@ describe('runWithExplicitSite and ledger principal (AUT-1185)', () => {
       installationRowId: installation.id,
       userLinkId: link.id,
       tenantUserId: userId,
+      access: null,
     };
   });
 

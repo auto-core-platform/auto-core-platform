@@ -189,6 +189,7 @@ import { EffectiveCapabilitiesModule } from '../common/country-pack/effective-ca
     WorkshopCheckInService,
     WorkshopCheckInMediaService,
     WorkshopInspectionService,
+    WorkshopPickPartsService,
   ],
 })
 export class WorkshopModule {}

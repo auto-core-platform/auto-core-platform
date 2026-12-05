@@ -1,7 +1,12 @@
 import type { ScannerOperation } from '../../../permissions/operation-table.scanner.js';
 import type { ScannerOperationContext } from '../scanner-request-resolver.service.js';
 import type { ScannerPrincipal } from '../scanner-principal.js';
+import type {
+  ScannerSiteRunner,
+  ScannerSiteTarget,
+} from '../scanner-site-runner.service.js';
 import type { ResultFields } from './soap-response.js';
+import { readString } from './soap-xml.js';
 
 export type ScannerOperationCall = {
   principal: ScannerPrincipal;
@@ -22,3 +27,20 @@ export type ScannerOperationHandler = {
 
 /** Operation tickets (AS-1d, AS-3c, AS-4b, ...) register their handlers under this token. */
 export const SCANNER_OPERATION_HANDLERS = Symbol('SCANNER_OPERATION_HANDLERS');
+
+/**
+ * Runs a call in the storage site its `StorageLocation` maps to (ADR-0044 section 3): the shared start of every
+ * operation that reads or writes stock.
+ */
+export const inStorageSite =
+  (runner: ScannerSiteRunner) =>
+  (
+    { principal, context, request }: ScannerOperationCall,
+    fn: (target: ScannerSiteTarget) => Promise<ResultFields>,
+  ) =>
+    runner.runInStorageSite(
+      principal,
+      context,
+      readString(request, 'StorageLocation'),
+      fn,
+    );

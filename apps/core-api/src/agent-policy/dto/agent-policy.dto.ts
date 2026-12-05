@@ -75,11 +75,11 @@ export class UpsertAgentPolicyRuleDto {
   @IsEnum(AgentPolicyTier)
   tier!: AgentPolicyTier;
 
-  @ApiPropertyOptional({ type: AgentPolicyConditionsDto })
+  @ApiPropertyOptional({ type: AgentPolicyConditionsDto, nullable: true })
   @IsOptional()
   @ValidateNested()
   @Type(() => AgentPolicyConditionsDto)
-  conditions?: AgentPolicyConditionsDto;
+  conditions?: AgentPolicyConditionsDto | null;
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()

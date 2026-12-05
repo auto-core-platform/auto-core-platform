@@ -32,6 +32,7 @@ VALUES
   ('document_brand_quota_events'),
   ('document_brand_quota_locks'),
   ('domain_event_consumer_progress'),
+  ('dunning_levels'),
   ('employees'),
   ('ended_session_lineages'),
   ('finance_settings'),
@@ -39,6 +40,7 @@ VALUES
   ('import_sources'),
   ('inspection_catalogue_versions'),
   ('inspection_templates'),
+  ('inventory_count_sequences'),
   ('inventory_price_operations'),
   ('invoice_sequences'),
   ('labor_categories'),
@@ -130,6 +132,7 @@ VALUES
   ('external_id_mappings'),
   ('import_job_rows'),
   ('inspection_device_evidence'),
+  ('inventory_counts'),
   ('inventory_stocks'),
   ('labor_package_items'),
   ('purchase_order_items'),
@@ -140,6 +143,7 @@ VALUES
   ('workshop_booking_requests'),
   ('inspection_exchange_imports'),
   ('inspection_report_identities'),
+  ('inventory_count_lines'),
   ('legacy_documents'),
   ('loaner_vehicles'),
   ('pickerl_contact_logs'),
@@ -155,6 +159,7 @@ VALUES
   ('external_inspection_results'),
   ('inspection_exchange_events'),
   ('inspection_measurement_identities'),
+  ('inventory_count_entries'),
   ('legacy_document_lines'),
   ('loaner_bookings'),
   ('notification_outbox'),
@@ -325,6 +330,7 @@ VALUES
   ('domain_event_consumer_progress', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('domain_events', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('domain_events', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('dunning_levels', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('employee_leave_balances', 'employees', 'tenant_id,employee_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('employee_leave_balances', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('employee_work_schedule_days', 'employee_work_schedules', 'tenant_id,schedule_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
@@ -410,6 +416,18 @@ VALUES
   ('inspector_evidence_revisions', 'inspector_evidence_revisions', 'tenant_id,predecessor_revision_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('inspector_evidence_revisions', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('inspector_evidence_revisions', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_entries', 'inventory_count_lines', 'tenant_id,line_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('inventory_count_entries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_entries', 'users', 'counted_by_user_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_lines', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_lines', 'inventory_counts', 'tenant_id,count_id', 'tenant_id,id', 'CASCADE', 'CASCADE'),
+  ('inventory_count_lines', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_lines', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_count_sequences', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_counts', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('inventory_counts', 'storage_locations', 'tenant_id,site_id,root_location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
+  ('inventory_counts', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('inventory_counts', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('inventory_price_operations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('inventory_stocks', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('inventory_stocks', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'RESTRICT', 'CASCADE'),
@@ -1077,6 +1095,8 @@ DELETE FROM public."loaner_bookings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legacy_document_lines"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."inventory_count_entries"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_measurement_identities"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_exchange_events"
@@ -1107,6 +1127,8 @@ DELETE FROM public."loaner_vehicles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."legacy_documents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."inventory_count_lines"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_report_identities"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_exchange_imports"
@@ -1126,6 +1148,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."labor_package_items"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_stocks"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."inventory_counts"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_device_evidence"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1310,6 +1334,8 @@ DELETE FROM public."invoice_sequences"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inventory_price_operations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."inventory_count_sequences"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_templates"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_catalogue_versions"
@@ -1323,6 +1349,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."ended_session_lineages"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."employees"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."dunning_levels"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."domain_event_consumer_progress"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

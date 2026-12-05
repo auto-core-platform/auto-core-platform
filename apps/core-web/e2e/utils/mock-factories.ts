@@ -371,6 +371,7 @@ type MockSalesOrder = {
   customer: MockCustomer;
   vehicle: MockVehicle | null;
   invoice: null;
+  items: unknown[];
   total_amount: string;
   createdAt: string;
   updatedAt: string;
@@ -385,6 +386,7 @@ export const createMockSalesOrder = (
   customer: createMockCustomer(),
   vehicle: createMockVehicle(),
   invoice: null,
+  items: [],
   total_amount: '0.00',
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),

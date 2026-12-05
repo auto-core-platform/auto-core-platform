@@ -122,16 +122,21 @@ npm run db:seed:ui-audit --workspace=core-api
 - The process sets `CUSTOMER_ESTIMATE_SEND_ENABLED` and `INVOICE_BRANDING_WRITER_ENABLED` for itself.
   No customer e-mail is sent.
 - It turns on bank reconciliation for the tenant and imports one demo camt.053 statement.
+- It adds two stocked bins per site (`WH-VIE-01-A01/A02` at MAIN, `WH-GRZ-01-A01/A02` at GRZ),
+  booked as manual receipts. The same parts lie at both sites, so `/stock-transfers` works in both
+  directions. Stock from `prisma db seed` sits on warehouse locations, which transfers cannot use.
 - It adds tenant agent rules: `workshop_order.add_line` and `customer.update` are PROPOSE, so
   `/agent/supervision` shows open proposals with their trace.
 - Log in as `tablet-mechanic@auto.core.at` to see today's tasks in `/mechanic/queue`.
+- The admin `testauto@auto.core.at` gets its own employee record (Thomas Brunner, workshop manager,
+  booked as service advisor) with a leave entitlement for the current year and a few clock times,
+  so "Mein Urlaub" in `/hr/leave` and the own clock in `/hr/clock` work for the admin.
 
 | Route | Why it can look empty |
 | --- | --- |
 | `/finance/legacy-open-items` | Filled only by a legacy migration import. |
 | `/finance/accounting-export-readiness` | The default filter is the previous month. Choose the current month. |
 | `/workshop/intake` | A search form. It lists results after a search. |
-| `/hr` "Mein Urlaub" / own clock | Shows the signed-in user's own employee record. The admin has none. |
 | Articles below minimum stock | Not possible. The schema has no minimum stock field. |
 
 ## Deployment

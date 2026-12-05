@@ -22,6 +22,8 @@ async function bootstrap() {
 
   configureCoreHttpApp(app, {
     frontendUrl: env.FRONTEND_URL,
+    trustedProxyHops: env.TRUSTED_PROXY_HOPS,
+    trustedProxyCidrs: env.TRUSTED_PROXY_CIDRS,
     nodeEnv: env.NODE_ENV,
   });
 

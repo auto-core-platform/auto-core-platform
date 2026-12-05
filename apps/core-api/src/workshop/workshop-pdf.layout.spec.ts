@@ -5,6 +5,7 @@ import {
   buildWorkshopDocumentStyles,
   buildWorkshopFooterNotes,
   buildWorkshopFooterTemplate,
+  buildWorkshopBarcode,
   buildWorkshopHeader,
   buildWorkshopHtmlDocument,
   buildWorkshopInternalNotesSection,
@@ -75,6 +76,19 @@ describe('workshop-pdf.layout', () => {
       expect(header).toContain('Job Card');
       expect(header).toContain('Order: WO-100');
       expect(header).toContain('Internal Document');
+    });
+
+    it('renders the barcode block when one is given', () => {
+      const barcode = buildWorkshopBarcode('WO-100', escapeHtml);
+      const header = buildWorkshopHeader('WO-100', enCopy, barcode);
+
+      expect(header).toContain('data-testid="workshop-order-barcode"');
+      expect(header).toContain('<svg');
+      expect(header).toContain('>W:WO-100</div>');
+    });
+
+    it('prints no barcode for a number Code 128 B cannot hold', () => {
+      expect(buildWorkshopBarcode('AUFTRAG-Ä', escapeHtml)).toBe('');
     });
   });
 

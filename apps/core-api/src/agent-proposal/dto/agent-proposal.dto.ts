@@ -170,6 +170,12 @@ export class AgentProposalWorkshopOrderSummaryDto {
   @ApiProperty({ type: String, nullable: true })
   customer_name!: string | null;
 
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  customer_id!: string | null;
+
+  @ApiProperty({ type: String, format: 'uuid', nullable: true })
+  vehicle_id!: string | null;
+
   @ApiProperty({ type: String, nullable: true })
   vehicle_registration!: string | null;
 

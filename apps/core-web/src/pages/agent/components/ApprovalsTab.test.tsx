@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   useAgentProposals,
   useAgentProposalsByIds,
@@ -496,13 +496,12 @@ describe('ApprovalsTab characterization', () => {
       renderTab({ proposals: [proposal({ created_by_agent: 'mcp:qa-agent' })] })
 
       const c = card('prop-1')
-      expect(c.getByText('sales_order.apply_discount')).toBeInTheDocument()
+      expect(c.getByText(deAgent.actionTypes.sales_order_apply_discount.label)).toBeInTheDocument()
+      expect(c.queryByText('sales_order.apply_discount')).not.toBeInTheDocument()
       expect(c.getByText(formatStatusLabel('PROPOSE'))).toBeInTheDocument()
       expect(c.getByText(formatStatusLabel('PENDING'))).toBeInTheDocument()
       expect(c.getByText('mcp:qa-agent')).toBeInTheDocument()
-      expect(c.getByTestId('proposal-id-prop-1')).toHaveTextContent(
-        `${deAgent.approvals.proposalId}: prop-1`,
-      )
+      expect(c.queryByTestId('proposal-id-prop-1')).not.toBeInTheDocument()
       expect(c.getByText(formatDateTime('2026-10-04T12:00:00.000Z'))).toBeInTheDocument()
     })
 
@@ -588,7 +587,7 @@ describe('ApprovalsTab characterization', () => {
   })
 
   describe('target and amount', () => {
-    it('shows the summary target type with the first eight characters of the id', () => {
+    it('shows the translated target type without any id fragment', () => {
       renderTab({
         proposals: [
           proposal({
@@ -597,7 +596,8 @@ describe('ApprovalsTab characterization', () => {
         ],
       })
 
-      expect(card('prop-1').getByText('Vehicle (12345678)')).toBeInTheDocument()
+      expect(card('prop-1').getByText(deAgent.changePreview.entities.Vehicle)).toBeInTheDocument()
+      expect(card('prop-1').queryByText(/12345678/)).not.toBeInTheDocument()
     })
 
     it('falls back to the payload entity when there is no summary', () => {
@@ -610,7 +610,7 @@ describe('ApprovalsTab characterization', () => {
         ],
       })
 
-      expect(card('prop-1').getByText('Vehicle (abcdefgh)')).toBeInTheDocument()
+      expect(card('prop-1').getByText(deAgent.changePreview.entities.Vehicle)).toBeInTheDocument()
     })
 
     it('shows the target type alone when no id is known and no target when the type is unknown', () => {
@@ -629,7 +629,7 @@ describe('ApprovalsTab characterization', () => {
         ],
       })
 
-      expect(card('type-only').getByText(/^Vehicle$/)).toBeInTheDocument()
+      expect(card('type-only').getByText(deAgent.changePreview.entities.Vehicle)).toBeInTheDocument()
       expect(card('no-target').queryByText(new RegExp(`${deAgent.approvals.target}:`))).not.toBeInTheDocument()
     })
 
@@ -667,11 +667,70 @@ describe('ApprovalsTab characterization', () => {
     })
   })
 
+  describe('plain-language title', () => {
+    it('names the order in the title of a line proposal', () => {
+      renderTab({ proposals: [lineProposal(
+        { description: 'Wiper' },
+        {
+          action_type: 'workshop_order.add_line',
+          workshop_order_summary: { id: 'order-1', order_number: 'WO-2026-0001', customer_name: null, vehicle_registration: null, vehicle_description: null },
+        },
+      )] })
+      const title = screen.getByTestId('proposal-title-line-prop')
+      expect(title).toHaveTextContent('Position zu WO-2026-0001 hinzufügen')
+      expect(title).not.toHaveTextContent('workshop_order')
+    })
+
+    it('falls back to the generic title for an unknown type and keeps the raw type in the details', () => {
+      renderTab({ proposals: [proposal({ action_type: 'brand_new.thing' })] })
+      const c = card('prop-1')
+      expect(c.getByText(deAgent.actionTypes.generic)).toBeInTheDocument()
+      expect(c.queryByText('brand_new.thing')).not.toBeInTheDocument()
+      fireEvent.click(c.getByTestId('toggle-preview-prop-1'))
+      expect(c.getByTestId('action-type-prop-1')).toHaveTextContent('brand_new.thing')
+    })
+
+    it('copies the proposal and trace id from the details', async () => {
+      const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+      const writeText = vi.fn().mockResolvedValue(undefined)
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+      onTestFinished(() => {
+        if (original) Object.defineProperty(navigator, 'clipboard', original)
+        else Reflect.deleteProperty(navigator, 'clipboard')
+      })
+      renderTab({ proposals: [proposal()] }, { onSelectTraceId: vi.fn() })
+      fireEvent.click(screen.getByTestId('toggle-preview-prop-1'))
+      fireEvent.click(screen.getByTestId('copy-proposal-id-prop-1'))
+      fireEvent.click(screen.getByTestId('copy-trace-id-prop-1'))
+      expect(writeText).toHaveBeenCalledWith('prop-1')
+      expect(writeText).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111')
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deAgent.approvals.copied))
+    })
+
+    it('toasts an error when copying fails', async () => {
+      const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+        configurable: true,
+      })
+      onTestFinished(() => {
+        if (original) Object.defineProperty(navigator, 'clipboard', original)
+        else Reflect.deleteProperty(navigator, 'clipboard')
+      })
+      renderTab({ proposals: [proposal()] })
+      fireEvent.click(screen.getByTestId('toggle-preview-prop-1'))
+      fireEvent.click(screen.getByTestId('copy-proposal-id-prop-1'))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deAgent.approvals.copyFailed))
+    })
+  })
+
   describe('trace link', () => {
     it('calls onSelectTraceId with the trace id', () => {
       const onSelectTraceId = vi.fn()
       renderTab({ proposals: [proposal()] }, { onSelectTraceId })
 
+      expect(screen.queryByTestId('trace-btn-prop-1')).not.toBeInTheDocument()
+      fireEvent.click(screen.getByTestId('toggle-preview-prop-1'))
       const button = screen.getByTestId('trace-btn-prop-1')
       expect(button).toHaveTextContent('11111111-1111-1111-1111-111111111111')
       fireEvent.click(button)
@@ -681,10 +740,12 @@ describe('ApprovalsTab characterization', () => {
 
     it('hides the trace button without a callback or without a trace id', () => {
       renderTab({ proposals: [proposal()] })
+      fireEvent.click(screen.getByTestId('toggle-preview-prop-1'))
       expect(screen.queryByTestId('trace-btn-prop-1')).not.toBeInTheDocument()
       cleanup()
 
       renderTab({ proposals: [proposal({ trace_id: null })] }, { onSelectTraceId: vi.fn() })
+      fireEvent.click(screen.getByTestId('toggle-preview-prop-1'))
       expect(screen.queryByTestId('trace-btn-prop-1')).not.toBeInTheDocument()
     })
   })

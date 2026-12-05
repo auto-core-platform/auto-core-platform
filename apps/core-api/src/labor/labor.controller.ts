@@ -11,6 +11,13 @@ import {
 import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { LaborService } from './labor.service.js';
 import { LaborCategoryService } from './labor-category.service.js';
+import { LaborPriceGroupService } from './labor-price-group.service.js';
+import {
+  CreateLaborPriceGroupDto,
+  LaborPriceGroupResponseDto,
+  LaborPriceGroupsResponseDto,
+  UpdateLaborPriceGroupDto,
+} from './dto/labor-price-group.dto.js';
 import {
   CreateLaborCategoryDto,
   LaborCategoriesResponseDto,
@@ -40,6 +47,7 @@ export class LaborController {
   constructor(
     private readonly laborService: LaborService,
     private readonly laborCategoryService: LaborCategoryService,
+    private readonly laborPriceGroupService: LaborPriceGroupService,
   ) {}
 
   @Get('search')
@@ -122,5 +130,28 @@ export class LaborController {
   @Delete('categories/:id')
   removeCategory(@Param('id') id: string) {
     return this.laborCategoryService.remove(id);
+  }
+
+  // ── Labor Price Groups (no delete: deactivate via is_active) ──────────
+
+  @Get('price-groups')
+  @ApiOkResponse({ type: LaborPriceGroupsResponseDto })
+  listPriceGroups() {
+    return this.laborPriceGroupService.findAll();
+  }
+
+  @Post('price-groups')
+  @ApiCreatedResponse({ type: LaborPriceGroupResponseDto })
+  createPriceGroup(@Body() dto: CreateLaborPriceGroupDto) {
+    return this.laborPriceGroupService.create(dto);
+  }
+
+  @Patch('price-groups/:id')
+  @ApiOkResponse({ type: LaborPriceGroupResponseDto })
+  updatePriceGroup(
+    @Param('id') id: string,
+    @Body() dto: UpdateLaborPriceGroupDto,
+  ) {
+    return this.laborPriceGroupService.update(id, dto);
   }
 }

@@ -272,6 +272,11 @@
         "range": "Bitte 0 bis {{max}} Tage eingeben."
       },
       "save": "Speichern"
+    },
+    "priceGroup": {
+      "label": "Preisgruppe",
+      "none": "Keine",
+      "inactiveSuffix": "inaktiv"
     }
   },
   "activity": {

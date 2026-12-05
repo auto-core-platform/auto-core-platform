@@ -2,6 +2,7 @@ import type { Server as HttpServer } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import helmet from 'helmet';
 import type { AppEnv } from '../../config/env.js';
+import { resolveTrustProxySetting } from './trusted-proxy.js';
 import { resolveCorsOrigins } from './cors-origins.js';
 import {
   configureHttpCors,
@@ -11,6 +12,8 @@ import {
 export interface HttpSecurityOptions {
   frontendUrl?: string;
   nodeEnv: AppEnv['NODE_ENV'];
+  trustedProxyHops?: string;
+  trustedProxyCidrs?: string;
 }
 
 export function configureHttpSecurity(
@@ -20,7 +23,13 @@ export function configureHttpSecurity(
   const expressApplication = app.getHttpAdapter().getInstance() as {
     set(name: string, value: unknown): void;
   };
-  expressApplication.set('trust proxy', true);
+  expressApplication.set(
+    'trust proxy',
+    resolveTrustProxySetting(
+      options.trustedProxyHops,
+      options.trustedProxyCidrs,
+    ),
+  );
 
   if (options.nodeEnv === 'production') {
     app.use(helmet());

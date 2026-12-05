@@ -45,7 +45,11 @@ describe('ScopeContextLogoutService (AUT-937)', () => {
           },
           'token',
         ),
-      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      ).rejects.toThrow(
+        new ServiceUnavailableException(
+          'Scope context is not configured: SCOPE_CONTEXT_HMAC_SECRET is not set.',
+        ),
+      );
     } finally {
       if (previous !== undefined) {
         process.env.SCOPE_CONTEXT_HMAC_SECRET = previous;

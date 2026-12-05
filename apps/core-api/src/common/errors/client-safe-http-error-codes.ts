@@ -524,6 +524,9 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'SAVED_VIEW_DUPLICATE',
   'SAVED_VIEW_INVALID',
   'ALREADY_IMPORTED',
+  // Stocktake gates (AUT-1196).
+  'INVENTORY_COUNT_INVALID_STATE',
+  'INVENTORY_COUNT_POSTING_BELOW_RESERVED',
 ]);
 
 export type ClientSafeHttpFieldIssue = {
@@ -585,6 +588,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
+  // Names the first line whose posting would take on-hand below reserved.
+  INVENTORY_COUNT_POSTING_BELOW_RESERVED: ['sku', 'locationCode'],
 };
 
 /** Allowlisted fields that may also report an explicit null, meaning there is nothing to report. */
