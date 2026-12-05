@@ -261,4 +261,54 @@ describe('invoice-line-items.helpers', () => {
     expect(result.formattedItems[0].line_discount_type).toBeNull();
     expect(result.formattedItems[0].line_discount_value).toBeNull();
   });
+
+  describe('shop supplies line on a draft invoice', () => {
+    const labor = {
+      description: 'Arbeit',
+      quantity: 1,
+      unitPrice: 100,
+      taxRate: 20,
+    };
+    const existingItems = [
+      {
+        catalog_item_id: null,
+        workshop_task_line_item_id: null,
+        description: 'Kleinmaterial',
+        is_shop_supplies: true,
+      },
+    ];
+
+    it('keeps the flag and recomputes totals when the surcharge amount is edited', async () => {
+      const result = await buildFormattedInvoiceItems(
+        scoped,
+        'tenant-1',
+        [
+          labor,
+          { ...labor, description: 'Kleinmaterial', unitPrice: 8 },
+        ],
+        { existingItems },
+      );
+
+      expect(result.formattedItems.map((i) => i.is_shop_supplies)).toEqual([
+        false,
+        true,
+      ]);
+      expect(result.totalNet).toEqual(new Prisma.Decimal(108));
+      expect(result.totalGross).toEqual(new Prisma.Decimal('129.6'));
+    });
+
+    it('drops the surcharge from the totals when the line is removed', async () => {
+      const result = await buildFormattedInvoiceItems(
+        scoped,
+        'tenant-1',
+        [labor],
+        { existingItems },
+      );
+
+      expect(result.formattedItems).toHaveLength(1);
+      expect(result.formattedItems[0].is_shop_supplies).toBe(false);
+      expect(result.totalNet).toEqual(new Prisma.Decimal(100));
+      expect(result.totalGross).toEqual(new Prisma.Decimal(120));
+    });
+  });
 });

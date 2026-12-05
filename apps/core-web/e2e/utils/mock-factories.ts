@@ -709,6 +709,11 @@ type MockLegalEntity = {
   representatives: string | null;
   payment_terms_days: number | null;
   payment_terms_text: string | null;
+  shop_supplies_enabled: boolean;
+  shop_supplies_percent: string | null;
+  shop_supplies_base: 'LABOR' | 'PARTS' | 'BOTH';
+  shop_supplies_cap_net: string | null;
+  shop_supplies_revenue_group: string | null;
   seller_readiness: {
     is_ready: boolean;
     missing_fields: string[];
@@ -846,6 +851,11 @@ export const createMockLegalEntity = (
   representatives: null,
   payment_terms_days: 14,
   payment_terms_text: null,
+  shop_supplies_enabled: false,
+  shop_supplies_percent: null,
+  shop_supplies_base: 'BOTH',
+  shop_supplies_cap_net: null,
+  shop_supplies_revenue_group: null,
   seller_readiness: {
     is_ready: false,
     missing_fields: ['vat_id', 'payment_terms'],

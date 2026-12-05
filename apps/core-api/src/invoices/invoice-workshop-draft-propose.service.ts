@@ -25,6 +25,10 @@ import {
 } from './invoice-creation.helpers.js';
 import { InvoicesService } from './invoices.service.js';
 import {
+  loadShopSuppliesSettings,
+  type ShopSuppliesSettings,
+} from './shop-supplies.helpers.js';
+import {
   proposeInvoiceDraftFromOrderInputSchema,
   type ProposeInvoiceDraftFromOrderInput,
 } from './invoice-workshop-draft-propose.schema.js';
@@ -238,9 +242,19 @@ export class InvoiceWorkshopDraftProposeService {
         'Stock-prep workshop orders cannot be invoiced to a customer',
       );
     }
-    assertOrderInvoiceable(order);
-    const preview = this.buildPreviewFromOrder(order, tenantId, siteId);
-    const digest = this.digestBillableLines(order, tenantId);
+    const orderSiteId = assertOrderInvoiceable(order);
+    const shopSupplies = await loadShopSuppliesSettings(
+      this.prisma,
+      tenantId,
+      orderSiteId,
+    );
+    const preview = this.buildPreviewFromOrder(
+      order,
+      tenantId,
+      siteId,
+      shopSupplies,
+    );
+    const digest = this.digestBillableLines(order, tenantId, shopSupplies);
     return { preview, digest };
   }
 
@@ -248,6 +262,7 @@ export class InvoiceWorkshopDraftProposeService {
     order: WorkshopOrderForDraftInvoice,
     tenantId: string,
     siteId: string,
+    shopSupplies: ShopSuppliesSettings | null,
   ): InvoiceDraftProposePreview {
     const customer = order.bill_to_customer ?? order.customer;
     if (!customer?.id) {
@@ -257,6 +272,7 @@ export class InvoiceWorkshopDraftProposeService {
     const { lineItems, totals } = buildDraftInvoiceLinesFromOrder(
       order,
       tenantId,
+      shopSupplies,
     );
     const lines = lineItems.map((line) => mapLinePreview(line));
 
@@ -280,8 +296,13 @@ export class InvoiceWorkshopDraftProposeService {
   private digestBillableLines(
     order: WorkshopOrderForDraftInvoice,
     tenantId: string,
+    shopSupplies: ShopSuppliesSettings | null,
   ): string {
-    const { lineItems } = buildDraftInvoiceLinesFromOrder(order, tenantId);
+    const { lineItems } = buildDraftInvoiceLinesFromOrder(
+      order,
+      tenantId,
+      shopSupplies,
+    );
     const payload = lineItems.map((line) => ({
       description: line.description,
       quantity: String(line.quantity),

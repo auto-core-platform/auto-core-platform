@@ -1793,6 +1793,15 @@
     "taskAddedToast": "Aufgabe hinzugefügt.",
     "taskFailed": "Aufgabe konnte nicht hinzugefügt werden."
   },
+  "taskPackage": {
+    "add": "Paket hinzufügen",
+    "search": "Paket suchen",
+    "loading": "Lädt …",
+    "empty": "Kein passendes Paket",
+    "added": "Paket hinzugefügt",
+    "addFailed": "Paket konnte nicht hinzugefügt werden",
+    "more": "Weitere Pakete über die Suche eingrenzen"
+  },
   "bookingRequests": {
     "title": "Buchungsanfragen",
     "hintLabel": "Info zu Buchungsanfragen",
