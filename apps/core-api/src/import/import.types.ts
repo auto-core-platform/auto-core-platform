@@ -94,6 +94,10 @@ export type NormalizedCustomerRow = {
   address_city: string | null;
   address_country: string | null;
   labor_price_group_code?: string;
+  /** Payer of this customer's invoices; resolved in a second pass once all customers exist. */
+  bill_to_external_id?: string;
+  /** Set on a payer whose dependents come earlier in the file; apply links them once the payer exists. */
+  has_deferred_bill_to_dependents?: true;
   custom_fields?: Record<string, unknown>;
   legacy_restricted?: boolean;
   legacy_restricted_reason?: string | null;

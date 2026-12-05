@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { InfoHint } from '@/components/ui/info-hint'
 import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import type { TFunction } from 'i18next'
 import {
@@ -6,7 +7,6 @@ import {
   Download,
   Eye,
   FileSpreadsheet,
-  Info,
   Play,
   Search,
 } from 'lucide-react'
@@ -49,7 +49,6 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { DateField } from '@/components/ui/date-field'
 import { Label } from '@/components/ui/label'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import {
   Select,
   SelectContent,
@@ -480,20 +479,9 @@ export function AccountingExportSettingsPanel({
         <div className="space-y-1">
           <div className="flex items-center gap-1.5">
             <SettingsSectionHeading title={t('accountingExport.header.title')} />
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className="text-muted-foreground hover:text-foreground inline-flex items-center justify-center h-11 w-11 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  aria-label={t('accountingExport.header.infoAria')}
-                >
-                  <Info className="h-4 w-4" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-80 text-xs">
+            <InfoHint label={t('accountingExport.header.infoAria')}>
                 {t('accountingExport.header.info')}
-              </PopoverContent>
-            </Popover>
+              </InfoHint>
           </div>
           {selectedEntity ? (
             <p className="text-sm text-muted-foreground">
@@ -620,20 +608,9 @@ export function AccountingExportSettingsPanel({
             <div className="space-y-2">
               <div className="flex items-center gap-1.5">
                 <p className="text-sm font-medium text-foreground">{t('accountingExport.preview.blockers')}</p>
-                <Popover>
-                  <PopoverTrigger asChild>
-                    <button
-                      type="button"
-                      className="text-muted-foreground hover:text-foreground inline-flex items-center justify-center h-11 w-11 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      aria-label={t('accountingExport.preview.blockersInfoAria')}
-                    >
-                      <Info className="h-4 w-4" />
-                    </button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-80 text-xs">
+                <InfoHint label={t('accountingExport.preview.blockersInfoAria')}>
                     {t('accountingExport.preview.blockersNote')}
-                  </PopoverContent>
-                </Popover>
+                  </InfoHint>
               </div>
               <ul className="space-y-2">
                 {preview.blockers.map((blocker, index) => {
@@ -735,20 +712,9 @@ export function AccountingExportSettingsPanel({
       <div className="rounded-lg border bg-card p-6 shadow-sm">
         <div className="mb-4 flex items-center gap-1.5">
           <SettingsSubsectionIntro title={t('accountingExport.history.title')} />
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                className="text-muted-foreground hover:text-foreground inline-flex items-center justify-center h-11 w-11 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label={t('accountingExport.history.infoAria')}
-              >
-                <Info className="h-4 w-4" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent className="w-80 text-xs">
+          <InfoHint label={t('accountingExport.history.infoAria')}>
               {t('accountingExport.history.info')}
-            </PopoverContent>
-          </Popover>
+            </InfoHint>
         </div>
         <DataTable
           columns={columns}

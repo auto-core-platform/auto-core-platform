@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
+import { InfoHint } from '@/components/ui/info-hint'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { Inbox, Info } from 'lucide-react'
+import { Inbox } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { AgentDateRangeFields, AgentErrorState, AgentLoadingState, AgentRefreshButton } from '@/components/agent/agent-tab-parts'
 import {
   Table,
@@ -70,22 +70,9 @@ export function DecisionShadowTab() {
               >
                 {t('decisionShadow.filters.useCaseLabel')}:
               </label>
-              <Popover>
-                <PopoverTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="h-11 w-11 sm:h-5 sm:w-5 text-muted-foreground hover:text-foreground"
-                    aria-label={t('decisionShadow.infoAria')}
-                  >
-                    <Info className="h-3.5 w-3.5" />
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-80 text-xs text-muted-foreground" aria-label={t('decisionShadow.infoAria')}>
+              <InfoHint label={t('decisionShadow.infoAria')}>
                   {t('decisionShadow.description')}
-                </PopoverContent>
-              </Popover>
+                </InfoHint>
             </div>
             <select
               id="decision-shadow-use-case-select"

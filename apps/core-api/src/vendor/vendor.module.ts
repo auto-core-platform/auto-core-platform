@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 import { VendorService } from './vendor.service.js';
+import { VendorListService } from './vendor-list.service.js';
 import { VendorController } from './vendor.controller.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 
 @Module({
-  imports: [PrismaModule],
+  imports: [PrismaModule, ScopeContextModule],
   controllers: [VendorController],
-  providers: [VendorService],
+  providers: [VendorService, VendorListService],
 })
 export class VendorModule {}

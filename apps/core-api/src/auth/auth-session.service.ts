@@ -94,6 +94,9 @@ export type AuthSession = {
   formatLocale: string;
   effectiveCapabilities: CountryCapabilities | null;
   bankReconciliationEnabled: boolean;
+  tyreQrScanEnabled: boolean;
+  tyrePrepareListEnabled: boolean;
+  tyreStorageReceiptEnabled: boolean;
   customFieldsEnabled: boolean;
 };
 
@@ -256,7 +259,16 @@ export class AuthSessionService {
       }),
       this.systemPrisma.tenant?.findFirst?.({
         where: { id: tenantId },
-        select: { custom_fields_enabled: true },
+        select: {
+          custom_fields_enabled: true,
+          tyreStorageSettings: {
+            select: {
+              tyre_qr_scan_enabled: true,
+              tyre_prepare_list_enabled: true,
+              tyre_storage_receipt_enabled: true,
+            },
+          },
+        },
       }) ?? Promise.resolve(null),
     ]);
     return {
@@ -268,6 +280,12 @@ export class AuthSessionService {
       bankReconciliationEnabled:
         financeSettings?.bank_reconciliation_enabled ?? false,
       customFieldsEnabled: tenantFlags?.custom_fields_enabled ?? false,
+      tyreQrScanEnabled:
+        tenantFlags?.tyreStorageSettings?.tyre_qr_scan_enabled ?? false,
+      tyrePrepareListEnabled:
+        tenantFlags?.tyreStorageSettings?.tyre_prepare_list_enabled ?? false,
+      tyreStorageReceiptEnabled:
+        tenantFlags?.tyreStorageSettings?.tyre_storage_receipt_enabled ?? false,
     };
   }
 
@@ -474,6 +492,9 @@ export class AuthSessionService {
       formatLocale,
       effectiveCapabilities: null,
       bankReconciliationEnabled: false,
+      tyreQrScanEnabled: false,
+      tyrePrepareListEnabled: false,
+      tyreStorageReceiptEnabled: false,
       customFieldsEnabled: false,
       effectiveLocale: resolveUserLanguage(user.locale, defaultLocale),
     };

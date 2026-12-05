@@ -23,6 +23,7 @@ describe('AuthSessionService effective capabilities', () => {
     activeSiteId: string | null = ACTIVE_SITE_ID,
     bankReconciliationEnabled = false,
     customFieldsEnabled = false,
+    tyreSettings: Record<string, boolean> | null = null,
   ) {
     const user = {
       id: 'user-1',
@@ -67,6 +68,7 @@ describe('AuthSessionService effective capabilities', () => {
         tenant: {
           findFirst: asyncMock().mockResolvedValue({
             custom_fields_enabled: customFieldsEnabled,
+            tyreStorageSettings: tyreSettings,
           }),
         },
       } as unknown as SystemPrismaService,
@@ -151,6 +153,36 @@ describe('AuthSessionService effective capabilities', () => {
       email: 'user@example.com',
     });
     expect(session).toHaveProperty('bankReconciliationEnabled', true);
+  });
+
+  it('exposes only the enabled tyre flag from tyre storage settings', async () => {
+    const { service } = createSessionService('AT', null, false, false, {
+      tyre_qr_scan_enabled: true,
+      tyre_prepare_list_enabled: false,
+      tyre_storage_receipt_enabled: false,
+    });
+    const session = await service.getSessionForClaims({
+      sub: 'firebase-user-1',
+      email: 'user@example.com',
+    });
+    expect(session).toMatchObject({
+      tyreQrScanEnabled: true,
+      tyrePrepareListEnabled: false,
+      tyreStorageReceiptEnabled: false,
+    });
+  });
+
+  it('reads all tyre flags as false without a tyre settings row', async () => {
+    const { service } = createSessionService('AT');
+    const session = await service.getSessionForClaims({
+      sub: 'firebase-user-1',
+      email: 'user@example.com',
+    });
+    expect(session).toMatchObject({
+      tyreQrScanEnabled: false,
+      tyrePrepareListEnabled: false,
+      tyreStorageReceiptEnabled: false,
+    });
   });
 
   it('does not treat an unknown seller country as Austria', async () => {

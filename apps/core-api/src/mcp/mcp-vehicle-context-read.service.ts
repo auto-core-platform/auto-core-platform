@@ -3,47 +3,33 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import type { Prisma } from '@prisma/client';
 import type { z } from 'zod';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { OPEN_WORKSHOP_ORDER_STATUSES } from '../parts-requisition/parts-requisition-lifecycle.helpers.js';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { attachPickerlDue } from '../vehicle/pickerl/attach-pickerl-due.js';
 import { VehiclePickerlBarrierService } from '../vehicle/vehicle-pickerl-barrier.service.js';
-import { viennaIsoDay } from '../vehicle-stock/gewaehrleistung/gewaehrleistung-status.js';
-import { toGewaehrleistungReadFields } from '../vehicle-stock/vehicle-sale.warranty.js';
-import { buildMcpKeysetPage, keysetCursorOf } from './mcp-audit-read.mapper.js';
 import { McpDocumentReadService } from './mcp-document-read.service.js';
-import {
-  loadMcpActiveParties,
-  loadMcpOpenServiceDue,
-} from './mcp-vehicle-party-context.js';
-import {
-  clampMcpPageSize,
-  decodeMcpKeysetCursor,
-  encodeMcpKeysetCursor,
-  type McpKeysetCursor,
-} from './mcp-output.util.js';
+import { clampMcpPageSize } from './mcp-output.util.js';
 import {
   decodeMcpVehicleContextCursor,
-  encodeMcpVehicleContextCursor,
   MCP_VEHICLE_CONTEXT_DISCLAIMER,
   MCP_VEHICLE_CONTEXT_OPERATIONAL_SECTIONS,
   MCP_VEHICLE_CONTEXT_SECTIONS,
-  type McpVehicleContextPaginatedSection,
   type McpVehicleContextSection,
-  toMcpOpenWorkshopRow,
-  toMcpVehicleContextInspectionRow,
-  toMcpWarrantyClaimContextRow,
-  toMcpWarrantyPeriodRow,
 } from './mcp-vehicle-context.mapper.js';
 import {
   fitVehicleContextPayloadToCap,
-  type VehicleContextPaginatedSectionResult,
   type VehicleContextSections,
 } from './mcp-vehicle-context-fit.util.js';
 import type { getVehicleContextInputSchema } from './mcp-tool-schemas.js';
+import type { VehicleContextSectionDeps } from './mcp-vehicle-context.section-context.js';
+import { loadDocumentsSection } from './mcp-vehicle-context.section-documents.js';
+import { loadInspectionsSection } from './mcp-vehicle-context.section-inspections.js';
+import { loadOpenWorkshopSection } from './mcp-vehicle-context.section-open-workshop.js';
+import { loadPartyAndDueSections } from './mcp-vehicle-context.section-party-due.js';
+import { loadPickerlDue } from './mcp-vehicle-context.section-pickerl.js';
+import { loadWarrantyClaimsSection } from './mcp-vehicle-context.section-warranty-claims.js';
+import { loadWarrantyPeriodsSection } from './mcp-vehicle-context.section-warranty-periods.js';
 
 type GetVehicleContextInput = z.infer<typeof getVehicleContextInputSchema>;
 
@@ -59,37 +45,6 @@ const ACTIVE_SITE_REQUIRED_MESSAGE =
 const DEFAULT_SECTIONS: McpVehicleContextSection[] = [
   ...MCP_VEHICLE_CONTEXT_SECTIONS,
 ];
-
-function inspectionsOlderThan(cursor: McpKeysetCursor) {
-  const at = new Date(cursor.at);
-  return {
-    OR: [
-      { inspected_on: { lt: at } },
-      { inspected_on: at, id: { lt: cursor.id } },
-    ],
-  };
-}
-
-function ordersOlderThan(cursor: McpKeysetCursor) {
-  const at = new Date(cursor.at);
-  return {
-    OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: cursor.id } }],
-  };
-}
-
-function claimsOlderThan(cursor: McpKeysetCursor) {
-  const at = new Date(cursor.at);
-  return {
-    OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: cursor.id } }],
-  };
-}
-
-function salesOlderThan(cursor: McpKeysetCursor) {
-  const at = new Date(cursor.at);
-  return {
-    OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: cursor.id } }],
-  };
-}
 
 function unavailableSection(): SectionUnavailable {
   return {
@@ -108,6 +63,14 @@ export class McpVehicleContextReadService {
     private readonly documentReads: McpDocumentReadService,
     private readonly pickerlBarriers: VehiclePickerlBarrierService,
   ) {}
+
+  private get deps(): VehicleContextSectionDeps {
+    return {
+      prisma: this.prisma,
+      documentReads: this.documentReads,
+      pickerlBarriers: this.pickerlBarriers,
+    };
+  }
 
   async getVehicleContext(input: GetVehicleContextInput) {
     const tenantId = await this.tenantContext.getTenantId();
@@ -165,14 +128,15 @@ export class McpVehicleContextReadService {
               ? vehicle.first_registration_date.toISOString().slice(0, 10)
               : null,
           },
-          pickerl_due: await this.loadPickerlDue(tenantId, vehicle, asOf),
+          pickerl_due: await loadPickerlDue(this.deps, tenantId, vehicle, asOf),
         },
       };
     }
 
     Object.assign(
       sections,
-      await this.loadPartyAndDueSections(
+      await loadPartyAndDueSections(
+        this.deps,
         requested.filter(shouldLoad),
         tenantId,
         vehicle,
@@ -181,7 +145,8 @@ export class McpVehicleContextReadService {
     );
 
     if (requested.includes('inspections') && shouldLoad('inspections')) {
-      sections.inspections = await this.loadInspectionsSection(
+      sections.inspections = await loadInspectionsSection(
+        this.deps,
         vehicle.id,
         tenantId,
         pageSize,
@@ -202,7 +167,8 @@ export class McpVehicleContextReadService {
       }
       switch (operational) {
         case 'open_workshop':
-          sections.open_workshop = await this.loadOpenWorkshopSection(
+          sections.open_workshop = await loadOpenWorkshopSection(
+            this.deps,
             tenantId,
             siteId,
             vehicle.id,
@@ -213,7 +179,8 @@ export class McpVehicleContextReadService {
           );
           break;
         case 'documents':
-          sections.documents = await this.loadDocumentsSection(
+          sections.documents = await loadDocumentsSection(
+            this.deps,
             tenantId,
             siteId,
             vehicle.id,
@@ -224,7 +191,8 @@ export class McpVehicleContextReadService {
           );
           break;
         case 'warranty_claims':
-          sections.warranty_claims = await this.loadWarrantyClaimsSection(
+          sections.warranty_claims = await loadWarrantyClaimsSection(
+            this.deps,
             tenantId,
             siteId,
             vehicle.id,
@@ -235,7 +203,8 @@ export class McpVehicleContextReadService {
           );
           break;
         case 'warranty_periods':
-          sections.warranty_periods = await this.loadWarrantyPeriodsSection(
+          sections.warranty_periods = await loadWarrantyPeriodsSection(
+            this.deps,
             tenantId,
             siteId,
             vehicle.id,
@@ -260,78 +229,6 @@ export class McpVehicleContextReadService {
     });
   }
 
-  /** Tenant-wide `parties` and `due_dates` sections; needs no active site. Read only. */
-  private async loadPartyAndDueSections(
-    wanted: McpVehicleContextSection[],
-    tenantId: string,
-    vehicle: { id: string; first_registration_date: Date | null },
-    asOf: Date,
-  ): Promise<VehicleContextSections> {
-    const sections: VehicleContextSections = {};
-    if (wanted.includes('parties')) {
-      sections.parties = {
-        state: 'ok',
-        data: {
-          parties: await loadMcpActiveParties(
-            this.prisma,
-            tenantId,
-            vehicle.id,
-            asOf,
-          ),
-        },
-      };
-    }
-    if (wanted.includes('due_dates')) {
-      const openServiceDue = await loadMcpOpenServiceDue(
-        this.prisma,
-        tenantId,
-        vehicle.id,
-      );
-      sections.due_dates = {
-        state: 'ok',
-        data: {
-          pickerl_due: await this.loadPickerlDue(tenantId, vehicle, asOf),
-          open_service_due_total: openServiceDue.total,
-          open_service_due: openServiceDue.rows,
-        },
-      };
-    }
-    return sections;
-  }
-
-  private async loadPickerlDue(
-    tenantId: string,
-    vehicle: {
-      id: string;
-      first_registration_date: Date | null;
-    },
-    asOf: Date,
-  ) {
-    const latestInspection =
-      await this.prisma.vehicleInspectionRecord.findFirst({
-        where: { tenant_id: tenantId, vehicle_id: vehicle.id },
-        orderBy: [{ inspected_on: 'desc' }, { id: 'desc' }],
-        select: {
-          inspected_on: true,
-          plaketten_valid_until_year: true,
-          plaketten_valid_until_month: true,
-        },
-      });
-    const pickerl_barriers = await this.pickerlBarriers.loadBarrierFlags(
-      tenantId,
-      vehicle.id,
-    );
-    const { pickerl_due } = attachPickerlDue(
-      {
-        ...vehicle,
-        inspection_records: latestInspection ? [latestInspection] : [],
-        pickerl_barriers,
-      },
-      asOf,
-    );
-    return pickerl_due;
-  }
-
   private resolveSections(
     sections: McpVehicleContextSection[] | undefined,
   ): McpVehicleContextSection[] {
@@ -340,349 +237,5 @@ export class McpVehicleContextReadService {
     }
     const unique = [...new Set(sections)];
     return unique;
-  }
-
-  private async loadInspectionsSection(
-    vehicleId: string,
-    tenantId: string,
-    pageSize: number,
-    asOf: Date,
-    cursor: McpKeysetCursor | null,
-  ): Promise<VehicleContextPaginatedSectionResult> {
-    const cursorWhere = cursor ? { AND: [inspectionsOlderThan(cursor)] } : {};
-    const [total, records] = await Promise.all([
-      this.prisma.vehicleInspectionRecord.count({
-        where: { tenant_id: tenantId, vehicle_id: vehicleId },
-      }),
-      this.prisma.vehicleInspectionRecord.findMany({
-        where: {
-          tenant_id: tenantId,
-          vehicle_id: vehicleId,
-          ...cursorWhere,
-        },
-        orderBy: [{ inspected_on: 'desc' }, { id: 'desc' }],
-        take: pageSize + 1,
-        select: {
-          id: true,
-          inspection_type: true,
-          inspected_on: true,
-          plaketten_valid_until_year: true,
-          plaketten_valid_until_month: true,
-          station_name: true,
-        },
-      }),
-    ]);
-
-    const page = buildMcpKeysetPage({
-      records,
-      pageSize,
-      cursorOf: (record) => keysetCursorOf(record.inspected_on, record.id),
-      mapRow: (record) => toMcpVehicleContextInspectionRow(record, asOf),
-    });
-
-    return {
-      state: 'ok',
-      data: page.data,
-      meta: {
-        total,
-        page_size: page.meta.page_size,
-        next_cursor: this.wrapSectionCursor(
-          'inspections',
-          page.meta.next_cursor,
-        ),
-      },
-      truncated: page.truncated,
-      incomplete: page.meta.next_cursor !== null,
-    };
-  }
-
-  private async loadOpenWorkshopSection(
-    tenantId: string,
-    siteId: string,
-    vehicleId: string,
-    pageSize: number,
-    cursor: McpKeysetCursor | null,
-  ): Promise<VehicleContextPaginatedSectionResult> {
-    const baseWhere: Prisma.WorkshopOrderWhereInput = {
-      tenant_id: tenantId,
-      site_id: siteId,
-      vehicle_id: vehicleId,
-      status: { in: [...OPEN_WORKSHOP_ORDER_STATUSES] },
-    };
-    const cursorWhere = cursor ? { AND: [ordersOlderThan(cursor)] } : {};
-    const [total, records] = await Promise.all([
-      this.prisma.workshopOrder.count({ where: baseWhere }),
-      this.prisma.workshopOrder.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          vehicle_id: vehicleId,
-          status: { in: [...OPEN_WORKSHOP_ORDER_STATUSES] },
-          ...cursorWhere,
-        },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: pageSize + 1,
-        select: {
-          id: true,
-          order_number: true,
-          status: true,
-          createdAt: true,
-        },
-      }),
-    ]);
-
-    const page = buildMcpKeysetPage({
-      records,
-      pageSize,
-      cursorOf: (record) => keysetCursorOf(record.createdAt, record.id),
-      mapRow: toMcpOpenWorkshopRow,
-    });
-
-    return {
-      state: 'ok',
-      data: page.data,
-      meta: {
-        total,
-        page_size: page.meta.page_size,
-        next_cursor: this.wrapSectionCursor(
-          'open_workshop',
-          page.meta.next_cursor,
-        ),
-      },
-      truncated: page.truncated,
-      incomplete: page.meta.next_cursor !== null,
-    };
-  }
-
-  private async loadDocumentsSection(
-    tenantId: string,
-    siteId: string,
-    vehicleId: string,
-    pageSize: number,
-    cursor: McpKeysetCursor | null,
-  ): Promise<VehicleContextPaginatedSectionResult> {
-    const [documents, total] = await Promise.all([
-      this.documentReads.listDocuments({
-        entity_type: 'vehicle',
-        entity_id: vehicleId,
-        pageSize,
-        cursor: cursor ? encodeMcpKeysetCursor(cursor) : undefined,
-      }),
-      this.countVehicleDocuments(tenantId, siteId, vehicleId),
-    ]);
-
-    return {
-      state: 'ok',
-      data: documents.data,
-      meta: {
-        total,
-        page_size: documents.meta.page_size,
-        next_cursor: this.wrapSectionCursor(
-          'documents',
-          documents.meta.next_cursor,
-        ),
-      },
-      truncated: documents.truncated,
-      incomplete: documents.meta.next_cursor !== null,
-    };
-  }
-
-  private async countVehicleDocuments(
-    tenantId: string,
-    siteId: string,
-    vehicleId: string,
-  ): Promise<number> {
-    const pdfReady = [
-      {
-        OR: [
-          { pdf_archive_key: { not: null } },
-          { pdf_storage_key: { not: null } },
-        ],
-      },
-      { pdf_generated_at: { not: null } },
-    ];
-    const includeKaufvertrag =
-      await this.documentReads.isKaufvertragAtAvailableForMcp();
-    const [invoices, creditNotes, workshopOrders, sales] = await Promise.all([
-      this.prisma.invoice.count({
-        where: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          vehicle_id: vehicleId,
-          AND: pdfReady,
-        },
-      }),
-      this.prisma.creditNote.count({
-        where: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          pdf_storage_key: { not: null },
-          pdf_generated_at: { not: null },
-          original_invoice: { vehicle_id: vehicleId },
-        },
-      }),
-      this.prisma.workshopOrder.count({
-        where: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          vehicle_id: vehicleId,
-          pdf_storage_key: { not: null },
-          pdf_generated_at: { not: null },
-        },
-      }),
-      includeKaufvertrag
-        ? this.prisma.vehicleSale.count({
-            where: {
-              tenant_id: tenantId,
-              site_id: siteId,
-              vehicle_id: vehicleId,
-              kaufvertrag_archive_key: { not: null },
-              kaufvertrag_generated_at: { not: null },
-            },
-          })
-        : Promise.resolve(0),
-    ]);
-    return invoices + creditNotes + workshopOrders + sales;
-  }
-
-  private async loadWarrantyClaimsSection(
-    tenantId: string,
-    siteId: string,
-    vehicleId: string,
-    pageSize: number,
-    cursor: McpKeysetCursor | null,
-  ): Promise<VehicleContextPaginatedSectionResult> {
-    const orderScope = {
-      tenant_id: tenantId,
-      site_id: siteId,
-      vehicle_id: vehicleId,
-    };
-    const baseWhere: Prisma.WarrantyClaimWhereInput = {
-      tenant_id: tenantId,
-      workshop_order: orderScope,
-    };
-    const cursorWhere = cursor ? { AND: [claimsOlderThan(cursor)] } : {};
-    const [total, records] = await Promise.all([
-      this.prisma.warrantyClaim.count({ where: baseWhere }),
-      this.prisma.warrantyClaim.findMany({
-        where: {
-          tenant_id: tenantId,
-          workshop_order: orderScope,
-          ...cursorWhere,
-        },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: pageSize + 1,
-        select: {
-          id: true,
-          workshop_order_id: true,
-          type: true,
-          status: true,
-          claimed_amount_net: true,
-          external_reference: true,
-          createdAt: true,
-        },
-      }),
-    ]);
-
-    const page = buildMcpKeysetPage({
-      records,
-      pageSize,
-      cursorOf: (record) => keysetCursorOf(record.createdAt, record.id),
-      mapRow: toMcpWarrantyClaimContextRow,
-    });
-
-    return {
-      state: 'ok',
-      data: page.data,
-      meta: {
-        total,
-        page_size: page.meta.page_size,
-        next_cursor: this.wrapSectionCursor(
-          'warranty_claims',
-          page.meta.next_cursor,
-        ),
-      },
-      truncated: page.truncated,
-      incomplete: page.meta.next_cursor !== null,
-    };
-  }
-
-  private async loadWarrantyPeriodsSection(
-    tenantId: string,
-    siteId: string,
-    vehicleId: string,
-    asOf: Date,
-    pageSize: number,
-    cursor: McpKeysetCursor | null,
-  ): Promise<VehicleContextPaginatedSectionResult> {
-    const today = viennaIsoDay(asOf);
-    const baseWhere: Prisma.VehicleSaleWhereInput = {
-      tenant_id: tenantId,
-      site_id: siteId,
-      vehicle_id: vehicleId,
-    };
-    const cursorWhere = cursor ? { AND: [salesOlderThan(cursor)] } : {};
-    const [total, records] = await Promise.all([
-      this.prisma.vehicleSale.count({ where: baseWhere }),
-      this.prisma.vehicleSale.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          vehicle_id: vehicleId,
-          ...cursorWhere,
-        },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: pageSize + 1,
-        select: {
-          id: true,
-          sale_number: true,
-          contract_concluded_at: true,
-          handed_over_at: true,
-          gewaehrleistung_ends_on: true,
-          presumption_ends_on: true,
-          gewaehrleistung_rule_version: true,
-          gewaehrleistung_shortened_negotiated: true,
-          buyer_is_consumer: true,
-          createdAt: true,
-        },
-      }),
-    ]);
-
-    const page = buildMcpKeysetPage({
-      records,
-      pageSize,
-      cursorOf: (record) => keysetCursorOf(record.createdAt, record.id),
-      mapRow: (sale) =>
-        toMcpWarrantyPeriodRow(sale, toGewaehrleistungReadFields(sale, today)),
-    });
-
-    return {
-      state: 'ok',
-      data: page.data,
-      meta: {
-        total,
-        page_size: page.meta.page_size,
-        next_cursor: this.wrapSectionCursor(
-          'warranty_periods',
-          page.meta.next_cursor,
-        ),
-      },
-      truncated: page.truncated,
-      incomplete: page.meta.next_cursor !== null,
-    };
-  }
-
-  private wrapSectionCursor(
-    section: McpVehicleContextPaginatedSection,
-    nextCursor: string | null,
-  ): string | null {
-    if (!nextCursor) {
-      return null;
-    }
-    const keyset = decodeMcpKeysetCursor(nextCursor);
-    if (!keyset) {
-      return null;
-    }
-    return encodeMcpVehicleContextCursor({ section, keyset });
   }
 }

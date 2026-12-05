@@ -10,6 +10,7 @@ import { usePublishCurrentRecordActions } from '@/features/actions/use-current-r
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
 import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
+import { isCustomerBlocked } from '@/components/customers/CustomerBlockBadge'
 import { getErrorMessage } from '@/lib/error-utils'
 
 /** The order's payer when it differs from the customer: its id and display name, or null. */
@@ -92,6 +93,19 @@ function useOrderBillToAction(order: WorkshopOrder, startEditing: () => void) {
   return { editAction, record, runContext, role, editable }
 }
 
+/** Warns when the payer is blocked for invoicing; finalisation is refused for it. */
+function BillToBlockedWarning({ order }: { order: WorkshopOrder }) {
+  const { t } = useTranslation('workshop')
+  const billTo = order.bill_to_customer
+  if (!billTo || !isCustomerBlocked(billTo.block_level)) return null
+  return (
+    <div role='alert' className='text-sm text-destructive' data-testid='order-bill-to-blocked'>
+      {t('orderParties.billToBlocked')}
+      {billTo.block_reason ? `: ${billTo.block_reason}` : ''}
+    </div>
+  )
+}
+
 /** The payer of the order: shown when set, editable until the order is invoiced. Without a payer nothing shows until asked. */
 export function OrderBillToField({ order }: { order: WorkshopOrder }) {
   const { t } = useTranslation('workshop')
@@ -116,6 +130,7 @@ export function OrderBillToField({ order }: { order: WorkshopOrder }) {
         <>
           <div className='text-muted-foreground'>{t('orderParties.billTo')}</div>
           <div className='font-medium' data-testid='order-bill-to-value'>{billTo.name}</div>
+          <BillToBlockedWarning order={order} />
         </>
       )}
       {editable && (

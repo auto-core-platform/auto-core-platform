@@ -1,4 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { ListCursorPageMetaDto } from '../../common/dto/list-cursor-response.dto.js';
+import { PaginationMetaDto } from '../../common/dto/paginated-response.dto.js';
 import { PurchaseOrderStatus } from '@prisma/client';
 import { CatalogItemResponseDto } from '../../inventory/dto/inventory-response.dto.js';
 import { VendorResponseDto } from '../../vendor/dto/vendor-response.dto.js';
@@ -50,4 +52,20 @@ export class PurchaseOrderResponseDto {
 
   @ApiProperty()
   createdAt!: Date;
+}
+
+export class PurchaseOrderPaginatedResponseDto {
+  @ApiProperty({ type: [PurchaseOrderResponseDto] })
+  data!: PurchaseOrderResponseDto[];
+
+  @ApiProperty({ type: PaginationMetaDto })
+  meta!: PaginationMetaDto;
+}
+
+export class PurchaseOrderCursorPageResponseDto {
+  @ApiProperty({ type: [PurchaseOrderResponseDto] })
+  data!: PurchaseOrderResponseDto[];
+
+  @ApiProperty({ type: ListCursorPageMetaDto })
+  meta!: ListCursorPageMetaDto;
 }

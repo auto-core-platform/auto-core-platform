@@ -342,6 +342,16 @@ const DEFINITIONS = [
   ],
   ['legacy_document.read', 'Altbelege ansehen', 'View legacy documents'],
   [
+    'legacy_open_item.export',
+    'Offene Posten Vorsystem exportieren',
+    'Export legacy open items',
+  ],
+  [
+    'legacy_open_item.read',
+    'Offene Posten Vorsystem ansehen',
+    'View legacy open items',
+  ],
+  [
     'legal_entity.accounting_profile.read',
     'Buchhaltungsprofil ansehen',
     'View accounting profile',
