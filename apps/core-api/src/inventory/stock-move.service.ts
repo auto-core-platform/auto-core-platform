@@ -120,6 +120,7 @@ export class StockMoveService {
     const source = await tx.inventoryStock.findFirst({
       where: {
         tenant_id: tenantId,
+        site_id: siteId,
         catalog_item_id: params.itemId,
         location_id: params.fromLocationId,
       },
