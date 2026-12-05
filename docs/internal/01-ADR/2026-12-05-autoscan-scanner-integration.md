@@ -17,7 +17,7 @@ tags:
 
 ## Status
 
-**Proposed — 2026-12-05.** Fit review and target design. This ADR changes no product code; section 12 splits the work into tickets.
+**Proposed — 2026-12-05.** Fit review and target design. This ADR changes no product code; section 13 splits the work into tickets.
 
 **Amends (only when accepted):**
 
@@ -54,35 +54,38 @@ autoscan (AUTOSCAN GmbH) is an Android scanner app and a server, the _autoscan S
 
 ### Modules requested and their operations
 
-`*` marks operations that autoscan requires for the minimal version of a feature.
+Operations in **bold** are the ones autoscan requires for the minimal version of a feature.
 
-| Request                          | autoscan module                             | Operations                                                                                                                                                                                                                                                                              |
-| -------------------------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Article accepting                | Article Accepting                           | `GetArticleAcceptingContainers`_, `InitArticleAcceptingContainer`_, `UpdateAcceptedArticleQuantity`_, `UpdateAcceptedArticleQuantityForLineItem`_, `FinishArticleAcceptingContainer`, `GetArticleAcceptingContainerSummaries`                                                           |
-| Storing                          | Article Storing                             | `GetArticleStoringContainers`_, `PutArticleIntoStorageForLineItem`_, `PutArticlesIntoStorages`, `GetArticleStoringContainerSummaries` (`PutArticleIntoStorage` is deprecated, so we leave it out)                                                                                       |
-| Bin to bin, location to location | Article Information and Storage Information | `GetArticles`_, `TransferArticle`_ (`FromStorageCode`, `ToStorageCode`, `ToStorageLocation`, `Quantity`, `SetAsDefault`), `UpdateStorageForArticle`_, `RemoveStorageAssignmentFromArticle`, `GetStorageInfo`_, `RemoveArticleFromStorage`                                               |
-| Tyre module                      | Depot Order ("tire hotel")                  | `GetDepotOrders`_, `GetDepotOrderStorageInfo`_, `AssignStorageToDepotOrder`_, `RemoveDepotOrderFromStorage`_, `RecordTireConditionsForDepotOrder`_, `RecordWheelSetSpecificationForDepotOrder`_                                                                                         |
-| Inventory acquisition            | Inventory                                   | `GetInventoryAcquisition`_, `InitInventoryAcquisition`_ (only when `SupportsInit`), `AddInventoryAcquisitionLineItem` (only when `SupportsAddLineItem`), `UpdateInventoryAcquisitionLineItem`* (absolute count, ≥ 0), `FinishInventoryAcquisition`*, `GetInventoryAcquisitionSummaries` |
-| Always                           | General                                     | `GetHealth`                                                                                                                                                                                                                                                                             |
+| Request                              | autoscan module                             | Operations                                                                                                                                                                                                                                                                                          |
+| ------------------------------------ | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Article accepting                    | Article Accepting                           | **`GetArticleAcceptingContainers`**, **`InitArticleAcceptingContainer`**, **`UpdateAcceptedArticleQuantity`**, **`UpdateAcceptedArticleQuantityForLineItem`**, `FinishArticleAcceptingContainer`, `GetArticleAcceptingContainerSummaries`                                                           |
+| Storing                              | Article Storing                             | **`GetArticleStoringContainers`**, **`PutArticleIntoStorageForLineItem`**, `PutArticlesIntoStorages`, `GetArticleStoringContainerSummaries` (`PutArticleIntoStorage` is deprecated, so we leave it out)                                                                                             |
+| Bin to bin, location to location     | Article Information and Storage Information | **`GetArticles`**, **`TransferArticle`** (`FromStorageCode`, `ToStorageCode`, `ToStorageLocation`, `Quantity`, `SetAsDefault`), **`UpdateStorageForArticle`**, `RemoveStorageAssignmentFromArticle`, **`GetStorageInfo`**, `RemoveArticleFromStorage`                                               |
+| Tyre module                          | Depot Order ("tire hotel")                  | **`GetDepotOrders`**, **`GetDepotOrderStorageInfo`**, **`AssignStorageToDepotOrder`**, **`RemoveDepotOrderFromStorage`**, **`RecordTireConditionsForDepotOrder`**, **`RecordWheelSetSpecificationForDepotOrder`**                                                                                   |
+| Inventory acquisition                | Inventory                                   | **`GetInventoryAcquisition`**, **`InitInventoryAcquisition`** (only when `SupportsInit`), `AddInventoryAcquisitionLineItem` (only when `SupportsAddLineItem`), **`UpdateInventoryAcquisitionLineItem`** (absolute count, ≥ 0), **`FinishInventoryAcquisition`**, `GetInventoryAcquisitionSummaries` |
+| Customer orders (sales and workshop) | Customer Order                              | **`GetCustomerOrder`**, **`InitCustomerOrder`**, **`UpdateCustomerOrderLineItem`** (absolute `ActualQuantity`), **`AddCustomerOrderArticleLineItem`**, **`FinishCustomerOrder`**, `DeliverAllCustomerOrderLineItems`, `GetCustomerOrderSummaries` (by `Type`)                                       |
+| Always                               | General                                     | `GetHealth`                                                                                                                                                                                                                                                                                         |
 
-**Out of scope:** Picking, Packing, Customer Order, all `Create*PrintJob` operations, article lists, and lot tracking (we answer `LotTracking.ExpirationDateMode = None`). An unsupported operation returns a type-1 business error, never a 500.
+**Out of scope:** Picking, Packing, `GetCustomer` / `CreateCustomerOrder` (counter sales started on the scanner, section 10), all `Create*PrintJob` operations, article lists, and lot tracking (we answer `LotTracking.ExpirationDateMode = None`). An unsupported operation returns a type-1 business error, never a 500.
 
 ### How the product fits today
 
-| autoscan concept                                                     | Product today                                                                                                                             | Fit                                                         |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Article (`Number`, `Codes[]`)                                        | `CatalogItem` (`sku`, `ean`, `oem_numbers`)                                                                                               | Good. `Number` = `sku`; `Codes` = `ean` plus `oem_numbers`. |
-| Storage (`Code`)                                                     | `StorageLocation` (`code`, unique per tenant and site), types `bin` / `staging_tote` hold stock                                           | Good.                                                       |
-| `RequestBase.StorageLocation` (the "Lager")                          | `Site` (`code`, unique per tenant)                                                                                                        | Good. One autoscan storage location maps to one site.       |
-| Stock per storage, transferable quantity                             | `InventoryStock.quantity_on_hand − quantity_reserved`                                                                                     | Good.                                                       |
-| Transfer bin → bin                                                   | **Missing.** Only cross-site `StockTransfer` (ADR-0022) and workshop picking write `TRANSFER_*` rows.                                     | New same-site bin move (section 6).                         |
-| Default storage of an article (`TargetStorageCodes`, `SetAsDefault`) | **Missing.**                                                                                                                              | New per-site default bin (section 6).                       |
-| Accepting container                                                  | `PurchaseOrder` with `SENT` / `PARTIAL` status and `PurchaseReceiptService.receiveItems`                                                  | Good. Receipt already routes reserved lines into job totes. |
-| Storing container (received, not yet put away)                       | **Missing.** Receipts land directly in the "General Bin".                                                                                 | New receiving bin and put-away lines (section 7).           |
-| Inventory acquisition                                                | **Missing.** Only manual `ADJUSTMENT` rows with reason `INVENTORY_COUNT`.                                                                 | New count sessions (section 8).                             |
-| Depot order (tyre hotel)                                             | `TyreSet`, `TyreSetEvent`, `TyreMeasurement` / `TyreWheelReading`. The `tyre_qr_scan_enabled` flag (AUT-1132) exists but nothing uses it. | Good. It needs a scannable number (section 9).              |
-| Caller identity                                                      | Firebase session (a user) or tenant API key (read-only, or human-gated writes under ADR-0042)                                             | **Neither fits** (section 2).                               |
-| Site of a request                                                    | Session `User.active_site_id` only (ADR-0022 ruling 7)                                                                                    | **Conflict** (section 3).                                   |
+| autoscan concept                                                     | Product today                                                                                                                                                            | Fit                                                                     |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+| Article (`Number`, `Codes[]`)                                        | `CatalogItem` (`sku`, `ean`, `oem_numbers`)                                                                                                                              | Good. `Number` = `sku`; `Codes` = `ean` plus `oem_numbers`.             |
+| Storage (`Code`)                                                     | `StorageLocation` (`code`, unique per tenant and site), types `bin` / `staging_tote` hold stock                                                                          | Good.                                                                   |
+| `RequestBase.StorageLocation` (the "Lager")                          | `Site` (`code`, unique per tenant)                                                                                                                                       | Good. One autoscan storage location maps to one site.                   |
+| Stock per storage, transferable quantity                             | `InventoryStock.quantity_on_hand − quantity_reserved`                                                                                                                    | Good.                                                                   |
+| Transfer bin → bin                                                   | **Missing.** Only cross-site `StockTransfer` (ADR-0022) and workshop picking write `TRANSFER_*` rows.                                                                    | New same-site bin move (section 6).                                     |
+| Default storage of an article (`TargetStorageCodes`, `SetAsDefault`) | **Missing.**                                                                                                                                                             | New per-site default bin (section 6).                                   |
+| Accepting container                                                  | `PurchaseOrder` with `SENT` / `PARTIAL` status and `PurchaseReceiptService.receiveItems`                                                                                 | Good. Receipt already routes reserved lines into job totes.             |
+| Storing container (received, not yet put away)                       | **Missing.** Receipts land directly in the "General Bin".                                                                                                                | New receiving bin and put-away lines (section 7).                       |
+| Inventory acquisition                                                | **Missing.** Only manual `ADJUSTMENT` rows with reason `INVENTORY_COUNT`.                                                                                                | New count sessions (section 8).                                         |
+| Depot order (tyre hotel)                                             | `TyreSet`, `TyreSetEvent`, `TyreMeasurement` / `TyreWheelReading`. The `tyre_qr_scan_enabled` flag (AUT-1132) exists but nothing uses it.                                | Good. It needs a scannable number (section 9).                          |
+| Customer order: parts sale                                           | `SalesOrder` / `SalesOrderItem`. Stock leaves only at invoicing (`SALE_ISSUE` in `invoice-inventory.helpers.ts`), taken from whichever bins have stock.                  | Partly. Lines have no issued quantity and no staging tote (section 10). |
+| Customer order: workshop order                                       | `WorkshopOrder` → `WorkshopTask` (job) → `WorkshopTaskLineItem` with `PartsReservation`. `WorkshopPickPartsService.pickParts` moves parts into the order's staging tote. | Good. The scanner issue is the existing pick (section 10).              |
+| Caller identity                                                      | Firebase session (a user) or tenant API key (read-only, or human-gated writes under ADR-0042)                                                                            | **Neither fits** (section 2).                                           |
+| Site of a request                                                    | Session `User.active_site_id` only (ADR-0022 ruling 7)                                                                                                                   | **Conflict** (section 3).                                               |
 
 ## Decision
 
@@ -169,7 +172,7 @@ The scanner is not an ADR-0026 API key. Its writes must not go through ADR-0042'
   - Reserved lines keep today's routing to the job tote.
   - Free stock lands in a new **system receiving bin** per site (`type = staging_tote`, `is_system = true`, code `WE`), not in the General Bin. The receiving bin is only used while the tenant has the integration's `article_storing` module on; otherwise behaviour is unchanged.
   - A negative difference (a mis-scan correction) reverses the receipt. It is allowed only up to the quantity this integration received on that line that has not been put away yet.
-- **Idempotency.** The contract has no idempotency key, and a delta must never post twice. Each write stores a receipt row with `InstallationId`, operation, line, signed quantity and a request hash, and rejects an identical request within 10 seconds as a duplicate: it returns the stored response. **Open question:** confirm with autoscan whether its Service retries writes (section 13).
+- **Idempotency.** The contract has no idempotency key, and a delta must never post twice. Each write stores a receipt row with `InstallationId`, operation, line, signed quantity and a request hash, and rejects an identical request within 10 seconds as a duplicate: it returns the stored response. **Open question:** confirm with autoscan whether its Service retries writes (open question 5).
 - **`FinishArticleAcceptingContainer`.** A no-op that succeeds. `GetArticleAcceptingContainerSummaries` maps `New` to POs with nothing received, `Edited` to `PARTIAL`, and `Finished` to `COMPLETED` in the last 7 days.
 
 **Storing container = open put-away work.**
@@ -222,7 +225,49 @@ The scanner is not an ADR-0026 API key. Its writes must not go through ADR-0042'
 - **Value lists.** `TireManufacturerValues`, `RimTypeValues` and the other value lists come from tenant tyre settings. Phase 1 returns static lists.
 - **Thresholds.** autoscan configures its own profile-depth and DOT-age thresholds. The setup guide must tell admins to keep them equal to our tyre report settings.
 
-### 10. Configuration UI and docs
+### 10. Customer orders (sales orders and workshop orders)
+
+autoscan's Customer Order module is one flow for any document that issues parts: find the order, open it, scan articles against its lines, finish. `GetCustomerOrderSummaries.Type` carries the task types configured in autoscan (`TasksConfiguration.CustomerOrderTaskTypes`). We serve two of them and set the same names on the summaries:
+
+| autoscan `Type`  | Product document                                                        | Order number          |
+| ---------------- | ----------------------------------------------------------------------- | --------------------- |
+| `PartSalesOrder` | `SalesOrder` in status `CONFIRMED` or `IN_PROGRESS` at the request site | `SO-…`                |
+| `ServiceOrder`   | `WorkshopOrder` in status `INTAKE` or `IN_PROGRESS` at the request site | workshop order number |
+
+`BranchOrder` is not served (branch supply is the ADR-0022 `StockTransfer`). With no `Type`, summaries return both types. `GetCustomerOrder` and `InitCustomerOrder` resolve `Number` or `Id` against both tables; a number that exists in both is a type-1 error, which cannot happen while the prefixes differ.
+
+**Shared rules for both types.**
+
+- **Issuing means staging, not selling.** A scan moves stock from a bin into the order's **staging tote** (`TRANSFER_OUT` / `TRANSFER_IN`, one `movement_group_id`). Stock leaves the books exactly where it does today: at invoicing for sales orders and at consumption for workshop orders. Valuation timing and invoice logic stay unchanged.
+- **`UpdateCustomerOrderLineItem.ActualQuantity` is absolute** (the issued total). We post the difference to the stored issued quantity. That makes retries safe, unlike the receipt deltas in section 7. A lower value returns the difference from the tote to the bin it came from (or the default bin).
+- **Source bin.** The request has no storage code, so the DMS chooses: the bins listed in `StoragesToPickFrom` in this order: the line's reserved location, then the item's default bin (section 6), then other bins in the site by available quantity, then code. Stock that is reserved for another order is never taken.
+- **`TargetQuantity` is read-only from the scanner.** A request whose `TargetQuantity` differs from ours is a type-2 error. Changing ordered quantities changes prices and stays in the web app.
+- **Over-issue** (`ActualQuantity > TargetQuantity`) is refused (type 2).
+- **`DeliverAllCustomerOrderLineItems`** issues every open line to its target in one transaction: all or nothing.
+- **`FinishCustomerOrder`** never invoices or consumes. It closes the scanner session and returns `Notices` for lines still short. `AttributeFields` are not used.
+- **Labour lines** (`CustomerOrderLaborLineItems`) are not sent; the contract marks them for future use.
+- **Permissions.** Issuing needs the linked user's `workshop.parts.pick` (workshop) or `sales.order.update` (sales) permission.
+
+**Sales order (`PartSalesOrder`).**
+
+- **New fields.** `SalesOrder.staging_location_id` (a `staging_tote`, created on first scan as a system tote `SO-…`) and `SalesOrderItem.quantity_issued` (`Decimal(10,3)`, default 0).
+- **Lines.** Only items with a `catalog_item_id`. Free-text lines are not sent.
+- **`InitCustomerOrder`** moves `CONFIRMED → IN_PROGRESS` (guarded). `FinishCustomerOrder` moves `IN_PROGRESS → COMPLETED` when every line is fully issued; otherwise the order stays `IN_PROGRESS`.
+- **Invoicing change.** `invoice-inventory.helpers.ts` takes the issued quantity from the order's tote first, then other bins as today. The invoice is still the one `SALE_ISSUE` posting. An order cancelled after issuing returns tote stock to its source bins.
+- **`AddCustomerOrderArticleLineItem`** adds a line at the catalog retail price with target 0, only while the order is `CONFIRMED` or `IN_PROGRESS`. `RequiresArticleAddingConfirmation = true`, so the scanner asks the user first.
+
+**Workshop order (`ServiceOrder`).**
+
+- **Jobs.** Each `WorkshopTask` is a `CustomerOrderJob`: `Number` = task id, `DescriptiveNumber` = sequence, `Name` = title. Each part line carries its job.
+- **Lines.** Part line items with a `PartsReservation`. `TargetQuantity` = reservation quantity. `ActualQuantity` = staged + consumed − returned.
+- **Issuing calls the existing `WorkshopPickPartsService.pickParts`** with the order's `staging_location_id`. When the order has none, the integration's default workshop tote for the site is used and set on the order, as the pick drawer does.
+- **Not yet available.** Lines whose reservation is `OPEN` or `ORDERED` (parts on order) come with a `Warning` notice and cannot be issued. Parts received against an allocated purchase order are already in the tote (section 7) and show as issued.
+- **`AddCustomerOrderArticleLineItem`** is refused (type 2, "Teile im Werkstattauftrag hinzufügen"). Adding parts to a workshop order needs a job and may need an estimate approval, which the request cannot carry.
+- **Reverse.** Lowering `ActualQuantity` uses the existing return path of the pick (`quantity_returned`).
+
+**Not in this ADR.** Starting a counter sale on the scanner (`GetCustomer`, `CreateCustomerOrder`) needs a scannable customer number, which `Customer` does not have. It can follow once customers get numbers.
+
+### 11. Configuration UI and docs
 
 - **Settings → Integrations → Scanner (autoscan).**
   - Enable the integration and its modules.
@@ -233,13 +278,13 @@ The scanner is not an ADR-0026 API key. Its writes must not go through ADR-0042'
 - **Inventory list.** New "Umlagern" action; default bin column.
 - **`docs-site`.** New page `integrations/autoscan.mdx` with the endpoint URL, the auth pair, the recommended `Settings-dmsendpoints.JSON` values and the per-module flags.
 
-### 11. Testing
+### 12. Testing
 
 - **Contract tests.** Request and response fixtures generated from the published WSDL examples (`GetHealth`, `GetArticles` and others) and stored under `test/fixtures/autoscan/`. A CI test parses our responses against the WSDL types and checks that every field the docs mark mandatory is present.
 - **E2E per module.** Each module gets an e2e spec against Postgres: auth matrix, site mapping, permission denial, and the business-error codes.
 - **Ledger tests.** Bin moves keep the ledger invariant (`verifyLedgerIntegrity`). Count posting writes the expected deltas when stock moves during a count.
 
-### 12. Delivery plan
+### 13. Delivery plan
 
 Each phase ships on its own, behind the integration's module flags.
 
@@ -249,7 +294,8 @@ Each phase ships on its own, behind the integration's module flags.
 | **P2 Accepting and storing** | Receiving bin, `PutawayLine`, accepting and storing operations, receipt dedupe.                                                                                                                                                                                                             |
 | **P3 Inventory**             | `InventoryCount` model, web UI, scanner operations, posting.                                                                                                                                                                                                                                |
 | **P4 Tyre depot**            | Tyre set number and QR tag, depot order operations, measurements from the scanner.                                                                                                                                                                                                          |
-| **P5**                       | Cross-site `TransferArticle` → `StockTransfer`; adding unordered articles in accepting; printing, if wanted.                                                                                                                                                                                |
+| **P5 Customer orders**       | Sales order tote and issued quantity, invoice change, customer order operations for sales and workshop orders.                                                                                                                                                                              |
+| **P6**                       | Cross-site `TransferArticle` → `StockTransfer`; adding unordered articles in accepting; printing, if wanted.                                                                                                                                                                                |
 
 ## Consequences
 
@@ -272,3 +318,4 @@ Each phase ships on its own, behind the integration's module flags.
 3. **Receiving bin.** Is a separate receiving zone with explicit put-away wanted, or should accepting book directly to the default bin (then the storing module is unused)?
 4. **autoscan Service hosting.** Will autoscan run their cloud Service or one on premises at the dealer? This decides network allow-listing and whether we need IP restrictions on the endpoint.
 5. **Write retries.** Does the autoscan Service ever retry a write after a timeout? This is to be confirmed with support@autoscan.app.
+6. **Customer order types.** Which autoscan task types should be on (`PartSalesOrder`, `ServiceOrder`)? Should workshop staff issue parts to a workshop order only from the scanner, or also keep the web pick drawer (as designed: both)?
