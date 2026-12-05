@@ -107,6 +107,7 @@ Writes start Off. Every write tool takes `dry_run` first (preview, nothing store
 | `propose_customer_update` | PROPOSE | `customer_id`, `changes`, `reason`, `idempotency_key`, `dry_run` | write result (as above) | AUT-613 | `customer.update` |
 | `propose_vehicle_create` | PROPOSE | `owner_customer_id?`, `vin?`, `plate?`, `make`, `model`, `year?`, `first_registration_date?`, `mileage_km?`, `fuel_type?`, `national_code?`, `idempotency_key`, `dry_run` | write result (as above) | AUT-614 | `vehicle.create` |
 | `propose_vehicle_update` | PROPOSE | `vehicle_id`, `changes`, `reason?`, `idempotency_key`, `dry_run` | write result (as above) | AUT-614 | `vehicle.update` |
+| `propose_vehicle_notice_create` | PROPOSE | `vehicle_id`, `type` (`REMARK` or `WARNING`), `title`, `body?`, `idempotency_key`, `dry_run` | write result (as above) | AUT-642 | `vehicle_notice.create` |
 | `generate_weekly_report_pdf` | AUTO | `iso_week?`, `from?`, `to?`, `site_id?`, `dry_run`, `command_id` | write result (as above) | AUT-596 | `report.generate_weekly_pdf` |
 
 ## Read-only tools (phase 1)
@@ -119,7 +120,7 @@ Writes start Off. Every write tool takes `dry_run` first (preview, nothing store
 | `get_vehicle` | AUTO | Vehicle detail by id |
 | `get_vehicle_listing_status` | AUTO | Per-portal marketplace listing status for a vehicle at the active site (desired, export, and remote state) |
 | `get_vehicle_history` | AUTO | Tenant vehicle: Pickerl status, the newest ten inspections, and compact orders (paged) and the first page of documents for the active site |
-| `get_vehicle_context` | AUTO | Compact vehicle work context by section (identity, open workshop orders, inspections, documents, warranty claims, Gewährleistung periods) with per-section totals and cursors; operational sections require the active site |
+| `get_vehicle_context` | AUTO | Compact vehicle work context by section (identity, parties, due dates, open notices, open workshop orders, inspections, documents, warranty claims, Gewährleistung periods) with per-section totals and cursors; operational sections require the active site |
 | `list_workshop_orders` | AUTO | Paged workshop orders (active site) by order status, current estimate status, scheduled date, or estimate sent date |
 | `get_workshop_order` | AUTO | Workshop order by id (active site) |
 | `search_parts` | AUTO | Inventory search; optional `workshop_order_id` uses workshop catalog search |
@@ -204,6 +205,7 @@ The report reads (AUT-461), `get_workshop_kpi_report`, `list_pickerl_due`, and `
 | `propose_customer_update` | Off by default; PROPOSE when enabled (hard-clamped from AUTO) | Proposes a master-data change for an existing customer; stores only the changed fields; apply re-checks customer existence, e-mail uniqueness, and the proposed values; consent fields are not writable | Not applicable |
 | `propose_vehicle_create` | Off by default; PROPOSE when enabled (hard-clamped from AUTO) | Proposes a new vehicle master-data record after VIN/plate/owner+make+model+first-registration duplicate check; an exact VIN hit is refused with `DUPLICATE_VEHICLE`; stock/sales/listing/valuation/inspection fields are not writable | Not applicable |
 | `propose_vehicle_update` | Off by default; PROPOSE when enabled (hard-clamped from AUTO) | Proposes a master-data change for an existing vehicle; stores only the changed fields; requires `reason` for mileage decreases; apply re-checks vehicle unchanged, VIN uniqueness, and owner existence; stock/sales/listing/valuation/inspection fields are not writable | Not applicable |
+| `propose_vehicle_notice_create` | Off by default; PROPOSE when enabled (hard-clamped from AUTO) | Proposes a vehicle notice of type `REMARK` or `WARNING` (title, optional body); apply creates the notice as the approving user, who needs the OWNER, ADMIN, or SALES role; campaigns, recalls, and service-due notices are not writable | Not applicable |
 | `generate_weekly_report_pdf` | Off by default; AUTO when enabled | Renders the internal weekly report PDF for one ISO week (Monday–Sunday in the site timezone), stores it under a short-lived GCS prefix, and returns a signed read link; never archives the PDF or sends anything externally | Not applicable |
 
 `propose_purchase_order` accepts multiple lines with the same `catalog_item_id` when each line references a different requisition reservation slice. Vendor master data has no active/inactive flag: another tenant's vendor id is rejected as not found, and there is no separate inactive-vendor check. Net unit cost for a vendor uses the supplier article row with the newest `updatedAt` (then lowest id) per catalog item, matching catalog read default-supplier semantics.

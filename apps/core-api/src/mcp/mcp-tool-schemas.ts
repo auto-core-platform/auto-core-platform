@@ -56,6 +56,7 @@ import {
   proposeVehicleCreateInputSchema,
   proposeVehicleUpdateInputSchema,
 } from '../vehicle/vehicle-propose.schema.js';
+import { proposeVehicleNoticeCreateInputSchema } from '../vehicle/vehicle-notice-propose.schema.js';
 
 const pageSchema = z.number().int().min(1).optional();
 const uuidSchema = z.string().uuid();
@@ -419,7 +420,7 @@ export const getVehicleContextInputSchema = z.object({
     .min(1)
     .optional()
     .describe(
-      'identity, parties, due_dates, open_workshop, inspections, documents, warranty_claims, warranty_periods. Default: all',
+      'identity, parties, due_dates, notices, open_workshop, inspections, documents, warranty_claims, warranty_periods. Default: all',
     ),
   pageSize: pageSizeCamelSchema,
   cursor: vehicleContextCursorSchema
@@ -955,6 +956,7 @@ const mcpWriteToolInputSchemasBase: Record<
   propose_customer_update: proposeCustomerUpdateInputSchema,
   propose_vehicle_create: proposeVehicleCreateInputSchema,
   propose_vehicle_update: proposeVehicleUpdateInputSchema,
+  propose_vehicle_notice_create: proposeVehicleNoticeCreateInputSchema,
   generate_weekly_report_pdf: generateWeeklyReportPdfInputSchema,
 };
 

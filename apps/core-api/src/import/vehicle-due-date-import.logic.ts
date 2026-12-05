@@ -2,7 +2,6 @@ import { ImportRowAction, VehicleNoticeStatus } from '@prisma/client';
 import {
   CANONICAL_ROW_ISSUE_CODES,
   cell,
-  errorRow,
   invalidIssue,
   optionalDay,
   parseIsoDay,
@@ -11,6 +10,12 @@ import {
   type PreparedBase,
 } from './canonical-csv-cell.util.js';
 import { assignImportUpdateFields } from './import-update-data.util.js';
+import {
+  decideOpenUpdate,
+  parseMileage,
+  preparedToResult,
+  resolvePreparedVehicle,
+} from './vehicle-import-shared.util.js';
 import type {
   DryRunRowResult,
   ImportJobOptions,
@@ -112,8 +117,6 @@ type NormalizedDueRow = NormalizedInspection | NormalizedService;
 
 type PreparedDue = PreparedBase<NormalizedDueRow>;
 
-const MAX_MILEAGE = 2147483647;
-
 type Texts = (field: string) => string;
 
 function blankIssues(
@@ -213,23 +216,6 @@ function normalizeInspection(
     plaketten_valid_until_month: month,
     station_name: texts('station_name') || null,
   };
-}
-
-function parseMileage(raw: string, issues: ImportRowIssue[]): number | null {
-  if (raw === '') {
-    return null;
-  }
-  const value = /^(0|[1-9]\d*)$/.test(raw) ? Number(raw) : Number.NaN;
-  if (!(value >= 0 && value <= MAX_MILEAGE)) {
-    issues.push(
-      invalidIssue(
-        'due_mileage',
-        'due_mileage must be an absolute kilometer value (digits only, 0-2147483647)',
-      ),
-    );
-    return null;
-  }
-  return value;
 }
 
 function normalizeService(
@@ -385,17 +371,7 @@ function resolveStoredService(
     );
     return;
   }
-  if (!serviceDiffers(row, stored, options)) {
-    prepared.action = ImportRowAction.SKIP;
-  } else if (options.update_existing === true) {
-    prepared.action = ImportRowAction.UPDATE;
-  } else {
-    prepared.action = ImportRowAction.SKIP;
-    prepared.warnings.push({
-      code: CANONICAL_ROW_ISSUE_CODES.UPDATE_NOT_ENABLED,
-      message: 'Existing notice differs; enable update_existing to apply it',
-    });
-  }
+  decideOpenUpdate(prepared, serviceDiffers(row, stored, options), options);
 }
 
 function resolveMapped(
@@ -450,13 +426,13 @@ function checkAgainstStored(
 /** Resolves the vehicle and matches the row to a mapped or natural-key target. */
 function resolveRow(prepared: PreparedDue, ctx: IndexedDueCtx): void {
   const row = prepared.row as NormalizedDueRow;
-  prepared.vehicleId = ctx.vehicleIdByExternalId.get(row.vehicle_external_id);
-  if (!prepared.vehicleId) {
-    prepared.issues.push({
-      code: CANONICAL_ROW_ISSUE_CODES.UNKNOWN_VEHICLE,
-      message: 'vehicle_external_id does not resolve in this tenant',
-      field: 'vehicle_external_id',
-    });
+  if (
+    !resolvePreparedVehicle(
+      prepared,
+      ctx.vehicleIdByExternalId,
+      row.vehicle_external_id,
+    )
+  ) {
     return;
   }
   const mappedId = ctx.dueIdByExternalId.get(row.external_id);
@@ -516,21 +492,6 @@ function flagFileConflicts(prepared: PreparedDue[]): void {
   }
 }
 
-function toResult(item: PreparedDue): DryRunRowResult {
-  if (item.issues.length > 0 || !item.row) {
-    return errorRow(item.rowNo, item.externalId, item.issues, item.warnings);
-  }
-  return {
-    row_no: item.rowNo,
-    external_id: item.externalId,
-    action: item.action,
-    entity_id: item.entityId,
-    errors: [],
-    warnings: item.warnings,
-    normalized: { ...item.row, vehicle_id: item.vehicleId },
-  };
-}
-
 /** Plans every vehicle_due_dates.csv row against the file itself and the target records. */
 export function planVehicleDueDateRows(
   rows: DueDateCsvRow[],
@@ -541,5 +502,5 @@ export function planVehicleDueDateRows(
   const indexed = indexContext(ctx);
   const prepared = rows.map((csv) => prepareRow(csv, mapping, indexed, seen));
   flagFileConflicts(prepared);
-  return prepared.map(toResult);
+  return prepared.map(preparedToResult);
 }

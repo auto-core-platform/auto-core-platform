@@ -51,6 +51,13 @@ const CUSTOMER_CODE_DEFAULT_MATCHERS = [
     enabled: false,
     source: 'platform',
   }),
+  expect.objectContaining({
+    id: 'code-default:vehicle_notice.create',
+    action_type: 'vehicle_notice.create',
+    tier: AgentPolicyTier.PROPOSE,
+    enabled: false,
+    source: 'platform',
+  }),
 ];
 
 function expectListRulesIncludesCustomerDefaults(
@@ -428,6 +435,7 @@ describe('AgentPolicyService.listRules', () => {
       ACTION_TYPE,
       'vehicle.create',
       'vehicle.update',
+      'vehicle_notice.create',
       'workshop_order.create',
     ]);
   });
@@ -451,6 +459,7 @@ describe('AgentPolicyService.listRules', () => {
       'customer.update',
       'vehicle.create',
       'vehicle.update',
+      'vehicle_notice.create',
     ]);
   });
 
@@ -527,7 +536,7 @@ describe('AgentPolicyService.listRules', () => {
 
     const { data } = await h.service.listRules();
     expectListRulesIncludesCustomerDefaults(data);
-    expect(data).toHaveLength(4);
+    expect(data).toHaveLength(5);
   });
 
   it.each(['ADMIN', 'OWNER'])('allows %s callers', async (role) => {
@@ -535,7 +544,7 @@ describe('AgentPolicyService.listRules', () => {
 
     const { data } = await h.service.listRules();
     expectListRulesIncludesCustomerDefaults(data);
-    expect(data).toHaveLength(4);
+    expect(data).toHaveLength(5);
   });
 
   it.each(['SALES', null])(

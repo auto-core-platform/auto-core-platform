@@ -1,0 +1,77 @@
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { MemoryRouter, Route, Routes } from 'react-router-dom'
+import { describe, expect, it } from 'vitest'
+import type { PlannerBooking } from '@/api/workshop'
+import { plannerBooking } from '@/test/planner-booking.fixture'
+import { PlannerBookingBlock } from './PlannerBookingBlock'
+import { orderTyreSetsForDate } from './planner-tyre-sets'
+
+const winter = {
+  id: 'set-w',
+  label: 'Winter',
+  season: 'WINTER' as const,
+  locationCode: 'QA1130R-R01',
+  binLabel: 'QA1130R-R01-A3',
+  worstStatus: 'GOOD' as const,
+}
+const summer = { ...winter, id: 'set-s', label: 'Sommer', season: 'SUMMER' as const, binLabel: 'B1' }
+
+function renderBlock(booking: PlannerBooking, week?: { date: string; timezone: string }) {
+  render(
+    <MemoryRouter>
+      <Routes>
+        <Route path="/" element={<PlannerBookingBlock booking={booking} week={week} />} />
+        <Route path="/workshop/tyre-storage/:id" element={<p>tyre set page</p>} />
+        <Route path="/workshop/orders/:id" element={<p>order page</p>} />
+      </Routes>
+    </MemoryRouter>,
+  )
+}
+
+describe('PlannerBookingBlock tyre chip', () => {
+  it('shows the location code and bin of the stored set', () => {
+    renderBlock({ ...plannerBooking('0074', '08:00', '09:00'), tyreSets: [winter] })
+
+    const chip = screen.getByTestId('planner-tyre-chip-0074')
+    expect(chip).toHaveTextContent('QA1130R-R01 · QA1130R-R01-A3')
+    expect(chip).not.toHaveTextContent(/urgent/i)
+  })
+
+  it('marks an urgent set', () => {
+    renderBlock(
+      { ...plannerBooking('0075', '08:00', '09:00'), tyreSets: [{ ...winter, worstStatus: 'URGENT' }] },
+      { date: '2026-08-21', timezone: 'Europe/Vienna' },
+    )
+
+    expect(within(screen.getByTestId('planner-tyre-chip-0075')).getByText(/^(Urgent|Dringend)$/)).toBeVisible()
+  })
+
+  it('leaves the block unchanged without stored sets', () => {
+    renderBlock(plannerBooking('0076', '08:00', '09:00'))
+
+    expect(screen.queryByTestId('planner-tyre-chip-0076')).toBeNull()
+  })
+
+  it('lists the season of the planned date first and counts the rest', () => {
+    renderBlock({ ...plannerBooking('0077', '08:00', '09:00'), tyreSets: [winter, summer] })
+
+    const chip = screen.getByTestId('planner-tyre-chip-0077')
+    expect(chip).toHaveTextContent('QA1130R-R01 · B1')
+    expect(chip).toHaveTextContent('+1')
+  })
+
+  it('opens the set, not the order', () => {
+    renderBlock({ ...plannerBooking('0074', '08:00', '09:00'), tyreSets: [winter] })
+
+    fireEvent.click(screen.getByTestId('planner-tyre-chip-0074'))
+
+    expect(screen.getByText('tyre set page')).toBeVisible()
+  })
+
+  it('orders winter first for a December date', () => {
+    expect(orderTyreSetsForDate([summer, winter], '2026-12-01T08:00:00Z').map((s) => s.id)).toEqual([
+      'set-w',
+      'set-s',
+    ])
+  })
+})

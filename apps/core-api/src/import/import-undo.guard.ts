@@ -533,7 +533,8 @@ function checkEntityLocalReference(
   if (entityType !== 'VEHICLE_NOTICE') {
     return null;
   }
-  if (entity.resolved_workshop_order_id || entity.status === 'RESOLVED') {
+  // A notice resolved by a user (not by the import) keeps its work; import-created DONE notices stay undoable.
+  if (entity.resolved_workshop_order_id || entity.resolved_by_user_id) {
     return {
       status: 'BLOCKED',
       reason: UNDO_BLOCKED_REASONS.DOWNSTREAM_WORK_ORDER,

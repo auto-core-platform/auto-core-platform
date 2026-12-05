@@ -161,6 +161,7 @@ const vehicleDetailShape = {
   workshop_orders: z.array(z.looseObject({ id: idString })),
   parties: z.array(z.looseObject({ id: idString })).optional(),
   open_due_dates: z.array(z.looseObject({ id: idString })).optional(),
+  open_notices: z.array(z.looseObject({ id: idString })).optional(),
 };
 
 /** Order rows of the customer and vehicle history: workshop and sales orders share one shape. */
@@ -285,6 +286,26 @@ export const mcpCustomerVehicleOutputSchemas = {
                 due_mileage: count.nullable(),
                 external_ref: nullableString,
                 source: z.string(),
+              }),
+            ),
+          }),
+        })
+        .optional(),
+      notices: z
+        .object({
+          state: z.literal('ok'),
+          data: z.object({
+            open_notices_total: count,
+            notices: z.array(
+              z.object({
+                id: idString,
+                type: z.string(),
+                title: z.string(),
+                body: nullableString,
+                external_ref: nullableString,
+                due_date: isoDateOnly.nullable(),
+                source: z.string(),
+                workshop_order_id: idString.nullable(),
               }),
             ),
           }),

@@ -379,5 +379,52 @@
     "empty": "No open due dates.",
     "dueOn": "Due on {{date}}",
     "dueMileage": "Due at {{mileage}}"
+  },
+  "notices": {
+    "title": "Notices",
+    "add": "Add notice",
+    "edit": "Edit",
+    "markDone": "Done",
+    "dismiss": "Dismiss",
+    "empty": "No notices.",
+    "loadFailed": "Notices could not be loaded.",
+    "resolved": "Notice closed.",
+    "resolveFailed": "The notice could not be closed.",
+    "saved": "Notice saved.",
+    "saveFailed": "The notice could not be saved.",
+    "dueOn": "Due {{date}}",
+    "orderLink": "Order {{number}}",
+    "planned": "Planned: order {{number}}",
+    "dialog": {
+      "addTitle": "Add notice",
+      "editTitle": "Edit notice",
+      "type": "Type",
+      "noticeTitle": "Title",
+      "body": "Text",
+      "titleRequired": "Title is required.",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "dismissConfirmTitle": "Dismiss this notice?",
+    "dismissConfirmDescription": "The notice stops showing as open. It is not marked as done.",
+    "resolveDialog": {
+      "title": "Close notice",
+      "order": "Order",
+      "noOrder": "No order",
+      "confirm": "Done",
+      "cancel": "Cancel"
+    }
+  },
+  "openCampaigns": {
+    "title": "Open campaigns",
+    "filters": {
+      "code": "Campaign code",
+      "make": "Make"
+    },
+    "loadFailed": "Campaigns could not be loaded.",
+    "empty": "No open campaigns.",
+    "previous": "Previous",
+    "next": "Next",
+    "pageOf": "Page {{page}} of {{pageCount}}"
   }
 }

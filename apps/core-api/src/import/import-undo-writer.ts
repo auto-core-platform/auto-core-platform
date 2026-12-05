@@ -47,6 +47,7 @@ const ENTITY_RESTORERS: Record<string, EntityRestorer> = {
       data: {
         ...data,
         due_date: parseDateOrNull(data.due_date),
+        resolved_at: parseDateOrNull(data.resolved_at),
       },
     }),
 };

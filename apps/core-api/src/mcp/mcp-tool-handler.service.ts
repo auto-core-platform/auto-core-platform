@@ -206,6 +206,7 @@ const MCP_WRITE_TOOL_NAME_SET = new Set<string>([
   'propose_customer_update',
   'propose_vehicle_create',
   'propose_vehicle_update',
+  'propose_vehicle_notice_create',
   'generate_weekly_report_pdf',
 ]);
 

@@ -33,6 +33,11 @@ describe('agent-policy-rule.load loadEffectiveRules', () => {
       ['customer.update', 'platform', 'code-default:customer.update'],
       ['vehicle.create', 'platform', 'code-default:vehicle.create'],
       ['vehicle.update', 'platform', 'code-default:vehicle.update'],
+      [
+        'vehicle_notice.create',
+        'platform',
+        'code-default:vehicle_notice.create',
+      ],
     ]);
   });
 });

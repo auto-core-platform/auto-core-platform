@@ -7,6 +7,7 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 import { WorkshopIntakeService } from './workshop-intake.service.js';
 import { WorkshopScheduleService } from './workshop-schedule.service.js';
+import { noticeTaskTitle } from '../vehicle/vehicle-notice-task-title.js';
 import { WorkshopTaskService } from './workshop-task.service.js';
 import { PartsRequisitionService } from '../parts-requisition/parts-requisition.service.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
@@ -106,6 +107,54 @@ describe('WorkshopTaskService', () => {
         site_id: 'site-1',
       },
       data: { status: WorkshopOrderStatus.COMPLETED },
+    });
+  });
+
+  it('closes the campaign notice when the last task completes the order', async () => {
+    const planned = {
+      id: 'n-1',
+      tenant_id: '00000000-0000-0000-0000-000000000001',
+      vehicle_id: 'v-1',
+      type: 'CAMPAIGN',
+      title: 'Airbag',
+      body: null,
+      status: 'OPEN',
+      external_ref: 'CAMP-1',
+      resolved_at: null,
+      resolved_workshop_order_id: 'wo-1',
+    };
+    mockPrisma.workshopTask.findFirst.mockResolvedValue({
+      id: 't-1',
+      status: WorkshopTaskStatus.IN_PROGRESS,
+      workshop_order_id: 'wo-1',
+      workshop_order: { status: WorkshopOrderStatus.IN_PROGRESS },
+    });
+    mockPrisma.workshopTask.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.workshopTask.findMany.mockResolvedValue([
+      {
+        status: WorkshopTaskStatus.DONE,
+        title: noticeTaskTitle(planned as never),
+      },
+    ]);
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      status: WorkshopOrderStatus.IN_PROGRESS,
+    });
+    mockPrisma.workshopOrder.updateMany.mockResolvedValue({ count: 1 });
+    mockPrisma.vehicleNotice.findMany.mockResolvedValue([planned]);
+    mockPrisma.vehicleNotice.updateMany.mockResolvedValue({ count: 1 });
+    jest.spyOn(orders, 'findOne').mockResolvedValue({ id: 'wo-1' } as any);
+
+    await service.updateTask('wo-1', 't-1', {
+      status: WorkshopTaskStatus.DONE,
+    });
+
+    expect(mockPrisma.vehicleNotice.updateMany.mock.calls[0][0]).toMatchObject({
+      where: { id: 'n-1', status: 'OPEN' },
+      data: { status: 'DONE' },
+    });
+    expect(mockPrisma.auditLog.create.mock.calls[0][0].data).toMatchObject({
+      entity_type: 'VehicleNotice',
+      entity_id: 'n-1',
     });
   });
 

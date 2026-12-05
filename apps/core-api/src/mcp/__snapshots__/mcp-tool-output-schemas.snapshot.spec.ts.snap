@@ -268,6 +268,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "propose_customer_update",
                 "propose_vehicle_create",
                 "propose_vehicle_update",
+                "propose_vehicle_notice_create",
                 "generate_weekly_report_pdf"
               ]
             },
@@ -3495,6 +3496,22 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           "additionalProperties": {}
         }
       },
+      "open_notices": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": {}
+        }
+      },
       "__truncated__": {
         "type": "boolean",
         "const": true
@@ -3904,6 +3921,101 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                   "pickerl_due",
                   "open_service_due_total",
                   "open_service_due"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "state",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          "notices": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "const": "ok"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "open_notices_total": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "notices": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "external_ref": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "due_date": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "workshop_order_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type",
+                        "title",
+                        "body",
+                        "external_ref",
+                        "due_date",
+                        "source",
+                        "workshop_order_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "open_notices_total",
+                  "notices"
                 ],
                 "additionalProperties": false
               }
@@ -8710,6 +8822,12 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
     "properties": {},
     "additionalProperties": {}
   },
+  "propose_vehicle_notice_create": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": {}
+  },
   "propose_vehicle_update": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
@@ -9658,6 +9776,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the core tool n
   "propose_purchase_order",
   "propose_registration_intake",
   "propose_vehicle_create",
+  "propose_vehicle_notice_create",
   "propose_vehicle_update",
   "propose_workshop_booking",
   "propose_workshop_order_completion",
@@ -9731,6 +9850,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
   "propose_purchase_order",
   "propose_registration_intake",
   "propose_vehicle_create",
+  "propose_vehicle_notice_create",
   "propose_vehicle_update",
   "propose_workshop_booking",
   "propose_workshop_order_completion",
@@ -10079,6 +10199,7 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "propose_customer_update",
                 "propose_vehicle_create",
                 "propose_vehicle_update",
+                "propose_vehicle_notice_create",
                 "generate_weekly_report_pdf"
               ]
             },
@@ -13483,6 +13604,22 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
           "additionalProperties": {}
         }
       },
+      "open_notices": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "required": [
+            "id"
+          ],
+          "additionalProperties": {}
+        }
+      },
       "__truncated__": {
         "type": "boolean",
         "const": true
@@ -13892,6 +14029,101 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                   "pickerl_due",
                   "open_service_due_total",
                   "open_service_due"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "state",
+              "data"
+            ],
+            "additionalProperties": false
+          },
+          "notices": {
+            "type": "object",
+            "properties": {
+              "state": {
+                "type": "string",
+                "const": "ok"
+              },
+              "data": {
+                "type": "object",
+                "properties": {
+                  "open_notices_total": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "notices": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        },
+                        "type": {
+                          "type": "string"
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "external_ref": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "due_date": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^\\\\d{4}-\\\\d{2}-\\\\d{2}$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "workshop_order_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "minLength": 1
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "type",
+                        "title",
+                        "body",
+                        "external_ref",
+                        "due_date",
+                        "source",
+                        "workshop_order_id"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "open_notices_total",
+                  "notices"
                 ],
                 "additionalProperties": false
               }
@@ -19727,6 +19959,12 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
     "additionalProperties": {}
   },
   "propose_vehicle_create": {
+    "$schema": "https://json-schema.org/draft/2020-12/schema",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": {}
+  },
+  "propose_vehicle_notice_create": {
     "$schema": "https://json-schema.org/draft/2020-12/schema",
     "type": "object",
     "properties": {},

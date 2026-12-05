@@ -15,6 +15,7 @@ export type PendingActionType =
   | 'customer.update'
   | 'vehicle.create'
   | 'vehicle.update'
+  | 'vehicle_notice.create'
   | 'decision.import_row_match'
   | 'decision.document_sort'
   | 'registration_intake.apply'

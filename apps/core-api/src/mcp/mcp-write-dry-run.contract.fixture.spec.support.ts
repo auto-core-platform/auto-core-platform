@@ -21,6 +21,7 @@ export const ACTION_TYPE_BY_WRITE_TOOL: Record<
   propose_customer_update: 'customer.update',
   propose_vehicle_create: 'vehicle.create',
   propose_vehicle_update: 'vehicle.update',
+  propose_vehicle_notice_create: 'vehicle_notice.create',
   generate_weekly_report_pdf: 'report.generate_weekly_pdf',
 };
 
@@ -124,6 +125,11 @@ export const DRY_RUN_MINIMAL_INPUTS: Partial<
     changes: { mileage_km: 50000 },
     reason: 'Dry run vehicle change',
     idempotency_key: 'aut614-dry-run-update',
+  },
+  propose_vehicle_notice_create: {
+    vehicle_id: '00000000-0000-4000-8000-000000000002',
+    type: 'REMARK',
+    title: 'Dry run notice',
   },
   generate_weekly_report_pdf: { iso_week: '2026-W42' },
 };

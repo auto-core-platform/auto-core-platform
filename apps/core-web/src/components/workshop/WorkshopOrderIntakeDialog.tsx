@@ -1,3 +1,4 @@
+import { VehicleNoticeBanner } from '@/components/vehicles/VehicleNoticeBanner'
 import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Customer, Vehicle, WorkshopSearchResponse } from '@/api/types'
@@ -240,6 +241,7 @@ export function WorkshopOrderIntakeDialog({
         </DialogHeader>
 
         <DialogBody className="space-y-4">
+          {selectedVehicle?.id ? <VehicleNoticeBanner vehicleId={selectedVehicle.id} /> : null}
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as IntakeTab)}>
             {!pickerlMode ? (
               <TabsList className="grid h-auto w-full grid-cols-1 sm:inline-flex sm:h-9 sm:w-auto">

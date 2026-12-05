@@ -39,6 +39,7 @@ export const ROUTE_SECTION_TITLES: Record<RoutePattern, RouteTitleKey> = {
   [APP_ROUTE_PATHS.vehicleDetail]: 'modules.vehicles',
   [APP_ROUTE_PATHS.vehiclePickerlDue]: 'modules.pickerlDue',
   [APP_ROUTE_PATHS.vehicleGewaehrleistungDue]: 'modules.gewaehrleistungDue',
+  [APP_ROUTE_PATHS.vehicleOpenCampaigns]: 'modules.openCampaigns',
   [APP_ROUTE_PATHS.vehicleStockAlias]: 'modules.vehicleStock',
   [APP_ROUTE_PATHS.vehicleStock]: 'modules.vehicleStock',
   [APP_ROUTE_PATHS.vehicleStockReports]: 'modules.vehicleStockReports',

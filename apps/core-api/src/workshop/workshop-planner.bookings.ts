@@ -2,6 +2,7 @@ import type { WorkshopOrderStatus } from '@prisma/client';
 import type {
   PlannerBookingDto,
   PlannerCustomerDto,
+  PlannerTyreSetDto,
   PlannerVehicleDto,
 } from './dto/workshop-planner.dto.js';
 import type { TimeWindow } from './workshop-planner.window.js';
@@ -44,10 +45,21 @@ type BookableOrder = PlannerBookableOrder & {
 export function buildPlannerBookings(
   orders: PlannerBookableOrder[],
   unscheduledWindow: TimeWindow | null,
+  tyreSetsByVehicle?: ReadonlyMap<string, PlannerTyreSetDto[]>,
 ): PlannerBookingDto[] {
   return orders
     .filter(isBookable)
-    .flatMap((order) => bookingForOrder(order, unscheduledWindow));
+    .flatMap((order) => bookingForOrder(order, unscheduledWindow))
+    .map((booking) => withTyreSets(booking, tyreSetsByVehicle));
+}
+
+/** Adds `tyreSets` only when the vehicle has stored sets; absent otherwise. */
+function withTyreSets(
+  booking: PlannerBookingDto,
+  tyreSetsByVehicle: ReadonlyMap<string, PlannerTyreSetDto[]> | undefined,
+): PlannerBookingDto {
+  const tyreSets = tyreSetsByVehicle?.get(booking.vehicle.id);
+  return tyreSets?.length ? { ...booking, tyreSets } : booking;
 }
 
 function isBookable(order: PlannerBookableOrder): order is BookableOrder {

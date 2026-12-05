@@ -8,6 +8,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { formatTimeInZone } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { PlannerPendingMovesContext } from './planner-pending-moves'
+import { PlannerTyreChip } from './PlannerTyreChip'
 
 interface PlannerBookingBlockProps {
   booking: PlannerBooking
@@ -26,6 +27,7 @@ function BookingDetails({
   week: PlannerBookingBlockProps['week']
 }) {
   const plate = booking.vehicle.plate ?? `${booking.vehicle.make} ${booking.vehicle.model}`
+  const chip = booking.tyreSets?.length ? <PlannerTyreChip booking={booking} /> : null
   const status = <StatusBadge status={booking.status} compact={!!week} className={week ? undefined : 'px-1.5'} />
 
   return (
@@ -43,11 +45,13 @@ function BookingDetails({
       ) : (
         <>
           {status}
-          {booking.mechanicName && (
+          {chip}
+          {!chip && booking.mechanicName && (
             <p className="max-w-full truncate text-muted-foreground">{booking.mechanicName}</p>
           )}
         </>
       )}
+      {week && chip}
     </>
   )
 }

@@ -67,6 +67,7 @@ const UNGATED_ROUTES = [
 ]
 
 const AGENT = '/agent/supervision'
+const CAMPAIGNS = '/vehicles/open-campaigns'
 const KPI = '/workshop/reports/kpis'
 const ESTIMATES = '/workshop/estimates'
 const HR = '/hr/employees'
@@ -90,34 +91,34 @@ const ROLE_CASES: RoleCase[] = [
     activeRole: 'OWNER',
     platformRole: null,
     agentFlag: true,
-    gated: [AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
+    gated: [CAMPAIGNS, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'OWNER, agent flag off',
     activeRole: 'OWNER',
     platformRole: null,
     agentFlag: false,
-    gated: [KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
+    gated: [CAMPAIGNS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'ADMIN, agent flag on',
     activeRole: 'ADMIN',
     platformRole: null,
     agentFlag: true,
-    gated: [AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
+    gated: [CAMPAIGNS, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'ADMIN, agent flag off',
     activeRole: 'ADMIN',
     platformRole: null,
     agentFlag: false,
-    gated: [KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
+    gated: [CAMPAIGNS, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   // ADVISOR is not in the generated TenantMemberRole enum, but the former rule lists it, so it stays.
-  { name: 'ADVISOR, agent flag on', activeRole: 'ADVISOR', platformRole: null, agentFlag: true, gated: [AGENT, HR] },
-  { name: 'ADVISOR, agent flag off', activeRole: 'ADVISOR', platformRole: null, agentFlag: false, gated: [HR] },
-  { name: 'SALES, agent flag on', activeRole: 'SALES', platformRole: null, agentFlag: true, gated: [KPI, ESTIMATES, HR, CREDIT_NOTES] },
-  { name: 'SALES, agent flag off', activeRole: 'SALES', platformRole: null, agentFlag: false, gated: [KPI, ESTIMATES, HR, CREDIT_NOTES] },
+  { name: 'ADVISOR, agent flag on', activeRole: 'ADVISOR', platformRole: null, agentFlag: true, gated: [CAMPAIGNS, AGENT, HR] },
+  { name: 'ADVISOR, agent flag off', activeRole: 'ADVISOR', platformRole: null, agentFlag: false, gated: [CAMPAIGNS, HR] },
+  { name: 'SALES, agent flag on', activeRole: 'SALES', platformRole: null, agentFlag: true, gated: [CAMPAIGNS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
+  { name: 'SALES, agent flag off', activeRole: 'SALES', platformRole: null, agentFlag: false, gated: [CAMPAIGNS, KPI, ESTIMATES, HR, CREDIT_NOTES] },
   { name: 'TECH, agent flag on', activeRole: 'TECH', platformRole: null, agentFlag: true, gated: [] },
   { name: 'TECH, agent flag off', activeRole: 'TECH', platformRole: null, agentFlag: false, gated: [] },
   {
@@ -125,14 +126,14 @@ const ROLE_CASES: RoleCase[] = [
     activeRole: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: true,
-    gated: [PLATFORM, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
+    gated: [CAMPAIGNS, PLATFORM, AGENT, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
   {
     name: 'SUPER_ADMIN (tenant ADMIN), agent flag off',
     activeRole: 'ADMIN',
     platformRole: 'SUPER_ADMIN',
     agentFlag: false,
-    gated: [PLATFORM, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
+    gated: [CAMPAIGNS, PLATFORM, KPI, ESTIMATES, HR, CREDIT_NOTES, EXPORT_READINESS, LEGACY_OPEN_ITEMS],
   },
 ]
 
@@ -155,14 +156,15 @@ describe('nav config: no route lost', () => {
     expect(ALL_ITEMS.map((item) => item.to)).toContain(route)
   })
 
-  it('adds the stock reports, estimates and bank reconciliation entries and keeps one entry per route', () => {
+  it('adds the stock reports, estimates, bank reconciliation and open campaigns entries and keeps one entry per route', () => {
     const routes = ALL_ITEMS.map((item) => item.to)
 
     expect(routes).toContain('/vehicle-stock/reports')
     expect(routes).toContain('/workshop/estimates')
     expect(routes).toContain('/finance/bank-reconciliation')
+    expect(routes).toContain(CAMPAIGNS)
     expect(new Set(routes).size).toBe(routes.length)
-    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 3)
+    expect(routes).toHaveLength(FORMER_SIDEBAR_ROUTES.length + 4)
   })
 })
 

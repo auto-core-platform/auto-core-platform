@@ -663,6 +663,13 @@ const DEFINITIONS = [
     'Prüfprotokoll ändern',
     'Edit inspection record',
   ],
+  [
+    'vehicle.notice.manage',
+    'Fahrzeughinweise verwalten',
+    'Manage vehicle notices',
+  ],
+  ['vehicle.notice.plan', 'Offene Aktionen planen', 'Plan open campaigns'],
+  ['vehicle.notice.read', 'Fahrzeughinweise ansehen', 'View vehicle notices'],
   ['vehicle.nova.calculate', 'NoVA berechnen', 'Calculate NoVA'],
   [
     'vehicle.party.manage',
@@ -680,6 +687,7 @@ const DEFINITIONS = [
   ['vehicle.update', 'Fahrzeug ändern', 'Edit vehicle'],
   ['vehicle.valuation.create', 'Bewertung anlegen', 'Create valuation'],
   ['vehicle.valuation.read', 'Bewertungen ansehen', 'View valuations'],
+  ['vehicle_notice.create', 'Fahrzeughinweis anlegen', 'Create vehicle notice'],
   [
     'vehicle_purchase.cancel',
     'Fahrzeugankauf stornieren',

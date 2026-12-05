@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { WorkshopOrderStatus } from '@prisma/client';
+import { TyreSeason, WorkshopOrderStatus } from '@prisma/client';
 import { IsNotEmpty, IsOptional, IsString, IsUUID } from 'class-validator';
 import { WorkshopOpeningHourDto } from './workshop-settings.dto.js';
 
@@ -81,6 +81,29 @@ export class PlannerEmployeeAwayDto {
   leaveId!: string;
 }
 
+export class PlannerTyreSetDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  label!: string;
+
+  @ApiProperty({ enum: TyreSeason, enumName: 'TyreSeason' })
+  season!: TyreSeason;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  locationCode!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  binLabel!: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    enum: ['GOOD', 'RECOMMENDED', 'URGENT'],
+  })
+  worstStatus!: 'GOOD' | 'RECOMMENDED' | 'URGENT' | null;
+}
+
 export class PlannerBookingDto {
   @ApiProperty()
   orderId!: string;
@@ -114,6 +137,12 @@ export class PlannerBookingDto {
 
   @ApiProperty({ type: PlannerVehicleDto })
   vehicle!: PlannerVehicleDto;
+
+  @ApiPropertyOptional({
+    type: [PlannerTyreSetDto],
+    description: 'Stored tyre sets of the vehicle; only with tyre.set.read.',
+  })
+  tyreSets?: PlannerTyreSetDto[];
 }
 
 export class PlannerGridResponseDto {

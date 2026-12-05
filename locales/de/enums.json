@@ -192,6 +192,7 @@
     "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
     "LEGACY_INVOICE": "Altbelege Rechnungen",
     "LEGACY_SERVICE_ORDER": "Altbelege Aufträge",
+    "VEHICLE_NOTICE": "Fahrzeughinweise",
     "STOCK_OPENING_BALANCE": "Eröffnungsbestand"
   },
   "importField": {
@@ -523,5 +524,17 @@
     "WARRANTY": "Garantie",
     "GOODWILL": "Kulanz",
     "INTERNAL": "Intern"
+  },
+  "vehicleNoticeType": {
+    "CAMPAIGN": "Kampagne",
+    "RECALL": "Rückruf",
+    "REMARK": "Hinweis",
+    "WARNING": "Warnung",
+    "SERVICE_DUE": "Service fällig"
+  },
+  "vehicleNoticeStatus": {
+    "OPEN": "Offen",
+    "DONE": "Erledigt",
+    "DISMISSED": "Verworfen"
   }
 }

@@ -1,4 +1,5 @@
 import { ConflictException } from '@nestjs/common';
+import { completeNoticesForOrder } from '../vehicle/vehicle-notice-order-completion.js';
 import {
   LaborPauseReason,
   type Prisma,
@@ -279,6 +280,7 @@ export async function completeLaborAndTask(
       if (params.onOrderCompleted) {
         await params.onOrderCompleted(tx, tenantId, params.siteId, orderId);
       }
+      await completeNoticesForOrder(tx, tenantId, orderId);
     }
   }
 }
