@@ -76,7 +76,12 @@ function cronInvokeRouteForLog(request: Request): string {
   return queryIndex === -1 ? original : original.slice(0, queryIndex);
 }
 
-/** google-auth-library reports a valid token for another audience this way. */
+/**
+ * google-auth-library reports a valid token for another audience with a
+ * "Wrong recipient, payload audience != requiredAudience" error. If a library
+ * upgrade changes that text, such requests fall back to 401 (still rejected);
+ * the guard spec covers the expected message.
+ */
 function isAudienceMismatch(error: unknown): boolean {
   return error instanceof Error && error.message.startsWith('Wrong recipient');
 }

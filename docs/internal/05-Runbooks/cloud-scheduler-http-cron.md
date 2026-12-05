@@ -6,9 +6,9 @@ Each job in `CORE_API_CRON_JOB_NAMES` has one `google_cloud_scheduler_job` in
 
 ## How it works
 
-- Scheduler job `cron-<jobName>` sends `POST <core-api URL>/api/internal/cron/<jobName>` with an OIDC token.
+- Scheduler job `<service_name>-cron-<jobName>` sends `POST <core-api URL>/api/internal/cron/<jobName>` with an OIDC token.
 - Audience is the core-api run.app URL (`CRON_OIDC_AUDIENCE`); the token must come from the invoker
-  SA (`CRON_INVOKER_SA_EMAIL`, `cron-invoker@<project>`). Missing/invalid token: 401. Unknown job: 404.
+  SA (`CRON_INVOKER_SA_EMAIL`, `<service_name>-cron@<project>.iam.gserviceaccount.com`). Missing or unverifiable token: 401; wrong audience, wrong service account or unverified e-mail: 403. Unknown job: 404.
   Mode other than `http`: 404.
 - Invoker SA has `roles/run.invoker` on core-api only. The Cloud Scheduler service agent has
   `roles/iam.serviceAccountTokenCreator` on the invoker SA.
@@ -19,7 +19,9 @@ Each job in `CORE_API_CRON_JOB_NAMES` has one `google_cloud_scheduler_job` in
 ## Rollout checklist
 
 1. `terraform plan`: 20 scheduler jobs, invoker SA, IAM bindings.
-2. Set `SCHEDULER_MODE=http`, `CRON_OIDC_AUDIENCE`, `CRON_INVOKER_SA_EMAIL` on the core-api deploy (cloudbuild change needs Infra OK).
+2. Set `SCHEDULER_MODE=http`, `CRON_OIDC_AUDIENCE`, `CRON_INVOKER_SA_EMAIL` on the core-api deploy (cloudbuild change needs Infra OK). `cloudbuild.staging.yaml` sets none of these today, so staging needs that change too. QA (`auto-core-platform-vande`) is already in `http` mode via `cloudbuild.yaml` with hand-created jobs; Infra must confirm QA also has jobs for every registry entry (e.g. `customer-note-retention-purge`, `inventory-price-ops-job`, `workshop-command-session-purge`).
 3. Set `cron_scheduler_enabled = true` only after step 2 is deployed (jobs are created paused by default; otherwise they get 404).
 4. Keep the worker service at `SCHEDULER_MODE=off`.
 5. Verify: each job's last run is visible in Cloud Scheduler / logs within one period and returns 200.
+
+Note: `attempt_deadline` is 180s; a longer run is logged as failed and its retry returns `skipped` (advisory lock), so read both log lines together.

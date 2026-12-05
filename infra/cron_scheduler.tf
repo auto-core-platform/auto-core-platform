@@ -1,6 +1,7 @@
 # Cloud Scheduler HTTP cron for core-api (AUT-825). Every entry of
 # CORE_API_CRON_JOB_NAMES needs exactly one key in local.cron_jobs; the
 # cron-terraform-drift.spec.ts unit test fails CI on drift.
+# Names derive from var.service_name so staging and production can share a project.
 # Requires SCHEDULER_MODE=http, CRON_OIDC_AUDIENCE and CRON_INVOKER_SA_EMAIL on
 # the core-api deploy (cloudbuild change needs Infra approval).
 
@@ -33,7 +34,7 @@ locals {
 
 resource "google_service_account" "cron_invoker" {
   project      = var.project_id
-  account_id   = "cron-invoker"
+  account_id   = "${var.service_name}-cron"
   display_name = "Cloud Scheduler invoker for core-api internal cron"
 }
 
@@ -62,7 +63,7 @@ resource "google_cloud_scheduler_job" "cron" {
 
   project          = var.project_id
   region           = var.region
-  name             = "cron-${each.key}"
+  name             = "${var.service_name}-cron-${each.key}"
   description      = "core-api internal cron ${each.key} (AUT-825)"
   schedule         = each.value.schedule
   time_zone        = lookup(each.value, "time_zone", "Etc/UTC")
