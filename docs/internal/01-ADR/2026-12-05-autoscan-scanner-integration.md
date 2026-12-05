@@ -41,15 +41,15 @@ autoscan (AUTOSCAN GmbH) is an Android scanner app and a server, the _autoscan S
 
 - **Direction.** The autoscan Service calls **us**. We host a SOAP 1.1 service named `DmsEndpointService`, target namespace `http://autoscan.cssteam.at`. We never call autoscan.
 - **Shape.** About 60 operations. Each one takes a single `request` element and returns `<Op>Result`.
-- **Every request** extends `RequestBase`: `AuthenticationToken` (guid), `InstallationId` (guid), `UserId`, `StorageLocation`, `EndpointIdentifier`.
-- **Every response** extends `ResponseBase`: `StatusCode`, `Message`, `DisplayMessage`.
+- **Every business request** extends `RequestBase`: `AuthenticationToken` (guid), `InstallationId` (guid), `UserId` (optional), `StorageLocation`, `EndpointIdentifier`. `GetHealth` is the exception: its request is empty.
+- **Every business response** extends `ResponseBase`: `StatusCode`, `Message`, `DisplayMessage`. `GetHealth` returns its own `HealthResponse` (`Status` = `Healthy` / `Degraded` / `Unhealthy`, versions, system name) without a `StatusCode`.
   - A business error is HTTP 200 with a non-zero `StatusCode`, formatted `[D][T][CC][II]`:
     - `D` is a one-letter DMS id. `B`, `C`, `D`, `E` and `P` are reserved.
     - `T` is the type: `1` bad request, `2` processing error, `3` configuration error, `4` not found.
   - Success is `StatusCode` `0`.
   - HTTP errors and SOAP faults also count as errors, but the scanner then shows no detail.
 - **Authentication.** The autoscan Service sends HTTP Basic credentials (a service user, or a per-scanner-user DMS user). It also sends a fixed `AuthenticationToken` guid in every body, which the DMS must compare. Azure service-to-service OAuth and Windows auth are alternatives; we do not need them.
-- **Mandatory fields.** The WSDL marks many mandatory fields `minOccurs=0`. The docs rule: every field is mandatory unless tagged _Optional_. autoscan ≥ 19.0 validates this.
+- **Mandatory fields.** The WSDL marks many mandatory fields `minOccurs=0`. The docs rule: every field is mandatory unless tagged _Optional_. autoscan ≥ 19.0 validates this. We support autoscan **22.10.0 or later**: from that version on, containers, orders and line items are identified by `Id`, and the deprecated `PutArticleIntoStorage` (deprecated since 22.4.0, still marked required on the modules page) is not called by the storing flow we use.
 - **No idempotency key.** Writes such as `UpdateAcceptedArticleQuantity.QuantityDifference` are deltas.
 - **autoscan-side configuration.** Barcode regexes, tyre profile and DOT-age thresholds, and which modules are on are all configured in autoscan, per endpoint, in `Settings-dmsendpoints.JSON`.
 
@@ -57,15 +57,15 @@ autoscan (AUTOSCAN GmbH) is an Android scanner app and a server, the _autoscan S
 
 Operations in **bold** are the ones autoscan requires for the minimal version of a feature.
 
-| Request                              | autoscan module                             | Operations                                                                                                                                                                                                                                                                                          |
-| ------------------------------------ | ------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Article accepting                    | Article Accepting                           | **`GetArticleAcceptingContainers`**, **`InitArticleAcceptingContainer`**, **`UpdateAcceptedArticleQuantity`**, **`UpdateAcceptedArticleQuantityForLineItem`**, `FinishArticleAcceptingContainer`, `GetArticleAcceptingContainerSummaries`                                                           |
-| Storing                              | Article Storing                             | **`GetArticleStoringContainers`**, **`PutArticleIntoStorageForLineItem`**, `PutArticlesIntoStorages`, `GetArticleStoringContainerSummaries` (`PutArticleIntoStorage` is deprecated, so we leave it out)                                                                                             |
-| Bin to bin, location to location     | Article Information and Storage Information | **`GetArticles`**, **`TransferArticle`** (`FromStorageCode`, `ToStorageCode`, `ToStorageLocation`, `Quantity`, `SetAsDefault`), **`UpdateStorageForArticle`**, `RemoveStorageAssignmentFromArticle`, **`GetStorageInfo`**, `RemoveArticleFromStorage`                                               |
-| Tyre module                          | Depot Order ("tire hotel")                  | **`GetDepotOrders`**, **`GetDepotOrderStorageInfo`**, **`AssignStorageToDepotOrder`**, **`RemoveDepotOrderFromStorage`**, **`RecordTireConditionsForDepotOrder`**, **`RecordWheelSetSpecificationForDepotOrder`**                                                                                   |
-| Inventory acquisition                | Inventory                                   | **`GetInventoryAcquisition`**, **`InitInventoryAcquisition`** (only when `SupportsInit`), `AddInventoryAcquisitionLineItem` (only when `SupportsAddLineItem`), **`UpdateInventoryAcquisitionLineItem`** (absolute count, ≥ 0), **`FinishInventoryAcquisition`**, `GetInventoryAcquisitionSummaries` |
-| Customer orders (sales and workshop) | Customer Order                              | **`GetCustomerOrder`**, **`InitCustomerOrder`**, **`UpdateCustomerOrderLineItem`** (absolute `ActualQuantity`), **`AddCustomerOrderArticleLineItem`**, **`FinishCustomerOrder`**, `DeliverAllCustomerOrderLineItems`, `GetCustomerOrderSummaries` (by `Type`)                                       |
-| Always                               | General                                     | `GetHealth`                                                                                                                                                                                                                                                                                         |
+| Request                              | autoscan module                             | Operations                                                                                                                                                                                                                                                                                              |
+| ------------------------------------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Article accepting                    | Article Accepting                           | **`GetArticleAcceptingContainers`**, **`InitArticleAcceptingContainer`**, **`UpdateAcceptedArticleQuantity`**, **`UpdateAcceptedArticleQuantityForLineItem`**, `FinishArticleAcceptingContainer`, `GetArticleAcceptingContainerSummaries`                                                               |
+| Storing                              | Article Storing                             | **`GetArticleStoringContainers`**, **`PutArticleIntoStorageForLineItem`**, `PutArticlesIntoStorages`, `GetArticleStoringContainerSummaries` (`PutArticleIntoStorage` is deprecated, so we leave it out)                                                                                                 |
+| Bin to bin, location to location     | Article Information and Storage Information | **`GetArticles`**, **`TransferArticle`** (`FromStorageCode`, `ToStorageCode`, `ToStorageLocation`, `Quantity`, `SetAsDefault`), **`UpdateStorageForArticle`**, `RemoveStorageAssignmentFromArticle`, **`GetStorageInfo`**, `RemoveArticleFromStorage`                                                   |
+| Tyre module                          | Depot Order ("tire hotel")                  | **`GetDepotOrders`**, **`GetDepotOrderStorageInfo`**, **`AssignStorageToDepotOrder`**, **`RemoveDepotOrderFromStorage`**, **`RecordTireConditionsForDepotOrder`**, **`RecordWheelSetSpecificationForDepotOrder`**                                                                                       |
+| Inventory acquisition                | Inventory                                   | **`GetInventoryAcquisition`**, **`InitInventoryAcquisition`** (only when `SupportsInit`), `AddInventoryAcquisitionLineItem` (only when `SupportsAddLineItem`), **`UpdateInventoryAcquisitionLineItem`** (absolute count, ≥ 0), **`FinishInventoryAcquisition`**, `GetInventoryAcquisitionSummaries`     |
+| Customer orders (sales and workshop) | Customer Order                              | **`GetCustomerOrder`**, **`InitCustomerOrder`**, **`UpdateCustomerOrderLineItem`** (absolute `ActualQuantity`), **`AddCustomerOrderArticleLineItem`** (refused with a type-2 error, section 10), **`FinishCustomerOrder`**, `DeliverAllCustomerOrderLineItems`, `GetCustomerOrderSummaries` (by `Type`) |
+| Always                               | General                                     | `GetHealth`                                                                                                                                                                                                                                                                                             |
 
 **Out of scope:** Picking, Packing, `GetCustomer` / `CreateCustomerOrder` (counter sales started on the scanner, section 10), all `Create*PrintJob` operations, article lists, and lot tracking (we answer `LotTracking.ExpirationDateMode = None`). An unsupported operation returns a type-1 business error, never a 500.
 
@@ -94,7 +94,8 @@ The open questions of the first draft were discussed in an architecture review o
 
 ### 1. One inbound SOAP endpoint, as an adapter over existing services
 
-- **Endpoint.** `POST /api/integrations/autoscan/soap`, which is the URL configured in autoscan. It is `@Public()` for the session guard and has its own guard (section 2). The operation is dispatched from the body's first child element; `SOAPAction` is cross-checked. The endpoint does not serve a WSDL: autoscan uses its own copy.
+- **Endpoint.** `POST /api/integrations/autoscan/soap` by default; the path is configurable, because autoscan documents the endpoint `Url` only as "hostname and port" and its reference service lives at `/DmsEndpointService.asmx` (question for autoscan 4). It is `@Public()` for the session guard and has its own guard (section 2). The operation is dispatched from the body's first child element; `SOAPAction` is cross-checked. The endpoint does not serve a WSDL: autoscan uses its own copy. autoscan is configured with the **direct Cloud Run URL**, not the Firebase Hosting rewrite, so the proxy chain in front of the API is known (section 2).
+- **`GetHealth`.** Authenticated with the Basic credentials only (it carries no token, installation, user or site). It returns `Healthy` when the database answers, `Degraded` when the integration is disabled, `Unhealthy` otherwise. It never returns a business error.
 - **XML handling.** A pinned `fast-xml-parser` (already in the lockfile transitively; it becomes a direct dependency) with entity expansion and DTDs off, plus a body-size cap. Responses come from typed serializers per operation. We do not use a generic SOAP framework: we need one binding, and its dynamic WSDL handling is attack surface we do not want.
 - **Business errors.** A domain error maps to HTTP 200 with `StatusCode` `A<T><CC><II>`. Our DMS letter is `A`, which is unreserved.
   - `T`: `1` for a malformed or contract-invalid request; `2` for a business conflict (422/409 domain errors, insufficient stock, wrong status); `3` when the integration is disabled, the site is not mapped or the user is not linked; `4` when an article, storage, container, count or depot order is not found.
@@ -102,26 +103,42 @@ The open questions of the first draft were discussed in an architecture review o
   - `Message` is technical and in English. `DisplayMessage` is localized (de/en, from the linked user's locale) through `locales/*/integrations.json`.
 - **Auth failures and unexpected exceptions.** A failed authentication is HTTP 401 with no body detail. An unexpected exception is a SOAP fault with a trace id; stack traces never leak.
 - **No business logic in the adapter.** The adapter maps contract ↔ domain and calls domain services: the ledger, purchase receipt, the new bin-move, receipt-correction, count and sales-pick services, workshop picking and tyre storage. The same services back the web UI, so the scanner and the browser cannot drift.
-- **Cold starts.** The API runs with `--min-instances 0` today, and a cold start can take longer than autoscan's client timeout. A client timeout is the most likely cause of a repeated write (section 7), so the API moves to `--min-instances 1` before the integration goes live.
+- **Cold starts.** autoscan's service-to-DMS timeout defaults to 60 seconds and is configurable (`ServiceToDmsTimeoutSeconds`). P0 measures the API cold start. If it can come near that timeout, the API moves to `--min-instances 1`; otherwise the setup guide sets an explicit timeout with margin. A client timeout is the most likely cause of a repeated write (section 7).
 
 ### 2. Principal: a scanner integration acting for a linked staff user
 
 The scanner is not an ADR-0026 API key. Its writes must not go through ADR-0042's human-gated propose pipeline: a person is standing at the shelf with the scanner, and every scan must post now. Instead:
 
-- **`ScannerIntegration`.** At most one per tenant per provider (`provider = AUTOSCAN`). It holds:
+- **`ScannerIntegration`.** One or more per tenant (`provider = AUTOSCAN`), typically one per autoscan installation or branch. It holds:
   - the Basic username and a scrypt hash of the access key (same pepper scheme as ADR-0026);
   - a hash of the `AuthenticationToken`;
   - `enabled_modules[]`;
   - `revoked_at` / `rotated_at` and a request budget.
   - Both secrets are compared in constant time. A request must pass **both** checks, and the tenant comes only from the matched integration.
-- **`ScannerInstallation`.** One row per autoscan `InstallationId`, with the storage-location mappings that installation may use (section 3). An unknown `InstallationId` is a type-3 error. This stops one branch's installation from acting on another branch's site when a dealer group runs one installation per branch.
+  - **What the secrets prove.** `InstallationId` and `UserId` are plain body fields asserted by the autoscan Service; we cannot verify them. Trust therefore rests on the autoscan Service holding the secrets. Real isolation between branches needs **separate credentials per integration**, which is why a tenant can hold several; the setup guide recommends one per branch.
+- **`ScannerInstallation`.** One row per autoscan `InstallationId`, belonging to one integration, with the storage-location mappings it may use (section 3). An unknown `InstallationId` is a type-3 error. This keeps a misconfigured installation from working on another branch's site; it is a consistency check, not an authentication step (see above).
 - **`ScannerUserLink`.** Maps autoscan `UserId` to a tenant `User`.
-  - Every write runs **as that user**. The ledger's `created_by_user_id`, tyre events, picks and count lines carry the real person.
-  - The user's permissions come from the operation table entry of the web operation the scanner call stands for, checked as for a web request: `purchase.order.receive` for accepting (not `stock.receive`, which is ADMINS only), `workshop.parts.pick`, `sales.order.update`, `tyre.set.move`, and the new bin-move and count permissions. Site membership is enforced.
+  - Every write runs **as that user**. Today only manual adjustments and the stock import set the ledger's `created_by_user_id`; purchase receipt, workshop pick and sale issue leave it empty. P1 therefore makes the ledger stamp `created_by_user_id` from the request principal for every caller, web included. Tyre events, picks and count entries already carry a user.
+  - The user's permissions come from the operation table entry of the web operation the scanner call stands for, checked as for a web request (table below). Site membership is enforced.
+
+  | Scanner operations                                  | Permission (existing unless marked new)                                                      |
+  | --------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+  | `GetArticles`, `GetStorageInfo`                     | `stock.read`                                                                                 |
+  | `TransferArticle`, default-bin operations, put-away | `stock.move` (new, BACK_OFFICE)                                                              |
+  | Accepting reads / writes, receipt reversal          | `purchase.order.read` / `purchase.order.receive` (not `stock.receive`, which is ADMINS only) |
+  | Inventory acquisition operations                    | `stock.count` (new, BACK_OFFICE); posting stays `stock.adjust` (ADMINS)                      |
+  | `GetDepotOrders`, `GetDepotOrderStorageInfo`        | `tyre.set.read`                                                                              |
+  | `AssignStorageToDepotOrder`                         | `tyre.set.check_in` or `tyre.set.move`, by set status                                        |
+  | `RemoveDepotOrderFromStorage`                       | `tyre.set.check_out`                                                                         |
+  | `RecordTireConditionsForDepotOrder`                 | `tyre.set.inspect` and `tyre.measurement.create` (BACK_OFFICE_TECH: mechanics may record)    |
+  | `RecordWheelSetSpecificationForDepotOrder`          | `tyre.set.update`                                                                            |
+  | Workshop customer order reads / issue               | `workshop.order.read` / `workshop.parts.pick`                                                |
+  | Sales customer order reads / issue                  | `sales.order.read` / `sales.order.update`                                                    |
   - `workshop.parts.pick` is back-office only today, so mechanics cannot issue parts from the scanner. That is deliberate; a workshop without a parts clerk needs a custom role (ADR-0034).
   - An unlinked or inactive user gets a type-3 error on writes. Reads are allowed only if the integration enables `anonymous_reads`; the default is off.
+
 - **Audit and rate limiting.** A request log follows the ADR-0026 audit pattern: operation, installation, user link, site, outcome, status code and latency, and never the body.
-- **IP allowlist.** Optional per integration, as defence in depth only: autoscan may run on premises behind a dynamic IP, so the two secrets stay the real control. It can only be built after `http-security.ts` stops trusting every proxy hop (`trust proxy` is `true` today, so the client controls `req.ip` through `X-Forwarded-For`). The fix is to trust exactly the Cloud Run front end (one hop).
+- **IP allowlist.** Optional per integration, as defence in depth only: autoscan may run on premises behind a dynamic IP, so the secrets stay the real control. It can only be built after `http-security.ts` stops trusting every proxy hop (`trust proxy` is `true` today, so the client controls `req.ip` through `X-Forwarded-For`). The scanner calls the direct Cloud Run URL, where exactly one hop (the Google front end) is trusted. The Firebase Hosting path adds further proxies; P0 verifies the hop count per ingress path before the setting changes, because IP throttling depends on it too.
 - **Data processing.** With autoscan's cloud Service, AUTOSCAN GmbH processes customer names and licence plates (depot orders, customer orders). The settings page shows the data processing agreement (AVV) requirement in an `InfoHint`.
 
 ### 3. Site and warehouse resolution (amends ADR-0022 ruling 7 for this principal only)
@@ -129,7 +146,7 @@ The scanner is not an ADR-0026 API key. Its writes must not go through ADR-0042'
 - **Mapping.** autoscan's `RequestBase.StorageLocation` (its "Lager") maps through `ScannerInstallation` to a **site plus an optional `warehouse` root location** in that site. Dealers often run several stock areas in one branch (parts, tyres, accessories, bulk oil); each becomes one autoscan storage location mapped to the same site with a different warehouse root. Without a warehouse root the whole site is in scope.
 - **Membership.** The linked user must hold an active `SiteMembership` on the site.
 - **Context.** The adapter runs each request inside a new `runWithExplicitSite(siteId, fn)`. It must cover **both** site context services, `src/site/site-context.service.ts` (ledger, receipt) and `src/common/services/site-context.service.ts` (workshop picking), and must never change the user's stored `active_site_id`. Otherwise a scan would switch the same person's open web session to another site.
-- **Ledger scope.** The ledger's default `authorizedSiteIds` is every site the user is a member of. Scanner calls pass `authorizedSiteIds: [siteId]` so a write cannot land in another member site.
+- **Ledger scope.** The ledger's default `authorizedSiteIds` is every site the user is a member of (`SiteContextService.listAuthorizedSiteIds`), and the reused services call the ledger without options. `runWithExplicitSite` therefore also narrows `listAuthorizedSiteIds()` to the explicit site, so no service has to pass anything and a write cannot land in another member site.
 - **Failure.** An empty or unknown code is a type-3 error. There is no session fallback.
 
 ### 4. Identifier mapping
@@ -162,7 +179,7 @@ New prefixes avoid the existing ones: `RE-` is the default invoice prefix and `I
   - The web inventory page gets the same action, "Umlagern", with a new permission `stock.move` (BACK_OFFICE).
 - **"Location to location" means another warehouse in the same site.** `TransferArticle` with `ToStorageLocation` set to another autoscan storage location that maps to the **same site** is a plain `moveWithinSite`, because bin codes are unique per site. Without `ToStorageLocation` it is a bin move inside the current warehouse.
 - **Another site is refused** (`A20103`, "Standortwechsel nur über Umlagerungsauftrag"). Creating a `REQUESTED` `StockTransfer` from a scan would be wrong: the part is physically moved at once, but a requested transfer neither reserves nor moves stock, needs an admin approval, and ships in one go. Branch supply is served later through the transfer's own steps (P6): autoscan's `BranchOrder` customer order type for **picking an approved transfer** at the source branch, and **receiving a shipped transfer** as an accepting container at the target branch. Cross-GmbH moves stay refused (type 2).
-- **Default bin.** New `CatalogItemSiteDefaultLocation`: tenant, site, item and location, unique per (tenant, site, item).
+- **Default bin.** New `CatalogItemDefaultLocation`: tenant, site, optional warehouse root, item and location, unique per (tenant, site, warehouse root, item). Each autoscan storage location therefore has its own default, and it always lies inside that warehouse. Lookups use the request's warehouse root, then the site-wide default (no warehouse root), and ignore a default outside the request scope.
   - `UpdateStorageForArticle` sets it.
   - `RemoveStorageAssignmentFromArticle` and `RemoveArticleFromStorage` clear it. Both are refused if the bin still holds stock of that item, because removing an assignment must never silently remove stock.
   - `TransferArticle.SetAsDefault = true` sets it to the target.
@@ -178,14 +195,15 @@ New prefixes avoid the existing ones: `RE-` is the default invoice prefix and `I
 - **Where free stock lands: the article's default bin.** At most dealers receipt and put-away are one step: the parts clerk opens the delivery, scans each part and puts it on its shelf. `UpdateAcceptedArticleQuantity(ForLineItem)` therefore calls `PurchaseReceiptService.receiveItems` with the article's default bin in the request's site as `locationId`. Without a default bin it uses the warehouse's General Bin. Reserved lines keep today's routing to the job tote.
 - **Prerequisite fix.** `resolveWarehouseAndGeneralBin` picks the tenant's default site and an arbitrary warehouse, so a purchase order received at another site books into the wrong site's General Bin. It must resolve the General Bin of the receipt's own site and warehouse first. This is a bug today, independent of the scanner.
 - **Corrections.** A negative `QuantityDifference` (mis-scan) runs a new **receipt reversal**, not `receiveItems` (which only accepts positive quantities):
-  - It is capped at the quantity this integration received on that line and at the available stock (`on_hand − reserved`) in the bin the receipt went to.
-  - It posts a reversing `PURCHASE_RECEIPT` row at the original cost basis, lowers `quantity_received`, undoes the job-tote staging of a reserved line, and reopens a `COMPLETED` order to `PARTIAL` (guarded transition).
+  - Every scanner receipt writes a `ScannerReceipt` row (installation, user, purchase order item, quantity, target location, ledger transaction ids). It is the data source for the cap: a reversal is capped at the scanner-received quantity on that line, at `quantity_received − quantity_invoiced` (purchase invoices are matched against that), and at the available stock (`on_hand − reserved`) in the bin the receipt went to.
+  - It posts a negative `PURCHASE_RECEIPT` row linked through `reversal_of_transaction_id` to the receipt rows it reverses, lowers `quantity_received`, and undoes the job-tote staging of a reserved line. Valuation: today only negative `ADJUSTMENT` rows recompute the moving average; a negative receipt would leave at the current average and keep the price difference in the pool. The valuation math is extended so a linked receipt reversal removes value at the original receipt cost basis.
+  - The order status is derived again with `determinePostReceiptStatus`, extended so that nothing received means `SENT`. A `COMPLETED` order therefore returns to `PARTIAL` or `SENT` (guarded transition).
 - **Repeated writes.** The contract has no request id, so a time-window dedupe would either swallow legitimate repeat scans (four identical oil filters scanned one after another with `QuantityDifference = 1` produce identical requests) or miss slow retries. Instead:
   - Writes on the same line are serialised with a transaction-scoped advisory lock, so a retry that arrives while the first request runs waits for it.
   - Every delta response returns absolute totals (`AcceptingRecords`, line `ActualQuantity`), so the user always sees the real total.
   - When the same installation, user, line and quantity arrive again within five seconds, the write is posted and `DisplayMessage` warns "Doppelt erfasst? Summe jetzt N". The user corrects with a negative scan if needed.
   - autoscan is asked for a stable request id header. If they add one, a `ScannerCommand` row keyed on it gives exact dedupe, like `StockTransferCommand`.
-  - The same lock and totals apply to the other delta writes: `TransferArticle` and `PutArticleIntoStorage*`.
+  - The same lock and totals apply to the other delta writes: `TransferArticle`, `PutArticleIntoStorageForLineItem` and `PutArticlesIntoStorages`.
 - **`FinishArticleAcceptingContainer`.** A no-op that succeeds. `GetArticleAcceptingContainerSummaries` maps `New` to POs with nothing received, `Edited` to `PARTIAL`, and `Finished` to `COMPLETED` in the last 7 days.
 
 **Storing (put-away) is opt-in per site.**
@@ -216,8 +234,8 @@ New prefixes avoid the existing ones: `RE-` is the default invoice prefix and `I
   - `FinishInventoryAcquisition` closes **this counter's** session only (several teams count in parallel). It does not change the count's status and never posts stock.
 - **Posting: always back-office review.** A user with `stock.adjust` (ADMINS) completes and then posts a count in the web app. Auto-posting on finish is rejected: count differences change inventory valuation, and the scanning parts staff do not hold `stock.adjust` anyway.
   - Posting writes one `ADJUSTMENT` row per differing line with reason `INVENTORY_COUNT` and `reference_id` = the count number. The difference is `counted − on_hand_at_count`, computed against the ledger position of the latest entry, so moves after the count are kept.
-  - The posting is valued as of `effective_date`. If that date is inside a fiscally locked period, posting is refused with a message to unlock or move the date (`fiscal_lock`), never silently re-dated.
-  - The review flags lines where posting would take on-hand below reserved quantity.
+  - `effective_date` is informational: it is printed on the count sheets and stored on the count. Ledger rows carry no posting date (only `createdAt`), so the adjustment is dated and valued at the moment of posting. A year-end count is therefore posted before any goods movement of the new year is booked, or the differences are corrected in accounting. A backdated stock posting would need a posting-date column on the ledger and is out of scope.
+  - A line whose posting would take on-hand below the reserved quantity is **blocked**, not just flagged: availability checks fail hard on such stock rows and would break invoicing and picking of that article. The reservations or picks must be released first.
 - **Blind counts.** With `blind_count` set, `TargetQuantity` is 0 on the scanner.
 - **Later:** rolling cycle counts with a per-tenant tolerance for auto-approval in the web app. Never auto-posting on a scanner finish.
 
@@ -231,13 +249,14 @@ New prefixes avoid the existing ones: `RE-` is the default invoice prefix and `I
   - `AllowRemoveFromStorage = status IN_STORAGE`.
 - **`AssignStorageToDepotOrder`.** Status `NEW` or `ON_VEHICLE` → the existing **check-in**. Status `IN_STORAGE` → the existing **move**. Both write a `TyreSetEvent`.
   - If the target bin already holds another set, the call is refused (type 2) unless `Force` is set.
-- **`RemoveDepotOrderFromStorage`.** The existing **check-out**: `ON_VEHICLE`, or `RETURNED` when there is no vehicle.
+- **`RemoveDepotOrderFromStorage`.** The existing **check-out**, which sets `ON_VEHICLE`. A set without a vehicle cannot be checked out this way today; the call is refused (type 2, "Satz ohne Fahrzeug im Büro ausgeben").
 - **`RecordTireConditionsForDepotOrder`.**
-  - Creates a `TyreMeasurement` with source `SCANNER` and four `TyreWheelReading`s (FL, FR, RL, RR). `ProfileDepth` is the middle tread value.
-  - `Damages[]` and `AdditionalDamageNotes` go into `evaluation` and the notes.
+  - Creates a `TyreMeasurement` with the new source `SCANNER` (enum value added by migration) and four `TyreWheelReading`s (FL, FR, RL, RR). `ProfileDepth` is stored as the middle tread value, which is required: a nil `ProfileDepth` is a type-1 error.
+  - A measurement needs the set's vehicle (non-null column). For a set without a vehicle the call is refused (type 2).
+  - `Damages[]` go into a new `damages String[]` column on `TyreWheelReading`, `AdditionalDamageNotes` into the measurement notes. `evaluation` stays the computed threshold result.
   - It also writes an `INSPECTED` event.
   - A repeated identical reading (same content hash since the set's last `TyreSetEvent`) returns success without a second measurement. A check-out and check-in in between makes it a new reading.
-- **`RecordWheelSetSpecificationForDepotOrder`.** Updates `brand`, `model`, `dimension` (`Width/WidthHeightRatio RDiameter LoadCapacitySpeedIndex`), `rim_type` and `dot_codes` on the set, and per-wheel DOT on a new measurement.
+- **`RecordWheelSetSpecificationForDepotOrder`.** Updates `brand`, `model`, `dimension` (`Width/WidthHeightRatio RDiameter LoadCapacitySpeedIndex`), `rim_type` and `dot_codes` on the set (in FL, FR, RL, RR order). It creates no measurement, because it carries no tread depth.
   - `parseTyreDot` validates DOT codes. An invalid DOT is a type-1 error.
 - **Value lists.** `TireManufacturerValues`, `RimTypeValues` and the other value lists come from tenant tyre settings. Phase 1 returns static lists.
 - **Thresholds.** autoscan configures its own profile-depth and DOT-age thresholds. The setup guide must tell admins to keep them equal to our tyre report settings.
@@ -251,7 +270,9 @@ autoscan's Customer Order module is one flow for any document that issues parts:
 | `PartSalesOrder` | `SalesOrder` in status `CONFIRMED` or `IN_PROGRESS` at the request site | sales order number    |
 | `ServiceOrder`   | `WorkshopOrder` in status `INTAKE` or `IN_PROGRESS` at the request site | workshop order number |
 
-`BranchOrder` follows in P6 (section 6). With no `Type`, summaries return both types. `GetCustomerOrder` and `InitCustomerOrder` resolve `Id` first. A `Number` is looked up in both tables; prefixes are configurable per tenant, so a number found in both is a type-1 error asking the user to scan the order's QR code (which carries the `Id`). Sales orders without a site are not shown.
+`BranchOrder` follows in P6 (section 6). `GetCustomerOrderSummariesResponse` carries a single `Type`, so each call returns one type; without a `Type` the default is `ServiceOrder`.
+
+**Order numbers.** `GetCustomerOrder` only carries a `Number`, and `CustomerOrderSummary` has no `Id`. Our order prefixes are configurable per tenant, so a sales and a workshop order number can collide. The contract `Number` is therefore self-discriminating: `S:` plus the sales order number or `W:` plus the workshop order number, with the plain order number in `DescriptiveNumber`. Order documents print a barcode with the contract `Number`. A plain number typed on the scanner is looked up in both tables and refused (type 1) only if it is found in both. Later calls (`InitCustomerOrder` and line updates) use the returned `Id`. Sales orders without a site are not shown.
 
 **Shared rules for both types.**
 
@@ -269,26 +290,26 @@ autoscan's Customer Order module is one flow for any document that issues parts:
 **Sales order (`PartSalesOrder`): picking reserves stock on a pick location.**
 
 - **Pick location.** Each site gets a system **pick location** (`type = bin`, `is_system = true`, code `KOM`, "Kommissionierplatz"), the shelf or counter where picked orders wait. Picking moves the part there with `moveWithinSite` and reserves it, so the books match where the part physically is. Leaving picked stock on its shelf would make every count of that shelf report a false shortage. A staging tote is not used, because totes are excluded from availability and invoicing.
-- **New `SalesOrderItemPick`.** Sales order item, catalog item, source location, pick location, quantity, `released_quantity`, `invoiced_quantity`, user, timestamps. Picking raises `InventoryStock.quantity_reserved` on the pick location by the same quantity.
+- **Prerequisite: stable sales order lines.** Today every web update deletes and recreates all `SalesOrderItem` rows, so line ids change. P5 first switches the item update to a diff (update, insert, delete by id). Deleting a line with picks releases them first.
+- **New `SalesOrderItemPick`.** Sales order item, catalog item, source location, pick location, quantity, `released_quantity`, `consumed_quantity`, user, timestamps. Picking raises `InventoryStock.quantity_reserved` on the pick location by the same quantity.
 - **Reservation invariant.** `AtpService.reconcileStock` defines reserved quantity as the sum of open `ON_HAND` `PartsReservation`s. It is extended to "open workshop reservations plus open sales picks", otherwise reconciliation reports a false invariant break.
-- **Lines.** Only items with a `catalog_item_id`; free-text lines are not sent. `ActualQuantity` = picked − released.
+- **Lines.** Only items with a `catalog_item_id`; free-text lines are not sent. `ActualQuantity` = picked − released. A lower `ActualQuantity` from the scanner releases the difference back to its source bin.
 - **Status.** `InitCustomerOrder` moves `CONFIRMED → IN_PROGRESS` (guarded). `FinishCustomerOrder` moves `IN_PROGRESS → COMPLETED` when every line is fully picked; otherwise the order stays `IN_PROGRESS`.
-- **Invoicing change.** For each sales order line, `invoice-inventory.helpers.ts` first consumes that line's open picks: `SALE_ISSUE` from the pick location and release of the reservation. Today's allocation skips reserved stock, so without this step the order's own picks would block its own invoice. The rest of the line falls back to today's allocation. The invoice stays the one `SALE_ISSUE` posting.
+- **Invoicing change.** Invoice items have no link to sales order lines, and there is no partial sales invoice: the invoice copies all order items and the order moves to `INVOICED`. So when an invoice created from a sales order deducts stock, `invoice-inventory.helpers.ts` first consumes the order's open picks **per catalog item**: `SALE_ISSUE` from the pick location and release of the reservation. Today's allocation skips reserved stock, so without this step the order's own picks would block its own invoice. Any quantity beyond the picks falls back to today's allocation. The invoice stays the one `SALE_ISSUE` posting. Once the order has an invoice it is no longer offered to the scanner.
 - **Release.** Picked stock goes back to its source bin (reservation released, `moveWithinSite` back) when:
   - the user runs "Kommissionierung zurücksetzen" on the order or a line in the web app;
   - a web edit lowers a line below its picked quantity (the excess is released);
-  - a partial invoice leaves picks the invoice did not need on a line that is then closed;
   - the order is deleted. Only `DRAFT` orders can be deleted today, and `SalesOrderStatus` has no cancelled state, so a confirmed order that will never be invoiced must be released by hand. A cancel transition is a separate ticket.
-- **`AddCustomerOrderArticleLineItem`** adds a line at the catalog retail price with target 0, only while the order is `CONFIRMED` or `IN_PROGRESS`. `RequiresArticleAddingConfirmation = true`, so the scanner asks the user first.
+- **`AddCustomerOrderArticleLineItem`** is refused for sales orders too (type 2, "Artikel im Verkaufsauftrag hinzufügen"). The request carries no quantity, a target of 0 could never be picked (over-issue is refused), and a zero-quantity line breaks invoicing. Lines are added in the web app.
 
 **Workshop order (`ServiceOrder`).**
 
 - **Jobs.** Each `WorkshopTask` is a `CustomerOrderJob`: `Number` = task id, `DescriptiveNumber` = sequence, `Name` = title. Each part line carries its job.
-- **Lines.** Part line items with a `PartsReservation`. `TargetQuantity` = reservation quantity. `ActualQuantity` = staged + consumed − returned.
+- **Lines.** Part line items with a `PartsReservation`. `TargetQuantity` = reservation quantity. `ActualQuantity` = `quantity_staged + quantity_consumed` (consumption moves quantity from staged to consumed).
 - **Issuing calls the existing `WorkshopPickPartsService.pickParts`** with the order's `staging_location_id`. When the order has none, the integration's default workshop tote for the site is used and set on the order, as the pick drawer does. The absolute-to-delta conversion reads the issued quantity under the same locks `pickParts` takes, so a drawer pick in between cannot be issued twice.
-- **Not yet available.** Lines whose reservation is `OPEN` or `ORDERED` (parts on order) come with a `Warning` notice and cannot be issued. Parts received against an allocated purchase order are already in the tote (section 7) and show as issued.
+- **Which lines can be issued.** `ON_HAND` reservations in status `OPEN` are issuable; that is what `pickParts` accepts. `STAGED` means already issued. `REQUISITION` reservations that are not received yet (`OPEN`, `ORDERED`) come with a `Warning` notice and cannot be issued. Parts received against an allocated purchase order are already in the tote (section 7) and show as issued.
 - **`AddCustomerOrderArticleLineItem`** is refused (type 2, "Teile im Werkstattauftrag hinzufügen"). Adding parts to a workshop order needs a job and may need an estimate approval, which the request cannot carry.
-- **Reverse.** Lowering `ActualQuantity` uses the existing return path of the pick (`quantity_returned`).
+- **No decrease from the scanner.** A lower `ActualQuantity` is refused (type 2, "Rückgabe über Reservierung freigeben"). The only existing return path is reservation release, which returns the whole staged quantity, cancels the reservation and has its own permission (`parts.reservation.release`). A partial un-stage service is a later ticket.
 
 **Not in this ADR.** Starting a counter sale on the scanner (`GetCustomer`, `CreateCustomerOrder`) needs a scannable customer number, which `Customer` does not have. It can follow once customers get numbers.
 
@@ -310,21 +331,21 @@ autoscan's Customer Order module is one flow for any document that issues parts:
 - **Contract tests.** Request and response fixtures generated from the published WSDL examples (`GetHealth`, `GetArticles` and others) and stored under `test/fixtures/autoscan/`. A CI test parses our responses against the WSDL types and checks that every field the docs mark mandatory is present.
 - **E2E per module.** Each module gets an e2e spec against Postgres: auth matrix (secrets, installation, user link), site and warehouse mapping, permission denial, and the business-error codes.
 - **Concurrency.** Parallel identical accepting scans both post. A scanner issue and a web pick on the same workshop line never double-issue. A scanner bin move and a web pick do not deadlock.
-- **Ledger tests.** Bin moves and receipt reversals keep the ledger invariant (`verifyLedgerIntegrity`). Count posting writes the expected deltas when stock moves during a count. Sales picks keep `reconcileStock` green through pick, partial invoice and release.
+- **Ledger tests.** Bin moves and receipt reversals keep the ledger invariant (`verifyLedgerIntegrity`). Count posting writes the expected deltas when stock moves during a count. Sales picks keep `reconcileStock` green through pick, invoice and release.
 
 ### 13. Delivery plan
 
 Each phase ships on its own, behind the integration's module flags.
 
-| Phase                  | Content                                                                                                                                                                                                                                                                                                                        |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| **P0 Prerequisites**   | Receipt General Bin resolved per receipt site (bug fix); `trust proxy` limited to one hop; API `--min-instances 1`.                                                                                                                                                                                                            |
-| **P1 Foundation**      | `ScannerIntegration`, `ScannerInstallation`, `ScannerUserLink`, request log, guard, SOAP adapter, error mapping, `GetHealth`, explicit site context for both site services, settings UI. Article and storage info. Bin-to-bin and warehouse-to-warehouse `TransferArticle`, default bin operations, "Umlagern" in the web app. |
-| **P2 Accepting**       | Accepting operations with default-bin receipt, receipt reversal, write serialisation and duplicate warning. Opt-in receiving bin with put-away.                                                                                                                                                                                |
-| **P3 Inventory**       | `InventoryCount` with entries, web UI, scanner operations, review and posting with effective date.                                                                                                                                                                                                                             |
-| **P4 Tyre depot**      | Tyre set number and QR tag, depot order operations, measurements from the scanner.                                                                                                                                                                                                                                             |
-| **P5 Customer orders** | Workshop orders first (`ServiceOrder`), then sales orders (`PartSalesOrder`) with pick location, `SalesOrderItemPick`, reservation invariant, invoice change and release.                                                                                                                                                      |
-| **P6 Branch supply**   | `BranchOrder` picking of approved transfers and receiving of shipped transfers; unordered articles and over-deliveries in accepting; printing, if wanted.                                                                                                                                                                      |
+| Phase                  | Content                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **P0 Prerequisites**   | Receipt General Bin resolved per receipt site (bug fix); `trust proxy` hop count verified and limited per ingress path; API cold start measured, `--min-instances 1` if needed.                                                                                                                                                                                                                                       |
+| **P1 Foundation**      | `ScannerIntegration`, `ScannerInstallation`, `ScannerUserLink`, request log, guard, SOAP adapter, error mapping, `GetHealth`, explicit site context for both site services (including `listAuthorizedSiteIds`), ledger `created_by_user_id` from the principal, settings UI. Article and storage info. Bin-to-bin and warehouse-to-warehouse `TransferArticle`, default bin per warehouse, "Umlagern" in the web app. |
+| **P2 Accepting**       | Accepting operations with default-bin receipt, `ScannerReceipt`, receipt reversal with valuation, write serialisation and duplicate warning. Opt-in receiving bin with put-away.                                                                                                                                                                                                                                      |
+| **P3 Inventory**       | `InventoryCount` with entries, web UI, scanner operations, review and posting with effective date.                                                                                                                                                                                                                                                                                                                    |
+| **P4 Tyre depot**      | Tyre set number and QR tag, `SCANNER` measurement source and per-wheel damages (migration), depot order operations.                                                                                                                                                                                                                                                                                                   |
+| **P5 Customer orders** | Workshop orders first (`ServiceOrder`). Then sales orders (`PartSalesOrder`): diff-based item update, pick location, `SalesOrderItemPick`, reservation invariant, invoice change and release.                                                                                                                                                                                                                         |
+| **P6 Branch supply**   | `BranchOrder` picking of approved transfers and receiving of shipped transfers; unordered articles and over-deliveries in accepting; printing, if wanted.                                                                                                                                                                                                                                                             |
 
 ## Consequences
 
@@ -337,7 +358,7 @@ Each phase ships on its own, behind the integration's module flags.
   - SOAP/XML is a new surface: parser hardening and contract tests are mandatory.
   - A second inbound principal type exists alongside sessions and API keys, so the guard ordering in `app.module.ts` must stay correct.
   - Sales order invoicing changes: picks are consumed first. This is fiscally sensitive code and needs its own review.
-  - One always-on API instance costs money.
+  - An always-on API instance, if the cold-start measurement requires it, costs money.
 - **Risks.**
   - Delta writes without a request id can double-post on a client retry. Serialisation, totals in every response and the duplicate warning make it visible and correctable, not impossible. Exact dedupe needs autoscan's cooperation.
   - Contract drift: autoscan's changelog is long. We pin the contract version we test against and watch the changelog.
@@ -350,7 +371,7 @@ Discussed on 2026-12-05 (architecture review of the first draft). The product ow
 2. **Count posting** is always back-office review, with an effective date, a recount trail and per-counter finish (section 8). No auto-posting on scanner finish.
 3. **Receiving** books to the article's default bin. A receiving bin with put-away is opt-in per site and is a sellable `bin` (section 7).
 4. **Hosting** does not change the design. The secrets are the control, installations are bound to their storage locations, and an IP allowlist is optional after the proxy fix (section 2).
-5. **Write retries**: no time-window dedupe. Writes are serialised, responses carry totals, likely duplicates are flagged, and cold starts are removed (sections 1 and 7).
+5. **Write retries**: no time-window dedupe. Writes are serialised, responses carry totals, likely duplicates are flagged, and cold starts are measured and kept below autoscan's timeout (sections 1 and 7).
 6. **Customer order types**: `ServiceOrder` first, then `PartSalesOrder` with a pick location instead of a tote (section 10). Workshop parts can be issued from both the scanner and the web pick drawer.
 
 ## Questions for autoscan (support@autoscan.app)
@@ -358,3 +379,4 @@ Discussed on 2026-12-05 (architecture review of the first draft). The product ow
 1. Does the autoscan Service retry a write after a timeout, and after how long?
 2. Can it send a stable per-request id (for example a header) that we can use for exact deduplication?
 3. Will dealers use the autoscan cloud Service or an on-premises one, and from which IP ranges does the cloud Service call?
+4. Does the endpoint `Url` accept a path (for example `/api/integrations/autoscan/soap`), or must the service live at `/DmsEndpointService.asmx` on its own host?
