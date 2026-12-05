@@ -82,6 +82,7 @@ export class PurchaseOrderListService {
         assertNoPurchaseOrderOffsetParams(query);
         return cappedPurchaseOrderListCount(
           tx,
+          { tenantId, siteId },
           buildPurchaseOrderCursorWhere(tenantId, siteId, query),
         );
       },

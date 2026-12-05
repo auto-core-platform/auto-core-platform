@@ -69,10 +69,13 @@ export async function cappedPurchaseOrderListCount(
   db: {
     purchaseOrder: Pick<Prisma.TransactionClient['purchaseOrder'], 'findMany'>;
   },
+  scope: { tenantId: string; siteId: string },
   where: Prisma.PurchaseOrderWhereInput,
 ): Promise<CappedListCountResult> {
   const rows = await db.purchaseOrder.findMany({
-    where,
+    where: {
+      AND: [where, { tenant_id: scope.tenantId, site_id: scope.siteId }],
+    },
     select: { id: true },
     take: LIST_COUNT_PROBE_TAKE,
   });
