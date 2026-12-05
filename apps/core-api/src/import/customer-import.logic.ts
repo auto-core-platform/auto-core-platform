@@ -223,6 +223,18 @@ export function markPayerWithEarlierDependents(
     : row;
 }
 
+function consentColumnWarnings(
+  record: Record<string, string>,
+): ImportRowIssue[] {
+  return Object.keys(record)
+    .filter((key) => CONSENT_COLUMN_KEYS.has(key.trim().toLowerCase()))
+    .map((key) => ({
+      code: 'IMPORT_CONSENT_COLUMN_IGNORED',
+      message: `Consent/marketing column "${key}" is ignored`,
+      field: key,
+    }));
+}
+
 export function normalizeCustomerRow(
   record: Record<string, string>,
   mapping: Record<string, string>,
@@ -237,16 +249,7 @@ export function normalizeCustomerRow(
   const issues: ImportRowIssue[] = [];
   const warnings: ImportRowIssue[] = [];
 
-  for (const key of Object.keys(record)) {
-    const normalizedKey = key.trim().toLowerCase();
-    if (CONSENT_COLUMN_KEYS.has(normalizedKey)) {
-      warnings.push({
-        code: 'IMPORT_CONSENT_COLUMN_IGNORED',
-        message: `Consent/marketing column "${key}" is ignored`,
-        field: key,
-      });
-    }
-  }
+  warnings.push(...consentColumnWarnings(record));
 
   const externalId = cellValue(record, mapping, 'external_id');
   const gdpr = evaluateCustomerGdprRow(record, mapping, options);

@@ -186,7 +186,7 @@ function planCustomerCsvRow(
 }
 
 /** The file's external ids, and the payers that a row earlier in the file names as bill-to. */
-function collectFileBillToIds(
+export function collectFileBillToIds(
   parsed: ParsedCsv,
   mapping: Record<string, string>,
 ): { ids: Set<string>; payersWithEarlierDependents: Set<string> } {

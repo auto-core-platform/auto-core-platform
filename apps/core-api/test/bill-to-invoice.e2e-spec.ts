@@ -125,10 +125,8 @@ describe('Invoice issued to the bill-to customer (AUT-1171, e2e)', () => {
   });
 
   afterAll(async () => {
-    if (basePrisma && tenantId)
-      await cleanupTestTenantGraph(basePrisma, tenantId);
-    if (basePrisma && foreignTenantId) {
-      await cleanupTestTenantGraph(basePrisma, foreignTenantId);
+    for (const id of [tenantId, foreignTenantId]) {
+      if (basePrisma && id) await cleanupTestTenantGraph(basePrisma, id);
     }
     if (app) await teardownTestApp(app);
   });

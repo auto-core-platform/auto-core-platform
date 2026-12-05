@@ -29,7 +29,9 @@ export class WorkshopCustomerSummaryDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   phone?: string | null;
+}
 
+export class WorkshopBillToCustomerDto extends WorkshopCustomerSummaryDto {
   @ApiProperty({ enum: CustomerBlockLevel, required: false })
   block_level?: CustomerBlockLevel;
 

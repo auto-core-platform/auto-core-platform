@@ -1,4 +1,5 @@
 import { ImportRowAction } from '@prisma/client';
+import type { ImportRowIssue } from './import.types.js';
 import {
   normalizeCustomerRow,
   planCustomerDryRunRow,
@@ -458,7 +459,7 @@ describe('customer-import.logic', () => {
         billToMapping,
         {},
       ).row!;
-      const warnings: Array<{ code: string; field?: string }> = [];
+      const warnings: ImportRowIssue[] = [];
       const result = warnOnUnknownBillTo(row, context(), warnings);
       expect(result.bill_to_external_id).toBeUndefined();
       expect(warnings).toEqual([

@@ -2,7 +2,6 @@ import {
   createImportTestClient,
   setupImportE2eSuite,
 } from './helpers/import-e2e-suite.js';
-import { createTenantAwarePrisma } from './tenant-test-utils.js';
 
 const SOURCE = 'synthetic-import';
 const HEADERS = [
@@ -37,14 +36,13 @@ describe('Customer import bill-to second pass (AUT-1171, e2e)', () => {
   });
 
   beforeEach(async () => {
-    for (const t of [suite.tenant, suite.otherTenant]) {
-      await createTenantAwarePrisma(
-        suite.basePrisma,
-        t.tenantId,
-      ).importSource.create({
-        data: { tenant_id: t.tenantId, key: SOURCE, label: 'Synthetic Import' },
-      });
-    }
+    await suite.prisma.importSource.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        key: SOURCE,
+        label: 'Bill-to import',
+      },
+    });
   });
 
   async function billToByLastName() {

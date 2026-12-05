@@ -30546,6 +30546,45 @@
           "phone": {
             "type": "string",
             "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "first_name",
+          "last_name"
+        ]
+      },
+      "WorkshopBillToCustomerDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "COMPANY"
+            ]
+          },
+          "company_name": {
+            "type": "string",
+            "nullable": true
+          },
+          "first_name": {
+            "type": "string"
+          },
+          "last_name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "nullable": true
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
           },
           "block_level": {
             "type": "string",
@@ -31012,7 +31051,7 @@
             "type": "object",
             "allOf": [
               {
-                "$ref": "#/components/schemas/WorkshopCustomerSummaryDto"
+                "$ref": "#/components/schemas/WorkshopBillToCustomerDto"
               }
             ]
           },

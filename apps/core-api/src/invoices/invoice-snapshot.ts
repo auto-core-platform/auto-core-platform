@@ -42,8 +42,6 @@ export type InvoiceSnapshot = {
     address_country: string | null;
   };
 
-  ordering_customer?: InvoiceSnapshotOrderingCustomer;
-
   vehicle: null | {
     make: string;
     model: string;
@@ -52,6 +50,8 @@ export type InvoiceSnapshot = {
     vin: string | null;
     plate: string | null;
   };
+
+  ordering_customer?: InvoiceSnapshotOrderingCustomer;
 
   items: Array<{
     description: string;

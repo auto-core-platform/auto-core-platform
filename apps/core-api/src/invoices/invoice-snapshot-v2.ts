@@ -157,8 +157,6 @@ export type InvoiceSnapshotV2 = {
     address_zip: string | null;
     address_country: string | null;
   };
-  /** Order customer (Auftraggeber), set only when the invoice is issued to a different bill-to customer. */
-  ordering_customer?: InvoiceSnapshotOrderingCustomer;
   vehicle: null | {
     make: string;
     model: string;
@@ -167,6 +165,8 @@ export type InvoiceSnapshotV2 = {
     vin: string | null;
     plate: string | null;
   };
+  /** Order customer (Auftraggeber), set only when the invoice is issued to a different bill-to customer. */
+  ordering_customer?: InvoiceSnapshotOrderingCustomer;
   date: string;
   due_date: string;
   supply_date_from: string;
@@ -569,6 +569,22 @@ function buildCustomerSnapshot(
   };
 }
 
+function buildOrderingCustomerSnapshot(customer: Customer | null | undefined): {
+  ordering_customer?: InvoiceSnapshotOrderingCustomer;
+} {
+  if (!customer) {
+    return {};
+  }
+  return {
+    ordering_customer: {
+      type: customer.type,
+      company_name: customer.company_name ?? null,
+      first_name: customer.first_name,
+      last_name: customer.last_name,
+    },
+  };
+}
+
 function buildSnapshotAmounts(
   invoice: Pick<Invoice, 'tax_mode' | 'total_gross'>,
   items: InvoiceSnapshotV2Item[],
@@ -693,16 +709,6 @@ export function buildInvoiceSnapshotV2(
     currency: 'EUR',
     seller: buildSellerSnapshot(seller),
     customer: buildCustomerSnapshot(invoice.customer),
-    ...(input.orderingCustomer
-      ? {
-          ordering_customer: {
-            type: input.orderingCustomer.type,
-            company_name: input.orderingCustomer.company_name ?? null,
-            first_name: input.orderingCustomer.first_name,
-            last_name: input.orderingCustomer.last_name,
-          },
-        }
-      : {}),
     vehicle: invoice.vehicle
       ? {
           make: invoice.vehicle.make,
@@ -713,6 +719,7 @@ export function buildInvoiceSnapshotV2(
           plate: invoice.vehicle.plate ?? null,
         }
       : null,
+    ...buildOrderingCustomerSnapshot(input.orderingCustomer),
     date: calendarDateInTimeZone(invoice.date, timeZone),
     due_date: calendarDateInTimeZone(invoice.due_date, timeZone),
     supply_date_from: calendarDateInTimeZone(supplyFrom, timeZone),
