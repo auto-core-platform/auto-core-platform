@@ -4,7 +4,8 @@ import { toast } from 'sonner'
 import { Pencil, Plus } from 'lucide-react'
 
 import { useLaborPriceGroups, useSaveLaborPriceGroup, type LaborPriceGroup } from '@/api/labor'
-import { useAuthSession } from '@/api/auth-session'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -136,8 +137,7 @@ function PriceGroupDialog({ group, open, onClose }: { group: LaborPriceGroup | n
 /** Labor price groups next to the categories: list with create/edit dialog; deactivating replaces deleting. */
 export function LaborPriceGroupsSection() {
   const { t } = useTranslation('settings')
-  const role = useAuthSession().data?.activeRole
-  const canManage = role === 'OWNER' || role === 'ADMIN'
+  const canManage = can(useAccess(), 'labor.price_group.manage')
   const { data: groups = [], isLoading } = useLaborPriceGroups(canManage)
   const [dialog, setDialog] = React.useState<{ group: LaborPriceGroup | null } | null>(null)
   const sectionRef = React.useRef<HTMLDivElement>(null)

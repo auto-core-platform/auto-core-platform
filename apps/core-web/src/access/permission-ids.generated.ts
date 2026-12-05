@@ -125,6 +125,7 @@ export type PermissionId =
   | 'invoice.settlement.record'
   | 'labor.category.manage'
   | 'labor.operation.manage'
+  | 'labor.price_group.manage'
   | 'labor.read'
   | 'legacy_open_item.export'
   | 'legacy_open_item.read'

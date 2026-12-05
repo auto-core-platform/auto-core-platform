@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import deSettings from '../../../../../locales/de/settings.json'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import { LaborPriceGroupsSection } from './LaborPriceGroupsSection'
 
 const mocks = vi.hoisted(() => ({
@@ -9,8 +11,8 @@ const mocks = vi.hoisted(() => ({
   mutateAsync: vi.fn(),
 }))
 
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: mocks.role } }),
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(mocks.role as FixtureRole),
 }))
 vi.mock('@/api/labor', () => ({
   useLaborPriceGroups: () => ({ data: mocks.groups, isLoading: false }),
