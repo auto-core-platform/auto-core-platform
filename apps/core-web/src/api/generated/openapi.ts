@@ -12010,9 +12010,9 @@ export interface components {
         ResolveVehicleNoticeDto: {
             /**
              * Format: uuid
-             * @description Workshop order that did the work. Same vehicle only.
+             * @description Workshop order that did the work. Same vehicle only. Omitted keeps the planned order, null links none.
              */
-            workshop_order_id?: string;
+            workshop_order_id?: string | null;
             /** @description DONE by default. DISMISSED never links an order. */
             status?: components["schemas"]["VehicleNoticeResolution"];
         };

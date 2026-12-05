@@ -1,4 +1,7 @@
-import { completeNoticesForOrder } from '../vehicle/vehicle-notice-order-completion.js';
+import {
+  assertNoticeTaskTitleKept,
+  completeNoticesForOrder,
+} from '../vehicle/vehicle-notice-order-completion.js';
 import {
   BadRequestException,
   ConflictException,
@@ -704,6 +707,7 @@ export async function executeTaskUpdateTransaction(params: {
   if (dto.status === WorkshopTaskStatus.DONE) {
     await assertTaskNotBlockedByParts(tx, tenantId, taskId);
   }
+  await assertNoticeTaskTitleKept(tx, tenantId, orderId, task.title, dto.title);
 
   await executeTaskUpdate({
     tx,

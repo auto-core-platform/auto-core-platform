@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import {
   AuditLogAction,
   Prisma,
@@ -136,5 +137,24 @@ export async function releaseNoticesForDeletedTask(
     if (noticeTaskTitle(notice) === task.title) {
       await unplanNotice(tx, tenantId, notice);
     }
+  }
+}
+
+/** The campaign task is matched to its notice by title, so that title stays while the notice is planned. */
+export async function assertNoticeTaskTitleKept(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  orderId: string,
+  currentTitle: string,
+  nextTitle: string | undefined,
+): Promise<void> {
+  if (nextTitle === undefined || nextTitle === currentTitle) {
+    return;
+  }
+  const planned = await plannedNotices(tx, tenantId, orderId);
+  if (planned.some((notice) => noticeTaskTitle(notice) === currentTitle)) {
+    throw new ConflictException(
+      'The title of a campaign task cannot be changed while its notice is planned.',
+    );
   }
 }

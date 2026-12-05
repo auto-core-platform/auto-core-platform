@@ -130,10 +130,21 @@ test.describe('Vehicle notices (AUT-642)', () => {
     const order = createMockWorkshopOrder({ id: 'ws-notices', order_number: 'WO-642-0001', vehicle: vehicle as never })
     await mockJson(page, `/api/workshop/orders/${order.id}`, order)
     await mockJson(page, `/api/workshop/orders/${order.id}/estimates`, [])
-    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [campaign, warning], open_count: 2 })
+    let planned = false
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${vehicle.id}/notices`), (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          data: [planned ? { ...campaign, workshop_order_id: order.id } : campaign, warning],
+          open_count: 2,
+        }),
+      }),
+    )
     let posted: unknown = null
     await page.route(AutoCorePage.apiRouteMatcher(`/api/workshop/orders/${order.id}/notice-tasks`), (route) => {
       posted = route.request().postDataJSON()
+      planned = true
       return route.fulfill({ status: 201, contentType: 'application/json', body: JSON.stringify({ id: 'task-new' }) })
     })
     await page.goto(`/workshop/orders/${order.id}`)
@@ -147,6 +158,9 @@ test.describe('Vehicle notices (AUT-642)', () => {
     await banner.getByRole('button', { name: deWorkshop.vehicleNotices.addTask }).click()
 
     await expect.poll(() => posted).toEqual({ notice_id: campaign.id })
+    await expect(banner.getByText(deWorkshop.vehicleNotices.taskAdded)).toBeVisible()
+    await expect(banner.getByRole('button', { name: deWorkshop.vehicleNotices.addTask })).toHaveCount(0)
+    await attach(page, testInfo, 'order-campaign-task-added-de-375')
   })
 
   test('375px: the check-in vehicle step warns about an open recall before the handover', async ({ page }, testInfo) => {
@@ -188,6 +202,56 @@ test.describe('Vehicle notices (AUT-642)', () => {
     expect(await controlsShorterThan44(banner)).toEqual([])
     await expectNoPageScroll(page)
     await attach(page, testInfo, 'intake-recall-banner-de-375')
+  })
+
+  test('375px: order creation warns about the open campaign before the order is created', async ({ page }, testInfo) => {
+    await mockVehicle(page)
+    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [campaign, warning], open_count: 2 })
+    await page.goto(`/vehicles/${vehicle.id}`)
+
+    await page.getByRole('button', { name: deVehicles.detail.serviceOrder }).click()
+
+    const banner = page.getByRole('dialog').getByTestId('vehicle-notice-banner')
+    await expect(banner).toBeVisible()
+    await expect(banner.getByText(campaign.title)).toBeVisible()
+    await expect(banner.getByText(warning.title)).toBeVisible()
+    await expect(banner.getByRole('button')).toHaveCount(0)
+    await attach(page, testInfo, 'order-creation-banner-de-375')
+  })
+
+  test('375px: the mechanic tablet shows the campaign banner without the add button', async ({ page }, testInfo) => {
+    const taskId = '8229abb5-16d5-43a0-b5f5-9ce3a5fdc96b'
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'TECH'))
+    const task = {
+      taskId,
+      taskTitle: 'Demo task',
+      taskStatus: 'IN_PROGRESS',
+      orderId: 'order-1',
+      orderNumber: 'WO-642-0003',
+      reportedComplaint: null,
+      vehicle: { id: vehicle.id, make: 'Skoda', model: 'Octavia', year: 2018, plate: 'W-642QA', vin: 'VIN123' },
+      bay: { id: 'bay-1', name: 'Bay 01' },
+      sequence: 1,
+      scheduledDate: '2020-01-01',
+      partLines: [],
+      updatedAt: '2020-01-01T10:00:00.000Z',
+      hasOpenLaborEntry: true,
+      mechanicNotes: '',
+      odometer: 80000,
+      lineItems: [],
+      createdAt: '2020-01-01T10:00:00.000Z',
+    }
+    await mockJson(page, `/api/mechanic/tasks/${taskId}`, task)
+    await mockJson(page, '/api/hr/me/clock', { state: 'CLOCKED_IN', timezone: 'Europe/Vienna', lastEvent: null, todayEvents: [] })
+    await mockJson(page, `/api/vehicles/${vehicle.id}/notices`, { data: [campaign, warning], open_count: 2 })
+    await page.goto(`/mechanic/tasks/${taskId}`)
+
+    const banner = page.getByTestId('vehicle-notice-banner')
+    await expect(banner).toBeVisible()
+    await expect(banner.getByText(campaign.title)).toBeVisible()
+    await expect(banner.getByRole('button')).toHaveCount(0)
+    await expectNoPageScroll(page)
+    await attach(page, testInfo, 'mechanic-tablet-banner-de-375')
   })
 })
 

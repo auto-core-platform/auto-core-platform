@@ -61,16 +61,32 @@ export class WorkshopNoticeTaskService {
         title: noticeTaskTitle(notice),
       });
     } catch (error) {
-      await this.unplanNotice(tenantId, notice);
+      await this.unplanNotice(tenantId, notice, orderId);
       throw error;
     }
   }
 
   /** Links the notice to the order first, so a lost race never leaves a task without its notice. */
-  private async planNotice(
+  private planNotice(tenantId: string, notice: VehicleNotice, orderId: string) {
+    return this.changePlannedOrder(tenantId, notice, null, orderId);
+  }
+
+  private async unplanNotice(
     tenantId: string,
     notice: VehicleNotice,
     orderId: string,
+  ) {
+    await this.changePlannedOrder(tenantId, notice, orderId, null).catch(
+      () => undefined,
+    );
+  }
+
+  /** Moves the planned order of an open notice from one value to another and audits it. */
+  private async changePlannedOrder(
+    tenantId: string,
+    notice: VehicleNotice,
+    from: string | null,
+    to: string | null,
   ) {
     await this.prisma.$transaction(async (tx) => {
       const { count } = await tx.vehicleNotice.updateMany({
@@ -78,9 +94,9 @@ export class WorkshopNoticeTaskService {
           id: notice.id,
           tenant_id: tenantId,
           status: VehicleNoticeStatus.OPEN,
-          resolved_workshop_order_id: null,
+          resolved_workshop_order_id: from,
         },
-        data: { resolved_workshop_order_id: orderId },
+        data: { resolved_workshop_order_id: to },
       });
       if (count === 0) {
         throw new ConflictException({
@@ -92,20 +108,9 @@ export class WorkshopNoticeTaskService {
         tenantId,
         noticeId: notice.id,
         action: AuditLogAction.UPDATE,
-        before: notice,
-        after: { ...notice, resolved_workshop_order_id: orderId },
+        before: { ...notice, resolved_workshop_order_id: from },
+        after: { ...notice, resolved_workshop_order_id: to },
       });
-    });
-  }
-
-  private async unplanNotice(tenantId: string, notice: VehicleNotice) {
-    await this.prisma.vehicleNotice.updateMany({
-      where: {
-        id: notice.id,
-        tenant_id: tenantId,
-        status: VehicleNoticeStatus.OPEN,
-      },
-      data: { resolved_workshop_order_id: null },
     });
   }
 

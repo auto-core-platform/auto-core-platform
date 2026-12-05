@@ -40733,8 +40733,9 @@
         "properties": {
           "workshop_order_id": {
             "type": "string",
-            "description": "Workshop order that did the work. Same vehicle only.",
-            "format": "uuid"
+            "description": "Workshop order that did the work. Same vehicle only. Omitted keeps the planned order, null links none.",
+            "format": "uuid",
+            "nullable": true
           },
           "status": {
             "description": "DONE by default. DISMISSED never links an order.",

@@ -62,12 +62,15 @@ export class UpdateVehicleNoticeDto {
 
 export class ResolveVehicleNoticeDto {
   @ApiPropertyOptional({
-    description: 'Workshop order that did the work. Same vehicle only.',
+    description:
+      'Workshop order that did the work. Same vehicle only. Omitted keeps the planned order, null links none.',
+    type: String,
     format: 'uuid',
+    nullable: true,
   })
   @IsOptional()
   @IsUUID()
-  workshop_order_id?: string;
+  workshop_order_id?: string | null;
 
   @ApiPropertyOptional({
     enum: [VehicleNoticeStatus.DONE, VehicleNoticeStatus.DISMISSED],

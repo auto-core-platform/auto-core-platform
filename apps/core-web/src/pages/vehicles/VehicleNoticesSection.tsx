@@ -144,7 +144,7 @@ type NoticeResolution = {
   ctx: VehicleNoticeActionContext
   dialog: SectionDialog | null
   setDialog: (dialog: SectionDialog | null) => void
-  runResolve: (notice: VehicleNotice, status: 'DONE' | 'DISMISSED', workshopOrderId?: string) => Promise<void>
+  runResolve: (notice: VehicleNotice, status: 'DONE' | 'DISMISSED', workshopOrderId?: string | null) => Promise<void>
 }
 
 /** Dialog state and the resolve call shared by the panel buttons and the Cmd+K links. */
@@ -154,11 +154,11 @@ function useNoticeResolution(
   const { t } = useTranslation('vehicles')
   const [dialog, setDialog] = useState<SectionDialog | null>(null)
   const runResolve = useCallback(
-    async (notice: VehicleNotice, status: 'DONE' | 'DISMISSED', workshopOrderId?: string) => {
+    async (notice: VehicleNotice, status: 'DONE' | 'DISMISSED', workshopOrderId?: string | null) => {
       try {
         await resolveAsync({
           id: notice.id,
-          data: workshopOrderId ? { status, workshop_order_id: workshopOrderId } : { status },
+          data: workshopOrderId === undefined ? { status } : { status, workshop_order_id: workshopOrderId },
         })
         toast.success(t('notices.resolved'))
         setDialog(null)
@@ -194,7 +194,7 @@ function NoticeDialogs({
   orders: readonly NoticeOrderChoice[]
   busy: boolean
   onClose: () => void
-  onConfirmDone: (notice: VehicleNotice, orderId: string | undefined) => void
+  onConfirmDone: (notice: VehicleNotice, orderId: string | null) => void
 }) {
   const closeOnDismiss = (next: boolean) => {
     if (!next) onClose()

@@ -215,14 +215,6 @@ describe('VehicleNoticeService', () => {
       });
     });
 
-    it('rejects a non-writer role with 403', async () => {
-      const { service } = buildService('TECH');
-
-      await expect(
-        service.update(vehicleId, noticeId, { title: 'x' }),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-    });
-
     it('throws NotFound for an unknown notice', async () => {
       const { service, tx } = buildService();
       tx.vehicleNotice.findFirst.mockResolvedValue(null);
@@ -337,14 +329,54 @@ describe('VehicleNoticeService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
     });
 
-    it('rejects a non-writer role with 403', async () => {
-      const { service } = buildService('TECH');
+    it('links no order when the caller sends an explicit null, even for a planned notice', async () => {
+      const { service, tx } = buildService('ADMIN');
+      const before = noticeRow({ resolved_workshop_order_id: 'order-9' });
+      tx.vehicleNotice.findFirst
+        .mockResolvedValueOnce(before)
+        .mockResolvedValueOnce({
+          ...before,
+          status: VehicleNoticeStatus.DONE,
+          resolved_workshop_order_id: null,
+        });
+      tx.vehicleNotice.updateMany.mockResolvedValue({ count: 1 });
 
-      await expect(
+      await service.resolve(
+        vehicleId,
+        noticeId,
+        { status: 'DONE', workshop_order_id: null } as never,
+        ['site-1'],
+      );
+
+      expect(tx.workshopOrder.findFirst).not.toHaveBeenCalled();
+      expect(
+        tx.vehicleNotice.updateMany.mock.calls[0][0].data
+          .resolved_workshop_order_id,
+      ).toBeNull();
+    });
+  });
+
+  it.each([
+    [
+      'create',
+      (service: VehicleNoticeService) =>
+        service.create(vehicleId, { type: 'REMARK', title: 'x' } as never),
+    ],
+    [
+      'update',
+      (service: VehicleNoticeService) =>
+        service.update(vehicleId, noticeId, { title: 'x' }),
+    ],
+    [
+      'resolve',
+      (service: VehicleNoticeService) =>
         service.resolve(vehicleId, noticeId, { status: 'DONE' } as never, [
           'site-1',
         ]),
-      ).rejects.toBeInstanceOf(ForbiddenException);
-    });
+    ],
+  ])('rejects a non-writer role on %s with 403', async (_name, call) => {
+    const { service } = buildService('TECH');
+
+    await expect(call(service)).rejects.toBeInstanceOf(ForbiddenException);
   });
 });

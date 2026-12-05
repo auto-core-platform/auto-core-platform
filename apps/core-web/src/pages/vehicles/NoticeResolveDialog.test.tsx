@@ -45,7 +45,7 @@ describe('NoticeResolveDialog', () => {
 
     fireEvent.click(screen.getByRole('button', { name: deVehicles.notices.resolveDialog.confirm }))
 
-    expect(onConfirm).toHaveBeenCalledExactlyOnceWith(undefined)
+    expect(onConfirm).toHaveBeenCalledExactlyOnceWith(null)
   })
 
   it('closes on cancel without confirming', () => {

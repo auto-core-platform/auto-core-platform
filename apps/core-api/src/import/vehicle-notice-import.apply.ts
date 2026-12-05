@@ -175,10 +175,12 @@ async function updateNotice(
     throw new ApplyRowStaleError();
   }
   const previous = stateOf(before);
+  // A planned notice keeps its title: the campaign task on the order is matched by it.
+  const planned = before.resolved_workshop_order_id !== null;
   const changes = assignImportUpdateFields(
     { ...previous },
     [
-      ['title', payload.title],
+      ...(planned ? [] : ([['title', payload.title]] as const)),
       ['body', payload.body],
       ['due_date', payload.due_date],
       ['due_mileage', payload.due_mileage],
@@ -195,7 +197,13 @@ async function updateNotice(
       tenant_id: ctx.tenantId,
       status: VehicleNoticeStatus.OPEN,
     },
-    data: updateData(changes),
+    data: {
+      ...updateData(changes),
+      // Closed by the import, not by the order: the notice no longer points at it.
+      ...(planned && changes.status !== undefined
+        ? { resolved_workshop_order_id: null }
+        : {}),
+    },
   });
   if (count === 0) {
     throw new ApplyRowStaleError();

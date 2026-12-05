@@ -16,7 +16,7 @@ type NoticeResolveDialogProps = {
   orders: readonly NoticeOrderChoice[]
   busy: boolean
   onOpenChange: (open: boolean) => void
-  onConfirm: (workshopOrderId: string | undefined) => void
+  onConfirm: (workshopOrderId: string | null) => void
 }
 
 /** Short dialog for "Erledigt" on a campaign or recall: the order that did the work is optional. */
@@ -57,7 +57,7 @@ export function NoticeResolveDialog({
           <Button variant='outline' onClick={() => onOpenChange(false)}>
             {t('notices.resolveDialog.cancel')}
           </Button>
-          <Button disabled={busy} onClick={() => onConfirm(choice === NO_ORDER ? undefined : choice)}>
+          <Button disabled={busy} onClick={() => onConfirm(choice === NO_ORDER ? null : choice)}>
             {t('notices.resolveDialog.confirm')}
           </Button>
         </DialogFooter>

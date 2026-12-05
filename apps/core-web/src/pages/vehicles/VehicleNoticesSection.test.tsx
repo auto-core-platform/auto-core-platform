@@ -18,9 +18,9 @@ vi.mock('./NoticeResolveDialog', () => ({
     onConfirm,
   }: {
     plannedOrderId: string | null
-    onConfirm: (orderId: string | undefined) => void
+    onConfirm: (orderId: string | null) => void
   }) => (
-    <button data-testid='resolve-dialog' onClick={() => onConfirm(plannedOrderId ?? undefined)}>
+    <button data-testid='resolve-dialog' onClick={() => onConfirm(plannedOrderId)}>
       resolve:{plannedOrderId ?? 'none'}
     </button>
   ),
@@ -78,7 +78,7 @@ describe('VehicleNoticesSection', () => {
     expect(screen.getByTestId('resolve-dialog').textContent).toBe('resolve:none')
     fireEvent.click(screen.getByTestId('resolve-dialog'))
 
-    await waitFor(() => expect(resolveMutation).toHaveBeenCalledWith({ id: 'n-1', data: { status: 'DONE' } }))
+    await waitFor(() => expect(resolveMutation).toHaveBeenCalledWith({ id: 'n-1', data: { status: 'DONE', workshop_order_id: null } }))
     expect(toast.success).toHaveBeenCalledWith(deVehicles.notices.resolved)
   })
 

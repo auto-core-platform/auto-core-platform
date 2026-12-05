@@ -1,5 +1,7 @@
 import { VehicleNoticeStatus } from '@prisma/client';
+import { ConflictException } from '@nestjs/common';
 import {
+  assertNoticeTaskTitleKept,
   completeNoticesForOrder,
   releaseNoticesForDeletedTask,
 } from './vehicle-notice-order-completion.js';
@@ -126,5 +128,42 @@ describe('releaseNoticesForDeletedTask', () => {
     );
 
     expect(tx.vehicleNotice.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('assertNoticeTaskTitleKept', () => {
+  const title = noticeTaskTitle(notice('n-1'));
+
+  it('rejects renaming the campaign task of a planned notice', async () => {
+    const tx = buildTx([notice('n-1')], []);
+
+    await expect(
+      assertNoticeTaskTitleKept(
+        tx as never,
+        'tenant-1',
+        'order-1',
+        title,
+        'Renamed',
+      ),
+    ).rejects.toBeInstanceOf(ConflictException);
+  });
+
+  it.each([
+    ['an unchanged title', title, title, [notice('n-1')]],
+    ['no title in the update', title, undefined, [notice('n-1')]],
+    ['an ordinary task', 'Oil change', 'Oil and filter', [notice('n-1')]],
+    ['an order without planned notices', title, 'Renamed', []],
+  ])('allows %s', async (_name, current, next, planned) => {
+    const tx = buildTx(planned, []);
+
+    await expect(
+      assertNoticeTaskTitleKept(
+        tx as never,
+        'tenant-1',
+        'order-1',
+        current,
+        next,
+      ),
+    ).resolves.toBeUndefined();
   });
 });

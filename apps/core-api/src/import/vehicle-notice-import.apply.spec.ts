@@ -198,6 +198,49 @@ describe('applyVehicleNoticeImportRow', () => {
     expect(audits[0].before).toMatchObject({ status: 'OPEN' });
   });
 
+  it('keeps the title of a planned notice and drops its order link when the import closes it', async () => {
+    const { tx, ctx, updates } = setup({
+      notice: storedNotice({ resolved_workshop_order_id: 'order-1' }),
+    });
+
+    await applyVehicleNoticeImportRow(tx, ctx({ update_existing: true }), {
+      row_no: 4,
+      action: 'UPDATE',
+      entity_id: 'notice-1',
+      external_id: 'NOTICE-1',
+      normalized_json: {
+        ...payload,
+        title: 'Renamed in the source system',
+        status: 'DONE',
+        resolved_at: '2020-03-01T08:00:00.000Z',
+      },
+    } as never);
+
+    expect(updates[0].title).toBeUndefined();
+    expect(updates[0]).toMatchObject({
+      status: 'DONE',
+      resolved_workshop_order_id: null,
+    });
+  });
+
+  it('keeps the planned order link while the import leaves the notice open', async () => {
+    const { tx, ctx, updates } = setup({
+      notice: storedNotice({ resolved_workshop_order_id: 'order-1' }),
+    });
+
+    await applyVehicleNoticeImportRow(tx, ctx({ update_existing: true }), {
+      row_no: 5,
+      action: 'UPDATE',
+      entity_id: 'notice-1',
+      external_id: 'NOTICE-1',
+      normalized_json: { ...payload, title: 'Renamed', body: 'New text' },
+    } as never);
+
+    expect(updates[0].title).toBeUndefined();
+    expect(updates[0].body).toBe('New text');
+    expect(updates[0]).not.toHaveProperty('resolved_workshop_order_id');
+  });
+
   it('never touches a notice that is no longer open', async () => {
     const { tx, ctx, updates } = setup({ notice: null });
 

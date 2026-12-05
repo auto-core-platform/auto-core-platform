@@ -62,7 +62,7 @@ describe('WorkshopNoticeTaskService', () => {
 
     expect(task).toEqual({ id: 'task-1' });
     expect(tasks.createTask).toHaveBeenCalledWith('order-1', {
-      title: 'Campaign CAMP-1: Airbag inflator',
+      title: 'CAMP-1: Airbag inflator',
     });
     expect(tx.vehicleNotice.updateMany.mock.calls[0][0].data).toEqual({
       resolved_workshop_order_id: 'order-1',
@@ -126,15 +126,17 @@ describe('WorkshopNoticeTaskService', () => {
   });
 
   it('releases the notice again when the task cannot be created', async () => {
-    const { service, prisma, tasks } = buildService();
+    const { service, tx, tasks } = buildService();
     tasks.createTask.mockRejectedValue(new Error('order is completed'));
 
     await expect(service.addTask('order-1', 'notice-1')).rejects.toThrow(
       'order is completed',
     );
-    expect(prisma.vehicleNotice.updateMany.mock.calls[0][0].data).toEqual({
+    expect(tx.vehicleNotice.updateMany.mock.calls[1][0].data).toEqual({
       resolved_workshop_order_id: null,
     });
+    // planning and the release are both audited
+    expect(tx.auditLog.create).toHaveBeenCalledTimes(2);
   });
 
   it('rejects the TECH role with 403', async () => {
@@ -148,12 +150,12 @@ describe('WorkshopNoticeTaskService', () => {
 });
 
 describe('noticeTaskTitle', () => {
-  it('puts the code first and labels recalls', () => {
+  it('puts the code first and adds no language-specific prefix', () => {
     expect(
       noticeTaskTitle({ type: 'RECALL', external_ref: 'R-9', title: 'Brakes' }),
-    ).toBe('Recall R-9: Brakes');
+    ).toBe('R-9: Brakes');
     expect(
       noticeTaskTitle({ type: 'CAMPAIGN', external_ref: null, title: 'Check' }),
-    ).toBe('Campaign: Check');
+    ).toBe('Check');
   });
 });

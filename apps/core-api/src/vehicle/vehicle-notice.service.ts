@@ -213,8 +213,11 @@ export class VehicleNoticeService {
           message: 'The notice is already resolved.',
         });
       }
+      // Omitted keeps the planned order; an explicit null means "no order".
       const orderId =
-        dto.workshop_order_id ?? before.resolved_workshop_order_id;
+        dto.workshop_order_id === undefined
+          ? before.resolved_workshop_order_id
+          : dto.workshop_order_id;
       if (orderId && status === VehicleNoticeStatus.DONE) {
         await this.assertOrderOnVehicle(
           tx,

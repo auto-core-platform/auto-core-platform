@@ -202,6 +202,7 @@ describe('mechanic-task-transitions', () => {
         workshopOrder: {
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
+        vehicleNotice: { findMany: jest.fn().mockResolvedValue([]) },
       } as unknown as Prisma.TransactionClient;
 
       const mockVehicleLedger = {
@@ -226,6 +227,58 @@ describe('mechanic-task-transitions', () => {
         'order-1',
         'site-1',
       );
+    });
+
+    it('closes the planned campaign notice when the mechanic completes the last task (audited)', async () => {
+      const planned = {
+        id: 'notice-1',
+        tenant_id: tenantId,
+        vehicle_id: 'vehicle-1',
+        type: 'CAMPAIGN',
+        title: 'Airbag inflator',
+        external_ref: 'CAMP-1',
+        status: 'OPEN',
+        resolved_at: null,
+        resolved_workshop_order_id: 'order-1',
+      };
+      const mockTx = {
+        $queryRaw: jest.fn().mockResolvedValue([]),
+        workshopTaskLineItem: { findMany: jest.fn().mockResolvedValue([]) },
+        partsReservation: { findMany: jest.fn().mockResolvedValue([]) },
+        laborEntry: { updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+        workshopTask: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+          findMany: jest
+            .fn()
+            .mockResolvedValue([{ title: 'CAMP-1: Airbag inflator' }]),
+        },
+        workshopOrder: {
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        vehicleNotice: {
+          findMany: jest.fn().mockResolvedValue([planned]),
+          updateMany: jest.fn().mockResolvedValue({ count: 1 }),
+        },
+        auditLog: { create: jest.fn() },
+      } as unknown as Prisma.TransactionClient;
+      const mockVehicleLedger = {
+        completeStockPrep: jest.fn().mockResolvedValue(undefined),
+      } as unknown as VehicleLedgerService;
+
+      await completeLaborAndTask(mockTx, mockVehicleLedger, {
+        tenantId,
+        siteId: 'site-1',
+        taskId,
+        orderId: 'order-1',
+        openEntryId: 'entry-1',
+        allOtherTasksDone: true,
+      });
+
+      expect(
+        (mockTx.vehicleNotice.updateMany as jest.Mock).mock.calls[0][0].data
+          .status,
+      ).toBe('DONE');
+      expect(mockTx.auditLog.create).toHaveBeenCalledTimes(1);
     });
   });
 });
