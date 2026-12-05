@@ -97,7 +97,7 @@ export async function seedUiAuditHr(
 }
 
 /** Leave is charged against the work schedule, so every employee gets a Mon–Fri schedule. */
-async function ensureWorkSchedules(
+export async function ensureWorkSchedules(
   ctx: UiAuditSeedContext,
   employees: { id: string }[],
 ) {

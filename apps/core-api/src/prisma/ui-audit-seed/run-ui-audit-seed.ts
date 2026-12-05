@@ -15,8 +15,6 @@
  * - /finance/accounting-export-readiness: defaults to the previous calendar month, and all seed
  *   documents are dated around today. Pick the current month in the filter to see them.
  * - /workshop/intake: a search form, not a list; it lists results only after a search.
- * - "Mein Urlaub" / own clock in /hr: belong to the signed-in user's own employee record.
- *   The admin login has none; the team views on the same pages show the seed data.
  * Not seeded at all: articles below minimum stock. The schema has no minimum stock field.
  */
 import 'dotenv/config';
