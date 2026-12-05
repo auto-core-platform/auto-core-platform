@@ -41,7 +41,11 @@ describe('Labor standard time import (e2e)', () => {
     auditEntityTypes: ['LaborFitment'],
   });
 
-  async function createOperation(tenantId: string, code = 'EX-001') {
+  async function createOperation(
+    tenantId: string,
+    code = 'EX-001',
+    makeBrandId?: number,
+  ) {
     return createTenantAwarePrisma(
       suite.basePrisma,
       tenantId,
@@ -52,6 +56,7 @@ describe('Labor standard time import (e2e)', () => {
         description: 'Synthetic operation',
         standard_aw: 1,
         hourly_rate: 100,
+        make_brand_id: makeBrandId,
       },
     });
   }
@@ -130,6 +135,27 @@ describe('Labor standard time import (e2e)', () => {
     const rows = await times.rowsOf(job.id);
     expect(rows[0].errors[0].code).toBe('LABOR_OPERATION_UNKNOWN');
     expect(rows[4].errors[0].code).toBe('IMPORT_NATURAL_KEY_CONFLICT');
+  });
+
+  it('rejects a row whose operation belongs to another make with the same prefix', async () => {
+    const brand = await createTenantAwarePrisma(
+      suite.basePrisma,
+      suite.tenant.tenantId,
+    ).brand.create({
+      data: {
+        tenant_id: suite.tenant.tenantId,
+        name: 'Example Motor',
+        normalized_name: 'EXAMPLEMOTOR',
+        isVehicleMake: true,
+        isPartManufacturer: false,
+      },
+    });
+    await createOperation(suite.tenant.tenantId, 'EX-001', brand.id);
+    const job = await times.dryRun([timeRow({ make: 'Example Make' })]);
+    expect(job.totals).toMatchObject({ create: 0, error: 1 });
+    expect((await times.rowsOf(job.id))[0].errors[0].code).toBe(
+      'IMPORT_LABOR_CODE_OTHER_MAKE',
+    );
   });
 
   it('keeps fitments created by other means when the key differs', async () => {

@@ -258,6 +258,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The model year is invalid. Enter a year between 1900 and 2100.',
   LABOR_CATEGORY_UNKNOWN:
     'The labor category was not found. Check the category; the row is imported without it.',
+  LABOR_FITMENT_KEY_CONFLICT:
+    'The external ID is already linked to a fitment with another make, model, years or engine. Check the row.',
+  LABOR_FITMENT_STANDARD_AW_INVALID:
+    'The standard time must be greater than zero (max. 2 decimals).',
   LABOR_OPERATION_UNKNOWN:
     'The labor operation was not found. Check make and code or import the operation first.',
   LABOR_PRICE_GROUP_UNKNOWN:

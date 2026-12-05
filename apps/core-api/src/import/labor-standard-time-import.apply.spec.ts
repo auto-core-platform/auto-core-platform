@@ -1,4 +1,5 @@
 import { ImportEntityType, ImportRowAction, Prisma } from '@prisma/client';
+import { ApplyRowStaleError } from './import-apply.errors.js';
 import type { ImportAuditWriter } from './import-audit.writer.js';
 import { applyStandardTimeImportRow } from './labor-standard-time-import.apply.js';
 
@@ -90,7 +91,7 @@ describe('labor standard time import apply', () => {
         external_id: 'ST-1',
         normalized_json: payload,
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(ApplyRowStaleError);
     expect(tx.laborFitment.create).not.toHaveBeenCalled();
   });
 
@@ -133,6 +134,6 @@ describe('labor standard time import apply', () => {
         external_id: 'ST-1',
         normalized_json: payload,
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow(ApplyRowStaleError);
   });
 });

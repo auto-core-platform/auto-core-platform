@@ -37,7 +37,8 @@ function context(
 ): StandardTimeMatchContext {
   return {
     mappingByExternalId: new Map(),
-    operationByCode: new Map([['ex-001', 'op-1']]),
+    operationByCode: new Map([['ex-001', { id: 'op-1', make_brand_id: 1 }]]),
+    brandIdByMake: new Map([[laborMakeKey('Example Make'), 1]]),
     fitmentByKey: new Map(),
     fitmentIds: new Set(),
     canonicalMakeByKey: new Map(),
@@ -76,7 +77,7 @@ describe('labor standard time import logic', () => {
 
   it('resolves the operation with a configured make prefix', () => {
     const ctx = context({
-      operationByCode: new Map([['xm-001', 'op-9']]),
+      operationByCode: new Map([['xm-001', { id: 'op-9', make_brand_id: 1 }]]),
       makePrefixes: { [laborMakeKey('Example Make')]: 'XM-' },
     });
     expect(plan(1, record(), ctx).normalized).toMatchObject({
@@ -88,6 +89,21 @@ describe('labor standard time import logic', () => {
     const result = plan(1, record({ code: '999' }), context());
     expect(result.action).toBe(ImportRowAction.ERROR);
     expect(result.errors[0]).toMatchObject({ code: 'LABOR_OPERATION_UNKNOWN' });
+  });
+
+  it('rejects an operation of another make that shares the prefix', () => {
+    const result = plan(1, record({ make: 'Example Motor' }), context());
+    expect(result.action).toBe(ImportRowAction.ERROR);
+    expect(result.errors[0].code).toBe('IMPORT_LABOR_CODE_OTHER_MAKE');
+  });
+
+  it('accepts an operation without make brand', () => {
+    const ctx = context({
+      operationByCode: new Map([
+        ['ex-001', { id: 'op-1', make_brand_id: null }],
+      ]),
+    });
+    expect(plan(1, record(), ctx).action).toBe(ImportRowAction.CREATE);
   });
 
   it('rejects year_from after year_to', () => {

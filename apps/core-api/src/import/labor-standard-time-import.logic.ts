@@ -37,7 +37,9 @@ export type StandardTimeFitmentSnapshot = {
 export type StandardTimeMatchContext = {
   mappingByExternalId: Map<string, string>;
   /** Operation ids by lower-case, make-prefixed code. */
-  operationByCode: Map<string, string>;
+  operationByCode: Map<string, { id: string; make_brand_id: number | null }>;
+  /** Make brand ids by canonical make key. */
+  brandIdByMake: Map<string, number>;
   /** Fitments of the tenant by their match key. */
   fitmentByKey: Map<string, StandardTimeFitmentSnapshot>;
   fitmentIds: Set<string>;
@@ -116,7 +118,7 @@ export function normalizeStandardTimeRow(
   const standardAw = parseStandardAw(cell(record, mapping, 'standard_aw'));
   if (standardAw === null) {
     issues.push({
-      code: IMPORT_ERROR_CODES.INVALID_STANDARD_AW,
+      code: 'LABOR_FITMENT_STANDARD_AW_INVALID',
       message: 'standard_aw must be a positive amount with 2 decimals',
       field: 'standard_aw',
     });
@@ -174,6 +176,18 @@ export function standardTimeKey(
   ]);
 }
 
+function operationMatchesMake(
+  operation: { make_brand_id: number | null },
+  make: string,
+  context: StandardTimeMatchContext,
+): boolean {
+  if (operation.make_brand_id === null) {
+    return true;
+  }
+  const { canonical } = canonicalLaborMakeKey(make, context.canonicalMakeByKey);
+  return context.brandIdByMake.get(canonical) === operation.make_brand_id;
+}
+
 function rowIssue(
   rowNo: number,
   row: NormalizedStandardTimeRow,
@@ -229,16 +243,24 @@ export function planStandardTimeDryRunRow(
   if (duplicateId) {
     return rowIssue(rowNo, row, duplicateId);
   }
-  const operationId = context.operationByCode.get(
+  const operation = context.operationByCode.get(
     prefixedOperationCode(row.make, row.code, context).toLowerCase(),
   );
-  if (!operationId) {
+  if (!operation) {
     return rowIssue(rowNo, row, {
       code: 'LABOR_OPERATION_UNKNOWN',
       message: 'No operation found for this make and code',
       field: 'code',
     });
   }
+  if (!operationMatchesMake(operation, row.make, context)) {
+    return rowIssue(rowNo, row, {
+      code: IMPORT_ERROR_CODES.LABOR_CODE_OTHER_MAKE,
+      message: 'code belongs to a labor operation of another make',
+      field: 'make',
+    });
+  }
+  const operationId = operation.id;
   const key = standardTimeKey(operationId, row, context.canonicalMakeByKey);
   const first = context.keySeenInFile.get(key);
   context.keySeenInFile.set(key, first ?? rowNo);
@@ -259,7 +281,7 @@ export function planStandardTimeDryRunRow(
     mappedId !== existing?.id
   ) {
     return rowIssue(rowNo, row, {
-      code: IMPORT_ERROR_CODES.LABOR_CODE_CONFLICT,
+      code: 'LABOR_FITMENT_KEY_CONFLICT',
       message: 'external_id is mapped to a fitment with another key',
       field: 'external_id',
     });

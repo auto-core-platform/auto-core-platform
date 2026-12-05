@@ -26,22 +26,26 @@ async function loadContext(
   sourceSystem: string,
   options: ImportJobOptions,
 ): Promise<StandardTimeMatchContext> {
-  const [mappings, operations, fitments, { canonicalMakeByKey }] =
-    await Promise.all([
-      prisma.externalIdMapping.findMany({
-        where: {
-          tenant_id: tenantId,
-          entity_type: ImportEntityType.LABOR_STANDARD_TIME,
-          source_system: sourceSystem,
-        },
-      }),
-      prisma.laborOperation.findMany({
-        where: { tenant_id: tenantId },
-        select: { id: true, code: true },
-      }),
-      prisma.laborFitment.findMany({ where: { tenant_id: tenantId } }),
-      loadLaborMakeLookup(prisma, tenantId),
-    ]);
+  const [
+    mappings,
+    operations,
+    fitments,
+    { canonicalMakeByKey, brandIdByMake },
+  ] = await Promise.all([
+    prisma.externalIdMapping.findMany({
+      where: {
+        tenant_id: tenantId,
+        entity_type: ImportEntityType.LABOR_STANDARD_TIME,
+        source_system: sourceSystem,
+      },
+    }),
+    prisma.laborOperation.findMany({
+      where: { tenant_id: tenantId },
+      select: { id: true, code: true, make_brand_id: true },
+    }),
+    prisma.laborFitment.findMany({ where: { tenant_id: tenantId } }),
+    loadLaborMakeLookup(prisma, tenantId),
+  ]);
   const fitmentByKey: StandardTimeMatchContext['fitmentByKey'] = new Map();
   for (const fitment of fitments) {
     fitmentByKey.set(
@@ -58,8 +62,12 @@ async function loadContext(
       mappings.map((row) => [row.external_id, row.entity_id]),
     ),
     operationByCode: new Map(
-      operations.map((o) => [o.code.toLowerCase(), o.id]),
+      operations.map((o) => [
+        o.code.toLowerCase(),
+        { id: o.id, make_brand_id: o.make_brand_id },
+      ]),
     ),
+    brandIdByMake,
     fitmentByKey,
     fitmentIds: new Set(fitments.map((f) => f.id)),
     canonicalMakeByKey,

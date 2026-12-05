@@ -335,6 +335,8 @@
   "LIST_CURSOR_STOCK_FILTER_REQUIRED": "Für listenbasiertes Paging beim Fahrzeugbestand ist ein Bestandsstatus-Filter erforderlich (ohne Entwurfszeilen).",
   "KEYS_COMPLETE": "Schlüssel vollständig.",
   "LABOR_CATEGORY_UNKNOWN": "Die Arbeitskategorie wurde nicht gefunden. Bitte prüfen Sie die Kategorie; der Import erfolgt ohne Kategorie.",
+  "LABOR_FITMENT_KEY_CONFLICT": "Die externe ID gehört bereits zu einer Zuordnung mit anderer Marke, anderem Modell, Baujahr oder Motor. Bitte prüfen Sie die Zeile.",
+  "LABOR_FITMENT_STANDARD_AW_INVALID": "Die Vorgabezeit muss größer als null sein (max. 2 Nachkommastellen).",
   "LABOR_OPERATION_UNKNOWN": "Der Arbeitsvorgang wurde nicht gefunden. Bitte prüfen Sie Marke und Code oder importieren Sie den Vorgang zuerst.",
   "LABOR_PRICE_GROUP_UNKNOWN": "Die Arbeitspreisgruppe wurde nicht gefunden. Bitte prüfen Sie den Code; der Kunde wird ohne Preisgruppe importiert.",
   "LABOR_NOT_AVAILABLE": "Arbeitsposition erfordert einen konfigurierten Arbeitsvorgang.",

@@ -187,7 +187,7 @@
     "TYRE_SET": "Reifensätze",
     "VENDOR": "Lieferant",
     "PART": "Teile",
-    "LABOR_STANDARD_TIME": "Arbeitszeiten",
+    "LABOR_STANDARD_TIME": "Vorgabezeiten",
     "LABOR_PRICE_GROUP": "Arbeitspreisgruppen"
   },
   "importField": {
