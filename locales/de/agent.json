@@ -83,7 +83,12 @@
     "approveSuccess": "Vorschlag genehmigt",
     "rejectSuccess": "Vorschlag abgelehnt",
     "approveError": "Fehler beim Genehmigen des Vorschlags",
-    "rejectError": "Fehler beim Ablehnen des Vorschlags"
+    "rejectError": "Fehler beim Ablehnen des Vorschlags",
+    "targetUnknown": "Datensatz",
+    "actionType": "Aktionstyp",
+    "copyId": "Kopieren",
+    "copied": "Kopiert",
+    "copyFailed": "Kopieren fehlgeschlagen"
   },
   "rejectDialog": {
     "title": "Agenten-Vorschlag ablehnen",
@@ -212,6 +217,68 @@
     },
     "warnings": {
       "mileage_decrease": "Kilometerstand ist niedriger als der aktuell erfasste Wert"
+    }
+  },
+  "actionTypes": {
+    "generic": "Agent-Aktion",
+    "workshop_order_add_line": {
+      "label": "Position hinzufügen",
+      "withOrder": "Position zu {{orderNumber}} hinzufügen"
+    },
+    "workshop_order_propose_line": {
+      "label": "Position vorschlagen",
+      "withOrder": "Position zu {{orderNumber}} vorschlagen"
+    },
+    "workshop_order_create": {
+      "label": "Werkstattauftrag anlegen"
+    },
+    "workshop_order_complete": {
+      "label": "Werkstattauftrag abschließen"
+    },
+    "workshop_order_mechanic_finding": {
+      "label": "Mechaniker-Befund erfassen"
+    },
+    "workshop_order_propose_mechanic_finding": {
+      "label": "Mechaniker-Befund vorschlagen"
+    },
+    "workshop_booking_package": {
+      "label": "Werkstatt-Terminpaket buchen"
+    },
+    "workshop_public_appointment": {
+      "label": "Online-Termin übernehmen"
+    },
+    "workshop_estimate_send": {
+      "label": "Kostenvoranschlag senden"
+    },
+    "estimate_send_customer_message": {
+      "label": "Nachricht zum Kostenvoranschlag senden"
+    },
+    "invoice_create_draft_from_workshop_order": {
+      "label": "Rechnungsentwurf aus Auftrag erstellen"
+    },
+    "invoice_issue": {
+      "label": "Rechnung ausstellen"
+    },
+    "customer_create": {
+      "label": "Kunden anlegen"
+    },
+    "customer_update": {
+      "label": "Kundendaten ändern"
+    },
+    "vehicle_create": {
+      "label": "Fahrzeug anlegen"
+    },
+    "sales_order_apply_discount": {
+      "label": "Rabatt gewähren"
+    },
+    "purchase_order_propose_draft": {
+      "label": "Bestellentwurf vorschlagen"
+    },
+    "registration_intake_apply": {
+      "label": "Zulassungsdaten übernehmen"
+    },
+    "payment_refund_customer": {
+      "label": "Erstattung an Kunden"
     }
   }
 }

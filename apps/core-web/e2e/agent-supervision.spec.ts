@@ -193,6 +193,29 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
     await expectNoCriticalA11yViolations(page)
   })
 
+  for (const width of [1440, 768, 375]) {
+    test(`WHEN the inbox is opened at ${width}px THEN cards show plain-language titles and the ids only under details`, async ({ page }, testInfo) => {
+      test.setTimeout(90_000)
+      await page.setViewportSize({ width, height: 900 })
+      const corePage = new AutoCorePage(page, DE_AGENT.header.title)
+      await corePage.navigate('/agent/supervision')
+      await waitForSupervisionShell(page)
+
+      const card = page.getByTestId('proposal-card-prop-1')
+      await expect(card.getByText(DE_AGENT.actionTypes.sales_order_apply_discount.label)).toBeVisible()
+      await expect(card.getByText('sales_order.apply_discount')).toHaveCount(0)
+      await expect(card.getByText('11111111-1111-1111-1111-111111111111')).toHaveCount(0)
+      await expect(page.getByTestId('proposal-id-prop-1')).toHaveCount(0)
+      await testInfo.attach(`aut-1225-inbox-titles-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+
+      await page.getByTestId('toggle-preview-prop-1').click()
+      await expect(page.getByTestId('proposal-id-prop-1')).toBeVisible()
+      await expect(page.getByTestId('action-type-prop-1')).toHaveText('sales_order.apply_discount')
+      await expect(page.getByTestId('trace-btn-prop-1')).toBeVisible()
+      await testInfo.attach(`aut-1225-details-ids-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+    })
+  }
+
   test('switches tabs to Activity view, exercises date filters, and passes axe a11y', async ({ page }) => {
     const corePage = new AutoCorePage(page, DE_AGENT.header.title)
     await corePage.navigate('/agent/supervision')
