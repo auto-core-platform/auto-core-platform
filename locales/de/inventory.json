@@ -90,7 +90,8 @@
       "part": "Teil",
       "description": "Beschreibung",
       "storageLocation": "Lagerort",
-      "price": "Preis"
+      "price": "Preis",
+      "defaultLocation": "Standardplatz"
     },
     "notAvailable": "k. A."
   },
@@ -154,6 +155,20 @@
         "earlierOperations": "Frühere ({{count}})"
       }
     }
+  },
+  "moveStock": {
+    "action": "Umlagern",
+    "paletteDescription": "Bestand umlagern",
+    "title": "Umlagern",
+    "from": "Von Lagerplatz",
+    "to": "Nach Lagerplatz",
+    "selectBin": "Lagerplatz wählen",
+    "quantity": "Menge",
+    "setDefault": "Als Standardplatz setzen",
+    "submit": "Umlagern",
+    "validation": "Zwei verschiedene Lagerplätze und eine Menge über 0 angeben.",
+    "success": "Bestand umgelagert",
+    "failed": "Umlagern fehlgeschlagen"
   },
   "addItemDialog": {
     "trigger": "Artikel",

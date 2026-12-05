@@ -21,6 +21,10 @@ export interface TableCleaner {
  */
 export const TABLE_CLEANERS: TableCleaner[] = [
   {
+    table: 'catalog_item_default_locations',
+    clean: (p) => p.catalogItemDefaultLocation.deleteMany(),
+  },
+  {
     table: 'scanner_request_logs',
     clean: (p) => p.scannerRequestLog.deleteMany(),
   },

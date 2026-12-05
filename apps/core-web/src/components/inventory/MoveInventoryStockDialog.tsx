@@ -1,0 +1,170 @@
+import * as React from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+import { useMoveInventoryStock } from '@/api/inventory'
+import { useLocations } from '@/api/locations'
+import type { InventoryItem } from '@/api/types'
+import { SubmitButtonPending } from '@/components/data-table/data-table-states'
+import { Checkbox } from '@/components/ui/checkbox'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { getErrorMessage } from '@/lib/error-utils'
+
+type MoveInventoryStockDialogProps = {
+  item: Pick<InventoryItem, 'id' | 'sku' | 'name'>
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onDone: () => void
+}
+
+/** The move form is valid with two different bins and a positive quantity. */
+export function isMoveFormValid(fromId: string, toId: string, quantity: number): boolean {
+  return Boolean(fromId) && Boolean(toId) && fromId !== toId && Number.isFinite(quantity) && quantity > 0
+}
+
+function BinSelect({
+  id,
+  label,
+  placeholder,
+  value,
+  onChange,
+  bins,
+}: {
+  id: string
+  label: string
+  placeholder: string
+  value: string
+  onChange: (value: string) => void
+  bins: Array<{ id: string; name: string }>
+}) {
+  return (
+    <div className="grid gap-2">
+      <Label htmlFor={id}>{label}</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger id={id} className="min-h-11 sm:min-h-9">
+          <SelectValue placeholder={placeholder} />
+        </SelectTrigger>
+        <SelectContent>
+          {bins.map((bin) => (
+            <SelectItem key={bin.id} value={bin.id} className="min-h-11 sm:min-h-8">
+              {bin.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+    </div>
+  )
+}
+
+/** "Umlagern": moves free stock of one article between two bins of the active site (permission `stock.move`). */
+export function MoveInventoryStockDialog({ item, open, onOpenChange, onDone }: MoveInventoryStockDialogProps) {
+  const { t } = useTranslation('inventory')
+  const moveMutation = useMoveInventoryStock(item.id)
+  const { data: locations } = useLocations({ enabled: open })
+  const bins = React.useMemo(
+    () => (locations ?? []).filter((location) => location.type === 'bin'),
+    [locations],
+  )
+  const [fromId, setFromId] = React.useState('')
+  const [toId, setToId] = React.useState('')
+  const [quantity, setQuantity] = React.useState('')
+  const [setAsDefault, setSetAsDefault] = React.useState(false)
+  const [error, setError] = React.useState<string | null>(null)
+
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const amount = Number(quantity.replace(',', '.'))
+    if (!isMoveFormValid(fromId, toId, amount)) {
+      setError(t('moveStock.validation'))
+      return
+    }
+    setError(null)
+    try {
+      await moveMutation.mutateAsync({ fromLocationId: fromId, toLocationId: toId, quantity: amount, setAsDefault })
+      toast.success(t('moveStock.success'))
+      onDone()
+      onOpenChange(false)
+    } catch (failure: unknown) {
+      setError(getErrorMessage(failure, t('moveStock.failed')))
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-[425px]">
+        <form onSubmit={handleSubmit} noValidate>
+          <DialogHeader>
+            <DialogTitle>{t('moveStock.title')}</DialogTitle>
+            <DialogDescription className="break-words">
+              {item.sku} · {item.name}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-4 py-4">
+            <BinSelect
+              id="move-from"
+              label={t('moveStock.from')}
+              placeholder={t('moveStock.selectBin')}
+              value={fromId}
+              onChange={setFromId}
+              bins={bins}
+            />
+            <BinSelect
+              id="move-to"
+              label={t('moveStock.to')}
+              placeholder={t('moveStock.selectBin')}
+              value={toId}
+              onChange={setToId}
+              bins={bins.filter((bin) => bin.id !== fromId)}
+            />
+            <div className="grid gap-2">
+              <Label htmlFor="move-quantity">{t('moveStock.quantity')}</Label>
+              <Input
+                id="move-quantity"
+                inputMode="decimal"
+                className="min-h-11 sm:min-h-9"
+                value={quantity}
+                onChange={(event) => setQuantity(event.target.value)}
+              />
+            </div>
+            <label htmlFor="move-default" className="flex min-h-11 items-center gap-3 text-sm">
+              <Checkbox
+                id="move-default"
+                checked={setAsDefault}
+                onCheckedChange={(checked) => setSetAsDefault(checked === true)}
+              />
+              {t('moveStock.setDefault')}
+            </label>
+            {error ? (
+              <p role="alert" className="text-sm text-destructive">
+                {error}
+              </p>
+            ) : null}
+          </div>
+          <DialogFooter>
+            <SubmitButtonPending
+              type="submit"
+              pending={moveMutation.isPending}
+              label={t('moveStock.submit')}
+              className="min-h-11 sm:min-h-9"
+            />
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  )
+}

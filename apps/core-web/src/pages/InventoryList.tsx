@@ -23,6 +23,7 @@ import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 import {
+    InventoryDefaultLocationCell,
     InventoryDescriptionCell,
     InventoryLocationCell,
     InventoryPartCell,
@@ -94,6 +95,13 @@ export default function InventoryList() {
             meta: { label: t('partsList.columns.storageLocation') },
             header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.storageLocation')} />,
             cell: ({ row }) => <InventoryLocationCell item={row.original} />,
+        },
+        {
+            accessorKey: 'default_location',
+            enableSorting: false,
+            meta: { label: t('partsList.columns.defaultLocation') },
+            header: ({ column }) => <DataTableColumnHeader column={column} title={t('partsList.columns.defaultLocation')} />,
+            cell: ({ row }) => <InventoryDefaultLocationCell item={row.original} />,
         },
         {
             accessorKey: 'price',
