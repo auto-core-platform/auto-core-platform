@@ -10,7 +10,7 @@ import { RegistrationIntakeExpiryService } from './registration-intake-expiry.se
 import { REGISTRATION_DOCUMENT_EXTRACTION_PROVIDER } from './registration-document-extraction-provider.js';
 import { createRegistrationDocumentExtractionProvider } from './registration-document-extraction-provider.factory.js';
 import {
-  GcsRegistrationIntakeByteStorage,
+  ObjectRegistrationIntakeByteStorage,
   REGISTRATION_INTAKE_BYTE_STORAGE,
 } from './registration-intake-byte-storage.js';
 import { WorkshopModule } from '../workshop/workshop.module.js';
@@ -30,7 +30,7 @@ import { WorkshopModule } from '../workshop/workshop.module.js';
     },
     {
       provide: REGISTRATION_INTAKE_BYTE_STORAGE,
-      useClass: GcsRegistrationIntakeByteStorage,
+      useClass: ObjectRegistrationIntakeByteStorage,
     },
   ],
   exports: [RegistrationIntakeService, RegistrationIntakeApplyService],
