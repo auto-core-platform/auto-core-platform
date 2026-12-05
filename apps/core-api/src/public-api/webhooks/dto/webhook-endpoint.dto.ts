@@ -1,7 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsEnum,
+  IsInt,
+  Max,
+  Min,
   ArrayMaxSize,
   ArrayUnique,
   IsArray,
@@ -141,6 +144,22 @@ export class ListWebhookDeliveriesQueryDto {
   @IsOptional()
   @IsEnum(WEBHOOK_DELIVERY_STATUSES)
   status?: WebhookDeliveryStatusValue;
+
+  @ApiPropertyOptional({
+    description:
+      'Keyset cursor: only deliveries with a lower sequence (decimal string). Use `nextCursor` of the previous page.',
+  })
+  @IsOptional()
+  @Matches(/^\d{1,18}$/)
+  beforeSequence?: string;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 100, default: 50 })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
 }
 
 export class WebhookDeliveryResponseDto {
@@ -181,6 +200,14 @@ export class WebhookDeliveryResponseDto {
 export class WebhookDeliveryListResponseDto {
   @ApiProperty({ type: [WebhookDeliveryResponseDto] })
   data!: WebhookDeliveryResponseDto[];
+
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Pass as `beforeSequence` for the next page. Null on the last page.',
+  })
+  nextCursor!: string | null;
 }
 
 export class ReplayWebhookDeliveriesDto {

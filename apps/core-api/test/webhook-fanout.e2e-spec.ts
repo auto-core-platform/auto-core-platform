@@ -16,6 +16,7 @@ import {
   WEBHOOK_RETRY_WINDOW_MS,
 } from '../src/public-api/webhooks/webhook-delivery.policy.js';
 import { WebhookDeliveryRunnerService } from '../src/public-api/webhooks/webhook-delivery-runner.service.js';
+import { WEBHOOK_CLOCK } from '../src/public-api/webhooks/webhook-clock.js';
 import {
   WEBHOOK_NETWORK,
   type WebhookPostRequest,
@@ -37,7 +38,25 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const MINUTE_MS = 60_000;
 
 /** Replaces DNS and sockets. `statusByHost` answers per hostname, `down` simulates an unreachable target. */
+/** Simulated wall clock: starts at `at`, moves with real time, and jumps by `virtualMs` per slow send. */
+const clock = {
+  base: new Date(),
+  realBase: Date.now(),
+  virtualMs: 0,
+  set(at: Date) {
+    this.base = at;
+    this.realBase = Date.now();
+    this.virtualMs = 0;
+  },
+  now() {
+    return new Date(
+      this.base.getTime() + (Date.now() - this.realBase) + this.virtualMs,
+    );
+  },
+};
+
 const network = {
+  sendDurationMs: 0,
   statusByHost: new Map<string, number>(),
   down: false,
   posts: [] as WebhookPostRequest[],
@@ -46,6 +65,7 @@ const network = {
   },
   post(req: WebhookPostRequest) {
     this.posts.push(req);
+    clock.virtualMs += this.sendDurationMs;
     if (this.down) {
       return Promise.reject(new Error('connect ECONNREFUSED'));
     }
@@ -58,6 +78,7 @@ const network = {
 function resetNetwork() {
   network.statusByHost.clear();
   network.down = false;
+  network.sendDurationMs = 0;
   network.posts = [];
 }
 
@@ -99,6 +120,8 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
     })
       .overrideProvider(WEBHOOK_NETWORK)
       .useValue(network)
+      .overrideProvider(WEBHOOK_CLOCK)
+      .useValue(clock)
       .compile();
     app = moduleFixture.createNestApplication();
     app.useGlobalPipes(createGlobalValidationPipe());
@@ -224,7 +247,10 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
     return appended;
   }
 
-  const tick = (now: Date = new Date()) => runner.run(now);
+  const tick = (now: Date = new Date()) => {
+    clock.set(now);
+    return runner.run();
+  };
 
   function sent(host: string): Sent[] {
     return network.posts
@@ -432,6 +458,7 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
   describe('scenario 3: a dead letter on a quiet endpoint disables it until it is re-enabled', () => {
     it('disables on a 401 when nothing was delivered in 72 h, stops POSTing and resumes in order after enable', async () => {
       const target = await createEndpoint();
+      const healthy = await createEndpoint();
       network.statusByHost.set(target.host, 401);
       const events = [
         await appendEvent(),
@@ -457,7 +484,9 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
         .get('/webhook-endpoints')
         .set('Authorization', owner)
         .expect(200);
-      expect(list.body.data[0]).toMatchObject({
+      expect(
+        list.body.data.find((row: { id: string }) => row.id === target.id),
+      ).toMatchObject({
         id: target.id,
         enabled: false,
         disabledReason: 'AUTH_FAILURES',
@@ -466,6 +495,12 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
       const later = await appendEvent();
       await tick();
       expect(sent(target.host)).toHaveLength(1);
+
+      // The healthy endpoint keeps receiving; the disabled one only queues the event.
+      expect(sent(healthy.host)).toHaveLength(4);
+      expect(
+        (await deliveries(target.id)).map((row) => row.domain_event_id),
+      ).toContain(later.eventId);
 
       network.statusByHost.set(target.host, 204);
       const enabled = await http()
@@ -487,6 +522,37 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
         events[2].sequence.toString(),
         later.sequence.toString(),
       ]);
+    });
+
+    it('signs with the time of each send, not the start of the run', async () => {
+      const target = await createEndpoint();
+      network.sendDurationMs = 6 * MINUTE_MS;
+      await appendEvent();
+      await appendEvent();
+      await appendEvent();
+
+      await tick();
+
+      const posts = network.posts.filter(
+        (post) => post.hostname === target.host,
+      );
+      expect(posts).toHaveLength(3);
+      const stamps = posts.map((post) =>
+        Number(post.headers['webhook-timestamp']),
+      );
+      expect(stamps[1] - stamps[0]).toBeGreaterThanOrEqual(6 * 60 - 1);
+      expect(stamps[2] - stamps[1]).toBeGreaterThanOrEqual(6 * 60 - 1);
+      // Each signature is within the 5 minute tolerance of the moment it was sent.
+      posts.forEach((post, index) => {
+        const sentAt = new Date(stamps[index] * 1000 + 1000);
+        expect(
+          verifyWebhook([target.secret], post.headers, post.body, sentAt),
+        ).toBe(true);
+      });
+      const rows = await deliveries(target.id);
+      expect(
+        rows[2].delivered_at!.getTime() - rows[0].delivered_at!.getTime(),
+      ).toBeGreaterThanOrEqual(12 * MINUTE_MS - 1000);
     });
 
     it('keeps an endpoint enabled when it delivered within 72 h, and disables it after a quiet period', async () => {
@@ -672,6 +738,72 @@ describe('Webhook fan-out, retry, DLQ and replay (e2e, AUT-1157)', () => {
         .send({ fromSequence: '0' })
         .expect(403);
       expect(off.body.code).toBe('PUBLIC_API_WRITE_DISABLED');
+    });
+
+    it('pages deliveries by sequence with a cursor', async () => {
+      const target = await createEndpoint();
+      const events = [
+        await appendEvent(),
+        await appendEvent(),
+        await appendEvent(),
+        await appendEvent(),
+        await appendEvent(),
+      ];
+      await tick();
+      const path = `/webhook-endpoints/${target.id}/deliveries`;
+
+      const first = await http()
+        .get(`${path}?limit=2`)
+        .set('Authorization', owner)
+        .expect(200);
+      const second = await http()
+        .get(`${path}?limit=2&beforeSequence=${first.body.nextCursor}`)
+        .set('Authorization', owner)
+        .expect(200);
+      const third = await http()
+        .get(`${path}?limit=2&beforeSequence=${second.body.nextCursor}`)
+        .set('Authorization', owner)
+        .expect(200);
+
+      const sequences = [first, second, third].flatMap((page) =>
+        page.body.data.map((row: { sequence: string }) => row.sequence),
+      );
+      expect(sequences).toEqual(
+        [...events].reverse().map((event) => event.sequence.toString()),
+      );
+      expect(first.body.nextCursor).toBe(events[3].sequence.toString());
+      expect(third.body.nextCursor).toBeNull();
+      await http()
+        .get(`${path}?limit=0`)
+        .set('Authorization', owner)
+        .expect(400);
+      await http()
+        .get(`${path}?beforeSequence=x`)
+        .set('Authorization', owner)
+        .expect(400);
+    });
+
+    it('writes an audit entry for a replay', async () => {
+      const target = await createEndpoint();
+      const event = await appendEvent();
+
+      await http()
+        .post(`/webhook-endpoints/${target.id}/replay`)
+        .set('Authorization', owner)
+        .send({ fromSequence: event.sequence.toString() })
+        .expect(200);
+
+      const entries = await tenantPrisma.auditLog.findMany({
+        where: { entity_type: 'WebhookEndpoint', entity_id: target.id },
+      });
+      expect(entries.map((entry) => entry.after)).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            replayFromSequence: event.sequence.toString(),
+            created: 1,
+          }),
+        ]),
+      );
     });
 
     it('lists deliveries of an endpoint with their status', async () => {

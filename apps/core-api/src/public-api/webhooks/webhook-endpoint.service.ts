@@ -7,11 +7,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import {
-  AuditLogAction,
-  type WebhookDeliveryStatus,
-  type WebhookEndpoint,
-} from '@prisma/client';
+import { AuditLogAction, type WebhookEndpoint } from '@prisma/client';
 import { AuditService } from '../../audit/audit.service.js';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import type { PermissionId } from '../../permissions/permission-catalogue.js';
@@ -19,6 +15,7 @@ import { PermissionResolver } from '../../permissions/permission-resolver.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type {
   CreateWebhookEndpointDto,
+  ListWebhookDeliveriesQueryDto,
   ReplayWebhookDeliveriesDto,
   WebhookDeliveryListResponseDto,
   WebhookReplayResponseDto,
@@ -51,7 +48,7 @@ export const WEBHOOK_PREVIOUS_SECRET_GRACE_MS = 24 * 60 * 60 * 1000;
 export const REPLAY_MAX_EVENTS = 1000;
 /** ADR-0042: replay covers events from the last 30 days. */
 export const REPLAY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
-const DELIVERY_LIST_LIMIT = 100;
+const DELIVERY_PAGE_SIZE = 50;
 
 const DENIED_MESSAGE = 'Only tenant owners and admins can manage webhooks.';
 const CREATOR_INCLUDE = { created_by: { select: { email: true } } } as const;
@@ -231,24 +228,29 @@ export class WebhookEndpointService {
     return toResponse(row, now);
   }
 
-  /** Latest deliveries of one endpoint, newest event first. */
+  /** Deliveries of one endpoint, newest event first, in keyset pages on the event sequence. */
   async listDeliveries(
     id: string,
-    status?: WebhookDeliveryStatus,
+    query: ListWebhookDeliveriesQueryDto,
   ): Promise<WebhookDeliveryListResponseDto> {
     const { tenantId } = await this.assertManager('api_key.read');
     await this.findEndpoint(tenantId, id);
+    const limit = query.limit ?? DELIVERY_PAGE_SIZE;
     const rows = await this.prisma.webhookDelivery.findMany({
       where: {
         tenant_id: tenantId,
         endpoint_id: id,
-        ...(status ? { status } : {}),
+        ...(query.status ? { status: query.status } : {}),
+        ...(query.beforeSequence
+          ? { event_sequence: { lt: BigInt(query.beforeSequence) } }
+          : {}),
       },
       orderBy: { event_sequence: 'desc' },
-      take: DELIVERY_LIST_LIMIT,
+      take: limit + 1,
     });
+    const page = rows.slice(0, limit);
     return {
-      data: rows.map((row) => ({
+      data: page.map((row) => ({
         id: row.id,
         eventId: row.domain_event_id,
         sequence: row.event_sequence.toString(),
@@ -261,6 +263,10 @@ export class WebhookEndpointService {
         deadReason: row.dead_reason,
         deliveredAt: row.delivered_at,
       })),
+      nextCursor:
+        rows.length > limit
+          ? page[page.length - 1].event_sequence.toString()
+          : null,
     };
   }
 
@@ -274,7 +280,8 @@ export class WebhookEndpointService {
     dto: ReplayWebhookDeliveriesDto,
     now: Date = new Date(),
   ): Promise<WebhookReplayResponseDto> {
-    const { tenantId } = await this.assertManager('api_key.create');
+    const { tenantId, actorUserId } =
+      await this.assertManager('api_key.create');
     await this.assertWriteEnabled(tenantId);
     const endpoint = await this.findActive(tenantId, id);
 
@@ -338,6 +345,13 @@ export class WebhookEndpointService {
           next_attempt_at: now,
           dead_at: null,
           dead_reason: null,
+        },
+      });
+      await this.recordAudit(tx, id, actorUserId, AuditLogAction.UPDATE, {
+        after: {
+          replayFromSequence: dto.fromSequence,
+          created: missing.length,
+          requeued: requeued.count,
         },
       });
       return {

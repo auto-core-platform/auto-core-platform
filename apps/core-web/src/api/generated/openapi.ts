@@ -15750,6 +15750,8 @@ export interface components {
         };
         WebhookDeliveryListResponseDto: {
             data: components["schemas"]["WebhookDeliveryResponseDto"][];
+            /** @description Pass as `beforeSequence` for the next page. Null on the last page. */
+            nextCursor: string | null;
         };
         ReplayWebhookDeliveriesDto: {
             /**
@@ -29745,6 +29747,9 @@ export interface operations {
     WebhookEndpointController_listDeliveries: {
         parameters: {
             query?: {
+                /** @description Keyset cursor: only deliveries with a lower sequence (decimal string). Use `nextCursor` of the previous page. */
+                beforeSequence?: string;
+                limit?: number;
                 status?: "PENDING" | "DELIVERED" | "DEAD";
             };
             header?: never;

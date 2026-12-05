@@ -313,6 +313,10 @@ AUT-1152 implements the public appointment request (`POST /public/v1/appointment
 - **`webhook-id`** is `msg_<delivery id>`: stable for one event and one endpoint across retries, a requeued dead letter and replays.
 - **Auto-disable** follows section 8: a dead letter disables the endpoint when nothing was delivered in the last 72 h (`AUTH_FAILURES` for 401/403, else `REPEATED_FAILURES`), and a 410 disables at once (`ENDPOINT_GONE`). `POST /webhook-endpoints/:id/enable` re-enables.
 - **Replay.** `POST /webhook-endpoints/:id/replay { fromSequence }` (session, OWNER/ADMIN, flag on) creates missing rows, requeues dead letters and leaves delivered rows alone, for events of the last 30 days, at most 1000 per call (`nextFromSequence`).
+- **Disabled endpoints keep queueing.** Fan-out writes `PENDING` rows for every non-revoked matching endpoint; the dispatcher only sends for enabled ones, so events committed while an endpoint is off go out in order after `enable`.
+- **Clock.** The runner reads an injectable clock (`WEBHOOK_CLOCK`) at every use, so each attempt signs with its own send time (Standard Webhooks 5 minute tolerance) however long the run takes.
+- **Throughput caps per minute and tenant:** fan-out 100 events, dispatch 25 deliveries per endpoint. A tenant above these rates, or a backlog after a long disable, drains at that pace. The runner visits every active tenant once a minute (about 3 queries per tenant); flag-off tenants are visited so their cursor moves.
+- **Deliveries list** is keyset-paged on the event sequence (`beforeSequence`, `limit` up to 100, `nextCursor`).
 - **Not in this ticket:** the OWNER/ADMIN notification on auto-disable and the 30-day dead-letter purge (N2-4), the endpoint-to-key link and revoke-with-key (H5), and a per-attempt log table (attempts are logged as metadata only).
 
 ## Consequences

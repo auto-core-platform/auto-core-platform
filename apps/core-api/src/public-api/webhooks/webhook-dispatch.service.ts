@@ -1,7 +1,8 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { WebhookDelivery, WebhookEndpoint } from '@prisma/client';
 import { RequestContextService } from '../../common/services/request-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { WEBHOOK_CLOCK, type WebhookClock } from './webhook-clock.js';
 import { buildWebhookDeliveryBody } from './webhook-delivery-body.js';
 import {
   decideWebhookAttempt,
@@ -39,21 +40,19 @@ export class WebhookDispatchService {
     private readonly prisma: PrismaService,
     private readonly requestContext: RequestContextService,
     private readonly sender: WebhookSenderService,
+    @Inject(WEBHOOK_CLOCK) private readonly clock: WebhookClock,
   ) {}
 
   /** Returns the number of attempts made. */
-  dispatchTenant(tenantId: string, now: Date = new Date()): Promise<number> {
+  dispatchTenant(tenantId: string): Promise<number> {
     return this.requestContext.runAsWorker(
       tenantId,
-      () => this.dispatchEndpoints(tenantId, now),
+      () => this.dispatchEndpoints(tenantId),
       { workerId: 'webhook-dispatch' },
     );
   }
 
-  private async dispatchEndpoints(
-    tenantId: string,
-    now: Date,
-  ): Promise<number> {
+  private async dispatchEndpoints(tenantId: string): Promise<number> {
     const tenant = await this.prisma.tenant.findFirst({
       where: { id: tenantId },
       select: { public_api_write_enabled: true },
@@ -68,7 +67,7 @@ export class WebhookDispatchService {
     });
     let attempts = 0;
     for (const endpoint of endpoints) {
-      attempts += await this.dispatchEndpoint(endpoint, kek, now);
+      attempts += await this.dispatchEndpoint(endpoint, kek);
     }
     return attempts;
   }
@@ -76,17 +75,16 @@ export class WebhookDispatchService {
   private async dispatchEndpoint(
     endpoint: WebhookEndpoint,
     kek: Buffer,
-    now: Date,
   ): Promise<number> {
     let attempts = 0;
     let stillEnabled = true;
     while (stillEnabled && attempts < WEBHOOK_DISPATCH_BATCH_SIZE) {
-      const delivery = await this.claimHead(endpoint, now);
+      const delivery = await this.claimHead(endpoint);
       if (!delivery) {
         break;
       }
       attempts += 1;
-      const outcome = await this.attempt(endpoint, delivery, kek, now);
+      const outcome = await this.attempt(endpoint, delivery, kek);
       stillEnabled = outcome.continueEndpoint;
     }
     return attempts;
@@ -95,8 +93,8 @@ export class WebhookDispatchService {
   /** The lowest-sequence pending delivery, claimed with a lease, or null when it is not due or already claimed. */
   private async claimHead(
     endpoint: WebhookEndpoint,
-    now: Date,
   ): Promise<WebhookDelivery | null> {
+    const now = this.clock.now();
     const head = await this.prisma.webhookDelivery.findFirst({
       where: {
         tenant_id: endpoint.tenant_id,
@@ -127,10 +125,11 @@ export class WebhookDispatchService {
     endpoint: WebhookEndpoint,
     delivery: WebhookDelivery,
     kek: Buffer,
-    now: Date,
   ): Promise<{ continueEndpoint: boolean }> {
     const started = Date.now();
-    const result = await this.send(endpoint, delivery, kek, now);
+    const result = await this.send(endpoint, delivery, kek, this.clock.now());
+    // Read again after the send: it can take up to the sender timeout.
+    const now = this.clock.now();
     const attemptsMade = delivery.attempt_count + 1;
     const decision = decideWebhookAttempt(
       result,
@@ -238,9 +237,15 @@ export class WebhookDispatchService {
     ) {
       envelopes.push(endpoint.secret_previous_envelope);
     }
-    const secrets = envelopes.map((envelope) =>
-      decryptWebhookSecret(envelope, context, kek),
-    );
+    let secrets: string[];
+    try {
+      secrets = envelopes.map((envelope) =>
+        decryptWebhookSecret(envelope, context, kek),
+      );
+    } catch {
+      // A corrupt envelope or a wrong KEK is recorded as a failed attempt, so it ends in the DLQ.
+      return { outcome: 'NETWORK_ERROR', statusCode: null };
+    }
     return this.sender.send(
       endpoint.url,
       secrets,

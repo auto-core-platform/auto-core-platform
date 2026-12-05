@@ -1,5 +1,6 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 import type { DomainEvent, WebhookEndpoint } from '@prisma/client';
+import { WEBHOOK_CLOCK, type WebhookClock } from './webhook-clock.js';
 import { RequestContextService } from '../../common/services/request-context.service.js';
 import { queryVisibleDomainEvents } from '../../domain-event-store/domain-event-visibility.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
@@ -14,7 +15,7 @@ type FanOutEndpoint = Pick<
 >;
 
 /**
- * Turns committed domain events into one `WebhookDelivery` per enabled, matching endpoint (AUT-1157). It
+ * Turns committed domain events into one `WebhookDelivery` per non-revoked, matching endpoint (a disabled one only queues them; the dispatcher sends after `enable`) (AUT-1157). It
  * reads events in `(sequence, id)` order after a per-tenant cursor, so delivery rows are created in event
  * order. The cursor advances in the same transaction as the rows; the unique key keeps a re-run idempotent.
  * With the `public_api_write` tenant flag off no row is created: the cursor still moves, so events from the
@@ -25,19 +26,20 @@ export class WebhookFanoutService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly requestContext: RequestContextService,
+    @Inject(WEBHOOK_CLOCK) private readonly clock: WebhookClock,
   ) {}
 
   /** Processes one batch. Returns the number of delivery rows created. */
-  fanOutTenant(tenantId: string, now: Date = new Date()): Promise<number> {
+  fanOutTenant(tenantId: string): Promise<number> {
     return this.requestContext.runAsWorker(
       tenantId,
-      () => this.fanOutBatch(tenantId, now),
+      () => this.fanOutBatch(tenantId),
       { workerId: 'webhook-fanout', serviceJobPolicy: 'webhook-fanout' },
     );
   }
 
-  private async fanOutBatch(tenantId: string, now: Date): Promise<number> {
-    if (!(await this.hasEnabledEndpoint(tenantId))) {
+  private async fanOutBatch(tenantId: string): Promise<number> {
+    if (!(await this.hasLiveEndpoint(tenantId))) {
       return 0;
     }
     const cursor = await this.loadCursor(tenantId);
@@ -65,7 +67,7 @@ export class WebhookFanoutService {
           domain_event_id: event.id,
           event_sequence: event.sequence,
           event_type: event.event_type,
-          next_attempt_at: now,
+          next_attempt_at: this.clock.now(),
         })),
     );
     const last = events[events.length - 1];
@@ -117,9 +119,9 @@ export class WebhookFanoutService {
     return created.cursor_sequence;
   }
 
-  private async hasEnabledEndpoint(tenantId: string): Promise<boolean> {
+  private async hasLiveEndpoint(tenantId: string): Promise<boolean> {
     const endpoint = await this.prisma.webhookEndpoint.findFirst({
-      where: { tenant_id: tenantId, enabled: true, revoked_at: null },
+      where: { tenant_id: tenantId, revoked_at: null },
       select: { id: true },
     });
     return endpoint !== null;
@@ -144,7 +146,7 @@ export class WebhookFanoutService {
 
   private loadEndpoints(tenantId: string): Promise<FanOutEndpoint[]> {
     return this.prisma.webhookEndpoint.findMany({
-      where: { tenant_id: tenantId, enabled: true, revoked_at: null },
+      where: { tenant_id: tenantId, revoked_at: null },
       select: { id: true, event_types: true, start_sequence: true },
     });
   }

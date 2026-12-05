@@ -77,7 +77,7 @@ export class WebhookEndpointController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query() query: ListWebhookDeliveriesQueryDto,
   ): Promise<WebhookDeliveryListResponseDto> {
-    return this.endpoints.listDeliveries(id, query.status);
+    return this.endpoints.listDeliveries(id, query);
   }
 
   @Post(':id/replay')

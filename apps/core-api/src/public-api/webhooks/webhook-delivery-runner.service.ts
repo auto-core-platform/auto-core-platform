@@ -28,7 +28,7 @@ export class WebhookDeliveryRunnerService {
     await this.run();
   }
 
-  async run(now: Date = new Date()): Promise<boolean> {
+  async run(): Promise<boolean> {
     return this.systemPrisma.withCronJobLock(
       WEBHOOK_DELIVERY_RUNNER_JOB,
       async () => {
@@ -38,8 +38,8 @@ export class WebhookDeliveryRunnerService {
         });
         for (const { id: tenantId } of tenants) {
           try {
-            await this.fanout.fanOutTenant(tenantId, now);
-            await this.dispatch.dispatchTenant(tenantId, now);
+            await this.fanout.fanOutTenant(tenantId);
+            await this.dispatch.dispatchTenant(tenantId);
           } catch (cause) {
             this.logger.error(
               `Webhook delivery run failed for tenant ${tenantId}: ${cause instanceof Error ? cause.name : 'unknown error'}`,
