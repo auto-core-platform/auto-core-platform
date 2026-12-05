@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <GetArticlesResponse xmlns="http://autoscan.cssteam.at">
+      <GetArticlesResult>
+        <StatusCode>A30903</StatusCode>
+        <Message>Module is not enabled.</Message>
+        <DisplayMessage>Dieses Modul ist nicht aktiviert.</DisplayMessage>
+      </GetArticlesResult>
+    </GetArticlesResponse>
+  </soap:Body>
+</soap:Envelope>

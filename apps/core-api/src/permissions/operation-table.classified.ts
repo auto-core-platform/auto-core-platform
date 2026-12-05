@@ -23,6 +23,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'public',
     'Unauthenticated liveness probe.',
   ),
+  'AutoscanSoapController.handle': classified(
+    'service_job',
+    'autoscan SOAP endpoint. No session; ScannerAuthGuard checks the Basic credentials and the AuthenticationToken, and each operation checks the linked user (ADR-0044).',
+  ),
   'AuthController.getMe': ownSession(
     'Own session. Resolves the memberships and active tenant. Mechanic-accessible.',
     EVERY_ROLE,
