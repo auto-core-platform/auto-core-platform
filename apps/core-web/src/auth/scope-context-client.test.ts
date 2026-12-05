@@ -10,6 +10,8 @@ import {
   invalidateProtectedScopeContext,
   isScopeContextQuarantined,
   isScopeExplicitRefreshRequired,
+  isScopeHandshakeBlocking,
+  retryScopeHandshake,
   listQueryKeyForCurrentDigest,
   logoutScopeContextLineage,
   resetScopeContextClientForTests,
@@ -396,5 +398,48 @@ describe('listQueryKeyForCurrentDigest', () => {
       {},
       'digest-b',
     ])
+  })
+})
+
+describe('scope-context-client handshake failure', () => {
+  const okBody = { scopeContext: 'sc-1', scopeContextDigest: 'digest-1', continuityDigest: 'lineage-1' }
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    resetScopeContextClientForTests()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.clearAllMocks()
+  })
+
+  it('retries a 503 three times with backoff, then blocks lists and retry restarts the handshake', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(
+      async () => ({ ok: false, status: 503, json: async () => ({}) }) as Response,
+    )
+    const pending = handshakeScopeContext()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(await pending).toEqual({ kind: 'failed' })
+    expect(fetchWithAuth).toHaveBeenCalledTimes(3)
+    expect(isScopeHandshakeBlocking()).toBe(true)
+
+    vi.mocked(fetchWithAuth).mockImplementation(async () => ({ ok: true, json: async () => okBody }) as Response)
+    await retryScopeHandshake()
+    expect(isScopeHandshakeBlocking()).toBe(false)
+    expect(getScopeContextDigest()).toBe('digest-1')
+  })
+
+  it('recovers silently when a later attempt succeeds', async () => {
+    let call = 0
+    vi.mocked(fetchWithAuth).mockImplementation(async () => {
+      call += 1
+      if (call === 1) return { ok: false, status: 503, json: async () => ({}) } as Response
+      return { ok: true, json: async () => okBody } as Response
+    })
+    const pending = handshakeScopeContext()
+    await vi.advanceTimersByTimeAsync(5000)
+    expect((await pending).kind).toBe('session')
+    expect(isScopeHandshakeBlocking()).toBe(false)
   })
 })
