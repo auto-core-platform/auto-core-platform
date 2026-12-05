@@ -139,6 +139,20 @@ export class InventoryCountPostingService {
         },
       },
     });
+    // Row-lock the stock of every line first (a no-op write). A concurrent ledger
+    // writer inserts its row and then increments this stock row in one transaction,
+    // so it either committed both before this point or blocks until we are done.
+    // That keeps the stock read and the later-moves read below consistent.
+    const keys = lines.map((line) => ({
+      catalog_item_id: line.catalog_item_id,
+      location_id: line.location_id,
+    }));
+    if (keys.length > 0) {
+      await tx.inventoryStock.updateMany({
+        where: { tenant_id: tenantId, site_id: siteId, OR: keys },
+        data: { quantity_reserved: { increment: 0 } },
+      });
+    }
     const stocks = await tx.inventoryStock.findMany({
       where: {
         tenant_id: tenantId,
@@ -180,6 +194,11 @@ export class InventoryCountPostingService {
               quantity: true,
             },
           });
+    const movesByKey = new Map<string, typeof laterMoves>();
+    for (const move of laterMoves) {
+      const key = `${move.item_id}|${move.location_id}`;
+      movesByKey.set(key, [...(movesByKey.get(key) ?? []), move]);
+    }
     return lines.map((line) => {
       const latest = line.entries[0];
       const stock = stockByKey.get(
@@ -195,11 +214,7 @@ export class InventoryCountPostingService {
         countedQty: latest.quantity,
         onHandAtCount: onHandAtLedgerSeq(
           currentOnHand,
-          laterMoves.filter(
-            (move) =>
-              move.item_id === line.catalog_item_id &&
-              move.location_id === line.location_id,
-          ),
+          movesByKey.get(`${line.catalog_item_id}|${line.location_id}`) ?? [],
           latest.ledger_seq_at_count,
         ),
         currentOnHand,

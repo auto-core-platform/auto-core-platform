@@ -556,6 +556,59 @@ describe('Inventory count (e2e)', () => {
     expect(rows.every((row) => row.quantity.toString() === '-3')).toBe(true);
   });
 
+  it('posting waits for an in-flight ledger move on the counted stock and still writes -2', async () => {
+    const completed = await countedAndCompleted(8);
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held: () => void = () => undefined;
+    const holding = new Promise<void>((resolve) => {
+      held = resolve;
+    });
+    const inFlight = runWithTenantContext(
+      tenantId,
+      () =>
+        prisma.$transaction(
+          async (tx) => {
+            await app.get(LedgerService).recordTransactions(
+              [
+                {
+                  itemId,
+                  locationId: binId,
+                  quantity: 3,
+                  type: 'PURCHASE_RECEIPT',
+                  referenceId: 'in-flight',
+                },
+              ],
+              tx,
+            );
+            held();
+            await gate;
+          },
+          { timeout: 20_000 },
+        ),
+      { userId: testTenant.firebaseUid, activeSiteId: siteId },
+    );
+    await holding;
+
+    let postDone = false;
+    const posting = act(completed.id, 'post', 200).then((body) => {
+      postDone = true;
+      return body;
+    });
+    await new Promise((resolve) => setTimeout(resolve, 800));
+    expect(postDone).toBe(false);
+    release();
+    await inFlight;
+    await posting;
+
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity.toString()).toBe('-2');
+    expect((await stockRow()).quantity_on_hand.toString()).toBe('11');
+  });
+
   it('cancels a completed count without ledger rows', async () => {
     const completed = await countedAndCompleted(8);
 
