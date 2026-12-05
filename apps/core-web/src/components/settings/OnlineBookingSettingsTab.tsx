@@ -2,7 +2,8 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { Copy, Pencil, Plus } from 'lucide-react'
 import { toast } from 'sonner'
-import { useAuthSession } from '@/api/auth-session'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import {
   useAppointmentTypes,
   useOnlineBookingSettings,
@@ -192,8 +193,8 @@ function AppointmentTypesCard() {
 
 export function OnlineBookingSettingsTab() {
   const { t } = useTranslation(['settings'])
-  const sessionQuery = useAuthSession()
-  const canManage = sessionQuery.data?.activeRole === 'OWNER' || sessionQuery.data?.activeRole === 'ADMIN'
+  const access = useAccess()
+  const canManage = can(access, 'online_booking.settings.manage')
   const { data: settings, isLoading, isError, refetch } = useOnlineBookingSettings()
   const updateMutation = useUpdateOnlineBookingSettings()
 

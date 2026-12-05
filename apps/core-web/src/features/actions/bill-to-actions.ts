@@ -21,7 +21,7 @@ export function createCustomerBillToAction(
     kind: "run",
     label: t("billTo.change"),
     icon: Pencil,
-    isAllowedForRole: canEditBillTo,
+    isAllowed: canEditBillTo,
     isEnabled: () => true,
     run: (_record, { startEditing }) => {
       startEditing();
@@ -38,7 +38,7 @@ export function createOrderBillToAction(
     kind: "run",
     label: t("orderParties.change"),
     icon: Pencil,
-    isAllowedForRole: canEditBillTo,
+    isAllowed: canEditBillTo,
     isEnabled: () => true,
     run: (_record, { startEditing }) => {
       startEditing();

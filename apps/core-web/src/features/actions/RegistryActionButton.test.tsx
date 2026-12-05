@@ -1,6 +1,8 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { can } from '@/access/access'
+import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../../locales/de/common.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
 import type { EntityActionDefinition } from './entity-action'
@@ -17,17 +19,17 @@ describe('RegistryActionButton', () => {
       id: 'workOrder.jobCardPdf',
       kind: 'run',
       label: 'Arbeitskarte drucken',
-      isAllowedForRole: (role) => role === 'ADMIN',
+      isAllowed: (access) => can(access, 'workshop.order.pdf.generate'),
       isEnabled: (item) => item.enabled,
       run,
     }
 
-    const adminRole = 'ADMIN'
-    const techRole = 'TECH'
+    const adminAccess = accessForRole('ADMIN')
+    const techAccess = accessForRole('TECH')
     const { rerender } = render(
       <RegistryActionButton
         action={action}
-        role={adminRole}
+        access={adminAccess}
         record={{ id: 'wo-1', enabled: true }}
         runContext={{ tag: 'ctx' }}
       />,
@@ -41,7 +43,7 @@ describe('RegistryActionButton', () => {
     rerender(
       <RegistryActionButton
         action={action}
-        role={techRole}
+        access={techAccess}
         record={{ id: 'wo-1', enabled: true }}
         runContext={{ tag: 'ctx' }}
       />,
@@ -51,7 +53,7 @@ describe('RegistryActionButton', () => {
     rerender(
       <RegistryActionButton
         action={action}
-        role={adminRole}
+        access={adminAccess}
         record={{ id: 'wo-1', enabled: false }}
         runContext={{ tag: 'ctx' }}
       />,
@@ -60,13 +62,13 @@ describe('RegistryActionButton', () => {
   })
 
   it('shows a spinner and disables the button while loading', () => {
-    const adminRole = 'ADMIN'
+    const adminAccess = accessForRole('ADMIN')
     const run = vi.fn()
     const action: EntityActionDefinition<Item, Record<string, never>> = {
       id: 'creditNote.print',
       kind: 'run',
       label: 'Drucken',
-      isAllowedForRole: () => true,
+      isAllowed: () => true,
       isEnabled: () => true,
       run,
     }
@@ -74,7 +76,7 @@ describe('RegistryActionButton', () => {
     const { rerender } = render(
       <RegistryActionButton
         action={action}
-        role={adminRole}
+        access={adminAccess}
         record={{ id: 'cn-1', enabled: true }}
         runContext={{}}
       />,
@@ -86,7 +88,7 @@ describe('RegistryActionButton', () => {
     rerender(
       <RegistryActionButton
         action={action}
-        role={adminRole}
+        access={adminAccess}
         record={{ id: 'cn-1', enabled: true }}
         runContext={{}}
         loading
@@ -101,7 +103,7 @@ describe('RegistryActionButton', () => {
   })
 
   it('routes destructive button clicks through the shared confirm host', () => {
-    const adminRole = 'ADMIN'
+    const adminAccess = accessForRole('ADMIN')
     const run = vi.fn()
     const action: EntityActionDefinition<Item, Record<string, never>> = {
       id: 'customer.delete',
@@ -112,7 +114,7 @@ describe('RegistryActionButton', () => {
         title: 'Kunde löschen',
         description: 'Diesen Kunden wirklich löschen?',
       },
-      isAllowedForRole: () => true,
+      isAllowed: () => true,
       isEnabled: () => true,
       run,
     }
@@ -121,7 +123,7 @@ describe('RegistryActionButton', () => {
       <>
         <RegistryActionButton
           action={action}
-          role={adminRole}
+          access={adminAccess}
           record={{ id: 'cust-1', enabled: true }}
           runContext={{}}
         />

@@ -1,7 +1,7 @@
 import { AlertTriangle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { useWorkshopOrderEstimate } from '@/api/workshop-estimates'
 import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
 import { formatEstimateMoney } from '@/features/workshop/workshop-estimate-decision'
@@ -18,8 +18,8 @@ export interface InvoiceOverrunWarningProps {
  * It is a warning only, so the invoice can still be issued.
  */
 export function InvoiceOverrunWarning({ orderId, canIssueInvoice }: InvoiceOverrunWarningProps) {
-  const sessionQuery = useAuthSession()
-  if (!canIssueInvoice || !canManageWorkshopEstimates(sessionQuery.data?.activeRole)) {
+  const access = useAccess()
+  if (!canIssueInvoice || !canManageWorkshopEstimates(access)) {
     return null
   }
   return <OverrunWarningAlert orderId={orderId} />

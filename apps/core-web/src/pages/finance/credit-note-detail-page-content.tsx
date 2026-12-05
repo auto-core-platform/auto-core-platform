@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import * as React from 'react'
 import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -32,30 +33,30 @@ import { useCreditNoteDraft } from './useCreditNoteDraft'
 
 /**
  * Print action for a finalized credit note, rendered through the shared registry
- * button so it stays reachable via Cmd+K with identical role gating. OWNER/ADMIN
+ * button so it stays reachable via Cmd+K with identical access gating. OWNER/ADMIN
  * generate on demand (POST then GET); read-only roles (SALES) may only fetch an
  * already-generated PDF over GET and see a short hint when none exists yet.
  */
 function CreditNotePrintButton({
   creditNote,
-  role,
+  access,
 }: {
   creditNote: CreditNoteResponseDto
-  role: string | undefined
+  access: Access
 }) {
   const { t } = useTranslation('finance')
   const pdfDownload = usePdfDownload()
   const action = React.useMemo(() => createCreditNotePrintAction(t), [t])
   const record = React.useMemo(
-    () => creditNoteToActionRecord(creditNote, role),
-    [creditNote, role],
+    () => creditNoteToActionRecord(creditNote, access),
+    [creditNote, access],
   )
   const runContext = React.useMemo<CreditNoteRowActionContext>(
     () => ({ t, generateAndDownload: pdfDownload.download }),
     [t, pdfDownload.download],
   )
 
-  if (!canManageCreditNotes(role) && !creditNote.pdfGeneratedAt) {
+  if (!canManageCreditNotes(access) && !creditNote.pdfGeneratedAt) {
     return (
       <p className="text-xs text-muted-foreground">
         {t('creditNotes.detail.pdfNotGeneratedHint')}
@@ -68,7 +69,7 @@ function CreditNotePrintButton({
       action={action}
       record={record}
       runContext={runContext}
-      role={role}
+      access={access}
       variant="default"
       className="min-h-11"
       loading={pdfDownload.isLoading}
@@ -80,7 +81,7 @@ function CreditNotePrintButton({
 type HeaderActionsProps = {
   creditNote: CreditNoteResponseDto
   canEditDraft: boolean
-  role: string | undefined
+  access: Access
   saveStatus: React.ComponentProps<typeof DocumentSaveIndicator>['status']
   finalizeDisabled: boolean
   onVoid: () => Promise<void>
@@ -91,7 +92,7 @@ type HeaderActionsProps = {
 function CreditNoteHeaderActions({
   creditNote,
   canEditDraft,
-  role,
+  access,
   saveStatus,
   finalizeDisabled,
   onVoid,
@@ -103,7 +104,7 @@ function CreditNoteHeaderActions({
   const runContext = { openFinalize: () => setFinalizeOpen(true), onVoid }
   usePublishCurrentRecordActions(
     'credit_note', creditNote, finalizeDisabled ? [voidDraft] : [voidDraft, finalize],
-    runContext, role, creditNote.creditNumber ?? creditNote.id,
+    runContext, access, creditNote.creditNumber ?? creditNote.id,
   )
 
   return (
@@ -114,7 +115,7 @@ function CreditNoteHeaderActions({
           <RegistryActionButton
             action={voidDraft}
             record={creditNote}
-            role={role}
+            access={access}
             runContext={runContext}
             variant="outline"
             className="max-sm:min-h-11"
@@ -122,7 +123,7 @@ function CreditNoteHeaderActions({
           <RegistryActionButton
             action={finalize}
             record={creditNote}
-            role={role}
+            access={access}
             runContext={runContext}
             variant="default"
             className="max-sm:min-h-11"
@@ -130,7 +131,7 @@ function CreditNoteHeaderActions({
           />
         </>
       ) : null}
-      {creditNote.status === 'FINALIZED' ? <CreditNotePrintButton creditNote={creditNote} role={role} /> : null}
+      {creditNote.status === 'FINALIZED' ? <CreditNotePrintButton creditNote={creditNote} access={access} /> : null}
     </>
   )
 }
@@ -145,7 +146,7 @@ export default function CreditNoteDetailPage() {
   const { data: creditNote, isLoading, isError, error } = useCreditNote(id)
   useDocumentTitle(creditNote?.creditNumber)
   const { data: originalInvoice } = useInvoice(creditNote?.originalInvoiceId ?? '')
-  const { role, canEditDraft } = useCreditNoteAccess(creditNote)
+  const { access, canEditDraft } = useCreditNoteAccess(creditNote)
   const draft = useCreditNoteDraft({ id, creditNote, canEditDraft })
   const actions = useCreditNoteActions(creditNote, draft)
 
@@ -170,7 +171,7 @@ export default function CreditNoteDetailPage() {
           <CreditNoteHeaderActions
             creditNote={creditNote}
             canEditDraft={canEditDraft}
-            role={role}
+            access={access}
             saveStatus={draft.saveStatus}
             finalizeDisabled={actions.finalizeDisabled}
             onVoid={actions.handleVoid}

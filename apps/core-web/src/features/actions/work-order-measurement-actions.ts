@@ -34,7 +34,7 @@ export function createWorkOrderMeasurementActions(
       kind: 'dialog',
       label: t('measurementsSection.import'),
       icon: Upload,
-      isAllowedForRole: canOpenBackOfficeDetail,
+      isAllowed: canOpenBackOfficeDetail,
       isEnabled: (record) => Boolean(record.id),
       run: (record, context) => {
         if (context.page?.openImport) {

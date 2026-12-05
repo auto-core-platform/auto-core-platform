@@ -3,6 +3,7 @@ import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import CreditNoteDetailPage from './CreditNoteDetailPage'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
@@ -13,16 +14,14 @@ import { triggerBlobDownload } from '@/lib/download'
 import deFinance from '../../../../../locales/de/finance.json'
 
 const mockPostPdfDownload = vi.fn()
-let mockActiveRole = 'OWNER'
+let mockActiveRole: 'OWNER' | 'SALES' = 'OWNER'
 
 vi.mock('@/api/useCreditNotes')
 vi.mock('@/api/sales')
 vi.mock('@/lib/download', () => ({
   triggerBlobDownload: vi.fn(),
 }))
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: mockActiveRole } }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mockActiveRole) }))
 vi.mock('@/hooks/usePdfDownload', () => ({
   usePdfDownload: () => ({
     download: mockPostPdfDownload,

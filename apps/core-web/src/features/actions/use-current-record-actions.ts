@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { useEffect, useMemo, useSyncExternalStore } from 'react'
 
 import {
@@ -32,11 +33,11 @@ export function usePublishCurrentRecordActions<TRecord extends { id: string }, T
   record: TRecord,
   definitions: EntityActionDefinition<TRecord, TContext>[],
   context: TContext,
-  role: string | undefined,
+  access: Access,
   description: string,
 ) {
   const records = useMemo(() => [record], [record])
-  usePublishMountedRecordActions(entity, records, definitions, context, role, description)
+  usePublishMountedRecordActions(entity, records, definitions, context, access, description)
 }
 
 /** Same store as `usePublishCurrentRecordActions`, for every visible row the palette can focus. */
@@ -45,13 +46,13 @@ export function usePublishMountedRecordActions<TRecord extends { id: string }, T
   records: readonly TRecord[],
   definitions: EntityActionDefinition<TRecord, TContext>[],
   context: TContext,
-  role: string | undefined,
+  access: Access,
   description: string,
 ) {
   useEffect(() => {
     const entries = records.map((record) => ({
       record: { entity, id: record.id } as GlobalSearchRecordRef,
-      items: mapRegistryActionsToPalette(definitions, role, record, context, () => description),
+      items: mapRegistryActionsToPalette(definitions, access, record, context, () => description),
     }))
     for (const entry of entries) mountedActions.add(entry)
     publish()
@@ -59,7 +60,7 @@ export function usePublishMountedRecordActions<TRecord extends { id: string }, T
       for (const entry of entries) mountedActions.delete(entry)
       publish()
     }
-  }, [context, definitions, description, entity, records, role])
+  }, [context, definitions, description, entity, records, access])
 }
 
 export function useCurrentRecordActions(record: GlobalSearchRecordRef | null): PaletteContextAction[] {

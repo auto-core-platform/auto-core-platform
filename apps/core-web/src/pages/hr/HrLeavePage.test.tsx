@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import { toast } from 'sonner'
 
 import { formatLocalDateInZone } from '@/lib/format'
@@ -39,7 +40,7 @@ function futureCancelableBookingDates(timezone = TEST_TIMEZONE) {
 const cancelableBookingDates = futureCancelableBookingDates()
 
 const apiMocks = vi.hoisted(() => ({
-  useAuthSession: vi.fn(),
+  useAccess: vi.fn(),
   useHrMe: vi.fn(),
   useMyLeave: vi.fn(),
   useTeamLeave: vi.fn(),
@@ -48,7 +49,7 @@ const apiMocks = vi.hoisted(() => ({
   useEmployeeWorkSchedule: vi.fn(),
 }))
 
-vi.mock('@/api/auth-session', () => ({ useAuthSession: apiMocks.useAuthSession }))
+vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
 vi.mock('@/api/hr', () => ({
   useHrMe: apiMocks.useHrMe,
   useMyLeave: apiMocks.useMyLeave,
@@ -121,11 +122,11 @@ const booking = {
 }
 
 function setupPage(
-  activeRole: 'OWNER' | 'ADMIN' | 'SALES' = 'OWNER',
+  role: 'OWNER' | 'ADMIN' | 'SALES' = 'OWNER',
   bookings: typeof booking[] = [booking],
 ) {
   const cancelLeave = vi.fn()
-  apiMocks.useAuthSession.mockReturnValue({ data: { activeRole } })
+  apiMocks.useAccess.mockReturnValue(accessForRole(role))
   apiMocks.useHrMe.mockReturnValue({
     data: {
       employee: { id: 'employee-1', name: 'Ada Lovelace', role: 'SERVICE_ADVISOR' },

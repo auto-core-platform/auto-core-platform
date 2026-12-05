@@ -11,11 +11,11 @@ import {
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
-import type { McpWriteToolName } from './mcp.constants.js';
 import type {
+  McpWriteExecutionName,
   McpWriteToolContext,
   McpWriteToolResult,
-} from './mcp-write-pipeline.service.js';
+} from './mcp-write-pipeline.types.js';
 
 export const MCP_COMMAND_IDEMPOTENCY_CONFLICT =
   'MCP_COMMAND_IDEMPOTENCY_CONFLICT';
@@ -32,7 +32,8 @@ type ReceiptRow = {
   id: string;
   tenant_id: string;
   command_id: string;
-  on_behalf_of_user_id: string;
+  on_behalf_of_user_id: string | null;
+  api_key_id: string | null;
   agent_id: string;
   site_id: string | null;
   tool_name: string;
@@ -56,7 +57,7 @@ export class McpWriteCommandIdempotencyService {
    */
   async beginOrReplay(input: {
     commandId: string;
-    toolName: McpWriteToolName;
+    toolName: McpWriteExecutionName;
     argsFingerprint: string;
     context: McpWriteToolContext;
     originalTraceId: string;
@@ -65,7 +66,10 @@ export class McpWriteCommandIdempotencyService {
     | { kind: 'replay'; result: McpWriteToolResult }
   > {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.resolveSiteId();
+    // A key principal has no ambient site; its site comes from the request body (ADR-0042 section 1).
+    const siteId = input.context.apiKeyId
+      ? (input.context.siteId ?? null)
+      : await this.siteContext.resolveSiteId();
 
     const existing = await this.prisma.mcpWriteCommandReceipt.findFirst({
       where: { tenant_id: tenantId, command_id: input.commandId },
@@ -85,7 +89,8 @@ export class McpWriteCommandIdempotencyService {
         data: {
           tenant_id: tenantId,
           command_id: input.commandId,
-          on_behalf_of_user_id: input.context.onBehalfOfUserId,
+          on_behalf_of_user_id: input.context.onBehalfOfUserId ?? null,
+          api_key_id: input.context.apiKeyId ?? null,
           agent_id: input.context.agentId,
           site_id: siteId,
           tool_name: input.toolName,
@@ -159,7 +164,7 @@ export class McpWriteCommandIdempotencyService {
   private async handleExistingReceipt(
     receipt: ReceiptRow,
     input: {
-      toolName: McpWriteToolName;
+      toolName: McpWriteExecutionName;
       argsFingerprint: string;
       context: McpWriteToolContext;
       siteId: string | null;
@@ -221,6 +226,10 @@ export class McpWriteCommandIdempotencyService {
       siteId: string | null;
     },
   ): Promise<void> {
+    if (input.context.apiKeyId) {
+      this.assertKeyReceiptReplayAllowed(receipt, input);
+      return;
+    }
     if (receipt.on_behalf_of_user_id !== input.context.onBehalfOfUserId) {
       throw new ForbiddenException(
         'This command_id belongs to another on-behalf identity.',
@@ -245,10 +254,31 @@ export class McpWriteCommandIdempotencyService {
     }
   }
 
+  /**
+   * Replay authorization of an API key principal (ADR-0042 sections 1 and 6): the same key and site only.
+   * Another key, a user receipt or another site is a 409 that does not say who owns the command id.
+   * The guard already verified the key (not revoked, flag on, scope held), and a key has no site memberships.
+   */
+  private assertKeyReceiptReplayAllowed(
+    receipt: ReceiptRow,
+    input: { context: McpWriteToolContext; siteId: string | null },
+  ): void {
+    if (receipt.api_key_id !== input.context.apiKeyId) {
+      throw idempotencyConflict('The command_id was already used.');
+    }
+    if (
+      receipt.site_id !== null &&
+      input.siteId !== null &&
+      input.siteId !== receipt.site_id
+    ) {
+      throw idempotencyConflict('The command_id was already used.');
+    }
+  }
+
   private assertReceiptFingerprint(
     receipt: ReceiptRow,
     input: {
-      toolName: McpWriteToolName;
+      toolName: McpWriteExecutionName;
       argsFingerprint: string;
     },
   ): void {
@@ -285,7 +315,7 @@ export class McpWriteCommandIdempotencyService {
       provisional: true as const,
     };
     return {
-      tool: receipt.tool_name as McpWriteToolName,
+      tool: receipt.tool_name as McpWriteExecutionName,
       tier: proposal.tier,
       status: 'needs_approval',
       would_change: wouldChange,

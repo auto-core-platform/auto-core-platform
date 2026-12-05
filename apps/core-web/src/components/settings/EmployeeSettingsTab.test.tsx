@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { useEmployees } from '@/api/employees'
-import { useAuthSession } from '@/api/auth-session'
+import { accessForRole } from '@/access/test-access'
 import deHr from '../../../../../locales/de/hr.json'
 import deSettings from '../../../../../locales/de/settings.json'
 import { EmployeeSettingsTab } from './EmployeeSettingsTab'
@@ -29,8 +29,8 @@ vi.mock('@/api/hr', () => ({
   }),
 }))
 
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: vi.fn(() => ({ data: { activeRole: 'ADMIN' }, isLoading: false })),
+vi.mock('@/access/use-access', () => ({
+  useAccess: vi.fn(() => accessForRole('ADMIN')),
 }))
 
 describe('EmployeeSettingsTab', () => {
@@ -50,6 +50,5 @@ describe('EmployeeSettingsTab', () => {
       includeInactive: true,
       limit: 100,
     })
-    expect(vi.mocked(useAuthSession)).toHaveBeenCalled()
   })
 })

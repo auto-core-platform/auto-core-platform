@@ -1,14 +1,15 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
-import * as authSession from '@/api/auth-session'
+import * as useAccessModule from '@/access/use-access'
+import { accessForRole } from '@/access/test-access'
 import * as noticesApi from '@/api/vehicle-notices'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import deWorkshop from '../../../../../locales/de/workshop.json'
 import { VehicleNoticeBanner } from './VehicleNoticeBanner'
 
 vi.mock('@/api/vehicle-notices')
-vi.mock('@/api/auth-session')
+vi.mock('@/access/use-access')
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const notice = (overrides: Partial<noticesApi.VehicleNotice> = {}) =>
@@ -33,7 +34,7 @@ const mutateAsync = vi.fn()
 describe('VehicleNoticeBanner', () => {
   beforeEach(async () => {
     vi.clearAllMocks()
-    vi.mocked(authSession.useAuthSession).mockReturnValue({ data: { activeRole: 'SALES' } } as never)
+    vi.mocked(useAccessModule.useAccess).mockReturnValue(accessForRole('SALES'))
     await ensureNamespaceLoaded('workshop')
     vi.mocked(noticesApi.useAddNoticeTask).mockReturnValue({ mutateAsync, isPending: false } as never)
   })
@@ -95,7 +96,7 @@ describe('VehicleNoticeBanner', () => {
   })
 
   it('shows the warning without the add button to a mechanic', () => {
-    vi.mocked(authSession.useAuthSession).mockReturnValue({ data: { activeRole: 'TECH' } } as never)
+    vi.mocked(useAccessModule.useAccess).mockReturnValue(accessForRole('TECH'))
     mockNotices([notice()])
 
     render(<VehicleNoticeBanner vehicleId='v-1' orderId='o-1' />)

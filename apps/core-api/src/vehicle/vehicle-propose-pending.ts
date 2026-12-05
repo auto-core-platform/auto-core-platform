@@ -2,7 +2,7 @@ import type { Prisma } from '@prisma/client';
 import type { WouldChangeItem } from '../dry-run/dry-run.types.js';
 import type { McpWriteToolResult } from '../mcp/mcp-write-pipeline.types.js';
 import { MCP_AGENT_FACING_CODES } from '../mcp/mcp.constants.js';
-import type { McpWriteToolName } from '../mcp/mcp.constants.js';
+import type { McpWriteExecutionName } from '../mcp/mcp-write-pipeline.types.js';
 import { readVehicleProposalFields } from '../mcp/mcp-write-vehicle-result.js';
 import {
   idempotencyKeyFromProposalPayload,
@@ -26,7 +26,7 @@ export async function replayVehicleProposalIfPending(
     tenantId: string;
     proposalActionType: string;
     proposalPayload: unknown;
-    tool: McpWriteToolName;
+    tool: McpWriteExecutionName;
     tier: McpWriteToolResult['tier'];
   },
 ): Promise<McpWriteToolResult | null> {

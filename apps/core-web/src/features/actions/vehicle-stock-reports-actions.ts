@@ -52,7 +52,7 @@ type ReportsActionSpec = {
 
 function reportsAction(spec: ReportsActionSpec): ReportsAction {
   return {
-    isAllowedForRole: canViewVehicleStockReports,
+    isAllowed: canViewVehicleStockReports,
     isEnabled: () => true,
     whenUnavailable: 'disable',
     ...spec,

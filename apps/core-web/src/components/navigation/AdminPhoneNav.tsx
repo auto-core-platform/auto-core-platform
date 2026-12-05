@@ -3,6 +3,7 @@ import { Menu, Search } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { useLocation } from 'react-router-dom'
 
+import { useAccess } from '@/access/use-access'
 import { prefetchMainListRoute } from '@/app/route-chunk-prefetch'
 import { useSidebar } from '@/components/ui/sidebar'
 import { PhoneBottomNav } from './PhoneBottomNav'
@@ -11,17 +12,17 @@ import { getPhoneNavDestinations } from './phone-nav-config'
 
 type AdminPhoneNavProps = {
   platformRole: string | null
-  activeRole: Parameters<typeof getPhoneNavDestinations>[0]['activeRole']
   onOpenSearch: () => void
 }
 
-/** Role-based bottom bar of the admin shell. "More" opens the full sidebar sheet, "Search" the Cmd+K palette. */
-export function AdminPhoneNav({ platformRole, activeRole, onOpenSearch }: AdminPhoneNavProps) {
+/** Permission-based bottom bar of the admin shell. "More" opens the full sidebar sheet, "Search" the Cmd+K palette. */
+export function AdminPhoneNav({ platformRole, onOpenSearch }: AdminPhoneNavProps) {
   const { t } = useTranslation('nav')
   const { pathname, search } = useLocation()
   const { setOpenMobile } = useSidebar()
   const [createOpen, setCreateOpen] = useState(false)
-  const destinations = getPhoneNavDestinations({ platformRole, activeRole })
+  const access = useAccess()
+  const destinations = getPhoneNavDestinations({ platformRole, access })
 
   return (
     <>
@@ -32,7 +33,7 @@ export function AdminPhoneNav({ platformRole, activeRole, onOpenSearch }: AdminP
           icon: item.icon,
           to: item.to,
           active: item.isActive(pathname, search),
-          onPrefetch: () => prefetchMainListRoute(item.to, { platformRole, activeRole }),
+          onPrefetch: () => prefetchMainListRoute(item.to, { platformRole, access }),
         }))}
         create={{ label: t('phoneNav.create'), onSelect: () => setCreateOpen(true) }}
         end={[
@@ -40,7 +41,7 @@ export function AdminPhoneNav({ platformRole, activeRole, onOpenSearch }: AdminP
           { id: 'more', label: t('phoneNav.more'), icon: Menu, onSelect: () => setOpenMobile(true) },
         ]}
       />
-      <PhoneCreateSheet open={createOpen} onOpenChange={setCreateOpen} activeRole={activeRole} />
+      <PhoneCreateSheet open={createOpen} onOpenChange={setCreateOpen} />
     </>
   )
 }

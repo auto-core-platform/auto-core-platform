@@ -2,7 +2,9 @@ import { Module } from '@nestjs/common';
 import { AgentActionLogModule } from '../agent-action-log/agent-action-log.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { CommonModule } from '../common/common.module.js';
+import { McpModule } from '../mcp/mcp.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { WorkshopModule } from '../workshop/workshop.module.js';
 import { ApiKeyAuthenticatorService } from './api-keys/api-key-authenticator.service.js';
 import { ApiKeyLookupService } from './api-keys/api-key-lookup.service.js';
 import { ApiKeyRequestAuditInterceptor } from './api-keys/api-key-request-audit.interceptor.js';
@@ -10,6 +12,8 @@ import { ApiKeyRequestAuditService } from './api-keys/api-key-request-audit.serv
 import { TenantApiKeyController } from './api-keys/tenant-api-key.controller.js';
 import { TenantApiKeyService } from './api-keys/tenant-api-key.service.js';
 import { PublicApiReadService } from './v1/public-api-read.service.js';
+import { PublicAppointmentsController } from './v1/public-appointments.controller.js';
+import { PublicAppointmentsService } from './v1/public-appointments.service.js';
 import { PublicCustomersController } from './v1/public-customers.controller.js';
 import { PublicInvoicesController } from './v1/public-invoices.controller.js';
 import { PublicStockController } from './v1/public-stock.controller.js';
@@ -21,7 +25,14 @@ import { PublicWorkshopOrdersController } from './v1/public-workshop-orders.cont
  * global guard, ordered before the Firebase session guard.
  */
 @Module({
-  imports: [PrismaModule, CommonModule, AuditModule, AgentActionLogModule],
+  imports: [
+    PrismaModule,
+    CommonModule,
+    AuditModule,
+    AgentActionLogModule,
+    McpModule,
+    WorkshopModule,
+  ],
   controllers: [
     TenantApiKeyController,
     PublicCustomersController,
@@ -29,6 +40,7 @@ import { PublicWorkshopOrdersController } from './v1/public-workshop-orders.cont
     PublicInvoicesController,
     PublicWorkshopOrdersController,
     PublicStockController,
+    PublicAppointmentsController,
   ],
   providers: [
     ApiKeyLookupService,
@@ -37,6 +49,7 @@ import { PublicWorkshopOrdersController } from './v1/public-workshop-orders.cont
     ApiKeyRequestAuditInterceptor,
     TenantApiKeyService,
     PublicApiReadService,
+    PublicAppointmentsService,
   ],
   exports: [
     ApiKeyAuthenticatorService,

@@ -2,16 +2,20 @@ import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { X } from 'lucide-react'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { ONBOARDING_CHECKLIST_ROLES, ONBOARDING_CHECKLIST_STEPS } from './onboarding-checklist-config'
+import { ONBOARDING_CHECKLIST_STEPS } from './onboarding-checklist-config'
 import { isOnboardingChecklistDismissed, markOnboardingChecklistDismissed } from './onboarding-checklist-storage'
 
 export function OnboardingChecklist() {
   const { data: session } = useAuthSession()
+  const access = useAccess()
 
-  if (!session || !ONBOARDING_CHECKLIST_ROLES.includes(session.activeRole)) {
+  /** The static checklist is for members who set the workshop up, the same ones that see the admin-only modules. */
+  if (!session || !can(access, 'workshop.settings.update')) {
     return null
   }
 

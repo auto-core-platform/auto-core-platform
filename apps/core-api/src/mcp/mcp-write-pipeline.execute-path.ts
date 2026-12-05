@@ -11,10 +11,10 @@ import {
 import type {
   McpWriteCall,
   McpWriteExecution,
+  McpWriteExecutionName,
   McpWriteToolContext,
   McpWriteToolResult,
 } from './mcp-write-pipeline.types.js';
-import type { McpWriteToolName } from './mcp.constants.js';
 
 export async function runMcpWriteExecutePath(input: {
   commitDeps: McpWritePipelineCommitDeps;
@@ -28,7 +28,7 @@ export async function runMcpWriteExecutePath(input: {
     execution: McpWriteExecution,
     value: unknown,
   ) => Promise<unknown>;
-  logActionType: (toolName: McpWriteToolName) => string;
+  logActionType: (toolName: McpWriteExecutionName) => string;
 }): Promise<McpWriteToolResult> {
   const normalizedInput = await input.normalizeWriteInput(
     input.execution,

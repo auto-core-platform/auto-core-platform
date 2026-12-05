@@ -90,7 +90,7 @@ function normalizeRoutePath(href: string): string {
 }
 
 function isRoutePermitted(path: string, context: NavAccessContext): boolean {
-  if (!context.activeRole || context.activeRole === 'TECH') {
+  if (!context.access.ready || context.access.permissions.size === 0) {
     return false
   }
   const visiblePaths = new Set(
@@ -189,10 +189,10 @@ export function scheduleIdleMainListPrefetch(context: NavAccessContext): () => v
 }
 
 export function useIdleMainListPrefetch(context: NavAccessContext): void {
-  const { platformRole, activeRole, capabilities } = context
+  const { platformRole, access, capabilities } = context
   useEffect(
-    () => scheduleIdleMainListPrefetch({ platformRole, activeRole, capabilities }),
-    [platformRole, activeRole, capabilities],
+    () => scheduleIdleMainListPrefetch({ platformRole, access, capabilities }),
+    [platformRole, access, capabilities],
   )
 }
 

@@ -48,7 +48,7 @@ export function createWorkshopOrderUndoNotesAction(
     kind: 'run',
     label: t('orderDetail.undoNotes.action'),
     icon: Undo2,
-    isAllowedForRole: canManageWorkshopTasks,
+    isAllowed: canManageWorkshopTasks,
     isEnabled: (order) => isWorkshopOrderNotesUndoEligible(order),
     run: (order, { undoNotes }) => {
       void undoNotes?.(order.id)

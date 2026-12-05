@@ -2,15 +2,18 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import { fetchWithAuth } from '@/api/client'
 import deFinance from '../../../../../locales/de/finance.json'
 import LegacyOpenItemsPage from './LegacyOpenItemsPage'
 
-const session = vi.hoisted(() => ({ role: 'ADMIN' as string }))
+const session = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: session.role } }),
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(session.role),
+  useRetryAccess: vi.fn(),
 }))
 
 const ITEM = {

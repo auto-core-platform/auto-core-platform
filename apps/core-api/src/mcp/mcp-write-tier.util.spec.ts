@@ -61,4 +61,22 @@ describe('effectiveMcpWriteTier', () => {
       effectiveMcpWriteTier('draft_workshop_order', AgentPolicyTier.AUTO),
     ).toBe(AgentPolicyTier.AUTO);
   });
+  it('holds every AUTO write of an API key principal at PROPOSE (ADR-0042 section 4)', () => {
+    expect(
+      effectiveMcpWriteTier('draft_workshop_order', AgentPolicyTier.AUTO, {
+        apiKeyId: 'key-1',
+      }),
+    ).toBe(AgentPolicyTier.PROPOSE);
+    expect(
+      effectiveMcpWriteTier('public_api_appointment', AgentPolicyTier.AUTO),
+    ).toBe(AgentPolicyTier.PROPOSE);
+  });
+
+  it('keeps a stricter tier for an API key principal', () => {
+    expect(
+      effectiveMcpWriteTier('public_api_appointment', AgentPolicyTier.HUMAN_ONLY, {
+        apiKeyId: 'key-1',
+      }),
+    ).toBe(AgentPolicyTier.HUMAN_ONLY);
+  });
 });
