@@ -31508,7 +31508,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"
@@ -31530,7 +31531,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"

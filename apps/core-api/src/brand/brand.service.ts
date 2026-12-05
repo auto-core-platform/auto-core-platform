@@ -94,6 +94,16 @@ export class BrandService {
     return brand;
   }
 
+  private normalizeBrandName(name: string): string {
+    const normalized = normalizeVehicleMakeAlias(name);
+    if (normalized === '') {
+      throw new BadRequestException(
+        'Brand name must contain at least one letter or digit',
+      );
+    }
+    return normalized;
+  }
+
   async create(createBrandDto: CreateBrandDto): Promise<Brand> {
     const tenantId = await this.tenantContext.getTenantId();
     this.validateBrandTypes(
@@ -104,7 +114,7 @@ export class BrandService {
     try {
       return await this.getBrandRepository().create({
         ...createBrandDto,
-        normalized_name: normalizeVehicleMakeAlias(createBrandDto.name),
+        normalized_name: this.normalizeBrandName(createBrandDto.name),
         tenant_id: tenantId,
       });
     } catch (error) {
@@ -128,7 +138,7 @@ export class BrandService {
       return await this.getBrandRepository().update(brandId, {
         ...updateBrandDto,
         ...(updateBrandDto.name !== undefined
-          ? { normalized_name: normalizeVehicleMakeAlias(updateBrandDto.name) }
+          ? { normalized_name: this.normalizeBrandName(updateBrandDto.name) }
           : {}),
       });
     } catch (error) {
