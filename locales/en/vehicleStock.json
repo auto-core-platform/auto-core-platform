@@ -387,6 +387,18 @@
         "LISTING_VALIDATE_DEMO_DENIED": "Demo accounts cannot run portal validation.",
         "LISTING_EXPORT_DEMO_DENIED": "Demo accounts cannot download listing export packages."
       }
+    },
+    "confirm": {
+      "excludePhoto": {
+        "title": "Remove photo?",
+        "description": "It will no longer be in the listing.",
+        "confirmLabel": "Remove"
+      },
+      "unpublish": {
+        "title": "Turn off portal?",
+        "description": "The offer comes off the portal.",
+        "confirmLabel": "Turn off"
+      }
     }
   }
 }

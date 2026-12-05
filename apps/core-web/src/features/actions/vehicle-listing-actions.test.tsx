@@ -5,7 +5,9 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
+import { registerGermanUiForTests } from '@/test/german-ui'
 import VehicleListingEditorPage from '@/pages/vehicle-stock/VehicleListingEditorPage'
+import { EntityActionConfirmHost } from './action-confirm-host'
 import baseline from './registry-parity.baseline.json'
 import {
   createVehicleListingActions,
@@ -13,6 +15,8 @@ import {
   type VehicleListingActionContext,
   type VehicleListingActionRecord,
 } from './vehicle-listing-actions'
+
+registerGermanUiForTests()
 
 const mocks = vi.hoisted(() => ({
   role: 'ADMIN',
@@ -185,11 +189,11 @@ describe('Vehicle listing editor registry actions (AUT-1166)', () => {
     }
   })
 
-  it('runs page handlers from the palette without a confirm (photo exclusion is reversible)', () => {
+  it('runs move, include, equipment and assertion handlers from the palette without a confirm', () => {
     const ctx = context()
     const items = palette('ADMIN', record, ctx)
-    items.find((item) => item.id === 'vehicleListing.excludePhoto')?.children?.[0]?.onSelect()
-    expect(ctx.togglePhoto).toHaveBeenCalledWith('ph1')
+    items.find((item) => item.id === 'vehicleListing.includePhoto')?.children?.[0]?.onSelect()
+    expect(ctx.togglePhoto).toHaveBeenCalledWith('ph3')
     items.find((item) => item.id === 'vehicleListing.movePhotoDown')?.children?.[0]?.onSelect()
     expect(ctx.movePhoto).toHaveBeenCalledWith('ph1', 1)
     const equipment = items.find((item) => item.id === 'vehicleListing.equipment')
@@ -200,28 +204,44 @@ describe('Vehicle listing editor registry actions (AUT-1166)', () => {
     expect(ctx.setAssertion).toHaveBeenCalledWith('metallic', false)
   })
 
-  it('unpublishes a portal the same way from Cmd+K and from the page checkbox (no confirm on either)', async () => {
+  it('asks the same registry confirm before removing a photo from Cmd+K', async () => {
     const ctx = context()
-    const group = palette('ADMIN', record, ctx).find((item) => item.id === 'vehicleListing.channelActive')
-    const mobile = group?.children?.[0]
+    render(<EntityActionConfirmHost />)
+    palette('ADMIN', record, ctx)
+      .find((item) => item.id === 'vehicleListing.excludePhoto')
+      ?.children?.[0]?.onSelect()
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('listing.confirm.excludePhoto.title')
+    expect(ctx.togglePhoto).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'listing.confirm.excludePhoto.confirmLabel' }))
+    expect(ctx.togglePhoto).toHaveBeenCalledWith('ph1')
+  })
+
+  it('asks the same registry confirm before unpublishing a portal from Cmd+K and from the page', async () => {
+    const ctx = context()
+    render(<EntityActionConfirmHost />)
+    const mobile = palette('ADMIN', record, ctx).find((item) => item.id === 'vehicleListing.channelActive')?.children?.[0]
     // Only the available state is offered: the portal is active, so only "off" runs.
-    expect(mobile?.children?.filter((child) => !child.disabled).map((child) => child.id)).toEqual([
+    expect(mobile?.children?.map((child) => child.id)).toEqual([
       'vehicleListing.channelActive.MOBILEDE.deactivate',
     ])
-    mobile?.children?.find((child) => child.id.endsWith('.deactivate'))?.onSelect()
+    mobile?.children?.[0]?.onSelect()
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('listing.confirm.unpublish.title')
+    expect(ctx.setChannelActive).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'listing.confirm.unpublish.confirmLabel' }))
     expect(ctx.setChannelActive).toHaveBeenCalledWith('MOBILE_DE', false)
-    expect(screen.queryByRole('alertdialog')).toBeNull()
 
     mocks.patchChannel.mockResolvedValue({ id: 'l1', revision: 2, listing_ref: 'L1', description: '', description_language: 'DE', price_display: {}, photos: [], channels: [] })
     renderEditor()
     fireEvent.click(await screen.findByRole('checkbox', { name: /aktiv/i }))
+    expect(await screen.findByRole('alertdialog')).toHaveTextContent('Portal deaktivieren?')
+    expect(mocks.patchChannel).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Deaktivieren' }))
     await waitFor(() =>
       expect(mocks.patchChannel).toHaveBeenCalledWith({
         platform: 'MOBILE_DE',
         payload: { expected_revision: 1, desired_state: 'INACTIVE' },
       }),
     )
-    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 
   it('navigates back to the vehicle only (no editing rebuilt in the palette)', () => {

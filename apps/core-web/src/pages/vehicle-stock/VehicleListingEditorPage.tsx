@@ -515,25 +515,15 @@ export default function VehicleListingEditorPage() {
     role,
   }
 
-  const runBack = () => {
-    const action = findEntityActionById(
-      listingActions,
-      ENTITY_ACTION_IDS.vehicleListingBack,
-      actionRecord,
-      actionContext,
-    )
-    if (action) executeEntityAction(action, actionRecord, actionContext)
+  const runRegistryAction = (actionId: string) => {
+    const action = findEntityActionById(listingActions, actionId, actionRecord, actionContext)
+    if (action?.isAllowedForRole(role) && action.isEnabled(actionRecord)) {
+      executeEntityAction(action, actionRecord, actionContext)
+    }
   }
-
-  const runChannelAction = (platform: string, active: boolean) => {
-    const action = findEntityActionById(
-      listingActions,
-      listingChannelActionId(platform, active),
-      actionRecord,
-      actionContext,
-    )
-    if (action) executeEntityAction(action, actionRecord, actionContext)
-  }
+  const runBack = () => runRegistryAction(ENTITY_ACTION_IDS.vehicleListingBack)
+  const runChannelAction = (platform: string, active: boolean) =>
+    runRegistryAction(listingChannelActionId(platform, active))
 
   if (listingQuery.isError) {
     return (

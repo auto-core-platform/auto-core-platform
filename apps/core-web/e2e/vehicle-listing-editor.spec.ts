@@ -584,6 +584,17 @@ for (const viewport of [
         contentType: 'image/png',
       });
 
+      await page.locator('[data-action-id="vehicleListing.includePhoto.ph3"]').click();
+      await expect.poll(() => patches.at(-1)).toEqual(['ph-2', 'ph-1', 'ph-3']);
+      await page.locator('[data-action-id="vehicleListing.excludePhoto.ph3"]').click();
+      await expect(page.getByRole('alertdialog')).toContainText('Foto entfernen?');
+      await testInfo.attach(`listing-editor-remove-photo-confirm-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      });
+      await page.getByRole('alertdialog').getByRole('button', { name: 'Entfernen' }).click();
+      await expect.poll(() => patches.at(-1)).toEqual(['ph-2', 'ph-1']);
+
       await page.keyboard.press('ControlOrMeta+k');
       await expect(page.getByText('Aktueller Datensatz')).toBeVisible();
       await expect(

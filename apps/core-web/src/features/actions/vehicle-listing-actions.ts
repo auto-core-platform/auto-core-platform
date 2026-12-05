@@ -179,6 +179,21 @@ export function listingChannelActionId(platform: string, active: boolean): strin
   return `${listingActionChildId(ENTITY_ACTION_IDS.vehicleListingChannelActive, platform)}.${active ? 'activate' : 'deactivate'}`
 }
 
+function confirmPrompt(t: TFunction<'vehicleStock'>, key: 'excludePhoto' | 'unpublish') {
+  if (key === 'excludePhoto') {
+    return {
+      title: t('listing.confirm.excludePhoto.title'),
+      description: t('listing.confirm.excludePhoto.description'),
+      confirmLabel: t('listing.confirm.excludePhoto.confirmLabel'),
+    }
+  }
+  return {
+    title: t('listing.confirm.unpublish.title'),
+    description: t('listing.confirm.unpublish.description'),
+    confirmLabel: t('listing.confirm.unpublish.confirmLabel'),
+  }
+}
+
 function channelChildren(
   t: TFunction<'vehicleStock'>,
 ): (record: VehicleListingActionRecord) => ListingChild[] {
@@ -190,13 +205,24 @@ function channelChildren(
       return {
         id: platformId,
         label: name,
-        children: [true, false].map((active) => ({
-          id: listingChannelActionId(channel.platform, active),
-          label: `${name}: ${label} ${active ? '✓' : '✗'}`,
-          isEnabled: () => channel.active !== active,
-          run: (_row: VehicleListingActionRecord, { setChannelActive }: VehicleListingActionContext) =>
-            setChannelActive(channel.platform, active),
-        })),
+        children: [
+          {
+            id: listingChannelActionId(channel.platform, true),
+            label: `${name}: ${label} ✓`,
+            isEnabled: () => !channel.active,
+            run: (_row: VehicleListingActionRecord, { setChannelActive }: VehicleListingActionContext) =>
+              setChannelActive(channel.platform, true),
+          },
+          {
+            id: listingChannelActionId(channel.platform, false),
+            label: `${name}: ${label} ✗`,
+            destructive: true as const,
+            confirm: confirmPrompt(t, 'unpublish'),
+            isEnabled: () => channel.active,
+            run: (_row: VehicleListingActionRecord, { setChannelActive }: VehicleListingActionContext) =>
+              setChannelActive(channel.platform, false),
+          },
+        ],
       }
     })
 }
@@ -220,6 +246,8 @@ function listedPhotoToggleChildren(
     record.listedPhotoIds.map((photoId, index) => ({
       id: listingActionChildId(ENTITY_ACTION_IDS.vehicleListingExcludePhoto, photoId),
       label: `#${index + 1} · ${t('listing.photos.exclude')}`,
+      destructive: true as const,
+      confirm: confirmPrompt(t, 'excludePhoto'),
       run: (_row: VehicleListingActionRecord, { togglePhoto }: VehicleListingActionContext) =>
         togglePhoto(photoId),
     }))
