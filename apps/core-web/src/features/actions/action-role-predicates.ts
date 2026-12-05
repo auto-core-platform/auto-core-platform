@@ -55,6 +55,11 @@ export function canDeleteCustomerFromList(role: string | null | undefined): bool
   return role !== ''
 }
 
+/** Mirrors backend `sales.order.create` (BACK_OFFICE: OWNER, ADMIN, SALES). */
+export function canCreateSalesOrder(role: string | null | undefined): boolean {
+  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+}
+
 /** Mirrors backend `sales.order.delete` (BACK_OFFICE: OWNER, ADMIN, SALES). */
 export function canDeleteSalesOrder(role: string | null | undefined): boolean {
   return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'

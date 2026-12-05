@@ -1095,6 +1095,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_LEGACY_PDF_PENDING": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_MAKE_REQUIRED": {
       "public": true,
       "params": []
@@ -1215,11 +1219,19 @@
       "public": true,
       "params": []
     },
+    "IMPORT_UNKNOWN_LEGAL_ENTITY": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_UNKNOWN_OWNER": {
       "public": true,
       "params": []
     },
     "IMPORT_UNKNOWN_REVENUE_GROUP": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNKNOWN_SITE": {
       "public": true,
       "params": []
     },

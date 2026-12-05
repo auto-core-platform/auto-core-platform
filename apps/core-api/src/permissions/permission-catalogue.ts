@@ -336,6 +336,12 @@ const DEFINITIONS = [
   ],
   ['labor.read', 'Arbeitspositionen ansehen', 'View labor operations'],
   [
+    'legacy_document.hold.manage',
+    'Rechtliche Sperre für Altbelege verwalten',
+    'Manage legal hold of legacy documents',
+  ],
+  ['legacy_document.read', 'Altbelege ansehen', 'View legacy documents'],
+  [
     'legacy_open_item.export',
     'Offene Posten Vorsystem exportieren',
     'Export legacy open items',

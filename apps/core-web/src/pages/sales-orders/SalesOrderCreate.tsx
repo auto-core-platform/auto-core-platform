@@ -154,13 +154,14 @@ export default function SalesOrderCreate() {
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
   const preselectedCustomerId = searchParams.get('customerId')
+  const legacyDocNo = searchParams.get('legacyDocNo')
   const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(null)
   const { data: preselectedCustomer } = useCustomer(preselectedCustomerId || '')
 
   const form = useForm<SalesOrderForm>({
     defaultValues: {
       customer_id: '',
-      notes: '',
+      notes: legacyDocNo ? t('legacyHistory.correctionNote', { ns: 'common', number: legacyDocNo }) : '',
       items: [],
     },
   })
