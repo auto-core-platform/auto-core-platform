@@ -68,6 +68,7 @@
     "proposalsLoadError": "Could not load pending proposal details. Other inbox items are still shown below.",
     "triagePageLoadError": "Could not load the next page of the supervision inbox.",
     "openRecord": "Open record",
+    "opensInNewTab": "opens in new tab",
     "dueAt": "Due",
     "triageReason": {
       "LOANER_RETURN_OVERDUE": "Loaner return overdue",

@@ -178,6 +178,8 @@ export class AgentProposalReadService {
       select: {
         id: true,
         order_number: true,
+        customer_id: true,
+        vehicle_id: true,
         customer: {
           select: {
             type: true,

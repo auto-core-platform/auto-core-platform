@@ -23,6 +23,7 @@ import {
   formatSupervisionChangeLabel,
   supervisionChangesForProposal,
 } from './ApprovalsTab.customerChangePreview'
+import { RecordLink, resolveRecordPath } from './ApprovalsTab.recordLink'
 import {
   ProposedLinesTable,
   useFormatMoneyWithTaxBasis,
@@ -60,12 +61,19 @@ function TargetLabel({
   const { t } = useTranslation('agent')
   const { entityType, entityId } = resolveTarget(proposal, payload)
   if (!entityType) return null
+  const label = `${entityType}${entityId ? ` (${entityId.slice(0, 8)})` : ''}`
+  const recordPath = resolveRecordPath(entityType, entityId)
   return (
     <span>
       {t('approvals.target')}:{' '}
       <strong className="text-foreground">
-        {entityType}
-        {entityId ? ` (${entityId.slice(0, 8)})` : ''}
+        {recordPath ? (
+          <RecordLink to={recordPath} testId={`target-link-${proposal.id}`}>
+            {label}
+          </RecordLink>
+        ) : (
+          label
+        )}
       </strong>
     </span>
   )
@@ -81,16 +89,29 @@ function MetaField({
   label,
   value,
   missing,
+  href,
+  testId,
 }: {
   label: string
   value: string | null
   missing: string
+  href?: string | null
+  testId?: string
 }) {
   return (
     <span>
       {value !== null ? (
         <>
-          {label}: <strong className="text-foreground">{value}</strong>
+          {label}:{' '}
+          <strong className="text-foreground">
+            {href && testId ? (
+              <RecordLink to={href} testId={testId}>
+                {value}
+              </RecordLink>
+            ) : (
+              value
+            )}
+          </strong>
         </>
       ) : (
         missing
@@ -106,12 +127,15 @@ function OrderContext({
 }) {
   const { t } = useTranslation('agent')
   const orderSummary = summary ?? null
+  const orderId = orderSummary?.id
 
   return (
     <>
       <MetaField
         label={t('approvals.orderNumber')}
         value={orderSummary?.order_number || null}
+        href={resolveRecordPath('WorkshopOrder', orderId)}
+        testId={`order-link-${orderId}`}
         missing={t('approvals.orderNumberMissing')}
       />
       <MetaField
@@ -121,11 +145,15 @@ function OrderContext({
             ? (orderSummary.customer_name ?? t('approvals.dealerStock'))
             : null
         }
+        href={resolveRecordPath('Customer', orderSummary?.customer_id)}
+        testId={`customer-link-${orderId}`}
         missing={t('approvals.customerMissing')}
       />
       <MetaField
         label={t('approvals.vehicle')}
         value={joinVehicleLabel(orderSummary)}
+        href={resolveRecordPath('Vehicle', orderSummary?.vehicle_id)}
+        testId={`vehicle-link-${orderId}`}
         missing={t('approvals.vehicleMissing')}
       />
     </>
