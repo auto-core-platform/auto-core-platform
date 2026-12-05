@@ -90,7 +90,8 @@
       "part": "Part",
       "description": "Description",
       "storageLocation": "Storage location",
-      "price": "Price"
+      "price": "Price",
+      "defaultLocation": "Default bin"
     },
     "notAvailable": "N/A"
   },
@@ -154,6 +155,20 @@
         "earlierOperations": "Earlier ({{count}})"
       }
     }
+  },
+  "moveStock": {
+    "action": "Move",
+    "paletteDescription": "Move stock",
+    "title": "Move stock",
+    "from": "From bin",
+    "to": "To bin",
+    "selectBin": "Select bin",
+    "quantity": "Quantity",
+    "setDefault": "Set as default bin",
+    "submit": "Move",
+    "validation": "Pick two different bins and a quantity above 0.",
+    "success": "Stock moved",
+    "failed": "Move failed"
   },
   "addItemDialog": {
     "trigger": "Item",

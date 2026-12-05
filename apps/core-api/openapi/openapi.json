@@ -993,6 +993,78 @@
         ]
       }
     },
+    "/api/inventory/{id}/move": {
+      "post": {
+        "operationId": "InventoryController_moveStock",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveInventoryStockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveInventoryStockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
+    "/api/inventory/{id}/default-location": {
+      "delete": {
+        "operationId": "InventoryController_clearDefaultLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "warehouseRootId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory": {
       "get": {
         "operationId": "InventoryController_findAll",
@@ -14196,6 +14268,342 @@
         ]
       }
     },
+    "/api/labor/packages": {
+      "get": {
+        "operationId": "LaborPackageController_list",
+        "parameters": [
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "description": "Cursor from the previous page.",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "includeInactive",
+            "required": false,
+            "in": "query",
+            "description": "Include inactive packages.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "description": "Page size (1-200, default 100).",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Matches code or name.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPackageListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      },
+      "post": {
+        "operationId": "LaborPackageController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateLaborPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPackageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/packages/applicable": {
+      "get": {
+        "operationId": "LaborPackageController_applicable",
+        "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Matches code or name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "vehicleId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicableLaborPackagesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/packages/{id}": {
+      "get": {
+        "operationId": "LaborPackageController_get",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPackageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      },
+      "patch": {
+        "operationId": "LaborPackageController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLaborPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPackageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/packages/{id}/versions": {
+      "post": {
+        "operationId": "LaborPackageController_addVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaborPackageVersionInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPackageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/labor/packages/{id}/versions/{versionId}": {
+      "patch": {
+        "operationId": "LaborPackageController_updateVersion",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "versionId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaborPackageVersionInputDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LaborPackageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "labor"
+        ]
+      }
+    },
+    "/api/workshop/orders/{id}/tasks/{taskId}/package-lines": {
+      "post": {
+        "operationId": "WorkshopController_addTaskPackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "taskId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddWorkshopTaskPackageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddWorkshopTaskPackageResponseDto"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Order cannot be edited"
+          }
+        },
+        "summary": "Add the lines of a labor package to a task",
+        "tags": [
+          "Workshop"
+        ]
+      }
+    },
     "/api/catalog/search": {
       "get": {
         "operationId": "CatalogController_search",
@@ -18430,6 +18838,7 @@
                       "SUPPLIER_PRICE_LIST",
                       "LABOR_OPERATION",
                       "LABOR_PRICE_GROUP",
+                      "LABOR_PACKAGE",
                       "LEGACY_INVOICE",
                       "LEGACY_SERVICE_ORDER",
                       "LABOR_STANDARD_TIME",
@@ -18491,6 +18900,7 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "LABOR_PRICE_GROUP",
+                "LABOR_PACKAGE",
                 "LEGACY_INVOICE",
                 "LEGACY_SERVICE_ORDER",
                 "LABOR_STANDARD_TIME",
@@ -18655,6 +19065,7 @@
                 "SUPPLIER_PRICE_LIST",
                 "LABOR_OPERATION",
                 "LABOR_PRICE_GROUP",
+                "LABOR_PACKAGE",
                 "LEGACY_INVOICE",
                 "LEGACY_SERVICE_ORDER",
                 "LABOR_STANDARD_TIME",
@@ -24792,6 +25203,10 @@
           "warehouse_location": {
             "type": "string"
           },
+          "default_location": {
+            "type": "string",
+            "nullable": true
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -24875,6 +25290,58 @@
           "locationId",
           "quantity",
           "reason"
+        ]
+      },
+      "MoveInventoryStockDto": {
+        "type": "object",
+        "properties": {
+          "fromLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001
+          },
+          "setAsDefault": {
+            "type": "boolean",
+            "description": "Make the target bin the default bin."
+          }
+        },
+        "required": [
+          "fromLocationId",
+          "toLocationId",
+          "quantity"
+        ]
+      },
+      "MoveInventoryStockResponseDto": {
+        "type": "object",
+        "properties": {
+          "movementGroupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "movementGroupId",
+          "fromLocationId",
+          "toLocationId",
+          "quantity"
         ]
       },
       "CatalogItemResponseDto": {
@@ -24997,6 +25464,10 @@
           },
           "warehouse_location": {
             "type": "string"
+          },
+          "default_location": {
+            "type": "string",
+            "nullable": true
           },
           "revision": {
             "type": "integer",
@@ -26311,6 +26782,29 @@
             "type": "string",
             "nullable": true
           },
+          "shop_supplies_enabled": {
+            "type": "boolean"
+          },
+          "shop_supplies_percent": {
+            "type": "string",
+            "nullable": true
+          },
+          "shop_supplies_base": {
+            "type": "string",
+            "enum": [
+              "LABOR",
+              "PARTS",
+              "BOTH"
+            ]
+          },
+          "shop_supplies_cap_net": {
+            "type": "string",
+            "nullable": true
+          },
+          "shop_supplies_revenue_group": {
+            "type": "string",
+            "nullable": true
+          },
           "seller_readiness": {
             "$ref": "#/components/schemas/LegalEntitySellerReadinessDto"
           },
@@ -26331,6 +26825,8 @@
           "country_iso",
           "is_active",
           "payment_terms_days",
+          "shop_supplies_enabled",
+          "shop_supplies_base",
           "seller_readiness",
           "rksv_mode"
         ]
@@ -26812,6 +27308,34 @@
           "paymentTermsText": {
             "type": "string",
             "maxLength": 1000
+          },
+          "shopSuppliesEnabled": {
+            "type": "boolean",
+            "description": "Automatic shop supplies surcharge on drafts."
+          },
+          "shopSuppliesPercent": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0,
+            "maximum": 100
+          },
+          "shopSuppliesBase": {
+            "type": "string",
+            "enum": [
+              "LABOR",
+              "PARTS",
+              "BOTH"
+            ]
+          },
+          "shopSuppliesCapNet": {
+            "type": "number",
+            "nullable": true,
+            "minimum": 0
+          },
+          "shopSuppliesRevenueGroup": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 80
           },
           "rksvMode": {
             "type": "string",
@@ -31852,7 +32376,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"
@@ -31874,7 +32399,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"
@@ -34228,6 +34754,15 @@
           "internalCostRate": {
             "type": "number",
             "nullable": true
+          },
+          "packageVersionId": {
+            "type": "string",
+            "nullable": true
+          },
+          "packageGroupId": {
+            "type": "string",
+            "nullable": true,
+            "description": "Lines added by one package share this id."
           }
         },
         "required": [
@@ -42154,6 +42689,469 @@
           }
         }
       },
+      "LaborPackageItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "LABOR",
+              "PART",
+              "TEXT"
+            ]
+          },
+          "sort_order": {
+            "type": "number"
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          },
+          "labor_operation_id": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true
+          },
+          "labor_operation_code": {
+            "type": "object",
+            "nullable": true
+          },
+          "catalog_item_id": {
+            "type": "object",
+            "nullable": true
+          },
+          "catalog_item_sku": {
+            "type": "object",
+            "nullable": true
+          },
+          "quantity": {
+            "type": "string",
+            "description": "Decimal string."
+          },
+          "unit_price": {
+            "type": "object",
+            "nullable": true,
+            "description": "Decimal string."
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "sort_order",
+          "quantity"
+        ]
+      },
+      "LaborPackageVersionResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "valid_from": {
+            "type": "string",
+            "example": "2026-01-01"
+          },
+          "valid_to": {
+            "type": "object",
+            "nullable": true,
+            "example": "2026-12-31"
+          },
+          "fixed_price_net": {
+            "type": "object",
+            "nullable": true,
+            "description": "Decimal string."
+          },
+          "fit_make": {
+            "type": "object",
+            "nullable": true
+          },
+          "fit_model": {
+            "type": "object",
+            "nullable": true
+          },
+          "fit_year_from": {
+            "type": "object",
+            "nullable": true
+          },
+          "fit_year_to": {
+            "type": "object",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborPackageItemResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "valid_from",
+          "items"
+        ]
+      },
+      "LaborPackageResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "make_brand_id": {
+            "type": "object",
+            "nullable": true
+          },
+          "make_brand_name": {
+            "type": "object",
+            "nullable": true
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          },
+          "is_active": {
+            "type": "boolean"
+          },
+          "versions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborPackageVersionResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "name",
+          "is_active",
+          "versions"
+        ]
+      },
+      "LaborPackageListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborPackageResponseDto"
+            }
+          },
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "items",
+          "nextCursor"
+        ]
+      },
+      "ApplicableLaborPackageDto": {
+        "type": "object",
+        "properties": {
+          "package_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "version_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "version": {
+            "type": "number"
+          },
+          "fixed_price_net": {
+            "type": "object",
+            "nullable": true,
+            "description": "Decimal string."
+          }
+        },
+        "required": [
+          "package_id",
+          "code",
+          "name",
+          "version_id",
+          "version"
+        ]
+      },
+      "ApplicableLaborPackagesResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ApplicableLaborPackageDto"
+            }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "More matches exist; narrow with search."
+          }
+        },
+        "required": [
+          "items",
+          "hasMore"
+        ]
+      },
+      "LaborPackageItemInputDto": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": [
+              "LABOR",
+              "PART",
+              "TEXT"
+            ]
+          },
+          "laborOperationId": {
+            "type": "object",
+            "format": "uuid",
+            "nullable": true
+          },
+          "catalogItemId": {
+            "type": "object",
+            "nullable": true
+          },
+          "laborOperationCode": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 80,
+            "description": "Labor operation code; used when no id is given."
+          },
+          "catalogItemSku": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 120,
+            "description": "Part SKU; used when no id is given."
+          },
+          "description": {
+            "type": "object",
+            "maxLength": 500,
+            "nullable": true
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0,
+            "description": "Hours for labor, pieces for parts."
+          },
+          "unitPrice": {
+            "type": "object",
+            "minimum": 0,
+            "nullable": true
+          }
+        },
+        "required": [
+          "type",
+          "quantity"
+        ]
+      },
+      "LaborPackageVersionInputDto": {
+        "type": "object",
+        "properties": {
+          "validFrom": {
+            "type": "string",
+            "example": "2026-01-01"
+          },
+          "validTo": {
+            "type": "object",
+            "example": "2026-12-31",
+            "nullable": true
+          },
+          "fixedPriceNet": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 0,
+            "description": "Fixed net price; null prices the package from its lines."
+          },
+          "fitMake": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 80
+          },
+          "fitModel": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 80
+          },
+          "fitYearFrom": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "fitYearTo": {
+            "type": "object",
+            "nullable": true,
+            "minimum": 1900,
+            "maximum": 2200
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LaborPackageItemInputDto"
+            }
+          }
+        },
+        "required": [
+          "validFrom",
+          "items"
+        ]
+      },
+      "CreateLaborPackageDto": {
+        "type": "object",
+        "properties": {
+          "makeBrandId": {
+            "type": "object",
+            "nullable": true
+          },
+          "description": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "version": {
+            "$ref": "#/components/schemas/LaborPackageVersionInputDto"
+          }
+        },
+        "required": [
+          "code",
+          "name",
+          "version"
+        ]
+      },
+      "UpdateLaborPackageDto": {
+        "type": "object",
+        "properties": {
+          "makeBrandId": {
+            "type": "object",
+            "nullable": true
+          },
+          "description": {
+            "type": "object",
+            "nullable": true,
+            "maxLength": 2000
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "isActive": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AddWorkshopTaskPackageDto": {
+        "type": "object",
+        "properties": {
+          "packageId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Active labor package to expand."
+          }
+        },
+        "required": [
+          "packageId"
+        ]
+      },
+      "AddedPackageLineDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "LABOR",
+              "PART",
+              "FEE"
+            ]
+          },
+          "itemNo": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "qty": {
+            "type": "number"
+          },
+          "unitPrice": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "type",
+          "itemNo",
+          "description",
+          "qty",
+          "unitPrice"
+        ]
+      },
+      "AddWorkshopTaskPackageResponseDto": {
+        "type": "object",
+        "properties": {
+          "packageVersionId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "packageVersion": {
+            "type": "number"
+          },
+          "packageGroupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "lines": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/AddedPackageLineDto"
+            }
+          },
+          "lineItemsVersion": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "packageVersionId",
+          "packageVersion",
+          "packageGroupId",
+          "lines",
+          "lineItemsVersion"
+        ]
+      },
       "CatalogExternalPartsItemDto": {
         "type": "object",
         "properties": {
@@ -47470,7 +48468,8 @@
           "VEHICLE_DUE_DATE",
           "VEHICLE_NOTICE",
           "LABOR_STANDARD_TIME",
-          "LABOR_PRICE_GROUP"
+          "LABOR_PRICE_GROUP",
+          "LABOR_PACKAGE"
         ]
       },
       "ImportJobStatus": {
@@ -48086,6 +49085,7 @@
           "SUPPLIER_PRICE_LIST",
           "LABOR_OPERATION",
           "LABOR_PRICE_GROUP",
+          "LABOR_PACKAGE",
           "LEGACY_INVOICE",
           "LEGACY_SERVICE_ORDER",
           "LABOR_STANDARD_TIME",
@@ -48177,6 +49177,17 @@
                   "code",
                   "name",
                   "hourly_rate"
+                ]
+              },
+              {
+                "entity_type": "LABOR_PACKAGE",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "code",
+                  "name",
+                  "version",
+                  "valid_from"
                 ]
               },
               {
@@ -52117,7 +53128,8 @@
           },
           "site_id": {
             "type": "string",
-            "description": "Authorized site that owns this inbox item."
+            "nullable": true,
+            "description": "Authorized site that owns this inbox item; null for tenant-wide proposals without a site."
           },
           "reason": {
             "type": "string",

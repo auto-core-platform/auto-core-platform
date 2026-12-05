@@ -1793,6 +1793,15 @@
     "taskAddedToast": "Task added.",
     "taskFailed": "The task could not be added."
   },
+  "taskPackage": {
+    "add": "Add package",
+    "search": "Search package",
+    "loading": "Loading…",
+    "empty": "No matching package",
+    "added": "Package added",
+    "addFailed": "Package could not be added",
+    "more": "Narrow further packages with the search"
+  },
   "bookingRequests": {
     "title": "Booking requests",
     "hintLabel": "About booking requests",

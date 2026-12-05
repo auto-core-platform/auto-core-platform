@@ -7,6 +7,8 @@ export type LegalEntitySellerReadiness = {
   missing_fields: string[]
 }
 
+export type ShopSuppliesBase = 'LABOR' | 'PARTS' | 'BOTH'
+
 export type LegalEntityRecord = {
   id: string
   tenant_id: string
@@ -29,6 +31,11 @@ export type LegalEntityRecord = {
   representatives: string | null
   payment_terms_days: number
   payment_terms_text: string | null
+  shop_supplies_enabled: boolean
+  shop_supplies_percent: string | null
+  shop_supplies_base: ShopSuppliesBase
+  shop_supplies_cap_net: string | null
+  shop_supplies_revenue_group: string | null
   seller_readiness: LegalEntitySellerReadiness
   rksv_mode: 'OFF' | 'UNKNOWN' | 'REQUIRED_EXTERNAL_KASSE' | 'REQUIRED_ACP_RKSV'
 }
@@ -53,6 +60,11 @@ export type UpdateLegalEntityPayload = {
   representatives?: string | null
   paymentTermsDays?: number
   paymentTermsText?: string | null
+  shopSuppliesEnabled?: boolean
+  shopSuppliesPercent?: number | null
+  shopSuppliesBase?: ShopSuppliesBase
+  shopSuppliesCapNet?: number | null
+  shopSuppliesRevenueGroup?: string | null
   rksvMode?: LegalEntityRecord['rksv_mode']
 }
 

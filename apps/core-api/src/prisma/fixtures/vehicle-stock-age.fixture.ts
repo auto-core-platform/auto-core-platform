@@ -66,7 +66,6 @@ export async function seedVehicleStockAgeDemo(
           plate_normalized: normalizePlate(`E12-${index + 1}`),
           purchases: {
             create: {
-              tenant_id: tenantId,
               site_id: siteId,
               purchase_number: purchaseNumber,
               status: VehiclePurchaseStatus.RECEIVED,
@@ -81,7 +80,6 @@ export async function seedVehicleStockAgeDemo(
           },
           ledger_entries: {
             create: {
-              tenant_id: tenantId,
               entry_type: VehicleLedgerEntryType.PURCHASE,
               amount: purchasePrice,
               posting_date: stockInDate,
