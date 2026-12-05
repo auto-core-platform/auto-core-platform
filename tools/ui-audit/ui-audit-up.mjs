@@ -20,7 +20,9 @@ import {
 import { WORKTREES_POSTGRES_CONTAINER } from '../worktree/worktree-lib.mjs'
 import {
   assertLocalNonProduction,
+  buildDatabaseEnv,
   buildTestTokenClaims,
+  isApiBuildStale,
   parseUpArgv,
   readCloudbuildViteFeatureFlags,
   resolveDatabaseTarget,
@@ -32,7 +34,6 @@ import {
   apiRoot,
   ensureStateDir,
   isPortAvailable,
-  killProcessTree,
   readStateJson,
   repoRoot,
   runNpm,
@@ -166,12 +167,26 @@ function newestMtimeMs(dir) {
   return newest
 }
 
+const apiMainJs = path.join(apiRoot, 'dist', 'main.js')
+
+function mtimeMsOrZero(file) {
+  try {
+    return fs.statSync(file).mtimeMs
+  } catch {
+    return 0
+  }
+}
+
 function apiBuildIsStale() {
-  const mainJs = path.join(apiRoot, 'dist', 'main.js')
-  if (!fs.existsSync(mainJs)) return true
-  const builtAt = fs.statSync(mainJs).mtimeMs
-  const schemaAt = fs.statSync(path.join(apiRoot, 'prisma', 'schema.prisma')).mtimeMs
-  return Math.max(newestMtimeMs(path.join(apiRoot, 'src')), schemaAt) > builtAt
+  const builtAtMs = Math.max(
+    mtimeMsOrZero(path.join(apiRoot, 'tsconfig.build.tsbuildinfo')),
+    readStateJson('api-build.json')?.startedAtMs ?? 0,
+  )
+  const sourcesNewestMs = Math.max(
+    newestMtimeMs(path.join(apiRoot, 'src')),
+    mtimeMsOrZero(path.join(apiRoot, 'prisma', 'schema.prisma')),
+  )
+  return isApiBuildStale({ distEntryExists: fs.existsSync(apiMainJs), builtAtMs, sourcesNewestMs })
 }
 
 async function lookupFirebaseUid(databaseUrl, email) {
@@ -274,9 +289,12 @@ function ensureApiBuild() {
     return
   }
   log('Building core-api (dist is missing or older than src)')
+  // Stamp the start time: a no-op incremental build does not touch the build info file.
+  const startedAtMs = Date.now()
   if (runNpm(['run', 'build', '--workspace=core-api'], { cwd: repoRoot }).status !== 0) {
     throw new Error('core-api build failed (see output above).')
   }
+  writeStateJson('api-build.json', { startedAtMs })
 }
 
 function resolveViteBin() {
@@ -288,7 +306,8 @@ function resolveViteBin() {
 async function startServers(args, apiEnv, token) {
   const apiUrl = `http://127.0.0.1:${args.apiPort}`
   const webUrl = `http://127.0.0.1:${args.webPort}`
-  const api = spawnBackground('core-api', ['dist/main.js'], apiRoot, {
+  const viteBin = resolveViteBin()
+  const api = spawnBackground('core-api', [apiMainJs], apiRoot, {
     ...apiEnv,
     PORT: String(args.apiPort),
     FRONTEND_URL: webUrl,
@@ -298,13 +317,15 @@ async function startServers(args, apiEnv, token) {
   )
   const web = spawnBackground(
     'core-web',
-    [resolveViteBin(), '--host', '127.0.0.1', '--port', String(args.webPort), '--strictPort'],
+    [viteBin, '--host', '127.0.0.1', '--port', String(args.webPort), '--strictPort'],
     webRoot,
     { ...featureFlags, VITE_E2E_TEST_TOKEN: token, VITE_API_PROXY_TARGET: apiUrl },
   )
   writeStateJson('pids.json', {
     apiPid: api.pid,
     webPid: web.pid,
+    apiScript: apiMainJs,
+    webScript: viteBin,
     apiPort: args.apiPort,
     webPort: args.webPort,
     role: args.role,
@@ -357,7 +378,7 @@ async function main() {
 
   ensureStateDir()
   const { TEST_JWT_SECRET, ...stableSecrets } = loadSecrets()
-  const dbEnv = { DATABASE_URL: target.databaseUrl, NODE_ENV: 'test', ...stableSecrets }
+  const dbEnv = { ...buildDatabaseEnv(target.databaseUrl), NODE_ENV: 'test', ...stableSecrets }
   const seedState = prepareDatabase(args, target, dbEnv)
   ensureApiBuild()
 

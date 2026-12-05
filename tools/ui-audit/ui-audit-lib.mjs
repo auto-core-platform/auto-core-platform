@@ -182,3 +182,35 @@ export function resolveDatabaseTarget(input) {
     }),
   }
 }
+
+/**
+ * core-api prefers DATABASE_URL_POOLED (resolveRuntimeDatabaseUrl) and dotenv never overrides
+ * keys that are already set, so both must point at the checked local ui-audit database.
+ * @param {string} databaseUrl
+ */
+export function buildDatabaseEnv(databaseUrl) {
+  return { DATABASE_URL: databaseUrl, DATABASE_URL_POOLED: databaseUrl }
+}
+
+/**
+ * `builtAtMs` is the newest of the incremental build info and our own build stamp: incremental
+ * tsc re-emits only changed files, so dist/main.js alone says nothing about freshness.
+ * @param {{ distEntryExists: boolean, builtAtMs: number, sourcesNewestMs: number }} input
+ */
+export function isApiBuildStale(input) {
+  return !input.distEntryExists || input.sourcesNewestMs > input.builtAtMs
+}
+
+/**
+ * True when a process command line runs the given script, so a reused PID is never killed.
+ * @param {string | null | undefined} commandLine
+ * @param {string | undefined} scriptPath absolute path recorded at start
+ * @param {NodeJS.Platform} platform
+ */
+export function commandLineRunsScript(commandLine, scriptPath, platform) {
+  if (!commandLine || !scriptPath) return false
+  if (platform === 'win32') {
+    return commandLine.toLowerCase().includes(scriptPath.toLowerCase())
+  }
+  return commandLine.includes(scriptPath)
+}

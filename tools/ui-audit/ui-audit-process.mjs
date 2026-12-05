@@ -5,6 +5,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import { isPortFree } from '../worktree/worktree-lib.mjs'
+import { commandLineRunsScript } from './ui-audit-lib.mjs'
 
 export const toolRoot = path.dirname(fileURLToPath(import.meta.url))
 export const repoRoot = path.resolve(toolRoot, '..', '..')
@@ -112,26 +113,61 @@ export async function isPortAvailable(port) {
  */
 export async function waitForPortFree(port, timeoutMs = 10_000) {
   const started = Date.now()
-  while (Date.now() - started < timeoutMs) {
+  for (;;) {
     if (await isPortAvailable(port)) return true
+    if (Date.now() - started >= timeoutMs) return false
     await new Promise((resolve) => setTimeout(resolve, 250))
   }
-  return false
 }
 
 /**
- * Stops the processes recorded by the last `ui-audit:up`.
- * @returns {Promise<{ stopped: number[], busyPorts: number[] }>}
+ * Command line of a running process, or null when it is gone or cannot be read.
+ * @param {number} pid
+ */
+export function readProcessCommandLine(pid) {
+  const result =
+    process.platform === 'win32'
+      ? spawnSync(
+          'powershell.exe',
+          [
+            '-NoProfile',
+            '-NonInteractive',
+            '-Command',
+            `(Get-CimInstance Win32_Process -Filter "ProcessId=${pid}").CommandLine`,
+          ],
+          { encoding: 'utf8', windowsHide: true },
+        )
+      : spawnSync('ps', ['-p', String(pid), '-o', 'command='], { encoding: 'utf8' })
+  const commandLine = result.status === 0 ? result.stdout.trim() : ''
+  return commandLine || null
+}
+
+/**
+ * Stops the processes recorded by the last `ui-audit:up`. A PID is only killed while it still
+ * runs the recorded script: after a reboot or crash the OS may have reused it.
+ * @returns {Promise<{ stopped: number[], skipped: number[], busyPorts: number[] }>}
  */
 export async function stopRecordedProcesses() {
   const state = readStateJson('pids.json')
-  if (!state) return { stopped: [], busyPorts: [] }
-  const pids = [state.webPid, state.apiPid].filter((pid) => Number.isInteger(pid))
-  for (const pid of pids) killProcessTree(pid)
+  if (!state) return { stopped: [], skipped: [], busyPorts: [] }
+  const recorded = [
+    { pid: state.webPid, script: state.webScript },
+    { pid: state.apiPid, script: state.apiScript },
+  ].filter(({ pid }) => Number.isInteger(pid))
+  const stopped = []
+  const skipped = []
+  for (const { pid, script } of recorded) {
+    if (commandLineRunsScript(readProcessCommandLine(pid), script, process.platform)) {
+      killProcessTree(pid)
+      stopped.push(pid)
+    } else {
+      skipped.push(pid)
+    }
+  }
   const busyPorts = []
   for (const port of [state.apiPort, state.webPort].filter(Number.isInteger)) {
-    if (!(await waitForPortFree(port))) busyPorts.push(port)
+    if (!(await waitForPortFree(port, stopped.length > 0 ? 10_000 : 0))) busyPorts.push(port)
   }
   fs.rmSync(pidFile, { force: true })
-  return { stopped: pids, busyPorts }
+  return { stopped, skipped, busyPorts }
 }

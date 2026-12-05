@@ -4,10 +4,13 @@ import { describe, it } from 'node:test'
 
 import {
   assertLocalNonProduction,
+  buildDatabaseEnv,
   buildTestTokenClaims,
+  commandLineRunsScript,
   DEFAULT_API_PORT,
   DEFAULT_DB_NAME,
   DEFAULT_WEB_PORT,
+  isApiBuildStale,
   parseUpArgv,
   readCloudbuildViteFeatureFlags,
   resolveDatabaseTarget,
@@ -231,5 +234,53 @@ describe('resolveDatabaseTarget', () => {
       target.databaseUrl,
       'postgresql://me:pw@localhost:5432/acp_ui_audit?schema=public',
     )
+  })
+})
+
+describe('buildDatabaseEnv', () => {
+  it('points the pooled URL at the ui-audit database too, so a .env value cannot win', () => {
+    const url = 'postgresql://postgres:postgres@127.0.0.1:5433/acp_ui_audit?schema=public'
+    assert.deepEqual(buildDatabaseEnv(url), { DATABASE_URL: url, DATABASE_URL_POOLED: url })
+  })
+})
+
+describe('isApiBuildStale', () => {
+  it('is stale without a dist entry', () => {
+    assert.equal(isApiBuildStale({ distEntryExists: false, builtAtMs: 500, sourcesNewestMs: 100 }), true)
+  })
+
+  it('is stale when a source is newer than the last build', () => {
+    assert.equal(isApiBuildStale({ distEntryExists: true, builtAtMs: 100, sourcesNewestMs: 200 }), true)
+  })
+
+  it('is fresh when the last build is newer than every source', () => {
+    assert.equal(isApiBuildStale({ distEntryExists: true, builtAtMs: 300, sourcesNewestMs: 200 }), false)
+  })
+})
+
+describe('commandLineRunsScript', () => {
+  const script = 'C:\GIT\acp\apps\core-api\dist\main.js'
+
+  it('matches the recorded script on Windows regardless of case and quotes', () => {
+    const commandLine = `"C:\Program Files\nodejs\node.exe" "c:\git\ACP\apps\core-api\dist\main.js"`
+    assert.equal(commandLineRunsScript(commandLine, script, 'win32'), true)
+  })
+
+  it('is case-sensitive on Linux', () => {
+    const linuxScript = '/home/dev/acp/apps/core-web/node_modules/vite/bin/vite.js'
+    assert.equal(commandLineRunsScript(`node ${linuxScript} --port 5199`, linuxScript, 'linux'), true)
+    assert.equal(
+      commandLineRunsScript(`node ${linuxScript.toUpperCase()}`, linuxScript, 'linux'),
+      false,
+    )
+  })
+
+  it('rejects an unrelated process that reuses the PID', () => {
+    assert.equal(commandLineRunsScript('C:\Windows\explorer.exe', script, 'win32'), false)
+  })
+
+  it('rejects a missing command line or script', () => {
+    assert.equal(commandLineRunsScript(null, script, 'win32'), false)
+    assert.equal(commandLineRunsScript('node main.js', undefined, 'win32'), false)
   })
 })
