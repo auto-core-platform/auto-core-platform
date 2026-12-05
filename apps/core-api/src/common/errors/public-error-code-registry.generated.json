@@ -2175,7 +2175,15 @@
       "public": true,
       "params": []
     },
+    "TYRE_SET_CODE_AMBIGUOUS": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_IDEMPOTENCY_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SET_NOT_FOUND": {
       "public": true,
       "params": []
     },

@@ -1,5 +1,6 @@
 import { createE2eApp } from './helpers/e2e-suite.js';
 import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -1117,6 +1118,7 @@ describe('Tyre storage (e2e)', () => {
     ['/api/tyre-sets/due-for-swap/export', 'ACCOUNTING'],
     ['/api/tyre-sets/due-for-swap/export', 'TECH'],
     ['/api/tyre-sets/due-for-swap', 'ACCOUNTING'],
+    [`/api/tyre-sets/resolve?code=${randomUUID()}`, 'ACCOUNTING'],
   ] as const)(
     'returns 403 for GET %s as %s',
     async (path, role) => {
@@ -1467,6 +1469,190 @@ describe('Tyre storage (e2e)', () => {
       const res = await postSet(baseBody('No wheels')).expect(201);
       expect(res.body.status).toBe('IN_STORAGE');
       expect(res.body.latestMeasurement).toBeNull();
+    });
+  });
+
+  describe('resolve (AUT-1134)', () => {
+    const resolve = (code: string, token = authToken) =>
+      request(app.getHttpServer())
+        .get('/api/tyre-sets/resolve')
+        .query({ code })
+        .set(
+          'Authorization',
+          token.startsWith('Bearer ') ? token : `Bearer ${token}`,
+        );
+
+    const setFlag = (enabled: boolean) =>
+      tenantPrisma.tyreStorageSettings.upsert({
+        where: { tenant_id: tenantId },
+        create: { tenant_id: tenantId, tyre_qr_scan_enabled: enabled },
+        update: { tyre_qr_scan_enabled: enabled },
+      });
+
+    const createSet = (
+      label: string,
+      setSiteId: string,
+      id: string = randomUUID(),
+    ) =>
+      tenantPrisma.tyreSet.create({
+        data: {
+          id,
+          tenant_id: tenantId,
+          customer_id: customerId,
+          site_id: setSiteId,
+          label,
+          season: 'WINTER',
+          status: 'IN_STORAGE',
+        },
+      });
+
+    let mainSet: { id: string };
+    let foreignSet: { id: string };
+    let notFoundBody: unknown;
+
+    beforeAll(async () => {
+      await setFlag(true);
+      mainSet = await createSet('Resolve main', siteId);
+      const foreignTenant = await createTestTenant(prisma, 'tyre-resolve-b');
+      const foreignPrisma = createTenantAwarePrisma(
+        prisma,
+        foreignTenant.tenantId,
+      );
+      const foreignCustomer = await foreignPrisma.customer.create({
+        data: {
+          tenant_id: foreignTenant.tenantId,
+          first_name: 'Other',
+          last_name: 'Tenant',
+          email: `other-${foreignTenant.tenantId}@example.com`,
+          type: 'PRIVATE',
+        },
+      });
+      const foreignSite = await foreignPrisma.site.findFirstOrThrow({
+        where: { tenant_id: foreignTenant.tenantId, code: 'MAIN' },
+      });
+      foreignSet = await foreignPrisma.tyreSet.create({
+        data: {
+          tenant_id: foreignTenant.tenantId,
+          customer_id: foreignCustomer.id,
+          site_id: foreignSite.id,
+          label: 'Foreign',
+          season: 'WINTER',
+          status: 'IN_STORAGE',
+        },
+      });
+    });
+
+    afterAll(async () => {
+      await tenantPrisma.tyreStorageSettings.deleteMany({
+        where: { tenant_id: tenantId },
+      });
+    });
+
+    it('resolves a label URL from any origin, a UUID and the 8-character code', async () => {
+      const url = `https://qa.example.test/tyre-sets/${mainSet.id}?x=1#y`;
+      for (const code of [
+        url,
+        mainSet.id,
+        mainSet.id.slice(0, 8).toUpperCase(),
+      ]) {
+        const res = await resolve(code).expect(200);
+        expect(res.body).toEqual({
+          id: mainSet.id,
+          siteId,
+          siteName: expect.any(String),
+        });
+      }
+    });
+
+    it("answers 404 with one identical body for another tenant's set and an unauthorised site", async () => {
+      const hidden = await createSet('Resolve hidden', branchSiteId);
+      const missing = await resolve(randomUUID()).expect(404);
+      notFoundBody = missing.body;
+      const foreign = await resolve(foreignSet.id).expect(404);
+      const unauthorised = await resolve(hidden.id).expect(404);
+      expect(foreign.body).toEqual(notFoundBody);
+      expect(unauthorised.body).toEqual(notFoundBody);
+      expect(JSON.stringify(notFoundBody)).toContain('TYRE_SET_NOT_FOUND');
+    });
+
+    it('resolves a set on another site the caller is authorised for', async () => {
+      const branchSet = await createSet('Resolve branch', branchSiteId);
+      await tenantPrisma.siteMembership.create({
+        data: { tenant_id: tenantId, user_id: userId, site_id: branchSiteId },
+      });
+      try {
+        const res = await resolve(branchSet.id).expect(200);
+        expect(res.body.siteId).toBe(branchSiteId);
+        expect(res.body.siteName).toBe('Branch site');
+      } finally {
+        await tenantPrisma.siteMembership.deleteMany({
+          where: {
+            tenant_id: tenantId,
+            user_id: userId,
+            site_id: branchSiteId,
+          },
+        });
+      }
+    });
+
+    it('answers 404 TYRE_SET_CODE_AMBIGUOUS when the code matches two sets', async () => {
+      const prefix = randomUUID().slice(0, 8);
+      await createSet(
+        'Ambiguous 1',
+        siteId,
+        `${prefix}-0000-4000-8000-000000000001`,
+      );
+      await createSet(
+        'Ambiguous 2',
+        siteId,
+        `${prefix}-0000-4000-8000-000000000002`,
+      );
+      const res = await resolve(prefix).expect(404);
+      expect(JSON.stringify(res.body)).toContain('TYRE_SET_CODE_AMBIGUOUS');
+    });
+
+    it('answers 404 when the flag is off', async () => {
+      await setFlag(false);
+      try {
+        await resolve(mainSet.id).expect(404);
+      } finally {
+        await setFlag(true);
+      }
+    });
+
+    it('lets TECH resolve from the mechanic shell', async () => {
+      await tenantPrisma.tenantMember.updateMany({
+        where: { tenant_id: tenantId, user_id: userId },
+        data: { role: 'TECH' },
+      });
+      try {
+        await resolve(mainSet.id).expect(200);
+      } finally {
+        await tenantPrisma.tenantMember.updateMany({
+          where: { tenant_id: tenantId, user_id: userId },
+          data: { role: 'ADMIN' },
+        });
+      }
+    });
+
+    it('answers 429 on the 31st request in a minute for one user', async () => {
+      const token = await createMemberBearer(
+        prisma,
+        app.get(AuthService),
+        tenantFixture,
+        'SALES',
+      );
+      const salesUser = await prisma.user.findUniqueOrThrow({
+        where: { firebaseUid: `e2e-sales-${tenantId}` },
+        select: { id: true },
+      });
+      await tenantPrisma.siteMembership.create({
+        data: { tenant_id: tenantId, user_id: salesUser.id, site_id: siteId },
+      });
+      for (let i = 0; i < 30; i += 1) {
+        await resolve(mainSet.id, token).expect(200);
+      }
+      await resolve(mainSet.id, token).expect(429);
     });
   });
 });
