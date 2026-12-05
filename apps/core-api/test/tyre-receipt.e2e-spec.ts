@@ -128,21 +128,42 @@ describe('Tyre storage receipt (e2e)', () => {
         res.on('end', () => callback(null, Buffer.concat(chunks)));
       });
 
-  async function signaturePngBase64(): Promise<string> {
-    const png = await sharp({
+  async function makePng(width = 200, height = 80) {
+    return sharp({
       create: {
-        width: 200,
-        height: 80,
+        width,
+        height,
         channels: 4,
         background: { r: 255, g: 255, b: 255, alpha: 1 },
       },
     })
       .png()
       .toBuffer();
-    return png.toString('base64');
+  }
+
+  let defaultPng: Buffer;
+
+  /** Multipart signature upload like the tablet sends it. */
+  function postSignature(
+    setId: string,
+    eventId: string,
+    options: { png?: Buffer; extraFields?: Record<string, string> } = {},
+  ) {
+    const req = api()
+      .post(`${receiptUrl(setId, eventId)}/signature`)
+      .set(auth())
+      .field('signerName', 'Erika Muster');
+    for (const [key, value] of Object.entries(options.extraFields ?? {})) {
+      req.field(key, value);
+    }
+    return req.attach('signature', options.png ?? defaultPng, {
+      filename: 'signature.png',
+      contentType: 'image/png',
+    });
   }
 
   beforeAll(async () => {
+    defaultPng = await makePng();
     previousBucket = process.env.INVOICE_PDF_BUCKET;
     process.env.INVOICE_PDF_BUCKET = 'e2e-tyre-receipt';
     process.env[LEGAL_ENV] = 'tyre-storage-receipt-v1.0';
@@ -355,14 +376,7 @@ describe('Tyre storage receipt (e2e)', () => {
 
   it('accepts a signature before generate and refuses it after the freeze', async () => {
     const { setId, eventId } = await checkedInSet('Signed receipt');
-    const signature = await api()
-      .post(`${receiptUrl(setId, eventId)}/signature`)
-      .set(auth())
-      .send({
-        signerName: 'Erika Muster',
-        signaturePngBase64: await signaturePngBase64(),
-      })
-      .expect(200);
+    const signature = await postSignature(setId, eventId).expect(200);
     expect(signature.body.acknowledgementVersion).toBe(
       'tyre-storage-receipt-ack-v1.0',
     );
@@ -380,27 +394,36 @@ describe('Tyre storage receipt (e2e)', () => {
     const stored = archive.objectsByKey.get(row.signature_storage_key!)![0];
     expect(stored.body.subarray(1, 4).toString()).toBe('PNG');
 
-    const late = await api()
-      .post(`${receiptUrl(setId, eventId)}/signature`)
-      .set(auth())
-      .send({
-        signerName: 'Erika Muster',
-        signaturePngBase64: await signaturePngBase64(),
-      })
-      .expect(409);
+    const late = await postSignature(setId, eventId).expect(409);
     expect(late.body.code).toBe('TYRE_RECEIPT_FROZEN');
+  });
+
+  it('stores a signature PNG larger than 100 KB', async () => {
+    const { setId, eventId } = await checkedInSet('Large signature');
+    const noise = await sharp(
+      Buffer.from(
+        Array.from({ length: 400 * 300 * 3 }, () =>
+          Math.floor(Math.random() * 256),
+        ),
+      ),
+      { raw: { width: 400, height: 300, channels: 3 } },
+    )
+      .png()
+      .toBuffer();
+    expect(noise.length).toBeGreaterThan(100 * 1024);
+    expect(noise.length).toBeLessThan(1024 * 1024);
+    await postSignature(setId, eventId, { png: noise }).expect(200);
+    const row = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
+      where: { id: eventId },
+    });
+    expect(row.signature_storage_key).not.toBeNull();
   });
 
   it('rejects a signature that is not a PNG', async () => {
     const { setId, eventId } = await checkedInSet('Bad signature');
-    const res = await api()
-      .post(`${receiptUrl(setId, eventId)}/signature`)
-      .set(auth())
-      .send({
-        signerName: 'Erika Muster',
-        signaturePngBase64: Buffer.from('not a png').toString('base64'),
-      })
-      .expect(422);
+    const res = await postSignature(setId, eventId, {
+      png: Buffer.from('not a png'),
+    }).expect(422);
     expect(res.body.code).toBe('TYRE_RECEIPT_SIGNATURE_INVALID');
   });
 
@@ -437,16 +460,11 @@ describe('Tyre storage receipt (e2e)', () => {
     ) => {
       const { setId, eventId } = await checkedInSet(`Tech ${action}`);
       await generate(setId, eventId).expect(200);
-      const body = { signerName: 'Erika Muster', signaturePngBase64: 'AAAA' };
       await withRole('TECH', async () => {
         if (action === 'generate') {
           await generate(setId, eventId).expect(status);
         } else if (action === 'addSignature') {
-          await api()
-            .post(`${receiptUrl(setId, eventId)}/signature`)
-            .set(auth())
-            .send(body)
-            .expect(status);
+          await postSignature(setId, eventId).expect(status);
         } else {
           await download(setId, eventId).expect(status);
         }
@@ -470,15 +488,11 @@ describe('Tyre storage receipt (e2e)', () => {
   it('rejects stroke data and persists nothing', async () => {
     const { setId, eventId } = await checkedInSet('Stroke data');
     const objectsBefore = archive.objectsByKey.size;
-    await api()
-      .post(`${receiptUrl(setId, eventId)}/signature`)
-      .set(auth())
-      .send({
-        signerName: 'Erika Muster',
-        signaturePngBase64: await signaturePngBase64(),
-        strokes: [[{ x: 1, y: 2, t: 3, pressure: 0.4 }]],
-      })
-      .expect(400);
+    await postSignature(setId, eventId, {
+      extraFields: {
+        strokes: JSON.stringify([[{ x: 1, y: 2, t: 3, pressure: 0.4 }]]),
+      },
+    }).expect(400);
     const row = await tenantPrisma.tyreSetEvent.findFirstOrThrow({
       where: { id: eventId },
     });
@@ -495,14 +509,7 @@ describe('Tyre storage receipt (e2e)', () => {
     ];
     const { setId, eventId } = await checkedInSet('No outbound message');
     spies.forEach((spy) => spy.mockClear());
-    await api()
-      .post(`${receiptUrl(setId, eventId)}/signature`)
-      .set(auth())
-      .send({
-        signerName: 'Erika Muster',
-        signaturePngBase64: await signaturePngBase64(),
-      })
-      .expect(200);
+    await postSignature(setId, eventId).expect(200);
     await generate(setId, eventId).expect(200);
     spies.forEach((spy) => expect(spy).not.toHaveBeenCalled());
     spies.forEach((spy) => spy.mockRestore());
@@ -540,14 +547,7 @@ describe('Tyre storage receipt (e2e)', () => {
         document_kind: 'TYRE_RECEIPT',
       },
     });
-    await api()
-      .post(`${receiptUrl(setId, eventId)}/signature`)
-      .set(auth())
-      .send({
-        signerName: 'Erika Muster',
-        signaturePngBase64: await signaturePngBase64(),
-      })
-      .expect(200);
+    await postSignature(setId, eventId).expect(200);
     const generated = await generate(setId, eventId).expect(200);
     expect(generated.body.signed).toBe(true);
     const row = await tenantPrisma.tyreSetEvent.findFirstOrThrow({

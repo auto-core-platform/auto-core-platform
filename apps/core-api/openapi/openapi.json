@@ -19695,9 +19695,24 @@
         "requestBody": {
           "required": true,
           "content": {
-            "application/json": {
+            "multipart/form-data": {
               "schema": {
-                "$ref": "#/components/schemas/TyreReceiptSignatureDto"
+                "type": "object",
+                "required": [
+                  "signerName",
+                  "signature"
+                ],
+                "properties": {
+                  "signerName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "signature": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PNG image of the signature (no stroke data)"
+                  }
+                }
               }
             }
           }
@@ -47232,23 +47247,6 @@
           "generatedAt",
           "legalVersion",
           "signed"
-        ]
-      },
-      "TyreReceiptSignatureDto": {
-        "type": "object",
-        "properties": {
-          "signerName": {
-            "type": "string",
-            "maxLength": 200
-          },
-          "signaturePngBase64": {
-            "type": "string",
-            "description": "PNG image of the signature, base64 encoded (no stroke data)"
-          }
-        },
-        "required": [
-          "signerName",
-          "signaturePngBase64"
         ]
       },
       "TyreReceiptSignatureResponseDto": {

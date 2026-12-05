@@ -14013,11 +14013,6 @@ export interface components {
             legalVersion: string | null;
             signed: boolean;
         };
-        TyreReceiptSignatureDto: {
-            signerName: string;
-            /** @description PNG image of the signature, base64 encoded (no stroke data) */
-            signaturePngBase64: string;
-        };
         TyreReceiptSignatureResponseDto: {
             eventId: string;
             signed: boolean;
@@ -26808,7 +26803,14 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["TyreReceiptSignatureDto"];
+                "multipart/form-data": {
+                    signerName: string;
+                    /**
+                     * Format: binary
+                     * @description PNG image of the signature (no stroke data)
+                     */
+                    signature: string;
+                };
             };
         };
         responses: {

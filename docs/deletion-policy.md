@@ -169,7 +169,8 @@ Approved T1 rules for [Tyre measurement](internal/02-Feature-Specs/Workshop/tyre
 - Retention: storage duration plus 3 years after pickup (CHECK_OUT) or contract end (Memo 17 §9.5; stated to the customer in the receipt GDPR notice, L5).
 - Keep longer while a dispute flag is set or the receipt is linked to an invoice file.
 - Receipt rows are immutable after the first generate; a later signature needs a new CHECK_IN event.
-- A purge job is a follow-up; the existing deletion machinery does not cover these objects yet.
+- A purge job is a follow-up; the existing deletion machinery does not cover these objects yet. Signatures replaced before the freeze leave unreferenced `signature-<sha>.png` objects that the purge must also cover.
+- Rollout: receipts stay off until `TYRE_STORAGE_RECEIPT_LEGAL_VERSION=tyre-storage-receipt-v1.0` is set on **both** the API and the PDF worker (fail closed), after the AUT-1133 lawyer review.
 
 ## ADR-0026 — Tenant API keys (AUT-411)
 

@@ -7,8 +7,13 @@ import {
   ParseUUIDPipe,
   Post,
   Res,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
+import { FileInterceptor } from '@nestjs/platform-express';
 import {
+  ApiBody,
+  ApiConsumes,
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
@@ -16,6 +21,7 @@ import {
 } from '@nestjs/swagger';
 import type { Response } from 'express';
 import { pipeline } from 'node:stream/promises';
+import { CHECK_IN_SIGNATURE_MAX_BYTES } from '../../workshop/workshop-check-in-signature-limits.js';
 import { MechanicAccessible } from '../../common/decorators/mechanic-accessible.decorator.js';
 import {
   TyreReceiptResponseDto,
@@ -70,6 +76,26 @@ export class TyreReceiptController {
 
   @Post('signature')
   @HttpCode(200)
+  @UseInterceptors(
+    FileInterceptor('signature', {
+      limits: { fileSize: CHECK_IN_SIGNATURE_MAX_BYTES },
+    }),
+  )
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['signerName', 'signature'],
+      properties: {
+        signerName: { type: 'string', maxLength: 200 },
+        signature: {
+          type: 'string',
+          format: 'binary',
+          description: 'PNG image of the signature (no stroke data)',
+        },
+      },
+    },
+  })
   @ApiOperation({
     summary:
       'Attach the optional customer signature (before the receipt is generated)',
@@ -79,7 +105,13 @@ export class TyreReceiptController {
     @Param('id', ParseUUIDPipe) id: string,
     @Param('eventId', ParseUUIDPipe) eventId: string,
     @Body() dto: TyreReceiptSignatureDto,
+    @UploadedFile() file: Express.Multer.File | undefined,
   ) {
-    return this.receipts.addSignature(id, eventId, dto);
+    return this.receipts.addSignature(
+      id,
+      eventId,
+      dto.signerName,
+      file?.buffer,
+    );
   }
 }

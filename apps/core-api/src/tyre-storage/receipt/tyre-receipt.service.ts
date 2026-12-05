@@ -40,7 +40,6 @@ import {
 } from './tyre-receipt.constants.js';
 import type {
   TyreReceiptResponseDto,
-  TyreReceiptSignatureDto,
   TyreReceiptSignatureResponseDto,
 } from './tyre-receipt.dto.js';
 import {
@@ -267,7 +266,8 @@ export class TyreReceiptService {
   async addSignature(
     tyreSetId: string,
     eventId: string,
-    dto: TyreReceiptSignatureDto,
+    signerName: string,
+    signaturePng: Buffer | undefined,
   ): Promise<TyreReceiptSignatureResponseDto> {
     assertTyreStorageWrite(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
@@ -280,7 +280,7 @@ export class TyreReceiptService {
     );
     if (event.receipt_pdf_sha256) throw frozenError();
 
-    const png = await this.normalizeSignature(dto.signaturePngBase64);
+    const png = await this.normalizeSignature(signaturePng);
     const sha = createHash('sha256').update(png).digest('hex');
     const bucket = resolvePdfStorageBucket();
     const stored = await publishTyreReceiptObject({
@@ -303,7 +303,7 @@ export class TyreReceiptService {
         receipt_pdf_sha256: null,
       },
       data: {
-        signed_by_name: dto.signerName.trim(),
+        signed_by_name: signerName.trim(),
         signed_at: signedAt,
         signature_storage_key: stored.key,
         acknowledgement_version: TYRE_RECEIPT_ACKNOWLEDGEMENT_VERSION,
@@ -319,12 +319,9 @@ export class TyreReceiptService {
     };
   }
 
-  private async normalizeSignature(base64: string): Promise<Buffer> {
+  private async normalizeSignature(raw: Buffer | undefined): Promise<Buffer> {
     try {
-      const raw = Buffer.from(
-        base64.replace(/^data:image\/png;base64,/, ''),
-        'base64',
-      );
+      if (!raw) throw new Error('missing signature image');
       return await reencodeCheckInSignaturePng(raw);
     } catch {
       throw new UnprocessableEntityException({
