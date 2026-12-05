@@ -138,6 +138,13 @@ describe('Inventory count (e2e)', () => {
     });
   }
 
+  async function expectSingleMinusTwoPosting(onHand: string): Promise<void> {
+    const rows = await countAdjustments();
+    expect(rows).toHaveLength(1);
+    expect(rows[0].quantity.toString()).toBe('-2');
+    expect((await stockRow()).quantity_on_hand.toString()).toBe(onHand);
+  }
+
   async function countAdjustments() {
     return createTenantAwarePrisma(
       prisma,
@@ -232,10 +239,7 @@ describe('Inventory count (e2e)', () => {
 
     await act(completed.id, 'post', 200);
 
-    const rows = await countAdjustments();
-    expect(rows).toHaveLength(1);
-    expect(rows[0].quantity.toString()).toBe('-2');
-    expect((await stockRow()).quantity_on_hand.toString()).toBe('11');
+    await expectSingleMinusTwoPosting('11');
   });
 
   it('scenario 3: a recount keeps both entries and the line shows the latest', async () => {
@@ -603,10 +607,7 @@ describe('Inventory count (e2e)', () => {
     await inFlight;
     await posting;
 
-    const rows = await countAdjustments();
-    expect(rows).toHaveLength(1);
-    expect(rows[0].quantity.toString()).toBe('-2');
-    expect((await stockRow()).quantity_on_hand.toString()).toBe('11');
+    await expectSingleMinusTwoPosting('11');
   });
 
   it('cancels a completed count without ledger rows', async () => {
