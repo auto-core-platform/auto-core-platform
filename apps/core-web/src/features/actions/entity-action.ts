@@ -170,6 +170,7 @@ export const ENTITY_ACTION_IDS = {
   vehicleListingIncludePhoto: 'vehicleListing.includePhoto',
   vehicleListingEquipment: 'vehicleListing.equipment',
   vehicleListingExportAssertion: 'vehicleListing.exportAssertion',
+  vehicleListingChannelActive: 'vehicleListing.channelActive',
   purchaseOrderCreate: 'purchaseOrder.create',
   purchaseOrderMarkAsSent: 'purchaseOrder.markAsSent',
   purchaseOrderCreateBill: 'purchaseOrder.createBill',

@@ -7,6 +7,7 @@ import {
   EyeOff,
   ImagePlus,
   ListChecks,
+  Megaphone,
   RefreshCw,
   ShieldCheck,
 } from 'lucide-react'
@@ -67,6 +68,8 @@ export type VehicleListingActionRecord = {
   /** The photos not in the listing. */
   excludedPhotos: Array<{ id: string; width: number; height: number }>
   equipment: Array<{ id: string; label: string; assertion: VehicleEquipmentAssertion | null }>
+  /** The portal channels the editor shows, with their offer state. */
+  channels: Array<{ platform: string; active: boolean }>
   assertions: Record<ListingExportAssertionKey, ListingAssertionValue>
 }
 
@@ -80,6 +83,7 @@ export type VehicleListingActionContext = {
   togglePhoto: (photoId: string) => void
   setEquipment: (optionId: string, assertion: VehicleEquipmentAssertion | null) => void | Promise<void>
   setAssertion: (key: ListingExportAssertionKey, value: ListingAssertionValue) => void
+  setChannelActive: (platform: string, active: boolean) => void | Promise<void>
 }
 
 export type VehicleListingActionDefinition = EntityActionDefinition<
@@ -165,6 +169,33 @@ function assertionChildren(
           label: `${label}: ${labels[state.segment]}`,
           run: (_row: VehicleListingActionRecord, { setAssertion }: VehicleListingActionContext) =>
             setAssertion(key, state.value),
+        })),
+      }
+    })
+}
+
+/** Id of the child that turns one portal channel's offer on or off. */
+export function listingChannelActionId(platform: string, active: boolean): string {
+  return `${listingActionChildId(ENTITY_ACTION_IDS.vehicleListingChannelActive, platform)}.${active ? 'activate' : 'deactivate'}`
+}
+
+function channelChildren(
+  t: TFunction<'vehicleStock'>,
+): (record: VehicleListingActionRecord) => ListingChild[] {
+  const label = t('listing.portals.desiredActive')
+  return (record) =>
+    record.channels.map((channel) => {
+      const platformId = listingActionChildId(ENTITY_ACTION_IDS.vehicleListingChannelActive, channel.platform)
+      const name = channel.platform.replace('_', '.')
+      return {
+        id: platformId,
+        label: name,
+        children: [true, false].map((active) => ({
+          id: listingChannelActionId(channel.platform, active),
+          label: `${name}: ${label} ${active ? '✓' : '✗'}`,
+          isEnabled: () => channel.active !== active,
+          run: (_row: VehicleListingActionRecord, { setChannelActive }: VehicleListingActionContext) =>
+            setChannelActive(channel.platform, active),
         })),
       }
     })
@@ -315,6 +346,14 @@ export function createVehicleListingActions(t: TFunction<'vehicleStock'>) {
     assertionChildren(t),
   )
 
+  const channelActive = childGroup(
+    ENTITY_ACTION_IDS.vehicleListingChannelActive,
+    t('listing.portals.desiredActive'),
+    Megaphone,
+    channelChildren(t),
+    (record) => record.channels.length > 0,
+  )
+
   return {
     back,
     refresh,
@@ -327,6 +366,7 @@ export function createVehicleListingActions(t: TFunction<'vehicleStock'>) {
     includePhoto,
     equipment,
     exportAssertion,
+    channelActive,
   }
 }
 

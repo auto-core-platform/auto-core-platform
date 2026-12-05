@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
-import { ENTITY_ACTION_IDS, executeEntityAction } from '@/features/actions/entity-action'
+import { ENTITY_ACTION_IDS, executeEntityAction, findEntityActionById } from '@/features/actions/entity-action'
 import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import {
@@ -14,6 +14,7 @@ import {
   listVehicleListingActions,
   listingAssertionValues,
   listingActionChildId,
+  listingChannelActionId,
   type ListingExportAssertionKey,
   type VehicleListingActionContext,
   type VehicleListingActionDefinition,
@@ -400,80 +401,7 @@ export default function VehicleListingEditorPage() {
     runCreateListing()
   }, [runCreateListing])
 
-  const listingActions = React.useMemo(() => listVehicleListingActions(t), [t])
-  const actionRecord = React.useMemo<VehicleListingActionRecord>(
-    () => ({
-      id: vehicleId,
-      revisionConflict,
-      loadFailed: listingQuery.isError,
-      createFailed: createFailed && !listingQuery.data && !listingQuery.isError,
-      validationFailed: validationQuery.isError,
-      listedPhotoIds: orderedListingPhotos.map((photo) => photo.id),
-      excludedPhotos: excludedPhotos.map(({ id, width, height }) => ({ id, width, height })),
-      equipment: equipmentOptions.map((option) => ({
-        id: option.id,
-        label: i18n.language.startsWith('en') ? option.label_en : option.label_de,
-        assertion: equipmentSelectionMap.get(option.id) ?? null,
-      })),
-      assertions: listingAssertionValues(draft),
-    }),
-    [
-      createFailed,
-      draft,
-      equipmentOptions,
-      equipmentSelectionMap,
-      excludedPhotos,
-      i18n.language,
-      listingQuery.data,
-      listingQuery.isError,
-      orderedListingPhotos,
-      revisionConflict,
-      validationQuery.isError,
-      vehicleId,
-    ],
-  )
-  const { refetch: refetchListing } = listingQuery
-  const { refetch: refetchValidation } = validationQuery
-  const actionContext = React.useMemo<VehicleListingActionContext>(
-    () => ({
-      navigate,
-      refresh: refreshFromServer,
-      retryLoad: () => void refetchListing(),
-      retryCreate,
-      retryValidation: () => void refetchValidation(),
-      movePhoto,
-      togglePhoto: togglePhotoIncluded,
-      setEquipment: setEquipmentAssertion,
-      setAssertion,
-    }),
-    [
-      movePhoto,
-      navigate,
-      refetchListing,
-      refetchValidation,
-      refreshFromServer,
-      retryCreate,
-      setAssertion,
-      setEquipmentAssertion,
-      togglePhotoIncluded,
-    ],
-  )
-  usePublishCurrentRecordActions(
-    'vehicle_listing',
-    actionRecord,
-    listingActions,
-    actionContext,
-    role,
-    t('listing.title'),
-  )
-  const actionProps: ListingActionProps = {
-    definitions: listingActions,
-    record: actionRecord,
-    runContext: actionContext,
-    role,
-  }
-
-  const toggleChannelActive = async (platform: string, active: boolean) => {
+  const toggleChannelActive = React.useCallback(async (platform: string, active: boolean) => {
     const localDraft = draft
     const localSaved = savedDraft
     clearPendingSave()
@@ -505,6 +433,106 @@ export default function VehicleListingEditorPage() {
         description: listingToastDescription(t, error),
       })
     }
+  }, [abortInFlightSave, applyListing, clearPendingSave, draft, patchChannel, queryClient, savedDraft, t, triggerAutoSave, vehicleId])
+
+  const listingActions = React.useMemo(() => listVehicleListingActions(t), [t])
+  const actionRecord = React.useMemo<VehicleListingActionRecord>(
+    () => ({
+      id: vehicleId,
+      revisionConflict,
+      loadFailed: listingQuery.isError,
+      createFailed: createFailed && !listingQuery.data && !listingQuery.isError,
+      validationFailed: validationQuery.isError,
+      channels: visibleListingChannels(listingQuery.data?.channels ?? [], capabilities).map((channel) => ({
+        platform: channel.platform,
+        active: channel.desired_state === 'ACTIVE',
+      })),
+      listedPhotoIds: orderedListingPhotos.map((photo) => photo.id),
+      excludedPhotos: excludedPhotos.map(({ id, width, height }) => ({ id, width, height })),
+      equipment: equipmentOptions.map((option) => ({
+        id: option.id,
+        label: i18n.language.startsWith('en') ? option.label_en : option.label_de,
+        assertion: equipmentSelectionMap.get(option.id) ?? null,
+      })),
+      assertions: listingAssertionValues(draft),
+    }),
+    [
+      capabilities,
+      createFailed,
+      draft,
+      equipmentOptions,
+      equipmentSelectionMap,
+      excludedPhotos,
+      i18n.language,
+      listingQuery.data,
+      listingQuery.isError,
+      orderedListingPhotos,
+      revisionConflict,
+      validationQuery.isError,
+      vehicleId,
+    ],
+  )
+  const { refetch: refetchListing } = listingQuery
+  const { refetch: refetchValidation } = validationQuery
+  const actionContext = React.useMemo<VehicleListingActionContext>(
+    () => ({
+      navigate,
+      refresh: refreshFromServer,
+      retryLoad: () => void refetchListing(),
+      retryCreate,
+      retryValidation: () => void refetchValidation(),
+      movePhoto,
+      togglePhoto: togglePhotoIncluded,
+      setEquipment: setEquipmentAssertion,
+      setAssertion,
+      setChannelActive: toggleChannelActive,
+    }),
+    [
+      movePhoto,
+      navigate,
+      refetchListing,
+      refetchValidation,
+      refreshFromServer,
+      retryCreate,
+      setAssertion,
+      setEquipmentAssertion,
+      toggleChannelActive,
+      togglePhotoIncluded,
+    ],
+  )
+  usePublishCurrentRecordActions(
+    'vehicle_listing',
+    actionRecord,
+    listingActions,
+    actionContext,
+    role,
+    t('listing.title'),
+  )
+  const actionProps: ListingActionProps = {
+    definitions: listingActions,
+    record: actionRecord,
+    runContext: actionContext,
+    role,
+  }
+
+  const runBack = () => {
+    const action = findEntityActionById(
+      listingActions,
+      ENTITY_ACTION_IDS.vehicleListingBack,
+      actionRecord,
+      actionContext,
+    )
+    if (action) executeEntityAction(action, actionRecord, actionContext)
+  }
+
+  const runChannelAction = (platform: string, active: boolean) => {
+    const action = findEntityActionById(
+      listingActions,
+      listingChannelActionId(platform, active),
+      actionRecord,
+      actionContext,
+    )
+    if (action) executeEntityAction(action, actionRecord, actionContext)
   }
 
   if (listingQuery.isError) {
@@ -578,8 +606,8 @@ export default function VehicleListingEditorPage() {
             size="icon"
             className="max-sm:min-h-11 max-sm:min-w-11"
             aria-label={t('listing.backToStock')}
-            data-action-id={listingActions[0].id}
-            onClick={() => executeEntityAction(listingActions[0], actionRecord, actionContext)}
+            data-action-id={ENTITY_ACTION_IDS.vehicleListingBack}
+            onClick={() => runBack()}
           >
             <ArrowLeft className="h-4 w-4" />
           </Button>
@@ -921,7 +949,7 @@ export default function VehicleListingEditorPage() {
               channels={visibleChannels}
               validationChannels={validationChannels}
               validationFailed={validationQuery.isError}
-              onToggleActive={(platform, active) => void toggleChannelActive(platform, active)}
+              onToggleActive={runChannelAction}
             />
           </section>
 
