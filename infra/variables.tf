@@ -195,3 +195,15 @@ variable "allow_unauthenticated" {
   type        = bool
   default     = true
 }
+
+variable "cron_recovery_schedule" {
+  description = "Cloud Scheduler cron expression for the per-minute recovery jobs; relax on cost-constrained environments."
+  type        = string
+  default     = "* * * * *"
+}
+
+variable "cron_scheduler_enabled" {
+  description = "Whether the Cloud Scheduler cron jobs run. Keep false until the core-api deploy sets SCHEDULER_MODE=http, CRON_OIDC_AUDIENCE and CRON_INVOKER_SA_EMAIL; otherwise every job gets 404."
+  type        = bool
+  default     = false
+}

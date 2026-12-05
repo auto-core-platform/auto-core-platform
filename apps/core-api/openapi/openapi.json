@@ -19540,6 +19540,39 @@
         ]
       }
     },
+    "/api/tyre-sets/resolve": {
+      "get": {
+        "operationId": "TyreStorageController_resolve",
+        "parameters": [
+          {
+            "name": "code",
+            "required": true,
+            "in": "query",
+            "description": "Label URL (any origin), tyre set UUID or 8-character code",
+            "schema": {
+              "maxLength": 2048,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreSetResolveResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Resolve a scanned label URL, set UUID or 8-character code",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/tyre-sets/{id}": {
       "get": {
         "operationId": "TyreStorageController_findOne",
@@ -47417,6 +47450,27 @@
         "required": [
           "data",
           "meta"
+        ]
+      },
+      "TyreSetResolveResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteName": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "siteId",
+          "siteName"
         ]
       },
       "TreadDepthDto": {

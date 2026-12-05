@@ -14,6 +14,7 @@ import {
   Query,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -46,6 +47,12 @@ import {
   UpdateTyreStorageSettingsDto,
 } from './dto/tyre-set.dto.js';
 import { TyreStorageService } from './tyre-storage.service.js';
+import { TyreSetResolveService } from './tyre-set-resolve.service.js';
+import { TyreSetResolveThrottlerGuard } from './tyre-set-resolve.throttling.js';
+import {
+  TyreSetResolveQueryDto,
+  TyreSetResolveResponseDto,
+} from './dto/tyre-set-resolve.dto.js';
 
 @ApiTags('tyre-sets')
 @Controller('tyre-sets')
@@ -53,6 +60,7 @@ export class TyreStorageController {
   constructor(
     private readonly tyreStorageService: TyreStorageService,
     private readonly tyreSetCursorList: TyreSetCursorListService,
+    private readonly tyreSetResolveService: TyreSetResolveService,
   ) {}
 
   @Get('settings')
@@ -147,6 +155,17 @@ export class TyreStorageController {
       return this.tyreSetCursorList.findAllWithCursor(query, scopeContext);
     }
     return this.tyreStorageService.list(query);
+  }
+
+  @Get('resolve')
+  @MechanicAccessible()
+  @UseGuards(TyreSetResolveThrottlerGuard)
+  @ApiOperation({
+    summary: 'Resolve a scanned label URL, set UUID or 8-character code',
+  })
+  @ApiOkResponse({ type: TyreSetResolveResponseDto })
+  resolve(@Query() query: TyreSetResolveQueryDto) {
+    return this.tyreSetResolveService.resolve(query.code);
   }
 
   @Get(':id')

@@ -10,6 +10,8 @@ import { TyreReceiptService } from './receipt/tyre-receipt.service.js';
 import { TyreStorageController } from './tyre-storage.controller.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { TyreSetListReadService } from './tyre-set-list-read.service.js';
+import { TyreSetResolveService } from './tyre-set-resolve.service.js';
+import { TyreSetResolveThrottlerGuard } from './tyre-set-resolve.throttling.js';
 import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { TyreStorageService } from './tyre-storage.service.js';
@@ -25,6 +27,8 @@ import { TyreStorageService } from './tyre-storage.service.js';
   controllers: [TyreStorageController, TyreReceiptController],
   providers: [
     TyreStorageService,
+    TyreSetResolveService,
+    TyreSetResolveThrottlerGuard,
     TyreSetListReadService,
     TyreSetCursorListService,
     TyreStorageClock,

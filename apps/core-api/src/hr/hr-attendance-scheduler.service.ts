@@ -24,7 +24,10 @@ export class HrAttendanceSchedulerService {
 
   constructor(private readonly systemPrisma: SystemPrismaService) {}
 
-  @Cron('59 23 * * *', { name: 'hr-shift-close' })
+  @Cron('59 23 * * *', {
+    name: 'hr-shift-close',
+    timeZone: 'Europe/Vienna',
+  })
   async closeOrphanedShifts(): Promise<void> {
     await this.run();
   }
