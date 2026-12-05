@@ -2,6 +2,7 @@ import {
   ForbiddenException,
   Injectable,
   Optional,
+  ServiceUnavailableException,
   UnauthorizedException,
   Inject,
 } from '@nestjs/common';
@@ -368,12 +369,21 @@ export class AuthSessionService {
       );
     }
 
+    // Claims first: a failed IdP sync must leave no DB state or realtime event behind.
+    // Authorization reads tenant and role from Postgres, so claims are not authoritative.
+    try {
+      await this.syncUserClaimsFromRecord(userRecord, requestedMembership);
+    } catch {
+      throw new ServiceUnavailableException(
+        'Identity provider is unavailable.',
+      );
+    }
+
     if (userRecord.active_tenant_id !== requestedMembership.tenant_id) {
       // auth:claims_updated is emitted below.
       await this.changeActiveTenant(userRecord, requestedMembership.tenant_id);
     }
 
-    await this.syncUserClaimsFromRecord(userRecord, requestedMembership);
     this.dashboardRealtime?.emitClaimsUpdated(userRecord.firebaseUid);
 
     return this.withEffectiveCapabilities(
