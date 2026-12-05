@@ -8,13 +8,16 @@ import {
   HelpCircle,
   Mic,
   Pencil,
+  Printer,
   RotateCcw,
   ScanLine,
 } from 'lucide-react'
 
 import {
   canApplyWorkshopCommand,
+  canOpenTyrePrepareList,
   canOpenWorkshopOrder,
+  canPrepareTyreSet,
   canScanTyreLabel,
   canUseWorkshopCommand,
 } from './action-role-predicates'
@@ -140,6 +143,56 @@ export function createWorkshopCommandActions<
       isEnabled: () => true,
       run: (_record, context) => {
         void context.exit?.()
+      },
+    },
+  ]
+}
+
+export type TyrePrepareActionRecord = {
+  prepared: boolean
+}
+
+export type TyrePrepareActionContext = {
+  toggle?: () => void | Promise<void>
+  print?: () => void
+}
+
+/** "Reifen vorbereiten" (Morgen vorbereiten): tick or untick the selected row. Same mutation and undo as the row button. */
+export function createTyrePrepareActions(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<TyrePrepareActionRecord, TyrePrepareActionContext>[] {
+  return [
+    {
+      id: ENTITY_ACTION_IDS.workshopTyrePrepareMark,
+      kind: 'run',
+      label: t('tyreStorage.prepare.cmdMark'),
+      icon: Check,
+      isAllowed: canPrepareTyreSet,
+      isEnabled: (record) => !record.prepared,
+      run: (_record, context) => {
+        void context.toggle?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.workshopTyrePrepareUnmark,
+      kind: 'run',
+      label: t('tyreStorage.prepare.cmdUnmark'),
+      icon: RotateCcw,
+      isAllowed: canPrepareTyreSet,
+      isEnabled: (record) => record.prepared,
+      run: (_record, context) => {
+        void context.toggle?.()
+      },
+    },
+    {
+      id: ENTITY_ACTION_IDS.workshopTyrePreparePrint,
+      kind: 'run',
+      label: t('tyreStorage.prepare.print'),
+      icon: Printer,
+      isAllowed: canOpenTyrePrepareList,
+      isEnabled: () => true,
+      run: (_record, context) => {
+        context.print?.()
       },
     },
   ]

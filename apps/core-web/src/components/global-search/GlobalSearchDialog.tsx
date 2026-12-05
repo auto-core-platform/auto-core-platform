@@ -413,6 +413,7 @@ function SearchPalette({
     savedViewActions.savedViews,
     Boolean(authSession?.customFieldsEnabled),
     Boolean(authSession?.onlineBookingEnabled),
+    Boolean(authSession?.tyrePrepareListEnabled),
   )
   const savedViewManageSection = getSavedViewManageSection(
     sessionMeta.roleInfo,
