@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_AGENT } from './helpers/de-agent'
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
@@ -94,9 +94,6 @@ function watchErrors(page: Page) {
   return errors
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
-
 async function open(page: Page) {
   await new AutoCorePage(page, DE_AGENT.header.title).navigate('/agent/supervision')
   await expect(page.getByTestId('approvals-tab')).toBeVisible()
@@ -116,14 +113,14 @@ test.describe('Agent supervision bulk approval (AUT-1227)', () => {
     await expect(page.getByTestId('proposal-group-total-order-1')).toContainText('283,40')
     await expect(group.getByTestId(`proposal-card-${LABOR.id}`)).toBeVisible()
     await expect(group.getByTestId(`proposal-card-${PART.id}`)).toBeVisible()
-    await attach(page, testInfo, 'batch-group-sum-de-1280')
+    await testInfo.attach('batch-group-sum-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.getByTestId('approve-group-order-1').click()
 
     await expect(page.getByTestId('approvals-empty-state')).toBeVisible()
     expect(mocks.batchBodies).toEqual([[LABOR.id, PART.id]])
     expect(mocks.singleApprovals).toEqual([])
-    await attach(page, testInfo, 'batch-group-approved-empty-de-1280')
+    await testInfo.attach('batch-group-approved-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     expect(errors).toEqual([])
   })
 
@@ -138,7 +135,7 @@ test.describe('Agent supervision bulk approval (AUT-1227)', () => {
     await expect(page.getByTestId('approve-group-order-1')).toContainText('(2)')
     await expectNoPageScroll(page)
     expect(await controlsShorterThan44(page.getByTestId('approvals-tab')), 'controls under 44px').toEqual([])
-    await attach(page, testInfo, 'batch-group-human-only-de-375')
+    await testInfo.attach('batch-group-human-only-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.getByTestId(`select-${LABOR.id}`).check()
     await page.getByTestId(`select-${PART.id}`).check()
@@ -152,7 +149,7 @@ test.describe('Agent supervision bulk approval (AUT-1227)', () => {
     await expect(page.getByTestId('batch-selection-bar')).toContainText('1 ausgewählt')
     expect(mocks.batchBodies).toEqual([[LABOR.id, PART.id]])
     expect(await controlsShorterThan44(page.getByTestId('approvals-tab')), 'controls under 44px').toEqual([])
-    await attach(page, testInfo, 'batch-partial-failure-de-375')
+    await testInfo.attach('batch-partial-failure-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     // The 4xx-free flow: the failure is a result entry of a 200 answer, not a network error.
     expect(errors).toEqual([])
   })
@@ -168,7 +165,7 @@ test.describe('Agent supervision bulk approval (AUT-1227)', () => {
     await input.fill('genehmigen')
     const option = page.getByRole('option', { name: new RegExp(DE_AGENT.approvals.batch.approveAction) })
     await expect(option.first()).toBeVisible()
-    await attach(page, testInfo, 'batch-cmdk-de-1280')
+    await testInfo.attach('batch-cmdk-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
     await option.first().click()
     await page.getByRole('option', { name: /WO-2026-0001/ }).first().click()
 
