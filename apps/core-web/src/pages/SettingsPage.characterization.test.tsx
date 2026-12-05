@@ -69,6 +69,7 @@ const privilegedTabs = [
   [tabNames.dataImport, 'data-import', 'Data import tab content'],
   [tabNames.team, 'team', 'Team tab content'],
   [tabNames.apiKeys, 'api-keys', 'API keys tab content'],
+  [tabNames.scanner, 'scanner', 'Scanner tab content'],
   [tabNames.auditLogs, 'audit-logs', 'Audit logs tab content'],
 ] as const
 
@@ -154,6 +155,7 @@ describe('SettingsPage characterization: overview visibility by role', () => {
       '/settings/voice-translation',
       '/settings/data-import',
       '/settings/api-keys',
+      '/settings/scanner',
       '/settings/audit-logs',
       '/settings/notifications',
     ])

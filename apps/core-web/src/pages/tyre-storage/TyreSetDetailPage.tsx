@@ -304,6 +304,7 @@ function TyreSetActionDialogHost({
       vehicleId={tyreSet.vehicleId}
       customerId={tyreSet.customerId}
       initialMeasurement={tyreSet.latestMeasurement ?? undefined}
+      season={tyreSet.season}
     />
   )
 

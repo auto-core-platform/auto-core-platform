@@ -164,6 +164,12 @@ function splitSetAndWheelMetadata(
   return { setFields, wheelFields }
 }
 
+function UnevenWearHint({ show }: { show: boolean }) {
+  const { t } = useTranslation('workshop')
+  if (!show) return null
+  return <p data-testid="tyre-uneven-wear" className="text-center text-sm text-muted-foreground">{t('tyreReport.unevenWear')}</p>
+}
+
 function TyreWheelCard({
   wheel,
   metadataFields,
@@ -208,6 +214,7 @@ function TyreWheelCard({
           {`${formatNumber(evaluation.minimumTreadMm)} mm`}
         </span>
       </p>
+      <UnevenWearHint show={evaluation.unevenWear === true} />
       <dl className="grid grid-cols-3 gap-2 text-center">
         {POINTS.map((point) => {
           const isWorst = wheel[point] === evaluation.minimumTreadMm
@@ -256,7 +263,10 @@ export function TyreReport({ measurement, mediaUrls = {} }: { measurement: TyreR
   return (
     <div className="@container min-w-0 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold">{t('tyreReport.title')}</h2>
+        <div className="flex items-center gap-2">
+          <h2 className="text-xl font-semibold">{t('tyreReport.title')}</h2>
+          <InfoHint label={t('tyreReport.minimumTread')} data-testid="tyre-report-footnote">{t('tyreReport.footnote')}</InfoHint>
+        </div>
         {measurement.worstStatus === 'GOOD' ? (
           <CircleCheck className="h-5 w-5 text-success" aria-label={tEnums('tyreMeasurementStatus.GOOD')} />
         ) : (

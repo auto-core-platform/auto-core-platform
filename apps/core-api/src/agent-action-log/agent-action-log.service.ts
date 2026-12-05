@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import { type AgentActionLog, type Prisma } from '@prisma/client';
@@ -34,6 +35,9 @@ import type {
 } from './dto/index.js';
 import type { QueryAgentActionsDto } from './dto/query-agent-actions.dto.js';
 
+export const AGENT_TRACE_DETAIL_MAX_LOGS = 500;
+export const AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES = 500;
+
 export type AgentActionRecordResult<T> = {
   id: string;
   traceId: string;
@@ -42,6 +46,7 @@ export type AgentActionRecordResult<T> = {
 
 @Injectable()
 export class AgentActionLogService {
+  private readonly logger = new Logger(AgentActionLogService.name);
   private readonly prisma: PrismaService;
   private readonly tenantContext: TenantContextService;
   private readonly requestContext: RequestContextService;
@@ -71,20 +76,33 @@ export class AgentActionLogService {
     setActiveSpanAttributes({ 'agent.trace_id': traceId });
 
     const outcome = await this.runWork(traceId, work);
-    const created = await this.prisma.agentActionLog.create({
-      data: buildAgentActionLogCreateData(
-        parsed,
-        { tenantId, traceId },
-        resolveWorkRecordFields(parsed, outcome, metadataFromResult),
-      ),
-    });
+    let logId: string | undefined;
+    try {
+      const created = await this.prisma.agentActionLog.create({
+        data: buildAgentActionLogCreateData(
+          parsed,
+          { tenantId, traceId },
+          resolveWorkRecordFields(parsed, outcome, metadataFromResult),
+        ),
+      });
+      logId = created.id;
+    } catch (logError) {
+      if (!outcome.failed) {
+        // Fail closed: an agent action without a log row never gets a success response.
+        throw logError;
+      }
+      // The work error is the cause the caller needs; log only the name and trace id of the follow-up.
+      this.logger.error(
+        `Agent action log write failed after failed work (${logError instanceof Error ? logError.name : typeof logError}, traceId ${traceId})`,
+      );
+    }
 
-    if (outcome.failed) {
+    if (outcome.failed || logId === undefined) {
       throw outcome.error instanceof Error
         ? outcome.error
         : new Error(describeWorkError(outcome.error));
     }
-    return { id: created.id, traceId, workResult: outcome.result };
+    return { id: logId, traceId, workResult: outcome.result };
   }
 
   async recordInTransaction<T = never>(
@@ -158,35 +176,45 @@ export class AgentActionLogService {
       throw new BadRequestException('traceId must be a UUID');
     }
 
+    // audit_logs.request_id is a text column holding the lowercase trace id.
+    const normalizedTraceId = traceId.toLowerCase();
     const tenantId = await this.tenantContext.getTenantId();
-    const logs = await this.prisma.agentActionLog.findMany({
-      where: { tenant_id: tenantId, trace_id: traceId },
+    const fetchedLogs = await this.prisma.agentActionLog.findMany({
+      where: { tenant_id: tenantId, trace_id: normalizedTraceId },
       orderBy: [{ created_at: 'asc' }, { id: 'asc' }],
+      take: AGENT_TRACE_DETAIL_MAX_LOGS + 1,
     });
 
-    if (logs.length === 0) {
+    if (fetchedLogs.length === 0) {
       throw new NotFoundException(
-        `No agent action log entries found for trace ${traceId}`,
+        `No agent action log entries found for trace ${normalizedTraceId}`,
       );
     }
 
-    const auditRecords = await this.prisma.auditLog.findMany({
-      where: { tenant_id: tenantId, request_id: traceId },
+    const fetchedAuditRecords = await this.prisma.auditLog.findMany({
+      where: { tenant_id: tenantId, request_id: normalizedTraceId },
       orderBy: { occurred_at: 'asc' },
+      take: AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES + 1,
     });
+
+    const logs = fetchedLogs.slice(0, AGENT_TRACE_DETAIL_MAX_LOGS);
+    const auditRecords = fetchedAuditRecords.slice(
+      0,
+      AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES,
+    );
 
     return {
       logs: await this.mapWithOnBehalfOfContacts(tenantId, logs),
       auditEntries: auditRecords.map((record) =>
         AuditQueryBuilder.mapRecordToDto(record),
       ),
+      logsTruncated: fetchedLogs.length > AGENT_TRACE_DETAIL_MAX_LOGS,
+      auditEntriesTruncated:
+        fetchedAuditRecords.length > AGENT_TRACE_DETAIL_MAX_AUDIT_ENTRIES,
     };
   }
 
-  /**
-   * Runs the work inside the audit trace. A thrown value counts as a failure only when it is truthy,
-   * which is how the record has always treated it.
-   */
+  /** Runs the work inside the audit trace. Any rejection is a failure, even a falsy thrown value. */
   private async runWork<T>(
     traceId: string,
     work?: () => Promise<T>,
@@ -201,7 +229,7 @@ export class AgentActionLogService {
         result: await runWithAgentAuditTrace(traceId, work),
       };
     } catch (error) {
-      return { failed: Boolean(error), error, result: undefined };
+      return { failed: true, error, result: undefined };
     }
   }
 

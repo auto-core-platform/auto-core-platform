@@ -2071,7 +2071,19 @@
       "public": true,
       "params": []
     },
+    "SCANNER_ALREADY_EXISTS": {
+      "public": true,
+      "params": []
+    },
     "SCANNER_INSTALLATION_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_INTEGRATION_REVOKED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_MAPPING_LOCATION_INVALID": {
       "public": true,
       "params": []
     },
@@ -2088,6 +2100,10 @@
       "params": []
     },
     "SCANNER_STORAGE_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_USER_INVALID": {
       "public": true,
       "params": []
     },
@@ -2535,6 +2551,18 @@
       "params": []
     },
     "WARRANTY_CLAIM_SUBMISSION_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOKS_NOT_CONFIGURED": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOK_ENDPOINT_REVOKED": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOK_URL_NOT_ALLOWED": {
       "public": true,
       "params": []
     },
