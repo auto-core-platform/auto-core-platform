@@ -115,6 +115,8 @@ const ROLE_CASES: RoleCase[] = [
   },
   { name: 'SALES, agent flag on', role: 'SALES', platformRole: null, agentFlag: true, gated: [KPI, ESTIMATES, HR, CREDIT_NOTES] },
   { name: 'SALES, agent flag off', role: 'SALES', platformRole: null, agentFlag: false, gated: [KPI, ESTIMATES, HR, CREDIT_NOTES] },
+  { name: 'DEMO, agent flag on', role: 'DEMO', platformRole: null, agentFlag: true, gated: [HR] },
+  { name: 'DEMO, agent flag off', role: 'DEMO', platformRole: null, agentFlag: false, gated: [HR] },
   { name: 'TECH, agent flag on', role: 'TECH', platformRole: null, agentFlag: true, gated: [] },
   { name: 'TECH, agent flag off', role: 'TECH', platformRole: null, agentFlag: false, gated: [] },
   {

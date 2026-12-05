@@ -1,4 +1,5 @@
 import * as React from "react"
+import { isLegacyOwner } from '@/access/legacy-roles'
 import { useParams } from "react-router-dom"
 import { useTranslation } from "react-i18next"
 import { useAccess } from "@/access/use-access"
@@ -162,7 +163,7 @@ export default function InvoiceDraftEditPage() {
         onConfirm={finalize.confirm}
         customerBlockLevel={editor.customer?.block_level}
         customerBlockReason={editor.customer?.block_reason}
-        isOwner={activeRole === 'OWNER'}
+        isOwner={isLegacyOwner(activeRole)}
         overrideEnabled={finalize.overrideEnabled}
         onOverrideEnabledChange={finalize.setOverrideEnabled}
         overrideReason={finalize.overrideReason}

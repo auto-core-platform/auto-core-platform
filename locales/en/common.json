@@ -572,6 +572,7 @@
     }
   },
   "access": {
-    "none": "No access"
+    "none": "No access",
+    "loadFailed": "Access could not be loaded."
   }
 }

@@ -12,6 +12,8 @@ export type UiProfile = 'STANDARD' | 'MECHANIC' | 'NONE'
 export type Access = {
   /** False until the first answer of the API. Nothing is allowed before then. */
   ready: boolean
+  /** True when the answer could not be loaded (and none is cached): the shell offers a retry instead of loading forever. */
+  failed: boolean
   permissions: ReadonlySet<PermissionId>
   uiProfile: UiProfile | null
   permissionsVersion: string | null
@@ -19,6 +21,7 @@ export type Access = {
 
 export const NO_ACCESS: Access = {
   ready: false,
+  failed: false,
   permissions: new Set<PermissionId>(),
   uiProfile: null,
   permissionsVersion: null,
@@ -30,6 +33,7 @@ export function toAccess(
   if (!response) return NO_ACCESS
   return {
     ready: true,
+    failed: false,
     permissions: new Set(response.permissions as readonly PermissionId[]),
     uiProfile: response.uiProfile,
     permissionsVersion: response.permissionsVersion,

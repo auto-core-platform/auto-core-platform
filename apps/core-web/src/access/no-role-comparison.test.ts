@@ -17,12 +17,6 @@ const ALLOWED = [
   // Not tenant roles: a vehicle party role and a vehicle-stock enum.
   /^pages\/vehicles\/vehicle-party-model\.ts$/,
   /^pages\/vehicle-stock\/VehicleStockReportsPage\.tsx$/,
-  // The backend still decides these by role inside the service (customer block, ADR-0034 1c); no catalogue id
-  // exists yet. The entries disappear with the ids.
-  /^components\/customers\/CustomerBlockEditorSection\.tsx$/,
-  /^components\/customers\/CustomerBlockOverrideControl\.tsx$/,
-  /^components\/workshop\/use-intake-order-block-override\.ts$/,
-  /^pages\/sales\/InvoiceDraftEditPage\.tsx$/,
 ]
 
 function sourceFiles(dir: string): string[] {

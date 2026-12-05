@@ -54,6 +54,7 @@ import { PageBreadcrumbsProvider, PageContainerWithBreadcrumbs } from '@/compone
 import { PageLoader } from '@/components/ui/PageLoader'
 import { Button } from '@/components/ui/button'
 import { hasNoAccess, isMechanicProfile } from '@/access/access'
+import { AccessLoadFailed } from '@/access/AccessLoadFailed'
 import { NoAccessState } from '@/access/NoAccessState'
 import { useAccess } from '@/access/use-access'
 import { PermissionsSync } from '@/access/PermissionsSync'
@@ -255,6 +256,10 @@ export function ShellRouter(props: ShellRouterProps) {
   })
 
   // Shell and redirects depend on the profile: nothing is decided before the API answered.
+  if (access.failed) {
+    return <AccessLoadFailed />
+  }
+
   if (waitingForAccess) {
     return <PageLoader />
   }

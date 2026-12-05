@@ -10,6 +10,7 @@ import { WorkshopNamespaceLayout } from '@/features/workshop/WorkshopNamespaceLa
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { LightDocumentRoute } from '@/components/theme/LightDocumentRoute'
 import { useAuthSession } from '@/api/auth-session'
+import { AccessLoadFailed } from '@/access/AccessLoadFailed'
 import { RequirePermission } from '@/access/RequirePermission'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
@@ -17,6 +18,7 @@ import { useAccess } from '@/access/use-access'
 function BankReconciliationGate({ fallback, children }: { fallback: React.ReactNode; children: React.ReactNode }) {
   const sessionQuery = useAuthSession()
   const access = useAccess()
+  if (access.failed) return <AccessLoadFailed />
   if (sessionQuery.isPending || !access.ready) return <PageLoader />
   const session = sessionQuery.data
   const allowed = session?.bankReconciliationEnabled === true && can(access, 'bank_reconciliation.read')

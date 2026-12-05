@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { canAny, type PermissionId } from './access'
+import { AccessLoadFailed } from './AccessLoadFailed'
 import { NoAccessState } from './NoAccessState'
 import { useAccess } from './use-access'
 
@@ -18,6 +19,7 @@ export function RequirePermission({
   children: ReactNode
 }) {
   const access = useAccess()
+  if (access.failed) return <AccessLoadFailed />
   if (!access.ready) return <PageLoader />
   return canAny(access, anyOf) ? <>{children}</> : <>{fallback}</>
 }

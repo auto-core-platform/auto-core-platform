@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { DE_FINANCE } from './helpers/de-finance'
+import { createMockCreditNote } from './utils/mock-factories'
 
 /**
  * AUT-866: the shell decides from `GET /api/me/permissions`. The e2e session derives the set from the
@@ -28,8 +30,10 @@ async function reconnect(page: Page) {
 test.describe('AUT-866: permission driven shell', () => {
   test('a SALES member sees only the permitted navigation', async ({ page }, testInfo) => {
     await asRole(page, 'SALES')
-    await page.setViewportSize(LAPTOP)
+    // Tall enough that the whole sidebar, including the finance group, is in the picture.
+    await page.setViewportSize({ width: 1366, height: 1500 })
     await page.goto('/dashboard')
+    await expect(page.getByText('Auto Core wird geladen…')).toHaveCount(0)
 
     const navigation = page.getByRole('navigation', { name: 'Hauptnavigation' })
     await expect(navigation.getByRole('link', { name: 'Kostenvoranschläge' })).toBeVisible()
@@ -38,6 +42,29 @@ test.describe('AUT-866: permission driven shell', () => {
     await expect(navigation.getByRole('link', { name: 'Bankabgleich' })).toHaveCount(0)
 
     await testInfo.attach('permissions-sales-nav-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+
+  test('a 403 refetches the permissions once and the stale record action disappears', async ({ page }, testInfo) => {
+    const creditNote = createMockCreditNote({ id: 'credit-note-403', originalInvoiceId: 'invoice-403', status: 'DRAFT' })
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${creditNote.id}`), (route) => route.fulfill(json(creditNote)))
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${creditNote.id}/void`), (route) =>
+      route.fulfill({ status: 403, contentType: 'application/json', body: JSON.stringify({ statusCode: 403, message: 'Forbidden' }) }),
+    )
+    await page.setViewportSize(LAPTOP)
+    await page.goto(`/finance/credit-notes/${creditNote.id}`)
+    const voidAction = page.locator('[data-action-id="creditNote.void"]')
+    await expect(voidAction).toBeVisible()
+    await testInfo.attach('403-before-void-visible-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
+
+    // The member lost the permission meanwhile; the next answer of the API is a 403.
+    await page.evaluate(() =>
+      window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['credit_note.read', 'invoice.read'])),
+    )
+    await voidAction.click()
+    await page.getByRole('alertdialog').getByRole('button', { name: DE_FINANCE.creditNotes.detail.voidDialog.confirm }).click()
+
+    await expect(voidAction).toHaveCount(0)
+    await testInfo.attach('403-after-void-gone-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
   test('the view closes to the no-access state when access to the route is lost', async ({ page }, testInfo) => {
@@ -88,6 +115,7 @@ test.describe('AUT-866: permission driven shell', () => {
     await page.goto('/mechanic/queue')
 
     await expect(page).toHaveURL(/\/mechanic\/queue/)
+    await expect(page.getByText('Auto Core wird geladen…')).toHaveCount(0)
     await expect(page.getByRole('navigation', { name: 'Hauptnavigation' })).toHaveCount(0)
     await testInfo.attach('mechanic-shell-de-375', { body: await page.screenshot(), contentType: 'image/png' })
   })
