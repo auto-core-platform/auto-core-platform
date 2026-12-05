@@ -41,11 +41,14 @@ const conflict = (message: string, field?: string): ImportRowIssue => ({
   field,
 });
 
-function unlinked(code: string, field: string, value: string): ImportRowIssue {
+function unlinked(
+  warning: { code: string; field: string },
+  value: string,
+): ImportRowIssue {
   return {
-    code,
-    message: `${field} ${value} is not known; stored unlinked`,
-    field,
+    code: warning.code,
+    message: `${warning.field} ${value} is not known; stored unlinked`,
+    field: warning.field,
   };
 }
 
@@ -60,7 +63,7 @@ function resolveLink(
   }
   const id = ids.get(value);
   if (!id) {
-    warnings.push(unlinked(warning.code, warning.field, value));
+    warnings.push(unlinked(warning, value));
   }
   return id ?? null;
 }
@@ -75,8 +78,7 @@ function resolveLegalEntity(
   if (!id) {
     warnings.push(
       unlinked(
-        'IMPORT_UNKNOWN_LEGAL_ENTITY',
-        'legal_entity_code',
+        { code: 'IMPORT_UNKNOWN_LEGAL_ENTITY', field: 'legal_entity_code' },
         row.legal_entity_code,
       ),
     );
@@ -91,7 +93,12 @@ function resolveSite(
 ) {
   const site = row.site_code ? ctx.sites.get(row.site_code) : undefined;
   if (row.site_code && !site) {
-    warnings.push(unlinked('IMPORT_UNKNOWN_SITE', 'site_code', row.site_code));
+    warnings.push(
+      unlinked(
+        { code: 'IMPORT_UNKNOWN_SITE', field: 'site_code' },
+        row.site_code,
+      ),
+    );
   }
   return {
     site_id: site?.id ?? null,

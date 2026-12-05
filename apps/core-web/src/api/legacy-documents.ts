@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { fetchWithAuth } from './client'
 import { fetchJsonWithAuth } from './api-error'
 import { throwHttpError } from '@/lib/error-utils'
@@ -18,18 +18,21 @@ export const legacyDocumentKeys = {
   detail: (id: string) => ['legacy-documents', 'detail', id] as const,
 }
 
-export function legacyDocumentListUrl(scope: LegacyDocumentScope): string {
-  const params = new URLSearchParams({ limit: '100' })
+export function legacyDocumentListUrl(scope: LegacyDocumentScope, cursor?: string | null): string {
+  const params = new URLSearchParams({ limit: '50' })
+  if (cursor) params.set('cursor', cursor)
   if (scope.vehicleId) params.set('vehicle_id', scope.vehicleId)
   if (scope.customerId) params.set('customer_id', scope.customerId)
   return `/api/legacy-documents?${params.toString()}`
 }
 
 export function useLegacyDocuments(scope: LegacyDocumentScope) {
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: legacyDocumentKeys.list(scope),
-    queryFn: () =>
-      fetchJsonWithAuth<LegacyDocumentList>(legacyDocumentListUrl(scope), 'Failed to load legacy documents'),
+    queryFn: ({ pageParam }) =>
+      fetchJsonWithAuth<LegacyDocumentList>(legacyDocumentListUrl(scope, pageParam), 'Failed to load legacy documents'),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
     enabled: Boolean(scope.vehicleId || scope.customerId),
   })
 }

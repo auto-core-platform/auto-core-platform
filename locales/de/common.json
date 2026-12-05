@@ -572,7 +572,7 @@
     }
   },
   "legacyHistory": {
-    "banner": "Altbeleg aus Vorsystem (incadea), nicht in ACP erstellt",
+    "banner": "Altbeleg aus Vorsystem, nicht in ACP erstellt",
     "readOnly": "Nur Ansicht",
     "title": "Altbeleg",
     "empty": "Keine Altbelege vorhanden",
@@ -590,6 +590,7 @@
     "correction": "Korrektur als neues ACP-Dokument",
     "tab": "Historie (Vorsystem)",
     "correctionNote": "Korrektur zu Altbeleg {{number}}",
-    "pdfError": "Original-PDF konnte nicht geladen werden"
+    "pdfError": "Original-PDF konnte nicht geladen werden",
+    "loadMore": "Mehr laden"
   }
 }

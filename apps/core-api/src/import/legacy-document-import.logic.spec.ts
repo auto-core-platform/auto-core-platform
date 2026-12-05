@@ -36,6 +36,21 @@ describe('legacy document normalization', () => {
     );
   });
 
+  it('hashes every source column, independent of the mapping order', () => {
+    const reordered = Object.fromEntries(
+      Object.entries(LEGACY_DOC_MAPPING).reverse(),
+    );
+    const record = legacyDocRecord();
+    const same = normalizeLegacyDocumentRow(record, reordered, {}).row;
+    expect(same?.payload_sha256).toBe(doc().row?.payload_sha256);
+    const extra = normalizeLegacyDocumentRow(
+      { ...record, unmapped_note: 'changed' },
+      LEGACY_DOC_MAPPING,
+      {},
+    ).row;
+    expect(extra?.payload_sha256).not.toBe(doc().row?.payload_sha256);
+  });
+
   it('keeps original number and date and the opaque references', () => {
     const row = doc({ doc_no: '000123' }).row!;
     expect(row.doc_no).toBe('000123');

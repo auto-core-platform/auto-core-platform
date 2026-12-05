@@ -1,3 +1,4 @@
+import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
@@ -9,8 +10,10 @@ import { useLegacyDocument, type LegacyDocumentDetail, type LegacyDocumentJob } 
 import { formatDate } from '@/lib/format'
 import { formatCurrency } from '@/lib/format/display'
 import { translateEnum } from '@/lib/i18n/enum-labels'
-import { createLegacyDocumentActions } from './legacy-document-actions'
-import { signedGross } from './legacy-history-model'
+import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { createLegacyDocumentActions, type LegacyActionRecord } from './legacy-document-actions'
+import { formatLegacyQuantity, signedGross } from './legacy-history-model'
 
 function JobBlock({ job }: { job: LegacyDocumentJob }) {
   const { t } = useTranslation()
@@ -28,7 +31,7 @@ function JobBlock({ job }: { job: LegacyDocumentJob }) {
               {line.code ? `${line.code} · ` : ''}
               {line.description}
               {line.line_type === 'TEXT' ? null : (
-                <span className='text-muted-foreground'>{` · ${line.quantity} ${line.unit}`}</span>
+                <span className='text-muted-foreground'>{` · ${formatLegacyQuantity(line.quantity, line.unit)}`}</span>
               )}
             </span>
             <span className='shrink-0 tabular-nums'>{formatCurrency(line.net)}</span>
@@ -39,11 +42,24 @@ function JobBlock({ job }: { job: LegacyDocumentJob }) {
   )
 }
 
-function DocumentBody({ doc }: { doc: LegacyDocumentDetail }) {
+function DocumentBody({ doc, scope }: { doc: LegacyDocumentDetail; scope: LegacyDocumentScope }) {
   const { t } = useTranslation()
   const { data: session } = useAuthSession()
   const navigate = useNavigate()
-  const actions = createLegacyDocumentActions(t)
+  const actions = useMemo(() => createLegacyDocumentActions(t), [t])
+  const pageId = scope.vehicleId ?? scope.customerId ?? doc.id
+  const record = useMemo<LegacyActionRecord>(() => ({ id: pageId, doc }), [pageId, doc])
+  const definitions = useMemo(() => [actions.downloadPdf, actions.createCorrection], [actions])
+  const role = session?.activeRole
+  useRegistryActionParam(definitions, record, navigate, role)
+  usePublishCurrentRecordActions(
+    scope.vehicleId ? 'vehicle' : 'customer',
+    record,
+    definitions,
+    navigate,
+    role,
+    doc.doc_no,
+  )
   return (
     <div className='space-y-3'>
       <p className='text-sm font-medium'>{t('legacyHistory.banner')}</p>
@@ -65,23 +81,31 @@ function DocumentBody({ doc }: { doc: LegacyDocumentDetail }) {
         <RegistryActionButton
           className='min-h-11'
           action={actions.downloadPdf}
-          record={doc}
-          runContext={undefined}
-          role={session?.activeRole}
+          record={record}
+          runContext={navigate}
+          role={role}
         />
         <RegistryActionButton
           className='min-h-11'
           action={actions.createCorrection}
-          record={doc}
+          record={record}
           runContext={navigate}
-          role={session?.activeRole}
+          role={role}
         />
       </div>
     </div>
   )
 }
 
-export function LegacyDocumentDialog({ id, onClose }: { id: string | null; onClose: () => void }) {
+export function LegacyDocumentDialog({
+  id,
+  scope,
+  onClose,
+}: {
+  id: string | null
+  scope: LegacyDocumentScope
+  onClose: () => void
+}) {
   const { t } = useTranslation()
   const query = useLegacyDocument(id)
   return (
@@ -97,7 +121,7 @@ export function LegacyDocumentDialog({ id, onClose }: { id: string | null; onClo
             {t('legacyHistory.loadError')}
           </p>
         ) : null}
-        {query.data ? <DocumentBody doc={query.data} /> : null}
+        {query.data ? <DocumentBody doc={query.data} scope={scope} /> : null}
       </DialogContent>
     </Dialog>
   )

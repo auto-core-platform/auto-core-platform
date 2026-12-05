@@ -5,24 +5,28 @@ import { ENTITY_ACTION_IDS as ids, type EntityActionDefinition } from '@/feature
 import { triggerBlobDownload } from '@/lib/download'
 import { buildLegacyCorrectionPath } from './legacy-history-model'
 
+/** `id` is the id of the customer or vehicle page the document is shown on, so Cmd+K finds it there. */
+export type LegacyActionRecord = { id: string; doc: LegacyDocumentDetail }
+
 export function createLegacyDocumentActions(t: TFunction) {
-  const downloadPdf: EntityActionDefinition<LegacyDocumentDetail, undefined> = {
+  const downloadPdf: EntityActionDefinition<LegacyActionRecord, NavigateFunction> = {
     id: ids.legacyDocumentDownloadPdf,
     kind: 'run',
     label: t('legacyHistory.pdf'),
     isAllowedForRole: () => true,
-    isEnabled: (doc) => doc.has_pdf,
-    run: async (doc) => {
+    isEnabled: ({ doc }) => doc.has_pdf,
+    run: async ({ doc }) => {
       triggerBlobDownload(await fetchLegacyDocumentPdf(doc.id), `${doc.doc_no}.pdf`)
     },
   }
-  const createCorrection: EntityActionDefinition<LegacyDocumentDetail, NavigateFunction> = {
+  const createCorrection: EntityActionDefinition<LegacyActionRecord, NavigateFunction> = {
     id: ids.legacyDocumentCreateCorrection,
-    kind: 'run',
+    kind: 'navigate',
     label: t('legacyHistory.correction'),
     isAllowedForRole: () => true,
     isEnabled: () => true,
-    run: (doc, navigate) => navigate(buildLegacyCorrectionPath(doc)),
+    // After a microtask so a `?action=` link removes its own param first and cannot undo this navigation.
+    run: ({ doc }, navigate) => queueMicrotask(() => navigate(buildLegacyCorrectionPath(doc))),
   }
   return { downloadPdf, createCorrection }
 }

@@ -133,13 +133,9 @@ function cellReader(
   return { text, required };
 }
 
-function sourceRow(
-  record: Record<string, string>,
-  mapping: Record<string, string>,
-): Record<string, string> {
-  return Object.fromEntries(
-    Object.values(mapping).map((column) => [column, record[column] ?? '']),
-  );
+/** Every source cell in file header order, independent of the column mapping. */
+function sourceRow(record: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(record));
 }
 
 function optional(
@@ -358,7 +354,7 @@ export function normalizeLegacyDocumentRow(
 ): Normalized<NormalizedLegacyDocument> {
   const issues: ImportRowIssue[] = [];
   const { text, required } = cellReader(record, mapping, issues);
-  const source = sourceRow(record, mapping);
+  const source = sourceRow(record);
   const docType = parseEnum(
     text('doc_type'),
     Object.values(LEGACY_DOC_TYPES_BY_ENTITY).flat(),
@@ -530,7 +526,7 @@ export function normalizeLegacyLineRow(
   const { text, required } = cellReader(record, mapping, issues);
   const money = (field: string) =>
     parseMoneyField(text(field), field, issues, { signed: true });
-  const source = sourceRow(record, mapping);
+  const source = sourceRow(record);
   const label = optional(record, mapping, 'cost_bearer_label');
   const row: NormalizedLegacyLine = {
     record_kind: 'LINE',

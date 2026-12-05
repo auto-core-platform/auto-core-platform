@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Badge } from '@/components/ui/badge'
+import { LegacyHistoryLoadMore } from '@/components/legacy-history/LegacyHistoryLoadMore'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { TabsContent } from '@/components/ui/tabs'
@@ -40,7 +41,7 @@ export function LegacyHistoryTab({ scope }: { scope: LegacyDocumentScope }) {
   const { t } = useTranslation()
   const [openId, setOpenId] = useState<string | null>(null)
   const query = useLegacyDocuments(scope)
-  const docs = query.data?.data ?? []
+  const docs = query.data?.pages.flatMap((page) => page.data) ?? []
 
   return (
     <div className='space-y-3'>
@@ -64,7 +65,10 @@ export function LegacyHistoryTab({ scope }: { scope: LegacyDocumentScope }) {
           )}
         </CardContent>
       </Card>
-      <LegacyDocumentDialog id={openId} onClose={() => setOpenId(null)} />
+      {query.hasNextPage ? (
+        <LegacyHistoryLoadMore loading={query.isFetchingNextPage} onLoadMore={() => void query.fetchNextPage()} />
+      ) : null}
+      <LegacyDocumentDialog id={openId} scope={scope} onClose={() => setOpenId(null)} />
     </div>
   )
 }

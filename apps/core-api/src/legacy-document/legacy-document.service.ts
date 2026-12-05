@@ -73,19 +73,20 @@ export class LegacyDocumentService {
   ): Promise<LegacyDocumentListResponseDto> {
     const tenantId = await this.tenantContext.getTenantId();
     const limit = query.limit ?? DEFAULT_LIMIT;
+    const customerFilter = query.customer_id
+      ? {
+          OR: [
+            { customer_id: query.customer_id },
+            { bill_to_customer_id: query.customer_id },
+          ],
+        }
+      : null;
+    const cursorFilter = cursorWhere(decodeCursor(query.cursor));
     const rows = await this.prisma.legacyDocument.findMany({
       where: {
         tenant_id: tenantId,
         ...(query.vehicle_id ? { vehicle_id: query.vehicle_id } : {}),
-        ...(query.customer_id
-          ? {
-              OR: [
-                { customer_id: query.customer_id },
-                { bill_to_customer_id: query.customer_id },
-              ],
-            }
-          : {}),
-        ...cursorWhere(decodeCursor(query.cursor)),
+        AND: [customerFilter ?? {}, cursorFilter],
       },
       orderBy: [{ doc_date: 'desc' }, { id: 'desc' }],
       take: limit + 1,

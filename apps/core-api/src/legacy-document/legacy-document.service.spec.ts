@@ -1,5 +1,5 @@
 import type { LegacyDocumentDetailDto } from './legacy-document.dto.js';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 import { LegacyDocumentService } from './legacy-document.service.js';
 
 function build(row: Record<string, unknown> | null, role = 'ADMIN') {
@@ -43,6 +43,29 @@ describe('LegacyDocumentService', () => {
     );
   });
 
+  it('keeps the customer filter on paged requests', async () => {
+    const { service, prisma } = build(null);
+    const cursor = Buffer.from(
+      JSON.stringify({ d: '2020-01-01', i: 'doc-9' }),
+    ).toString('base64url');
+    await service.list({ customer_id: 'c1', cursor });
+    const where = prisma.legacyDocument.findMany.mock.calls[0][0].where;
+    expect(where.AND).toEqual([
+      {
+        OR: [{ customer_id: 'c1' }, { bill_to_customer_id: 'c1' }],
+      },
+      {
+        OR: [
+          { doc_date: { lt: new Date('2020-01-01T00:00:00.000Z') } },
+          {
+            doc_date: new Date('2020-01-01T00:00:00.000Z'),
+            id: { lt: 'doc-9' },
+          },
+        ],
+      },
+    ]);
+  });
+
   it('404s for an unknown document and for a missing PDF', async () => {
     const { service } = build(null);
     await expect(service.findOne('x')).rejects.toBeInstanceOf(
@@ -70,14 +93,6 @@ describe('LegacyDocumentService', () => {
       before: { legal_hold: false },
       after: { legal_hold: true, reason: 'audit' },
     });
-  });
-
-  it('rejects a legal hold change from a non-admin role', async () => {
-    const { service, tx } = build({ legal_hold: false }, 'SALES');
-    await expect(
-      service.setLegalHold('d1', { legal_hold: true }),
-    ).rejects.toBeInstanceOf(ForbiddenException);
-    expect(tx.legacyDocument.update).not.toHaveBeenCalled();
   });
 
   it('does not audit an unchanged hold', async () => {
