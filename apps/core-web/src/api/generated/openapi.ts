@@ -6696,6 +6696,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/public/online-booking/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Site profile and online-bookable appointment types
+         * @description Workshop name, address and bookable types. Unknown slug and disabled online booking answer 404.
+         */
+        get: operations["PublicOnlineBookingController_getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/online-booking/{slug}/slots": {
         parameters: {
             query?: never;
@@ -15615,6 +15635,21 @@ export interface components {
             id: string;
             name: string;
             durationMinutes: number;
+        };
+        PublicSiteProfileDto: {
+            /** @description Workshop display name (the site name) */
+            workshopName: string;
+            addressStreet: string | null;
+            addressZip: string | null;
+            addressCity: string | null;
+            timezone: string;
+            /** @description Booking horizon in days */
+            maxDaysAhead: number;
+            /** @description Earliest bookable start, hours from now */
+            minLeadHours: number;
+            /** @description How long a verified hold lasts, in hours */
+            holdTtlHours: number;
+            appointmentTypes: components["schemas"]["PublicAppointmentTypeDto"][];
         };
         PublicSlotDto: {
             startAt: string;
@@ -29715,6 +29750,41 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BookingRequestDecisionResponseDto"];
                 };
+            };
+        };
+    };
+    PublicOnlineBookingController_getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSiteProfileDto"];
+                };
+            };
+            /** @description Not available. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

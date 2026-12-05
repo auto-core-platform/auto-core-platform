@@ -46,3 +46,32 @@ export class PublicSlotsResponseDto {
   @ApiProperty({ type: [PublicSlotDto] })
   slots!: PublicSlotDto[];
 }
+
+export class PublicSiteProfileDto {
+  @ApiProperty({ description: 'Workshop display name (the site name)' })
+  workshopName!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  addressStreet!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  addressZip!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  addressCity!: string | null;
+
+  @ApiProperty()
+  timezone!: string;
+
+  @ApiProperty({ description: 'Booking horizon in days' })
+  maxDaysAhead!: number;
+
+  @ApiProperty({ description: 'Earliest bookable start, hours from now' })
+  minLeadHours!: number;
+
+  @ApiProperty({ description: 'How long a verified hold lasts, in hours' })
+  holdTtlHours!: number;
+
+  @ApiProperty({ type: [PublicAppointmentTypeDto] })
+  appointmentTypes!: PublicAppointmentTypeDto[];
+}

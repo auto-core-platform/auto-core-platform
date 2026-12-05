@@ -24,6 +24,7 @@ describe('instrument', () => {
 
   it.each([
     { path: '/approve/abc', calls: 0 },
+    { path: '/book/my-shop', calls: 0 },
     { path: '/workshop/orders/1', calls: 1 },
   ])('initialises Sentry $calls time(s) on $path', async ({ path, calls }) => {
     window.history.pushState({}, '', path)
