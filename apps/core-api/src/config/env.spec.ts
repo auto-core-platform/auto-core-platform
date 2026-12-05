@@ -154,7 +154,9 @@ describe('validateEnv', () => {
       }),
     );
     expect(validationError.invalid).toContain('API_KEY_PEPPER');
-    expect(validationError.message).toMatch(/API_KEY_PEPPER must be a base64-encoded key/);
+    expect(validationError.message).toMatch(
+      /API_KEY_PEPPER must be a base64-encoded key/,
+    );
   });
 
   it('treats API_KEY_PEPPER as optional and accepts a 32-byte value', () => {
@@ -217,9 +219,8 @@ describe('validateEnv', () => {
       false,
     );
     expect(
-      validateEnv(
-        productionEnv({ INVOICE_BRANDING_WRITER_ENABLED: 'true' }),
-      ).INVOICE_BRANDING_WRITER_ENABLED,
+      validateEnv(productionEnv({ INVOICE_BRANDING_WRITER_ENABLED: 'true' }))
+        .INVOICE_BRANDING_WRITER_ENABLED,
     ).toBe(true);
   });
 
@@ -262,6 +263,18 @@ describe('validateEnv', () => {
       }),
     );
     expect(error.invalid).toContain('SCHEDULER_MODE');
+  });
+});
+
+describe('trusted proxy env validation', () => {
+  it.each([
+    ['TRUSTED_PROXY_HOPS', 'true'],
+    ['TRUSTED_PROXY_HOPS', '99'],
+    ['TRUSTED_PROXY_CIDRS', 'not-a-cidr'],
+    ['TRUSTED_PROXY_CIDRS', '10.0.0.0/33'],
+  ])('rejects %s=%s at boot under its own key', (key, value) => {
+    const error = expectEnvError(productionEnv({ [key]: value }));
+    expect(error.invalid).toContain(key);
   });
 });
 
