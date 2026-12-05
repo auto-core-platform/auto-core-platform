@@ -6129,6 +6129,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tyre-sets/{id}/events/{eventId}/receipt": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the frozen Einlagerungsschein PDF */
+        get: operations["TyreReceiptController_download"];
+        put?: never;
+        /** Generate the frozen Einlagerungsschein PDF (idempotent) */
+        post: operations["TyreReceiptController_generate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tyre-sets/{id}/events/{eventId}/receipt/signature": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Attach the optional customer signature (before the receipt is generated) */
+        post: operations["TyreReceiptController_addSignature"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop-orders/{id}/tyre-measurements": {
         parameters: {
             query?: never;
@@ -6479,6 +6514,57 @@ export interface paths {
         head?: never;
         /** Update an appointment type */
         patch: operations["OnlineBookingController_updateAppointmentType"];
+        trace?: never;
+    };
+    "/api/online-booking/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Open (held) booking requests of the active site */
+        get: operations["OnlineBookingRequestsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/requests/{id}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a held booking request and schedule its order */
+        post: operations["OnlineBookingRequestsController_accept"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/online-booking/requests/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject a held booking request and free its slot */
+        post: operations["OnlineBookingRequestsController_reject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/public/online-booking/{slug}/slots": {
@@ -14735,6 +14821,30 @@ export interface components {
             prepared: boolean;
             preparedAt?: string | null;
         };
+        TyreReceiptResponseDto: {
+            eventId: string;
+            receiptNo: string;
+            /**
+             * @description PENDING: queued for the PDF worker; repeat the request later
+             * @enum {string}
+             */
+            status: "READY" | "PENDING";
+            /** @description sha256 of the frozen PDF bytes */
+            sha256: string | null;
+            /** Format: date-time */
+            generatedAt: string | null;
+            /** @example tyre-storage-receipt-v1.0 */
+            legalVersion: string | null;
+            signed: boolean;
+        };
+        TyreReceiptSignatureResponseDto: {
+            eventId: string;
+            signed: boolean;
+            /** Format: date-time */
+            signedAt: string;
+            /** @example tyre-storage-receipt-ack-v1.0 */
+            acknowledgementVersion: string;
+        };
         CreateTyreMeasurementDto: {
             wheels: components["schemas"]["CreateTyreWheelDto"][];
             /**
@@ -15159,6 +15269,39 @@ export interface components {
             defaultDurationMinutes?: number;
             isOnlineBookable?: boolean;
             isActive?: boolean;
+        };
+        BookingRequestListItemDto: {
+            id: string;
+            customerName: string;
+            email: string;
+            plate: string;
+            phone: string | null;
+            vehicleLabel: string | null;
+            message: string | null;
+            appointmentTypeName: string;
+            bayName: string | null;
+            slotStartAt: string;
+            slotEndAt: string;
+            holdExpiresAt: string;
+        };
+        BookingRequestListResponseDto: {
+            items: components["schemas"]["BookingRequestListItemDto"][];
+        };
+        AcceptBookingRequestDto: {
+            /** @description Existing customer; matched by email or created when omitted. */
+            customerId?: string;
+            /** @description Existing vehicle; matched by plate or created when omitted. */
+            vehicleId?: string;
+        };
+        BookingRequestDecisionResponseDto: {
+            requestId: string;
+            /** @enum {string} */
+            status: "ACCEPTED" | "REJECTED";
+            orderId: string | null;
+        };
+        RejectBookingRequestDto: {
+            /** @enum {string} */
+            reason: "NO_CAPACITY" | "SERVICE_NOT_OFFERED" | "CONTACT_US" | "OTHER";
         };
         PublicAppointmentTypeDto: {
             /** Format: uuid */
@@ -16780,7 +16923,7 @@ export interface operations {
                 action?: "CREATE" | "UPDATE" | "DELETE";
                 /** @description Filter by actor user ID */
                 actorUserId?: string;
-                /** @description End date filter (ISO string) */
+                /** @description End date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 endDate?: string;
                 /** @description Filter by entity ID */
                 entityId?: string;
@@ -16792,7 +16935,7 @@ export interface operations {
                 page?: number;
                 /** @description Free-text search across entityId, actorEmail, and requestId */
                 search?: string;
-                /** @description Start date filter (ISO string) */
+                /** @description Start date filter: YYYY-MM-DD or full ISO-8601 timestamp */
                 startDate?: string;
             };
             header?: never;
@@ -26512,7 +26655,7 @@ export interface operations {
                     "application/json": components["schemas"]["BayDeleteResponseDto"];
                 };
             };
-            /** @description Bay is referenced by workshop orders */
+            /** @description Bay is referenced by workshop orders, tasks or booking requests */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -28109,6 +28252,83 @@ export interface operations {
             };
         };
     };
+    TyreReceiptController_download: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+        };
+    };
+    TyreReceiptController_generate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreReceiptResponseDto"];
+                };
+            };
+        };
+    };
+    TyreReceiptController_addSignature: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                eventId: string;
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    signerName: string;
+                    /**
+                     * Format: binary
+                     * @description PNG image of the signature (no stroke data)
+                     */
+                    signature: string;
+                };
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TyreReceiptSignatureResponseDto"];
+                };
+            };
+        };
+    };
     TyreMeasurementController_listForOrder: {
         parameters: {
             query?: {
@@ -28868,6 +29088,75 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestListResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_accept: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcceptBookingRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestDecisionResponseDto"];
+                };
+            };
+        };
+    };
+    OnlineBookingRequestsController_reject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RejectBookingRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingRequestDecisionResponseDto"];
                 };
             };
         };

@@ -5,6 +5,7 @@ import {
   Bot,
   Building2,
   Calendar,
+  CalendarCheck,
   CalendarRange,
   Car,
   CarFront,
@@ -47,6 +48,7 @@ export type NavAccessContext = {
   access: Access
   capabilities?: EffectiveCapabilities | null
   bankReconciliationEnabled?: boolean
+  onlineBookingEnabled?: boolean
 }
 
 export type NavItem = {
@@ -181,6 +183,15 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         icon: CalendarRange,
         isVisible: alwaysVisible,
         isActive: prefixMatch('/workshop/capacity'),
+      },
+      {
+        id: 'workshop-booking-requests',
+        labelKey: 'modules.workshopBookingRequests',
+        to: APP_ROUTE_PATHS.workshopBookingRequests,
+        icon: CalendarCheck,
+        isVisible: (context) =>
+          context.onlineBookingEnabled === true && hasPermission(context, 'online_booking.request.read'),
+        isActive: prefixMatch('/workshop/booking-requests'),
       },
       {
         id: 'workshop-loaner-vehicles',

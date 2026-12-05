@@ -101,7 +101,7 @@ This document defines when deletion is allowed in Auto Core Platform.
 | WorkshopHoliday | Yes | Hard delete allowed (site-scoped). Not referenced by orders. Removing a holiday only changes future grid hours for that site. |
 | LoanerVehicle | Conditional | Soft-disable via `active = false` preferred. Hard delete only when no `LoanerBooking` rows reference the fleet entry. |
 | LoanerBooking | Status lifecycle | No hard delete. Use `CANCELLED`, `RETURNED`, or `NO_SHOW`. Hand-over/return fields are retained for audit. |
-| WorkshopBookingRequest | Status lifecycle | Not deletable by users (ADR-0041 §7). Statuses `PENDING_VERIFICATION`, `HELD`, `ACCEPTED`, `REJECTED`, `EXPIRED`; only a `HELD` request with `hold_expires_at > now` occupies a bay. The booking-request retention job (N1-3b) deletes unverified rows and anonymises the rest. |
+| WorkshopBookingRequest | Status lifecycle | Not deletable by users (ADR-0041 §7). Statuses `PENDING_VERIFICATION`, `HELD`, `ACCEPTED`, `REJECTED`, `EXPIRED`; only a `HELD` request with `hold_expires_at > now` occupies a bay. An accepted request is referenced by its order (`WorkshopOrder.online_booking_request_id`, `ON DELETE RESTRICT`, AUT-1153); deleting the order frees the link and the request stays `ACCEPTED`. A retention job that deletes unverified rows and anonymises the rest is not part of N1-3b. |
 | WorkshopBookingRequestIdempotency | No | Deleted only with the request it belongs to. |
 | WorkshopAltchaChallenge | Expired rows | A solved challenge row is deleted once it has expired (ADR-0041 §4.1). |
 | WorkshopOrder | Conditional | Hard delete allowed only while `SCHEDULED` (planner no-show). Blocked from `INTAKE` onward unless a future cancel API is added. An order with an estimate is never hard-deleted (`ON DELETE RESTRICT`). A `WarrantyClaim` on the order also blocks hard delete (`RESTRICT`); claims cannot be filed on a `SCHEDULED` order. |
@@ -165,6 +165,15 @@ Approved T1 rules for [Tyre measurement](internal/02-Feature-Specs/Workshop/tyre
 - `measured_by` is a nullable `User` FK with `ON DELETE SET NULL`; the immutable author display snapshot survives. There is no `TenantMember` FK. This does not introduce a user-delete API or change membership lifecycle rules.
 - Existing retarget helpers stay unchanged. Composite FK restrictions alone prevent parent changes that would invalidate evidence bindings; measurements are never automatically reattached or rewritten.
 - T1 introduces no expiry, historical backfill or purge workflow. Any separately authorized purge must remove wheel readings and measurements before their protected media/parents; ordinary APIs cannot use purge as a deletion exception.
+
+## AUT-1139 — Einlagerungsschein (tyre storage receipt)
+
+- The frozen receipt PDF (`tyre_set_events.receipt_pdf_*`) and the optional signature image (`signature_storage_key`, PNG only, no stroke data) live in the PDF bucket under `tyre-receipts/{tenant}/{event}/`. They are not WorkshopMedia.
+- Retention: storage duration plus 3 years after pickup (CHECK_OUT) or contract end (Memo 17 §9.5; stated to the customer in the receipt GDPR notice, L5).
+- Keep longer while a dispute flag is set or the receipt is linked to an invoice file.
+- Receipt rows are immutable after the first generate; a later signature needs a new CHECK_IN event.
+- A purge job is a follow-up; the existing deletion machinery does not cover these objects yet. Signatures replaced before the freeze leave unreferenced `signature-<sha>.png` objects that the purge must also cover.
+- Rollout: receipts stay off until `TYRE_STORAGE_RECEIPT_LEGAL_VERSION=tyre-storage-receipt-v1.0` is set on **both** the API and the PDF worker (fail closed), after the AUT-1133 lawyer review.
 
 ## ADR-0026 — Tenant API keys (AUT-411)
 
