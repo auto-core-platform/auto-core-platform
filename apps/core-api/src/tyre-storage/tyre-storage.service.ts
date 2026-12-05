@@ -5,7 +5,12 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import { Prisma, type TyreSet, type TyreSetEvent } from '@prisma/client';
+import {
+  Prisma,
+  type TyreMeasurementSource,
+  type TyreSet,
+  type TyreSetEvent,
+} from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { SiteContextService } from '../site/site-context.service.js';
@@ -84,6 +89,13 @@ type LocationEventDraft = {
   dto: TyreSetLocationActionDto;
   userId: string | null;
   actorId: string | null;
+  measurement: TyreEventMeasurementOptions;
+};
+
+/** How a measurement recorded with an event is stored; the web default is a plain `CAPTURE`. */
+export type TyreEventMeasurementOptions = {
+  source?: TyreMeasurementSource;
+  sourceRef?: string;
 };
 
 type EventTargetRequest = {
@@ -452,6 +464,7 @@ export class TyreStorageService {
           dto: toCheckInDto(dto),
           userId,
           actorId: actor?.id ?? null,
+          measurement: {},
         });
       } else if (dto.locationId) {
         await tx.tyreSetEvent.create({
@@ -465,6 +478,8 @@ export class TyreStorageService {
             odometer: dto.odometer,
             tread_depth_mm_json: (dto.treadDepthMm ??
               undefined) as Prisma.InputJsonValue,
+            bin_label: set.bin_label,
+            note: dto.conditionNotes,
             created_by_user_id: userId,
           },
         });
@@ -614,14 +629,19 @@ export class TyreStorageService {
   }
 
   /** Condition-only ledger entry; technicians may record it. */
-  async inspect(id: string, dto: TyreSetLocationActionDto) {
-    return this.recordLocationEvent(id, 'INSPECTED', dto);
+  async inspect(
+    id: string,
+    dto: TyreSetLocationActionDto,
+    measurement: TyreEventMeasurementOptions = {},
+  ) {
+    return this.recordLocationEvent(id, 'INSPECTED', dto, measurement);
   }
 
   private async recordLocationEvent(
     id: string,
     eventType: LocationEventType,
     dto: TyreSetLocationActionDto,
+    measurement: TyreEventMeasurementOptions = {},
   ) {
     if (eventType === 'INSPECTED') {
       assertTyreStorageInspect(this.tenantContext);
@@ -664,6 +684,7 @@ export class TyreStorageService {
         dto,
         userId: this.tenantContext.getAuthenticatedUser()?.userId ?? null,
         actorId: actor?.id ?? null,
+        measurement,
       }),
     );
 
@@ -796,6 +817,8 @@ export class TyreStorageService {
       actorId,
       wheels,
       weightClass: draft.dto.weightClass,
+      source: draft.measurement.source,
+      sourceRef: draft.measurement.sourceRef,
     });
   }
 
@@ -975,6 +998,15 @@ async function lockMeasuredSite(
   await lockSitesAndAssertActive(tx, draft.tenantId, [draft.set.site_id]);
 }
 
+/** Fach at event time: the new Fach for CHECK_IN/MOVED, else the one left. */
+function eventBinLabel(draft: LocationEventDraft): string | null {
+  const { eventType, dto, set } = draft;
+  const placing = eventType === 'CHECK_IN' || eventType === 'MOVED';
+  return placing && dto.binLabel !== undefined
+    ? normalizeBinLabel(dto.binLabel)
+    : set.bin_label;
+}
+
 function locationEventData(
   draft: LocationEventDraft,
 ): Prisma.TyreSetEventUncheckedCreateInput {
@@ -992,6 +1024,7 @@ function locationEventData(
     note: dto.note,
     employee_id: dto.employeeId,
     created_by_user_id: draft.userId,
+    bin_label: eventBinLabel(draft),
   };
 }
 
@@ -1016,6 +1049,7 @@ function toCheckInDto(dto: CreateTyreSetDto): TyreSetLocationActionDto {
     locationId: dto.locationId,
     binLabel: dto.binLabel,
     odometer: dto.odometer,
+    note: dto.conditionNotes,
     treadDepthMm: dto.treadDepthMm,
     wheels: dto.wheels,
     weightClass: dto.weightClass,

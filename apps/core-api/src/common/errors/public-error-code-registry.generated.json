@@ -499,6 +499,10 @@
       "public": true,
       "params": []
     },
+    "DEFAULT_LOCATION_HOLDS_STOCK": {
+      "public": true,
+      "params": []
+    },
     "DEVICE_BINDING_MISMATCH": {
       "public": true,
       "params": []
@@ -1127,6 +1131,10 @@
       "public": true,
       "params": []
     },
+    "IMPORT_PACKAGE_VERSION_OVERLAP": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_PART_NAME_REQUIRED": {
       "public": true,
       "params": []
@@ -1223,11 +1231,23 @@
       "public": true,
       "params": []
     },
+    "IMPORT_UNKNOWN_LABOR_OPERATION": {
+      "public": true,
+      "params": []
+    },
     "IMPORT_UNKNOWN_LEGAL_ENTITY": {
       "public": true,
       "params": []
     },
     "IMPORT_UNKNOWN_OWNER": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNKNOWN_PACKAGE_VERSION": {
+      "public": true,
+      "params": []
+    },
+    "IMPORT_UNKNOWN_PART": {
       "public": true,
       "params": []
     },
@@ -1396,6 +1416,22 @@
       "params": []
     },
     "LABOR_OPERATION_UNKNOWN": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_PACKAGE_CODE_TAKEN": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_PACKAGE_FITMENT_INVALID": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_PACKAGE_ITEMS_INVALID": {
+      "public": false,
+      "params": []
+    },
+    "LABOR_PACKAGE_VERSION_OVERLAP": {
       "public": false,
       "params": []
     },
@@ -1783,6 +1819,14 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_REQUEST_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_REQUEST_NOT_HELD": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_SLOT_TAKEN": {
       "public": true,
       "params": []
@@ -2167,6 +2211,18 @@
       "public": false,
       "params": []
     },
+    "STOCK_MOVE_CROSS_SITE": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_MOVE_INSUFFICIENT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_MOVE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "TEXT_TOO_LONG": {
       "public": true,
       "params": []
@@ -2240,6 +2296,18 @@
       "params": []
     },
     "TYRE_PREPARE_NO_WORKING_DAY": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_FROZEN": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_LEGAL_TEXT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_SIGNATURE_INVALID": {
       "public": true,
       "params": []
     },
@@ -2591,6 +2659,10 @@
       "params": []
     },
     "WORKSHOP_ORDER_NOT_OPEN": {
+      "public": false,
+      "params": []
+    },
+    "WORKSHOP_PACKAGE_NO_VALID_VERSION": {
       "public": false,
       "params": []
     },

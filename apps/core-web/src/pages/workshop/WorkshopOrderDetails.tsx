@@ -1,3 +1,4 @@
+import { requestPackagePicker } from '@/components/workshop/package-picker-request';
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -100,6 +101,10 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
     access,
     checkout,
     openFitmentSearch: fitment.openFitmentSearch,
+    openPackagePicker: (taskId: string) => {
+      setExpandedTaskId(taskId);
+      requestPackagePicker(taskId);
+    },
     requestDeleteTask: taskActions.requestDeleteTask,
   });
 

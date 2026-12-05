@@ -34,6 +34,9 @@ npm run dev                # Start dev server
 npm run build              # Production build
 ```
 
+## Local UI test mode (one command)
+`npm run ui-audit:up` starts Postgres, a seeded database, core-api and Vite with a signed test login (no Firebase). `npm run ui-audit:down` stops it. Switch the user with `--role admin|tech|<email>`. Details: [ui-audit runbook](internal/05-Runbooks/ui-audit-local-mode.md).
+
 ## Troubleshooting and gotchas
 1. **Blank page in browser?** Check Vite terminal for CSS errors / Tailwind Utility Errors (Check `@theme` block format in `index.css`).
 2. **Import errors?** Ensure type-only imports use `import type`.

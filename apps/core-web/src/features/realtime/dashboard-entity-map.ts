@@ -12,8 +12,10 @@ import { stockTransferKeys } from "@/api/stock-transfers";
 import { vehicleKeys } from "@/api/vehicles";
 import { vehicleStockKeys } from "@/api/vehicle-stock";
 import { vendorKeys } from "@/api/vendors";
+import { bookingRequestKeys } from "@/api/online-booking";
 import { workshopKeys } from "@/api/workshop";
 import { authSessionKeys } from "@/api/auth-session";
+import { tyrePrepareKeys } from "@/api/tyre-prepare";
 import { siteKeys } from "@/api/sites";
 import { savedViewKeys } from "@/api/saved-views";
 import { dashboardWidgetKeys } from "@/features/dashboard-widgets/dashboard-widget-keys";
@@ -128,6 +130,10 @@ const entityInvalidationMap: Record<
     dashboardSourceKeys: ["invoices"],
     domainQueryKeys: [invoiceKeys.all],
   },
+  WORKSHOP_BOOKING_REQUEST: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [bookingRequestKeys.all, workshopKeys.all],
+  },
   FISCAL_RECEIPT: {
     dashboardSourceKeys: ["invoices"],
     domainQueryKeys: [invoiceKeys.all],
@@ -135,6 +141,10 @@ const entityInvalidationMap: Record<
   SAVED_VIEW: {
     dashboardSourceKeys: [],
     domainQueryKeys: [savedViewKeys.all],
+  },
+  TYRE_SET: {
+    dashboardSourceKeys: [],
+    domainQueryKeys: [tyrePrepareKeys.all],
   },
 };
 

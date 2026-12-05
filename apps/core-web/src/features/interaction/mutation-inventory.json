@@ -30,6 +30,13 @@
       "serverConfirmedReason": "Receiving stock writes a ledger entry. On-hand quantity is derived, so the client must not show a new quantity before the server confirms it."
     },
     {
+      "operationId": "inventory.item.move",
+      "owningHook": "useMoveInventoryStock",
+      "sourceFile": "api/inventory.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "A stock move writes a ledger posting group. On-hand quantity per bin is derived and the server refuses reserved stock, so the client must not show new quantities before the server confirms it."
+    },
+    {
       "operationId": "inventory.item.adjust",
       "owningHook": "useAdjustInventoryStock",
       "sourceFile": "api/inventory.ts",
@@ -561,6 +568,20 @@
       "serverConfirmedReason": "Toggling online booking or the public slug enforces OWNER/ADMIN role, seeds the default appointment types on first enable, and rejects a slug already used by another workshop."
     },
     {
+      "operationId": "onlineBooking.acceptRequest",
+      "owningHook": "useAcceptBookingRequest",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Accepting re-checks the bay and the hold on the server, creates the order and returns 409 when the hold expired or the slot was taken."
+    },
+    {
+      "operationId": "onlineBooking.rejectRequest",
+      "owningHook": "useRejectBookingRequest",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Rejecting releases the hold only while it is still open; the server returns 409 once the request was decided or expired."
+    },
+    {
       "operationId": "onlineBooking.createAppointmentType",
       "owningHook": "useCreateAppointmentType",
       "sourceFile": "api/online-booking.ts",
@@ -608,6 +629,20 @@
       "sourceFile": "api/useBankReconciliation.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Undoing a bank reconciliation confirmation or ignore reverses the settlement allocation under version lock and restores invoice and transaction state on the server."
+    },
+    {
+      "operationId": "labor.package.save",
+      "owningHook": "usePackageMutation",
+      "sourceFile": "api/labor-packages.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Package and version writes are checked against validity overlaps and tenant references on the server; the list refreshes from the stored result."
+    },
+    {
+      "operationId": "workshop.task.addPackage",
+      "owningHook": "useAddTaskPackage",
+      "sourceFile": "api/labor-packages.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "The server picks the version valid today for the vehicle and distributes the fixed price over the lines; the client cannot predict the lines."
     },
     {
       "operationId": "scanner.integration.admin",
