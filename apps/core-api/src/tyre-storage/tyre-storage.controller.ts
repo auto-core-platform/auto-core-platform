@@ -14,19 +14,30 @@ import {
   Query,
   Req,
   Res,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
+  ApiExtraModels,
   ApiHeader,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
+import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
+import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
+import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
+import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
-import { TyreSetListEnvelopeDto } from './dto/tyre-set-list-response.dto.js';
+import {
+  TyreSetCursorPageResponseDto,
+  TyreSetListEnvelopeDto,
+  TyreSetPaginatedResponseDto,
+} from './dto/tyre-set-list-response.dto.js';
 import {
   CreateTyreSetDto,
   TyreSetLocationActionDto,
@@ -35,12 +46,31 @@ import {
   UpdateTyreSetDto,
   UpdateTyreStorageSettingsDto,
 } from './dto/tyre-set.dto.js';
+import {
+  TyrePreparationResponseDto,
+  TyrePrepareListResponseDto,
+  TyrePrepareQueryDto,
+  TyrePrepareTickDto,
+  TyrePrepareUntickQueryDto,
+} from './dto/tyre-prepare.dto.js';
+import { TyrePrepareService } from './tyre-prepare.service.js';
 import { TyreStorageService } from './tyre-storage.service.js';
+import { TyreSetResolveService } from './tyre-set-resolve.service.js';
+import { TyreSetResolveThrottlerGuard } from './tyre-set-resolve.throttling.js';
+import {
+  TyreSetResolveQueryDto,
+  TyreSetResolveResponseDto,
+} from './dto/tyre-set-resolve.dto.js';
 
 @ApiTags('tyre-sets')
 @Controller('tyre-sets')
 export class TyreStorageController {
-  constructor(private readonly tyreStorageService: TyreStorageService) {}
+  constructor(
+    private readonly tyreStorageService: TyreStorageService,
+    private readonly tyreSetCursorList: TyreSetCursorListService,
+    private readonly tyreSetResolveService: TyreSetResolveService,
+    private readonly tyrePrepareService: TyrePrepareService,
+  ) {}
 
   @Get('settings')
   @ApiOperation({ summary: 'Tenant tyre storage season swap defaults' })
@@ -84,6 +114,13 @@ export class TyreStorageController {
     );
   }
 
+  @Get('prepare')
+  @ApiOperation({ summary: 'Tyre jobs of the target day (Morgen vorbereiten)' })
+  @ApiOkResponse({ type: TyrePrepareListResponseDto })
+  prepareList(@Query() query: TyrePrepareQueryDto) {
+    return this.tyrePrepareService.list(query.date);
+  }
+
   @Get('by-customer/:customerId')
   @ApiPaginatedResponse(TyreSetResponseDto)
   byCustomer(@Param('customerId') customerId: string) {
@@ -96,10 +133,55 @@ export class TyreStorageController {
     return this.tyreStorageService.findByVehicle(vehicleId);
   }
 
+  @Get('capped-count')
+  @ApiOperation({
+    operationId: 'TyreStorageController_cappedCount',
+    summary: 'Bounded match count for the tyre storage list (ADR-0035)',
+  })
+  @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
+  @ApiOkResponse({ type: CappedListCountResponseDto })
+  cappedCount(
+    @Query() query: TyreSetListQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    return this.tyreSetCursorList.cappedListCount(query, scopeContext);
+  }
+
   @Get()
-  @ApiPaginatedResponse(TyreSetResponseDto)
-  list(@Query() query: TyreSetListQueryDto) {
+  @ApiExtraModels(TyreSetPaginatedResponseDto, TyreSetCursorPageResponseDto)
+  @ApiOkResponse({
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(TyreSetPaginatedResponseDto) },
+        { $ref: getSchemaPath(TyreSetCursorPageResponseDto) },
+      ],
+    },
+  })
+  @ApiListCursorModeQuery()
+  @ApiHeader({
+    name: SCOPE_CONTEXT_HEADER,
+    required: false,
+    description: 'Required in cursor mode (ADR-0038).',
+  })
+  list(
+    @Query() query: TyreSetListQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    if (query.pagination === 'cursor' || query.cursor) {
+      return this.tyreSetCursorList.findAllWithCursor(query, scopeContext);
+    }
     return this.tyreStorageService.list(query);
+  }
+
+  @Get('resolve')
+  @MechanicAccessible()
+  @UseGuards(TyreSetResolveThrottlerGuard)
+  @ApiOperation({
+    summary: 'Resolve a scanned label URL, set UUID or 8-character code',
+  })
+  @ApiOkResponse({ type: TyreSetResolveResponseDto })
+  resolve(@Query() query: TyreSetResolveQueryDto) {
+    return this.tyreSetResolveService.resolve(query.code);
   }
 
   @Get(':id')
@@ -177,5 +259,28 @@ export class TyreStorageController {
   @ApiOkResponse({ type: TyreSetResponseDto })
   inspect(@Param('id') id: string, @Body() dto: TyreSetLocationActionDto) {
     return this.tyreStorageService.inspect(id, dto);
+  }
+
+  @Put(':id/preparations')
+  @MechanicAccessible()
+  @ApiOperation({ summary: 'Mark a stored set as prepared for an order' })
+  @ApiOkResponse({ type: TyrePreparationResponseDto })
+  tickPreparation(@Param('id') id: string, @Body() dto: TyrePrepareTickDto) {
+    return this.tyrePrepareService.tick(id, dto.workshopOrderId);
+  }
+
+  @Delete(':id/preparations')
+  @MechanicAccessible()
+  @ApiOperation({ summary: 'Undo the prepared mark (the row is kept)' })
+  @ApiOkResponse({ type: TyrePreparationResponseDto })
+  untickPreparation(
+    @Param('id') id: string,
+    @Query() query: TyrePrepareUntickQueryDto,
+  ) {
+    return this.tyrePrepareService.untick(
+      id,
+      query.workshopOrderId,
+      query.expectedPreparedAt,
+    );
   }
 }

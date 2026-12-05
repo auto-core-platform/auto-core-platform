@@ -13,6 +13,7 @@ import {
   resolveTestMainSiteId,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { testTyreSetNumber } from './tyre-set-number-fixture.js';
 
 describe('Workshop planner tyre sets (e2e)', () => {
   let app: INestApplication;
@@ -118,6 +119,7 @@ describe('Workshop planner tyre sets (e2e)', () => {
     });
     const stored = await prisma.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: tenantId,
         site_id: siteId,
         customer_id: customer.id,
@@ -132,6 +134,7 @@ describe('Workshop planner tyre sets (e2e)', () => {
     storedSetId = stored.id;
     await prisma.tyreSet.create({
       data: {
+        number: testTyreSetNumber(),
         tenant_id: tenantId,
         site_id: siteId,
         customer_id: customer.id,

@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -49,20 +49,19 @@ function JobBlock({ job }: { job: LegacyDocumentJob }) {
 
 function DocumentBody({ doc, scope }: { doc: LegacyDocumentDetail; scope: LegacyDocumentScope }) {
   const { t } = useTranslation()
-  const { data: session } = useAuthSession()
+  const access = useAccess()
   const navigate = useNavigate()
   const actions = useMemo(() => createLegacyDocumentActions(t), [t])
   const pageId = scope.vehicleId ?? scope.customerId ?? doc.id
   const record = useMemo<LegacyActionRecord>(() => ({ id: pageId, doc }), [pageId, doc])
   const definitions = useMemo(() => [actions.downloadPdf, actions.createCorrection], [actions])
-  const role = session?.activeRole
-  useRegistryActionParam(definitions, record, navigate, role)
+  useRegistryActionParam(definitions, record, navigate, access)
   usePublishCurrentRecordActions(
     scope.vehicleId ? 'vehicle' : 'customer',
     record,
     definitions,
     navigate,
-    role,
+    access,
     doc.doc_no,
   )
   return (
@@ -88,14 +87,14 @@ function DocumentBody({ doc, scope }: { doc: LegacyDocumentDetail; scope: Legacy
           action={actions.downloadPdf}
           record={record}
           runContext={navigate}
-          role={role}
+          access={access}
         />
         <RegistryActionButton
           className='min-h-11'
           action={actions.createCorrection}
           record={record}
           runContext={navigate}
-          role={role}
+          access={access}
         />
       </div>
     </div>

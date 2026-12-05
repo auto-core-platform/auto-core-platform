@@ -121,7 +121,7 @@ export function createWorkOrderEstimateActions(
       kind: 'run',
       label: t('resumeWaitingTasks.button'),
       icon: PlayCircle,
-      isAllowedForRole: canOpenEstimate,
+      isAllowed: canOpenEstimate,
       isEnabled: (record) =>
         record.waitingCustomerTaskCount > 0 && isWorkshopEstimateOrderOpen(record.orderStatus),
       run: pageOrLink(
@@ -134,7 +134,7 @@ export function createWorkOrderEstimateActions(
       kind: 'run',
       label: t('estimateCard.create'),
       icon: Plus,
-      isAllowedForRole: canOpenEstimate,
+      isAllowed: canOpenEstimate,
       isEnabled: (record) => canEditEstimate(record) && record.estimate === null,
       run: pageOrLink(
         ENTITY_ACTION_IDS.workOrderCreateEstimate,
@@ -146,7 +146,7 @@ export function createWorkOrderEstimateActions(
       kind: 'run',
       label: t('estimateCard.newVersion'),
       icon: Plus,
-      isAllowedForRole: canOpenEstimate,
+      isAllowed: canOpenEstimate,
       isEnabled: canReviseEstimate,
       run: pageOrLink(
         ENTITY_ACTION_IDS.workOrderReviseEstimate,
@@ -158,7 +158,7 @@ export function createWorkOrderEstimateActions(
       kind: 'dialog',
       label: t('estimateCard.notifyCustomer'),
       icon: AlertTriangle,
-      isAllowedForRole: canOpenEstimate,
+      isAllowed: canOpenEstimate,
       isEnabled: canNotifyEstimateOverrun,
       run: pageOrLink(
         ENTITY_ACTION_IDS.workOrderNotifyEstimateOverrun,
@@ -170,7 +170,7 @@ export function createWorkOrderEstimateActions(
       kind: 'dialog',
       label: t('estimateCard.reviseAndSend'),
       icon: Send,
-      isAllowedForRole: canOpenEstimate,
+      isAllowed: canOpenEstimate,
       isEnabled: (record) =>
         hasOverrunBanner(record.estimate?.overrun_warning ?? null) &&
         canReviseEstimate(record) &&
@@ -185,7 +185,7 @@ export function createWorkOrderEstimateActions(
       kind: 'dialog',
       label: t('estimateCard.sendToCustomer'),
       icon: Send,
-      isAllowedForRole: canOpenEstimate,
+      isAllowed: canOpenEstimate,
       isEnabled: (record) =>
         canEditEstimate(record) &&
         latestEstimateVersion(record.estimate)?.status === 'DRAFT' &&
@@ -200,7 +200,7 @@ export function createWorkOrderEstimateActions(
       kind: 'dialog',
       label: t('estimateCard.recordDecision'),
       icon: ClipboardCheck,
-      isAllowedForRole: canOpenEstimate,
+      isAllowed: canOpenEstimate,
       isEnabled: (record) =>
         canEditEstimate(record) &&
         latestEstimateVersion(record.estimate)?.status === 'SENT',
@@ -214,7 +214,7 @@ export function createWorkOrderEstimateActions(
       kind: 'run',
       label: t('estimateCard.pdfDownload'),
       icon: Download,
-      isAllowedForRole: canOpenEstimate,
+      isAllowed: canOpenEstimate,
       isEnabled: (record) => latestDownloadableEstimateVersion(record.estimate) !== null,
       run: pageOrLink(
         ENTITY_ACTION_IDS.workOrderDownloadEstimatePdf,

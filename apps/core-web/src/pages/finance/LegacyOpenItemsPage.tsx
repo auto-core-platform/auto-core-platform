@@ -1,7 +1,7 @@
 import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useLegacyOpenItems } from '@/api/useLegacyOpenItems'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { PageHeader } from '@/components/layout/PageHeader'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import {
@@ -19,12 +19,12 @@ export default function LegacyOpenItemsPage() {
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
   }, [])
-  const role = useAuthSession().data?.activeRole
+  const access = useAccess()
   const state = useLegacyOpenItemFilter()
   const list = useLegacyOpenItems(state.filter, state.page)
   const asOf = list.data?.as_of
 
-  if (role && !canReadLegacyOpenItems(role)) {
+  if (access.ready && !canReadLegacyOpenItems(access)) {
     return (
       <Alert>
         <AlertDescription>{t('legacyOpenItems.forbidden')}</AlertDescription>
@@ -38,7 +38,7 @@ export default function LegacyOpenItemsPage() {
         className='mb-0'
         title={t('legacyOpenItems.title')}
         description={asOf ? t('legacyOpenItems.asOf', { date: formatDateShort(asOf) }) : t('legacyOpenItems.readOnly')}
-        actions={<ExportCsvButton filter={state.filter} hasItems={Boolean(list.data?.items.length)} role={role} />}
+        actions={<ExportCsvButton filter={state.filter} hasItems={Boolean(list.data?.items.length)} access={access} />}
       />
       <LegacyOpenItemFilters state={state} customers={list.data?.customers ?? []} />
       <LegacyOpenItemsBody

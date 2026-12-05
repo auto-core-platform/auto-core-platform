@@ -13,8 +13,14 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { MechanicShell, ShellRouter } from './App'
 import * as mechanicApi from '@/api/mechanic'
 import { MECHANIC_ROUTE_PATHS } from '@/lib/app-route-paths'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import deWorkshop from '../../../locales/de/workshop.json'
 
+const accessState = vi.hoisted(() => ({ role: 'ADMIN' as string | null }))
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(accessState.role as FixtureRole | null),
+}))
 vi.mock('@/api/mechanic')
 vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => ({
@@ -213,6 +219,7 @@ function renderShellRouter(
     platformRole?: string | null
   } = {},
 ) {
+  accessState.role = opts.activeRole === undefined ? 'ADMIN' : opts.activeRole
   asMock(mechanicApi.useMechanicQueue).mockReturnValue({
     data: { data: [] },
     isLoading: false,
@@ -248,6 +255,14 @@ function renderShellRouter(
 }
 
 describe('role-aware shell route guards', () => {
+  it('shows a compact no-access state and no shell for a member without roles', () => {
+    renderShellRouter('/dashboard', { activeRole: null })
+
+    expect(screen.getByText('Kein Zugriff')).toBeInTheDocument()
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /abmelden/i })).toBeInTheDocument()
+  })
+
   beforeEach(() => {
     vi.clearAllMocks()
     window.localStorage.clear()

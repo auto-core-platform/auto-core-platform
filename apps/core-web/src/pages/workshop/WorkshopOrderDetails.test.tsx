@@ -15,6 +15,8 @@ import * as workshopApi from "@/api/workshop";
 import * as salesApi from "@/api/sales";
 import * as invoicesApi from "@/api/invoices";
 import * as vehicleInspectionApi from "@/api/vehicle-inspection-records";
+import type { FixtureRole } from "@/access/role-permissions";
+import { accessForRole } from "@/access/test-access";
 import * as authSessionApi from "@/api/auth-session";
 import * as estimateApi from "@/api/workshop-estimates";
 import * as vehiclesApi from "@/api/vehicles";
@@ -77,6 +79,7 @@ vi.mock("@/api/useCatalogProviderSettings", async (importOriginal) => {
     useCatalogProviderSettings: vi.fn(actual.useCatalogProviderSettings),
   };
 });
+const accessRole = vi.hoisted(() => ({ role: "SALES" as FixtureRole | null }));
 const fitmentModal = vi.hoisted(() => ({
   props: null as null | Record<string, (...args: never[]) => void> &
     Record<string, unknown>,
@@ -91,6 +94,7 @@ vi.mock("@/api/sales");
 vi.mock("@/api/invoices");
 vi.mock("@/api/vehicle-inspection-records");
 vi.mock("@/api/auth-session");
+vi.mock("@/access/use-access", () => ({ useAccess: () => accessForRole(accessRole.role) }));
 vi.mock("@/api/workshop-estimates");
 vi.mock("@/api/inventory");
 vi.mock("@/api/workshop-communications", () => ({
@@ -338,17 +342,15 @@ describe("WorkshopOrderDetails Characterization", () => {
       isPending: false,
     });
     setupDefaultMocks();
-    asMock(authSessionApi.useAuthSession).mockReturnValue({
-      data: { activeRole: "SALES" },
-    });
+    accessRole.role = "SALES";
+    asMock(authSessionApi.useAuthSession).mockReturnValue({ data: {} });
   });
   asMock(vehicleInspectionApi.useVehicleInspectionRecords).mockReturnValue({
     data: [],
     isLoading: false,
   });
-  asMock(authSessionApi.useAuthSession).mockReturnValue({
-    data: { activeRole: "SALES" },
-  });
+  accessRole.role = "SALES";
+  asMock(authSessionApi.useAuthSession).mockReturnValue({ data: {} });
 
   afterEach(() => {
     cleanup();
@@ -356,9 +358,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
   describe("communication timeline", () => {
     it("is shown beside the estimate card to an estimate role", async () => {
-      asMock(authSessionApi.useAuthSession).mockReturnValue({
-        data: { activeRole: "SALES" },
-      });
+      accessRole.role = "SALES";
 
       renderComponent();
 
@@ -368,9 +368,7 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
 
     it("is hidden from a technician session, together with the estimate card", async () => {
-      asMock(authSessionApi.useAuthSession).mockReturnValue({
-        data: { activeRole: "TECH" },
-      });
+      accessRole.role = "TECH";
 
       renderComponent();
 
@@ -992,9 +990,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
   describe("demo session task writes", () => {
     it("keeps task add, checkboxes and the fitment search usable on an editable order", () => {
-      asMock(authSessionApi.useAuthSession).mockReturnValue({
-        data: { activeRole: "DEMO" },
-      });
+      accessRole.role = "DEMO";
 
       renderComponent();
 
@@ -1296,9 +1292,7 @@ describe("WorkshopOrderDetails Characterization", () => {
         ...baseOrder,
         tasks: [{ ...baseOrder.tasks[0]!, title: "§57a Begutachtung" }],
       });
-      asMock(authSessionApi.useAuthSession).mockReturnValue({
-        data: { activeRole: "TECH" },
-      });
+      accessRole.role = "TECH";
       asMock(workshopApi.useUpdateWorkshopTask).mockReturnValue(
         createMutationMock({ mutateAsync: vi.fn().mockResolvedValue({}) }),
       );
@@ -1976,9 +1970,7 @@ describe("WorkshopOrderDetails Characterization", () => {
     });
 
     it("keeps the estimate card away from TECH sessions", async () => {
-      asMock(authSessionApi.useAuthSession).mockReturnValue({
-        data: { activeRole: "TECH" },
-      });
+      accessRole.role = "TECH";
       renderComponent();
 
       expect(await screen.findByText("Oil Change")).toBeInTheDocument();
@@ -2688,7 +2680,7 @@ describe("WorkshopOrderDetails Characterization", () => {
 
       it("is hidden from a technician session", () => {
         setupDefaultMocks(waitingOrder);
-        asMock(authSessionApi.useAuthSession).mockReturnValue({ data: { activeRole: "TECH" } });
+        accessRole.role = "TECH";
         renderComponent();
 
         expect(screen.queryByTestId("resume-waiting-tasks-panel")).not.toBeInTheDocument();

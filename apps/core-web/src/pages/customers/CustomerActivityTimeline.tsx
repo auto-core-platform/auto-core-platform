@@ -14,7 +14,7 @@ import {
   Wrench,
 } from 'lucide-react'
 import { canReadCustomerNotes } from '@/features/actions/action-role-predicates'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import {
   customerKeys,
   useCustomerActivity,
@@ -281,8 +281,8 @@ function ActivityTimelineBody({
 
 export function CustomerActivityTimeline({ customerId }: { customerId: string }) {
   const { t } = useTranslation('customers')
-  const { data: session } = useAuthSession()
-  const showNotesChip = canReadCustomerNotes(session?.activeRole)
+  const access = useAccess()
+  const showNotesChip = canReadCustomerNotes(access)
   const visibleChips = ACTIVITY_FILTER_CHIPS.filter((chip) => chip.key !== 'notes' || showNotesChip)
   const [searchParams, setSearchParams] = useSearchParams()
   const selectedTypes = parseActivityTypesParam(searchParams.get('types'))

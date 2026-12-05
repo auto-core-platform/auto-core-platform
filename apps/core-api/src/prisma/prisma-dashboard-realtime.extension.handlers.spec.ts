@@ -147,6 +147,45 @@ describe('createDashboardRealtimeExtension handlers', () => {
     });
   });
 
+  describe('TYRE_SET enrichment', () => {
+    it('scopes a tyre set write to its own site room', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const query = jest
+        .fn()
+        .mockResolvedValue({ id: 'set-1', site_id: 'site-A' });
+
+      await runWithTenant(() =>
+        handlers.update.call(undefined, {
+          model: 'TyreSet',
+          args: { where: { id: 'set-1' }, data: { bin_label: 'A1' } },
+          query,
+        }),
+      );
+
+      expect(emitEntityUpdated).toHaveBeenCalledWith(TENANT_ID, {
+        type: 'TYRE_SET',
+        action: 'UPDATED',
+        entityId: 'set-1',
+        siteId: 'site-A',
+      });
+    });
+
+    it('does not emit for id-less bulk results', async () => {
+      const { handlers, emitEntityUpdated } = buildAllModelsHandlers();
+      const query = jest.fn().mockResolvedValue({ count: 3 });
+
+      await runWithTenant(() =>
+        handlers.updateMany.call(undefined, {
+          model: 'TyreSet',
+          args: { where: {}, data: { bin_label: null } },
+          query,
+        }),
+      );
+
+      expect(emitEntityUpdated).not.toHaveBeenCalled();
+    });
+  });
+
   describe('createMany', () => {
     it('never emits realtime events, even outside dry run', async () => {
       const { handlers, emitEntityUpdated } = buildAllModelsHandlers();

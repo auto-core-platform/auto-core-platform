@@ -1,4 +1,4 @@
-import type { components } from '@/api/generated/openapi'
+import type { Access } from '@/access/access'
 import type { StockTransfer } from '@/api/stock-transfers'
 import {
   canApproveOrRejectTransfer,
@@ -11,12 +11,10 @@ import {
   resolveShipSourceLocationId,
 } from './stock-transfer-permissions'
 
-type TenantRole = components['schemas']['TenantMemberRole']
-
 export interface TransferViewer {
   activeSiteId: string | null
   currentUserId: string | null
-  activeRole: TenantRole | null
+  access: Access
 }
 
 const NO_ACCESS = {
@@ -41,18 +39,18 @@ export function getTransferAccess(
 ): TransferAccess {
   if (!transfer) return NO_ACCESS
 
-  const { activeSiteId, currentUserId, activeRole } = viewer
+  const { activeSiteId, currentUserId, access } = viewer
   const shipMember = hasShipMembership(transfer, memberSiteIds)
   const receiveMember = hasReceiveMembership(transfer, memberSiteIds)
   const canShip = canShipTransfer(transfer, memberSiteIds, activeSiteId)
   const canReceive = canReceiveTransfer(transfer, memberSiteIds, activeSiteId)
 
   return {
-    canApprove: canApproveOrRejectTransfer(transfer, memberSiteIds, activeRole),
-    canCancel: canCancelTransfer(transfer, memberSiteIds, currentUserId, activeRole),
+    canApprove: canApproveOrRejectTransfer(transfer, memberSiteIds, access),
+    canCancel: canCancelTransfer(transfer, memberSiteIds, currentUserId, access),
     canShip,
     canReceive,
-    canReturn: canReturnTransfer(transfer, memberSiteIds, activeRole),
+    canReturn: canReturnTransfer(transfer, memberSiteIds, access),
     showShipControls: shipMember && canShip,
     showReceiveControls: receiveMember && canReceive,
     needsFromSiteForShip: shipMember && activeSiteId !== transfer.fromSiteId,

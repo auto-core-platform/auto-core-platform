@@ -37,7 +37,8 @@
     "apiKeys": "API-Schlüssel für Integrationen verwalten.",
     "auditLogs": "Änderungsprotokoll und Aktivitäten einsehen.",
     "notifications": "E-Mail- und Systembenachrichtigungen steuern.",
-    "onlineBooking": "Online-Termine für Kunden."
+    "onlineBooking": "Online-Termine für Kunden.",
+    "tyreStorage": "QR-Scan, Vorbereiten, Einlagerungsschein."
   },
   "tabs": {
     "finance": "Finanzen",
@@ -59,7 +60,8 @@
     "auditLogs": "Audit-Logs",
     "notifications": "Benachrichtigungen",
     "customFields": "Eigene Felder",
-    "onlineBooking": "Online-Buchung"
+    "onlineBooking": "Online-Buchung",
+    "tyreStorage": "Reifenlager"
   },
   "employees": {
     "createButton": "+ Mitarbeiter"
@@ -1646,5 +1648,23 @@
       "editTitle": "Terminart bearbeiten",
       "saved": "Terminart gespeichert"
     }
+  },
+  "tyreStorage": {
+    "loadFailed": "Reifenlager-Einstellungen konnten nicht geladen werden.",
+    "saveFailed": "Speichern fehlgeschlagen.",
+    "saved": "Gespeichert",
+    "save": "Speichern",
+    "invalid": "Ungültiger Wert",
+    "qrScan": "QR-Scan",
+    "prepareList": "Morgen vorbereiten",
+    "receipt": "Einlagerungsschein",
+    "receiptHint": "Verfügbar, sobald der Rechtstext hinterlegt ist.",
+    "leadDays": "Vorlauf (Arbeitstage)",
+    "dueWindow": "Fälligkeitsfenster (Tage)",
+    "swapDates": "Wechseltermine",
+    "summerDay": "Sommer: Tag",
+    "summerMonth": "Sommer: Monat",
+    "winterDay": "Winter: Tag",
+    "winterMonth": "Winter: Monat"
   }
 }

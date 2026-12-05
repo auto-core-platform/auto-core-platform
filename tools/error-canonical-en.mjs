@@ -1,5 +1,15 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  PUBLIC_API_APPOINTMENT_INVALID:
+    "The appointment request is invalid (time grid, opening hours, lead time or service duration).",
+  PUBLIC_API_SITE_INVALID: "The site is missing or not active.",
+  PUBLIC_API_SLOT_UNAVAILABLE: "No bay is free for the requested time.",
+  MCP_COMMAND_IDEMPOTENCY_CONFLICT:
+    "This Idempotency-Key was already used with different data.",
+  MCP_COMMAND_IN_FLIGHT:
+    "A request with this key is still being processed. Retry shortly with the same key.",
+  IDEMPOTENCY_KEY_REQUIRED:
+    "The Idempotency-Key header is missing or is not a valid UUID.",
   SESSION_NOT_FOUND: "This command has expired. Please enter it again.",
   SELECTION_NOT_OFFERED: "The selection was not offered. Please choose from the provided options.",
   COMMAND_ID_REUSED: "This command ID has already been used. Please start a new command.",
@@ -39,8 +49,16 @@ export const CANONICAL_EN_MESSAGES = {
     'The associated record for this tire measurement was not found. Reload the page and check the association.',
   TYRE_MEASUREMENT_VEHICLE_REQUIRED:
     'Tread readings require a tire set linked to a vehicle. Link a vehicle to the set first.',
+  TYRE_SET_CODE_AMBIGUOUS:
+    'This code matches several tire sets. Scan the label or enter the full ID.',
   TYRE_SET_IDEMPOTENCY_CONFLICT:
     'This tire set was already saved with different data. Reload the page.',
+  TYRE_PREPARATION_CHANGED:
+    'The preparation was changed in the meantime. Reload the page.',
+  TYRE_PREPARE_NO_WORKING_DAY:
+    'No working day found. Check opening hours and holidays.',
+  TYRE_SET_NOT_FOUND:
+    'No tire set found for this code.',
   TYRE_SET_STATE_CHANGED:
     'The tire set status has changed in the meantime. Reload the page.',
   TYRE_THRESHOLDS_INVALID:

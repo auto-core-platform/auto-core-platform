@@ -506,6 +506,11 @@ export async function cleanupTestTenantGraph(
 ): Promise<void> {
   const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
 
+  await tenantPrisma.scannerRequestLog.deleteMany({});
+  await tenantPrisma.scannerStorageMapping.deleteMany({});
+  await tenantPrisma.scannerUserLink.deleteMany({});
+  await tenantPrisma.scannerInstallation.deleteMany({});
+  await tenantPrisma.scannerIntegration.deleteMany({});
   await tenantPrisma.tyreWheelReading.deleteMany({});
   await tenantPrisma.tyreMeasurement.deleteMany({});
   await tenantPrisma.vehicleParty.deleteMany({});
@@ -580,9 +585,13 @@ export async function cleanupTestTenantGraph(
   );
   // Tyre events point at workshop orders through a composite foreign key whose
   // ON DELETE SET NULL cannot null tenant_id, so they must go first.
+  await tenantPrisma.tyreSetPreparation.deleteMany({});
   await tenantPrisma.tyreSetEvent.deleteMany({});
   await tenantPrisma.tyreSet.deleteMany({});
   await tenantPrisma.workshopOrder.deleteMany({});
+  await tenantPrisma.workshopBookingRequestIdempotency.deleteMany({});
+  await tenantPrisma.workshopBookingRequest.deleteMany({});
+  await tenantPrisma.workshopAltchaChallenge.deleteMany({});
   await tenantPrisma.bay.deleteMany({});
   await tenantPrisma.workshopOnlineBookingSettings.deleteMany({});
   await tenantPrisma.workshopAppointmentType.deleteMany({});
@@ -699,6 +708,10 @@ export async function cleanupTestTenantGraph(
   );
   await prisma.$executeRawUnsafe(
     `DELETE FROM purchase_order_sequences WHERE tenant_id = $1`,
+    tenantId,
+  );
+  await prisma.$executeRawUnsafe(
+    `DELETE FROM tyre_set_sequences WHERE tenant_id = $1`,
     tenantId,
   );
   for (const table of ['push_devices', 'push_preferences']) {

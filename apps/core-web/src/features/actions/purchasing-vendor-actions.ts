@@ -52,7 +52,7 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
     kind: 'navigate',
     label: t('purchaseOrders.list.create'),
     icon: Plus,
-    isAllowedForRole: canManagePurchaseOrders,
+    isAllowed: canManagePurchaseOrders,
     isEnabled: () => true,
     run: (_record, { navigate }) => {
       navigate(APP_ROUTE_PATHS.purchaseOrderNew)
@@ -70,7 +70,7 @@ export function createPurchaseOrderListActions(t: TFunction<'finance'>) {
       description: t('purchaseOrders.list.deleteConfirm'),
       confirmLabel: t('actions.delete'),
     },
-    isAllowedForRole: canManagePurchaseOrders,
+    isAllowed: canManagePurchaseOrders,
     isEnabled: (order) => order.status === 'DRAFT',
     run: (order, { onDelete }) => {
       void onDelete(order.id)
@@ -89,7 +89,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     kind: 'run',
     label: t('actions.markAsSent'),
     icon: Send,
-    isAllowedForRole: canManagePurchaseOrders,
+    isAllowed: canManagePurchaseOrders,
     isEnabled: (po) => po.status === 'DRAFT',
     run: (po, { onMarkAsSent }) => onMarkAsSent(po),
   }
@@ -102,7 +102,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     kind: 'navigate',
     label: t('purchaseOrders.detail.createBill', { count: unbilledCount }),
     icon: Receipt,
-    isAllowedForRole: canManagePurchaseOrders,
+    isAllowed: canManagePurchaseOrders,
     isEnabled: (po) => po.unbilledCount > 0,
     whenUnavailable: 'disable',
     run: (po, { navigate }) => {
@@ -118,7 +118,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     kind: 'dialog',
     label: t('actions.receiveGoods'),
     icon: PackageCheck,
-    isAllowedForRole: canManagePurchaseOrders,
+    isAllowed: canManagePurchaseOrders,
     isEnabled: (po) => po.status !== 'COMPLETED',
     run: (po, { onReceive }) => onReceive(po),
   }
@@ -131,7 +131,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     kind: 'dialog',
     label: t('purchaseOrders.detail.quickAddLabel'),
     icon: Plus,
-    isAllowedForRole: canManagePurchaseOrders,
+    isAllowed: canManagePurchaseOrders,
     isEnabled: (po) => po.status !== 'COMPLETED',
     run: (po, { onQuickAdd }) => onQuickAdd(po),
   }
@@ -144,7 +144,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
     kind: 'run',
     label: t('purchaseOrders.detail.deleteItem'),
     icon: Trash2,
-    isAllowedForRole: canManagePurchaseOrders,
+    isAllowed: canManagePurchaseOrders,
     isEnabled: (po) => po.items.some((item) => item.quantity_received === 0),
     children: (po): EntityActionChild<PurchaseOrderDetailActionRecord, PurchaseOrderActionContext>[] =>
       po.items
@@ -182,7 +182,7 @@ export function createPurchaseOrderDetailActions(t: TFunction<'finance'>, unbill
       description: t('purchaseOrders.list.deleteConfirm'),
       confirmLabel: t('actions.delete'),
     },
-    isAllowedForRole: canManagePurchaseOrders,
+    isAllowed: canManagePurchaseOrders,
     isEnabled: (po) => po.status === 'DRAFT',
     run: (po, { onDeleteOrder }) => onDeleteOrder(po.id),
   }
@@ -196,7 +196,7 @@ export function createVendorListActions(t: TFunction<'finance'>) {
     kind: 'dialog',
     label: t('vendors.list.create'),
     icon: Plus,
-    isAllowedForRole: canManageVendors,
+    isAllowed: canManageVendors,
     isEnabled: () => true,
     run: (_record, { onOpenCreate }) => onOpenCreate(),
   }
@@ -212,7 +212,7 @@ export function createVendorListActions(t: TFunction<'finance'>) {
       description: t('vendors.list.deleteConfirm'),
       confirmLabel: t('actions.delete'),
     },
-    isAllowedForRole: canManageVendors,
+    isAllowed: canManageVendors,
     isEnabled: () => true,
     run: (vendor, { onDelete }) => {
       void onDelete(vendor.id)
@@ -228,7 +228,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>) {
     kind: 'navigate',
     label: t('vendors.detail.importPriceList'),
     icon: FileUp,
-    isAllowedForRole: canManageVendors,
+    isAllowed: canManageVendors,
     isEnabled: () => true,
     run: (vendor, { navigate }) => {
       navigate(`/settings/data-import?entity=SUPPLIER_PRICE_LIST&vendorId=${vendor.id}`)
@@ -240,7 +240,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>) {
     kind: 'navigate',
     label: t('vendors.detail.purchaseOrder'),
     icon: Package,
-    isAllowedForRole: canManageVendors,
+    isAllowed: canManageVendors,
     isEnabled: () => true,
     run: (vendor, { navigate }) => {
       navigate(`/purchase-orders/new?vendorId=${vendor.id}`)
@@ -252,7 +252,7 @@ export function createVendorDetailActions(t: TFunction<'finance'>) {
     kind: 'navigate',
     label: t('vendors.detail.purchaseBill'),
     icon: ReceiptText,
-    isAllowedForRole: canManageVendors,
+    isAllowed: canManageVendors,
     isEnabled: () => true,
     run: (vendor, { navigate }) => {
       navigate(`/purchase-bills/new?vendorId=${vendor.id}`)

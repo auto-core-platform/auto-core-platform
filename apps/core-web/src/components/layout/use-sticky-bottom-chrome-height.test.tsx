@@ -1,4 +1,5 @@
 import type { TFunction } from 'i18next'
+import { accessForRole } from '@/access/test-access'
 import { MemoryRouter } from 'react-router-dom'
 import { cleanup, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -64,7 +65,7 @@ const checkoutFooterProps = {
       ((key: string) => key) as unknown as TFunction<'workshop'>,
     ),
     record: { id: 'wo-1', status: 'COMPLETED' as const, invoice: null },
-    role: 'OWNER',
+    access: accessForRole('OWNER'),
   },
 }
 

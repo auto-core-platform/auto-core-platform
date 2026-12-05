@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import InvoiceDetailPage from './InvoiceDetailPage'
 import { deSales } from '@/test/de-sales'
 import * as salesApi from '@/api/sales'
@@ -20,9 +21,7 @@ vi.mock('@/hooks/usePdfDownload', () => ({
 }))
 
 vi.mock('@/api/sales')
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: 'OWNER' } }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') }))
 vi.mock('@/api/useCreditNotes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/useCreditNotes')>()
   return {

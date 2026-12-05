@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 import deSettings from '../../../../locales/de/settings.json'
 import SettingsPage from './SettingsPage'
-import { authSessionResult } from './SettingsPage.test.support.test'
+import { accessState, authSessionResult } from './SettingsPage.test.support.test'
 
 function LocationProbe() {
   const location = useLocation()
@@ -45,7 +45,8 @@ function renderSettingsRouter(initialEntry: string) {
 }
 
 beforeEach(() => {
-  authSessionResult.data = { activeRole: 'ADMIN' }
+  accessState.role = 'ADMIN'
+  authSessionResult.data = {}
   authSessionResult.isLoading = false
 })
 
@@ -113,7 +114,7 @@ describe('SettingsPage overview & subpage routing (AUT-1051)', () => {
   it.each(['/settings/audit-logs', '/settings?tab=audit-logs'])(
     'redirects non-admin from %s to the overview without rendering admin content',
     async (entry) => {
-      authSessionResult.data = { activeRole: 'SALES' }
+      accessState.role = 'SALES'
       renderSettingsRouter(entry)
 
       await waitFor(() => {

@@ -8,7 +8,7 @@ import {
   workshopOrderDetailQueryOptions,
 } from '@/api/workshop'
 import { canOpenWorkshopOrder } from '@/features/actions/action-role-predicates'
-import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import {
   createWorkshopOrderRowActions,
   type WorkshopOrderListRow,
@@ -24,15 +24,15 @@ export function useWorkshopOrderListRowBehaviour(
   openPeek: (id: string) => void,
   records: WorkshopOrderListRow[],
 ) {
-  const role = useAuthRole()
+  const access = useActionAccess()
   const generatePdf = useGenerateWorkshopPdf()
 
   const prefetchOrderDetail = useCallback(
     (row: WorkshopOrderListRow) => {
-      if (!canOpenWorkshopOrder(role)) return
+      if (!canOpenWorkshopOrder(access)) return
       scheduleDetailPrefetch(queryClient, workshopOrderDetailQueryOptions(row.id))
     },
-    [queryClient, role],
+    [queryClient, access],
   )
 
   const workOrderActionDefinitions = useMemo(() => createWorkshopOrderRowActions(t), [t])
@@ -40,15 +40,15 @@ export function useWorkshopOrderListRowBehaviour(
   const tableRowBehaviour = useMemo(
     () => ({
       getRowHref: (row: WorkshopOrderListRow) =>
-        canOpenWorkshopOrder(role) ? `/workshop/orders/${row.id}` : undefined,
+        canOpenWorkshopOrder(access) ? `/workshop/orders/${row.id}` : undefined,
       getRowAccessibleName: (row: WorkshopOrderListRow) =>
         t('orders.list.rowAria', { orderNo: row.orderNo }),
       onRowClick: (row: WorkshopOrderListRow) => {
-        if (canOpenWorkshopOrder(role)) openPeek(row.id)
+        if (canOpenWorkshopOrder(access)) openPeek(row.id)
       },
       onRowPrefetch: prefetchOrderDetail,
     }),
-    [openPeek, prefetchOrderDetail, role, t],
+    [openPeek, prefetchOrderDetail, access, t],
   )
 
   const runContext = useMemo(
@@ -57,14 +57,14 @@ export function useWorkshopOrderListRowBehaviour(
   )
 
   useRegistryRowShortcuts({
-    role,
+    access,
     definitions: workOrderActionDefinitions,
     runContext,
     records,
   })
 
   return useRegistryRowBehaviour({
-    role,
+    access,
     definitions: workOrderActionDefinitions,
     runContext,
     tableBehaviour: tableRowBehaviour,

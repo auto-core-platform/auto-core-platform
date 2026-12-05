@@ -1,68 +1,71 @@
 /**
- * Shared role and status gating predicates used by both registry action definitions
- * and page/row-behaviour components. Backend authorization remains authoritative.
+ * Shared permission and status gating predicates used by both registry action definitions
+ * and page/row-behaviour components. Each mirrors the permission the backend operation requires;
+ * backend authorization remains authoritative.
  */
 
 import type { SalesOrder } from '@/api/types'
-import { canManageWorkshopEstimates } from '@/features/workshop/workshop-estimate-permissions'
-import { canReadCreditNotes } from '@/lib/credit-note-quantity'
+import { can, hasNoAccess, isMechanicProfile, type Access } from '@/access/access'
 
 /** Work order and appointment creation (Cmd+K, phone Create button). Mechanics (TECH) stay in the mechanic shell. */
-export function canCreateWorkshopEntry(role: string | null | undefined): boolean {
-  return role !== 'TECH'
+export function canCreateWorkshopEntry(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.order.create')
 }
 
 /**
  * Command mode in Cmd+K mirrors the roles the command API accepts for interpret
  * (OWNER/ADMIN/SALES). Techs and demo members keep the plain palette.
  */
-export function canUseWorkshopCommand(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+export function canUseWorkshopCommand(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.command.interpret')
 }
 
 /**
  * Proposing and applying workshop command booking packages requires supervisor write access (OWNER/ADMIN),
  * matching the backend PROPOSE_ROLES in WorkshopCommandService.
  */
-export function canApplyWorkshopCommand(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN'
+export function canApplyWorkshopCommand(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.command.propose')
 }
 
-/** Setting a bill-to customer or a workshop order bill-to: every desktop role except mechanics (TECH gets 403 from the API). */
-export function canEditBillTo(role: string | null | undefined): boolean {
-  return role !== undefined && role !== null && role !== '' && role !== 'TECH'
+/** Setting a bill-to customer or a workshop order bill-to: whoever may update customers (TECH gets 403 from the API). */
+export function canEditBillTo(access: Access | null | undefined): boolean {
+  return can(access, 'customer.update')
 }
 
-export function canOpenCustomer(role: string | null | undefined): boolean {
-  return role !== ''
+export function canOpenCustomer(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
+}
+
+/**
+ * Controls the UI showed to every signed-in member before AUT-866 (the server still decides per request):
+ * a loaded answer that grants something, whatever the permission set.
+ */
+function isSignedInMember(access: Access | null | undefined): boolean {
+  return Boolean(access?.ready) && !hasNoAccess(access)
 }
 
 /** Mirrors backend `customer.note.read` / `customer.note.manage` (OWNER, ADMIN, SALES; excludes ACCOUNTING, TECH, DEMO). */
-export function canReadCustomerNotes(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+export function canReadCustomerNotes(access: Access | null | undefined): boolean {
+  return can(access, 'customer.note.read')
 }
 
-export function canManageCustomerNotes(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+export function canManageCustomerNotes(access: Access | null | undefined): boolean {
+  return can(access, 'customer.note.manage')
 }
 
-export function canLiftCustomerLegacyRestriction(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+export function canLiftCustomerLegacyRestriction(access: Access | null | undefined): boolean {
+  return can(access, 'customer.update') && can(access, 'invoice.issue')
 }
 
 /** Mirrors list delete access: any signed-in role that can open the customer list. */
-export function canDeleteCustomerFromList(role: string | null | undefined): boolean {
-  return role !== ''
-}
-
-/** Mirrors backend `sales.order.create` (BACK_OFFICE: OWNER, ADMIN, SALES). */
-export function canCreateSalesOrder(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+export function canDeleteCustomerFromList(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
 }
 
 /** Mirrors backend `sales.order.delete` (BACK_OFFICE: OWNER, ADMIN, SALES). */
-export function canDeleteSalesOrder(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+export function canDeleteSalesOrder(access: Access | null | undefined): boolean {
+  return can(access, 'sales.order.delete')
 }
 
 export function isSalesOrderDraftDeletable(
@@ -72,43 +75,43 @@ export function isSalesOrderDraftDeletable(
 }
 
 /** Mirrors the backend `assertCanMutateInventoryStock`: only OWNER/ADMIN edit catalog items (the server still decides per record). */
-export function canEditInventoryItems(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN'
+export function canEditInventoryItems(access: Access | null | undefined): boolean {
+  return can(access, 'stock.item.update')
 }
 
-export function canOpenVehicle(role: string | null | undefined): boolean {
-  return role !== ''
+export function canOpenVehicle(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
 }
 
 /** Same roles as the estimate card on the work order (canManageWorkshopEstimates). */
-export function canOpenEstimate(role: string | null | undefined): boolean {
-  return canManageWorkshopEstimates(role)
+export function canOpenEstimate(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.estimate.read')
 }
 
-export function canOpenWorkshopOrder(role: string | null | undefined): boolean {
-  return role !== ''
+export function canOpenWorkshopOrder(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
 }
 
 /** Mechanics (TECH) stay on the mechanic shell; back-office roles can open invoices, vehicle stock, and inventory details (consistent with canOpenCustomer/Vehicle/WorkshopOrder). */
-export function canOpenBackOfficeDetail(role: string | null | undefined): boolean {
-  return role !== '' && role !== 'TECH'
+export function canOpenBackOfficeDetail(access: Access | null | undefined): boolean {
+  return can(access, 'invoice.read')
 }
 
-/** Vehicle stock reports are open to every signed-in role (nav item and route have no role guard). */
-export function canViewVehicleStockReports(role: string | null | undefined): boolean {
-  return role !== ''
+/** Vehicle stock reports: the report read permission of the catalogue. */
+export function canViewVehicleStockReports(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
 }
 
-export function canCheckInWorkshopOrder(role: string | null | undefined): boolean {
-  return role !== ''
+export function canCheckInWorkshopOrder(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
 }
 
-export function canGenerateWorkshopJobCardPdf(role: string | null | undefined): boolean {
-  return role !== ''
+export function canGenerateWorkshopJobCardPdf(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
 }
 
-export function canAssignWorkshopOrderMechanic(role: string | null | undefined): boolean {
-  return role !== ''
+export function canAssignWorkshopOrderMechanic(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
 }
 
 /**
@@ -117,12 +120,12 @@ export function canAssignWorkshopOrderMechanic(role: string | null | undefined):
  * (demo sessions write workshop tasks exactly like workshop orders). TECH keeps its
  * execution path on the mechanic routes.
  */
-export function canManageWorkshopTasks(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES' || role === 'DEMO'
+export function canManageWorkshopTasks(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.task.update')
 }
 
-export function canRecordTyreMeasurement(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES' || role === 'TECH'
+export function canRecordTyreMeasurement(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.measurement.create')
 }
 
 export function isWorkshopCheckInOpenStatus(status: string | null | undefined): boolean {
@@ -138,8 +141,8 @@ export function isWorkshopOrderLockedStatus(status: string | null | undefined): 
 }
 
 /** Import history and job actions mirror the tenant-admin gate on GET /api/imports (OWNER/ADMIN only). */
-export function canManageImportJobs(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN'
+export function canManageImportJobs(access: Access | null | undefined): boolean {
+  return can(access, 'import.job.read')
 }
 
 /**
@@ -147,65 +150,65 @@ export function canManageImportJobs(role: string | null | undefined): boolean {
  * (OWNER/ADMIN/SALES). Read roles may fetch an already-generated PDF over GET only;
  * generating one over POST stays OWNER/ADMIN (`canManageCreditNotes`).
  */
-export function canPrintCreditNote(role: string | null | undefined): boolean {
-  return canReadCreditNotes(role)
+export function canPrintCreditNote(access: Access | null | undefined): boolean {
+  return can(access, 'credit_note.read')
 }
 
 /** Mirrors backend `views.shared.manage` permission (OWNER, ADMIN). */
-export function canManageSharedSavedViews(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN'
+export function canManageSharedSavedViews(access: Access | null | undefined): boolean {
+  return can(access, 'views.shared.manage')
 }
 
 /** Same roles the party endpoints accept for writes. */
-export function canManageVehicleParties(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+export function canManageVehicleParties(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.party.manage')
 }
 
 /** Same roles as the customer consent ledger. */
-export function canManageCustomerConsent(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+export function canManageCustomerConsent(access: Access | null | undefined): boolean {
+  return can(access, 'customer.consent.record')
 }
 
 /** HR management actions (employees, leave approvals/adjustments) are restricted to OWNER/ADMIN. */
-export function canManageHr(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN'
+export function canManageHr(access: Access | null | undefined): boolean {
+  return can(access, 'hr.leave.update')
 }
 
 /** Team leave calendar and month navigation are visible to OWNER, ADMIN, and SALES. */
-export function canViewTeamLeave(role: string | null | undefined): boolean {
-  return canManageHr(role) || role === 'SALES'
+export function canViewTeamLeave(access: Access | null | undefined): boolean {
+  return can(access, 'hr.schedule.read')
 }
 
 /** Any signed-in member with an employee record can book leave. */
-export function canBookLeave(role: string | null | undefined): boolean {
-  return typeof role === 'string' && role !== ''
+export function canBookLeave(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
 }
 
 /** Mechanics (TECH) stay on the mechanic shell; back-office roles manage purchase orders and vendors. */
-export function canManagePurchaseOrders(role: string | null | undefined): boolean {
-  return role !== '' && role !== 'TECH'
+export function canManagePurchaseOrders(access: Access | null | undefined): boolean {
+  return isSignedInMember(access) && !isMechanicProfile(access)
 }
 
-export function canManageVendors(role: string | null | undefined): boolean {
-  return role !== '' && role !== 'TECH'
+export function canManageVendors(access: Access | null | undefined): boolean {
+  return isSignedInMember(access) && !isMechanicProfile(access)
 }
 
 /** Tyre storage hotel write actions (edit, check-in, check-out, move, dispose, create). */
-export function canWriteTyreSet(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN' || role === 'SALES'
+export function canWriteTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.update')
 }
 
 /** Printing a tyre-set tag is available to any viewer with an active session role. */
-export function canPrintTyreSetTag(role: string | null | undefined): boolean {
-  return role !== ''
+export function canPrintTyreSetTag(access: Access | null | undefined): boolean {
+  return isSignedInMember(access)
 }
 
 /** Stock transfer creation is a back-office action (TECH stays in mechanic shell). */
-export function canCreateStockTransfer(role: string | null | undefined): boolean {
-  return canOpenBackOfficeDetail(role)
+export function canCreateStockTransfer(access: Access | null | undefined): boolean {
+  return isSignedInMember(access) && !isMechanicProfile(access)
 }
 
 /** Approving or rejecting a stock transfer requires OWNER or ADMIN (plus source site membership). */
-export function canApproveOrRejectStockTransferRole(role: string | null | undefined): boolean {
-  return role === 'OWNER' || role === 'ADMIN'
+export function canApproveOrRejectStockTransferRole(access: Access | null | undefined): boolean {
+  return can(access, 'stock.transfer.approve')
 }

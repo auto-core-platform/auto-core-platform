@@ -1,4 +1,6 @@
 export interface SalesOrderItemForm {
+  /** Server id of the stored line, set after the first save so later saves update the same row. */
+  order_item_id?: string
   catalog_item_id?: string
   description: string
   quantity: number
@@ -17,6 +19,7 @@ export type SalesOrderPayload = {
   customer_id: string
   notes: string
   items: Array<{
+    id?: string
     catalog_item_id?: string
     description: string
     quantity: number

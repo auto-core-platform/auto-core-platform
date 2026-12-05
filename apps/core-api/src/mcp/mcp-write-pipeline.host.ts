@@ -31,12 +31,13 @@ import { WorkshopMediaUploadMcpService } from '../mechanic/workshop-media-upload
 import { workshopMediaUploadMcpNoop } from '../mechanic/workshop-media-upload-mcp.noop.js';
 import { WeeklyReportMcpService } from '../reports/weekly-report/weekly-report-mcp.service.js';
 import { weeklyReportMcpNoop } from '../reports/weekly-report/weekly-report-mcp.noop.js';
-import type { McpWriteToolName } from './mcp.constants.js';
+import type { McpWriteExecutionName } from './mcp-write-pipeline.types.js';
 
 export type McpWritePipelineHostResult =
   McpWriteToolResult | McpWriteDryRunResult;
 
-const logActionType = (toolName: McpWriteToolName): string => `mcp.${toolName}`;
+const logActionType = (toolName: McpWriteExecutionName): string =>
+  `mcp.${toolName}`;
 
 function tryGetFromModuleRef<T>(
   moduleRef: ModuleRef,

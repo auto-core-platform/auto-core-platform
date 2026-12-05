@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import type { TFunction } from 'i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 
 import { buildPaletteContextSection } from '@/components/global-search/build-palette-context-section'
 import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
@@ -64,7 +65,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
 
     const inStockSection = buildPaletteContextSection(
       { entity: 'vehicle_stock', id: 'veh-1' },
-      'ADMIN',
+      accessForRole('ADMIN'),
       '',
       { vehicleStock: { id: 'veh-1', year: 2021, make: 'Audi', model: 'A4', stock_status: 'IN_STOCK' } as never },
       translations,
@@ -79,7 +80,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
 
     const reservedSection = buildPaletteContextSection(
       { entity: 'vehicle_stock', id: 'veh-1' },
-      'SALES',
+      accessForRole('SALES'),
       '',
       { vehicleStock: { id: 'veh-1', year: 2021, make: 'Audi', model: 'A4', stock_status: 'RESERVED' } as never },
       translations,
@@ -94,7 +95,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
 
     const soldSection = buildPaletteContextSection(
       { entity: 'vehicle_stock', id: 'veh-1' },
-      'ADMIN',
+      accessForRole('ADMIN'),
       '',
       { vehicleStock: { id: 'veh-1', year: 2021, make: 'Audi', model: 'A4', stock_status: 'SOLD' } as never },
       translations,
@@ -112,7 +113,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
     const { back, receive } = createVehiclePurchaseActions(vehicleStockT)
     const received = mapRegistryActionsToPalette(
       [back, receive],
-      'ADMIN',
+      accessForRole('ADMIN'),
       { id: 'pur-1', isDraft: false },
       { navigate: vi.fn(), receive: vi.fn() },
       () => '',
@@ -134,7 +135,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
     }
     const saleItems = mapRegistryActionsToPalette(
       [saleBack, downloadKaufvertrag, finalize],
-      'ADMIN',
+      accessForRole('ADMIN'),
       notReady,
       { navigate: vi.fn(), onDownload: vi.fn(), onFinalize: vi.fn() },
       () => '',
@@ -152,7 +153,7 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
     )
     const listBack = mapRegistryActionsToPalette(
       [saleBack],
-      'ADMIN',
+      accessForRole('ADMIN'),
       { ...notReady, vehicleId: '' },
       { navigate, onDownload: vi.fn(), onFinalize: vi.fn() },
       () => '',
@@ -165,16 +166,16 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
     ['ADMIN', true],
     ['SALES', true],
     ['TECH', false],
-    ['', false],
+    [null, false],
   ] as const)('gates vehicle stock, purchase, and sale actions for %s (allowed: %s)', (role, allowed) => {
     const listActions = Object.values(createVehicleStockListActions(vehicleStockT))
     const detailActions = Object.values(createVehicleStockDetailActions(vehicleStockT))
     const purchaseActions = Object.values(createVehiclePurchaseActions(vehicleStockT))
     const saleActions = Object.values(createVehicleSaleActions(vehicleStockT))
 
-    expect(filterEntityActions(listActions, role, {}).length > 0).toBe(allowed)
+    expect(filterEntityActions(listActions, accessForRole(role), {}).length > 0).toBe(allowed)
     expect(
-      filterEntityActions(detailActions, role, {
+      filterEntityActions(detailActions, accessForRole(role), {
         id: 'veh-1',
         year: 2021,
         make: 'Audi',
@@ -184,10 +185,10 @@ describe('Vehicle stock registry actions (AUT-708)', () => {
       }).length > 0,
     ).toBe(allowed)
     expect(
-      filterEntityActions(purchaseActions, role, { id: 'pur-1', isDraft: true }).length > 0,
+      filterEntityActions(purchaseActions, accessForRole(role), { id: 'pur-1', isDraft: true }).length > 0,
     ).toBe(allowed)
     expect(
-      filterEntityActions(saleActions, role, {
+      filterEntityActions(saleActions, accessForRole(role), {
         id: 'sale-1',
         vehicleId: 'veh-1',
         isDraft: true,

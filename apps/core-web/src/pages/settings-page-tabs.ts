@@ -4,6 +4,7 @@ import {
     Building2,
     Car,
     CalendarCheck,
+    CircleDot,
     Clock,
     FileUp,
     Hammer,
@@ -21,42 +22,49 @@ import {
     Warehouse,
     Wrench,
 } from "lucide-react"
+import { can, type Access } from "@/access/access"
 import type settings from "../../../../locales/de/settings.json"
 
-const SETTINGS_TABS = ["finance", "voice-translation", "revenue-groups", "brands", "legal-entities", "sites", "locations", "employees", "bays", "hours", "labor", "vehicle-data", "margin-rules", "data-import", "custom-fields", "online-booking", "team", "api-keys", "audit-logs", "notifications"] as const
+const SETTINGS_TABS = ["finance", "voice-translation", "revenue-groups", "brands", "legal-entities", "sites", "locations", "employees", "bays", "hours", "labor", "vehicle-data", "margin-rules", "data-import", "custom-fields", "online-booking", "tyre-storage", "team", "api-keys", "audit-logs", "notifications"] as const
 export type SettingsTab = typeof SETTINGS_TABS[number]
 
 const SETTINGS_TAB_SET: ReadonlySet<string> = new Set(SETTINGS_TABS)
 
 export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "vehicle-data", "margin-rules", "data-import", "custom-fields", "team", "api-keys", "audit-logs"])
 
-/** Owners and admins always see the switch; advisors only once online booking is on; mechanics never. */
-export function canSeeOnlineBookingTab(role: string | null | undefined, onlineBookingEnabled: boolean): boolean {
-    if (role === "OWNER" || role === "ADMIN") return true
-    return role === "SALES" && onlineBookingEnabled
+/** Members who manage the settings always see the switch; readers only once online booking is on. */
+export function canSeeOnlineBookingTab(access: Access | null | undefined, onlineBookingEnabled: boolean): boolean {
+    if (can(access, "online_booking.settings.manage")) return true
+    return can(access, "online_booking.settings.read") && onlineBookingEnabled
 }
 
-export function getVisibleTabs(canManage: boolean, customFieldsEnabled = false, onlineBookingVisible = false): readonly SettingsTab[] {
+/** Tyre storage settings follow the catalogue permission of the API (owners, admins and advisors hold it; mechanics never). */
+export function canSeeTyreSettingsTab(access: Access | null | undefined): boolean {
+    return can(access, "tyre.settings.read")
+}
+
+export function getVisibleTabs(canManage: boolean, customFieldsEnabled = false, onlineBookingVisible = false, tyreSettingsVisible = canManage): readonly SettingsTab[] {
     return SETTINGS_TABS.filter((tab) => {
         if (!canManage && ADMIN_ONLY_TABS.has(tab)) return false
         if (tab === "custom-fields" && !customFieldsEnabled) return false
         if (tab === "online-booking" && !onlineBookingVisible) return false
+        if (tab === "tyre-storage" && !tyreSettingsVisible) return false
         return true
     })
 }
 
 type SettingsSessionFlags = {
-    activeRole?: string | null
     customFieldsEnabled?: boolean
     onlineBookingEnabled?: boolean
 }
 
 /** Tabs the signed-in session may open; a missing session sees the non-admin set. */
-export function getVisibleTabsForSession(session: SettingsSessionFlags | undefined, canManage: boolean): readonly SettingsTab[] {
+export function getVisibleTabsForSession(session: SettingsSessionFlags | undefined, access: Access | null | undefined, canManage: boolean): readonly SettingsTab[] {
     return getVisibleTabs(
         canManage,
         Boolean(session?.customFieldsEnabled),
-        canSeeOnlineBookingTab(session?.activeRole, Boolean(session?.onlineBookingEnabled)),
+        canSeeOnlineBookingTab(access, Boolean(session?.onlineBookingEnabled)),
+        canSeeTyreSettingsTab(access),
     )
 }
 
@@ -97,7 +105,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDefinition[] = [
     {
         id: "workshop",
         labelKey: "groups.workshop",
-        tabs: ["bays", "hours", "labor", "locations", "vehicle-data", "online-booking"],
+        tabs: ["bays", "hours", "labor", "locations", "vehicle-data", "online-booking", "tyre-storage"],
     },
     {
         id: "finance",
@@ -137,5 +145,6 @@ export const SETTINGS_SECTION_META: Record<SettingsTab, SettingsSectionMeta> = {
     "audit-logs": { labelKey: "tabs.auditLogs", descriptionKey: "descriptions.auditLogs", icon: ScrollText },
     "notifications": { labelKey: "tabs.notifications", descriptionKey: "descriptions.notifications", icon: Bell },
     "custom-fields": { labelKey: "tabs.customFields", descriptionKey: "descriptions.customFields", icon: SlidersHorizontal },
+    "tyre-storage": { labelKey: "tabs.tyreStorage", descriptionKey: "descriptions.tyreStorage", icon: CircleDot },
     "online-booking": { labelKey: "tabs.onlineBooking", descriptionKey: "descriptions.onlineBooking", icon: CalendarCheck },
 }

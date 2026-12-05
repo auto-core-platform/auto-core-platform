@@ -17,10 +17,12 @@ import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
 import { AUTH_THROTTLER_OPTIONS } from './auth/auth-throttling.js';
 import { LANDING_DEMO_THROTTLER_OPTIONS } from './landing-demo-access/landing-demo-access.constants.js';
 import { LandingDemoAccessModule } from './landing-demo-access/landing-demo-access.module.js';
+import { ONLINE_BOOKING_THROTTLER_OPTIONS } from './online-booking/online-booking.constants.js';
 import { ESTIMATE_APPROVAL_THROTTLER_OPTIONS } from './workshop/public-estimate-approval/public-estimate-approval.constants.js';
 import { CONSENT_UNSUBSCRIBE_THROTTLER_OPTIONS } from './customer-consent/public-customer-consent-unsubscribe.constants.js';
 import { PublicEstimateApprovalHeadersMiddleware } from './workshop/public-estimate-approval/public-estimate-approval.headers.middleware.js';
 import { ApiKeyAuthGuard } from './public-api/api-keys/api-key.guard.js';
+import { ScannerModule } from './integrations/autoscan/scanner.module.js';
 import { PublicApiModule } from './public-api/public-api.module.js';
 
 import { PurchaseModule } from './purchase/purchase.module.js';
@@ -49,6 +51,7 @@ import { DashboardRealtimeModule } from './dashboard-realtime/dashboard-realtime
 import { EmployeeModule } from './employee/employee.module.js';
 import { BayModule } from './bay/bay.module.js';
 import { SiteModule } from './site/site.module.js';
+import { MePermissionsModule } from './permissions/me-permissions.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ScopeEpochModule } from './auth/scope-epoch.module.js';
 import { PlatformAdminModule } from './platform-admin/platform-admin.module.js';
@@ -84,6 +87,7 @@ import { SavedViewsModule } from './saved-views/saved-views.module.js';
 import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
 import { OnlineBookingModule } from './online-booking/online-booking.module.js';
 import { isSchedulerEnabled } from './scheduler/scheduler-enabled.js';
+import { TYRE_SET_RESOLVE_THROTTLER_OPTIONS } from './tyre-storage/tyre-set-resolve.throttling.js';
 import { SchedulerModule } from './scheduler/scheduler.module.js';
 
 @Module({
@@ -95,8 +99,10 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     ThrottlerModule.forRoot([
       AUTH_THROTTLER_OPTIONS,
       ESTIMATE_APPROVAL_THROTTLER_OPTIONS,
+      ONLINE_BOOKING_THROTTLER_OPTIONS,
       CONSENT_UNSUBSCRIBE_THROTTLER_OPTIONS,
       LANDING_DEMO_THROTTLER_OPTIONS,
+      TYRE_SET_RESOLVE_THROTTLER_OPTIONS,
     ]),
     DryRunModule,
     InventoryModule,
@@ -128,6 +134,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     EmployeeModule,
     BayModule,
     SiteModule,
+    MePermissionsModule,
     StockTransferModule,
     AuthModule,
     ScopeEpochModule,
@@ -158,6 +165,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     DecisionShadowLogModule,
     McpModule,
     PublicApiModule,
+    ScannerModule,
     LandingDemoAccessModule,
     SchedulerModule,
   ],

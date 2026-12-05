@@ -7,7 +7,7 @@ import type { SalesOrder } from '@/api/types'
 import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-shortcuts'
 import { salesOrderDetailQueryOptions } from '@/api/sales-orders'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
-import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import {
   createSalesOrderRowActions,
   type SalesOrderRowActionRecord,
@@ -20,7 +20,7 @@ export function useSalesOrderListRowBehaviour(records: SalesOrder[]) {
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const role = useAuthRole()
+  const access = useActionAccess()
   const handleDelete = useSalesOrderDeleteHandler()
 
   const definitions = useMemo(() => createSalesOrderRowActions(t), [t])
@@ -29,11 +29,11 @@ export function useSalesOrderListRowBehaviour(records: SalesOrder[]) {
     () => ({
       onRowClick: (row: SalesOrderRowActionRecord) => navigate(`/sales-orders/${row.id}`),
       onRowPrefetch: (row: SalesOrderRowActionRecord) => {
-        if (!canOpenBackOfficeDetail(role)) return
+        if (!canOpenBackOfficeDetail(access)) return
         scheduleDetailPrefetch(queryClient, salesOrderDetailQueryOptions(row.id))
       },
     }),
-    [navigate, queryClient, role],
+    [navigate, queryClient, access],
   )
 
   const runContext = useMemo(
@@ -41,10 +41,10 @@ export function useSalesOrderListRowBehaviour(records: SalesOrder[]) {
     [handleDelete, navigate, t],
   )
 
-  useRegistryRowShortcuts({ role, definitions, runContext, records })
+  useRegistryRowShortcuts({ access, definitions, runContext, records })
 
   return useRegistryRowBehaviour({
-    role,
+    access,
     definitions,
     runContext,
     tableBehaviour: tableRowBehaviour,

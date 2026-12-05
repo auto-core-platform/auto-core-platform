@@ -44,7 +44,7 @@ function dialogAction(
   id: string,
   label: string,
   path: (record: RecordTarget) => string,
-  isAllowedForRole: RecordAction['isAllowedForRole'],
+  isAllowed: RecordAction['isAllowed'],
   icon?: RecordAction['icon'],
   tab?: string,
 ): RecordAction {
@@ -53,7 +53,7 @@ function dialogAction(
     label,
     kind: 'dialog',
     icon,
-    isAllowedForRole,
+    isAllowed,
     isEnabled: () => true,
     run: (record, context) => openRecordActionDialog(path(record), id, context, tab),
   }
@@ -89,7 +89,7 @@ export function createCustomerPageActions(t: TFunction<'customers'>) {
     kind: 'navigate',
     label: t('detail.newSalesOrder'),
     icon: Package,
-    isAllowedForRole: canOpenCustomer,
+    isAllowed: canOpenCustomer,
     isEnabled: () => true,
     href: salesOrderHref,
     run: (record, { navigate }) => { navigate(salesOrderHref(record)) },
@@ -115,7 +115,7 @@ export function useLiftCustomerLegacyRestrictionAction(): EntityActionDefinition
     kind: 'run',
     label: t('detail.liftRestriction'),
     icon: ShieldCheck,
-    isAllowedForRole: canLiftCustomerLegacyRestriction,
+    isAllowed: canLiftCustomerLegacyRestriction,
     isEnabled: (record) => record.legacy_restricted_at != null && !liftRestriction.isPending,
     confirm: {
       title: t('detail.liftRestrictionConfirmTitle'),
@@ -139,7 +139,7 @@ export function createVehiclePageActions(t: TFunction<'vehicles'>) {
     kind: 'navigate',
     label: t('detail.aria.goBack'),
     icon: ArrowLeft,
-    isAllowedForRole: canOpenVehicle,
+    isAllowed: canOpenVehicle,
     isEnabled: () => true,
     run: (_record, { navigate }) => { navigate(-1) },
   }
@@ -165,7 +165,7 @@ export function createVehicleInspectionActions(t: TFunction<'vehicles'>) {
     id: ids.vehicleOpenInspectionOrder,
     kind: 'navigate',
     label: t('pickerlSection.openOrder'),
-    isAllowedForRole: canRecordVehicleInspection,
+    isAllowed: canRecordVehicleInspection,
     isEnabled: (record) => Boolean(record.openOrder),
     run: ({ openOrder }, { navigate }) => {
       if (openOrder) navigate(APP_ROUTE_PATHS.workshopOrderDetail.replace(':id', openOrder.id))
@@ -192,7 +192,7 @@ export function createPickerlExportAction(t: TFunction<'vehicles'>): EntityActio
     kind: 'run',
     label: t('pickerlDue.exportCsv'),
     icon: Download,
-    isAllowedForRole: canOpenVehicle,
+    isAllowed: canOpenVehicle,
     isEnabled: () => true,
     run: (_record, { exportCsv }) => exportCsv(),
   }
@@ -212,7 +212,7 @@ export function createVehiclePartyEndAction(t: TFunction<'vehicles'>) {
       description: t('parties.endConfirmDescription'),
       confirmLabel: t('parties.end'),
     },
-    isAllowedForRole: canManageVehicleParties,
+    isAllowed: canManageVehicleParties,
     isEnabled: (party) => party.is_active,
     run: (party, { onEnd }) => onEnd(party.id),
   } satisfies EntityActionDefinition<VehiclePartyResponse, VehiclePartyEndContext>

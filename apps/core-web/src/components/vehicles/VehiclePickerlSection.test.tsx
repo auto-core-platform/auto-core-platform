@@ -1,10 +1,11 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { accessForRole } from '@/access/test-access'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import { VehiclePickerlSection } from './VehiclePickerlSection'
 
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: 'ADMIN' } }),
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole('ADMIN'),
 }))
 
 vi.mock('@/api/vehicles', () => ({

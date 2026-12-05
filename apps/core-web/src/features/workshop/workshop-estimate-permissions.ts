@@ -1,10 +1,12 @@
+import { can, type Access } from '@/access/access'
+
 /**
- * Mirrors the backend rules for Kostenvoranschlag actions (ESTIMATE_ROLES and
+ * Mirrors the backend rules for Kostenvoranschlag actions (the `workshop.estimate.*` permissions and
  * WORKSHOP_ESTIMATE_OPEN_ORDER_STATUSES). The backend stays authoritative; this only
  * decides which controls the advisor sees.
  */
-export function canManageWorkshopEstimates(activeRole: string | null | undefined): boolean {
-  return activeRole === 'OWNER' || activeRole === 'ADMIN' || activeRole === 'SALES'
+export function canManageWorkshopEstimates(access: Access | null | undefined): boolean {
+  return can(access, 'workshop.estimate.create')
 }
 
 /** Orders that can still take a new estimate or revision. COMPLETED and INVOICED are closed. */

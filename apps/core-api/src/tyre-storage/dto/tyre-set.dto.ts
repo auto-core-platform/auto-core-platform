@@ -5,6 +5,7 @@ import {
   ArrayMinSize,
   ArrayUnique,
   IsArray,
+  IsBoolean,
   IsDateString,
   IsEnum,
   IsInt,
@@ -349,6 +350,9 @@ export class TyreSetResponseDto {
   @ApiProperty()
   id!: string;
 
+  @ApiProperty({ example: 'TS-000042' })
+  number!: string;
+
   @ApiProperty()
   customerId!: string;
 
@@ -487,6 +491,28 @@ export class UpdateTyreStorageSettingsDto {
   @Min(1)
   @Max(180)
   dueForSwapDays!: number;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  tyreQrScanEnabled?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  tyrePrepareListEnabled?: boolean;
+
+  @ApiPropertyOptional()
+  @IsOptional()
+  @IsBoolean()
+  tyreStorageReceiptEnabled?: boolean;
+
+  @ApiPropertyOptional({ minimum: 1, maximum: 10 })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(10)
+  prepareLeadWorkingDays?: number;
 }
 
 export class TyreStorageSettingsResponseDto {
@@ -515,4 +541,16 @@ export class TyreStorageSettingsResponseDto {
 
   @ApiProperty()
   dueForSwapDays!: number;
+
+  @ApiProperty()
+  tyreQrScanEnabled!: boolean;
+
+  @ApiProperty()
+  tyrePrepareListEnabled!: boolean;
+
+  @ApiProperty()
+  tyreStorageReceiptEnabled!: boolean;
+
+  @ApiProperty({ minimum: 1, maximum: 10 })
+  prepareLeadWorkingDays!: number;
 }

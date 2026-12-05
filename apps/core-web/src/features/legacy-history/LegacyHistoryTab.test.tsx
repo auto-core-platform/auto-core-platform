@@ -3,14 +3,15 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import deCommon from '../../../../../locales/de/common.json'
+import { accessForRole } from '@/access/test-access'
 import { LegacyHistoryTab } from './LegacyHistoryTab'
 
 const fetchMock = vi.fn()
 vi.mock('@/api/api-error', () => ({
   fetchJsonWithAuth: (...args: unknown[]) => fetchMock(...args),
 }))
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: 'SALES' } }),
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole('SALES'),
 }))
 
 const summary = (id: string, docNo: string) => ({

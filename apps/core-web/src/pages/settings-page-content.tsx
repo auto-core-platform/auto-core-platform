@@ -4,6 +4,8 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-r
 import { ArrowLeft, Box, ChevronDown, ChevronRight, Folder, Loader2, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { can } from "@/access/access"
+import { useAccess } from "@/access/use-access"
 import { useAuthSession } from "@/api/auth-session"
 import { useRevenueGroups } from "@/api/useFinance"
 import { useBrands } from "@/api/brands"
@@ -33,6 +35,7 @@ import { VehicleDataSettingsPanel } from "@/components/settings/vehicle-data-set
 import { MarginRulesTab } from "@/components/settings/MarginRulesTab"
 import { DataImportSettingsTab } from "@/components/settings/data-import/DataImportSettingsTab"
 import { CustomFieldsSettingsTab } from "@/components/settings/CustomFieldsSettingsTab"
+import { TyreStorageSettingsTab } from "@/components/settings/TyreStorageSettingsTab"
 import { OnlineBookingSettingsTab } from "@/components/settings/OnlineBookingSettingsTab"
 import { cn } from "@/lib/utils"
 import { getErrorMessage } from "@/lib/error-utils"
@@ -358,6 +361,7 @@ const SECTION_RENDERERS: Record<SettingsTab, (props: SectionRendererProps) => Re
     "data-import": () => <DataImportSettingsTab />,
     "custom-fields": () => <CustomFieldsSettingsTab />,
     "online-booking": () => <OnlineBookingSettingsTab />,
+    "tyre-storage": () => <TyreStorageSettingsTab />,
     "team": () => <TeamSettingsTab />,
     "api-keys": () => <ApiKeysSettingsTab />,
     "audit-logs": () => (
@@ -387,11 +391,12 @@ export default function SettingsPage() {
         void ensureNamespaceLoaded('settings')
     }, [])
     const sessionQuery = useAuthSession()
+    const access = useAccess()
     const { section } = useParams<{ section?: string }>()
     const location = useLocation()
     const [searchParams] = useSearchParams()
 
-    if (sessionQuery.isLoading) {
+    if (sessionQuery.isLoading || !access.ready) {
         return <PageLoader />
     }
 
@@ -400,8 +405,8 @@ export default function SettingsPage() {
         return <Navigate to={legacyRedirect} replace />
     }
 
-    const canManageTeam = sessionQuery.data?.activeRole === 'ADMIN' || sessionQuery.data?.activeRole === 'OWNER'
-    const visibleTabs = getVisibleTabsForSession(sessionQuery.data, canManageTeam)
+    const canManageTeam = can(access, 'member.update')
+    const visibleTabs = getVisibleTabsForSession(sessionQuery.data, access, canManageTeam)
 
     if (!section) {
         return <SettingsOverview visibleTabs={visibleTabs} />

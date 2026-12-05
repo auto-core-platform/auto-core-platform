@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -10,7 +11,7 @@ import {
 } from '@/api/loaner-vehicles'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
-import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryActionParam } from '@/features/actions/use-action-dialog-param'
 import {
   createLoanerBookingActions,
@@ -69,7 +70,7 @@ export function useLoanerPageActions({
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
-  const role = useActiveSessionRole()
+  const access = useActionAccess()
   const fleetActions = useMemo(() => createLoanerFleetActions(t), [t])
   const bookingActions = useMemo(() => createLoanerBookingActions(t), [t])
 
@@ -93,22 +94,22 @@ export function useLoanerPageActions({
   // A `?vehicle=` link waits until that vehicle is selected, so "book" runs for the right one.
   const requestedVehicleId = searchParams.get(LOANER_VEHICLE_SEARCH_PARAM)
   const fleetRecordReady = !requestedVehicleId || selectedVehicle?.id === requestedVehicleId
-  useRegistryActionParam(fleetActions, fleetRecordReady ? fleetRecord : null, runContext, role)
+  useRegistryActionParam(fleetActions, fleetRecordReady ? fleetRecord : null, runContext, access)
   useRegistryActionParam(
     bookingActions,
     // Waits for the bookings, so a `?action=loanerBooking.*` link finds its booking.
     selectedVehicleId && bookingsData ? toBookingsRecord(selectedVehicleId, vehicleBookings) : null,
     runContext,
-    role,
+    access,
   )
 
   return {
-    fleetButtonProps: { definitions: fleetActions, record: fleetRecord, runContext, role },
+    fleetButtonProps: { definitions: fleetActions, record: fleetRecord, runContext, access },
     bookingButtonProps: (booking: LoanerBooking): LoanerBookingButtonProps => ({
       definitions: bookingActions,
       record: toBookingsRecord(booking.loanerVehicleId, [booking]),
       runContext,
-      role,
+      access,
       showIcon: false,
       size: 'sm',
     }),
@@ -119,7 +120,7 @@ type LoanerBookingButtonProps = {
   definitions: LoanerBookingActionDefinition[]
   record: LoanerBookingsActionRecord
   runContext: LoanerActionContext
-  role: string | undefined
+  access: Access
   showIcon: false
   size: 'sm'
 }

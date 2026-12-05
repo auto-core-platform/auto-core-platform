@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import type { TFunction } from 'i18next'
 
 import { createCustomerRowActions, type CustomerListRow } from '@/features/actions/customer-row-actions'
@@ -45,7 +46,7 @@ describe('buildPeekMenuActions (AUT-783)', () => {
     const customer = { id: 'cust-1', first_name: 'Ada', last_name: 'L' } as CustomerListRow
     const context = { navigate: vi.fn(), onDelete: vi.fn(), t: customerT }
 
-    const actions = buildPeekMenuActions(definitions, 'ADMIN', customer, context)
+    const actions = buildPeekMenuActions(definitions, accessForRole('ADMIN'), customer, context)
 
     expect(actions.map((action) => action.id)).toEqual([ENTITY_ACTION_IDS.customerDelete])
     expect(actions[0].destructive).toBe(true)
@@ -56,7 +57,7 @@ describe('buildPeekMenuActions (AUT-783)', () => {
     const definitions = createVehicleRowActions(vehicleT)
 
     expect(
-      buildPeekMenuActions(definitions, 'ADMIN', { id: 'veh-1', vehicle: 'Audi A4' }, { navigate: vi.fn(), t: vehicleT }),
+      buildPeekMenuActions(definitions, accessForRole('ADMIN'), { id: 'veh-1', vehicle: 'Audi A4' }, { navigate: vi.fn(), t: vehicleT }),
     ).toEqual([])
   })
 
@@ -83,7 +84,7 @@ describe('buildPeekMenuActions (AUT-783)', () => {
       updateTaskStatus: vi.fn(),
     } as unknown as WorkshopOrderRowActionContext
 
-    const available = filterEntityActions(definitions, 'ADMIN', row).filter(
+    const available = filterEntityActions(definitions, accessForRole('ADMIN'), row).filter(
       (definition) => definition.id !== ENTITY_ACTION_IDS.workOrderOpen,
     )
     const expectedIds = available.flatMap((definition) => [
@@ -91,7 +92,7 @@ describe('buildPeekMenuActions (AUT-783)', () => {
       ...collectChildIds(resolveEntityActionChildren(definition.children, row, context), row, context),
     ])
 
-    const actions = buildPeekMenuActions(definitions, 'ADMIN', row, context)
+    const actions = buildPeekMenuActions(definitions, accessForRole('ADMIN'), row, context)
 
     expect(collectIds(actions).sort()).toEqual(expectedIds.sort())
     expect(collectIds(actions)).not.toContain(ENTITY_ACTION_IDS.workOrderOpen)
@@ -111,7 +112,7 @@ describe('buildPeekMenuActions (AUT-783)', () => {
     } as WorkshopOrderListRow
     const context = { navigate: vi.fn(), generatePdf: { mutateAsync: vi.fn() }, t } as unknown as WorkshopOrderRowActionContext
 
-    const ids = collectIds(buildPeekMenuActions(definitions, 'ADMIN', row, context))
+    const ids = collectIds(buildPeekMenuActions(definitions, accessForRole('ADMIN'), row, context))
 
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderAssignMechanic)
     expect(ids).toContain(ENTITY_ACTION_IDS.workOrderCheckIn)

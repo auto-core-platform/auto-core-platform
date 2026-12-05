@@ -859,6 +859,10 @@
       "public": true,
       "params": []
     },
+    "IDEMPOTENCY_KEY_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "IDEMPOTENCY_KEY_REUSED": {
       "public": true,
       "params": []
@@ -1607,8 +1611,12 @@
       "public": false,
       "params": []
     },
+    "MCP_COMMAND_IDEMPOTENCY_CONFLICT": {
+      "public": true,
+      "params": []
+    },
     "MCP_COMMAND_IN_FLIGHT": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "MEASUREMENT_CONFLICT": {
@@ -1743,7 +1751,39 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_CAPTCHA_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_CONTACT_WORKSHOP": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_IDEMPOTENCY_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_OTP_EXPIRED": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_OTP_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_REQUEST_GONE": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_SLOT_TAKEN": {
       "public": true,
       "params": []
     },
@@ -1833,6 +1873,18 @@
     },
     "PROVIDER_READ_FAILED": {
       "public": false,
+      "params": []
+    },
+    "PUBLIC_API_APPOINTMENT_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PUBLIC_API_SITE_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "PUBLIC_API_SLOT_UNAVAILABLE": {
+      "public": true,
       "params": []
     },
     "PUBLIC_API_WRITE_DISABLED": {
@@ -2019,6 +2071,22 @@
       "public": true,
       "params": []
     },
+    "SCANNER_INSTALLATION_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_MODULE_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_PERMISSION_DENIED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_USER_NOT_LINKED": {
+      "public": true,
+      "params": []
+    },
     "SEAT_HEATING": {
       "public": false,
       "params": []
@@ -2143,7 +2211,23 @@
       "public": true,
       "params": []
     },
+    "TYRE_PREPARATION_CHANGED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_PREPARE_NO_WORKING_DAY": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SET_CODE_AMBIGUOUS": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_IDEMPOTENCY_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SET_NOT_FOUND": {
       "public": true,
       "params": []
     },

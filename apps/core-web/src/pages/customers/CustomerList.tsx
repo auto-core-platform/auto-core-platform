@@ -11,7 +11,7 @@ import { CustomerDialog } from '@/components/customers/CustomerDialog'
 import { CustomFieldListFilters } from '@/components/custom-fields/CustomFieldListFilters'
 import { useCustomFieldList } from '@/components/custom-fields/use-custom-field-list'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
-import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
 import { DataTable } from '@/components/data-table/DataTable'
@@ -49,7 +49,7 @@ export default function CustomerList() {
   const customers = list.customers
   const pending = useCustomerPendingCreate(customers, list.dataUpdatedAt)
 
-  const role = useAuthRole()
+  const access = useActionAccess()
   const { open: isDialogOpen, onOpenChange: setIsDialogOpen } = useActionDialogParam(
     CUSTOMER_CREATE_DIALOG_ACTION_IDS,
   )
@@ -142,7 +142,7 @@ export default function CustomerList() {
       <PageHeader
         title={t('list.title')}
         actions={
-          <RegistryActionButton className="max-sm:min-h-11" variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} role={role} label={t('list.addCustomer')} />
+          <RegistryActionButton className="max-sm:min-h-11" variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} access={access} label={t('list.addCustomer')} />
         }
       />
 
@@ -166,7 +166,7 @@ export default function CustomerList() {
             : {
                 message: t('list.empty'),
                 action: (
-                  <RegistryActionButton className="max-sm:min-h-11" variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} role={role} label={t('list.emptyAction')} />
+                  <RegistryActionButton className="max-sm:min-h-11" variant="default" action={actions.create} record={{ id: '' }} runContext={actionNavigation} access={access} label={t('list.emptyAction')} />
                 ),
               }
         }

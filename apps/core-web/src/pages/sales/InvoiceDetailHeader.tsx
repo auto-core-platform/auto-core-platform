@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { useTranslation } from 'react-i18next'
 import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
@@ -24,7 +25,7 @@ const COVERAGE_LABEL_KEYS: Partial<
 interface InvoiceDetailHeaderProps {
   invoice: Invoice
   creditContext?: InvoiceCreditContextResponseDto
-  role: string | undefined
+  access: Access
   canManageCreditNote: boolean
   showSettlement: boolean
   onCreateCreditNote: () => void
@@ -67,7 +68,7 @@ function InvoiceDetailTitle({ invoice, coverageStatus }: { invoice: Invoice; cov
 function InvoiceDetailActions({
   invoice,
   coverageStatus,
-  role,
+  access,
   canManageCreditNote,
   showSettlement,
   onCreateCreditNote,
@@ -80,7 +81,7 @@ function InvoiceDetailActions({
   const { createCreditNote, downloadPdf } = invoiceDetailActions(t)
   usePublishCurrentRecordActions(
     'invoice', record, isDownloadingPdf ? [createCreditNote] : [createCreditNote, downloadPdf],
-    context, role, invoice.invoice_number ?? invoice.id,
+    context, access, invoice.invoice_number ?? invoice.id,
   )
   const showCreditNoteGuidance = isInvoiceCreditEligible(invoice) && !canManageCreditNote
 
@@ -96,15 +97,15 @@ function InvoiceDetailActions({
           <InvoiceSettlementActions
             invoiceId={invoice.id}
             invoiceStatus={invoice.status}
-            activeRole={role}
+            access={access}
           />
         ) : null}
-        <RegistryActionButton action={createCreditNote} record={record} runContext={context} role={role} />
+        <RegistryActionButton action={createCreditNote} record={record} runContext={context} access={access} />
         <RegistryActionButton
           action={downloadPdf}
           record={record}
           runContext={context}
-          role={role}
+          access={access}
           variant="default"
           loading={isDownloadingPdf}
           label={isDownloadingPdf ? t('invoices.detail.generatingPdf') : undefined}

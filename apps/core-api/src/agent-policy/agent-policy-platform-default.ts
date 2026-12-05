@@ -26,6 +26,11 @@ type CodePlatformDefault = {
  * platform row always wins over this default, and a tenant rule wins over both.
  */
 const CODE_PLATFORM_DEFAULTS: Record<string, CodePlatformDefault> = {
+  // AUT-1152 ADR-0042 section 4: partner appointment requests are PROPOSE, never AUTO (clamped in the pipeline).
+  'workshop.public_appointment': {
+    tier: AgentPolicyTier.PROPOSE,
+    enabled: true,
+  },
   [CUSTOMER_POLICY_ACTION_TYPES.create]: {
     tier: AgentPolicyTier.PROPOSE,
     enabled: false,

@@ -23,6 +23,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'public',
     'Unauthenticated liveness probe.',
   ),
+  'AutoscanSoapController.handle': classified(
+    'service_job',
+    'autoscan SOAP endpoint. No session; ScannerAuthGuard checks the Basic credentials and the AuthenticationToken, and each operation checks the linked user (ADR-0044).',
+  ),
   'AuthController.getMe': ownSession(
     'Own session. Resolves the memberships and active tenant. Mechanic-accessible.',
     EVERY_ROLE,
@@ -53,6 +57,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
   ),
   'MeSiteController.setActiveSite': ownSession(
     'Authorized context selection among the own site memberships.',
+    EVERY_ROLE,
+  ),
+  'MePermissionsController.getPermissions': ownSession(
+    'Own effective permissions. Mechanic-accessible.',
     EVERY_ROLE,
   ),
   'PushController.listDevices': classified(
@@ -119,6 +127,22 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'public',
     'Customer estimate tyre photo by signed token. Throttled.',
   ),
+  'PublicOnlineBookingController.listSlots': classified(
+    'public',
+    'Free booking slots by public slug. Per-IP throttle, generic 404, no customer data.',
+  ),
+  'OnlineBookingPublicController.challenge': classified(
+    'public',
+    'Public online booking by site slug. Per-IP throttle, generic 404 when off.',
+  ),
+  'OnlineBookingPublicController.submit': classified(
+    'public',
+    'Public online booking by site slug. ALTCHA, per-IP throttle, generic 404 when off.',
+  ),
+  'OnlineBookingPublicController.verify': classified(
+    'public',
+    'Public online booking by site slug. Email code, idempotency key, per-IP throttle, generic 404 when off.',
+  ),
   'PublicCustomerConsentUnsubscribeController.unsubscribe': classified(
     'public',
     'Customer unsubscribe by signed token. Throttled.',
@@ -178,6 +202,17 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
   'InternalCronController.invoke': classified(
     'service_job',
     'Scheduler call. Cron OIDC identity and HTTP cron mode guards.',
+  ),
+  'PublicAppointmentsController.request': apiKey(
+    'appointments:write',
+    'workshop.order.create',
+    'Public API v1. Tenant API key with the appointments:write scope. Runs the MCP write pipeline, PROPOSE only.',
+    BACK_OFFICE_ACCOUNTING,
+  ),
+  'PublicAppointmentsController.slots': apiKey(
+    'appointments:write',
+    'workshop.order.read',
+    'Public API v1. Tenant API key with the appointments:write scope. Free slots only, no bay.',
   ),
   'PublicCustomersController.list': apiKey(
     'customers:read',

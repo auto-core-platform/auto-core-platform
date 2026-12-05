@@ -2,21 +2,17 @@ import {
   ConflictException,
   Injectable,
   NotFoundException,
-  UnprocessableEntityException,
 } from '@nestjs/common';
-import {
-  Prisma,
-  WorkshopCheckIn,
-  WorkshopCheckInStatus,
-  WorkshopMediaPurpose,
-} from '@prisma/client';
+import { Prisma, WorkshopCheckIn, WorkshopCheckInStatus } from '@prisma/client';
 import { MechanicMediaStorage } from '../mechanic/mechanic-media.storage.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import type {
+  CompleteWorkshopCheckInDto,
   CreateWorkshopCheckInDto,
   UpdateWorkshopCheckInDto,
+  WorkshopCheckInResponseDto,
 } from './dto/workshop-check-in.dto.js';
 import {
   DEFAULT_CHECK_IN_CONDITION_JSON,
@@ -26,24 +22,12 @@ import { assertCheckInDamageMarkerContract } from './workshop-check-in-damage-ma
 import { serializeCheckInDamageMarkers } from './workshop-check-in-damage-markers.js';
 import { assertCheckInDamageMarkerMediaIds } from './workshop-check-in-media-validation.js';
 import { toWorkshopCheckInResponse } from './workshop-check-in.mapper.js';
-import type { WorkshopCheckInResponseDto } from './dto/workshop-check-in.dto.js';
-import {
-  CHECK_IN_ALLOWED_ORDER_STATUSES,
-  CHECK_IN_ERROR_CODES,
-} from './workshop-check-in.rules.js';
+import { CHECK_IN_ERROR_CODES } from './workshop-check-in.rules.js';
 import { resolveEstimateScope } from './workshop-estimate-scope.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertCheckInDraftForMutation } from './workshop-check-in-immutability.js';
-import {
-  buildWorkshopCheckInEvidenceSnapshot,
-  hashWorkshopCheckInEvidenceSnapshot,
-} from './workshop-check-in-evidence-snapshot.js';
 import { ensureAnnahmeInspectionForOrder } from './workshop-check-in-annahme.helpers.js';
-import {
-  lockWorkshopCheckInForUpdate,
-  lockWorkshopOrderForUpdate,
-} from './workshop-check-in-lock.helpers.js';
-import type { CompleteWorkshopCheckInDto } from './dto/workshop-check-in.dto.js';
+import { lockWorkshopOrderForUpdate } from './workshop-check-in-lock.helpers.js';
 import {
   CHECK_IN_ACKNOWLEDGEMENT_VERSION,
   resolveCheckInAcknowledgementText,
@@ -51,20 +35,32 @@ import {
 import {
   hashCheckInDeviceEvidence,
   hashCheckInIpEvidence,
-  sha256Buffer,
 } from './workshop-check-in-request-evidence.js';
+import {
+  assertCheckInOrderStatusAllowed,
+  assertOrderInSite,
+  findMutableOrder,
+} from './workshop-check-in-order.helpers.js';
+import {
+  ensureInspectionLinked,
+  isCheckInUniqueViolation,
+  resolveCreateUniqueViolation,
+} from './workshop-check-in-create.helpers.js';
+import {
+  assertCompletedSignatureMatches,
+  findSignatureMediaId,
+  loadSignatureEvidence,
+  signatureRequiredException,
+} from './workshop-check-in-signature.helpers.js';
+import {
+  buildFrozenSnapshot,
+  writeFrozenCheckIn,
+} from './workshop-check-in-complete-write.js';
 
 export type WorkshopCheckInCreateResult = {
   body: WorkshopCheckInResponseDto;
   created: boolean;
 };
-
-function isCheckInUniqueViolation(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    error.code === 'P2002'
-  );
-}
 
 @Injectable()
 export class WorkshopCheckInService {
@@ -85,14 +81,15 @@ export class WorkshopCheckInService {
       siteContext: this.siteContext,
     });
 
-    await this.findMutableOrder(tenantId, siteId, orderId);
+    await findMutableOrder(this.prisma, tenantId, siteId, orderId);
 
     const existingByOrder = await this.prisma.workshopCheckIn.findFirst({
       where: { tenant_id: tenantId, workshop_order_id: orderId },
     });
     if (existingByOrder) {
       if (existingByOrder.id === dto.id) {
-        const linked = await this.ensureInspectionLinked(
+        const linked = await ensureInspectionLinked(
+          this.prisma,
           tenantId,
           existingByOrder.id,
         );
@@ -132,14 +129,7 @@ export class WorkshopCheckInService {
         if (!order) {
           throw new NotFoundException('Workshop order not found');
         }
-        if (!CHECK_IN_ALLOWED_ORDER_STATUSES.has(order.status)) {
-          throw new UnprocessableEntityException({
-            code: CHECK_IN_ERROR_CODES.CHECK_IN_ORDER_STATUS,
-            message:
-              'Check-in is only available while the order is in intake or in progress.',
-            order_status: order.status,
-          });
-        }
+        assertCheckInOrderStatusAllowed(order.status);
 
         const inspectionId = await ensureAnnahmeInspectionForOrder(
           tx,
@@ -171,7 +161,9 @@ export class WorkshopCheckInService {
       if (!isCheckInUniqueViolation(error)) {
         throw error;
       }
-      const body = await this.resolveCreateUniqueViolation(
+      const body = await resolveCreateUniqueViolation(
+        this.prisma,
+        (row) => this.toResponse(row),
         tenantId,
         orderId,
         dto.id,
@@ -186,7 +178,7 @@ export class WorkshopCheckInService {
       tenantContext: this.tenantContext,
       siteContext: this.siteContext,
     });
-    await this.assertOrderInSite(tenantId, siteId, orderId);
+    await assertOrderInSite(this.prisma, tenantId, siteId, orderId);
 
     const row = await this.prisma.workshopCheckIn.findFirst({
       where: { tenant_id: tenantId, workshop_order_id: orderId },
@@ -207,7 +199,7 @@ export class WorkshopCheckInService {
       tenantContext: this.tenantContext,
       siteContext: this.siteContext,
     });
-    await this.findMutableOrder(tenantId, siteId, orderId);
+    await findMutableOrder(this.prisma, tenantId, siteId, orderId);
 
     const checkIn = await this.prisma.workshopCheckIn.findFirst({
       where: { tenant_id: tenantId, workshop_order_id: orderId },
@@ -322,18 +314,14 @@ export class WorkshopCheckInService {
       tenantContext: this.tenantContext,
       siteContext: this.siteContext,
     });
-    await this.findMutableOrder(tenantId, siteId, orderId);
+    await findMutableOrder(this.prisma, tenantId, siteId, orderId);
 
     const completedByUserId =
       this.tenantContext.getAuthenticatedUser()?.userId ?? null;
 
     const signedByName = dto.signed_by_name.trim();
     if (!signedByName) {
-      throw new UnprocessableEntityException({
-        code: CHECK_IN_ERROR_CODES.CHECK_IN_SIGNATURE_REQUIRED,
-        message:
-          'Customer signature evidence is required to complete check-in.',
-      });
+      throw signatureRequiredException();
     }
 
     const draftForSignature = await this.prisma.workshopCheckIn.findFirst({
@@ -350,7 +338,8 @@ export class WorkshopCheckInService {
       if (!completed) {
         throw new NotFoundException('Workshop check-in not found');
       }
-      return this.assertCompletedSignatureMatches(
+      return assertCompletedSignatureMatches(
+        this.prisma,
         tenantId,
         draftForSignature.id,
         completed,
@@ -358,43 +347,16 @@ export class WorkshopCheckInService {
       );
     }
 
-    const signatureMedia = await this.prisma.workshopMedia.findFirst({
-      where: {
-        tenant_id: tenantId,
-        id: dto.signature_media_id,
-        check_in_id: draftForSignature.id,
-        workshop_order_id: orderId,
-        purpose: WorkshopMediaPurpose.CHECK_IN_SIGNATURE,
+    const signatureEvidence = await loadSignatureEvidence(
+      this.prisma,
+      this.mediaStorage,
+      {
+        tenantId,
+        orderId,
+        checkInId: draftForSignature.id,
+        signatureMediaId: dto.signature_media_id,
       },
-      select: {
-        id: true,
-        storage_bucket: true,
-        storage_key: true,
-        mime_type: true,
-      },
-    });
-    if (!signatureMedia || signatureMedia.mime_type !== 'image/png') {
-      throw new UnprocessableEntityException({
-        code: CHECK_IN_ERROR_CODES.CHECK_IN_SIGNATURE_REQUIRED,
-        message:
-          'Customer signature evidence is required to complete check-in.',
-      });
-    }
-
-    let signatureContentSha256: string;
-    try {
-      const bytes = await this.mediaStorage.readObjectBytes(
-        signatureMedia.storage_bucket,
-        signatureMedia.storage_key,
-      );
-      signatureContentSha256 = sha256Buffer(bytes);
-    } catch {
-      throw new UnprocessableEntityException({
-        code: CHECK_IN_ERROR_CODES.CHECK_IN_SIGNATURE_REQUIRED,
-        message:
-          'Customer signature evidence is required to complete check-in.',
-      });
-    }
+    );
 
     const signedAt = new Date();
     const deviceHash = hashCheckInDeviceEvidence(
@@ -406,11 +368,7 @@ export class WorkshopCheckInService {
       dto.acknowledgement_locale,
     );
     if (dto.acknowledgement_version !== CHECK_IN_ACKNOWLEDGEMENT_VERSION) {
-      throw new UnprocessableEntityException({
-        code: CHECK_IN_ERROR_CODES.CHECK_IN_SIGNATURE_REQUIRED,
-        message:
-          'Customer signature evidence is required to complete check-in.',
-      });
+      throw signatureRequiredException();
     }
 
     return this.prisma.$transaction(async (tx) => {
@@ -423,14 +381,7 @@ export class WorkshopCheckInService {
       if (!order) {
         throw new NotFoundException('Workshop order not found');
       }
-      if (!CHECK_IN_ALLOWED_ORDER_STATUSES.has(order.status)) {
-        throw new UnprocessableEntityException({
-          code: CHECK_IN_ERROR_CODES.CHECK_IN_ORDER_STATUS,
-          message:
-            'Check-in is only available while the order is in intake or in progress.',
-          order_status: order.status,
-        });
-      }
+      assertCheckInOrderStatusAllowed(order.status);
 
       const existing = await tx.workshopCheckIn.findFirst({
         where: { tenant_id: tenantId, workshop_order_id: orderId },
@@ -440,7 +391,8 @@ export class WorkshopCheckInService {
       }
 
       if (existing.status === WorkshopCheckInStatus.COMPLETED) {
-        return this.assertCompletedSignatureMatches(
+        return assertCompletedSignatureMatches(
+          this.prisma,
           tenantId,
           existing.id,
           existing,
@@ -455,79 +407,30 @@ export class WorkshopCheckInService {
         });
       }
 
-      const media = await tx.workshopMedia.findMany({
-        where: { tenant_id: tenantId, check_in_id: existing.id },
-        select: {
-          id: true,
-          purpose: true,
-          mime_type: true,
-          size_bytes: true,
-          storage_bucket: true,
-          storage_key: true,
-          caption: true,
-        },
-        orderBy: { id: 'asc' },
-      });
-
-      const checklistItems = existing.inspection_id
-        ? await tx.workshopInspectionItem.findMany({
-            where: {
-              tenant_id: tenantId,
-              workshop_inspection_id: existing.inspection_id,
-            },
-            select: {
-              id: true,
-              label_snapshot: true,
-              passed: true,
-              notes: true,
-              inspection_template_item: { select: { sort_order: true } },
-            },
-            orderBy: [
-              { inspection_template_item: { sort_order: 'asc' } },
-              { id: 'asc' },
-            ],
-          })
-        : [];
-
-      const completedAt = signedAt;
-      const snapshot = buildWorkshopCheckInEvidenceSnapshot({
-        row: existing,
-        media,
-        checklistItems: checklistItems.map((item) => ({
-          id: item.id,
-          label_snapshot: item.label_snapshot,
-          passed: item.passed,
-          notes: item.notes,
-          sort_order: item.inspection_template_item?.sort_order ?? 0,
-        })),
-        completedAt,
+      const { snapshot, contentSha256 } = await buildFrozenSnapshot(tx, {
+        tenantId,
+        existing,
+        completedAt: signedAt,
         completedByUserId,
         signature: {
-          media_id: signatureMedia.id,
-          content_sha256: signatureContentSha256,
+          media_id: signatureEvidence.mediaId,
+          content_sha256: signatureEvidence.contentSha256,
           signed_by_name: signedByName,
           signed_at: signedAt,
           acknowledgement_version: CHECK_IN_ACKNOWLEDGEMENT_VERSION,
           acknowledgement_text: acknowledgementText,
         },
       });
-      const contentSha256 = hashWorkshopCheckInEvidenceSnapshot(snapshot);
-      const nextRevision = existing.revision + 1;
 
-      const { count } = await tx.workshopCheckIn.updateMany({
-        where: {
-          tenant_id: tenantId,
-          workshop_order_id: orderId,
-          id: existing.id,
-          status: WorkshopCheckInStatus.DRAFT,
-          revision: dto.expected_revision,
-        },
+      const result = await writeFrozenCheckIn(tx, {
+        tenantId,
+        orderId,
+        existing,
+        expectedRevision: dto.expected_revision,
         data: {
-          status: WorkshopCheckInStatus.COMPLETED,
-          revision: nextRevision,
           snapshot_json: snapshot,
           content_sha256: contentSha256,
-          completed_at: completedAt,
+          completed_at: signedAt,
           completed_by_user_id: completedByUserId,
           signed_by_name: signedByName,
           signed_at: signedAt,
@@ -538,18 +441,13 @@ export class WorkshopCheckInService {
         },
       });
 
-      if (count === 0) {
-        const latest = await tx.workshopCheckIn.findFirst({
-          where: { tenant_id: tenantId, workshop_order_id: orderId },
-        });
-        if (!latest) {
-          throw new NotFoundException('Workshop check-in not found');
-        }
-        if (latest.status === WorkshopCheckInStatus.COMPLETED) {
-          return this.assertCompletedSignatureMatches(
+      if (result.outcome === 'raced') {
+        if (result.latest.status === WorkshopCheckInStatus.COMPLETED) {
+          return assertCompletedSignatureMatches(
+            this.prisma,
             tenantId,
-            latest.id,
-            latest,
+            result.latest.id,
+            result.latest,
             dto,
           );
         }
@@ -559,200 +457,18 @@ export class WorkshopCheckInService {
         });
       }
 
-      const completed = await tx.workshopCheckIn.findFirst({
-        where: {
-          tenant_id: tenantId,
-          workshop_order_id: orderId,
-          status: WorkshopCheckInStatus.COMPLETED,
-          revision: nextRevision,
-        },
-      });
-      if (!completed) {
-        throw new ConflictException({
-          code: CHECK_IN_ERROR_CODES.CHECK_IN_CONFLICT,
-          message: 'Check-in completion raced with another request.',
-        });
-      }
-
-      return this.toResponse(completed);
+      return this.toResponse(result.completed);
     });
-  }
-
-  private async findSignatureMediaId(
-    tenantId: string,
-    checkInId: string,
-  ): Promise<string | null> {
-    const row = await this.prisma.workshopMedia.findFirst({
-      where: {
-        tenant_id: tenantId,
-        check_in_id: checkInId,
-        purpose: WorkshopMediaPurpose.CHECK_IN_SIGNATURE,
-      },
-      select: { id: true },
-    });
-    return row?.id ?? null;
   }
 
   private async toResponse(
     row: WorkshopCheckIn,
   ): Promise<WorkshopCheckInResponseDto> {
-    const signatureMediaId = await this.findSignatureMediaId(
+    const signatureMediaId = await findSignatureMediaId(
+      this.prisma,
       row.tenant_id,
       row.id,
     );
     return toWorkshopCheckInResponse(row, signatureMediaId);
-  }
-
-  private async assertCompletedSignatureMatches(
-    tenantId: string,
-    checkInId: string,
-    existing: WorkshopCheckIn,
-    dto: CompleteWorkshopCheckInDto,
-  ): Promise<WorkshopCheckInResponseDto> {
-    const storedMediaId = await this.findSignatureMediaId(tenantId, checkInId);
-    const nameMatches =
-      (existing.signed_by_name?.trim() ?? '') === dto.signed_by_name.trim();
-    const mediaMatches = storedMediaId === dto.signature_media_id;
-    if (!nameMatches || !mediaMatches) {
-      throw new ConflictException({
-        code: CHECK_IN_ERROR_CODES.CHECK_IN_CONFLICT,
-        message:
-          'Check-in was already completed with different signature evidence.',
-      });
-    }
-    return toWorkshopCheckInResponse(existing, storedMediaId);
-  }
-
-  private async ensureInspectionLinked(tenantId: string, checkInId: string) {
-    const snapshot = await this.prisma.workshopCheckIn.findFirst({
-      where: { tenant_id: tenantId, id: checkInId },
-    });
-    if (!snapshot) {
-      return null;
-    }
-    if (
-      snapshot.inspection_id ||
-      snapshot.status !== WorkshopCheckInStatus.DRAFT
-    ) {
-      return snapshot;
-    }
-
-    return this.prisma.$transaction(async (tx) => {
-      const locked = await lockWorkshopCheckInForUpdate(
-        tx,
-        tenantId,
-        checkInId,
-      );
-      if (!locked) {
-        return null;
-      }
-      if (
-        locked.inspection_id ||
-        locked.status !== WorkshopCheckInStatus.DRAFT
-      ) {
-        return tx.workshopCheckIn.findFirst({
-          where: { tenant_id: tenantId, id: checkInId },
-        });
-      }
-
-      await lockWorkshopOrderForUpdate(tx, tenantId, locked.workshop_order_id);
-      const inspectionId = await ensureAnnahmeInspectionForOrder(
-        tx,
-        tenantId,
-        locked.workshop_order_id,
-      );
-      if (!inspectionId) {
-        return tx.workshopCheckIn.findFirst({
-          where: { tenant_id: tenantId, id: checkInId },
-        });
-      }
-      const { count } = await tx.workshopCheckIn.updateMany({
-        where: {
-          tenant_id: tenantId,
-          id: checkInId,
-          status: WorkshopCheckInStatus.DRAFT,
-          inspection_id: null,
-        },
-        data: { inspection_id: inspectionId },
-      });
-      if (count === 0) {
-        const current = await tx.workshopCheckIn.findFirst({
-          where: { tenant_id: tenantId, id: checkInId },
-        });
-        if (current?.inspection_id) {
-          return current;
-        }
-        throw new ConflictException({
-          code: CHECK_IN_ERROR_CODES.CHECK_IN_CONFLICT,
-          message: 'Check-in changed while linking the reception checklist.',
-        });
-      }
-      return tx.workshopCheckIn.findFirst({
-        where: { tenant_id: tenantId, id: checkInId },
-      });
-    });
-  }
-
-  private async resolveCreateUniqueViolation(
-    tenantId: string,
-    orderId: string,
-    requestedId: string,
-  ): Promise<WorkshopCheckInResponseDto> {
-    const existingByOrder = await this.prisma.workshopCheckIn.findFirst({
-      where: { tenant_id: tenantId, workshop_order_id: orderId },
-    });
-    if (existingByOrder?.id === requestedId) {
-      const linked = await this.ensureInspectionLinked(
-        tenantId,
-        existingByOrder.id,
-      );
-      if (!linked) {
-        throw new NotFoundException('Workshop check-in not found');
-      }
-      return this.toResponse(linked);
-    }
-
-    throw new ConflictException({
-      code: CHECK_IN_ERROR_CODES.CHECK_IN_EXISTS,
-      message: 'This workshop order already has a check-in record.',
-      existing_check_in_id: existingByOrder?.id ?? null,
-    });
-  }
-
-  private async assertOrderInSite(
-    tenantId: string,
-    siteId: string,
-    orderId: string,
-  ): Promise<void> {
-    const order = await this.prisma.workshopOrder.findFirst({
-      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      select: { id: true },
-    });
-    if (!order) {
-      throw new NotFoundException('Workshop order not found');
-    }
-  }
-
-  private async findMutableOrder(
-    tenantId: string,
-    siteId: string,
-    orderId: string,
-  ) {
-    const order = await this.prisma.workshopOrder.findFirst({
-      where: { id: orderId, tenant_id: tenantId, site_id: siteId },
-      select: { id: true, status: true, odometer: true, fuel_level: true },
-    });
-    if (!order) {
-      throw new NotFoundException('Workshop order not found');
-    }
-    if (!CHECK_IN_ALLOWED_ORDER_STATUSES.has(order.status)) {
-      throw new UnprocessableEntityException({
-        code: CHECK_IN_ERROR_CODES.CHECK_IN_ORDER_STATUS,
-        message:
-          'Check-in is only available while the order is in intake or in progress.',
-        order_status: order.status,
-      });
-    }
-    return order;
   }
 }

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { useParams, Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { useSalesOrder } from '@/api/sales-orders'
 import { Button } from '@/components/ui/button'
 import { formatDate } from '@/lib/format'
@@ -39,7 +39,7 @@ export function SalesOrderHeaderActions({
   const { t } = useTranslation('sales')
 
   const navigate = useNavigate()
-  const role = useAuthSession().data?.activeRole
+  const access = useAccess()
 
   if (order.status === 'INVOICED') {
     return (
@@ -54,7 +54,7 @@ export function SalesOrderHeaderActions({
       action={createSalesOrderInvoiceAction(t)}
       record={order}
       runContext={{ navigate, onCreateInvoice }}
-      role={role}
+      access={access}
       variant="default"
       size="lg"
       className="gap-2 max-sm:min-h-11"
@@ -67,7 +67,7 @@ export function SalesOrderHeaderActions({
 function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
   const { t } = useTranslation('sales')
   const navigate = useNavigate()
-  const role = useAuthSession().data?.activeRole
+  const access = useAccess()
   const handleDelete = useSalesOrderDeleteHandler({
     onDeleted: () => navigate(APP_ROUTE_PATHS.salesOrders),
   })
@@ -85,7 +85,7 @@ function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
       action={deleteAction}
       record={order}
       runContext={runContext}
-      role={role}
+      access={access}
       className="max-sm:min-h-11"
     />
   )

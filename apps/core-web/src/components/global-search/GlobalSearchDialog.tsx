@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { MessageSquareText } from 'lucide-react'
 
+import type { Access } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
 import { executeEntityAction } from '@/features/actions/entity-action'
@@ -49,7 +51,12 @@ type PaletteSubPage = {
   items: PaletteContextAction[]
 }
 
-function getSessionSearchMeta(session: ReturnType<typeof useAuthSession>['data'], open: boolean) {
+function isCommandEntryVisible(access: Access | undefined, query: string, isSubPage: boolean) {
+  return canUseWorkshopCommand(access) && !query && !isSubPage
+}
+
+function useSessionSearchMeta(session: ReturnType<typeof useAuthSession>['data'], open: boolean) {
+  const access = useAccess()
   if (!session) return { recentKey: null, roleInfo: null, activeSiteId: null, searchScope: null }
   const recentKey = recentItemsKey(session.userId, session.activeTenant.id)
   const activeSiteId = session.activeSiteId ?? null
@@ -57,12 +64,12 @@ function getSessionSearchMeta(session: ReturnType<typeof useAuthSession>['data']
     recentKey,
     roleInfo: {
       platformRole: session.platformRole ?? null,
-      activeRole: session.activeRole,
+      access,
       capabilities: selectEffectiveCapabilities(session),
       bankReconciliationEnabled: Boolean(session.bankReconciliationEnabled),
     },
     activeSiteId,
-    searchScope: open ? JSON.stringify([recentKey, activeSiteId, session.activeRole]) : null,
+    searchScope: open ? JSON.stringify([recentKey, activeSiteId, access.permissionsVersion]) : null,
   }
 }
 
@@ -365,7 +372,7 @@ function SearchPalette({
   const newTabRef = React.useRef(false)
   const navigate = useNavigate()
   const authSession = useAuthSession().data
-  const sessionMeta = getSessionSearchMeta(authSession, open)
+  const sessionMeta = useSessionSearchMeta(authSession, open)
   const sites = useMySites().data ?? []
   const searchResults = useGlobalSearch(search, sessionMeta.searchScope)
   const recent = useRecentItems(sessionMeta.recentKey, open)
@@ -405,10 +412,7 @@ function SearchPalette({
     (action, view) => executeEntityAction(savedViewActions.actions[action], view, savedViewActions.context),
     savedViewActions.isOfflineError,
   )
-  const commandEntryVisible =
-    canUseWorkshopCommand(sessionMeta.roleInfo?.activeRole) &&
-    !query &&
-    !subPage.isSubPage
+  const commandEntryVisible = isCommandEntryVisible(sessionMeta.roleInfo?.access, query, subPage.isSubPage)
 
   const openHref = (href: string) => {
     const inNewTab = newTabRef.current

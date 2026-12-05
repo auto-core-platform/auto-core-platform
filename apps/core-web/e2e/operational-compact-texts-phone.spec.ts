@@ -615,9 +615,7 @@ test.describe('AUT-1033: Remaining page subtitles and helper sentences', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board'), (route) =>
       route.fulfill(json({ data: [] })),
     )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), (route) =>
-      route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 10, pageCount: 1 } })),
-    )
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap/count'), (route) =>
       route.fulfill(json({ count: 0 })),
     )

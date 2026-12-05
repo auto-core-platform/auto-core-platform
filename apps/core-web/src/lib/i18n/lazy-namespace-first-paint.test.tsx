@@ -3,10 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { accessForRole } from '@/access/test-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
-import { useDueTyreSets, useTyreSet, useTyreSets, useTyreSetsByCustomer, useTyreSetsByVehicle } from '@/api/tyre-storage'
+import { useDueTyreSets, useTyreSet, useTyreSetsByCustomer, useTyreSetsByVehicle } from '@/api/tyre-storage'
+import { useTyreSetListState } from '@/api/tyre-storage-list'
 import { useLocations } from '@/api/locations'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
 import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
@@ -48,7 +50,6 @@ vi.mock('@/api/auth-session', async (importOriginal) => {
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))
 vi.mock('@/api/tyre-storage', () => ({
-  useTyreSets: vi.fn(),
   useDueTyreSets: vi.fn(),
   useTyreSet: vi.fn(),
   useTyreSetsByVehicle: vi.fn(),
@@ -57,6 +58,7 @@ vi.mock('@/api/tyre-storage', () => ({
   useCreateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
   useUpdateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
+vi.mock('@/api/tyre-storage-list', () => ({ useTyreSetListState: vi.fn() }))
 vi.mock('@/api/customers')
 vi.mock('@/pages/vehicles/useVehicleDetailMutations', () => ({
   useVehicleFieldSaves: () => ({
@@ -74,9 +76,10 @@ vi.mock('@/components/vehicles/VehicleGewaehrleistungSection', () => ({ VehicleG
 vi.mock('@/features/tyre-storage/TyreSetFormDialog', () => ({
   TyreSetFormDialog: () => null,
 }))
-vi.mock('@/features/actions/use-auth-role', () => ({
-  useAuthRole: () => 'ADMIN',
+vi.mock('@/features/actions/use-action-access', () => ({
+  useActionAccess: () => accessForRole('ADMIN'),
 }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/locations', () => ({ useLocations: vi.fn() }))
 vi.mock('@/api/usePurchaseInvoices')
 vi.mock('@/api/vehicle-stock-list', () => ({ useVehicleStockListState: vi.fn() }))
@@ -189,7 +192,7 @@ describe('lazy namespace first paint (AUT-945)', () => {
   })
 
   it('hard-reloads tyre storage with German copy, not raw inventory keys', async () => {
-    vi.mocked(useTyreSets).mockReturnValue({ data: { data: [], meta: { pageCount: 1 } }, isLoading: false } as never)
+    vi.mocked(useTyreSetListState).mockReturnValue({ rows: [], tableProps: { pageCount: 1, isLoading: false } } as never)
     vi.mocked(useDueTyreSets).mockReturnValue({ data: { data: [] }, isLoading: false } as never)
     vi.mocked(useLocations).mockReturnValue({ data: [] } as never)
 
@@ -520,7 +523,7 @@ describe('lazy namespace first paint (AUT-945)', () => {
       isLoading: false,
     } as never)
 
-    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" activeRole="OWNER" />)
+    render(<InvoiceSettlementActions invoiceId="inv-1" invoiceStatus="ISSUED" access={accessForRole('OWNER')} />)
     expect(document.body.textContent).not.toMatch(/settlement\.fiscalOff/)
     expect(await screen.findByText(deFinance.settlement.fiscalOff)).toBeInTheDocument()
   })

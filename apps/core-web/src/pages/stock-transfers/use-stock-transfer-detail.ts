@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useAuth } from '@/auth/AuthProvider'
 import { useInventory } from '@/api/inventory'
@@ -53,10 +54,11 @@ export function useTransferAccess(id: string, transfer: StockTransfer | undefine
   )
 
   const session = sessionQuery.data
+  const viewerAccess = useAccess()
   const access = getTransferAccess(transfer, memberSiteIds, {
     activeSiteId: session?.activeSiteId ?? null,
     currentUserId: session?.userId ?? user?.uid ?? null,
-    activeRole: session?.activeRole ?? null,
+    access: viewerAccess,
   })
 
   return { access, memberSiteIds }

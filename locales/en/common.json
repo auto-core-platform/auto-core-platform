@@ -592,5 +592,9 @@
     "correctionNote": "Correction of legacy document {{number}}",
     "pdfError": "Could not load the original PDF",
     "loadMore": "Load more"
+  },
+  "access": {
+    "none": "No access",
+    "loadFailed": "Access could not be loaded."
   }
 }

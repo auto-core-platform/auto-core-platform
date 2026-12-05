@@ -2,6 +2,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import deHr from '../../../../../locales/de/hr.json'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { LeaveBookingSheet } from './LeaveBookingSheet'
 
@@ -10,6 +12,12 @@ registerGermanUiForTests()
 const apiMocks = vi.hoisted(() => ({
   useCreateLeave: vi.fn(),
   useCreateEmployeeLeave: vi.fn(),
+}))
+
+const session = vi.hoisted(() => ({ role: 'SALES' as FixtureRole }))
+
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(session.role),
 }))
 
 vi.mock('@/api/hr', () => ({
@@ -47,11 +55,11 @@ describe('LeaveBookingSheet', () => {
     vi.setSystemTime(new Date('2026-08-23T23:30:00.000Z'))
     setupMutations()
 
+    session.role = 'SALES'
     render(
       <LeaveBookingSheet
         open
         onOpenChange={vi.fn()}
-        activeRole='SALES'
         employee={employees[0]}
         employees={employees}
         timezone='Europe/Vienna'
@@ -66,11 +74,11 @@ describe('LeaveBookingSheet', () => {
     const { createLeave } = setupMutations()
     const onOpenChange = vi.fn()
 
+    session.role = 'SALES'
     render(
       <LeaveBookingSheet
         open
         onOpenChange={onOpenChange}
-        activeRole='SALES'
         employee={employees[0]}
         employees={employees}
         initialStartOn='2026-08-24'
@@ -94,11 +102,11 @@ describe('LeaveBookingSheet', () => {
   it('submits manager leave with the selected employee id', async () => {
     const { createEmployeeLeave } = setupMutations()
 
+    session.role = 'ADMIN'
     render(
       <LeaveBookingSheet
         open
         onOpenChange={vi.fn()}
-        activeRole='ADMIN'
         employee={employees[0]}
         employees={employees}
         initialEmployeeId='employee-2'
@@ -129,11 +137,11 @@ describe('LeaveBookingSheet', () => {
     apiMocks.useCreateEmployeeLeave.mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
     const onOpenChange = vi.fn()
 
+    session.role = 'SALES'
     render(
       <LeaveBookingSheet
         open
         onOpenChange={onOpenChange}
-        activeRole='SALES'
         employee={employees[0]}
         employees={employees}
         initialStartOn='2026-08-24'

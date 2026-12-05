@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import type { TyreSet } from '@/api/tyre-storage'
 import { measurement } from '@/features/tyre-report/tyre-report.test-fixtures'
@@ -9,16 +10,17 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import deInventory from '../../../../../locales/de/inventory.json'
 import deEnums from '../../../../../locales/de/enums.json'
 import TyreSetDetailPage from './TyreSetDetailPage'
+import type { FixtureRole } from '@/access/role-permissions'
 
 const state = vi.hoisted(() => ({
-  role: 'ADMIN' as string | undefined,
+  role: 'ADMIN' as FixtureRole | null,
   tyreSet: {} as TyreSet,
   isLoading: false,
   isError: false,
   sites: [] as { id: string; code: string; name: string; legalEntityId: string }[],
 }))
 const { useLocations, refetch } = vi.hoisted(() => ({ useLocations: vi.fn(() => ({ data: [] })), refetch: vi.fn() }))
-vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: state.role } }) }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(state.role) }))
 vi.mock('@/api/sites', () => ({ useMySites: () => ({ data: state.sites }) }))
 vi.mock('@/api/tyre-storage', () => ({
   useTyreSet: () => ({ data: state.isError || state.isLoading ? undefined : state.tyreSet, isLoading: state.isLoading, isError: state.isError, refetch }),
@@ -42,7 +44,7 @@ beforeEach(() => {
   state.role = 'ADMIN'
   state.sites = [{ id: 'site-1', code: 'W1', name: 'Filiale Wien', legalEntityId: 'le-1' }]
   state.tyreSet = {
-    id: 'set-1', customerId: 'customer-1', vehicleId: 'vehicle-1', siteId: 'site-1', locationId: 'rack-1',
+    id: 'set-1', number: 'TS-000042', customerId: 'customer-1', vehicleId: 'vehicle-1', siteId: 'site-1', locationId: 'rack-1',
     label: 'Winter', season: 'WINTER', tyreCount: 4, rimType: 'NONE', status: 'IN_STORAGE', dotCodes: [], events: [],
   }
 })
@@ -187,7 +189,7 @@ describe('TyreSetDetailPage', () => {
     expect(screen.queryByText(/Entsorgt am/)).not.toBeInTheDocument()
   })
 
-  it.each(['OWNER', 'ADMIN', 'SALES', 'TECH'])('offers the registered inspection action to %s and opens the dialog via URL', async (role) => {
+  it.each(['OWNER', 'ADMIN', 'SALES', 'TECH'] as const)('offers the registered inspection action to %s and opens the dialog via URL', async (role) => {
     state.role = role
     renderPage('?tab=history')
     const button = await screen.findByRole('button', { name: 'Reifenmessung erfassen' })
@@ -209,7 +211,7 @@ describe('TyreSetDetailPage', () => {
     expect(screen.getByLabelText('Current URL')).toHaveTextContent('?tab=history')
   })
 
-  it.each(['TECH', 'VIEWER', undefined])('hides ordinary hotel write actions for %s', async (role) => {
+  it.each(['TECH', null] as const)('hides ordinary hotel write actions for %s', async (role) => {
     state.role = role
     renderPage()
     await screen.findByRole('heading', { name: 'Winter' })
@@ -264,7 +266,7 @@ describe('TyreSetDetailPage', () => {
     expect(screen.getByLabelText('Current URL')).toHaveTextContent('?tab=history')
   })
 
-  it.each(['OWNER', 'ADMIN', 'SALES'])('keeps existing write actions for %s', async (role) => {
+  it.each(['OWNER', 'ADMIN', 'SALES'] as const)('keeps existing write actions for %s', async (role) => {
     state.role = role
     renderPage()
     expect(await screen.findByRole('button', { name: deInventory.actions.edit })).toBeVisible()
@@ -273,7 +275,7 @@ describe('TyreSetDetailPage', () => {
     expect(screen.getByRole('button', { name: deInventory.actions.dispose })).toBeVisible()
   })
 
-  it.each(['VIEWER', undefined])('blocks palette inspection for unauthorized role %s', async (role) => {
+  it.each([null])('blocks palette inspection for unauthorized role %s', async (role) => {
     state.role = role
     renderPage('?action=recordTyreMeasurement')
     await screen.findByRole('heading', { name: 'Winter' })

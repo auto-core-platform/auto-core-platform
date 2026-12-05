@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as vehicleStockApi from '@/api/vehicle-stock'
 import { downloadCsv } from '@/lib/csv'
-import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { useAccess } from '@/access/use-access'
+import { accessForRole } from '@/access/test-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useGlobalSearchPaletteContext } from '@/components/global-search/use-global-search-palette-context'
 import VehicleStockReportsPage from './VehicleStockReportsPage'
@@ -15,7 +16,7 @@ vi.mock('@/api/auth-session', async (importOriginal) => ({ ...(await importOrigi
 vi.mock('@/components/global-search/use-global-search-record-data', () => ({
   useGlobalSearchRecordData: () => ({ isLoadingContext: false }),
 }))
-vi.mock('@/features/actions/use-active-session-role', () => ({ useActiveSessionRole: vi.fn() }))
+vi.mock('@/access/use-access', () => ({ useAccess: vi.fn(), useRetryAccess: vi.fn() }))
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
 
@@ -37,7 +38,7 @@ describe('VehicleStockReportsPage registry actions (AUT-1167)', () => {
   afterEach(cleanup)
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(useActiveSessionRole).mockReturnValue('ADMIN')
+    vi.mocked(useAccess).mockReturnValue(accessForRole('ADMIN'))
     vi.mocked(vehicleStockApi.useVehicleStockAgeReport).mockReturnValue({
       data: {
         data: [ageRow],
@@ -80,12 +81,12 @@ describe('VehicleStockReportsPage registry actions (AUT-1167)', () => {
     expect(vehicleStockApi.useVehicleStockAgeReport).toHaveBeenLastCalledWith(expect.objectContaining({ page: 2 }))
   })
 
-  it('keeps the actions for TECH as before and hides them without a role', () => {
-    vi.mocked(useActiveSessionRole).mockReturnValue('TECH')
+  it('keeps the actions for SALES and hides them for a member without access', () => {
+    vi.mocked(useAccess).mockReturnValue(accessForRole('SALES'))
     renderPage()
     expect(document.querySelectorAll('[data-action-id]').length).toBeGreaterThan(0)
     cleanup()
-    vi.mocked(useActiveSessionRole).mockReturnValue('')
+    vi.mocked(useAccess).mockReturnValue(accessForRole(null))
     renderPage('/vehicle-stock/reports?action=vehicleStockReports.exportCsv')
     expect(document.querySelectorAll('[data-action-id]')).toHaveLength(0)
     expect(downloadCsv).not.toHaveBeenCalled()

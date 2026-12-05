@@ -29,15 +29,16 @@ import { summarizeTyreSetWheels } from './tyre-set-wheel-summary.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { validateTyreThresholdOverrides } from '../tyre-measurement/tyre-thresholds.js';
 import { createTyreMeasurementRow } from '../tyre-measurement/tyre-measurement-create.js';
-import { toTyreMeasurementResponse } from '../tyre-measurement/tyre-measurement-response.js';
 import { requireActiveCurrentUser } from '../site/site.authorization.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import {
   loadLatestTyreMeasurements,
+  withLatestMeasurement,
   type TyreMeasurementWithWheels,
 } from './tyre-set-latest-measurement.js';
 import { queryTyreSetsForList } from './tyre-set-list.read.js';
 import { toTyreSetListRowDto } from './tyre-set-list.mapper.js';
+import { allocateTyreSetNumber } from './tyre-set-number.js';
 import {
   DUE_FOR_SWAP_CSV_HEADER,
   dueForSwapCsvLine,
@@ -143,6 +144,10 @@ export class TyreStorageService {
       winter_swap_month: dto.winterSwapMonth,
       winter_swap_day: dto.winterSwapDay,
       due_for_swap_days: dto.dueForSwapDays,
+      tyre_qr_scan_enabled: dto.tyreQrScanEnabled,
+      tyre_prepare_list_enabled: dto.tyrePrepareListEnabled,
+      tyre_storage_receipt_enabled: dto.tyreStorageReceiptEnabled,
+      prepare_lead_working_days: dto.prepareLeadWorkingDays,
       ...(overrides === undefined
         ? {}
         : { recommendation_overrides: overrides }),
@@ -419,15 +424,21 @@ export class TyreStorageService {
     const setData = buildTyreSetCreateData(dto, ctx, planned, idempotency);
 
     return this.prisma.$transaction(async (tx) => {
+      const number = await allocateTyreSetNumber(tx, tenantId);
       const set = await tx.tyreSet.create({
         data: measured
           ? {
               ...setData,
+              number,
               status: 'NEW',
               location_id: null,
               stored_since: null,
             }
-          : { ...setData, ...(dto.locationId ? { stored_since: now } : {}) },
+          : {
+              ...setData,
+              number,
+              ...(dto.locationId ? { stored_since: now } : {}),
+            },
       });
       if (measured) {
         await this.writeLocationEvent(tx, {
@@ -926,6 +937,10 @@ export class TyreStorageService {
       winterSwapMonth: settings.winter_swap_month,
       winterSwapDay: settings.winter_swap_day,
       dueForSwapDays: settings.due_for_swap_days,
+      tyreQrScanEnabled: settings.tyre_qr_scan_enabled,
+      tyrePrepareListEnabled: settings.tyre_prepare_list_enabled,
+      tyreStorageReceiptEnabled: settings.tyre_storage_receipt_enabled,
+      prepareLeadWorkingDays: settings.prepare_lead_working_days,
       recommendationOverrides: validateTyreThresholdOverrides(
         settings.recommendation_overrides ?? {},
       ),
@@ -950,18 +965,6 @@ export class TyreStorageService {
       })),
     };
   }
-}
-
-function withLatestMeasurement(
-  row: TyreSetResponseDto,
-  measurement: TyreMeasurementWithWheels | undefined,
-): TyreSetResponseDto {
-  return {
-    ...row,
-    latestMeasurement: measurement
-      ? toTyreMeasurementResponse(measurement)
-      : null,
-  };
 }
 
 async function lockMeasuredSite(
@@ -1025,7 +1028,7 @@ function buildTyreSetCreateData(
   ctx: { tenantId: string; siteId: string; userId: string | null },
   planned: Date | null,
   idempotency: TyreSetCreateIdempotency | null,
-): Prisma.TyreSetUncheckedCreateInput {
+): Omit<Prisma.TyreSetUncheckedCreateInput, 'number'> {
   return {
     tenant_id: ctx.tenantId,
     customer_id: dto.customerId,

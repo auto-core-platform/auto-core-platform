@@ -592,5 +592,9 @@
     "correctionNote": "Korrektur zu Altbeleg {{number}}",
     "pdfError": "Original-PDF konnte nicht geladen werden",
     "loadMore": "Mehr laden"
+  },
+  "access": {
+    "none": "Kein Zugriff",
+    "loadFailed": "Zugriff konnte nicht geladen werden."
   }
 }
