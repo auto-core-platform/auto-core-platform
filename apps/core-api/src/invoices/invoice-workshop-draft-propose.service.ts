@@ -254,7 +254,7 @@ export class InvoiceWorkshopDraftProposeService {
       siteId,
       shopSupplies,
     );
-    const digest = this.digestBillableLines(order, tenantId);
+    const digest = this.digestBillableLines(order, tenantId, shopSupplies);
     return { preview, digest };
   }
 
@@ -296,8 +296,13 @@ export class InvoiceWorkshopDraftProposeService {
   private digestBillableLines(
     order: WorkshopOrderForDraftInvoice,
     tenantId: string,
+    shopSupplies: ShopSuppliesSettings | null,
   ): string {
-    const { lineItems } = buildDraftInvoiceLinesFromOrder(order, tenantId);
+    const { lineItems } = buildDraftInvoiceLinesFromOrder(
+      order,
+      tenantId,
+      shopSupplies,
+    );
     const payload = lineItems.map((line) => ({
       description: line.description,
       quantity: String(line.quantity),

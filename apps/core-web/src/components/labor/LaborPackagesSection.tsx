@@ -70,12 +70,12 @@ export function LaborPackagesSection() {
             const latest = latestVersion(pkg)
             return (
               <li key={pkg.id} className="flex flex-wrap items-center gap-2 p-3" data-testid={`labor-package-${pkg.code}`}>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate font-medium">
+                <div className="min-w-0 basis-full sm:basis-0 sm:flex-1">
+                  <p className="break-words font-medium">
                     {pkg.code} · {pkg.name}
                   </p>
                   <p className="text-xs text-muted-foreground">
-                    {t('labor.packages.versionSummary', { version: latest?.version ?? 0, count: pkg.versions.length })}
+                    {t('labor.packages.versionSummary', { version: latest?.version ?? 0 })}
                     {latest?.fixed_price_net ? ` · ${formatCurrency(Number(latest.fixed_price_net))}` : ''}
                     {pkg.is_active ? '' : ` · ${t('labor.packages.inactive')}`}
                   </p>
@@ -145,6 +145,14 @@ function PackageDialog({ editing, onClose }: { editing: Editing; onClose: () => 
             {editing.mode === 'create' ? t('labor.packages.create') : t('labor.packages.newVersionFor', { code: editing.pkg.code })}
           </DialogTitle>
         </DialogHeader>
+        {touched && (headerMissing || errors.length > 0) ? (
+          <ul className="space-y-0.5 rounded-md border border-destructive/40 p-2 text-sm text-destructive" role="alert" data-testid="package-errors">
+            {headerMissing ? <li>{t('labor.packages.errors.header')}</li> : null}
+            {errors.map((error) => (
+              <li key={error}>{t(`labor.packages.errors.${error}`)}</li>
+            ))}
+          </ul>
+        ) : null}
         {editing.mode === 'create' ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-1">
@@ -157,8 +165,7 @@ function PackageDialog({ editing, onClose }: { editing: Editing; onClose: () => 
             </div>
           </div>
         ) : null}
-        <PackageVersionFields form={form} onChange={setForm} errors={touched ? errors : []} />
-        {touched && headerMissing ? <p className="text-sm text-destructive">{t('labor.packages.errors.header')}</p> : null}
+        <PackageVersionFields form={form} onChange={setForm} />
         <DialogFooter>
           <Button type="button" variant="outline" className="min-h-11" onClick={onClose}>
             {t('labor.packages.cancel')}

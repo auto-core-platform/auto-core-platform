@@ -669,7 +669,7 @@
       "create": "Paket anlegen",
       "loading": "Lädt …",
       "empty": "Noch keine Arbeitspakete",
-      "versionSummary": "Version {{version}} · {{count}} Version(en)",
+      "versionSummary": "Version {{version}}",
       "inactive": "inaktiv",
       "newVersion": "Neue Version",
       "newVersionFor": "Neue Version für {{code}}",

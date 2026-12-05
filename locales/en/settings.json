@@ -669,7 +669,7 @@
       "create": "Create package",
       "loading": "Loading…",
       "empty": "No labor packages yet",
-      "versionSummary": "Version {{version}} · {{count}} version(s)",
+      "versionSummary": "Version {{version}}",
       "inactive": "inactive",
       "newVersion": "New version",
       "newVersionFor": "New version for {{code}}",

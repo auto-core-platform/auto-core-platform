@@ -4,7 +4,6 @@ import {
   emptyPackageItem,
   type PackageItemForm,
   type PackageItemType,
-  type PackageVersionError,
   type PackageVersionForm,
 } from '@/components/settings/labor-package-model'
 import { Button } from '@/components/ui/button'
@@ -27,11 +26,9 @@ function Field({ id, label, ...props }: { id: string; label: string } & React.Co
 export function PackageVersionFields({
   form,
   onChange,
-  errors,
 }: {
   form: PackageVersionForm
   onChange: (form: PackageVersionForm) => void
-  errors: PackageVersionError[]
 }) {
   const { t } = useTranslation('settings')
   const set = (patch: Partial<PackageVersionForm>) => onChange({ ...form, ...patch })
@@ -85,13 +82,6 @@ export function PackageVersionFields({
           {t('labor.packages.addItem')}
         </Button>
       </div>
-      {errors.length > 0 ? (
-        <ul className="text-sm text-destructive" role="alert">
-          {errors.map((error) => (
-            <li key={error}>{t(`labor.packages.errors.${error}`)}</li>
-          ))}
-        </ul>
-      ) : null}
     </div>
   )
 }

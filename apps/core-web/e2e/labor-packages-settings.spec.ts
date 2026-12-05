@@ -62,7 +62,9 @@ test.describe('Labor packages and shop supplies settings', () => {
     await new AutoCorePage(page, DE_SETTINGS.page.title).navigate('/settings/labor');
     await page.getByRole('button', { name: 'Paket anlegen' }).click();
     await page.getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.getByText('Code und Name angeben')).toBeVisible();
+    const error = page.getByText('Code und Name angeben');
+    await error.scrollIntoViewIfNeeded();
+    await expect(error).toBeInViewport();
     await testInfo.attach('labor-package-error-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
@@ -82,7 +84,7 @@ test.describe('Labor packages and shop supplies settings', () => {
         await route.fulfill({
           status: 200,
           contentType: 'application/json',
-          body: JSON.stringify({ ...entity, shop_supplies_enabled: true, shop_supplies_percent: '5.00' }),
+          body: JSON.stringify({ ...entity, shop_supplies_enabled: true, shop_supplies_percent: '5.00', shop_supplies_base: 'LABOR' }),
         });
         return;
       }
@@ -91,12 +93,17 @@ test.describe('Labor packages and shop supplies settings', () => {
     await new AutoCorePage(page, DE_SETTINGS.page.title).navigate('/settings/legal-entities');
     await page.locator('#shop-supplies-enabled').click();
     await page.locator('#shop-supplies-percent').fill('5');
-    await testInfo.attach('shop-supplies-card-de-375', {
+    await page.locator('#shop-supplies-base').click();
+    await page.getByRole('option', { name: 'Nur Arbeit' }).click();
+    await page.getByRole('button', { name: 'Speichern' }).first().click();
+    await expect.poll(() => patched?.shopSuppliesPercent).toBe(5);
+    expect(patched?.shopSuppliesBase).toBe('LABOR');
+    await expect(page.getByText('Kleinmaterial-Einstellungen gespeichert')).toBeVisible();
+    await page.locator('#shop-supplies-percent').scrollIntoViewIfNeeded();
+    await testInfo.attach('shop-supplies-card-saved-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });
-    await page.getByRole('button', { name: 'Speichern' }).first().click();
-    await expect.poll(() => patched?.shopSuppliesPercent).toBe(5);
     expect(patched?.shopSuppliesEnabled).toBe(true);
   });
 
