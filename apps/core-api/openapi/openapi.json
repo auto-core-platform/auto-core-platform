@@ -46140,6 +46140,20 @@
           },
           "dueForSwapDays": {
             "type": "number"
+          },
+          "tyreQrScanEnabled": {
+            "type": "boolean"
+          },
+          "tyrePrepareListEnabled": {
+            "type": "boolean"
+          },
+          "tyreStorageReceiptEnabled": {
+            "type": "boolean"
+          },
+          "prepareLeadWorkingDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10
           }
         },
         "required": [
@@ -46148,7 +46162,11 @@
           "summerSwapDay",
           "winterSwapMonth",
           "winterSwapDay",
-          "dueForSwapDays"
+          "dueForSwapDays",
+          "tyreQrScanEnabled",
+          "tyrePrepareListEnabled",
+          "tyreStorageReceiptEnabled",
+          "prepareLeadWorkingDays"
         ]
       },
       "UpdateTyreStorageSettingsDto": {
@@ -46197,6 +46215,20 @@
             "type": "number",
             "minimum": 1,
             "maximum": 180
+          },
+          "tyreQrScanEnabled": {
+            "type": "boolean"
+          },
+          "tyrePrepareListEnabled": {
+            "type": "boolean"
+          },
+          "tyreStorageReceiptEnabled": {
+            "type": "boolean"
+          },
+          "prepareLeadWorkingDays": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 10
           }
         },
         "required": [

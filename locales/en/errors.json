@@ -532,6 +532,7 @@
     "TYRE_MEASUREMENT_ORDER_MISMATCH": "The workshop order belongs to a different vehicle than this tire set. Check the order and try again.",
     "TYRE_MEASUREMENT_PARENT_NOT_FOUND": "The associated record for this tire measurement was not found. Reload the page and check the association.",
     "TYRE_MEASUREMENT_VEHICLE_REQUIRED": "Tread readings require a tire set linked to a vehicle. Link a vehicle to the set first.",
+    "TYRE_PREPARE_NO_WORKING_DAY": "No working day found. Check opening hours and holidays.",
     "TYRE_RECEIPT_FROZEN": "The storage receipt has already been created. A signature can only be added before it is created; a later signature needs a new check-in.",
     "TYRE_RECEIPT_LEGAL_TEXT_MISSING": "The legal texts for the storage receipt are not configured. Please contact support.",
     "TYRE_RECEIPT_SIGNATURE_INVALID": "The signature image is invalid. Please sign again.",
