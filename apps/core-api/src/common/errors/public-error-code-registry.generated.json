@@ -2283,6 +2283,18 @@
       "public": true,
       "params": []
     },
+    "TYRE_RECEIPT_FROZEN": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_LEGAL_TEXT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_SIGNATURE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_CODE_AMBIGUOUS": {
       "public": true,
       "params": []

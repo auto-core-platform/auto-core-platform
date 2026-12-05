@@ -17871,7 +17871,7 @@
             }
           },
           "409": {
-            "description": "Bay is referenced by workshop orders"
+            "description": "Bay is referenced by workshop orders, tasks or booking requests"
           }
         },
         "tags": [
@@ -20515,6 +20515,147 @@
           }
         },
         "summary": "Undo the prepared mark (the row is kept)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/events/{eventId}/receipt": {
+      "post": {
+        "operationId": "TyreReceiptController_generate",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreReceiptResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Generate the frozen Einlagerungsschein PDF (idempotent)",
+        "tags": [
+          "tyre-sets"
+        ]
+      },
+      "get": {
+        "operationId": "TyreReceiptController_download",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Download the frozen Einlagerungsschein PDF",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/events/{eventId}/receipt/signature": {
+      "post": {
+        "operationId": "TyreReceiptController_addSignature",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "signerName",
+                  "signature"
+                ],
+                "properties": {
+                  "signerName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "signature": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PNG image of the signature (no stroke data)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreReceiptSignatureResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Attach the optional customer signature (before the receipt is generated)",
         "tags": [
           "tyre-sets"
         ]
@@ -50519,6 +50660,77 @@
           "tyreSetId",
           "workshopOrderId",
           "prepared"
+        ]
+      },
+      "TyreReceiptResponseDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "receiptNo": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "READY",
+              "PENDING"
+            ],
+            "description": "PENDING: queued for the PDF worker; repeat the request later"
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true,
+            "description": "sha256 of the frozen PDF bytes"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "legalVersion": {
+            "type": "string",
+            "example": "tyre-storage-receipt-v1.0",
+            "nullable": true
+          },
+          "signed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "eventId",
+          "receiptNo",
+          "status",
+          "sha256",
+          "generatedAt",
+          "legalVersion",
+          "signed"
+        ]
+      },
+      "TyreReceiptSignatureResponseDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "signed": {
+            "type": "boolean"
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acknowledgementVersion": {
+            "type": "string",
+            "example": "tyre-storage-receipt-ack-v1.0"
+          }
+        },
+        "required": [
+          "eventId",
+          "signed",
+          "signedAt",
+          "acknowledgementVersion"
         ]
       },
       "CreateTyreMeasurementDto": {

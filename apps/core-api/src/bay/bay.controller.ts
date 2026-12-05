@@ -61,7 +61,10 @@ export class BayController {
 
   @Delete(':id')
   @ApiOkResponse({ type: BayDeleteResponseDto })
-  @ApiConflictResponse({ description: 'Bay is referenced by workshop orders' })
+  @ApiConflictResponse({
+    description:
+      'Bay is referenced by workshop orders, tasks or booking requests',
+  })
   remove(@Param('id') id: string) {
     return this.bayService.remove(id);
   }
