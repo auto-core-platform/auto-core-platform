@@ -4,8 +4,10 @@ export {
 } from './list-cursor.constants.js';
 export {
   cappedCatalogItemListCount,
+  cappedCreditNoteListCount,
   cappedCustomerListCount,
   cappedInvoiceListCount,
+  cappedPurchaseInvoiceListCount,
   cappedSalesOrderListCount,
   cappedVehicleListCount,
   cappedWorkshopEstimateListCount,

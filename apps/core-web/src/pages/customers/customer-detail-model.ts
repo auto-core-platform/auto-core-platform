@@ -87,6 +87,8 @@ export type InvoiceSummary = {
 }
 
 export type CustomerDetailResponse = Customer & {
+  /** The different payer, prefilled on new workshop orders. */
+  default_bill_to_customer?: components['schemas']['CustomerBillToSummaryDto'] | null
   sales_orders?: SalesOrderSummary[]
   workshop_orders?: WorkshopOrderSummary[]
   invoices?: InvoiceSummary[]

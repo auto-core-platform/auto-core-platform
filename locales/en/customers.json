@@ -330,5 +330,16 @@
     "pinFailed": "Could not update pin state. Please try again.",
     "deleteSuccess": "Note deleted.",
     "deleteFailed": "Could not delete note. Please try again."
+  },
+  "billTo": {
+    "label": "Bill-to customer (different)",
+    "none": "No different payer",
+    "search": "Search customers…",
+    "loading": "Loading…",
+    "empty": "No customer found.",
+    "clear": "Remove payer",
+    "saved": "Bill-to customer saved",
+    "saveFailed": "Bill-to customer not saved",
+    "change": "Change"
   }
 }

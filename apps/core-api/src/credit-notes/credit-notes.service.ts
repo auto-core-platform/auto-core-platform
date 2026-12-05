@@ -13,6 +13,7 @@ import {
   type CreditNoteItem,
   type Invoice,
 } from '@prisma/client';
+import { buildCreditNoteListWhere } from './credit-note-list-cursor.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   bindStatusUpdateMany,
@@ -240,23 +241,7 @@ export class CreditNotesService {
     );
     const page = query.page ?? 1;
     const limit = query.limit ?? 25;
-    const search = query.search?.trim();
-
-    const where: Prisma.CreditNoteWhereInput = {
-      tenant_id: tenantId,
-      site_id: siteId,
-      ...(query.originalInvoiceId
-        ? { original_invoice_id: query.originalInvoiceId }
-        : {}),
-      ...(search
-        ? {
-            OR: [
-              { credit_number: { contains: search, mode: 'insensitive' } },
-              { reason: { contains: search, mode: 'insensitive' } },
-            ],
-          }
-        : {}),
-    };
+    const where = buildCreditNoteListWhere(tenantId, siteId, query);
 
     const [rows, total] = await this.prisma.$transaction([
       this.prisma.creditNote.findMany({
@@ -269,6 +254,25 @@ export class CreditNotesService {
       this.prisma.creditNote.count({ where }),
     ]);
 
+    const data = await this.serializeListRows(tenantId, siteId, rows);
+
+    return {
+      data,
+      meta: {
+        total,
+        page,
+        pageSize: limit,
+        pageCount: Math.ceil(total / limit),
+      },
+    };
+  }
+
+  /** Serializes list rows (offset and cursor mode) with the original invoice snapshot and prior credits. */
+  async serializeListRows(
+    tenantId: string,
+    siteId: string,
+    rows: (CreditNote & { items: CreditNoteItem[] })[],
+  ) {
     const invoiceIds = [...new Set(rows.map((row) => row.original_invoice_id))];
     const [invoices, priorCreditsByInvoice, timeZone] = await Promise.all([
       this.prisma.invoice.findMany({
@@ -280,7 +284,7 @@ export class CreditNotesService {
     const invoiceById = new Map(
       invoices.map((invoice) => [invoice.id, invoice]),
     );
-    const data = rows.map((row) => {
+    return rows.map((row) => {
       const invoice = invoiceById.get(row.original_invoice_id);
       return this.serializeCreditNote(
         row,
@@ -289,16 +293,6 @@ export class CreditNotesService {
         timeZone,
       );
     });
-
-    return {
-      data,
-      meta: {
-        total,
-        page,
-        pageSize: limit,
-        pageCount: Math.ceil(total / limit),
-      },
-    };
   }
 
   async findOne(id: string) {

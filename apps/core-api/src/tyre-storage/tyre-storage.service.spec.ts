@@ -319,6 +319,76 @@ describe('TyreStorageService', () => {
     });
   });
 
+  describe('listDueForSwap next workshop order (AUT-1123)', () => {
+    const dueRow = (n: number) => ({
+      id: `set-${n}`,
+      tenant_id: tenantId,
+      site_id: siteId,
+      vehicle_id: `veh-${n}`,
+      customer_id: customerId,
+      status: 'IN_STORAGE',
+      season: 'WINTER',
+      planned_swap_on: new Date('2026-01-01T00:00:00.000Z'),
+      dot_codes: [],
+      customer: {
+        first_name: 'Max',
+        last_name: 'Muster',
+        phone: null,
+        email: null,
+      },
+      vehicle: { plate: `P-${n}` },
+      location: { code: 'R1' },
+    });
+
+    beforeEach(() => {
+      mockPrisma.workshopOrder = { findMany: jest.fn().mockResolvedValue([]) };
+      mockPrisma.tyreMeasurement = {
+        groupBy: jest.fn().mockResolvedValue([]),
+        findMany: jest.fn().mockResolvedValue([]),
+      };
+    });
+
+    it('loads open orders for 20 due rows with one workshop-order query', async () => {
+      mockPrisma.tyreSet.findMany.mockResolvedValue(
+        Array.from({ length: 20 }, (_, i) => dueRow(i)),
+      );
+      mockPrisma.workshopOrder.findMany.mockResolvedValue([
+        {
+          id: 'o-late',
+          order_number: 'WO-2',
+          vehicle_id: 'veh-1',
+          scheduled_start_at: new Date('2026-12-02T08:00:00.000Z'),
+        },
+        {
+          id: 'o-first',
+          order_number: 'WO-1',
+          vehicle_id: 'veh-1',
+          scheduled_start_at: new Date('2026-12-01T08:00:00.000Z'),
+        },
+      ]);
+
+      const { data } = await service.listDueForSwap();
+
+      expect(mockPrisma.workshopOrder.findMany).toHaveBeenCalledTimes(1);
+      const where = mockPrisma.workshopOrder.findMany.mock.calls[0][0].where;
+      expect(where.site_id).toBe(siteId);
+      expect(where.status).toEqual({
+        in: ['SCHEDULED', 'INTAKE', 'IN_PROGRESS'],
+      });
+      expect(where.vehicle_id.in).toHaveLength(20);
+      expect(data[1].nextWorkshopOrder?.orderNumber).toBe('WO-2');
+      expect(data[0].nextWorkshopOrder).toBeNull();
+    });
+
+    it('returns null when the vehicle has no open scheduled order', async () => {
+      mockPrisma.tyreSet.findMany.mockResolvedValue([dueRow(0)]);
+
+      const { data } = await service.listDueForSwap();
+
+      expect(data[0].nextWorkshopOrder).toBeNull();
+    });
+  });
+
   describe('listDueForSwap', () => {
     it('queries only IN_STORAGE sets, excluding NEW sets', async () => {
       mockPrisma.tyreSet.findMany.mockResolvedValue([]);

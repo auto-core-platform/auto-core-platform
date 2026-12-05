@@ -14,6 +14,7 @@ import {
 } from './workshop-order.helpers.js';
 import { assertPersistedSiteId } from '../site/document-retarget.helpers.js';
 import { ORDER_WITH_INVOICE_RELATIONS } from './workshop-intake-query.helpers.js';
+import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpers.js';
 import { executeUpdateOrderRetargeting } from './workshop-intake-retarget.helpers.js';
 
 export type PositionPlanIntakeHooks = {
@@ -76,6 +77,9 @@ export function buildWorkshopOrderScheduleUpdateData(
   return {
     reported_issue: dto.reportedIssue,
     notes: dto.notes,
+    ...(dto.billToCustomerId !== undefined
+      ? { bill_to_customer_id: dto.billToCustomerId }
+      : {}),
     bay_id: scheduleData.bayId,
     mechanic_id: scheduleData.mechanicId,
     scheduled_start_at: scheduleData.start,
@@ -127,6 +131,9 @@ export async function executeBasicOrderUpdate(
     data: {
       reported_issue: dto.reportedIssue,
       notes: dto.notes,
+      ...(dto.billToCustomerId !== undefined
+        ? { bill_to_customer_id: dto.billToCustomerId }
+        : {}),
     },
   });
   if (updateResult.count === 0) {
@@ -198,6 +205,13 @@ export async function executeUpdateOrder(
     throw new NotFoundException(`Workshop order ${id} not found`);
   }
   assertOrderEditable(existing);
+  if (dto.billToCustomerId) {
+    await assertBillToCustomerInTenant(
+      services.prisma,
+      tenantId,
+      dto.billToCustomerId,
+    );
+  }
   const persistedSiteId = assertPersistedSiteId(
     existing.site_id,
     'Workshop order site ownership is required',

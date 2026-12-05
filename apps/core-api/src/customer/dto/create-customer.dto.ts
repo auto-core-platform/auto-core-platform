@@ -8,6 +8,7 @@ import {
   IsOptional,
   IsString,
   Max,
+  IsUUID,
   MaxLength,
   Min,
   ValidateIf,
@@ -143,6 +144,16 @@ export class CreateCustomerDto {
   @MaxLength(1000)
   @IsOptional()
   payment_terms_text?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Different payer (bill-to customer); prefilled on new orders.',
+  })
+  @IsUUID()
+  @IsOptional()
+  default_bill_to_customer_id?: string | null;
 
   @ApiPropertyOptional({
     type: Object,

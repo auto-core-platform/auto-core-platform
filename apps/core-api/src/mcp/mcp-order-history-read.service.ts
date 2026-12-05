@@ -141,6 +141,7 @@ export class McpOrderHistoryReadService {
       block_reason: detail.block_reason,
       payment_terms_days: detail.payment_terms_days,
       payment_terms_text: detail.payment_terms_text,
+      default_bill_to_customer_id: detail.default_bill_to_customer_id,
       createdAt: detail.createdAt,
       updatedAt: detail.updatedAt,
       legacy_ids: detail.legacy_ids,

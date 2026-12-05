@@ -28,6 +28,11 @@ export function canApplyWorkshopCommand(role: string | null | undefined): boolea
   return role === 'OWNER' || role === 'ADMIN'
 }
 
+/** Setting a bill-to customer or a workshop order bill-to: every desktop role except mechanics (TECH gets 403 from the API). */
+export function canEditBillTo(role: string | null | undefined): boolean {
+  return role !== undefined && role !== null && role !== '' && role !== 'TECH'
+}
+
 export function canOpenCustomer(role: string | null | undefined): boolean {
   return role !== ''
 }

@@ -39,6 +39,9 @@ export class CustomerResponseDto extends DryRunMetaDto {
   vat_id?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
+  default_bill_to_customer_id?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
   address_street?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })

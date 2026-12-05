@@ -32,6 +32,7 @@ export interface ExecuteCreateOrderParams {
   generateOrderNumber: (tx: Prisma.TransactionClient) => Promise<string>;
   domainEventStore: DomainEventStoreService;
   traceId?: string;
+  billToCustomerId?: string | null;
   afterPromoteScheduledOrder?: (
     tx: Prisma.TransactionClient,
     orderId: string,
@@ -46,6 +47,7 @@ export interface InsertWorkshopOrderParams {
   purpose: WorkshopOrderPurpose;
   booked: Awaited<ReturnType<WorkshopScheduleService['assertCanBook']>> | null;
   orderNumber: string;
+  billToCustomerId?: string | null;
 }
 
 /**
@@ -209,6 +211,9 @@ export async function insertWorkshopOrder(
         purpose === WorkshopOrderPurpose.CUSTOMER_REPAIR
           ? dto.customerId
           : null,
+      ...(params.billToCustomerId
+        ? { bill_to_customer_id: params.billToCustomerId }
+        : {}),
       vehicle_id: dto.vehicleId,
       odometer: dto.odometer ?? 0,
       fuel_level: dto.fuelLevel ?? 0,
@@ -256,6 +261,7 @@ export async function executeCreateOrder(
     generateOrderNumber,
     domainEventStore,
     traceId,
+    billToCustomerId,
     afterPromoteScheduledOrder,
   } = params;
 
@@ -302,6 +308,7 @@ export async function executeCreateOrder(
     purpose,
     booked,
     orderNumber,
+    billToCustomerId,
   });
   if (isScheduled && booked) {
     const occurredAt = booked.start;

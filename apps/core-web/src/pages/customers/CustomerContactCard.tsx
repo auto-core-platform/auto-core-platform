@@ -12,6 +12,7 @@ import { TyreSetsSummary } from '@/features/tyre-storage/TyreSetsSummary'
 import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSection'
 import { CustomerBlockEditorSection } from '@/components/customers/CustomerBlockEditorSection'
 import { CustomerPaymentTermsEditorSection } from '@/components/customers/CustomerPaymentTermsEditorSection'
+import { CustomerBillToField } from './CustomerBillToField'
 import type { CustomerDetailResponse } from './customer-detail-model'
 
 function useSaveCustomerField(customerId: string) {
@@ -200,6 +201,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             />
           </div>
         </div>
+        <CustomerBillToField customer={customer} />
         <CustomFieldsSection
           entity='CUSTOMER'
           values={customer.custom_fields}

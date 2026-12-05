@@ -358,7 +358,23 @@
         "swapDue": "Wechsel fällig"
       },
       "exportFailed": "CSV-Export fehlgeschlagen",
-      "dueCount": "Fällig zum Wechsel ({{count}})"
+      "dueCount": "Fällig zum Wechsel ({{count}})",
+      "due": {
+        "groups": {
+          "today": "Heute",
+          "tomorrow": "Morgen",
+          "dayAfter": "Übermorgen",
+          "later": "Später",
+          "unbooked": "Ohne Termin"
+        },
+        "urgency": {
+          "URGENT": "Dringend",
+          "RECOMMENDED": "Grenzwertig"
+        },
+        "appointment": "Termin {{date}}",
+        "swapOn": "Wechsel {{date}}",
+        "empty": "Nichts fällig."
+      }
     },
     "detail": {
       "loading": "Reifensatz wird geladen…",

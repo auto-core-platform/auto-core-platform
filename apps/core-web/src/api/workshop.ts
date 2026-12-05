@@ -654,6 +654,7 @@ export const useUpdateWorkshopOrder = () => {
       mechanicId,
       scheduledStartAt,
       scheduledEndAt,
+      billToCustomerId,
     }: {
       id: string
       notes?: string
@@ -662,6 +663,8 @@ export const useUpdateWorkshopOrder = () => {
       mechanicId?: string | null
       scheduledStartAt?: string
       scheduledEndAt?: string
+      /** The payer; null clears it. Refused once the order is invoiced. */
+      billToCustomerId?: string | null
     }) => {
       const response = await fetchWithAuth(`${WORKSHOP_API}/orders/${id}`, {
         method: 'PATCH',
@@ -673,6 +676,7 @@ export const useUpdateWorkshopOrder = () => {
           mechanicId,
           scheduledStartAt,
           scheduledEndAt,
+          billToCustomerId,
         }),
       })
       if (!response.ok) {

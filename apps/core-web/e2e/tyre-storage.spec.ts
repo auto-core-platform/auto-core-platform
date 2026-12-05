@@ -305,6 +305,56 @@ test.describe('Reifenlager', () => {
     await expect(page.getByText('pilot@example.com')).toBeVisible()
   })
 
+  test('due view groups by appointment with urgency, plate and Regal (AUT-1123)', async ({ page }, testInfo) => {
+    test.setTimeout(90_000)
+    const corePage = new AutoCorePage(page, 'Reifenlager')
+    const due = DE_INVENTORY.tyreStorage.list.due
+    const booked = (id: string, plate: string, orderNumber: string, startsAt: string, worstStatus: string) => ({
+      ...mockTyreSet,
+      id,
+      label: `Winterräder ${plate}`,
+      vehiclePlate: plate,
+      plannedSwapOn: '2026-12-05',
+      nextWorkshopOrder: { id: `order-${id}`, orderNumber, scheduledStartAt: startsAt },
+      latestMeasurement: { worstStatus },
+    })
+    const rows = [
+      booked('set-w', 'W-1130QA', 'WO-2026-0074', '2026-12-01T08:00:00.000Z', 'GOOD'),
+      booked('set-t', 'T-1130QA', 'WO-2026-0075', '2026-12-02T08:00:00.000Z', 'URGENT'),
+      { ...mockTyreSet, id: 'set-u', label: 'Winterräder U-1', vehiclePlate: 'U-1', nextWorkshopOrder: null },
+    ]
+    await page.clock.setFixedTime(new Date('2026-11-30T09:00:00.000Z'))
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
+      route.fulfill({ json: [] }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), (route) =>
+      route.fulfill({ json: createMockListResponse([]) }),
+    )
+    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
+      route.fulfill({ json: { data: rows } }),
+    )
+
+    for (const [width, height] of [[1280, 900], [375, 812]] as const) {
+      await page.setViewportSize({ width, height })
+      await corePage.navigate('/workshop/tyre-storage?action=tyreSet.showDue')
+      const tomorrow = page.getByRole('region', { name: new RegExp(due.groups.tomorrow) })
+      const dayAfter = page.getByRole('region', { name: new RegExp(due.groups.dayAfter) })
+      const unbooked = page.getByRole('region', { name: new RegExp(due.groups.unbooked) })
+      await expect(tomorrow.getByRole('link', { name: 'WO-2026-0074' })).toBeVisible()
+      await expect(dayAfter.getByRole('link', { name: 'WO-2026-0075' })).toBeVisible()
+      await expect(dayAfter.getByText(due.urgency.URGENT)).toBeVisible()
+      await expect(unbooked.getByRole('link', { name: 'U-1', exact: true })).toBeVisible()
+      await expect(tomorrow.getByText('RACK-A · R3-F2-07')).toBeVisible()
+      const phone = tomorrow.getByRole('link', { name: '+43123456789' })
+      await expect(phone).toHaveAttribute('href', 'tel:+43123456789')
+      expect((await phone.boundingBox())?.height).toBeGreaterThanOrEqual(44)
+      await testInfo.attach(`tyre-due-grouped-de-${width}`, {
+        body: await page.screenshot({ fullPage: true }),
+        contentType: 'image/png',
+      })
+    }
+  })
+
   test('check-in dialog requires location and surfaces 409', async ({ page }) => {
     const corePage = new AutoCorePage(page, 'Reifenlager')
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/tyre-set-1'), async (route) => {
