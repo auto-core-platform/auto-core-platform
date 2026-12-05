@@ -143,6 +143,7 @@ async function sendPriceGroup(url: string, method: 'POST' | 'PATCH', data: unkno
 export function useSaveLaborPriceGroup() {
   const queryClient = useQueryClient()
   return useMutation({
+    mutationKey: [...laborKeys.all, 'price-group', 'save'],
     mutationFn: ({ id, data }: { id?: string; data: CreateLaborPriceGroupPayload | UpdateLaborPriceGroupPayload }) =>
       id ? sendPriceGroup(`${LABOR_API}/price-groups/${id}`, 'PATCH', data) : sendPriceGroup(`${LABOR_API}/price-groups`, 'POST', data),
     onSuccess: () => {
