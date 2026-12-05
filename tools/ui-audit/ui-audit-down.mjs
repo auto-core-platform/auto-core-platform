@@ -1,19 +1,11 @@
 #!/usr/bin/env node
 /** AUT-1233: stop the processes started by `npm run ui-audit:up`. */
+import { describeDownResult } from './ui-audit-lib.mjs'
 import { stopRecordedProcesses } from './ui-audit-process.mjs'
 
-const { stopped, skipped, busyPorts } = await stopRecordedProcesses()
-if (skipped.length > 0) {
-  console.log(
-    `[ui-audit] Left PIDs ${skipped.join(', ')} alone: they no longer run ui-audit (already stopped or reused).`,
-  )
+const { exitCode, messages } = describeDownResult(await stopRecordedProcesses())
+for (const { level, text } of messages) {
+  if (level === 'error') console.error(`[ui-audit] ERROR: ${text}`)
+  else console.log(`[ui-audit] ${text}`)
 }
-if (stopped.length === 0) {
-  console.log('[ui-audit] Nothing to stop (no running ui-audit processes recorded).')
-} else {
-  console.log(`[ui-audit] Stopped process trees ${stopped.join(', ')}.`)
-}
-if (busyPorts.length > 0) {
-  console.error(`[ui-audit] ERROR: ports still in use: ${busyPorts.join(', ')}`)
-  process.exit(1)
-}
+process.exitCode = exitCode

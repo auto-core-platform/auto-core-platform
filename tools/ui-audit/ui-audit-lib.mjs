@@ -214,3 +214,37 @@ export function commandLineRunsScript(commandLine, scriptPath, platform) {
   }
   return commandLine.includes(scriptPath)
 }
+
+/**
+ * Messages and exit code for `ui-audit:down`. A port that is still busy is only an error when
+ * ui-audit stopped something; when nothing of ours ran, an unrelated process holds the port.
+ * @param {{ stopped: number[], skipped: number[], busyPorts: number[] }} result
+ * @returns {{ exitCode: 0 | 1, messages: { level: 'info' | 'error', text: string }[] }}
+ */
+export function describeDownResult({ stopped, skipped, busyPorts }) {
+  /** @type {{ level: 'info' | 'error', text: string }[]} */
+  const messages = []
+  if (skipped.length > 0) {
+    messages.push({
+      level: 'info',
+      text: `Left PIDs ${skipped.join(', ')} alone: they no longer run ui-audit (already stopped or reused).`,
+    })
+  }
+  messages.push({
+    level: 'info',
+    text:
+      stopped.length === 0
+        ? 'Nothing to stop (no running ui-audit processes recorded).'
+        : `Stopped process trees ${stopped.join(', ')}.`,
+  })
+  if (busyPorts.length === 0) return { exitCode: 0, messages }
+  if (stopped.length === 0) {
+    messages.push({
+      level: 'info',
+      text: `Ports ${busyPorts.join(', ')} are in use by another process (not started by ui-audit); left alone.`,
+    })
+    return { exitCode: 0, messages }
+  }
+  messages.push({ level: 'error', text: `ports still in use: ${busyPorts.join(', ')}` })
+  return { exitCode: 1, messages }
+}

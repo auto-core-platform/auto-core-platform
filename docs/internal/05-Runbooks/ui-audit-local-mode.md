@@ -48,3 +48,5 @@ If `prisma db seed` or `db:seed:ui-audit` fails, `ui-audit:up` stops with an err
 
 - The user menu shows the placeholder identity `e2e-fullstack@auto.core.test`. The API still acts as the chosen user.
 - `tablet-mechanic@auto.core.at` has no linked mechanic in the default seed, so `/mechanic/queue` shows "Mechaniker-Profil nicht verknüpft". `--role grok-bot-tech@auto.core.at` shows a linked mechanic.
+- With `DATABASE_URL` pointing at a Postgres outside the worktrees container, the database is created with `psql`. On Windows this path does not work yet (AUT-1234). Use the worktrees container there (unset `DATABASE_URL`).
+- `ui-audit:down` only stops processes it started. If another program holds port 3385 or 5199, it says so and exits 0.

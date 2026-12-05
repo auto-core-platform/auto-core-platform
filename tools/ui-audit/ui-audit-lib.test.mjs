@@ -7,6 +7,7 @@ import {
   buildDatabaseEnv,
   buildTestTokenClaims,
   commandLineRunsScript,
+  describeDownResult,
   DEFAULT_API_PORT,
   DEFAULT_DB_NAME,
   DEFAULT_WEB_PORT,
@@ -97,21 +98,18 @@ describe('readCloudbuildViteFeatureFlags', () => {
     '        export VITE_FEATURE_AGENT_SUPERVISION="${_VITE_FEATURE_AGENT_SUPERVISION}"',
   ].join('\n')
 
-  it('returns only _VITE_FEATURE_* substitutions as VITE_FEATURE_* env vars', () => {
-    assert.deepEqual(readCloudbuildViteFeatureFlags(yaml), {
-      VITE_FEATURE_AGENT_SUPERVISION: 'true',
-      VITE_FEATURE_OTHER: 'false',
-      VITE_FEATURE_BARE: 'yes',
+  for (const [lineEndings, eol] of [
+    ['LF', '\n'],
+    ['CRLF', '\r\n'],
+  ]) {
+    it(`returns only _VITE_FEATURE_* substitutions as VITE_FEATURE_* env vars (${lineEndings})`, () => {
+      assert.deepEqual(readCloudbuildViteFeatureFlags(yaml.replace(/\n/g, eol)), {
+        VITE_FEATURE_AGENT_SUPERVISION: 'true',
+        VITE_FEATURE_OTHER: 'false',
+        VITE_FEATURE_BARE: 'yes',
+      })
     })
-  })
-
-  it('handles CRLF line endings', () => {
-    assert.deepEqual(readCloudbuildViteFeatureFlags(yaml.replace(/\n/g, '\r\n')), {
-      VITE_FEATURE_AGENT_SUPERVISION: 'true',
-      VITE_FEATURE_OTHER: 'false',
-      VITE_FEATURE_BARE: 'yes',
-    })
-  })
+  }
 
   it('returns an empty object without a substitutions block', () => {
     assert.deepEqual(readCloudbuildViteFeatureFlags('steps: []\n'), {})
@@ -245,25 +243,45 @@ describe('buildDatabaseEnv', () => {
 })
 
 describe('isApiBuildStale', () => {
-  it('is stale without a dist entry', () => {
-    assert.equal(isApiBuildStale({ distEntryExists: false, builtAtMs: 500, sourcesNewestMs: 100 }), true)
-  })
-
-  it('is stale when a source is newer than the last build', () => {
-    assert.equal(isApiBuildStale({ distEntryExists: true, builtAtMs: 100, sourcesNewestMs: 200 }), true)
-  })
-
-  it('is fresh when the last build is newer than every source', () => {
-    assert.equal(isApiBuildStale({ distEntryExists: true, builtAtMs: 300, sourcesNewestMs: 200 }), false)
-  })
+  for (const { name, input, stale } of [
+    {
+      name: 'is stale without a dist entry',
+      input: { distEntryExists: false, builtAtMs: 500, sourcesNewestMs: 100 },
+      stale: true,
+    },
+    {
+      name: 'is stale when a source is newer than the last build',
+      input: { distEntryExists: true, builtAtMs: 100, sourcesNewestMs: 200 },
+      stale: true,
+    },
+    {
+      name: 'is fresh when the last build is newer than every source',
+      input: { distEntryExists: true, builtAtMs: 300, sourcesNewestMs: 200 },
+      stale: false,
+    },
+  ]) {
+    it(name, () => {
+      assert.equal(isApiBuildStale(input), stale)
+    })
+  }
 })
 
 describe('commandLineRunsScript', () => {
-  const script = 'C:\GIT\acp\apps\core-api\dist\main.js'
+  // String.raw keeps the backslashes; in a plain string \G would become G and \n a newline.
+  const script = String.raw`C:\GIT\acp\apps\core-api\dist\main.js`
+
+  it('uses a real Windows path with backslashes', () => {
+    assert.deepEqual(script.split('\\'), ['C:', 'GIT', 'acp', 'apps', 'core-api', 'dist', 'main.js'])
+  })
 
   it('matches the recorded script on Windows regardless of case and quotes', () => {
-    const commandLine = `"C:\Program Files\nodejs\node.exe" "c:\git\ACP\apps\core-api\dist\main.js"`
+    const commandLine = String.raw`"C:\Program Files\nodejs\node.exe" "c:\git\ACP\apps\core-api\dist\main.js"`
     assert.equal(commandLineRunsScript(commandLine, script, 'win32'), true)
+  })
+
+  it('rejects the same script from another checkout on Windows', () => {
+    const commandLine = String.raw`"C:\Program Files\nodejs\node.exe" C:\GIT\acp\.worktrees\other\apps\core-api\dist\main.js`
+    assert.equal(commandLineRunsScript(commandLine, script, 'win32'), false)
   })
 
   it('is case-sensitive on Linux', () => {
@@ -276,11 +294,61 @@ describe('commandLineRunsScript', () => {
   })
 
   it('rejects an unrelated process that reuses the PID', () => {
-    assert.equal(commandLineRunsScript('C:\Windows\explorer.exe', script, 'win32'), false)
+    assert.equal(commandLineRunsScript(String.raw`C:\Windows\explorer.exe`, script, 'win32'), false)
   })
 
   it('rejects a missing command line or script', () => {
     assert.equal(commandLineRunsScript(null, script, 'win32'), false)
     assert.equal(commandLineRunsScript('node main.js', undefined, 'win32'), false)
+  })
+})
+
+describe('describeDownResult', () => {
+  for (const { name, input, exitCode, levels } of [
+    {
+      name: 'reports nothing to stop with exit 0',
+      input: { stopped: [], skipped: [], busyPorts: [] },
+      exitCode: 0,
+      levels: ['info'],
+    },
+    {
+      name: 'reports stopped trees with exit 0',
+      input: { stopped: [11, 12], skipped: [], busyPorts: [] },
+      exitCode: 0,
+      levels: ['info'],
+    },
+    {
+      name: 'treats a busy port as information when ui-audit stopped nothing (foreign process)',
+      input: { stopped: [], skipped: [], busyPorts: [3385] },
+      exitCode: 0,
+      levels: ['info', 'info'],
+    },
+    {
+      name: 'fails when a port stays busy after ui-audit stopped its processes',
+      input: { stopped: [11], skipped: [], busyPorts: [5199] },
+      exitCode: 1,
+      levels: ['info', 'error'],
+    },
+    {
+      name: 'mentions skipped PIDs before the summary',
+      input: { stopped: [], skipped: [42], busyPorts: [] },
+      exitCode: 0,
+      levels: ['info', 'info'],
+    },
+  ]) {
+    it(name, () => {
+      const result = describeDownResult(input)
+      assert.equal(result.exitCode, exitCode)
+      assert.deepEqual(
+        result.messages.map((message) => message.level),
+        levels,
+      )
+    })
+  }
+
+  it('names the foreign ports in the information line', () => {
+    const { messages } = describeDownResult({ stopped: [], skipped: [], busyPorts: [3385, 5199] })
+    assert.match(messages.at(-1).text, /3385, 5199/)
+    assert.doesNotMatch(messages.at(-1).text, /ERROR/)
   })
 })
