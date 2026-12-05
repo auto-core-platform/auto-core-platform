@@ -15,7 +15,13 @@ import {
 } from './tenant-test-utils.js';
 
 const SOURCE = 'synthetic-import';
-const CUTOVER = '2026-11-01';
+const FIXTURE_MANIFEST = JSON.parse(
+  readFileSync(
+    join(process.cwd(), 'test/fixtures/migration-csv-v1/manifest.json'),
+    'utf8',
+  ),
+) as Record<string, any>;
+const CUTOVER: string = FIXTURE_MANIFEST.cutover_date;
 const REFERENCE = `migration-opening:${CUTOVER}`;
 const HEADERS = [
   'external_id',
@@ -50,12 +56,7 @@ function toCsv(rows: StockRow[]): Buffer {
 }
 
 function manifestFor(csv: Buffer, rowCount: number) {
-  const base = JSON.parse(
-    readFileSync(
-      join(process.cwd(), 'test/fixtures/migration-csv-v1/manifest.json'),
-      'utf8',
-    ),
-  ) as Record<string, any>;
+  const base = FIXTURE_MANIFEST;
   return {
     ...base,
     cutover_date: CUTOVER,
