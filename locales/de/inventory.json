@@ -90,7 +90,8 @@
       "part": "Teil",
       "description": "Beschreibung",
       "storageLocation": "Lagerort",
-      "price": "Preis"
+      "price": "Preis",
+      "defaultLocation": "Standardplatz"
     },
     "notAvailable": "k. A."
   },
@@ -154,6 +155,20 @@
         "earlierOperations": "Frühere ({{count}})"
       }
     }
+  },
+  "moveStock": {
+    "action": "Umlagern",
+    "paletteDescription": "Bestand umlagern",
+    "title": "Umlagern",
+    "from": "Von Lagerplatz",
+    "to": "Nach Lagerplatz",
+    "selectBin": "Lagerplatz wählen",
+    "quantity": "Menge",
+    "setDefault": "Als Standardplatz setzen",
+    "submit": "Umlagern",
+    "validation": "Zwei verschiedene Lagerplätze und eine Menge über 0 angeben.",
+    "success": "Bestand umgelagert",
+    "failed": "Umlagern fehlgeschlagen"
   },
   "addItemDialog": {
     "trigger": "Artikel",
@@ -400,7 +415,8 @@
         "GOOD": "Gut",
         "RECOMMENDED": "Grenzwertig",
         "URGENT": "Dringend"
-      }
+      },
+      "qrAlt": "QR-Code zum Reifensatz"
     },
     "form": {
       "editTitle": "Reifensatz bearbeiten",
@@ -435,6 +451,71 @@
       "addSet": "Satz hinzufügen",
       "edit": "Bearbeiten",
       "swapDate": "Wechsel {{date}}"
+    },
+    "prepare": {
+      "title": "Reifen vorbereiten",
+      "loading": "Wird geladen…",
+      "lead_one": "Vorlauf {{count}} Arbeitstag",
+      "lead_other": "Vorlauf {{count}} Arbeitstage",
+      "datePicker": "Datum",
+      "sort": "Sortierung",
+      "sortBin": "Regal · Fach",
+      "sortTime": "Uhrzeit",
+      "print": "Drucken",
+      "openCount": "{{open}} von {{total}} offen",
+      "empty": "Keine Reifenjobs.",
+      "tooMany": "Zu viele Jobs. Datum wechseln.",
+      "noWorkingDay": "Kein Arbeitstag gefunden.",
+      "loadFailed": "Liste nicht ladbar.",
+      "prepared": "Bereitgestellt",
+      "notPrepared": "Offen",
+      "ticked": "Bereitgestellt",
+      "unticked": "Bereitstellung zurückgenommen",
+      "undo": "Rückgängig",
+      "conflict": "Geändert. Liste aktualisiert.",
+      "failed": "Speichern fehlgeschlagen.",
+      "dotWarning": "DOT prüfen",
+      "multipleSets": "Mehrere Sätze",
+      "widgetTitle": "Reifen vorbereiten",
+      "openOfTotal": "{{open}} / {{total}} offen",
+      "urgentCount": "{{count}} dringend",
+      "cmdMark": "Als bereitgestellt markieren",
+      "cmdUnmark": "Bereitstellung zurücknehmen",
+      "columns": {
+        "time": "Zeit",
+        "bay": "Platz",
+        "order": "Auftrag",
+        "plate": "Kennzeichen",
+        "customer": "Kunde",
+        "set": "Satz",
+        "bin": "Regal · Fach",
+        "condition": "Zustand",
+        "done": "Erledigt"
+      }
+    },
+    "scan": {
+      "action": "Reifenetikett scannen",
+      "title": "Etikett scannen",
+      "cameraLabel": "Kamera",
+      "torch": "Licht",
+      "cameraDenied": "Kein Kamerazugriff. Code eingeben.",
+      "cameraUnavailable": "Keine Kamera. Code eingeben.",
+      "codeLabel": "Code",
+      "codePlaceholder": "Code oder Link",
+      "open": "Öffnen",
+      "close": "Schließen",
+      "resolving": "Suche…",
+      "error": {
+        "notFound": "Kein Reifensatz gefunden",
+        "ambiguous": "Code nicht eindeutig",
+        "failed": "Suche fehlgeschlagen"
+      },
+      "resolveFailed": "Suche fehlgeschlagen",
+      "switchSite": {
+        "title": "Standort wechseln?",
+        "confirm": "Wechseln",
+        "cancel": "Abbrechen"
+      }
     }
   }
 }

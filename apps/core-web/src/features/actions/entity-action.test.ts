@@ -44,7 +44,7 @@ import { createWorkshopOrderRowActions } from './work-order-row-actions'
 import { createWorkshopOrderUndoNotesAction } from './work-order-undo-notes-action'
 import { createTyreSetDetailActions, createTyreSetTyreMeasurementAction, createTyreStorageListActions } from './tyre-set-row-actions'
 import { createStockTransferCreateAction, createStockTransferDetailActions } from './stock-transfer-actions'
-import { createWorkshopCommandActions } from './workshop-command-actions'
+import { createTyrePrepareActions, createWorkshopCommandActions, createWorkshopScanLabelAction } from './workshop-command-actions'
 import { invoiceDetailActions, invoiceFinalizeAction } from './invoice-actions'
 import { createInvoiceSettlementActions } from './invoice-settlement-actions'
 import { createCreditNoteDraftActions, createCreditNotePrintAction } from './credit-note-row-actions'
@@ -54,6 +54,7 @@ import { createWorkOrderDetailActions } from './work-order-detail-actions'
 import { createWorkOrderEstimateActions } from './work-order-estimate-actions'
 import { createWorkOrderMeasurementActions } from './work-order-measurement-actions'
 import { createWarrantyClaimActions } from './warranty-claim-actions'
+import { createBookingRequestActions } from './booking-request-actions'
 import {
   createLoanerBookingActions,
   createLoanerBookingPrintAction,
@@ -165,6 +166,7 @@ describe('entity action registry helpers', () => {
       ...createWorkOrderMeasurementActions(passthroughT as TFunction<'workshop'>),
       ...createWorkOrderEstimateActions(passthroughT as TFunction<'workshop'>),
       ...createWarrantyClaimActions(passthroughT as TFunction<'workshop'>),
+      ...createBookingRequestActions(passthroughT as TFunction<'workshop'>),
       ...createLoanerFleetActions(passthroughT as TFunction<'workshop'>),
       ...createLoanerBookingActions(passthroughT as TFunction<'workshop'>),
       createLoanerBookingPrintAction(passthroughT as TFunction<'workshop'>),
@@ -178,6 +180,7 @@ describe('entity action registry helpers', () => {
       ...createStockTransferDetailActions(passthroughT as TFunction<['inventory', 'common']>),
       ...createImportJobRowActions(passthroughT as TFunction<'settings'>),
       ...createWorkshopCommandActions(passthroughT as TFunction<'workshop'>),
+      createWorkshopScanLabelAction(passthroughT as TFunction<'inventory'>),
       createCreditNotePrintAction(passthroughT as TFunction<'finance'>),
       ...Object.values(createCreditNoteDraftActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(invoiceDetailActions(passthroughT as TFunction<'sales'>)),
@@ -209,6 +212,7 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVendorDetailActions(passthroughT as TFunction<'finance'>)),
       ...Object.values(createLegacyDocumentActions(passthroughT as TFunction<'common'>)),
       createLegacyOpenItemsExportAction(passthroughT as TFunction<'finance'>),
+      ...createTyrePrepareActions(passthroughT as TFunction<'inventory'>),
     ]
 
     expect(allRegistered.map((action) => action.id).sort()).toEqual([...REGISTERED_ENTITY_ACTION_IDS].sort())

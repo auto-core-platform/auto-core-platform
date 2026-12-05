@@ -120,6 +120,7 @@ VALUES
   ('workshop_holidays'),
   ('workshop_online_booking_settings'),
   ('workshop_opening_hours'),
+  ('catalog_item_default_locations'),
   ('catalog_price_histories'),
   ('customer_consents'),
   ('document_brand_profiles'),
@@ -256,6 +257,11 @@ VALUES
   ('bays', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('bays', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('brands', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('catalog_item_default_locations', 'catalog_items', 'tenant_id,catalog_item_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('catalog_item_default_locations', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('catalog_item_default_locations', 'storage_locations', 'tenant_id,site_id,location_id', 'tenant_id,site_id,id', 'NO ACTION', 'CASCADE'),
+  ('catalog_item_default_locations', 'storage_locations', 'tenant_id,site_id,warehouse_root_id', 'tenant_id,site_id,id', 'NO ACTION', 'CASCADE'),
+  ('catalog_item_default_locations', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('catalog_items', 'brands', 'brand_id', 'id', 'SET NULL', 'CASCADE'),
   ('catalog_items', 'catalog_items', 'superseded_by_id', 'id', 'SET NULL', 'CASCADE'),
   ('catalog_items', 'revenue_groups', 'revenue_group_id', 'id', 'SET NULL', 'CASCADE'),
@@ -758,6 +764,7 @@ VALUES
   ('workshop_orders', 'storage_locations', 'staging_location_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_orders', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_orders', 'vehicles', 'vehicle_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_orders', 'workshop_booking_requests', 'tenant_id,online_booking_request_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_task_line_items', 'catalog_items', 'catalog_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_task_line_items', 'labor_categories', 'labor_category_id', 'id', 'SET NULL', 'CASCADE'),
   ('workshop_task_line_items', 'labor_operations', 'labor_operation_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1134,6 +1141,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_consents"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."catalog_price_histories"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."catalog_item_default_locations"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_opening_hours"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

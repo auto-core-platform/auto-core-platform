@@ -499,6 +499,10 @@
       "public": true,
       "params": []
     },
+    "DEFAULT_LOCATION_HOLDS_STOCK": {
+      "public": true,
+      "params": []
+    },
     "DEVICE_BINDING_MISMATCH": {
       "public": true,
       "params": []
@@ -1794,6 +1798,14 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_REQUEST_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_REQUEST_NOT_HELD": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_SLOT_TAKEN": {
       "public": true,
       "params": []
@@ -2178,6 +2190,18 @@
       "public": false,
       "params": []
     },
+    "STOCK_MOVE_CROSS_SITE": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_MOVE_INSUFFICIENT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_MOVE_INVALID": {
+      "public": true,
+      "params": []
+    },
     "TEXT_TOO_LONG": {
       "public": true,
       "params": []
@@ -2251,6 +2275,18 @@
       "params": []
     },
     "TYRE_PREPARE_NO_WORKING_DAY": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_FROZEN": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_LEGAL_TEXT_MISSING": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_RECEIPT_SIGNATURE_INVALID": {
       "public": true,
       "params": []
     },

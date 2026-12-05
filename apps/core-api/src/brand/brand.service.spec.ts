@@ -41,6 +41,12 @@ const mockPrisma = {
   },
   catalogItem: { count: jest.fn() },
   vendor: { count: jest.fn() },
+  marginRule: { count: jest.fn() },
+  laborOperation: { count: jest.fn() },
+  vehicle: { count: jest.fn() },
+  vehicleMakeAlias: { count: jest.fn() },
+  catalogOemConcernMake: { count: jest.fn() },
+  partsRequisition: { count: jest.fn() },
 };
 
 const mockTenantContext = {
@@ -238,6 +244,20 @@ describe('BrandService', () => {
       });
     });
 
+    it.each(['---', '   ', ''])(
+      'rejects name %j without letters or digits and does not write',
+      async (name) => {
+        await expect(
+          service.create({
+            name,
+            isVehicleMake: true,
+            isPartManufacturer: false,
+          }),
+        ).rejects.toThrow(BadRequestException);
+        expect(mockRepository.create).not.toHaveBeenCalled();
+      },
+    );
+
     it('throws BadRequestException if neither type is true', async () => {
       const dto = {
         name: 'Toyota',
@@ -286,6 +306,23 @@ describe('BrandService', () => {
         where: { id: 1, tenant_id: 'test-tenant-id' },
       });
     });
+
+    it.each(['---', '   ', ''])(
+      'rejects renaming to %j (empty normalized key) and does not write',
+      async (name) => {
+        mockPrisma.brand.findFirst.mockResolvedValue({
+          id: 1,
+          name: 'Toyota',
+          isVehicleMake: true,
+          tenant_id: 'test-tenant-id',
+        });
+
+        await expect(service.update(1, { name })).rejects.toThrow(
+          BadRequestException,
+        );
+        expect(mockRepository.update).not.toHaveBeenCalled();
+      },
+    );
 
     it('persists the exact normalized name key when renaming a brand', async () => {
       mockPrisma.brand.findFirst.mockResolvedValue({
@@ -401,6 +438,16 @@ describe('BrandService', () => {
       });
       mockPrisma.catalogItem.count.mockResolvedValue(0);
       mockPrisma.vendor.count.mockResolvedValue(0);
+      for (const d of [
+        'marginRule',
+        'laborOperation',
+        'vehicle',
+        'vehicleMakeAlias',
+        'catalogOemConcernMake',
+        'partsRequisition',
+      ] as const) {
+        mockPrisma[d].count.mockResolvedValue(0);
+      }
       mockRepository.delete.mockResolvedValue({ id: 1 });
 
       await service.remove(1);
@@ -430,6 +477,70 @@ describe('BrandService', () => {
 
       await expect(service.remove(1)).rejects.toThrow(ConflictException);
       expect(mockRepository.delete).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['marginRule', 'brand_id'],
+      ['laborOperation', 'make_brand_id'],
+      ['vehicle', 'make_brand_id'],
+      ['vehicleMakeAlias', 'brand_id'],
+      ['catalogOemConcernMake', 'brand_id'],
+      ['partsRequisition', 'vehicle_make_brand_id'],
+    ] as const)(
+      'throws ConflictException if %s rows reference the brand',
+      async (delegate, column) => {
+        mockPrisma.brand.findFirst.mockResolvedValue({
+          id: 1,
+          tenant_id: 'test-tenant-id',
+        });
+        mockPrisma.catalogItem.count.mockResolvedValue(0);
+        mockPrisma.vendor.count.mockResolvedValue(0);
+        for (const d of [
+          'marginRule',
+          'laborOperation',
+          'vehicle',
+          'vehicleMakeAlias',
+          'catalogOemConcernMake',
+          'partsRequisition',
+        ] as const) {
+          mockPrisma[d].count.mockResolvedValue(d === delegate ? 3 : 0);
+        }
+
+        await expect(service.remove(1)).rejects.toThrow(ConflictException);
+        expect(mockPrisma[delegate].count).toHaveBeenCalledWith({
+          where: { [column]: 1, tenant_id: 'test-tenant-id' },
+        });
+        expect(mockRepository.delete).not.toHaveBeenCalled();
+      },
+    );
+
+    it('maps repository ConflictError to a generic ConflictException', async () => {
+      mockPrisma.brand.findFirst.mockResolvedValue({
+        id: 1,
+        tenant_id: 'test-tenant-id',
+      });
+      mockPrisma.catalogItem.count.mockResolvedValue(0);
+      mockPrisma.vendor.count.mockResolvedValue(0);
+      for (const d of [
+        'marginRule',
+        'laborOperation',
+        'vehicle',
+        'vehicleMakeAlias',
+        'catalogOemConcernMake',
+        'partsRequisition',
+      ] as const) {
+        mockPrisma[d].count.mockResolvedValue(0);
+      }
+      mockRepository.delete.mockRejectedValue(
+        new ConflictError('Foreign key constraint failed on: fk_secret_name'),
+      );
+
+      const promise = service.remove(1);
+      await expect(promise).rejects.toThrow(ConflictException);
+      await expect(promise).rejects.toThrow(
+        'Cannot delete brand because it is still referenced',
+      );
+      await expect(promise).rejects.not.toThrow(/fk_secret_name/);
     });
 
     it('throws NotFoundException if delete target missing', async () => {

@@ -215,6 +215,33 @@ export function useReceiveInventoryStock(itemId: string) {
     })
 }
 
+export type MoveInventoryStockInput = {
+    fromLocationId: string
+    toLocationId: string
+    quantity: number
+    setAsDefault: boolean
+}
+
+export function useMoveInventoryStock(itemId: string) {
+    const queryClient = useQueryClient()
+    return useMutation({
+        mutationKey: [...inventoryKeys.all, 'move-stock'],
+        mutationFn: async (data: MoveInventoryStockInput) => {
+            const response = await fetchWithAuth(`/api/inventory/${itemId}/move`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data),
+            })
+            if (!response.ok) {
+                throw await parseApiError(response, 'Failed to move stock')
+            }
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
+        },
+    })
+}
+
 export type StockAdjustmentReason =
     | 'INVENTORY_COUNT'
     | 'BREAKAGE'

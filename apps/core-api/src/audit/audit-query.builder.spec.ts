@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import { AuditActorType, AuditLogAction } from '@prisma/client';
 import {
   AuditQueryBuilder,
@@ -170,6 +171,33 @@ describe('AuditQueryBuilder', () => {
         AuditQueryBuilder.buildDateFilter(undefined, undefined),
       ).toBeUndefined();
     });
+
+    it('should parse date-only and full timestamps', () => {
+      expect(
+        AuditQueryBuilder.buildDateFilter(
+          '2026-12-05',
+          '2026-12-05T10:00:00.000Z',
+        ),
+      ).toEqual({
+        gte: new Date('2026-12-05T00:00:00.000Z'),
+        lte: new Date('2026-12-05T10:00:00.000Z'),
+      });
+    });
+
+    it('should throw BadRequestException for unparsable startDate', () => {
+      expect(() => AuditQueryBuilder.buildDateFilter('2026-W01')).toThrow(
+        BadRequestException,
+      );
+      expect(() => AuditQueryBuilder.buildDateFilter('2026-W01')).toThrow(
+        /startDate/,
+      );
+    });
+
+    it('should throw BadRequestException for unparsable endDate', () => {
+      expect(() =>
+        AuditQueryBuilder.buildDateFilter(undefined, '2026-340'),
+      ).toThrow(/endDate/);
+    });
   });
 
   describe('buildSearchFilter', () => {
@@ -180,10 +208,11 @@ describe('AuditQueryBuilder', () => {
   });
 
   describe('buildOrderBy', () => {
-    it('should return default ordering by occurred_at desc', () => {
-      expect(AuditQueryBuilder.buildOrderBy()).toEqual({
-        occurred_at: 'desc',
-      });
+    it('should return default ordering by occurred_at desc with id desc as unique tie-breaker', () => {
+      expect(AuditQueryBuilder.buildOrderBy()).toEqual([
+        { occurred_at: 'desc' },
+        { id: 'desc' },
+      ]);
     });
   });
 

@@ -118,4 +118,71 @@ describe('parseCamt053', () => {
       ),
     ).toThrow(BadRequestException);
   });
+
+  describe('AUT-1222 value validation', () => {
+    const entryXml = (opts: {
+      amt?: string;
+      bookg?: string;
+      val?: string;
+      name?: string;
+    }) => `<Document xmlns="urn:iso:std:iso:20022:tech:xsd:camt.053.001.02">
+      <BkToCstmrStmt><Stmt><Acct><Id><IBAN>AT611904300234573201</IBAN></Id></Acct>
+        <Ntry><Amt Ccy="EUR">${opts.amt ?? '10.00'}</Amt><CdtDbtInd>CRDT</CdtDbtInd>
+          <BookgDt><Dt>${opts.bookg ?? '2026-11-10'}</Dt></BookgDt>
+          ${opts.val ? `<ValDt><Dt>${opts.val}</Dt></ValDt>` : ''}
+          <AcctSvcrRef>REF-1</AcctSvcrRef>
+          <NtryDtls><TxDtls><RltdPties><Dbtr><Nm>${opts.name ?? 'Muster'}</Nm></Dbtr></RltdPties></TxDtls></NtryDtls>
+        </Ntry>
+      </Stmt></BkToCstmrStmt></Document>`;
+
+    it.each(['2026-13-45', '2026-02-30'])(
+      'rejects invalid BookgDt %s with the entry number',
+      (bookg) => {
+        expect(() => parseCamt053(entryXml({ bookg }))).toThrow(
+          `Entry #1 has an invalid BookgDt "${bookg}".`,
+        );
+      },
+    );
+
+    it.each(['2026-13-45', '2026-02-30'])(
+      'rejects invalid ValDt %s with the entry number',
+      (val) => {
+        expect(() => parseCamt053(entryXml({ val }))).toThrow(
+          `Entry #1 has an invalid ValDt "${val}".`,
+        );
+      },
+    );
+
+    it.each(['99999999999.99', '10.005', '1.', '-5.00'])(
+      'rejects amount %s',
+      (amt) => {
+        expect(() => parseCamt053(entryXml({ amt }))).toThrow(
+          'Entry #1 has invalid or missing Amt/Ccy.',
+        );
+      },
+    );
+
+    it('normalizes valid amounts without float rounding', () => {
+      const amountOf = (amt: string) =>
+        parseCamt053(entryXml({ amt })).statements[0].entries[0].amount;
+      expect(amountOf('1250.5')).toBe('1250.50');
+      expect(amountOf('1.1')).toBe('1.10');
+      expect(amountOf('9999999999.99')).toBe('9999999999.99');
+      expect(amountOf('7')).toBe('7.00');
+    });
+
+    it.each(['&#0;', '&#x110000;', '&#xD800;', '&#x1;'])(
+      'rejects invalid character reference %s',
+      (name) => {
+        expect(() => parseCamt053(entryXml({ name }))).toThrow(
+          'Malformed XML: invalid character reference.',
+        );
+      },
+    );
+
+    it('still decodes allowed character references', () => {
+      const result = parseCamt053(entryXml({ name: 'A&#x20AC;&#9;B' }));
+      expect(result.statements[0].entries[0].remitterName).toBe('A€\tB');
+    });
+  });
 });

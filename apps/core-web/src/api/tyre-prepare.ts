@@ -1,0 +1,62 @@
+import { useQuery } from '@tanstack/react-query'
+import type { components } from '@/api/generated/openapi'
+import { canOpenTyrePrepareList } from '@/features/actions/action-role-predicates'
+import { useAccess } from '@/access/use-access'
+import { useAuthSession } from './auth-session'
+import { fetchWithAuth } from './client'
+import { i18n } from '@/lib/i18n'
+import { throwHttpError } from '@/lib/error-utils'
+
+export type TyrePrepareList = components['schemas']['TyrePrepareListResponseDto']
+export type TyrePrepareItem = components['schemas']['TyrePrepareItemDto']
+type TyrePreparation = components['schemas']['TyrePreparationResponseDto']
+
+export const tyrePrepareKeys = {
+  all: ['tyre-prepare'] as const,
+  list: (siteId: string | null, date: string | undefined) =>
+    [...tyrePrepareKeys.all, 'list', siteId, date ?? 'default'] as const,
+}
+
+/** The list, the widget and the Cmd+K entries exist only while the site setting is on and the member may read sets. */
+export function useTyrePrepareEnabled(): boolean {
+  const session = useAuthSession().data
+  const access = useAccess()
+  return session?.tyrePrepareListEnabled === true && canOpenTyrePrepareList(access)
+}
+
+/** `date` undefined: the server picks the target date from the lead time. */
+export function useTyrePrepareList(date: string | undefined, enabled = true) {
+  const siteId = useAuthSession().data?.activeSiteId ?? null
+  return useQuery<TyrePrepareList>({
+    queryKey: tyrePrepareKeys.list(siteId, date),
+    enabled,
+    queryFn: async () => {
+      const query = date ? `?date=${encodeURIComponent(date)}` : ''
+      const response = await fetchWithAuth(`/api/tyre-sets/prepare${query}`)
+      if (!response.ok) await throwHttpError(response, i18n.t('inventory:tyreStorage.prepare.loadFailed'))
+      return response.json()
+    },
+  })
+}
+
+export async function tickPreparation(item: Pick<TyrePrepareItem, 'tyreSetId' | 'workshopOrderId'>) {
+  const response = await fetchWithAuth(`/api/tyre-sets/${item.tyreSetId}/preparations`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ workshopOrderId: item.workshopOrderId }),
+  })
+  if (!response.ok) await throwHttpError(response, i18n.t('inventory:tyreStorage.prepare.failed'))
+  return (await response.json()) as TyrePreparation
+}
+
+export async function untickPreparation(
+  item: Pick<TyrePrepareItem, 'tyreSetId' | 'workshopOrderId'>,
+  expectedPreparedAt: string,
+) {
+  const query = new URLSearchParams({ workshopOrderId: item.workshopOrderId, expectedPreparedAt })
+  const response = await fetchWithAuth(`/api/tyre-sets/${item.tyreSetId}/preparations?${query}`, {
+    method: 'DELETE',
+  })
+  if (!response.ok) await throwHttpError(response, i18n.t('inventory:tyreStorage.prepare.failed'))
+  return (await response.json()) as TyrePreparation
+}

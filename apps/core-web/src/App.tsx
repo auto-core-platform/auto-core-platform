@@ -19,6 +19,7 @@ import { ActiveSiteGateProvider, ActiveSiteOutlet } from '@/components/shell/Act
 import { useUserChangeOfflinePurge } from '@/components/shell/use-user-change-purge-prompt'
 import { PushLinkGate, useShellPush, useSignOutRequest, useTenantSwitch } from '@/components/shell/use-shell-push'
 import { MechanicShell } from '@/components/shell/MechanicShell'
+import { TyreLabelScanHost } from '@/features/tyre-qr/TyreLabelScanHost'
 import { shellSwitchSiteFailedMessage } from '@/lib/shell-session-toasts'
 import type { components } from '@/api/generated/openapi'
 import { useAuthSession, useSwitchTenant, type AuthSession, type AuthSessionMembership, type AuthSessionTenant } from '@/api/auth-session'
@@ -200,6 +201,7 @@ function AppShell({
               />
 
               <GlobalSearchHost open={searchOpen} onOpenChange={setSearchOpen} />
+              <TyreLabelScanHost />
               <EntityActionConfirmHost />
               <SavedViewRenameHost />
               <IosInstallHint />
@@ -274,6 +276,8 @@ export function ShellRouter(props: ShellRouterProps) {
 
   const mechanicDetailPath = mechanicMode && (
     matchPath({ path: APP_ROUTE_PATHS.workshopOrderDetail, end: true }, location.pathname) !== null ||
+    matchPath({ path: APP_ROUTE_PATHS.tyreStoragePrepare, end: true }, location.pathname) !== null ||
+    matchPath({ path: APP_ROUTE_PATHS.tyreStoragePreparePrint, end: true }, location.pathname) !== null ||
     matchPath({ path: APP_ROUTE_PATHS.tyreStorageDetail, end: true }, location.pathname) !== null
   )
   const mechanicRoute = isMechanicPath(location.pathname) || mechanicDetailPath

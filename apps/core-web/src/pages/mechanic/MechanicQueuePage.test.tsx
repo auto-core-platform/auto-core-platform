@@ -8,10 +8,14 @@ import type { HrClockResponse } from '@/api/hr'
 import * as hrApi from '@/api/hr'
 import { toast } from 'sonner'
 import MechanicQueuePage from './MechanicQueuePage'
+import { openTyreLabelScanner } from '@/features/tyre-qr/tyre-label-scan-store'
 import { changeUiLanguage } from '@/lib/i18n'
 import { resetIntentPrefetchScheduler } from '@/lib/intent-prefetch'
 import { findSmallTouchTargets } from '@/test/touch-targets'
 
+const scanFlag = vi.hoisted(() => ({ enabled: false }))
+vi.mock('@/features/tyre-qr/use-tyre-qr-scan-enabled', () => ({ useTyreQrScanEnabled: () => scanFlag.enabled }))
+vi.mock('@/features/tyre-qr/tyre-label-scan-store', () => ({ openTyreLabelScanner: vi.fn() }))
 vi.mock('@/api/mechanic')
 vi.mock('@/api/hr')
 vi.mock('sonner', () => ({
@@ -303,6 +307,22 @@ describe('MechanicQueuePage', () => {
       renderQueuePage()
 
       expect(screen.getByLabelText('Refresh queue')).toBeInTheDocument()
+    })
+
+    it('offers a 44px scan button that opens the scanner with the tyre QR flag on, and none with it off (AUT-1136)', () => {
+      setupDefaultMocks()
+      scanFlag.enabled = true
+      const { unmount } = renderQueuePage()
+
+      const scan = screen.getByRole('button', { name: 'Scan label' })
+      expect(scan).toHaveClass('min-h-11')
+      fireEvent.click(scan)
+      expect(openTyreLabelScanner).toHaveBeenCalledWith()
+      unmount()
+
+      scanFlag.enabled = false
+      renderQueuePage()
+      expect(screen.queryByRole('button', { name: 'Scan label' })).not.toBeInTheDocument()
     })
 
     it('does not render a "Switch Mechanic" button', () => {

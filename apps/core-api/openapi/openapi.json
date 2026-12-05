@@ -993,6 +993,78 @@
         ]
       }
     },
+    "/api/inventory/{id}/move": {
+      "post": {
+        "operationId": "InventoryController_moveStock",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveInventoryStockDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MoveInventoryStockResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
+    "/api/inventory/{id}/default-location": {
+      "delete": {
+        "operationId": "InventoryController_clearDefaultLocation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "warehouseRootId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "Inventory"
+        ]
+      }
+    },
     "/api/inventory": {
       "get": {
         "operationId": "InventoryController_findAll",
@@ -1206,7 +1278,7 @@
             "name": "endDate",
             "required": false,
             "in": "query",
-            "description": "End date filter (ISO string)",
+            "description": "End date filter: YYYY-MM-DD or full ISO-8601 timestamp",
             "schema": {
               "type": "string"
             }
@@ -1265,7 +1337,7 @@
             "name": "startDate",
             "required": false,
             "in": "query",
-            "description": "Start date filter (ISO string)",
+            "description": "Start date filter: YYYY-MM-DD or full ISO-8601 timestamp",
             "schema": {
               "type": "string"
             }
@@ -17535,7 +17607,7 @@
             }
           },
           "409": {
-            "description": "Bay is referenced by workshop orders"
+            "description": "Bay is referenced by workshop orders, tasks or booking requests"
           }
         },
         "tags": [
@@ -20512,6 +20584,147 @@
         ]
       }
     },
+    "/api/tyre-sets/{id}/events/{eventId}/receipt": {
+      "post": {
+        "operationId": "TyreReceiptController_generate",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreReceiptResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Generate the frozen Einlagerungsschein PDF (idempotent)",
+        "tags": [
+          "tyre-sets"
+        ]
+      },
+      "get": {
+        "operationId": "TyreReceiptController_download",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/pdf": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Download the frozen Einlagerungsschein PDF",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/events/{eventId}/receipt/signature": {
+      "post": {
+        "operationId": "TyreReceiptController_addSignature",
+        "parameters": [
+          {
+            "name": "eventId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "signerName",
+                  "signature"
+                ],
+                "properties": {
+                  "signerName": {
+                    "type": "string",
+                    "maxLength": 200
+                  },
+                  "signature": {
+                    "type": "string",
+                    "format": "binary",
+                    "description": "PNG image of the signature (no stroke data)"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyreReceiptSignatureResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Attach the optional customer signature (before the receipt is generated)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/workshop-orders/{id}/tyre-measurements": {
       "post": {
         "operationId": "TyreMeasurementController_createForOrder",
@@ -21662,6 +21875,110 @@
           }
         },
         "summary": "Update an appointment type",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/requests": {
+      "get": {
+        "operationId": "OnlineBookingRequestsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open (held) booking requests of the active site",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/requests/{id}/accept": {
+      "post": {
+        "operationId": "OnlineBookingRequestsController_accept",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptBookingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestDecisionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Accept a held booking request and schedule its order",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/requests/{id}/reject": {
+      "post": {
+        "operationId": "OnlineBookingRequestsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectBookingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestDecisionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject a held booking request and free its slot",
         "tags": [
           "online-booking"
         ]
@@ -24828,6 +25145,10 @@
           "warehouse_location": {
             "type": "string"
           },
+          "default_location": {
+            "type": "string",
+            "nullable": true
+          },
           "revision": {
             "type": "integer",
             "format": "int64"
@@ -24911,6 +25232,58 @@
           "locationId",
           "quantity",
           "reason"
+        ]
+      },
+      "MoveInventoryStockDto": {
+        "type": "object",
+        "properties": {
+          "fromLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "number",
+            "minimum": 0.001
+          },
+          "setAsDefault": {
+            "type": "boolean",
+            "description": "Make the target bin the default bin."
+          }
+        },
+        "required": [
+          "fromLocationId",
+          "toLocationId",
+          "quantity"
+        ]
+      },
+      "MoveInventoryStockResponseDto": {
+        "type": "object",
+        "properties": {
+          "movementGroupId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "fromLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "toLocationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "quantity": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "movementGroupId",
+          "fromLocationId",
+          "toLocationId",
+          "quantity"
         ]
       },
       "CatalogItemResponseDto": {
@@ -25033,6 +25406,10 @@
           },
           "warehouse_location": {
             "type": "string"
+          },
+          "default_location": {
+            "type": "string",
+            "nullable": true
           },
           "revision": {
             "type": "integer",
@@ -31735,7 +32112,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"
@@ -31757,7 +32135,8 @@
         "type": "object",
         "properties": {
           "name": {
-            "type": "string"
+            "type": "string",
+            "maxLength": 120
           },
           "isVehicleMake": {
             "type": "boolean"
@@ -50147,6 +50526,77 @@
           "prepared"
         ]
       },
+      "TyreReceiptResponseDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "receiptNo": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "READY",
+              "PENDING"
+            ],
+            "description": "PENDING: queued for the PDF worker; repeat the request later"
+          },
+          "sha256": {
+            "type": "string",
+            "nullable": true,
+            "description": "sha256 of the frozen PDF bytes"
+          },
+          "generatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "legalVersion": {
+            "type": "string",
+            "example": "tyre-storage-receipt-v1.0",
+            "nullable": true
+          },
+          "signed": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "eventId",
+          "receiptNo",
+          "status",
+          "sha256",
+          "generatedAt",
+          "legalVersion",
+          "signed"
+        ]
+      },
+      "TyreReceiptSignatureResponseDto": {
+        "type": "object",
+        "properties": {
+          "eventId": {
+            "type": "string"
+          },
+          "signed": {
+            "type": "boolean"
+          },
+          "signedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "acknowledgementVersion": {
+            "type": "string",
+            "example": "tyre-storage-receipt-ack-v1.0"
+          }
+        },
+        "required": [
+          "eventId",
+          "signed",
+          "signedAt",
+          "acknowledgementVersion"
+        ]
+      },
       "CreateTyreMeasurementDto": {
         "type": "object",
         "properties": {
@@ -51270,6 +51720,133 @@
           }
         }
       },
+      "BookingRequestListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "appointmentTypeName": {
+            "type": "string"
+          },
+          "bayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "slotStartAt": {
+            "type": "string"
+          },
+          "slotEndAt": {
+            "type": "string"
+          },
+          "holdExpiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "customerName",
+          "email",
+          "plate",
+          "phone",
+          "vehicleLabel",
+          "message",
+          "appointmentTypeName",
+          "bayName",
+          "slotStartAt",
+          "slotEndAt",
+          "holdExpiresAt"
+        ]
+      },
+      "BookingRequestListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingRequestListItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "AcceptBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "description": "Existing customer; matched by email or created when omitted."
+          },
+          "vehicleId": {
+            "type": "string",
+            "description": "Existing vehicle; matched by plate or created when omitted."
+          }
+        }
+      },
+      "BookingRequestDecisionResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "REJECTED"
+            ]
+          },
+          "orderId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "requestId",
+          "status",
+          "orderId"
+        ]
+      },
+      "RejectBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NO_CAPACITY",
+              "SERVICE_NOT_OFFERED",
+              "CONTACT_US",
+              "OTHER"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "PublicAppointmentTypeDto": {
         "type": "object",
         "properties": {
@@ -52078,7 +52655,8 @@
           },
           "site_id": {
             "type": "string",
-            "description": "Authorized site that owns this inbox item."
+            "nullable": true,
+            "description": "Authorized site that owns this inbox item; null for tenant-wide proposals without a site."
           },
           "reason": {
             "type": "string",

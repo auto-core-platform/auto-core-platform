@@ -456,6 +456,16 @@ const DEFINITIONS = [
     'View appointment types',
   ],
   [
+    'online_booking.request.decide',
+    'Buchungsanfragen annehmen oder ablehnen',
+    'Accept or reject booking requests',
+  ],
+  [
+    'online_booking.request.read',
+    'Buchungsanfragen ansehen',
+    'View booking requests',
+  ],
+  [
     'online_booking.settings.manage',
     'Online-Buchung einstellen',
     'Manage online booking',

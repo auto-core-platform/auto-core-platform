@@ -1,4 +1,5 @@
 import { CapabilityGate } from '@/components/CapabilityGate'
+import { TyrePrepareDashboardWidget } from '@/components/tyre-storage/TyrePrepareDashboardWidget'
 import { AgedStockDashboardWidget } from '@/components/vehicles/AgedStockDashboardWidget'
 import { PickerlDueDashboardWidget } from '@/components/vehicles/PickerlDueDashboardWidget'
 import { WorkshopKpiDashboardWidget } from '@/components/workshop/WorkshopKpiDashboardWidget'
@@ -14,6 +15,7 @@ export function DashboardKpiRow() {
         ))}
       </CapabilityGate>
       <AgedStockDashboardWidget />
+      <TyrePrepareDashboardWidget />
       <WorkshopKpiDashboardWidget />
     </div>
   )
