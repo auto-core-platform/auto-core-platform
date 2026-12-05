@@ -151,10 +151,17 @@ export class WorkshopPackageLineService {
       packageName: pkg.name,
     });
     const created = [];
-    for (const line of lines) {
+    // Distinct, increasing timestamps keep the package's item order stable on documents.
+    const startedAt = Date.now();
+    for (const [index, line] of lines.entries()) {
       created.push(
         await tx.workshopTaskLineItem.create({
-          data: { ...line, tenant_id: tenantId, workshop_task_id: taskId },
+          data: {
+            ...line,
+            tenant_id: tenantId,
+            workshop_task_id: taskId,
+            createdAt: new Date(startedAt + index),
+          },
         }),
       );
     }

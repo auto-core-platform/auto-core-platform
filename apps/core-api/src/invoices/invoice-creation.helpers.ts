@@ -70,6 +70,8 @@ export interface DraftInvoiceLineItemInput {
   part_execution_status?: WorkshopPartLineExecutionStatus | null;
   cost_bearer?: CostBearer | null;
   is_shop_supplies?: boolean;
+  package_group_id?: string | null;
+  createdAt?: Date;
   tenant_id?: string;
 }
 
@@ -407,6 +409,42 @@ function compareWorkshopLineItemsForInvoice(
   return a.id.localeCompare(b.id);
 }
 
+function comparePackageLines(
+  a: { id: string; createdAt?: Date },
+  b: { id: string; createdAt?: Date },
+): number {
+  return (
+    (a.createdAt?.getTime() ?? 0) - (b.createdAt?.getTime() ?? 0) ||
+    a.id.localeCompare(b.id)
+  );
+}
+
+/**
+ * Keeps the lines of one package together, in the package's item order, at the position of
+ * its first line; every other line keeps its position.
+ */
+export function groupPackageLines<
+  T extends { id: string; package_group_id?: string | null; createdAt?: Date },
+>(lines: T[]): T[] {
+  const byGroup = new Map<string, T[]>();
+  for (const line of lines) {
+    if (line.package_group_id) {
+      byGroup.set(line.package_group_id, [
+        ...(byGroup.get(line.package_group_id) ?? []),
+        line,
+      ]);
+    }
+  }
+  const emitted = new Set<string>();
+  return lines.flatMap((line) => {
+    const group = line.package_group_id;
+    if (!group) return [line];
+    if (emitted.has(group)) return [];
+    emitted.add(group);
+    return (byGroup.get(group) ?? []).sort(comparePackageLines);
+  });
+}
+
 export function buildDraftInvoiceLinesFromOrder(
   order: {
     tasks?: Array<{
@@ -422,13 +460,15 @@ export function buildDraftInvoiceLinesFromOrder(
     compareWorkshopTasksForInvoice,
   );
   const taskLines = sortedTasks.flatMap((task) =>
-    [...(task.line_items ?? [])]
-      .filter(
-        (line) =>
-          line.part_execution_status !==
-          WorkshopPartLineExecutionStatus.CANCELLED,
-      )
-      .sort(compareWorkshopLineItemsForInvoice),
+    groupPackageLines(
+      [...(task.line_items ?? [])]
+        .filter(
+          (line) =>
+            line.part_execution_status !==
+            WorkshopPartLineExecutionStatus.CANCELLED,
+        )
+        .sort(compareWorkshopLineItemsForInvoice),
+    ),
   );
 
   if (taskLines.length === 0) {

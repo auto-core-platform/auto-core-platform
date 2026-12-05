@@ -91,10 +91,13 @@ function partLine(item: PackageItemSource, base: Base): PackageLineData {
   };
 }
 
+/** item_no of package text lines: informational, never priced, so they are exempt from the zero-price send gate. */
+export const PACKAGE_TEXT_ITEM_NO = 'TEXT';
+
 function textLine(item: PackageItemSource, base: Base): PackageLineData {
   return {
     type: WorkshopLineItemType.FEE,
-    item_no: 'TEXT',
+    item_no: PACKAGE_TEXT_ITEM_NO,
     description: item.description ?? base.packageName,
     quantity: new Prisma.Decimal(1),
     unit_price: new Prisma.Decimal(0),

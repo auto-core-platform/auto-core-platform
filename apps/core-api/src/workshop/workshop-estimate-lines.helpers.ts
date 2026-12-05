@@ -3,6 +3,7 @@ import {
   WorkshopLineItemType,
   WorkshopPartLineExecutionStatus,
 } from '@prisma/client';
+import { PACKAGE_TEXT_ITEM_NO } from '../labor/package/labor-package-expand.js';
 import { DEFAULT_VAT_RATE } from '../invoices/invoice-creation.helpers.js';
 import {
   buildTotalsSnapshot,
@@ -35,6 +36,7 @@ export type EstimateSourceLine = {
   unit_price: Prisma.Decimal;
   part_execution_status: WorkshopPartLineExecutionStatus | null;
   fitment_notes?: string | null;
+  package_version_id?: string | null;
 };
 
 export type EstimateCustomerSendBlockerCode =
@@ -92,12 +94,20 @@ export function buildWorkshopEstimateLines(
   });
 }
 
+function isPackageTextLine(line: EstimateSourceLine): boolean {
+  return (
+    line.type === WorkshopLineItemType.FEE &&
+    line.item_no === PACKAGE_TEXT_ITEM_NO &&
+    Boolean(line.package_version_id)
+  );
+}
+
 export function collectEstimateCustomerSendBlockers(
   sources: EstimateSourceLine[],
 ): EstimateCustomerSendBlocker[] {
   const blockers: EstimateCustomerSendBlocker[] = [];
   for (const line of sources) {
-    if (toMoney(line.unit_price).isZero()) {
+    if (toMoney(line.unit_price).isZero() && !isPackageTextLine(line)) {
       blockers.push({
         code: 'ZERO_UNIT_PRICE',
         source_line_id: line.id,
