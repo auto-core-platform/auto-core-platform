@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -34,13 +38,16 @@ function row(overrides: Record<string, unknown> = {}) {
 
 describe('LaborPriceGroupService', () => {
   let service: LaborPriceGroupService;
+  const getAuthenticatedUser = jest.fn();
 
   beforeEach(() => {
     jest.resetAllMocks();
+    getAuthenticatedUser.mockReturnValue({ role: 'ADMIN' });
     service = new LaborPriceGroupService(
       mockPrisma as unknown as PrismaService,
       {
         getTenantId: jest.fn().mockResolvedValue('tenant-1'),
+        getAuthenticatedUser,
       } as unknown as TenantContextService,
     );
   });
@@ -123,4 +130,17 @@ describe('LaborPriceGroupService', () => {
       ),
     ).toEqual([]);
   });
+
+  it.each(['SALES', 'TECH', 'DEMO', undefined])(
+    'refuses writes for role %s',
+    async (role) => {
+      getAuthenticatedUser.mockReturnValue(role ? { role } : undefined);
+      await expect(
+        service.create({ code: 'X', name: 'X', hourly_rate: 1 }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      await expect(
+        service.update('pg-1', { name: 'X' }),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+    },
+  );
 });

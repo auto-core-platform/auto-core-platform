@@ -5,6 +5,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   createMemberBearer,
+  createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
   type TestTenantResult,
@@ -182,9 +183,10 @@ describe('Labor price groups (e2e)', () => {
       .delete(`/api/labor/price-groups/${groupId}`)
       .set('Authorization', ownerBearer)
       .expect(404);
-    const left = await prisma.laborPriceGroup.count({
-      where: { id: groupId },
-    });
+    const left = await createTenantAwarePrisma(
+      prisma,
+      tenant.tenantId,
+    ).laborPriceGroup.count({ where: { id: groupId } });
     expect(left).toBe(1);
   });
 });

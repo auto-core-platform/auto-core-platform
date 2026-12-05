@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ForbiddenException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -51,7 +55,18 @@ export class LaborPriceGroupService {
     return { data: rows.map(mapPriceGroup) };
   }
 
+  /** Writes are limited to OWNER and ADMIN; the controller has no role guard of its own. */
+  private assertCanManage() {
+    const role = this.tenantContext.getAuthenticatedUser()?.role;
+    if (role !== 'OWNER' && role !== 'ADMIN') {
+      throw new ForbiddenException(
+        'Only OWNER or ADMIN can manage labor price groups.',
+      );
+    }
+  }
+
   async create(dto: CreateLaborPriceGroupDto) {
+    this.assertCanManage();
     const tenantId = await this.tenantContext.getTenantId();
     return withConflictHandling(async () => {
       const created = await this.prisma.laborPriceGroup.create({
@@ -68,6 +83,7 @@ export class LaborPriceGroupService {
   }
 
   async update(id: string, dto: UpdateLaborPriceGroupDto) {
+    this.assertCanManage();
     const tenantId = await this.tenantContext.getTenantId();
     return withConflictHandling(async () => {
       const result = await this.prisma.laborPriceGroup.updateMany({
