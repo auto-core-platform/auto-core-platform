@@ -375,7 +375,8 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
       .post(api('/requests'))
       .send({ ...submitBody('', 'x@example.com', 'W 601 AA') })
       .expect(400);
-    expect(noAltcha.body).toBeDefined();
+    expect(JSON.stringify(noAltcha.body)).toMatch(/altcha/);
+    expect(noAltcha.body.code).not.toBe('ONLINE_BOOKING_CAPTCHA_INVALID');
     const forged = await request(app.getHttpServer())
       .post(api('/requests'))
       .send(
