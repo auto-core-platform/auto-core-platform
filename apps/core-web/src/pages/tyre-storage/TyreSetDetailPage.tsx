@@ -27,6 +27,7 @@ import { canRecordTyreMeasurement, canWriteTyreSet } from '@/features/actions/ac
 import { TyreSetActionDialog } from '@/features/tyre-storage/TyreSetActionDialog'
 import { TyreSetFormDialog } from '@/features/tyre-storage/TyreSetFormDialog'
 import { TyreSetPrintTag } from '@/features/tyre-storage/TyreSetPrintTag'
+import { useTyreQrScanEnabled } from '@/features/tyre-qr/use-tyre-qr-scan-enabled'
 import { DetailSkeleton } from '@/components/ui/skeleton-presets'
 
 type ActionKind = 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
@@ -377,6 +378,7 @@ function TyreSetDetailView({
   navigate,
   currentSearch,
 }: TyreSetDetailViewProps) {
+  const qrEnabled = useTyreQrScanEnabled()
   return (
     <div className="space-y-6 tyre-set-detail">
       <TyreSetHeader
@@ -394,7 +396,7 @@ function TyreSetDetailView({
         <TyreSetStorageDetails tyreSet={tyreSet} />
       </div>
 
-      <TyreSetPrintTag tyreSet={tyreSet} siteName={siteName} />
+      <TyreSetPrintTag tyreSet={tyreSet} siteName={siteName} qrEnabled={qrEnabled} />
 
       <TyreSetActionDialogHost
         action={activeAction}

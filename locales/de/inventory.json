@@ -398,7 +398,8 @@
         "GOOD": "Gut",
         "RECOMMENDED": "Grenzwertig",
         "URGENT": "Dringend"
-      }
+      },
+      "qrAlt": "QR-Code zum Reifensatz"
     },
     "form": {
       "editTitle": "Reifensatz bearbeiten",
@@ -433,6 +434,30 @@
       "addSet": "Satz hinzufügen",
       "edit": "Bearbeiten",
       "swapDate": "Wechsel {{date}}"
+    },
+    "scan": {
+      "action": "Reifenetikett scannen",
+      "title": "Etikett scannen",
+      "cameraLabel": "Kamera",
+      "torch": "Licht",
+      "cameraDenied": "Kein Kamerazugriff. Code eingeben.",
+      "cameraUnavailable": "Keine Kamera. Code eingeben.",
+      "codeLabel": "Code",
+      "codePlaceholder": "Code oder Link",
+      "open": "Öffnen",
+      "close": "Schließen",
+      "resolving": "Suche…",
+      "error": {
+        "notFound": "Kein Reifensatz gefunden",
+        "ambiguous": "Code nicht eindeutig",
+        "failed": "Suche fehlgeschlagen"
+      },
+      "resolveFailed": "Suche fehlgeschlagen",
+      "switchSite": {
+        "title": "Standort wechseln?",
+        "confirm": "Wechseln",
+        "cancel": "Abbrechen"
+      }
     }
   }
 }

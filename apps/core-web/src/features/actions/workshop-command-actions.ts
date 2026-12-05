@@ -9,11 +9,13 @@ import {
   Mic,
   Pencil,
   RotateCcw,
+  ScanLine,
 } from 'lucide-react'
 
 import {
   canApplyWorkshopCommand,
   canOpenWorkshopOrder,
+  canScanTyreLabel,
   canUseWorkshopCommand,
 } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
@@ -141,4 +143,25 @@ export function createWorkshopCommandActions<
       },
     },
   ]
+}
+
+export type WorkshopScanLabelContext = {
+  openScanner: () => void
+}
+
+/** Cmd+K and page button: opens the tyre label scanner sheet (only offered when `tyreQrScanEnabled`). */
+export function createWorkshopScanLabelAction(
+  t: TFunction<'inventory'>,
+): EntityActionDefinition<object, WorkshopScanLabelContext> {
+  return {
+    id: ENTITY_ACTION_IDS.workshopScanTyreLabel,
+    kind: 'dialog',
+    label: t('tyreStorage.scan.action'),
+    icon: ScanLine,
+    isAllowed: canScanTyreLabel,
+    isEnabled: () => true,
+    run: (_record, context) => {
+      context.openScanner()
+    },
+  }
 }

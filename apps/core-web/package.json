@@ -43,6 +43,7 @@
     "@tanstack/react-query": "^5.104.4",
     "@tanstack/react-table": "^9.3.1",
     "@tanstack/react-virtual": "^3.13.12",
+    "barcode-detector": "3.2.5",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
@@ -66,7 +67,8 @@
     "socket.io-client": "^4.8.3",
     "sonner": "^2.0.8",
     "tailwind-merge": "^3.7.0",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "zxing-wasm": "3.1.8"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.13.0",

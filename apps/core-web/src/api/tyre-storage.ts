@@ -248,3 +248,13 @@ export function useUpdateTyreStorageSettings() {
     },
   })
 }
+
+export type TyreSetResolveResult = components['schemas']['TyreSetResolveResponseDto']
+
+/** Resolves a scanned label URL, set id or 8-character code. The text is only a query value. */
+export function resolveTyreSetCode(code: string): Promise<TyreSetResolveResult> {
+  return fetchJsonWithAuth<TyreSetResolveResult>(
+    `/api/tyre-sets/resolve?${new URLSearchParams({ code })}`,
+    i18n.t('inventory:tyreStorage.scan.resolveFailed'),
+  )
+}
