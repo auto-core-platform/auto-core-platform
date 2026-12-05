@@ -26,7 +26,7 @@ import {
 } from './accounting-export-scope.js';
 import type { PreviewAccountingExportDto } from './dto/accounting-export.dto.js';
 
-export async function findOverlappingRuns(
+async function findOverlappingRuns(
   prisma: PrismaService,
   tenantId: string,
   legalEntityId: string,
@@ -102,7 +102,7 @@ async function loadCandidateData(
       authorizedSiteIds,
     ),
   ]);
-  return { authorizedSiteIds, candidates, ownershipBlockers };
+  return { candidates, ownershipBlockers };
 }
 
 export async function buildValidatedExportContext(
