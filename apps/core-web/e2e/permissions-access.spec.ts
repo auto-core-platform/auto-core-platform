@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { DE_FINANCE } from './helpers/de-finance'
-import { createMockCreditNote } from './utils/mock-factories'
+import { createMockCreditNote, createMockSalesOrder } from './utils/mock-factories'
 
 /**
  * AUT-866: the shell decides from `GET /api/me/permissions`. The e2e session derives the set from the
@@ -67,20 +67,38 @@ test.describe('AUT-866: permission driven shell', () => {
     await testInfo.attach('403-after-void-gone-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
-  test('a record action hidden on the page is absent in Cmd+K too', async ({ page }, testInfo) => {
-    const creditNote = createMockCreditNote({ id: 'credit-note-palette', originalInvoiceId: 'invoice-palette', status: 'DRAFT' })
-    await page.route(AutoCorePage.apiRouteMatcher(`/api/credit-notes/${creditNote.id}`), (route) => route.fulfill(json(creditNote)))
-    await page.addInitScript(() =>
-      window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['credit_note.read', 'invoice.read'])),
-    )
+  test('a record action hidden on the page is absent in Cmd+K, a permitted one stays', async ({ page }, testInfo) => {
+    const order = {
+      ...createMockSalesOrder({ id: 'so-palette', order_number: 'SO-2026-0777' }),
+      items: [],
+      notes: null,
+    }
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${order.id}`), (route) => route.fulfill(json(order)))
     await page.setViewportSize(LAPTOP)
-    await page.goto(`/finance/credit-notes/${creditNote.id}`)
-    await expect(page.locator('#main-content').getByRole('heading', { level: 1 })).toBeVisible()
-    await expect(page.locator('[data-action-id="creditNote.void"]')).toHaveCount(0)
+    const deleteOption = page.locator('[role="option"][data-action-id="salesOrder.delete"]')
+    const invoiceOption = page.locator('[role="option"][data-action-id="salesOrder.createInvoice"]')
 
-    await page.keyboard.press('ControlOrMeta+k')
-    await expect(page.getByPlaceholder('Teile, Kunden, Fahrzeuge, Aufträge…')).toBeVisible()
-    await expect(page.locator('[role="option"][data-action-id="creditNote.void"]')).toHaveCount(0)
+    async function openPalette() {
+      await page.goto(`/sales-orders/${order.id}`)
+      await expect(page.getByRole('heading', { level: 1, name: order.order_number })).toBeVisible()
+      await page.keyboard.press('ControlOrMeta+k')
+      await expect(page.getByText('Aktueller Datensatz')).toBeVisible()
+    }
+
+    // Permitted: SALES may delete a draft order and create its invoice.
+    await asRole(page, 'SALES')
+    await openPalette()
+    await expect(deleteOption).toBeVisible()
+    await expect(invoiceOption).toBeVisible()
+
+    // Hidden: without `sales.order.delete` the delete action leaves the palette, the invoice action stays.
+    await page.evaluate(() =>
+      window.localStorage.setItem('e2e-permissions-override', JSON.stringify(['sales.order.read', 'invoice.read'])),
+    )
+    await page.keyboard.press('Escape')
+    await openPalette()
+    await expect(invoiceOption).toBeVisible()
+    await expect(deleteOption).toHaveCount(0)
     await testInfo.attach('cmdk-parity-de-1366', { body: await page.screenshot(), contentType: 'image/png' })
   })
 
