@@ -3,7 +3,6 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
-  ServiceUnavailableException,
   UnauthorizedException,
   UnprocessableEntityException,
 } from '@nestjs/common';
@@ -20,7 +19,7 @@ import { isMembershipCurrentlyValid } from '../membership-validity.js';
 import { SCOPE_CONTEXT_POLICY_OPERATION_IDS } from './scope-context.constants.js';
 import { findValidatedActiveSiteIdForTenant } from './scope-context-active-site.js';
 import { getScopeContextPolicyDigest } from './scope-context-policy-digest.js';
-import { readScopeContextHmacSecrets } from './scope-context-secret.js';
+import { assertScopeContextConfigured } from './scope-context-secret.js';
 import {
   continuityDigestCandidates,
   scopeContextDigest,
@@ -95,11 +94,7 @@ function contextMismatch(): HttpException {
 
 /** A signature that no current or previous key accepts (for example after key rotation) is a mismatch (ADR-0038 §1). */
 function verifyPresentedContext(token: string): ScopeContextComponents {
-  try {
-    readScopeContextHmacSecrets();
-  } catch {
-    throw new ServiceUnavailableException('Scope context is not configured.');
-  }
+  assertScopeContextConfigured();
   try {
     return verifyScopeContextToken(token);
   } catch {

@@ -5,6 +5,7 @@ import { Test } from '@nestjs/testing';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import type { NextFunction, Request, Response } from 'express';
 import request from 'supertest';
+import { configureHttpSecurity } from '../common/http/http-security.js';
 import { AuthController } from './auth.controller.js';
 import { AuthSessionService } from './auth-session.service.js';
 import { ScopeContextResponseHeadersInterceptor } from './scope-context/scope-context-response-headers.interceptor.js';
@@ -119,6 +120,7 @@ describe('auth throttling integration', () => {
       };
       next();
     });
+    configureHttpSecurity(app, { nodeEnv: 'test' });
     await app.init();
   });
 
@@ -165,5 +167,28 @@ describe('auth throttling integration', () => {
       .post('/auth/logout')
       .set('Authorization', 'Bearer test-token')
       .expect(429);
+  });
+
+  it('keys the IP bucket on the real client, so a forged X-Forwarded-For cannot reset the limit', async () => {
+    const server = app.getHttpServer();
+    // Production layout: one trusted hop appends the real client 9.9.9.9.
+    const send = (forged: string) =>
+      request(server)
+        .post('/auth/switch-tenant')
+        .set('X-Forwarded-For', `${forged}, 9.9.9.9`)
+        .send({ tenantId: 'tenant-1' });
+
+    for (let attempt = 0; attempt < 10; attempt += 1) {
+      await send(`10.0.0.${attempt}`).expect(200);
+    }
+    await send('1.2.3.4').expect(429);
+    await send('5.6.7.8').expect(429);
+
+    // A different real client has its own bucket.
+    await request(server)
+      .post('/auth/switch-tenant')
+      .set('X-Forwarded-For', '1.2.3.4, 8.8.8.8')
+      .send({ tenantId: 'tenant-1' })
+      .expect(200);
   });
 });

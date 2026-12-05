@@ -12216,6 +12216,10 @@ export interface components {
             /** @example WO-2026-0001 */
             order_number: string | null;
             customer_name: string | null;
+            /** Format: uuid */
+            customer_id: string | null;
+            /** Format: uuid */
+            vehicle_id: string | null;
             vehicle_registration: string | null;
             /** @example 2019 Volkswagen Golf */
             vehicle_description: string | null;
