@@ -26,7 +26,7 @@ export class TyreSetResolveService {
   async resolve(code: string): Promise<TyreSetResolveResult> {
     assertTyreStorageRead(this.tenantContext);
     const tenantId = await this.tenantContext.getTenantId();
-    const settings = await this.prisma.tyreStorageSettings.findUnique({
+    const settings = await this.prisma.tyreStorageSettings.findFirst({
       where: { tenant_id: tenantId },
       select: { tyre_qr_scan_enabled: true },
     });
