@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
+import path from 'node:path'
 
 import {
   allocatePortPair,
@@ -305,7 +306,7 @@ branch refs/heads/feature/a
     const git = () => '/repo/main'
     assert.equal(
       resolveWorktreeTargetPath('/repo', '.worktrees/a', '/repo/main', git),
-      '/repo/.worktrees/a',
+      path.resolve('/repo', '.worktrees/a'),
     )
   })
 })

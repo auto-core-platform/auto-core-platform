@@ -9,7 +9,10 @@ import { SCOPE_CONTEXT_IDP_PORT } from './scope-context-idp.port.js';
 describe('ScopeContextLogoutService (AUT-937)', () => {
   it('returns 503 when scope context HMAC is not configured', async () => {
     const previous = process.env.SCOPE_CONTEXT_HMAC_SECRET;
+    const previousTestJwt = process.env.TEST_JWT_SECRET;
     delete process.env.SCOPE_CONTEXT_HMAC_SECRET;
+    // Without this, the NODE_ENV=test fallback derives a secret from TEST_JWT_SECRET.
+    delete process.env.TEST_JWT_SECRET;
     try {
       const moduleRef = await Test.createTestingModule({
         providers: [
@@ -45,10 +48,15 @@ describe('ScopeContextLogoutService (AUT-937)', () => {
           },
           'token',
         ),
-      ).rejects.toBeInstanceOf(ServiceUnavailableException);
+      ).rejects.toThrow(
+        new ServiceUnavailableException('Scope context is not configured.'),
+      );
     } finally {
       if (previous !== undefined) {
         process.env.SCOPE_CONTEXT_HMAC_SECRET = previous;
+      }
+      if (previousTestJwt !== undefined) {
+        process.env.TEST_JWT_SECRET = previousTestJwt;
       }
     }
   });
