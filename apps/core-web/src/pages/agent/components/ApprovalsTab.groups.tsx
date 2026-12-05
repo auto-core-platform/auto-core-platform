@@ -32,7 +32,7 @@ export function BatchSelectionBar({ batch }: { batch: Batch }) {
   if (selection.size === 0) return null
   return (
     <div
-      className="flex flex-wrap items-center gap-3 rounded-lg border border-primary/30 bg-primary/5 p-3"
+      className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-muted/50 p-3"
       data-testid="batch-selection-bar"
     >
       <span className="text-sm font-medium" aria-live="polite">
@@ -114,7 +114,7 @@ export function ProposalGroupSection({
             access={batch.access}
             variant="default"
             loading={batch.isPending}
-            className="min-h-11 bg-success text-primary-foreground hover:bg-success/90 md:min-h-9"
+            className="min-h-11 md:min-h-9"
             label={t('approvals.batch.approveGroup', { count: approvable })}
             data-testid={`approve-group-${group.key}`}
           />

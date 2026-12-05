@@ -161,6 +161,7 @@ export function useBatchApplyAgentProposals() {
   const queryClient = useQueryClient()
 
   return useMutation<BatchApplyAgentProposalResult[], Error, string[]>({
+    mutationKey: ['agent-proposals', 'batch-apply'],
     mutationFn: async (ids: string[]) => {
       const results: BatchApplyAgentProposalResult[] = []
       for (const chunk of chunkAgentProposalIds(ids)) {
