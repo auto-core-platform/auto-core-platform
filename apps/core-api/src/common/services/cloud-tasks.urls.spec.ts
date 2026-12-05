@@ -47,6 +47,11 @@ describe('buildPdfTaskUrl', () => {
       'sale-1',
       'https://app.example.com/api/vehicle-sales/sale-1/kaufvertrag/pdf/worker',
     ],
+    [
+      'tyre-receipt',
+      'ev-1',
+      'https://app.example.com/api/tyre-sets/events/ev-1/receipt/worker',
+    ],
   ] as const)(
     'builds the worker URL for %s without a trailing slash on the base',
     (kind, resourceId, expected) => {

@@ -10,6 +10,7 @@ import {
 import { Throttle } from '@nestjs/throttler';
 import { Public } from '../common/decorators/public.decorator.js';
 import {
+  PublicSiteProfileDto,
   PublicSlotsQueryDto,
   PublicSlotsResponseDto,
 } from './dto/public-online-booking.dto.js';
@@ -28,6 +29,29 @@ import { PublicOnlineBookingService } from './public-online-booking.service.js';
 @Controller('public/online-booking')
 export class PublicOnlineBookingController {
   constructor(private readonly booking: PublicOnlineBookingService) {}
+
+  @Public()
+  @Get(':slug')
+  @Throttle({
+    [ONLINE_BOOKING_PUBLIC_IP_THROTTLER]: {
+      limit: ONLINE_BOOKING_SLOTS_LIMIT_PER_HOUR,
+      ttl: ONLINE_BOOKING_THROTTLE_WINDOW_MS,
+    },
+  })
+  @Header('Cache-Control', 'no-store')
+  @Header('X-Robots-Tag', 'noindex, nofollow')
+  @Header('Referrer-Policy', 'no-referrer')
+  @ApiOperation({
+    summary: 'Site profile and online-bookable appointment types',
+    description:
+      'Workshop name, address and bookable types. Unknown slug and disabled online booking answer 404.',
+  })
+  @ApiOkResponse({ type: PublicSiteProfileDto })
+  @ApiNotFoundResponse({ description: 'Not available.' })
+  @ApiTooManyRequestsResponse({ description: 'Too many requests.' })
+  getProfile(@Param('slug') slug: string): Promise<PublicSiteProfileDto> {
+    return this.booking.getProfile(slug);
+  }
 
   @Public()
   @Get(':slug/slots')

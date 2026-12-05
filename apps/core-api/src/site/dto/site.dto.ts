@@ -5,6 +5,7 @@ import {
   IsEmail,
   IsIn,
   IsInt,
+  IsNumber,
   IsOptional,
   IsString,
   IsUUID,
@@ -16,6 +17,9 @@ import {
   ValidateNested,
 } from 'class-validator';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+export const SHOP_SUPPLIES_BASES = ['LABOR', 'PARTS', 'BOTH'] as const;
+export type ShopSuppliesBaseValue = (typeof SHOP_SUPPLIES_BASES)[number];
 
 export const SUPPORTED_LEGAL_ENTITY_COUNTRIES = ['AT', 'DE'] as const;
 export type SupportedLegalEntityCountry =
@@ -143,6 +147,42 @@ export class UpdateLegalEntityDto {
   paymentTermsText?: string;
 
   @ApiPropertyOptional({
+    description: 'Automatic shop supplies surcharge on drafts.',
+  })
+  @IsOptional()
+  @IsBoolean()
+  shopSuppliesEnabled?: boolean;
+
+  @ApiPropertyOptional({
+    type: Number,
+    nullable: true,
+    minimum: 0,
+    maximum: 100,
+  })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  @Max(100)
+  shopSuppliesPercent?: number | null;
+
+  @ApiPropertyOptional({ enum: SHOP_SUPPLIES_BASES })
+  @IsOptional()
+  @IsIn(SHOP_SUPPLIES_BASES)
+  shopSuppliesBase?: ShopSuppliesBaseValue;
+
+  @ApiPropertyOptional({ type: Number, nullable: true, minimum: 0 })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(0)
+  shopSuppliesCapNet?: number | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 80 })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsString()
+  @MaxLength(80)
+  shopSuppliesRevenueGroup?: string | null;
+
+  @ApiPropertyOptional({
     enum: ['OFF', 'UNKNOWN', 'REQUIRED_EXTERNAL_KASSE', 'REQUIRED_ACP_RKSV'],
   })
   @IsOptional()
@@ -222,6 +262,21 @@ export class LegalEntityResponseDto {
 
   @ApiPropertyOptional({ type: String, nullable: true })
   payment_terms_text!: string | null;
+
+  @ApiProperty()
+  shop_supplies_enabled!: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  shop_supplies_percent!: string | null;
+
+  @ApiProperty({ enum: SHOP_SUPPLIES_BASES })
+  shop_supplies_base!: ShopSuppliesBaseValue;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  shop_supplies_cap_net!: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  shop_supplies_revenue_group!: string | null;
 
   @ApiProperty({ type: LegalEntitySellerReadinessDto })
   seller_readiness!: LegalEntitySellerReadinessDto;

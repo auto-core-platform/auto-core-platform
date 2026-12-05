@@ -29,6 +29,15 @@ const TARGET_LOOKUPS: Partial<Record<ImportEntityType, TargetLookup>> = {
         where: { tenant_id: tenantId, id },
       }),
     ),
+  [ImportEntityType.LABOR_PACKAGE]: async (tx, tenantId, id) =>
+    found(
+      (await tx.laborPackageVersion.findFirst({
+        where: { tenant_id: tenantId, id },
+      })) ??
+        (await tx.laborPackageItem.findFirst({
+          where: { tenant_id: tenantId, id },
+        })),
+    ),
   [ImportEntityType.LABOR_STANDARD_TIME]: async (tx, tenantId, id) =>
     found(
       await tx.laborFitment.findFirst({ where: { tenant_id: tenantId, id } }),

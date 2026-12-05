@@ -64,7 +64,6 @@ export async function seedDemoVehicleTradeInExample(
         vin: DEMO_TRADE_IN_STOCK_VIN,
         purchases: {
           create: {
-            tenant_id: tenantId,
             site_id: siteId,
             purchase_number: 'AUT443-TRADE-IN-DEMO-STOCK',
             status: VehiclePurchaseStatus.RECEIVED,
@@ -81,7 +80,6 @@ export async function seedDemoVehicleTradeInExample(
         },
         ledger_entries: {
           create: {
-            tenant_id: tenantId,
             entry_type: VehicleLedgerEntryType.PURCHASE,
             amount: stockCost,
             posting_date: purchaseDate,

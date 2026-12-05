@@ -1212,6 +1212,19 @@ describe('Tyre storage (e2e)', () => {
     ).toBe(1);
   });
 
+  it('AUT-1200: a web inspection keeps the CAPTURE source and no source reference', async () => {
+    const created = await createMeasuredSet('Capture source', vehicleId);
+    await setAction(created.id, 'inspect', {
+      wheels: [wheelAt('FL', 5)],
+    }).expect(200);
+
+    const rows = await tenantPrisma.tyreMeasurement.findMany({
+      where: { tenant_id: tenantId, tyre_set_id: created.id },
+    });
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ source: 'CAPTURE', source_ref: null });
+  });
+
   it('finds all sets of a vehicle when the plate is typed with spaces', async () => {
     const labels = await labelsForVehicleSearch('W 471 TS');
     expect(labels).toEqual(expect.arrayContaining(PLATE_SEARCH_LABELS));

@@ -1,4 +1,7 @@
 import { Test, TestingModule } from '@nestjs/testing';
+import { PermissionResolver } from '../permissions/permission-resolver.js';
+import { StockMoveService } from './stock-move.service.js';
+import { CatalogItemDefaultLocationService } from './catalog-item-default-location.service.js';
 import { InventoryController } from './inventory.controller.js';
 import { InventoryService } from './inventory.service.js';
 import { LedgerService } from './ledger.service.js';
@@ -36,6 +39,12 @@ describe('InventoryController', () => {
         },
         { provide: InventoryItemMutationsService, useValue: mockMutationsService },
         { provide: GuardedPriceService, useValue: mockGuardedPrice },
+        { provide: PermissionResolver, useValue: { resolveUser: jest.fn() } },
+        { provide: StockMoveService, useValue: { moveWithinSite: jest.fn() } },
+        {
+          provide: CatalogItemDefaultLocationService,
+          useValue: { clearForActiveSite: jest.fn() },
+        },
         InventoryPatchBodyPipe,
       ],
     }).compile();

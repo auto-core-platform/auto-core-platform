@@ -22,11 +22,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { MAX_BULK_INVENTORY_ITEMS, createInventoryBulkActions } from '@/features/actions/inventory-bulk-actions'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import { useActionAccess } from '@/features/actions/use-action-access'
 import { formatCurrency } from '@/lib/format'
 import { GuardedPriceStateBadge } from './GuardedPriceStateBadge'
+import { MoveInventoryStockDialog } from './MoveInventoryStockDialog'
 
 const MIN_PERCENT = -50
 const MAX_PERCENT = 100
@@ -512,6 +514,7 @@ export function InventoryBulkActions({ items, clearSelection, selectOnly }: Inve
   const [open, setOpen] = useState(false)
   // A new key per opening: a closed dialog never shows the percent or the failures of the last run.
   const [openings, setOpenings] = useState(0)
+  const [moveOpen, setMoveOpen] = useState(false)
   const actions = useMemo(() => createInventoryBulkActions(t), [t])
   const runContext = useMemo(
     () => ({
@@ -519,13 +522,16 @@ export function InventoryBulkActions({ items, clearSelection, selectOnly }: Inve
         setOpenings((count) => count + 1)
         setOpen(true)
       },
+      openMoveDialog: () => setMoveOpen(true),
     }),
     [],
   )
 
   useEffect(() => {
-    const entries = mapRegistryActionsToPalette(actions, access, items, runContext, () =>
-      t('bulk.adjustPrice.paletteDescription', { count: items.length }),
+    const entries = mapRegistryActionsToPalette(actions, access, items, runContext, (definition) =>
+      definition.id === ENTITY_ACTION_IDS.inventoryItemMove
+        ? t('moveStock.paletteDescription')
+        : t('bulk.adjustPrice.paletteDescription', { count: items.length }),
     )
     publishSelectionPaletteSection(entries.length > 0 ? { heading: t('bulk.heading'), items: entries } : null)
     return () => publishSelectionPaletteSection(null)
@@ -550,6 +556,9 @@ export function InventoryBulkActions({ items, clearSelection, selectOnly }: Inve
         ))
       )}
       <BulkPriceDialog key={openings} items={items} open={open} onOpenChange={setOpen} onDone={clearSelection} onPartial={selectOnly} />
+      {moveOpen && items.length === 1 ? (
+        <MoveInventoryStockDialog item={items[0]} open={moveOpen} onOpenChange={setMoveOpen} onDone={clearSelection} />
+      ) : null}
     </>
   )
 }

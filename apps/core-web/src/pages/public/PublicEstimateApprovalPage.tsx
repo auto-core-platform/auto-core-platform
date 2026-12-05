@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded, i18n } from '@/lib/i18n'
+import { ensureMeta } from './ensure-meta'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -42,23 +43,6 @@ function describeError(error: unknown): string {
     return errorMessageForStatus(error.status)
   }
   return loadErrorFallback()
-}
-
-/** Adds a <meta> tag to the head and returns the cleanup that removes it again. */
-function ensureMeta(name: string, content: string): () => void {
-  let element = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`)
-  const created = !element
-  if (!element) {
-    element = document.createElement('meta')
-    element.name = name
-    document.head.appendChild(element)
-  }
-  const previous = element.content
-  element.content = content
-  return () => {
-    if (created) element?.remove()
-    else if (element) element.content = previous
-  }
 }
 
 function addressLine(zip: string | null, city: string | null): string {
