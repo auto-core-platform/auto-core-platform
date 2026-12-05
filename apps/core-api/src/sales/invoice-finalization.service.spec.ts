@@ -38,6 +38,7 @@ describe('InvoiceFinalizationService', () => {
 
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([]),
+    user: { findFirst: jest.fn().mockResolvedValue({ id: 'user-owner-1' }) },
     invoiceSequence: {
       upsert: jest.fn().mockResolvedValue({ current: 1 }),
     },

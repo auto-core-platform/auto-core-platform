@@ -143,6 +143,7 @@ export class LedgerService {
       options?.authorizedSiteIds ??
       (await this.siteContext.listAuthorizedSiteIds());
 
+    const principalUserId = await this.resolvePrincipalUserId(tx);
     const locationIds = [...new Set(paramsArray.map((p) => p.locationId))];
     const locationSiteIds = await this.validateLocations(
       tx,
@@ -172,6 +173,7 @@ export class LedgerService {
       paramsArray,
       locationSiteIds,
       preparedValuation.stampedCostBasisByIndex,
+      principalUserId,
     );
     await preparedValuation.commit(maxSeqByIndex);
 
@@ -182,6 +184,22 @@ export class LedgerService {
       aggregatedDeltas,
       locationSiteIds,
     );
+  }
+
+  /**
+   * Internal user id of the request principal (ADR-0044 section 3). Every ledger
+   * row records who caused it; callers without a user (worker, API key) get null.
+   */
+  private async resolvePrincipalUserId(
+    tx: Prisma.TransactionClient,
+  ): Promise<string | null> {
+    const firebaseUid = this.tenantContext.getAuthenticatedUser()?.userId;
+    if (!firebaseUid) return null;
+    const user = await tx.user.findFirst({
+      where: { firebaseUid },
+      select: { id: true },
+    });
+    return user?.id ?? null;
   }
 
   /**
@@ -234,6 +252,7 @@ export class LedgerService {
     paramsArray: RecordTransactionParams[],
     locationSiteIds: LocationSiteIds,
     stampedCostBasisByIndex: readonly (Decimal | null)[],
+    principalUserId: string | null,
   ): Promise<Map<number, bigint>> {
     const transactionsData = paramsArray.map((params, index) => {
       const costBasis = stampedCostBasisByIndex[index] ?? null;
@@ -266,9 +285,10 @@ export class LedgerService {
         ...(params.overrideReason !== undefined && {
           override_reason: params.overrideReason,
         }),
-        ...(params.createdByUserId !== undefined && {
-          created_by_user_id: params.createdByUserId,
-        }),
+        created_by_user_id:
+          params.createdByUserId !== undefined
+            ? params.createdByUserId
+            : principalUserId,
         ...(params.reversalOfTransactionId !== undefined && {
           reversal_of_transaction_id: params.reversalOfTransactionId,
         }),

@@ -1,5 +1,6 @@
 import { Injectable, UnprocessableEntityException } from '@nestjs/common';
 import { SystemPrismaService } from '../../prisma/system-prisma.service.js';
+import { getExplicitSiteId } from './explicit-site.storage.js';
 import { TenantContextService } from './tenant-context.service.js';
 
 const ACTIVE_SITE_REQUIRED_CODE = 'ACTIVE_SITE_REQUIRED';
@@ -29,8 +30,10 @@ export class SiteContextService {
    */
   async findSiteId(): Promise<string | null> {
     const user = this.tenantContext.getAuthenticatedUser();
+    const explicitSiteId = getExplicitSiteId();
     const activeSiteId =
-      user && 'activeSiteId' in user ? user.activeSiteId : undefined;
+      explicitSiteId ??
+      (user && 'activeSiteId' in user ? user.activeSiteId : undefined);
 
     if (!user?.tenantId || !activeSiteId) {
       return null;
@@ -40,7 +43,7 @@ export class SiteContextService {
       where: {
         firebaseUid: user.userId,
         active_tenant_id: user.tenantId,
-        active_site_id: activeSiteId,
+        ...(explicitSiteId ? {} : { active_site_id: activeSiteId }),
         memberships: {
           some: {
             tenant_id: user.tenantId,
@@ -59,7 +62,7 @@ export class SiteContextService {
       select: { active_site_id: true },
     });
 
-    return activeSite?.active_site_id ?? null;
+    return activeSite ? activeSiteId : null;
   }
 
   private createActiveSiteRequiredException(): UnprocessableEntityException {
