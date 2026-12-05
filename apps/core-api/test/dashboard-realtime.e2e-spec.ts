@@ -1,5 +1,5 @@
 import { INestApplication } from '@nestjs/common';
-import type { Server as HttpServer } from 'node:http';
+import { request as httpRequest, type Server as HttpServer } from 'node:http';
 import { createConnection, type Socket as NetSocket } from 'node:net';
 import { io, type Socket } from 'socket.io-client';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -8,6 +8,7 @@ import {
   DASHBOARD_ENTITY_UPDATED_EVENT,
   type DashboardEntityUpdatedPayload,
 } from '../src/dashboard-realtime/dashboard-events.types.js';
+import { DASHBOARD_MAX_HTTP_BUFFER_SIZE } from '../src/dashboard-realtime/dashboard.gateway.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp, createE2eTenant } from './helpers/e2e-suite.js';
 import {
@@ -45,6 +46,47 @@ async function abortUpgradeOnUnrelatedPath(
   upgradedSocket.destroy(
     Object.assign(new Error('aborted upgrade'), { code: 'ECONNABORTED' }),
   );
+}
+
+const POLLING_PATH = '/api/socket.io/?EIO=4&transport=polling';
+
+async function openPollingSession(baseUrl: string): Promise<string> {
+  const response = await fetch(`${baseUrl}${POLLING_PATH}`);
+  const body = await response.text();
+  // Open packet: `0{"sid":"..."}`
+  return (JSON.parse(body.slice(1)) as { sid: string }).sid;
+}
+
+/** POSTs chunks to a polling session; resolves with status or null when the connection was closed. */
+function postPollingChunks(
+  baseUrl: string,
+  sid: string,
+  chunks: string[],
+): Promise<number | null> {
+  const url = new URL(`${baseUrl}${POLLING_PATH}&sid=${sid}`);
+  return new Promise((resolve) => {
+    const req = httpRequest(
+      url,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=UTF-8' },
+      },
+      (res) => {
+        res.resume();
+        res.on('end', () => resolve(res.statusCode ?? null));
+        res.on('error', () => resolve(null));
+      },
+    );
+    req.on('error', () => resolve(null));
+    for (const chunk of chunks) {
+      req.write(chunk);
+    }
+    req.end();
+  });
+}
+
+function isRejected(status: number | null): boolean {
+  return status === null || status === 413;
 }
 
 async function connectRealtimeSocket(
@@ -129,6 +171,57 @@ describe('Dashboard realtime authenticated socket (e2e)', () => {
     if (app) {
       await teardownTestApp(app, prisma);
     }
+  });
+
+  it('rejects a single polling POST larger than the buffer limit', async () => {
+    const sid = await openPollingSession(baseUrl);
+    const status = await postPollingChunks(baseUrl, sid, [
+      '4' + 'a'.repeat(DASHBOARD_MAX_HTTP_BUFFER_SIZE + 1024),
+    ]);
+    expect(isRejected(status)).toBe(true);
+  });
+
+  it('rejects a multi-chunk polling POST whose total exceeds the limit', async () => {
+    const sid = await openPollingSession(baseUrl);
+    const chunk = 'a'.repeat(DASHBOARD_MAX_HTTP_BUFFER_SIZE / 4);
+    const status = await postPollingChunks(
+      baseUrl,
+      sid,
+      Array.from({ length: 6 }, () => chunk),
+    );
+    expect(isRejected(status)).toBe(true);
+  });
+
+  it('keeps health and polling handshake working after oversized POSTs', async () => {
+    const sid = await openPollingSession(baseUrl);
+    await postPollingChunks(baseUrl, sid, [
+      'a'.repeat(DASHBOARD_MAX_HTTP_BUFFER_SIZE * 2),
+    ]);
+
+    const health = await fetch(`${baseUrl}/api/health`);
+    expect(health.status).toBe(200);
+    expect(await openPollingSession(baseUrl)).toEqual(expect.any(String));
+  });
+
+  it('delivers a realtime event with a normal payload after the limit change', async () => {
+    const socket = await connectRealtimeSocket(baseUrl, tenantA.authToken);
+    openSockets.push(socket);
+    const emitted = waitForMatchingEvent(
+      socket,
+      (payload) => payload.type === 'CUSTOMER' && payload.action === 'CREATED',
+    );
+    const customer = await runWithTenantContext(tenantA.tenantId, () =>
+      tenantA.prisma.customer.create({
+        data: {
+          tenant_id: tenantA.tenantId,
+          type: 'PRIVATE',
+          first_name: 'Limit',
+          last_name: 'Realtime',
+          email: `rt-limit-${Date.now()}@example.com`,
+        },
+      }),
+    );
+    expect((await emitted).entityId).toBe(customer.id);
   });
 
   it('rejects unauthenticated or invalid JWT handshakes', async () => {
