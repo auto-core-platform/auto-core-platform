@@ -5,6 +5,7 @@ import request from 'supertest';
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
+  createMemberBearer,
   createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
@@ -18,7 +19,7 @@ describe('Workshop planner tyre sets (e2e)', () => {
   let prisma: PrismaService;
   let tenantId: string;
   let adminToken: string;
-  let demoToken: string;
+  let demoBearer: string;
   let storedSetId: string;
   let storedOrderId: string;
   let plainOrderId: string;
@@ -34,9 +35,12 @@ describe('Workshop planner tyre sets (e2e)', () => {
     prisma = createTenantAwarePrisma(basePrisma, tenantId);
     const siteId = await resolveTestMainSiteId(basePrisma, tenantId);
     adminToken = createTestAuthToken(app.get(AuthService), tenant);
-    demoToken = createTestAuthToken(app.get(AuthService), tenant, {
-      role: 'DEMO',
-    });
+    demoBearer = await createMemberBearer(
+      basePrisma,
+      app.get(AuthService),
+      tenant,
+      'DEMO',
+    );
 
     const customer = await prisma.customer.create({
       data: {
@@ -212,11 +216,7 @@ describe('Workshop planner tyre sets (e2e)', () => {
   });
 
   it('omits tyreSets for a role without tyre.set.read', async () => {
-    await prisma.tenantMember.updateMany({
-      where: { tenant_id: tenantId },
-      data: { role: 'DEMO' },
-    });
-    const res = await getPlanner(demoToken).expect(200);
+    const res = await getPlanner(demoBearer.replace('Bearer ', '')).expect(200);
 
     expect(res.body.bookings).toHaveLength(2);
     for (const booking of res.body.bookings) {
