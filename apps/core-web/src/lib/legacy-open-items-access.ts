@@ -1,6 +1,6 @@
-/** Roles that may read the imported legacy open items (matches the API permission). */
-export const LEGACY_OPEN_ITEM_ROLES = ['OWNER', 'ADMIN', 'ACCOUNTING'] as const
+import { can, type Access } from '@/access/access'
 
-export function canReadLegacyOpenItems(activeRole?: string | null): boolean {
-  return LEGACY_OPEN_ITEM_ROLES.some((role) => role === activeRole)
+/** The imported legacy open items: the catalogue's read permission. */
+export function canReadLegacyOpenItems(access: Access | null | undefined): boolean {
+  return can(access, 'legacy_open_item.read')
 }

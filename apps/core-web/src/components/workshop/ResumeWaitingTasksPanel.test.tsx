@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { accessForRole } from '@/access/test-access'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -6,8 +7,8 @@ import { ResumeWaitingTasksPanel } from './ResumeWaitingTasksPanel'
 
 const mutateAsync = vi.fn()
 
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: 'SALES' } }),
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole('SALES'),
 }))
 
 vi.mock('@/api/workshop-waiting-tasks', () => ({

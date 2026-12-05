@@ -55,6 +55,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'Authorized context selection among the own site memberships.',
     EVERY_ROLE,
   ),
+  'MePermissionsController.getPermissions': ownSession(
+    'Own effective permissions. Mechanic-accessible.',
+    EVERY_ROLE,
+  ),
   'PushController.listDevices': classified(
     'session',
     'Own push devices of the signed-in user.',
@@ -182,6 +186,17 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
   'InternalCronController.invoke': classified(
     'service_job',
     'Scheduler call. Cron OIDC identity and HTTP cron mode guards.',
+  ),
+  'PublicAppointmentsController.request': apiKey(
+    'appointments:write',
+    'workshop.order.create',
+    'Public API v1. Tenant API key with the appointments:write scope. Runs the MCP write pipeline, PROPOSE only.',
+    BACK_OFFICE_ACCOUNTING,
+  ),
+  'PublicAppointmentsController.slots': apiKey(
+    'appointments:write',
+    'workshop.order.read',
+    'Public API v1. Tenant API key with the appointments:write scope. Free slots only, no bay.',
   ),
   'PublicCustomersController.list': apiKey(
     'customers:read',

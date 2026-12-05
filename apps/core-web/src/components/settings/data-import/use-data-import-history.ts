@@ -10,7 +10,7 @@ import {
   useImportJobs,
   type ImportJobListItem,
 } from '@/api/imports'
-import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryRowBehaviour } from '@/features/actions/use-registry-row-behaviour'
 import {
   createImportJobRowActions,
@@ -26,7 +26,7 @@ const HISTORY_POLL_MS = 5000
 /** Import history table data, columns and registry row actions for the settings data-import tab. */
 export function useDataImportHistory(openJob: (jobId: string) => void) {
   const { t, i18n } = useTranslation('settings')
-  const role = useAuthRole()
+  const access = useActionAccess()
 
   const [pagination, setPagination] = React.useState<PaginationState>({
     pageIndex: 0,
@@ -93,7 +93,7 @@ export function useDataImportHistory(openJob: (jobId: string) => void) {
     [openJob, t],
   )
 
-  const rowBehaviour = useRegistryRowBehaviour({ role, definitions, runContext, tableBehaviour })
+  const rowBehaviour = useRegistryRowBehaviour({ access, definitions, runContext, tableBehaviour })
   const columns = React.useMemo(
     () => createImportHistoryColumns(t),
     [t],

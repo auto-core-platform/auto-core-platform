@@ -1,8 +1,10 @@
 import { useContext, useEffect } from 'react'
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query'
+import { fetchMePermissions, mePermissionKeys } from '@/api/me-permissions'
 import { fetchSavedViews, savedViewKeys } from '@/api/saved-views'
 import { fetchMySites, siteKeys } from '@/api/sites'
 import { useAuth } from '@/auth/AuthProvider'
+import { isE2EAuthBypassEnabled, isE2ETestTokenAuthEnabled } from '@/lib/runtime-flags'
 
 type BootstrapPrefetchInput = {
   queryClient: QueryClient
@@ -11,7 +13,7 @@ type BootstrapPrefetchInput = {
 }
 
 /**
- * Fires /api/me/sites and /api/saved-views in parallel with /api/auth/me once auth and tenantId claim exist.
+ * Fires /api/me/permissions, /api/me/sites and /api/saved-views in parallel with /api/auth/me once auth and tenantId claim exist.
  * Uses the exact React Query keys of AuthenticatedShell and SavedViewsProvider so requests deduplicate (AUT-984).
  */
 export function prefetchBootstrapQueries({ queryClient, userKey, tenantId }: BootstrapPrefetchInput): void {
@@ -23,6 +25,14 @@ export function prefetchBootstrapQueries({ queryClient, userKey, tenantId }: Boo
     queryKey: siteKeys.me(tenantId),
     queryFn: fetchMySites,
   })
+
+  // The e2e session derives the permission set from its role; a network prefetch would only fail and delay the shell.
+  if (!isE2EAuthBypassEnabled() || isE2ETestTokenAuthEnabled()) {
+    void queryClient.prefetchQuery({
+      queryKey: mePermissionKeys.member(tenantId, userKey),
+      queryFn: ({ signal }) => fetchMePermissions(signal),
+    })
+  }
 
   void queryClient.prefetchQuery({
     queryKey: savedViewKeys.list(tenantId, userKey),

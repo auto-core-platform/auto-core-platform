@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import type { WarrantyClaimStatus } from "@/api/types";
 import { useCreateWarrantyClaim, useWarrantyClaim, useWarrantyClaims } from "@/api/warranty-claims";
 import { useWorkshopOrder } from "@/api/workshop";
-import { useActiveSessionRole } from "@/features/actions/use-active-session-role";
+import { useActionAccess } from "@/features/actions/use-action-access";
 import { CreateWarrantyClaimButton } from "@/features/workshop/warranty-claims/CreateWarrantyClaimButton";
 import { WARRANTY_CLAIM_SEARCH_PARAM } from "@/features/actions/warranty-claim-actions";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -87,7 +87,7 @@ export function WorkshopOrderWarrantyClaims() {
     }
   };
 
-  const role = useActiveSessionRole();
+  const access = useActionAccess();
 
   if (orderQuery.isLoading) {
     return <DetailSkeleton label={t("orderDetail.loading")} />;
@@ -132,7 +132,7 @@ export function WorkshopOrderWarrantyClaims() {
         actions={
           <CreateWarrantyClaimButton
             order={order}
-            activeRole={role}
+            access={access}
             pending={createClaim.isPending}
             onCreate={() => void handleCreate()}
           />
@@ -189,7 +189,7 @@ export function WorkshopOrderWarrantyClaims() {
               claim={activeClaimQuery.data}
               tasks={order.tasks ?? []}
               lineClaimedElsewhere={lineClaimedElsewhere}
-              activeRole={role}
+              access={access}
             />
           ) : activeClaimQuery.isError ? (
             <p role="alert" className="text-sm text-destructive">

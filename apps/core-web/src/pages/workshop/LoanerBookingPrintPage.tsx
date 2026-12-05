@@ -6,7 +6,7 @@ import { useLoanerBooking, getLoanerBookingCustomerLabel, type LoanerBooking } f
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { useDocumentTitle } from '@/hooks/useDocumentTitle'
-import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createLoanerBookingPrintAction,
@@ -17,7 +17,7 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 /** Back to the loaner page of the vehicle, and print (a registry action like the protocol entry in Cmd+K). */
 function LoanerPrintActions({ booking }: { booking: LoanerBooking }) {
   const { t } = useTranslation('workshop')
-  const role = useActiveSessionRole()
+  const access = useActionAccess()
   const printAction = useMemo(() => createLoanerBookingPrintAction(t), [t])
   const backHref = `${APP_ROUTE_PATHS.workshopLoanerVehicles}?${LOANER_VEHICLE_SEARCH_PARAM}=${encodeURIComponent(booking.loanerVehicleId)}`
 
@@ -30,7 +30,7 @@ function LoanerPrintActions({ booking }: { booking: LoanerBooking }) {
         action={printAction}
         record={booking}
         runContext={{}}
-        role={role}
+        access={access}
         variant='default'
         showIcon={false}
         label={t('loanerPrint.print')}

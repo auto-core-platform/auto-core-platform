@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
 import type { SalesOrder } from '@/api/types'
 import {
   canDeleteSalesOrder,
   isSalesOrderDraftDeletable,
 } from './action-role-predicates'
+import { mapRegistryActionsToPalette } from '@/components/global-search/global-search-context-actions'
 import { createSalesOrderRowActions } from './sales-order-row-actions'
 import { ENTITY_ACTION_IDS, filterEntityActions } from './entity-action'
 
@@ -24,7 +26,7 @@ const confirmedOrder = {
 
 describe('sales order row actions', () => {
   it('offers invoice creation on a draft with the existing draft confirmation', () => {
-    const action = filterEntityActions(createSalesOrderRowActions(t), 'SALES', draftOrder)
+    const action = filterEntityActions(createSalesOrderRowActions(t), accessForRole('SALES'), draftOrder)
       .find(({ id }) => id === 'salesOrder.createInvoice')
     expect(action?.confirm).toEqual(expect.any(Function))
     expect(typeof action?.confirm === 'function' && action.confirm(draftOrder)).toMatchObject({
@@ -34,22 +36,38 @@ describe('sales order row actions', () => {
 
   const definitions = createSalesOrderRowActions(t)
 
+  it('hides a record action in Cmd+K exactly when the page hides it', () => {
+    for (const role of ['OWNER', 'ADMIN', 'TECH', 'SALES', 'DEMO'] as const) {
+      const access = accessForRole(role)
+      const onPage = filterEntityActions(definitions, access, draftOrder).map(({ id }) => id)
+      const inPalette = mapRegistryActionsToPalette(definitions, access, draftOrder, {} as never, () => '')
+        .filter((action) => !action.disabled)
+        .map(({ id }) => id)
+      expect(inPalette, role).toEqual(onPage)
+    }
+    expect(
+      mapRegistryActionsToPalette(definitions, accessForRole('TECH'), draftOrder, {} as never, () => '').map(
+        ({ id }) => id,
+      ),
+    ).not.toContain('salesOrder.delete')
+  })
+
   it('gates delete to back-office roles and draft orders without an invoice', () => {
-    expect(canDeleteSalesOrder('TECH')).toBe(false)
-    expect(canDeleteSalesOrder('SALES')).toBe(true)
+    expect(canDeleteSalesOrder(accessForRole('TECH'))).toBe(false)
+    expect(canDeleteSalesOrder(accessForRole('SALES'))).toBe(true)
     expect(isSalesOrderDraftDeletable(draftOrder)).toBe(true)
     expect(isSalesOrderDraftDeletable(confirmedOrder)).toBe(false)
     expect(isSalesOrderDraftDeletable({ ...draftOrder, invoice: { id: 'inv-1' } } as SalesOrder)).toBe(
       false,
     )
 
-    const allowed = filterEntityActions(definitions, 'ADMIN', draftOrder)
+    const allowed = filterEntityActions(definitions, accessForRole('ADMIN'), draftOrder)
     expect(allowed.map((action) => action.id)).toEqual([
       ENTITY_ACTION_IDS.salesOrderCreateInvoice,
       ENTITY_ACTION_IDS.salesOrderDelete,
     ])
-    expect(filterEntityActions(definitions, 'TECH', draftOrder)).toEqual([])
-    expect(filterEntityActions(definitions, 'ADMIN', confirmedOrder).map(({ id }) => id)).toEqual([
+    expect(filterEntityActions(definitions, accessForRole('TECH'), draftOrder)).toEqual([])
+    expect(filterEntityActions(definitions, accessForRole('ADMIN'), confirmedOrder).map(({ id }) => id)).toEqual([
       ENTITY_ACTION_IDS.salesOrderCreateInvoice,
     ])
   })

@@ -1,8 +1,11 @@
 import { AgentProposalStatus, Prisma } from '@prisma/client';
+import { writeLogActor } from './mcp-write-pipeline.actor.js';
 import type { McpWriteCommandClaim } from './mcp-write-command-idempotency.service.js';
 import type { McpWritePipelineCommitDeps } from './mcp-write-pipeline.commit-deps.js';
 import { recordMcpWriteFailure } from './mcp-write-pipeline.commit-failure.js';
 import { MCP_AGENT_FACING_CODES } from './mcp.constants.js';
+import { publicProposalExpiresAt } from './mcp-public-api-write.util.js';
+import { readMaskProposalPayloadHook } from './mcp-write-pipeline.mask.hooks.js';
 import { MECHANIC_FINDING_ACTION_TYPE } from '../mechanic/mechanic-finding.constants.js';
 import type {
   McpWriteCall,
@@ -35,8 +38,9 @@ export async function proposeGenericMcpWrite(
       would_change: simulation.wouldChange,
     };
   }
+  const maskPayload = readMaskProposalPayloadHook(call.execution);
   const proposal = {
-    payload: proposalPayload,
+    payload: maskPayload ? maskPayload(proposalPayload) : proposalPayload,
     would_change: simulation.wouldChange,
     preview: proposalPreview,
     provisional: true,
@@ -45,9 +49,7 @@ export async function proposeGenericMcpWrite(
     return await deps.prisma.$transaction(async (tx) => {
       const record = await deps.agentActionLog.recordInTransaction(
         {
-          actorType: 'AGENT',
-          agentId: call.context.agentId,
-          onBehalfOfUserId: call.context.onBehalfOfUserId,
+          ...writeLogActor(call.context),
           actionType: call.actionType,
           tier: call.tier,
           status: 'PROPOSED',
@@ -77,6 +79,13 @@ export async function proposeGenericMcpWrite(
           tier: call.tier,
           status: AgentProposalStatus.PENDING,
           created_by_agent: call.context.agentId,
+          ...(call.context.apiKeyId
+            ? {
+                api_key_id: call.context.apiKeyId,
+                site_id: call.context.siteId ?? null,
+                expires_at: publicProposalExpiresAt(proposalPayload),
+              }
+            : {}),
         },
       });
       const result: McpWriteToolResult = {

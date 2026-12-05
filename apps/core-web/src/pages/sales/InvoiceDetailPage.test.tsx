@@ -3,6 +3,8 @@ import { afterEach } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 import InvoiceDetailPage from './InvoiceDetailPage'
 import { deSales } from '@/test/de-sales'
 import enSales from '../../../../../locales/en/sales.json' with { type: 'json' }
@@ -16,7 +18,7 @@ import type { UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
 const mockDownload = vi.fn().mockResolvedValue(true)
 let mockIsLoading = false
 let capturedPdfConfig: UsePdfDownloadConfig | undefined
-let mockActiveRole = 'OWNER'
+let mockActiveRole: FixtureRole = 'OWNER'
 let mockCreditContext:
   | import('@/api/useCreditNotes').InvoiceCreditContextResponseDto
   | undefined
@@ -39,9 +41,7 @@ vi.mock('@/hooks/usePdfDownload', () => ({
 }))
 
 vi.mock('@/api/sales')
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: mockActiveRole } }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mockActiveRole) }))
 vi.mock('@/api/useCreditNotes', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/useCreditNotes')>()
   return {
@@ -275,10 +275,10 @@ describe('InvoiceDetailPage credit notes read scope (AUT-911)', () => {
   })
 
   it.each([
-    { role: 'SALES', listShown: true, createShown: false },
-    { role: 'OWNER', listShown: true, createShown: true },
-    { role: 'ADMIN', listShown: true, createShown: true },
-    { role: 'TECH', listShown: false, createShown: false },
+    { role: 'SALES' as const, listShown: true, createShown: false },
+    { role: 'OWNER' as const, listShown: true, createShown: true },
+    { role: 'ADMIN' as const, listShown: true, createShown: true },
+    { role: 'TECH' as const, listShown: false, createShown: false },
   ])(
     'fetches the credit context with the invoice id for $role only when read-scoped',
     ({ role, listShown, createShown }) => {

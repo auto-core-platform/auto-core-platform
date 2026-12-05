@@ -12,7 +12,7 @@ import { useVehicleSale, useVehicleStockDetail } from '@/api/vehicle-stock'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { Customer } from '@/api/types'
-import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleSaleActions } from '@/features/actions/vehicle-stock-actions'
 import { useVehicleSaleForm } from './useVehicleSaleForm'
@@ -74,7 +74,7 @@ function useVehicleSaleRegistryActions({
   onFinalize: () => void
 }) {
   const navigate = useNavigate()
-  const role = useActiveSessionRole()
+  const access = useActionAccess()
   const canDownloadKaufvertrag = selectEffectiveCapabilities(useAuthSession()?.data)?.kaufvertragAt === true
   const saleActions = useMemo(() => createVehicleSaleActions(t), [t])
   const saleRecord = useMemo(
@@ -103,7 +103,7 @@ function useVehicleSaleRegistryActions({
     saleRecord,
     publishedActions,
     saleRunContext,
-    role,
+    access,
     t('sale.title'),
   )
 }

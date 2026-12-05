@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { Check, EyeOff, Undo2, Upload } from 'lucide-react'
 
+import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type BankReconciliationActionRecord = {
@@ -14,9 +15,6 @@ export type BankReconciliationActionContext = {
   undoTransaction?: () => void | Promise<void>
 }
 
-const isOwnerOrAdmin = (role: string | null | undefined): boolean =>
-  role === 'OWNER' || role === 'ADMIN'
-
 export function createBankReconciliationActions<
   TRecord extends BankReconciliationActionRecord = BankReconciliationActionRecord,
 >(
@@ -28,7 +26,7 @@ export function createBankReconciliationActions<
       kind: 'run',
       label: t('bankReconciliation.uploadStatement'),
       icon: Upload,
-      isAllowedForRole: isOwnerOrAdmin,
+      isAllowed: (access) => can(access, 'bank_reconciliation.import'),
       isEnabled: () => true,
       run: (_record, context) => {
         void context.uploadStatement?.()
@@ -39,7 +37,7 @@ export function createBankReconciliationActions<
       kind: 'run',
       label: t('bankReconciliation.actions.confirm'),
       icon: Check,
-      isAllowedForRole: isOwnerOrAdmin,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
       isEnabled: () => true,
       run: (_record, context) => {
         void context.confirmTransaction?.()
@@ -50,7 +48,7 @@ export function createBankReconciliationActions<
       kind: 'run',
       label: t('bankReconciliation.actions.ignore'),
       icon: EyeOff,
-      isAllowedForRole: isOwnerOrAdmin,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
       isEnabled: () => true,
       run: (_record, context) => {
         void context.ignoreTransaction?.()
@@ -61,7 +59,7 @@ export function createBankReconciliationActions<
       kind: 'run',
       label: t('bankReconciliation.actions.undo'),
       icon: Undo2,
-      isAllowedForRole: isOwnerOrAdmin,
+      isAllowed: (access) => can(access, 'bank_reconciliation.manage'),
       isEnabled: () => true,
       run: (_record, context) => {
         void context.undoTransaction?.()

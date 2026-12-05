@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { useMemo, useRef } from 'react'
 import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
@@ -34,20 +35,20 @@ type CheckoutState = Pick<
 
 type UseWorkOrderDetailActionBindingOptions = {
   order: WorkshopOrder
-  role: string | undefined
+  access: Access
   checkout: CheckoutState
   openFitmentSearch: (taskId: string) => void
   requestDeleteTask: (taskId: string) => void
 }
 
 /**
- * The registry actions of the work order page (checkout, invoice, tasks) with the record and role the page
+ * The registry actions of the work order page (checkout, invoice, tasks) with the record and access the page
  * buttons are gated on. It also runs `?action=<id>` from Cmd+K with the same gate: the checkout opens (it
  * does not toggle) and add-task focuses the new-task field so the title can be typed.
  */
 export function useWorkOrderDetailActionBinding({
   order,
-  role,
+  access,
   checkout,
   openFitmentSearch,
   requestDeleteTask,
@@ -122,8 +123,8 @@ export function useWorkOrderDetailActionBinding({
   const linkDefinitions = checkout.activeInvoiceId && checkout.isInvoicePending
     ? definitions.filter((action) => action.id !== ENTITY_ACTION_IDS.workOrderIssueInvoice)
     : definitions
-  useRegistryActionParam(linkDefinitions, record, linkRunContext, role)
+  useRegistryActionParam(linkDefinitions, record, linkRunContext, access)
 
-  const actionBinding: WorkOrderDetailActionBinding = { definitions, record, role }
+  const actionBinding: WorkOrderDetailActionBinding = { definitions, record, access }
   return { actionBinding, newTaskInputRef }
 }

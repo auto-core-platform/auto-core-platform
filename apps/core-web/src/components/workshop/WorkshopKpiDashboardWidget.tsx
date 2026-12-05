@@ -1,5 +1,7 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Empty, EmptyDescription } from '@/components/ui/empty'
@@ -8,8 +10,6 @@ import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
 import { formatPercent } from '@/lib/format'
 import { useLazyNamespaceBundleReady } from '@/lib/i18n'
-
-const REPORT_ROLES = ['OWNER', 'ADMIN', 'SALES']
 
 function monthRange(offset: number) {
   const now = new Date()
@@ -29,7 +29,7 @@ export function WorkshopKpiDashboardWidget() {
   const sites = useMySites()
   const session = useAuthSession()
   const siteId = session.data?.activeSiteId ?? sites.data?.[0]?.id ?? ''
-  const canReadReport = REPORT_ROLES.includes(session.data?.activeRole ?? '')
+  const canReadReport = can(useAccess(), 'report.workshop_kpi.read')
   const current = useWorkshopKpiReport({ siteId, ...monthRange(0), groupBy: 'mechanic' }, canReadReport)
   const previous = useWorkshopKpiReport({ siteId, ...monthRange(-1), groupBy: 'mechanic' }, canReadReport)
 

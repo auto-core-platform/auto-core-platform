@@ -9,6 +9,12 @@ import { MechanicPhoneNav } from './MechanicPhoneNav'
 
 registerGermanUiForTests()
 
+const accessMock = vi.hoisted(() => ({ role: 'OWNER' as 'OWNER' | 'SALES' }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole: forRole } = await import('@/access/test-access')
+  return { useAccess: () => forRole(accessMock.role) }
+})
+
 vi.mock('@/api/mechanic', () => ({
   useMechanicQueue: vi.fn(),
 }))
@@ -37,11 +43,12 @@ function MobileSidebarProbe() {
   return <output aria-label="mobile-sidebar">{openMobile ? 'open' : 'closed'}</output>
 }
 
-function renderAdmin(activeRole: 'OWNER' | 'SALES', onOpenSearch = vi.fn()) {
+function renderAdmin(role: 'OWNER' | 'SALES', onOpenSearch = vi.fn()) {
+  accessMock.role = role
   render(
     <MemoryRouter initialEntries={['/workshop/orders']}>
       <SidebarProvider>
-        <AdminPhoneNav platformRole={null} activeRole={activeRole} onOpenSearch={onOpenSearch} />
+        <AdminPhoneNav platformRole={null} onOpenSearch={onOpenSearch} />
         <MobileSidebarProbe />
       </SidebarProvider>
     </MemoryRouter>,

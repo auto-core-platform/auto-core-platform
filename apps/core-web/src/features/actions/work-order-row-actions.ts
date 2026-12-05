@@ -311,7 +311,7 @@ export function createWorkshopOrderJobCardPdfAction(
     kind: 'run',
     label: t('orders.list.actions.jobCardPdf'),
     icon: FileDown,
-    isAllowedForRole: canGenerateWorkshopJobCardPdf,
+    isAllowed: canGenerateWorkshopJobCardPdf,
     isEnabled: () => true,
     run: runGenerateWorkshopJobCardPdf,
   }
@@ -325,7 +325,7 @@ export function createWorkshopOrderTyreMeasurementAction(
     kind: 'navigate',
     label: t('tyreReport.record'),
     icon: Ruler,
-    isAllowedForRole: canRecordTyreMeasurement,
+    isAllowed: canRecordTyreMeasurement,
     isEnabled: () => true,
     run: (row, { navigate }) => {
       navigate(`${workshopOrderDetailPath(row.id)}?action=recordTyreMeasurement`)
@@ -371,7 +371,7 @@ function workshopOrderRescheduleAction(
     kind: 'run',
     label: t('orders.list.actions.reschedule'),
     icon: Calendar,
-    isAllowedForRole: () => true,
+    isAllowed: () => true,
     isEnabled: (row) => canRescheduleWorkshopOrder(row),
     children: (row, context) => buildRescheduleChildren(row, context),
     run: () => {},
@@ -388,7 +388,7 @@ export function createWorkshopOrderRowActions(
       label: t('orders.list.actions.open'),
       icon: ExternalLink,
       shortcutKey: 'o',
-      isAllowedForRole: canOpenWorkshopOrder,
+      isAllowed: canOpenWorkshopOrder,
       isEnabled: () => true,
       run: (row, { navigate }) => {
         navigate(workshopOrderDetailPath(row.id))
@@ -399,7 +399,7 @@ export function createWorkshopOrderRowActions(
       kind: 'navigate',
       label: t('orders.list.actions.checkIn'),
       icon: LogIn,
-      isAllowedForRole: canCheckInWorkshopOrder,
+      isAllowed: canCheckInWorkshopOrder,
       isEnabled: (row) => isWorkshopCheckInOpenStatus(row.status),
       run: (row, { navigate }) => {
         navigate(workshopOrderCheckInPath(row.id))
@@ -412,7 +412,7 @@ export function createWorkshopOrderRowActions(
       kind: 'run',
       label: t('orders.list.actions.assignMechanic'),
       icon: User,
-      isAllowedForRole: canAssignWorkshopOrderMechanic,
+      isAllowed: canAssignWorkshopOrderMechanic,
       isEnabled: (row) => isWorkshopTechAssignableStatus(row.status),
       children: (row, context) => buildAssignMechanicChildren(row, context, t),
       run: () => {},
@@ -422,7 +422,7 @@ export function createWorkshopOrderRowActions(
       kind: 'run',
       label: t('orders.list.actions.taskState'),
       icon: CheckSquare,
-      isAllowedForRole: canManageWorkshopTasks,
+      isAllowed: canManageWorkshopTasks,
       isEnabled: (row) => !isWorkshopOrderLockedStatus(row.status) && (row.tasks?.length ?? 0) > 0,
       children: (row, context) => buildTaskStateChildren(row, context),
       run: () => {},

@@ -2,15 +2,14 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import type { Customer } from '@/api/types'
 import deCustomers from '../../../../../locales/de/customers.json'
 import { useCustomerListRowBehaviour } from './useCustomerListRowBehaviour'
 
 const list = deCustomers.list
 
-vi.mock('@/auth/AuthProvider', () => ({
-  useAuth: () => ({ claims: { role: 'ADMIN' } }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
 vi.mock('@/api/customers', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/customers')>()

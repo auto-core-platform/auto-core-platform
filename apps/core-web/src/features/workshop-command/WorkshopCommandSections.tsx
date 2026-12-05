@@ -2,7 +2,7 @@ import * as React from 'react'
 import { ArrowLeft } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { Button } from '@/components/ui/button'
 import { canApplyWorkshopCommand } from '@/features/actions/action-role-predicates'
 import {
@@ -246,8 +246,7 @@ export function PendingProposalSection({
   onApply: () => void
 }) {
   const { t } = useTranslation('workshop')
-  const role = useAuthSession().data?.activeRole
-  const canApply = canApplyWorkshopCommand(role)
+  const canApply = canApplyWorkshopCommand(useAccess())
   return (
     <section aria-labelledby="workshop-command-pending" className="space-y-2 rounded-md border p-2">
       <h3 id="workshop-command-pending" className="text-sm font-semibold">

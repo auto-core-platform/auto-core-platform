@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { useResolveVehicleNotice, useVehicleNotices, type VehicleNotice } from '@/api/vehicle-notices'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -245,8 +245,8 @@ export function VehicleNoticesSection({
   const { t } = useTranslation('vehicles')
   const query = useVehicleNotices(vehicleId)
   const resolve = useResolveVehicleNotice(vehicleId)
-  const role = useAuthSession().data?.activeRole
-  const canManage = canManageVehicleNotices(role)
+  const access = useAccess()
+  const canManage = canManageVehicleNotices(access)
   const actionNavigation = useRecordActionNavigation()
   const notices = useMemo(() => query.data?.data ?? [], [query.data])
   const actions = useMemo(() => createVehicleNoticeActions(t), [t])
@@ -271,7 +271,7 @@ export function VehicleNoticesSection({
           action={pageActions.addNotice}
           record={{ id: vehicleId }}
           runContext={actionNavigation}
-          role={role}
+          access={access}
         />
       </CardHeader>
       <CardContent className='space-y-3'>

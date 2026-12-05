@@ -50,6 +50,7 @@ import { DashboardRealtimeModule } from './dashboard-realtime/dashboard-realtime
 import { EmployeeModule } from './employee/employee.module.js';
 import { BayModule } from './bay/bay.module.js';
 import { SiteModule } from './site/site.module.js';
+import { MePermissionsModule } from './permissions/me-permissions.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ScopeEpochModule } from './auth/scope-epoch.module.js';
 import { PlatformAdminModule } from './platform-admin/platform-admin.module.js';
@@ -129,6 +130,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     EmployeeModule,
     BayModule,
     SiteModule,
+    MePermissionsModule,
     StockTransferModule,
     AuthModule,
     ScopeEpochModule,

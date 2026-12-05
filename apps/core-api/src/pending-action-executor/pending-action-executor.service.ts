@@ -1,5 +1,6 @@
 import { customerUpdateExecutor } from './pending-action-executor.customer.js';
 import { customerCreatePendingExecutor } from './pending-action-executor.registry.customer-create.js';
+import { publicAppointmentExecutor } from './pending-action-executor.public-appointment.js';
 import { PendingActionExecutorService as PendingActionExecutorServiceCore } from './pending-action-executor.registry.js';
 import { vehicleNoticeCreateExecutor } from './pending-action-executor.vehicle-notice.js';
 import type { PendingActionExecutor } from './pending-action-executor.types.js';
@@ -21,6 +22,9 @@ export class PendingActionExecutorService extends PendingActionExecutorServiceCo
     }
     if (actionType === 'vehicle.update') {
       return vehicleUpdateExecutor(this, 'vehicle.update');
+    }
+    if (actionType === 'workshop.public_appointment') {
+      return publicAppointmentExecutor(this, 'workshop.public_appointment');
     }
     if (actionType === 'vehicle_notice.create') {
       return vehicleNoticeCreateExecutor(this, 'vehicle_notice.create');

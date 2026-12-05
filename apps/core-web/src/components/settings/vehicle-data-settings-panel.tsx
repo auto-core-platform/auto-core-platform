@@ -2,7 +2,8 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-import { useAuthSession } from '@/api/auth-session'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { flattenLaborCategories, useLaborCategories } from '@/api/labor'
 import {
   useCatalogProviderSettings,
@@ -53,10 +54,6 @@ const EMPTY_CONCERN_STATE: ConcernFormState = {
   STELLANTIS: [],
 }
 
-function canManageVehicleData(activeRole?: string | null): boolean {
-  return activeRole === 'OWNER' || activeRole === 'ADMIN'
-}
-
 function settingsToFormState(settings: CatalogProviderSettings): SettingsFormState {
   const oemConcerns = { ...EMPTY_CONCERN_STATE }
 
@@ -79,8 +76,8 @@ function settingsToFormState(settings: CatalogProviderSettings): SettingsFormSta
 
 export function VehicleDataSettingsPanel() {
   const { t } = useTranslation('settings')
-  const sessionQuery = useAuthSession()
-  const canManage = canManageVehicleData(sessionQuery.data?.activeRole)
+  const access = useAccess()
+  const canManage = can(access, 'settings.catalog_provider.update')
 
   const {
     data: settings,

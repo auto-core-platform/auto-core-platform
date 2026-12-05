@@ -5,6 +5,8 @@ import type { TFunction } from 'i18next'
 import { createElement, type ReactNode } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { can } from '@/access/access'
+import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../../locales/de/common.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
 import { createCustomerBillToAction, createOrderBillToAction } from './bill-to-actions'
@@ -85,7 +87,7 @@ const definitions: EntityActionDefinition<RecordItem, Context>[] = [
     id: 'item.open',
     kind: 'navigate',
     label: 'Open',
-    isAllowedForRole: (role) => role !== 'MECHANIC',
+    isAllowed: (access) => can(access, 'workshop.order.create'),
     isEnabled: () => true,
     run: (record, { navigate }) => navigate(`/items/${record.id}`),
   },
@@ -93,7 +95,7 @@ const definitions: EntityActionDefinition<RecordItem, Context>[] = [
     id: 'item.archive',
     kind: 'run',
     label: 'Archive',
-    isAllowedForRole: () => true,
+    isAllowed: () => true,
     isEnabled: (record) => record.status === 'OPEN',
     run: vi.fn(),
   },
@@ -104,21 +106,21 @@ const passthroughT = (key: string) => key
 describe('entity action registry helpers', () => {
   afterEach(cleanup)
 
-  it('filters actions by role and enabled state', () => {
-    const allowed = filterEntityActions(definitions, 'ADMIN', { id: '1', status: 'OPEN' })
+  it('filters actions by permission and enabled state', () => {
+    const allowed = filterEntityActions(definitions, accessForRole('ADMIN'), { id: '1', status: 'OPEN' })
     expect(allowed.map((action) => action.id)).toEqual(['item.open', 'item.archive'])
 
-    const mechanic = filterEntityActions(definitions, 'MECHANIC', { id: '1', status: 'OPEN' })
+    const mechanic = filterEntityActions(definitions, accessForRole('TECH'), { id: '1', status: 'OPEN' })
     expect(mechanic.map((action) => action.id)).toEqual(['item.archive'])
 
-    const closed = filterEntityActions(definitions, 'ADMIN', { id: '1', status: 'DONE' })
+    const closed = filterEntityActions(definitions, accessForRole('ADMIN'), { id: '1', status: 'DONE' })
     expect(closed.map((action) => action.id)).toEqual(['item.open'])
   })
 
   it('maps registry actions to DataTable context menu actions and runs handlers', () => {
     const navigate = vi.fn()
     const record = { id: 'order-1', status: 'OPEN' }
-    const menuActions = toDataTableContextActions(definitions, 'ADMIN', record, { navigate })
+    const menuActions = toDataTableContextActions(definitions, accessForRole('ADMIN'), record, { navigate })
 
     expect(menuActions.map((action) => action.label)).toEqual(['Open', 'Archive'])
     menuActions[0].onClick(record)
@@ -216,14 +218,14 @@ describe('entity action registry helpers', () => {
     }
   })
 
-  // Catches a `?action=<child id>` link that runs a child without the parent's role or status gate.
+  // Catches a `?action=<child id>` link that runs a child without the parent's permission or status gate.
   it('finds a nested child by id and keeps the parent gate on it', () => {
     const run = vi.fn()
     const parent: EntityActionDefinition<RecordItem, Context> = {
       id: 'item.state',
       kind: 'run',
       label: 'State',
-      isAllowedForRole: (role) => role === 'ADMIN',
+      isAllowed: (access) => can(access, 'stock.item.update'),
       isEnabled: (record) => record.status === 'OPEN',
       children: (record) => [
         {
@@ -239,8 +241,8 @@ describe('entity action registry helpers', () => {
 
     const leaf = findEntityActionById([parent], 'item.state.r1.done', open, context)
     expect(leaf?.id).toBe('item.state.r1.done')
-    expect(leaf?.isAllowedForRole('ADMIN')).toBe(true)
-    expect(leaf?.isAllowedForRole('SALES')).toBe(false)
+    expect(leaf?.isAllowed(accessForRole('ADMIN'))).toBe(true)
+    expect(leaf?.isAllowed(accessForRole('SALES'))).toBe(false)
     expect(leaf?.isEnabled({ id: 'r1', status: 'DONE' })).toBe(false)
     leaf?.run(open, context)
     expect(run).toHaveBeenCalledWith(open, context)
@@ -272,7 +274,7 @@ describe('entity action registry helpers', () => {
         title: 'Eintrag löschen',
         description: 'Diesen Eintrag wirklich löschen?',
       },
-      isAllowedForRole: () => true,
+      isAllowed: () => true,
       isEnabled: () => true,
       run,
     }

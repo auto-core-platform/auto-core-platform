@@ -1,3 +1,5 @@
+import { can, type Access } from '@/access/access'
+
 export type CreditQuantityValidation =
   | { key: 'creditNotes.validation.invalidQuantity' }
   | { key: 'creditNotes.validation.exceedsRemaining'; params: { remaining: string } }
@@ -34,16 +36,11 @@ export function validateCreditQuantity(
   return null
 }
 
-export function canManageCreditNotes(
-  activeRole?: string | null,
-): boolean {
-  return activeRole === 'OWNER' || activeRole === 'ADMIN'
+/** Creating and editing credit notes mirrors the backend `credit_note.create` permission. */
+export function canManageCreditNotes(access: Access | null | undefined): boolean {
+  return can(access, 'credit_note.create')
 }
 
-export function canReadCreditNotes(
-  activeRole?: string | null,
-): boolean {
-  return (
-    activeRole === 'OWNER' || activeRole === 'ADMIN' || activeRole === 'SALES'
-  )
+export function canReadCreditNotes(access: Access | null | undefined): boolean {
+  return can(access, 'credit_note.read')
 }

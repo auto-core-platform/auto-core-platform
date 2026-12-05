@@ -6,7 +6,7 @@ import { fetchInvoicePdfGenerationError } from '@/api/invoices'
 import { usePdfDownload, type UsePdfDownloadConfig } from '@/hooks/usePdfDownload'
 import type { Invoice } from '@/api/types'
 import type { InvoiceCreditContextResponseDto } from '@/api/useCreditNotes'
-import { canManageCreditNotes } from '@/lib/credit-note-quantity'
+import { can } from '@/access/access'
 import { canOpenBackOfficeDetail } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
@@ -62,7 +62,7 @@ export function createInvoiceDownloadAction<TRunContext extends Pick<InvoiceDeta
     kind: 'run',
     label: t('invoices.detail.downloadPdf'),
     icon: Download,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     shortcutKey: 'p',
     isEnabled: (invoice) => invoice.status !== 'DRAFT' || !invoice.sales_order_id,
     run: async (invoice, { onDownloadPdf }) => { await onDownloadPdf(invoice) },
@@ -76,7 +76,7 @@ export function invoiceDetailActions(t: TFunction<'sales'>) {
     kind: 'dialog',
     label: t('invoices.detail.creditNote'),
     icon: Plus,
-    isAllowedForRole: canManageCreditNotes,
+    isAllowed: (access) => can(access, 'credit_note.create'),
     isEnabled: canCreateInvoiceCreditNote,
     run: (_invoice, { onCreateCreditNote }) => onCreateCreditNote(),
   }
@@ -91,7 +91,7 @@ export function invoiceFinalizeAction(t: TFunction<'sales'>): EntityActionDefini
     id: ENTITY_ACTION_IDS.invoiceFinalize,
     kind: 'dialog',
     label: t('invoices.draft.finalize'),
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: (invoice) => invoice.status === 'DRAFT',
     run: (_invoice, { openFinalize }) => openFinalize(),
   }

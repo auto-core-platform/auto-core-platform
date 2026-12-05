@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 import {
   applyWorkshopCommandProposal,
   interpretWorkshopCommand,
@@ -25,7 +27,9 @@ vi.mock('@/api/workshop-command', async (importOriginal) => {
   }
 })
 
-let mockRole: string | null = 'ADMIN'
+let mockRole: FixtureRole | null = 'ADMIN'
+
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mockRole) }))
 
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { activeRole: mockRole } }),

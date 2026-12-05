@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import deEnums from '../../../../../locales/de/enums.json'
 import deInventory from '../../../../../locales/de/inventory.json'
+import { accessForRole } from '@/access/test-access'
 import type { StockTransfer } from '@/api/stock-transfers'
 import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { formatDateTime, formatNumber } from '@/lib/format'
@@ -17,6 +18,7 @@ const detail = deInventory.stockTransfers.detail
 const actions = deInventory.actions
 
 const apiMocks = vi.hoisted(() => ({
+  useAccess: vi.fn(),
   useAuth: vi.fn(),
   useAuthSession: vi.fn(),
   useMySites: vi.fn(),
@@ -32,6 +34,7 @@ const apiMocks = vi.hoisted(() => ({
   generateId: vi.fn(),
 }))
 
+vi.mock('@/access/use-access', () => ({ useAccess: apiMocks.useAccess }))
 vi.mock('@/auth/AuthProvider', () => ({ useAuth: apiMocks.useAuth }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: apiMocks.useAuthSession }))
 vi.mock('@/api/sites', () => ({ useMySites: apiMocks.useMySites }))
@@ -129,6 +132,7 @@ function setup(scenario: Scenario = {}) {
     lines: scenario.lines ?? baseTransfer.lines,
   }
 
+  apiMocks.useAccess.mockReturnValue(accessForRole(scenario.role === undefined ? 'ADMIN' : scenario.role))
   apiMocks.useAuth.mockReturnValue({ user: { uid: 'firebase-uid', email: 'u@example.test' } })
   apiMocks.useAuthSession.mockReturnValue({
     data: {

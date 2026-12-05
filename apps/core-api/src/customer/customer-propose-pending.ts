@@ -2,9 +2,11 @@ import { createHash } from 'node:crypto';
 import type { Prisma } from '@prisma/client';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { WouldChangeItem } from '../dry-run/dry-run.types.js';
-import type { McpWriteToolResult } from '../mcp/mcp-write-pipeline.types.js';
+import type {
+  McpWriteExecutionName,
+  McpWriteToolResult,
+} from '../mcp/mcp-write-pipeline.types.js';
 import { MCP_AGENT_FACING_CODES } from '../mcp/mcp.constants.js';
-import type { McpWriteToolName } from '../mcp/mcp.constants.js';
 import { readCustomerProposalFields } from '../mcp/mcp-write-customer-result.js';
 
 const CUSTOMER_PROPOSAL_ACTION_TYPES = new Set([
@@ -82,7 +84,7 @@ export async function findPendingCustomerProposal(
 }
 
 export function replayPendingCustomerProposalResult(input: {
-  tool: McpWriteToolName;
+  tool: McpWriteExecutionName;
   tier: McpWriteToolResult['tier'];
   pendingActionId: string;
   previewJson: unknown;

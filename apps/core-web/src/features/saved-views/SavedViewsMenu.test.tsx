@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as authSession from '@/api/auth-session'
 import { fetchWithAuth } from '@/api/client'
+import { accessForRole } from '@/access/test-access'
 import { EntityActionConfirmHost } from '@/features/actions/action-confirm-host'
 import { SavedViewRenameHost } from './SavedViewRenameHost'
 import { SavedViewsMenu } from './SavedViewsMenu'
@@ -19,6 +20,7 @@ vi.mock('@/api/auth-session', async (original) => ({
 }))
 
 const mockAuthRole = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'SALES' }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mockAuthRole.role) }))
 vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => ({ claims: { role: mockAuthRole.role } }),
 }))
@@ -35,7 +37,7 @@ function createJsonResponse(body: unknown, status = 200): Response {
 function renderMenu(role: 'ADMIN' | 'SALES') {
   mockAuthRole.role = role
   vi.mocked(authSession.useAuthSession).mockReturnValue({
-    data: { userId: 'u1', activeTenant: { id: 'tenant-a' }, activeRole: role, activeSiteId: null },
+    data: { userId: 'u1', activeTenant: { id: 'tenant-a' }, activeSiteId: null },
   } as unknown as ReturnType<typeof authSession.useAuthSession>)
 
   const queryClient = new QueryClient({

@@ -1,20 +1,22 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { fireEvent, render, screen, waitFor, cleanup } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import { OnlineBookingSettingsTab } from './OnlineBookingSettingsTab'
 
 const mockFetchJsonWithAuth = vi.fn()
-const mockSession = { data: { activeRole: 'ADMIN' as string } }
+const mockSession = { role: 'ADMIN' as FixtureRole }
 
 vi.mock('@/api/api-error', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/api-error')>()
   return { ...actual, fetchJsonWithAuth: (...args: unknown[]) => mockFetchJsonWithAuth(...args) }
 })
 
-vi.mock('@/api/auth-session', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/api/auth-session')>()
-  return { ...actual, useAuthSession: () => mockSession }
-})
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(mockSession.role),
+  useRetryAccess: vi.fn(),
+}))
 
 const type57a = {
   id: 'type-1',
@@ -48,7 +50,7 @@ function renderTab() {
 
 describe('OnlineBookingSettingsTab', () => {
   beforeEach(() => {
-    mockSession.data.activeRole = 'ADMIN'
+    mockSession.role = 'ADMIN'
   })
   afterEach(() => {
     cleanup()
@@ -126,7 +128,7 @@ describe('OnlineBookingSettingsTab', () => {
   })
 
   it('keeps the switch and slug editor read-only for advisors', async () => {
-    mockSession.data.activeRole = 'SALES'
+    mockSession.role = 'SALES'
     serve({ enabled: true, publicSlug: 'werkstatt-ab12cd' })
     renderTab()
 

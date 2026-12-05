@@ -6,7 +6,7 @@ import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { creditNoteDetailQueryOptions } from '@/api/useCreditNotes'
 import { useCreditNoteListState } from '@/api/credit-note-list'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { createCreditNotePrintAction, creditNoteToActionRecord } from '@/features/actions/credit-note-row-actions'
 import { toDataTableContextActions } from '@/features/actions/entity-action'
 import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-shortcuts'
@@ -41,13 +41,13 @@ export default function CreditNotesPage() {
 
   const list = useCreditNoteListState(queryParams)
   const data = list.notes
-  const role = useAuthSession().data?.activeRole
+  const access = useAccess()
   const pdf = usePdfDownload()
   const definitions = useMemo(() => [createCreditNotePrintAction(t)], [t])
-  const records = useMemo(() => data.map((note) => creditNoteToActionRecord(note, role)), [data, role])
+  const records = useMemo(() => data.map((note) => creditNoteToActionRecord(note, access)), [data, access])
   const runContext = { t, generateAndDownload: pdf.download }
   const enabledDefinitions = pdf.isLoading ? [] : definitions
-  useRegistryRowShortcuts({ role, definitions: enabledDefinitions, runContext, records })
+  useRegistryRowShortcuts({ access, definitions: enabledDefinitions, runContext, records })
 
 
   const columns: ColumnDef<CreditNoteResponseDto>[] = useMemo(
@@ -119,13 +119,13 @@ export default function CreditNotesPage() {
         {...list.tableProps}
         rowBehaviour={{
           getRowContextActions: (row) => {
-            const record = creditNoteToActionRecord(row, role)
-            return toDataTableContextActions(enabledDefinitions, role, record, runContext)
+            const record = creditNoteToActionRecord(row, access)
+            return toDataTableContextActions(enabledDefinitions, access, record, runContext)
               .map(({ onClick, ...action }) => ({ ...action, onClick: () => onClick(record) }))
           },
           onRowClick: (row) => navigate(APP_ROUTE_PATHS.creditNoteDetail.replace(':id', row.id)),
           onRowPrefetch: (row) => {
-            if (canReadCreditNotes(role)) {
+            if (canReadCreditNotes(access)) {
               scheduleDetailPrefetch(queryClient, creditNoteDetailQueryOptions(row.id))
             }
           },

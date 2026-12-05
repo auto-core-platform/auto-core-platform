@@ -5,6 +5,7 @@ export const SITE_BOUND_PENDING_ACTION_TYPES = new Set<string>([
   'workshop_order.create',
   'registration_intake.apply',
   'workshop.booking_package',
+  'workshop.public_appointment',
   'purchase_order.propose_draft',
   'workshop_order.complete',
   'invoice.create_draft_from_workshop_order',

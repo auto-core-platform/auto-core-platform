@@ -2,10 +2,14 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import axe from 'axe-core'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import { useAuthSession, type AuthSession } from '@/api/auth-session'
 import { OnboardingChecklist } from './OnboardingChecklist'
 
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
+
+const mockAccess = vi.hoisted(() => ({ role: null as 'OWNER' | 'ADMIN' | 'SALES' | 'TECH' | 'DEMO' | 'ACCOUNTING' | null }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mockAccess.role) }))
 
 const HEADING = 'Werkstatt einrichten'
 const DISMISS_BUTTON = 'Onboarding-Checkliste ausblenden'
@@ -32,6 +36,7 @@ function sessionFor(activeRole: AuthSession['activeRole'], userId = 'user-1'): A
 }
 
 function mockSession(session: AuthSession | undefined) {
+  mockAccess.role = session?.activeRole ?? null
   vi.mocked(useAuthSession).mockReturnValue({ data: session } as ReturnType<typeof useAuthSession>)
 }
 

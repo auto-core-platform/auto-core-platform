@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { useCallback, useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -20,7 +21,7 @@ import {
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { toDataTableContextActions } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishMountedRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehicleStockDeleteDraftAction, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
@@ -29,7 +30,7 @@ import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { scheduleDetailPrefetch } from '@/lib/intent-prefetch'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
-function useVehicleStockDraftActions(rows: VehicleStockRow[], role: string | undefined) {
+function useVehicleStockDraftActions(rows: VehicleStockRow[], access: Access) {
   const { t } = useTranslation('vehicleStock')
   const deletePurchase = useDeleteVehiclePurchase()
   const deleteDraft = useMemo(() => createVehicleStockDeleteDraftAction(t), [t])
@@ -54,10 +55,10 @@ function useVehicleStockDraftActions(rows: VehicleStockRow[], role: string | und
     draftRows,
     deleteDefinitions,
     deleteContext,
-    role,
+    access,
     t('stockList.deleteDraftTitle'),
   )
-  return (row: VehicleStockRow) => toDataTableContextActions([deleteDraft], role, row, deleteContext)
+  return (row: VehicleStockRow) => toDataTableContextActions([deleteDraft], access, row, deleteContext)
 }
 
 function stockRowPath(row: VehicleStockRow) {
@@ -72,12 +73,12 @@ export default function VehicleStockList() {
     void ensureNamespaceLoaded('vehicleStock')
   }, [])
   const navigate = useNavigate()
-  const role = useActiveSessionRole()
+  const access = useActionAccess()
   const queryClient = useQueryClient()
   const { queryParams, columnFilters, setColumnFilters, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const statusFilter = queryParams.filters.find((filter) => filter.field === 'stock_status')?.value
   const { rows, tableProps } = useVehicleStockListState(queryParams)
-  const draftRowActions = useVehicleStockDraftActions(rows, role)
+  const draftRowActions = useVehicleStockDraftActions(rows, access)
 
   const handleStatusFilter = (value: string) => {
     setColumnFilters((previous) => {
@@ -176,7 +177,7 @@ export default function VehicleStockList() {
             action={listActions.reports}
             record={{}}
             runContext={listRunContext}
-            role={role}
+            access={access}
             variant="outline"
             showIcon={false}
           />
@@ -184,7 +185,7 @@ export default function VehicleStockList() {
             action={listActions.createPurchase}
             record={{}}
             runContext={listRunContext}
-            role={role}
+            access={access}
             variant="default"
           />
         </div>
@@ -217,7 +218,7 @@ export default function VehicleStockList() {
         rowBehaviour={{
           onRowClick: (row) => navigate(stockRowPath(row)),
           onRowPrefetch: (row) => {
-            if (!canOpenBackOfficeDetail(role)) return
+            if (!canOpenBackOfficeDetail(access)) return
             if (row.draft_purchase_id) {
               scheduleDetailPrefetch(
                 queryClient,

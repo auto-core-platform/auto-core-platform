@@ -1,3 +1,4 @@
+import type { FixtureRole } from '@/access/role-permissions'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useEffect, useState } from 'react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
@@ -35,6 +36,11 @@ vi.mock('react-router-dom', async () => {
 
 vi.mock('@/hooks/useGlobalSearch')
 vi.mock('@/api/auth-session', async (original) => ({ ...await original<typeof import('@/api/auth-session')>(), useAuthSession: vi.fn() }))
+const accessState = vi.hoisted(() => ({ role: 'ADMIN' as FixtureRole }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole(accessState.role) }
+})
 vi.mock('@/api/sites', () => ({
   useMySites: () => ({ data: [{ id: 'site-1', code: 'W', name: 'Wien', legalEntityId: 'le-1' }] }),
 }))
@@ -129,7 +135,8 @@ const workshopOrder = {
   vehicle: { id: 'veh-1', year: 2020, make: 'VW', model: 'Golf' },
 }
 
-function mockSession(role = 'ADMIN') {
+function mockSession(role: FixtureRole = 'ADMIN') {
+  accessState.role = role
   vi.mocked(authSession.useAuthSession).mockReturnValue({
     data: {
       userId: 'user-1',
@@ -482,7 +489,7 @@ describe('GlobalSearch context actions', () => {
         id: 'workOrder.assignMechanic',
         kind: 'run',
         label: 'Assign mechanic',
-        isAllowedForRole: () => true,
+        isAllowed: () => true,
         isEnabled: () => true,
         children: [
           {
@@ -497,7 +504,7 @@ describe('GlobalSearch context actions', () => {
         id: 'workOrder.taskState',
         kind: 'run',
         label: 'Task status',
-        isAllowedForRole: () => true,
+        isAllowed: () => true,
         isEnabled: () => true,
         children: () => [
           {

@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { accessForRole } from '@/access/test-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useMySites } from '@/api/sites'
 import { useWorkshopKpiReport } from '@/api/workshop-kpi-reports'
@@ -9,6 +10,7 @@ import MechanicAccessDeniedPage from '@/pages/mechanic/MechanicAccessDeniedPage'
 import { changeUiLanguage, ensureNamespaceLoaded } from '@/lib/i18n'
 import { stripLazyNamespacesForTest } from '@/test/lazy-namespace-test-helpers'
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
 vi.mock('@/api/sites', () => ({ useMySites: vi.fn() }))
 vi.mock('@/api/workshop-kpi-reports', () => ({ useWorkshopKpiReport: vi.fn() }))

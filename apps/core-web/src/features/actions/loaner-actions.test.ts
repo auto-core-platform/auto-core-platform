@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
 
+import { accessForRole } from '@/access/test-access'
 import { requestEntityActionConfirm } from './action-confirm-host'
 import { ENTITY_ACTION_IDS, executeEntityAction, findEntityActionById } from './entity-action'
 import {
@@ -110,7 +111,7 @@ describe('loaner registry actions', () => {
     expect(book?.isEnabled({ vehicle: null })).toBe(false)
     expect(book?.isEnabled({ vehicle: { id: 'loaner-1' } })).toBe(true)
     expect(add?.isEnabled({ vehicle: null })).toBe(true)
-    expect(add?.isAllowedForRole('TECH')).toBe(false)
+    expect(add?.isAllowed(accessForRole('TECH'))).toBe(false)
   })
 
   it('keeps a raw backend error message out of the cancel toast and shows the translated fallback', async () => {

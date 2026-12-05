@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { useNavigate } from 'react-router-dom'
 
 import {
@@ -11,16 +12,16 @@ import type {
   WorkOrderDetailRecord,
 } from '@/features/actions/work-order-detail-actions'
 
-/** The registry actions of the open work order, with the record and role they are gated on. */
+/** The registry actions of the open work order, with the record and access they are gated on. */
 export type WorkOrderDetailActionBinding = {
   definitions: WorkOrderDetailActionDefinition[]
   record: WorkOrderDetailRecord
-  role: string | undefined
+  access: Access
 }
 
 type WorkOrderDetailActionButtonProps = Omit<
   RegistryActionButtonProps<WorkOrderDetailRecord, WorkOrderDetailActionContext>,
-  'action' | 'record' | 'runContext' | 'role'
+  'action' | 'record' | 'runContext' | 'access'
 > & {
   binding: WorkOrderDetailActionBinding
   /** A top-level id or a child id (e.g. `workOrder.deleteTask.<task>`). */
@@ -42,7 +43,7 @@ export function WorkOrderDetailActionButton({
       actionId={actionId}
       record={binding.record}
       runContext={{ navigate, page }}
-      role={binding.role}
+      access={binding.access}
       {...buttonProps}
     />
   )

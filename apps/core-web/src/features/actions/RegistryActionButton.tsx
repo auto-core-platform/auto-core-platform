@@ -1,6 +1,7 @@
 import type { AriaRole, ComponentProps } from 'react'
 import { Loader2, type LucideIcon } from 'lucide-react'
 
+import type { Access } from '@/access/access'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import {
@@ -41,7 +42,7 @@ export type RegistryActionButtonProps<TRecord, TRunContext> = Omit<
   action: EntityActionDefinition<TRecord, TRunContext>
   record: TRecord
   runContext: TRunContext
-  role: string | undefined
+  access: Access
   label?: string
   /** Page icon when it differs from the registry icon (e.g. a close button of the same toggle action). */
   icon?: LucideIcon
@@ -51,8 +52,8 @@ export type RegistryActionButtonProps<TRecord, TRunContext> = Omit<
   /** Shows a spinner and disables the button while an async action is in flight. */
   loading?: boolean
   /**
-   * What the page shows when the role may run the action but the record does not allow it right now:
-   * `hide` (default) or a disabled button, for pages that always showed the button. Roles without access never see it.
+   * What the page shows when the member may run the action but the record does not allow it right now:
+   * `hide` (default) or a disabled button, for pages that always showed the button. Members without access never see it.
    */
   whenUnavailable?: 'hide' | 'disable'
   /** The button's ARIA role (e.g. `tab`); `role` is the session role that gates the action. */
@@ -72,11 +73,11 @@ function unavailableMode<TRecord, TRunContext>(
 function isHidden<TRecord, TRunContext>(
   action: EntityActionDefinition<TRecord, TRunContext>,
   record: TRecord,
-  role: string | undefined,
+  access: Access,
   available: boolean,
   override: 'hide' | 'disable' | undefined,
 ) {
-  if (!action.isAllowedForRole(role)) return true
+  if (!action.isAllowed(access)) return true
   return !available && unavailableMode(action, record, override) === 'hide'
 }
 
@@ -84,7 +85,7 @@ export function RegistryActionButton<TRecord, TRunContext>({
   action,
   record,
   runContext,
-  role,
+  access,
   label,
   icon,
   iconClassName,
@@ -97,7 +98,7 @@ export function RegistryActionButton<TRecord, TRunContext>({
   ...buttonProps
 }: RegistryActionButtonProps<TRecord, TRunContext>) {
   const available = action.isEnabled(record)
-  if (isHidden(action, record, role, available, whenUnavailable)) {
+  if (isHidden(action, record, access, available, whenUnavailable)) {
     return null
   }
 

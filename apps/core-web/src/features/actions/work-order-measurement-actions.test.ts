@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 
 import { ENTITY_ACTION_IDS, filterEntityActions } from './entity-action'
 import {
@@ -18,9 +19,9 @@ describe('work order measurement registry actions', () => {
     ['ACCOUNTING', true],
     ['DEMO', true],
     ['TECH', false],
-    ['', false],
-  ])('gates import measurement for role %s -> %s', (role, allowed) => {
-    const ids = filterEntityActions(definitions, role, { id: 'order-1' }).map((a) => a.id)
+    [null, false],
+  ] as const)('gates import measurement for role %s -> %s', (role, allowed) => {
+    const ids = filterEntityActions(definitions, accessForRole(role), { id: 'order-1' }).map((a) => a.id)
     if (allowed) {
       expect(ids).toEqual([ENTITY_ACTION_IDS.workOrderImportMeasurement])
     } else {
@@ -29,7 +30,7 @@ describe('work order measurement registry actions', () => {
   })
 
   it('requires a non-empty order id', () => {
-    expect(filterEntityActions(definitions, 'ADMIN', { id: '' })).toEqual([])
+    expect(filterEntityActions(definitions, accessForRole('ADMIN'), { id: '' })).toEqual([])
   })
 
   it('calls page.openImport on the page and navigates with ?action from Cmd+K', () => {
