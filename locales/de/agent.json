@@ -101,8 +101,10 @@
       "groupTotal_other": "Summe ({{count}} Positionen)",
       "result": "{{applied}} genehmigt, {{failed}} fehlgeschlagen",
       "failed": "Nicht genehmigt: {{reason}}",
-      "unknownError": "Unbekannter Fehler",
-      "requestError": "Sammel-Genehmigung fehlgeschlagen"
+      "unknownError": "Nicht möglich, bitte einzeln prüfen",
+      "requestError": "Sammel-Genehmigung fehlgeschlagen",
+      "reasonNotPending": "Vorschlag ist nicht mehr ausstehend",
+      "reasonHumanOnly": "Nur manuell durchführbar"
     }
   },
   "rejectDialog": {

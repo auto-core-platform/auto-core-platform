@@ -156,6 +156,21 @@ export function useApproveAgentProposal() {
   })
 }
 
+async function postBatchApply(ids: string[]): Promise<BatchApplyAgentProposalResult[]> {
+  const response = await fetchWithAuth('/api/agent-proposals/batch-apply', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ids }),
+  })
+
+  if (!response.ok) {
+    await throwHttpError(response, i18n.t('agent:approvals.batch.requestError'))
+  }
+
+  const body: components['schemas']['BatchApplyAgentProposalsResponseDto'] = await response.json()
+  return body.results
+}
+
 /** Approves several proposals with one request per 100 ids; every id gets its own outcome (a failure does not stop the others). */
 export function useBatchApplyAgentProposals() {
   const queryClient = useQueryClient()
@@ -165,19 +180,13 @@ export function useBatchApplyAgentProposals() {
     mutationFn: async (ids: string[]) => {
       const results: BatchApplyAgentProposalResult[] = []
       for (const chunk of chunkAgentProposalIds(ids)) {
-        const response = await fetchWithAuth('/api/agent-proposals/batch-apply', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ ids: chunk }),
-        })
-
-        if (!response.ok) {
-          await throwHttpError(response, i18n.t('agent:approvals.batch.requestError'))
+        try {
+          results.push(...(await postBatchApply(chunk)))
+        } catch (error) {
+          // Keep what earlier chunks already applied; only the failed chunk is reported as failed.
+          if (results.length === 0) throw error
+          results.push(...chunk.map((id) => ({ id, status: 'failed' as const })))
         }
-
-        const body: components['schemas']['BatchApplyAgentProposalsResponseDto'] =
-          await response.json()
-        results.push(...body.results)
       }
       return results
     },

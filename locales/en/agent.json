@@ -101,8 +101,10 @@
       "groupTotal_other": "Total ({{count}} lines)",
       "result": "{{applied}} approved, {{failed}} failed",
       "failed": "Not approved: {{reason}}",
-      "unknownError": "Unknown error",
-      "requestError": "Bulk approval failed"
+      "unknownError": "Not possible, please review singly",
+      "requestError": "Bulk approval failed",
+      "reasonNotPending": "Proposal is no longer pending",
+      "reasonHumanOnly": "Can only be done manually"
     }
   },
   "rejectDialog": {

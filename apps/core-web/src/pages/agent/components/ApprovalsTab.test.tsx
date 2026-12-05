@@ -1086,7 +1086,7 @@ describe('ApprovalsTab bulk approval (AUT-1227)', () => {
   it('reports a partial failure per card and keeps the failed card selected', async () => {
     mutateBatch.mockResolvedValue([
       batchRes('line-labor', 'applied'),
-      batchRes('line-part', 'failed', 'Teil nicht auf Lager'),
+      batchRes('line-part', 'failed', 'Proposal is in status EXECUTED and cannot be approved'),
     ])
     renderTab({ proposals: two() })
     fireEvent.click(screen.getByTestId('select-line-labor'))
@@ -1094,7 +1094,8 @@ describe('ApprovalsTab bulk approval (AUT-1227)', () => {
     fireEvent.click(screen.getByTestId('batch-approve-selected'))
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('1 genehmigt, 1 fehlgeschlagen'))
-    expect(screen.getByTestId('batch-failure-line-part')).toHaveTextContent('Teil nicht auf Lager')
+    expect(screen.getByTestId('batch-failure-line-part')).toHaveTextContent(deAgent.approvals.batch.reasonNotPending)
+    expect(screen.getByTestId('batch-failure-line-part')).not.toHaveTextContent(/Proposal is in status/)
     expect(screen.queryByTestId('batch-failure-line-labor')).not.toBeInTheDocument()
     expect(screen.getByTestId('batch-selection-bar')).toHaveTextContent('1 ausgewählt')
   })
@@ -1125,8 +1126,18 @@ describe('ApprovalsTab bulk approval (AUT-1227)', () => {
     const section = getSelectionPaletteSection()
     expect(section?.items.map((item) => item.id)).toEqual(['agentProposal.batchApprove'])
     const child = section?.items[0].children?.find((c) => c.id.endsWith('.order1'))
-    expect(child).toBeDefined()
+    expect(child).toMatchObject({ id: expect.stringMatching(/\.order1$/) })
     child!.onSelect()
     await waitFor(() => expect(mutateBatch).toHaveBeenCalledWith(['line-labor', 'line-part']))
+  })
+
+  it('shows localized copy, never the raw English server text', async () => {
+    mutateBatch.mockResolvedValue([batchRes('line-part', 'failed', 'Apply failed')])
+    renderTab({ proposals: two() })
+    fireEvent.click(screen.getByTestId('approve-group-order-1'))
+
+    const reason = await screen.findByTestId('batch-failure-line-part')
+    expect(reason).toHaveTextContent(deAgent.approvals.batch.unknownError)
+    expect(reason).not.toHaveTextContent('Apply failed')
   })
 })

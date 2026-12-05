@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
@@ -20,6 +21,13 @@ import {
   type ProposalGroup,
 } from '../proposal-groups'
 
+/** The server sends English text; the card shows localized copy for the known cases, never the raw message. */
+function failureReason(error: string | undefined, t: TFunction<'agent'>): string {
+  if (error && /cannot be approved/i.test(error)) return t('approvals.batch.reasonNotPending')
+  if (error && /HUMAN_ONLY/.test(error)) return t('approvals.batch.reasonHumanOnly')
+  return t('approvals.batch.unknownError')
+}
+
 const orderLabel = (group: ProposalGroup) =>
   group.summary?.order_number ?? group.key.slice(0, 8)
 
@@ -34,7 +42,7 @@ export function useBatchApproval(
 ) {
   const { t } = useTranslation('agent')
   const access = useActionAccess()
-  const mutation = useBatchApplyAgentProposals()
+  const { mutateAsync, isPending } = useBatchApplyAgentProposals()
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set())
   const [failures, setFailures] = useState<ReadonlyMap<string, string>>(new Map())
 
@@ -61,15 +69,15 @@ export function useBatchApproval(
   const approve = useCallback(
     async (ids: string[]) => {
       const sendable = ids.filter((id) => approvableIds.has(id))
-      if (sendable.length === 0 || mutation.isPending) return
+      if (sendable.length === 0 || isPending) return
       try {
-        const results = await mutation.mutateAsync(sendable)
+        const results = await mutateAsync(sendable)
         const failed = results.filter((result) => result.status === 'failed')
         const appliedIds = results
           .filter((result) => result.status === 'applied')
           .map((result) => result.id)
         setFailures(
-          new Map(failed.map((result) => [result.id, result.error ?? t('approvals.batch.unknownError')])),
+          new Map(failed.map((result) => [result.id, failureReason(result.error, t)])),
         )
         setPicked((current) => new Set([...current].filter((id) => !appliedIds.includes(id))))
         const message = t('approvals.batch.result', {
@@ -82,7 +90,7 @@ export function useBatchApproval(
         toast.error(getErrorMessage(err, t('approvals.batch.requestError')))
       }
     },
-    [approvableIds, mutation, t],
+    [approvableIds, mutateAsync, isPending, t],
   )
 
   const definitions = useMemo(() => createAgentProposalBatchActions(t), [t])
@@ -123,7 +131,7 @@ export function useBatchApproval(
     toggle,
     clear,
     failures,
-    isPending: mutation.isPending,
+    isPending,
   }
 }
 
@@ -134,9 +142,18 @@ export function useApprovalRows<TOther extends { type: string }>(
   flatRows: Array<ProposalRow | TOther>,
   pendingOnly: boolean,
 ) {
-  const rows: Array<GroupedRow<TOther>> = pendingOnly ? groupLineProposals(flatRows) : flatRows
-  const groups = rows.flatMap((row) => (row.type === 'group' ? [(row as { group: ProposalGroup }).group] : []))
-  const proposals = flatRows.flatMap((row) => (row.type === 'proposal' ? [(row as ProposalRow).proposal] : []))
+  const rows = useMemo<Array<GroupedRow<TOther>>>(
+    () => (pendingOnly ? groupLineProposals(flatRows) : flatRows),
+    [flatRows, pendingOnly],
+  )
+  const groups = useMemo(
+    () => rows.flatMap((row) => (row.type === 'group' ? [(row as { group: ProposalGroup }).group] : [])),
+    [rows],
+  )
+  const proposals = useMemo(
+    () => flatRows.flatMap((row) => (row.type === 'proposal' ? [(row as ProposalRow).proposal] : [])),
+    [flatRows],
+  )
   const batch = useBatchApproval(proposals, groups, pendingOnly)
   return { rows, batch, canBatch: pendingOnly && can(batch.access, 'agent.proposal.apply') }
 }

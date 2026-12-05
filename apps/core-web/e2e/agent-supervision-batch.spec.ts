@@ -127,7 +127,7 @@ test.describe('Agent supervision bulk approval (AUT-1227)', () => {
   test('WHEN one line fails THEN the card stays with its reason, HUMAN_ONLY is not selectable (375px)', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
     const errors = watchErrors(page)
-    const mocks = await mockSupervision(page, [LABOR, PART, HUMAN], { [PART.id]: { error: 'Teil nicht auf Lager' } })
+    const mocks = await mockSupervision(page, [LABOR, PART, HUMAN], { [PART.id]: { error: 'Proposal is in status EXECUTED and cannot be approved' } })
     await open(page)
 
     await expect(page.getByTestId(`select-${HUMAN.id}`)).toHaveCount(0)
@@ -135,6 +135,7 @@ test.describe('Agent supervision bulk approval (AUT-1227)', () => {
     await expect(page.getByTestId('approve-group-order-1')).toContainText('(2)')
     await expectNoPageScroll(page)
     expect(await controlsShorterThan44(page.getByTestId('approvals-tab')), 'controls under 44px').toEqual([])
+    await page.getByTestId(`proposal-card-${HUMAN.id}`).scrollIntoViewIfNeeded()
     await testInfo.attach('batch-group-human-only-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 
     await page.getByTestId(`select-${LABOR.id}`).check()
@@ -143,12 +144,13 @@ test.describe('Agent supervision bulk approval (AUT-1227)', () => {
     await expectNoPageScroll(page)
     await page.getByTestId('batch-approve-selected').click()
 
-    await expect(page.getByTestId(`batch-failure-${PART.id}`)).toContainText('Teil nicht auf Lager')
+    await expect(page.getByTestId(`batch-failure-${PART.id}`)).toContainText(DE_AGENT.approvals.batch.reasonNotPending)
     await expect(page.getByTestId(`proposal-card-${LABOR.id}`)).toHaveCount(0)
     await expect(page.getByTestId(`proposal-card-${PART.id}`)).toBeVisible()
     await expect(page.getByTestId('batch-selection-bar')).toContainText('1 ausgewählt')
     expect(mocks.batchBodies).toEqual([[LABOR.id, PART.id]])
     expect(await controlsShorterThan44(page.getByTestId('approvals-tab')), 'controls under 44px').toEqual([])
+    await page.getByTestId(`batch-failure-${PART.id}`).scrollIntoViewIfNeeded()
     await testInfo.attach('batch-partial-failure-de-375', { body: await page.screenshot(), contentType: 'image/png' })
     // The 4xx-free flow: the failure is a result entry of a 200 answer, not a network error.
     expect(errors).toEqual([])

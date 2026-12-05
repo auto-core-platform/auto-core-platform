@@ -110,7 +110,7 @@ export function ApprovalsTab({
     void refetchTriage()
   }
 
-  const flatRows: DisplayRow[] = pendingOnly
+  const flatRows = useMemo<DisplayRow[]>(() => (pendingOnly
     ? triageItems.flatMap((item): DisplayRow[] => {
         if (item.kind === 'PENDING_APPROVAL') {
           const proposal = proposalById.get(item.entity_id)
@@ -118,7 +118,10 @@ export function ApprovalsTab({
         }
         return [{ type: 'triage', item }]
       })
-    : proposals.map((proposal) => ({ type: 'proposal' as const, proposal }))
+    : proposals.map((proposal) => ({ type: 'proposal' as const, proposal }))),
+    [pendingOnly, triageItems, proposalById, proposals],
+  )
+
   const { rows: displayRows, batch, canBatch } = useApprovalRows(flatRows, pendingOnly)
 
   const showEmptyInboxState =
