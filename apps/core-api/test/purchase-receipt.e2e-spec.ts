@@ -416,6 +416,30 @@ describe('Purchase Order Receipt Flow (e2e)', () => {
       }
     });
 
+    it('WHEN a PO without site_id is received THEN it is not found in the active site (404) and no stock books', async () => {
+      const siteA = await resolveTestMainSiteId(basePrisma, tenantId);
+      const before = await generalBinStockQty(siteA);
+      const poResponse = await createPurchaseOrder([
+        { catalogItemId, quantity: 1, unitCost: 10 },
+      ]);
+      await prisma.purchaseOrder.update({
+        where: { id: poResponse.body.id },
+        data: { site_id: null },
+      });
+
+      const response = await request(app.getHttpServer())
+        .post(`/api/purchase-orders/${poResponse.body.id}/receive`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          items: [
+            { itemId: poItemIdFor(poResponse, catalogItemId), quantity: 1 },
+          ],
+        })
+        .expect(404);
+      expect(response.body.message).toBe('Purchase Order not found');
+      expect(await generalBinStockQty(siteA)).toBe(before);
+    });
+
     it('WHEN a PO is received in the default site THEN stock stays on that site General Bin', async () => {
       const siteA = await resolveTestMainSiteId(basePrisma, tenantId);
       const before = await generalBinStockQty(siteA);

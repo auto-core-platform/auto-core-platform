@@ -272,7 +272,7 @@ export class PurchaseReceiptService {
       const { generalBin } = await this.resolveWarehouseAndGeneralBin(
         tx,
         tenantId,
-        po.site_id ?? siteId,
+        siteId,
       );
 
       const { ledgerEntries, affectedTaskIds } = await this.applyReceiptItems(

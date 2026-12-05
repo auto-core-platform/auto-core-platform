@@ -221,42 +221,42 @@ describe('PurchaseReceiptService', () => {
         mockPrismaService.storageLocation.create.mock.calls[0][0].data.site_id,
       ).toBe('site-b');
     });
-  });
 
-  it('resolves the warehouse within the given root and site', async () => {
-    mockPrismaService.storageLocation.findFirst
-      .mockResolvedValueOnce(warehouse)
-      .mockResolvedValueOnce(generalBin);
-    await service.resolveWarehouseAndGeneralBin(
-      mockPrismaService as any,
-      'tenant-1',
-      'site-b',
-      'wh-1',
-    );
-    expect(mockPrismaService.storageLocation.findFirst).toHaveBeenNthCalledWith(
-      1,
-      {
-        where: {
-          tenant_id: 'tenant-1',
-          site_id: 'site-b',
-          type: 'warehouse',
-          id: 'wh-1',
-        },
-      },
-    );
-  });
-
-  it('throws when the given warehouse root is not in the site', async () => {
-    mockPrismaService.storageLocation.findFirst.mockResolvedValueOnce(null);
-    await expect(
-      service.resolveWarehouseAndGeneralBin(
+    it('resolves the warehouse within the given root and site', async () => {
+      mockPrismaService.storageLocation.findFirst
+        .mockResolvedValueOnce(warehouse)
+        .mockResolvedValueOnce(generalBin);
+      await service.resolveWarehouseAndGeneralBin(
         mockPrismaService as any,
         'tenant-1',
         'site-b',
-        'wh-x',
-      ),
-    ).rejects.toThrow(NotFoundException);
-    expect(mockPrismaService.storageLocation.create).not.toHaveBeenCalled();
+        'wh-1',
+      );
+      expect(mockPrismaService.storageLocation.findFirst).toHaveBeenNthCalledWith(
+        1,
+        {
+          where: {
+            tenant_id: 'tenant-1',
+            site_id: 'site-b',
+            type: 'warehouse',
+            id: 'wh-1',
+          },
+        },
+      );
+    });
+
+    it('throws when the given warehouse root is not in the site', async () => {
+      mockPrismaService.storageLocation.findFirst.mockResolvedValueOnce(null);
+      await expect(
+        service.resolveWarehouseAndGeneralBin(
+          mockPrismaService as any,
+          'tenant-1',
+          'site-b',
+          'wh-x',
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(mockPrismaService.storageLocation.create).not.toHaveBeenCalled();
+    });
   });
 
   describe('receiveItems', () => {
