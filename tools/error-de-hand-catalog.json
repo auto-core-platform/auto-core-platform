@@ -667,5 +667,7 @@
   "PUBLIC_API_SLOT_UNAVAILABLE": "Für diesen Zeitraum ist kein Platz frei.",
   "PUBLIC_API_SITE_INVALID": "Der Standort fehlt oder ist nicht aktiv.",
   "IDEMPOTENCY_KEY_REQUIRED": "Der Wiederholschutz-Schlüssel fehlt oder ist keine gültige UUID.",
-  "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "Dieser Wiederholschutz-Schlüssel wurde bereits mit anderen Daten verwendet."
+  "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "Dieser Wiederholschutz-Schlüssel wurde bereits mit anderen Daten verwendet.",
+  "CUSTOMER_PRICE_GROUP_NOT_FOUND": "Preisgruppe nicht gefunden.",
+  "CUSTOMER_PRICE_GROUP_INACTIVE": "Die Preisgruppe ist inaktiv."
 }

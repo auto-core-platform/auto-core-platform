@@ -132,6 +132,7 @@ export const AUDITED_MODELS = new Set([
   'FinanceSettings',
   'DunningLevel',
   'LaborCategory',
+  'LaborPriceGroup',
   'LaborRate',
   'TenantMember',
   'VehiclePurchase',

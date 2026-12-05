@@ -435,6 +435,14 @@
       "public": false,
       "params": []
     },
+    "CUSTOMER_PRICE_GROUP_INACTIVE": {
+      "public": false,
+      "params": []
+    },
+    "CUSTOMER_PRICE_GROUP_NOT_FOUND": {
+      "public": false,
+      "params": []
+    },
     "CUSTOMER_PROPOSAL_INVALID": {
       "public": false,
       "params": []

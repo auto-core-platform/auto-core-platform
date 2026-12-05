@@ -50,6 +50,8 @@ describe('global search navigation targets', () => {
 
     expect(admin).toContain('/settings/team')
     expect(admin).toContain('/settings/sites')
+    expect(admin).toContain('/settings/labor#price-groups')
+    expect(sales).not.toContain('/settings/labor#price-groups')
     expect(admin).toContain('/settings/scanner')
     expect(sales).toContain('/settings/brands')
     expect(sales).not.toContain('/settings/team')

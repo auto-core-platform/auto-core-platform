@@ -222,6 +222,21 @@ export const INVENTORY_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'LaborController.listPriceGroups': op(
+    'labor.read',
+    BACK_OFFICE_DEMO,
+    'tenant',
+  ),
+  'LaborController.createPriceGroup': op(
+    'labor.price_group.manage',
+    ADMINS,
+    'tenant',
+  ),
+  'LaborController.updatePriceGroup': op(
+    'labor.price_group.manage',
+    ADMINS,
+    'tenant',
+  ),
   'StockTransferController.list': op(
     'stock.transfer.read',
     BACK_OFFICE_DEMO,
