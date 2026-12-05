@@ -1208,6 +1208,7 @@ describe('tyre set provider', () => {
   it('WHEN searching "Winterräder T-1130QA" THEN that set is a hit with status, location/bin, and customer', async () => {
     const row = {
       id: 'ts1',
+      number: 'TS-000001',
       label: 'Winterräder T-1130QA',
       status: 'IN_STORAGE',
       bin_label: 'A3',
@@ -1230,7 +1231,7 @@ describe('tyre set provider', () => {
         type: 'tyre_set',
         id: 'ts1',
         title: 'Winterräder T-1130QA',
-        subtitle: 'IN_STORAGE · R1 · A3 · Max Mustermann',
+        subtitle: 'TS-000001 · IN_STORAGE · R1 · A3 · Max Mustermann',
         href: '/workshop/tyre-storage/ts1',
         score: 1,
         siteId: 'site-a',
@@ -1242,6 +1243,7 @@ describe('tyre set provider', () => {
   it('omits location and bin from subtitle when not IN_STORAGE', async () => {
     const row = {
       id: 'ts2',
+      number: 'TS-000002',
       label: 'Sommerräder W-1130QA',
       status: 'ON_VEHICLE',
       bin_label: 'A3',
@@ -1259,7 +1261,20 @@ describe('tyre set provider', () => {
       'tyre_set',
     ).search(ctx('W-1130QA'));
 
-    expect(result.subtitle).toBe('ON_VEHICLE · Max Mustermann');
+    expect(result.subtitle).toBe('TS-000002 · ON_VEHICLE · Max Mustermann');
+  });
+
+  it('WHEN searching "TS-000042" THEN the set number is matched', async () => {
+    const findMany = jest.fn().mockResolvedValue([]);
+    await provider(
+      createSearchProviders({ tyreSet: { findMany } } as never),
+      'tyre_set',
+    ).search(ctx('TS-000042'));
+
+    const { where } = findMany.mock.calls[0][0];
+    expect(where.OR).toContainEqual({
+      number: { equals: 'TS-000042', mode: 'insensitive' },
+    });
   });
 
   it('scopes nested vehicle and customer filters to tenant_id and fails closed without sites', async () => {

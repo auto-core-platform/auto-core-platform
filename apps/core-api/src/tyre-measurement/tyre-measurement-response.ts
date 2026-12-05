@@ -46,6 +46,7 @@ export function toTyreMeasurementResponse(
       construction: wheel.construction,
       winterMarking: wheel.winter_marking,
       mediaId: wheel.media_id,
+      damages: wheel.damages,
       evaluation: wheel.evaluation as unknown as TyreEvaluation,
     })),
   };
