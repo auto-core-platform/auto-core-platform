@@ -29,7 +29,7 @@ export type SettingsTab = typeof SETTINGS_TABS[number]
 
 const SETTINGS_TAB_SET: ReadonlySet<string> = new Set(SETTINGS_TABS)
 
-export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "vehicle-data", "margin-rules", "data-import", "custom-fields", "tyre-storage", "team", "api-keys", "audit-logs"])
+export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "vehicle-data", "margin-rules", "data-import", "custom-fields", "team", "api-keys", "audit-logs"])
 
 /** Owners and admins always see the switch; advisors only once online booking is on; mechanics never. */
 export function canSeeOnlineBookingTab(role: string | null | undefined, onlineBookingEnabled: boolean): boolean {
@@ -37,11 +37,17 @@ export function canSeeOnlineBookingTab(role: string | null | undefined, onlineBo
     return role === "SALES" && onlineBookingEnabled
 }
 
-export function getVisibleTabs(canManage: boolean, customFieldsEnabled = false, onlineBookingVisible = false): readonly SettingsTab[] {
+/** Mirrors the API's back-office roles for tyre.settings.read / update: owners, admins and advisors; mechanics never. */
+export function canSeeTyreSettingsTab(role: string | null | undefined): boolean {
+    return role === "OWNER" || role === "ADMIN" || role === "SALES"
+}
+
+export function getVisibleTabs(canManage: boolean, customFieldsEnabled = false, onlineBookingVisible = false, tyreSettingsVisible = canManage): readonly SettingsTab[] {
     return SETTINGS_TABS.filter((tab) => {
         if (!canManage && ADMIN_ONLY_TABS.has(tab)) return false
         if (tab === "custom-fields" && !customFieldsEnabled) return false
         if (tab === "online-booking" && !onlineBookingVisible) return false
+        if (tab === "tyre-storage" && !tyreSettingsVisible) return false
         return true
     })
 }
@@ -58,6 +64,7 @@ export function getVisibleTabsForSession(session: SettingsSessionFlags | undefin
         canManage,
         Boolean(session?.customFieldsEnabled),
         canSeeOnlineBookingTab(session?.activeRole, Boolean(session?.onlineBookingEnabled)),
+        canSeeTyreSettingsTab(session?.activeRole),
     )
 }
 

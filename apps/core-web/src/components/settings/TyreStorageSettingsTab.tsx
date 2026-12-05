@@ -1,7 +1,6 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useAuthSession } from '@/api/auth-session'
 import { useTyreStorageSettings, useUpdateTyreStorageSettings, type TyreStorageSettings } from '@/api/tyre-storage'
 import { getErrorMessage } from '@/lib/error-utils'
 import { Button } from '@/components/ui/button'
@@ -25,14 +24,12 @@ function NumberField({
   label,
   draft,
   invalid,
-  disabled,
   onChange,
 }: {
   field: TyreSettingsNumberField
   label: string
   draft: TyreSettingsDraft
   invalid: boolean
-  disabled: boolean
   onChange: (field: TyreSettingsNumberField, value: string) => void
 }) {
   const { t } = useTranslation(['settings'])
@@ -45,7 +42,6 @@ function NumberField({
         type="number"
         inputMode="numeric"
         value={draft[field]}
-        disabled={disabled}
         aria-invalid={invalid}
         aria-describedby={invalid ? `${id}-error` : undefined}
         className="min-h-11"
@@ -71,7 +67,7 @@ function FlagRow({
   id: string
   label: string
   checked: boolean
-  disabled: boolean
+  disabled?: boolean
   hint?: string
   onChange?: (value: boolean) => void
 }) {
@@ -92,11 +88,10 @@ function FlagRow({
   )
 }
 
-function TyreStorageSettingsForm({ settings, canManage }: { settings: TyreStorageSettings; canManage: boolean }) {
+function TyreStorageSettingsForm({ settings }: { settings: TyreStorageSettings }) {
   const { t } = useTranslation(['settings'])
   const updateMutation = useUpdateTyreStorageSettings()
   const [draft, setDraft] = React.useState(() => toTyreSettingsDraft(settings))
-  React.useEffect(() => setDraft(toTyreSettingsDraft(settings)), [settings])
 
   const errors = getTyreSettingsErrors(draft)
   const setFlag = (field: FlagField, value: boolean) => setDraft((prev) => ({ ...prev, [field]: value }))
@@ -107,7 +102,8 @@ function TyreStorageSettingsForm({ settings, canManage }: { settings: TyreStorag
     const payload = buildTyreSettingsPayload(draft)
     if (!payload) return
     try {
-      await updateMutation.mutateAsync(payload)
+      const saved = await updateMutation.mutateAsync(payload)
+      setDraft(toTyreSettingsDraft(saved))
       toast.success(t('settings:tyreStorage.saved'))
     } catch (error: unknown) {
       toast.error(getErrorMessage(error, t('settings:tyreStorage.saveFailed')))
@@ -118,7 +114,6 @@ function TyreStorageSettingsForm({ settings, canManage }: { settings: TyreStorag
     field,
     draft,
     invalid: errors.includes(field),
-    disabled: !canManage,
     onChange: setNumber,
   })
 
@@ -129,14 +124,12 @@ function TyreStorageSettingsForm({ settings, canManage }: { settings: TyreStorag
           id="tyre-settings-qr"
           label={t('settings:tyreStorage.qrScan')}
           checked={draft.tyreQrScanEnabled}
-          disabled={!canManage}
           onChange={(value) => setFlag('tyreQrScanEnabled', value)}
         />
         <FlagRow
           id="tyre-settings-prepare"
           label={t('settings:tyreStorage.prepareList')}
           checked={draft.tyrePrepareListEnabled}
-          disabled={!canManage}
           onChange={(value) => setFlag('tyrePrepareListEnabled', value)}
         />
         <FlagRow
@@ -160,8 +153,7 @@ function TyreStorageSettingsForm({ settings, canManage }: { settings: TyreStorag
           <NumberField {...numberProps('winterSwapMonth')} label={t('settings:tyreStorage.winterMonth')} />
         </div>
       </section>
-      {canManage && (
-        <Button
+      <Button
           type="button"
           className="min-h-11"
           disabled={updateMutation.isPending || errors.length > 0}
@@ -169,21 +161,17 @@ function TyreStorageSettingsForm({ settings, canManage }: { settings: TyreStorag
         >
           {t('settings:tyreStorage.save')}
         </Button>
-      )}
     </div>
   )
 }
 
 export function TyreStorageSettingsTab() {
   const { t } = useTranslation(['settings'])
-  const session = useAuthSession()
-  const role = session.data?.activeRole
-  const canManage = role === 'ADMIN' || role === 'OWNER'
   const { data: settings, isLoading, isError, refetch } = useTyreStorageSettings()
 
   if (isLoading) return <SettingsTabLoadingState className="py-12" />
   if (isError || !settings) {
     return <SettingsLoadFailedState message={t('settings:tyreStorage.loadFailed')} onRetry={() => void refetch()} />
   }
-  return <TyreStorageSettingsForm settings={settings} canManage={canManage} />
+  return <TyreStorageSettingsForm settings={settings} />
 }

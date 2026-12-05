@@ -1,19 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useAuthSession } from '@/api/auth-session'
 import { TyreStorageSettingsTab } from './TyreStorageSettingsTab'
 
 const mockFetchJsonWithAuth = vi.fn()
-const mockSession = { data: { activeRole: 'ADMIN' as string } }
 
 vi.mock('@/api/api-error', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/api/api-error')>()
   return { ...actual, fetchJsonWithAuth: (...args: unknown[]) => mockFetchJsonWithAuth(...args) }
-})
-
-vi.mock('@/api/auth-session', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/api/auth-session')>()
-  return { ...actual, useAuthSession: () => mockSession }
 })
 
 const stored = {
@@ -29,16 +24,31 @@ const stored = {
   prepareLeadWorkingDays: 1,
 }
 
+let sessionQrFlag = false
+
 function serve() {
-  mockFetchJsonWithAuth.mockImplementation(async (_url: string, _fallback: unknown, init?: { method?: string; body?: string }) =>
-    init?.method === 'PUT' ? { ...stored, ...JSON.parse(init.body ?? '{}') } : stored,
-  )
+  sessionQrFlag = false
+  mockFetchJsonWithAuth.mockImplementation(async (url: string, _fallback: unknown, init?: { method?: string; body?: string }) => {
+    if (url === '/api/auth/me') return { tyreQrScanEnabled: sessionQrFlag }
+    if (init?.method === 'PUT') {
+      const body = JSON.parse(init.body ?? '{}')
+      sessionQrFlag = body.tyreQrScanEnabled ?? sessionQrFlag
+      return { ...stored, ...body }
+    }
+    return stored
+  })
+}
+
+function SessionProbe() {
+  const { data } = useAuthSession('test-user')
+  return <output data-testid="session-qr">{String(data?.tyreQrScanEnabled)}</output>
 }
 
 function renderTab() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
   return render(
     <QueryClientProvider client={queryClient}>
+      <SessionProbe />
       <TyreStorageSettingsTab />
     </QueryClientProvider>,
   )
@@ -50,7 +60,6 @@ function putCall() {
 
 describe('TyreStorageSettingsTab', () => {
   beforeEach(() => {
-    mockSession.data.activeRole = 'ADMIN'
     serve()
   })
   afterEach(() => {
@@ -103,12 +112,21 @@ describe('TyreStorageSettingsTab', () => {
     expect(JSON.parse((putCall()?.[2] as { body: string }).body)).toMatchObject({ tyreQrScanEnabled: true })
   })
 
-  it('is read-only for non-admin roles', async () => {
-    mockSession.data.activeRole = 'SALES'
+  it('refetches the session after saving so the QR flag is true without a reload', async () => {
     renderTab()
-    expect(await screen.findByRole('checkbox', { name: 'QR-Scan' })).toBeDisabled()
-    expect(screen.getByLabelText('Vorlauf (Arbeitstage)')).toBeDisabled()
-    expect(screen.queryByRole('button', { name: 'Speichern' })).not.toBeInTheDocument()
+    await waitFor(() => expect(screen.getByTestId('session-qr')).toHaveTextContent('false'))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'QR-Scan' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(screen.getByTestId('session-qr')).toHaveTextContent('true'))
+  })
+
+  it('keeps the saved lead time in the form after saving', async () => {
+    renderTab()
+    const lead = await screen.findByLabelText('Vorlauf (Arbeitstage)')
+    fireEvent.change(lead, { target: { value: '5' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Speichern' }))
+    await waitFor(() => expect(putCall()).toBeDefined())
+    expect(screen.getByLabelText('Vorlauf (Arbeitstage)')).toHaveValue(5)
   })
 
   it('shows a retry state when loading fails', async () => {

@@ -1,5 +1,6 @@
 import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import deWorkshop from '../../../locales/de/workshop.json' with { type: 'json' }
 import { createMockFinanceSettings, createMockListResponse } from './utils/mock-factories'
 
 type Settings = {
@@ -87,6 +88,11 @@ test.describe('Tyre storage settings (AUT-1138)', () => {
       await page.getByRole('button', { name: 'Speichern' }).click()
       await expect.poll(() => state.puts.length).toBe(1)
       expect(state.puts[0]).toMatchObject({ prepareLeadWorkingDays: 2, tyreQrScanEnabled: true })
+      // Before any reload: the saved state is shown and the session query was invalidated (no full page load).
+      await expect(page.getByText('Gespeichert')).toBeVisible()
+      await expect(page.getByLabel('Vorlauf (Arbeitstage)')).toHaveValue('2')
+      await expect(page.getByRole('checkbox', { name: 'QR-Scan' })).toBeChecked()
+      await attach(page, testInfo, `tyre-settings-saved-no-reload-de-${width}`)
 
       await page.reload()
       await expect(page.getByLabel('Vorlauf (Arbeitstage)')).toHaveValue('2')
@@ -112,6 +118,7 @@ test.describe('Tyre storage settings (AUT-1138)', () => {
       await expect(page.getByRole('alert')).toHaveText('Ungültiger Wert')
       await expect(page.getByRole('button', { name: 'Speichern' })).toBeDisabled()
     }
+    await page.getByRole('button', { name: 'Speichern' }).scrollIntoViewIfNeeded()
     expect(state.puts).toHaveLength(0)
     await attach(page, testInfo, 'tyre-settings-lead-time-invalid-de-375')
   })
@@ -122,7 +129,18 @@ test.describe('Tyre storage settings (AUT-1138)', () => {
     await mockSettings(page)
     await page.setViewportSize({ width: 375, height: 812 })
     await page.goto('/settings/tyre-storage')
+    await expect(page.getByRole('heading', { name: deWorkshop.mechanic.accessDenied.title })).toBeVisible()
     await expect(page.getByRole('checkbox', { name: 'QR-Scan' })).toHaveCount(0)
     await attach(page, testInfo, 'tyre-settings-mechanic-denied-de-375')
+  })
+
+  test('Scenario 4b: WHEN an advisor opens the page THEN it is offered and editable', async ({ page }, testInfo) => {
+    await setRole(page, 'SALES')
+    await mockBootstrap(page)
+    await mockSettings(page)
+    await page.setViewportSize({ width: 375, height: 812 })
+    await page.goto('/settings/tyre-storage')
+    await expect(page.getByRole('checkbox', { name: 'QR-Scan' })).toBeEnabled()
+    await attach(page, testInfo, 'tyre-settings-advisor-de-375')
   })
 })
