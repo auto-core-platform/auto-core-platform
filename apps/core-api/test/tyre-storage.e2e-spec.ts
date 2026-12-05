@@ -1118,6 +1118,7 @@ describe('Tyre storage (e2e)', () => {
     ['/api/tyre-sets/due-for-swap/export', 'ACCOUNTING'],
     ['/api/tyre-sets/due-for-swap/export', 'TECH'],
     ['/api/tyre-sets/due-for-swap', 'ACCOUNTING'],
+    [`/api/tyre-sets/resolve?code=${randomUUID()}`, 'ACCOUNTING'],
   ] as const)(
     'returns 403 for GET %s as %s',
     async (path, role) => {
@@ -1641,8 +1642,15 @@ describe('Tyre storage (e2e)', () => {
         tenantFixture,
         'SALES',
       );
+      const salesUser = await prisma.user.findUniqueOrThrow({
+        where: { firebaseUid: `e2e-sales-${tenantId}` },
+        select: { id: true },
+      });
+      await tenantPrisma.siteMembership.create({
+        data: { tenant_id: tenantId, user_id: salesUser.id, site_id: siteId },
+      });
       for (let i = 0; i < 30; i += 1) {
-        await resolve(mainSet.id, token);
+        await resolve(mainSet.id, token).expect(200);
       }
       await resolve(mainSet.id, token).expect(429);
     });

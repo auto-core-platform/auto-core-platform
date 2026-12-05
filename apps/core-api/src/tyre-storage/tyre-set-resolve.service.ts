@@ -1,7 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
-import { requireActiveCurrentUser } from '../site/site.authorization.js';
+import { SiteContextService } from '../site/site-context.service.js';
 import { assertTyreStorageRead } from './tyre-storage-access.js';
 import { parseTyreSetResolveInput } from './tyre-set-resolve.parser.js';
 
@@ -21,6 +21,7 @@ export class TyreSetResolveService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
   ) {}
 
   async resolve(code: string): Promise<TyreSetResolveResult> {
@@ -34,21 +35,7 @@ export class TyreSetResolveService {
     const target = parseTyreSetResolveInput(code);
     if (!target) throw notFound();
 
-    const user = await requireActiveCurrentUser(
-      this.prisma,
-      this.tenantContext,
-      tenantId,
-    );
-    const memberships = await this.prisma.siteMembership.findMany({
-      where: {
-        tenant_id: tenantId,
-        user_id: user.id,
-        is_active: true,
-        site: { is_active: true },
-      },
-      select: { site_id: true },
-    });
-    const siteIds = memberships.map((m) => m.site_id);
+    const siteIds = await this.siteContext.listAuthorizedSiteIds();
     if (siteIds.length === 0) throw notFound();
 
     const rows = await this.prisma.tyreSet.findMany({

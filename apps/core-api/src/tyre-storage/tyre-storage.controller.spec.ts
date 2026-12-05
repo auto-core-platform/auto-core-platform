@@ -7,7 +7,7 @@ import { TyreSetResolveService } from './tyre-set-resolve.service.js';
 import { TyreStorageService } from './tyre-storage.service.js';
 
 describe('TyreStorageController mechanic access', () => {
-  it.each(['findOne', 'inspect'] as const)('permits mechanics to %s', (method) => {
+  it.each(['findOne', 'inspect', 'resolve'] as const)('permits mechanics to %s', (method) => {
     expect(
       Reflect.getMetadata(MECHANIC_ACCESSIBLE_KEY, TyreStorageController.prototype[method]),
     ).toBe(true);
