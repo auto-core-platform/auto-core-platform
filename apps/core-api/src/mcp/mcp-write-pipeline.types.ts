@@ -5,14 +5,25 @@ import type { WouldChangeItem } from '../dry-run/dry-run.types.js';
 import type { CustomerProposalResultFields } from './mcp-write-customer-result.js';
 import type { VehicleProposalResultFields } from './mcp-write-vehicle-result.js';
 import type { McpWriteToolName } from './mcp.constants.js';
+import type { PUBLIC_API_APPOINTMENT_ACTION } from './mcp-public-api-write.constants.js';
 
+/** Name a write execution runs under: an MCP write tool or an internal public API action. */
+export type McpWriteExecutionName =
+  McpWriteToolName | typeof PUBLIC_API_APPOINTMENT_ACTION;
+
+/**
+ * Principal of a pipeline write (ADR-0042 section 1): a user (`onBehalfOfUserId`) or a tenant API key
+ * (`apiKeyId`, `agentId = api_key:<id>`). A key has no ambient site, so `siteId` carries the request's site.
+ */
 export type McpWriteToolContext = {
   agentId: string;
-  onBehalfOfUserId: string;
+  onBehalfOfUserId?: string;
+  apiKeyId?: string;
+  siteId?: string;
 };
 
 export type McpWriteExecution = {
-  toolName: McpWriteToolName;
+  toolName: McpWriteExecutionName;
   policyActionType: string;
   buildPolicyContext: (
     input: unknown,
@@ -37,7 +48,7 @@ export type McpWriteExecution = {
 };
 
 export type McpWriteToolResult = {
-  tool: McpWriteToolName;
+  tool: McpWriteExecutionName;
   tier: AgentPolicyTier;
   status: 'executed' | 'needs_approval';
   would_change: WouldChangeItem[];
@@ -58,7 +69,7 @@ export type McpWriteCall = {
   input: unknown;
   context: McpWriteToolContext;
   actionType: string;
-  inputSummary: { tool: McpWriteToolName; args: unknown };
+  inputSummary: { tool: McpWriteExecutionName; args: unknown };
   tier: AgentPolicyTier;
   reasons: string[];
 };

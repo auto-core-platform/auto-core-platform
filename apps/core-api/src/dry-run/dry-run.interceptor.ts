@@ -16,6 +16,7 @@ import { DryRunService } from './dry-run.service.js';
 import {
   DRY_RUN_SUPPORTED_KEY,
   DRY_RUN_REFUSED_KEY,
+  DRY_RUN_SELF_HANDLED_KEY,
   DRY_RUN_NOT_SUPPORTED,
   DRY_RUN_HEADER,
 } from './dry-run.constants.js';
@@ -42,11 +43,21 @@ export class DryRunInterceptor implements NestInterceptor {
 
     const isDryRunRequested = this.isDryRunRequested(request);
 
-    if (!isDryRunRequested) {
+    if (!isDryRunRequested || this.isSelfHandled(context)) {
       return next.handle();
     }
 
     return from(this.handleDryRun(context, next));
+  }
+
+  /** A handler that runs dry runs itself (DryRunSelfHandled) is not wrapped in a rollback transaction. */
+  private isSelfHandled(context: ExecutionContext): boolean {
+    return Boolean(
+      this.reflector.getAllAndOverride<boolean>(DRY_RUN_SELF_HANDLED_KEY, [
+        context.getHandler(),
+        context.getClass(),
+      ]),
+    );
   }
 
   private isDryRunRequested(request: Request | undefined): boolean {

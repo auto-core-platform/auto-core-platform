@@ -22,6 +22,7 @@ import { McpToolHandlerService } from './mcp-tool-handler.service.js';
 import { McpUserLocaleService } from './mcp-user-locale.service.js';
 import { McpVehicleContextReadService } from './mcp-vehicle-context-read.service.js';
 import { McpWorkshopOrderReadService } from './mcp-workshop-order-read.service.js';
+import { McpPublicApiWriteService } from './mcp-public-api-write.service.js';
 import { McpWriteCommandIdempotencyService } from './mcp-write-command-idempotency.service.js';
 import { McpWritePipelineService } from './mcp-write-pipeline.service.js';
 import { MCP_STACK_PROVIDERS_WAVE2 } from './mcp-stack.providers.wave2.js';
@@ -32,6 +33,7 @@ export const MCP_NEST_PROVIDERS = [
   McpToolHandlerComplianceWrapper,
   McpToolHandlerWave2Wrapper,
   McpWritePipelineService,
+  McpPublicApiWriteService,
   McpWriteCommandIdempotencyService,
   McpCapabilitiesService,
   McpCapabilityGateService,
