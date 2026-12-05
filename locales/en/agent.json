@@ -279,6 +279,15 @@
     },
     "payment_refund_customer": {
       "label": "Refund to customer"
+    },
+    "vehicle_update": {
+      "label": "Update vehicle data"
+    },
+    "vehicle_notice_create": {
+      "label": "Create vehicle notice"
+    },
+    "workshop_media_upload_slot": {
+      "label": "Provide workshop photo upload"
     }
   }
 }

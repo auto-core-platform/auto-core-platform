@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import {
   useAgentProposals,
   useAgentProposalsByIds,
@@ -654,14 +654,36 @@ describe('ApprovalsTab characterization', () => {
     })
 
     it('copies the proposal and trace id from the details', async () => {
+      const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
       const writeText = vi.fn().mockResolvedValue(undefined)
       Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+      onTestFinished(() => {
+        if (original) Object.defineProperty(navigator, 'clipboard', original)
+        else Reflect.deleteProperty(navigator, 'clipboard')
+      })
       renderTab({ proposals: [proposal()] }, { onSelectTraceId: vi.fn() })
       fireEvent.click(screen.getByTestId('toggle-preview-prop-1'))
       fireEvent.click(screen.getByTestId('copy-proposal-id-prop-1'))
       fireEvent.click(screen.getByTestId('copy-trace-id-prop-1'))
       expect(writeText).toHaveBeenCalledWith('prop-1')
       expect(writeText).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111')
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith(deAgent.approvals.copied))
+    })
+
+    it('toasts an error when copying fails', async () => {
+      const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard')
+      Object.defineProperty(navigator, 'clipboard', {
+        value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+        configurable: true,
+      })
+      onTestFinished(() => {
+        if (original) Object.defineProperty(navigator, 'clipboard', original)
+        else Reflect.deleteProperty(navigator, 'clipboard')
+      })
+      renderTab({ proposals: [proposal()] })
+      fireEvent.click(screen.getByTestId('toggle-preview-prop-1'))
+      fireEvent.click(screen.getByTestId('copy-proposal-id-prop-1'))
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deAgent.approvals.copyFailed))
     })
   })
 

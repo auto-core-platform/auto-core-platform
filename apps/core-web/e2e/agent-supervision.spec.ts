@@ -50,6 +50,38 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
       created_at: '2026-10-04T12:00:00.000Z',
       updated_at: '2026-10-04T12:00:00.000Z',
     },
+    {
+      id: 'prop-3',
+      tenant_id: 'test-tenant',
+      trace_id: '33333333-3333-3333-3333-333333333333',
+      action_type: 'workshop_order.add_line',
+      tier: 'PROPOSE',
+      status: 'PENDING',
+      payload_json: {
+        agent_id: 'workshop-agent',
+        workshop_order_id: '44444444-4444-4444-4444-444444444444',
+        line_items: [{ name: 'Bremsbeläge', quantity: 1, unit_price_cents: 8900 }],
+      },
+      effective_summary: {
+        target_type: 'WorkshopOrder',
+        target_id: '44444444-4444-4444-4444-444444444444',
+        amount_eur: 89,
+      },
+      workshop_order_summary: {
+        id: '44444444-4444-4444-4444-444444444444',
+        order_number: 'WO-2026-0001',
+        customer_name: 'Susi Sorglos',
+        vehicle_registration: 'W-12345X',
+        vehicle_description: '2019 Volkswagen Golf',
+      },
+      preview_json: null,
+      decided_by: null,
+      decided_at: null,
+      reason: null,
+      expires_at: '2026-10-11T12:00:00.000Z',
+      created_at: '2026-10-04T12:00:00.000Z',
+      updated_at: '2026-10-04T12:00:00.000Z',
+    },
   ]
 
   const mockLogs = [
@@ -196,6 +228,18 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
   for (const width of [1440, 768, 375]) {
     test(`WHEN the inbox is opened at ${width}px THEN cards show plain-language titles and the ids only under details`, async ({ page }, testInfo) => {
       test.setTimeout(90_000)
+      const problems: string[] = []
+      page.on('console', (msg) => {
+        if (msg.type() === 'error') problems.push(`console: ${msg.text()}`)
+      })
+      page.on('pageerror', (err) => problems.push(`pageerror: ${err.message}`))
+      page.on('requestfailed', (req) => problems.push(`requestfailed: ${req.url()}`))
+      page.on('response', (res) => {
+        if (res.status() >= 400) problems.push(`${res.status()}: ${res.url()}`)
+      })
+      await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) =>
+        route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+      )
       await page.setViewportSize({ width, height: 900 })
       const corePage = new AutoCorePage(page, DE_AGENT.header.title)
       await corePage.navigate('/agent/supervision')
@@ -206,17 +250,24 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
       await expect(card.getByText('sales_order.apply_discount')).toHaveCount(0)
       await expect(card.getByText('11111111-1111-1111-1111-111111111111')).toHaveCount(0)
       await expect(page.getByTestId('proposal-id-prop-1')).toHaveCount(0)
+      const lineCard = page.getByTestId('proposal-card-prop-3')
+      await expect(lineCard.getByTestId('proposal-title-prop-3')).toHaveText('Position zu WO-2026-0001 hinzufügen')
+      await expect(lineCard.getByText('workshop_order.add_line')).toHaveCount(0)
       await testInfo.attach(`aut-1225-inbox-titles-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
 
       await page.getByTestId('toggle-preview-prop-1').click()
       await expect(page.getByTestId('proposal-id-prop-1')).toBeVisible()
       await expect(page.getByTestId('action-type-prop-1')).toHaveText('sales_order.apply_discount')
       await expect(page.getByTestId('trace-btn-prop-1')).toBeVisible()
-      await testInfo.attach(`aut-1225-details-ids-de-${width}`, { body: await page.screenshot(), contentType: 'image/png' })
+      await testInfo.attach(`aut-1225-details-ids-de-${width}`, {
+        body: await page.getByTestId('preview-panel-prop-1').screenshot(),
+        contentType: 'image/png',
+      })
+      expect(problems).toEqual([])
     })
   }
 
-  test('switches tabs to Activity view, exercises date filters, and passes axe a11y', async ({ page }) => {
+  test('switches tabs to Activity view, exercises date filters, and passes axe a11y', async ({ page }, testInfo) => {
     const corePage = new AutoCorePage(page, DE_AGENT.header.title)
     await corePage.navigate('/agent/supervision')
 
@@ -226,7 +277,11 @@ test.describe('Agent Supervision Screen (AUT-401)', () => {
 
     await expect(page.getByTestId('activity-tab')).toBeVisible()
     await expect(page.getByTestId('activity-table')).toBeVisible()
-    await expect(page.getByTestId('activity-row-log-1')).toBeVisible()
+    const row = page.getByTestId('activity-row-log-1')
+    await expect(row).toBeVisible()
+    await expect(row.getByText(DE_AGENT.actionTypes.sales_order_apply_discount.label)).toBeVisible()
+    await expect(row.getByText('sales_order.apply_discount')).toHaveCount(0)
+    await testInfo.attach('aut-1225-activity-labels-de', { body: await page.screenshot(), contentType: 'image/png' })
 
     // Date range filters are present and usable
     const startDateInput = page.getByTestId('filter-start-date-input')

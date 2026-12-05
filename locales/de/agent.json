@@ -279,6 +279,15 @@
     },
     "payment_refund_customer": {
       "label": "Erstattung an Kunden"
+    },
+    "vehicle_update": {
+      "label": "Fahrzeugdaten ändern"
+    },
+    "vehicle_notice_create": {
+      "label": "Fahrzeughinweis anlegen"
+    },
+    "workshop_media_upload_slot": {
+      "label": "Foto-Upload für Werkstatt bereitstellen"
     }
   }
 }
