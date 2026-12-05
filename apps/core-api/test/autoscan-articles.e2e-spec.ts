@@ -1,17 +1,17 @@
 import { randomUUID } from 'node:crypto';
 import { INestApplication } from '@nestjs/common';
-import { XMLParser } from 'fast-xml-parser';
 import request from 'supertest';
 import { AuthService } from '../src/auth/auth.service.js';
-import {
-  createScannerCredentials,
-  hashScannerCredentials,
-  type ScannerCredentials,
-} from '../src/integrations/autoscan/scanner-credentials.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { resolveApiKeyPepper } from '../src/public-api/api-keys/api-key-pepper.js';
 import { SiteService } from '../src/site/site.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  callSoapOperation,
+  linkScannerUser,
+  mapScannerStorage,
+  seedScannerIntegration,
+  type SeededScanner,
+} from './helpers/scanner-fixtures.js';
 import {
   cleanupTestTenantGraph,
   createTenantAwarePrisma,
@@ -22,17 +22,6 @@ import {
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
-
-const URL = '/api/integrations/autoscan/soap';
-const NS = 'http://autoscan.cssteam.at';
-const parser = new XMLParser({ removeNSPrefix: true, parseTagValue: false });
-
-type Seeded = {
-  integrationId: string;
-  credentials: ScannerCredentials;
-  installationId: string;
-  userId: string;
-};
 
 const asList = <T>(value: T | T[] | undefined): T[] =>
   value === undefined ? [] : Array.isArray(value) ? value : [value];
@@ -220,118 +209,43 @@ describe('autoscan GetArticles and GetStorageInfo (e2e, AUT-1186)', () => {
     });
   }
 
+  type Seeded = SeededScanner & { userId: string };
+
   async function seedIntegration(
     modules: string[],
     role: 'SALES' | 'TECH',
-    storageCode = 'PARTS',
   ): Promise<Seeded> {
-    const credentials = createScannerCredentials(tenant.tenantId);
-    const integrationId = randomUUID();
-    const digests = await hashScannerCredentials(
-      integrationId,
-      credentials,
-      resolveApiKeyPepper()!,
-    );
-    await tp().scannerIntegration.create({
-      data: {
-        id: integrationId,
-        tenant_id: tenant.tenantId,
-        name: 'AS-1d',
-        basic_username: credentials.basicUsername,
-        access_key_hash: digests.accessKeyHash,
-        token_hash: digests.tokenHash,
-        hash_version: digests.hashVersion,
-        enabled_modules: modules,
-      },
+    const scanner = await seedScannerIntegration(prisma, tenant, {
+      modules,
+      name: 'AS-1d',
     });
-    const installationId = randomUUID();
-    const installation = await tp().scannerInstallation.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        integration_id: integrationId,
-        installation_id: installationId,
-      },
+    await mapScannerStorage(prisma, tenant, scanner, {
+      storageCode: 'PARTS',
+      siteId: mainSiteId,
+      warehouseLocationId: ids['wh1'],
     });
-    await tp().scannerStorageMapping.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        scanner_installation_id: installation.id,
-        storage_code: storageCode,
-        site_id: mainSiteId,
-        warehouse_location_id: ids['wh1'],
-      },
+    const userId = await linkScannerUser(prisma, tenant, scanner, {
+      role,
+      siteId: mainSiteId,
     });
-    const scannerUserId = randomUUID();
-    const user = await prisma.user.create({
-      data: {
-        firebaseUid: `e2e-as1d-${scannerUserId}`,
-        email: `as1d-${scannerUserId}@example.com`,
-        active_tenant_id: tenant.tenantId,
-        memberships: { create: { tenant_id: tenant.tenantId, role } },
-      },
-      select: { id: true },
-    });
-    await tp().siteMembership.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        user_id: user.id,
-        site_id: mainSiteId,
-      },
-    });
-    await tp().scannerUserLink.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        integration_id: integrationId,
-        scanner_user_id: scannerUserId,
-        user_id: user.id,
-      },
-    });
-    return {
-      integrationId,
-      credentials,
-      installationId,
-      userId: scannerUserId,
-    };
+    return { ...scanner, userId };
   }
 
-  async function call(
+  const call = (
     s: Seeded,
     operation: 'GetArticles' | 'GetStorageInfo',
     fields: Record<string, string>,
-  ) {
-    const body =
-      `<?xml version="1.0" encoding="utf-8"?><soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>` +
-      `<${operation} xmlns="${NS}"><request>` +
-      `<AuthenticationToken>${s.credentials.authenticationToken}</AuthenticationToken>` +
-      `<InstallationId>${s.installationId}</InstallationId>` +
-      `<UserId>${s.userId}</UserId>` +
-      `<StorageLocation>PARTS</StorageLocation>` +
-      Object.entries(fields)
-        .map(([k, v]) => `<${k}>${v}</${k}>`)
-        .join('') +
-      `</request></${operation}></soap:Body></soap:Envelope>`;
-    const basic = Buffer.from(
-      `${s.credentials.basicUsername}:${s.credentials.accessKey}`,
-    ).toString('base64');
-    const res = await request(app.getHttpServer())
-      .post(URL)
-      .set('Authorization', `Basic ${basic}`)
-      .set('Content-Type', 'text/xml; charset=utf-8')
-      .set('SOAPAction', `"${NS}/${operation}"`)
-      .send(body)
-      .expect(200);
-    const parsed = parser.parse(res.text) as {
-      Envelope: { Body: Record<string, Record<string, any>> };
-    };
-    return parsed.Envelope.Body[`${operation}Response`][
-      `${operation}Result`
-    ] as Record<string, any>;
-  }
+  ) =>
+    callSoapOperation(app, s, operation, {
+      UserId: s.userId,
+      StorageLocation: 'PARTS',
+      ...fields,
+    });
 
   const articles = (result: Record<string, any>) =>
     asList<Record<string, any>>(result['Articles']?.Article);
   const storages = (article: Record<string, any>) =>
-    asList<Record<string, any>>(article['ActualStorages']?.ActualStorage);
+    asList<Record<string, any>>(article['ActualStorages']?.Storage);
 
   it('1: an EAN returns the article with bins of the request warehouse only', async () => {
     const result = await call(seeded, 'GetArticles', {
@@ -341,10 +255,7 @@ describe('autoscan GetArticles and GetStorageInfo (e2e, AUT-1186)', () => {
     expect(result['StatusCode']).toBe('0');
     const [article] = articles(result);
     expect(article.Number).toBe('AS1D-BRAKE');
-    expect(storages(article).map((s) => s['StorageCode'])).toEqual([
-      'A-1',
-      'A-2',
-    ]);
+    expect(storages(article).map((s) => s['Code'])).toEqual(['A-1', 'A-2']);
     // 5 + 1.2345 on hand, 2 reserved: bins of the other warehouse (7) and site B (9) are not counted.
     expect(article.AvailableQuantity).toBe('4.235');
     expect(article.Unit).toBe('pcs');
@@ -387,7 +298,7 @@ describe('autoscan GetArticles and GetStorageInfo (e2e, AUT-1186)', () => {
 
     const [article] = articles(result);
     expect(storages(article)[0]).toMatchObject({
-      StorageCode: 'A-1',
+      Code: 'A-1',
       Quantity: '5.000',
       TransferableQuantity: '3.000',
     });
@@ -420,30 +331,26 @@ describe('autoscan GetArticles and GetStorageInfo (e2e, AUT-1186)', () => {
   });
 
   it('GetStorageInfo lists every article with on-hand stock in the bin', async () => {
-    const result = await call(seeded, 'GetStorageInfo', { StorageCode: 'A-2' });
+    const result = await call(seeded, 'GetStorageInfo', { Number: 'A-2' });
 
     expect(result['StatusCode']).toBe('0');
-    expect(result['StorageCode']).toBe('A-2');
-    const rows = asList<Record<string, any>>(result['Articles']?.ArticleStock);
-    expect(rows.map((r) => r['Article'].Number)).toEqual([
-      'AS1D-BRAKE',
-      'AS1D-TWIN',
-    ]);
-    expect(rows[0]).toMatchObject({
-      Quantity: '1.235',
-      TransferableQuantity: '1.235',
-    });
+    expect(result['StorageInfo'].Code).toBe('A-2');
+    const rows = asList<Record<string, any>>(
+      result['StorageInfo'].ArticleInfos.ArticleInfo,
+    );
+    expect(rows.map((r) => r['Number'])).toEqual(['AS1D-BRAKE', 'AS1D-TWIN']);
+    expect(rows[0]).toMatchObject({ Quantity: '1.235', Unit: 'pcs' });
   });
 
   it('5: GetStorageInfo for a bin of another site or warehouse is a type-4 error', async () => {
     const otherSite = await call(seeded, 'GetStorageInfo', {
-      StorageCode: 'B-1',
+      Number: 'B-1',
     });
     expect(otherSite['StatusCode']).toBe('A40101');
     expect(JSON.stringify(otherSite)).not.toContain('AS1D');
 
     const otherWarehouse = await call(seeded, 'GetStorageInfo', {
-      StorageCode: 'A-3',
+      Number: 'A-3',
     });
     expect(otherWarehouse['StatusCode']).toBe('A40101');
   });
@@ -462,7 +369,7 @@ describe('autoscan GetArticles and GetStorageInfo (e2e, AUT-1186)', () => {
       Barcode: 'AS1D-BRAKE',
     });
     const storageResult = await call(off, 'GetStorageInfo', {
-      StorageCode: 'A-1',
+      Number: 'A-1',
     });
 
     expect(articlesResult['StatusCode']).toBe('A30903');
@@ -478,7 +385,7 @@ describe('autoscan GetArticles and GetStorageInfo (e2e, AUT-1186)', () => {
       }),
     };
     await call(seeded, 'GetArticles', { Barcode: 'AS1D-BRAKE' });
-    await call(seeded, 'GetStorageInfo', { StorageCode: 'A-1' });
+    await call(seeded, 'GetStorageInfo', { Number: 'A-1' });
 
     expect(await tp().inventoryTransaction.count()).toBe(before.ledger);
     expect(

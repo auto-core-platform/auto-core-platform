@@ -1,10 +1,11 @@
 import type { ScannerOperationHandler } from '../soap/scanner-operation-handler.js';
-import { serializeField, serializeGroup } from '../soap/soap-response.js';
+import { serializeGroup } from '../soap/soap-response.js';
 import { readString } from '../soap/soap-xml.js';
 import type { ScannerSiteRunner } from '../scanner-site-runner.service.js';
 import {
   serializeArticleWithStock,
   serializeStorageArticle,
+  serializeStorageInfo,
 } from './article-serializer.js';
 import type { ScannerArticleReadService } from './scanner-article-read.service.js';
 
@@ -47,14 +48,12 @@ export function createArticleHandlers(
           readString(request, 'StorageLocation'),
           async (target) => {
             const contents = await reader.storageContents(
-              readString(request, 'StorageCode'),
+              readString(request, 'Number'),
               target,
             );
             return [
-              serializeField('StorageCode', contents.storage.code),
-              serializeField('StorageName', contents.storage.name),
-              serializeGroup(
-                'Articles',
+              serializeStorageInfo(
+                contents.storage,
                 contents.articles.map((a) =>
                   serializeStorageArticle(a, a.stock),
                 ),

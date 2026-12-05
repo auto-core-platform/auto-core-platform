@@ -25,6 +25,7 @@ export type ScannerArticle = {
 
 export type ScannerStockRow = {
   storageCode: string;
+  storageName: string;
   onHand: Prisma.Decimal;
   reserved: Prisma.Decimal;
 };
@@ -155,6 +156,7 @@ export class ScannerArticleReadService {
         ...toArticle(s.catalog_item),
         stock: {
           storageCode: location.code,
+          storageName: location.name,
           onHand: s.quantity_on_hand,
           reserved: s.quantity_reserved,
         },
@@ -230,7 +232,7 @@ export class ScannerArticleReadService {
         catalog_item_id: true,
         quantity_on_hand: true,
         quantity_reserved: true,
-        location: { select: { code: true } },
+        location: { select: { code: true, name: true } },
       },
       orderBy: { location: { code: 'asc' } },
     });
@@ -275,6 +277,7 @@ export class ScannerArticleReadService {
         .filter((s) => s.catalog_item_id === row.id)
         .map((s) => ({
           storageCode: s.location.code,
+          storageName: s.location.name,
           onHand: s.quantity_on_hand,
           reserved: s.quantity_reserved,
         })),

@@ -36,44 +36,122 @@
       ],
       "mandatory": ["AuthenticationToken", "InstallationId"]
     },
-    "Article": {
-      "sequence": [
-        "Number",
-        "DescriptiveNumber",
-        "Name",
-        "Unit",
-        "Codes",
-        "AvailableQuantity",
-        "ActualStorages",
-        "TargetStorageCodes",
-        "CustomerOrderReservations"
-      ],
-      "mandatory": ["Number", "DescriptiveNumber", "Name", "Unit", "Codes"]
-    },
     "GetArticlesResponse": {
       "sequence": ["StatusCode", "Message", "DisplayMessage", "Articles"],
       "mandatory": ["StatusCode", "Message", "DisplayMessage", "Articles"]
     },
     "GetStorageInfoResponse": {
+      "sequence": ["StatusCode", "Message", "DisplayMessage", "StorageInfo"],
+      "mandatory": ["StatusCode", "Message", "DisplayMessage", "StorageInfo"]
+    },
+    "Article": {
       "sequence": [
-        "StatusCode",
-        "Message",
-        "DisplayMessage",
-        "StorageCode",
-        "StorageName",
-        "Articles"
+        "Number",
+        "DescriptiveNumber",
+        "ManufacturerArticleNumber",
+        "Name",
+        "MakeCode",
+        "Unit",
+        "Codes",
+        "CustomerOrderReservations",
+        "TargetStorageCodes",
+        "LotTracking",
+        "Images",
+        "AvailableQuantity",
+        "ActualStorages",
+        "AttributeFields"
       ],
       "mandatory": [
-        "StatusCode",
-        "Message",
-        "DisplayMessage",
-        "StorageCode",
-        "Articles"
+        "Number",
+        "DescriptiveNumber",
+        "ManufacturerArticleNumber",
+        "Name",
+        "MakeCode",
+        "Unit",
+        "Codes",
+        "CustomerOrderReservations",
+        "TargetStorageCodes",
+        "LotTracking",
+        "Images",
+        "AvailableQuantity",
+        "ActualStorages",
+        "AttributeFields"
       ]
     },
-    "ArticleStock": {
-      "sequence": ["Article", "Quantity", "TransferableQuantity"],
-      "mandatory": ["Article", "Quantity", "TransferableQuantity"]
+    "Code": {
+      "sequence": ["Value", "QuantityPerUnit"],
+      "mandatory": ["Value", "QuantityPerUnit"]
+    },
+    "Storage": {
+      "sequence": [
+        "Code",
+        "DescriptiveCode",
+        "Name",
+        "Quantity",
+        "Unit",
+        "TransferableQuantity",
+        "Lots"
+      ],
+      "mandatory": [
+        "Code",
+        "DescriptiveCode",
+        "Name",
+        "Quantity",
+        "Unit",
+        "TransferableQuantity",
+        "Lots"
+      ]
+    },
+    "CustomerOrderReservation": {
+      "sequence": [
+        "CustomerOrderNumber",
+        "CustomerName",
+        "Quantity",
+        "Unit",
+        "AdditionalInfo",
+        "FulfillmentOrder"
+      ],
+      "mandatory": [
+        "CustomerOrderNumber",
+        "CustomerName",
+        "Quantity",
+        "Unit",
+        "AdditionalInfo",
+        "FulfillmentOrder"
+      ]
+    },
+    "LotTracking": {
+      "sequence": ["ExpirationDateMode"],
+      "mandatory": ["ExpirationDateMode"],
+      "enums": {
+        "ExpirationDateMode": ["None", "Optional", "Required"]
+      }
+    },
+    "StorageInfo": {
+      "sequence": ["Code", "DescriptiveCode", "Name", "ArticleInfos"],
+      "mandatory": ["Code", "DescriptiveCode", "Name", "ArticleInfos"]
+    },
+    "ArticleInfo": {
+      "sequence": ["Number", "DescriptiveNumber", "Name", "Quantity", "Unit"],
+      "mandatory": ["Number", "DescriptiveNumber", "Name", "Quantity", "Unit"]
+    },
+    "GetStorageInfoRequest": {
+      "sequence": [
+        "AuthenticationToken",
+        "InstallationId",
+        "UserId",
+        "StorageLocation",
+        "EndpointIdentifier",
+        "Number"
+      ],
+      "mandatory": [
+        "AuthenticationToken",
+        "InstallationId",
+        "UserId",
+        "StorageLocation",
+        "EndpointIdentifier",
+        "Number"
+      ]
     }
   }
 }
