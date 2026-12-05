@@ -6,6 +6,7 @@ export const TYRE_SET_RESOLVE_THROTTLER = 'tyre-set-resolve';
 
 type AuthedRequest = Request & {
   user?: { tenantId?: string; userId?: string };
+  tyreSetResolveThrottle?: true;
 };
 
 function isResolveRequest(request: Request): boolean {
@@ -24,12 +25,20 @@ export const TYRE_SET_RESOLVE_THROTTLER_OPTIONS: ThrottlerOptions = {
   ttl: 60_000,
   skipIf: (context: ExecutionContext): boolean => {
     const request = context.switchToHttp().getRequest<AuthedRequest>();
-    return !isResolveRequest(request) || !request.user?.userId;
+    return !isResolveRequest(request) || !request.tyreSetResolveThrottle;
   },
 };
 
 /** Route-level guard (runs after JwtAuthGuard): counts per tenant and user instead of per IP. */
 export class TyreSetResolveThrottlerGuard extends ThrottlerGuard {
+  override canActivate(context: ExecutionContext): Promise<boolean> {
+    // Only this guard counts the route: the global throttler would count it per IP as well.
+    context
+      .switchToHttp()
+      .getRequest<AuthedRequest>().tyreSetResolveThrottle = true;
+    return super.canActivate(context);
+  }
+
   protected override getTracker(req: Record<string, unknown>): Promise<string> {
     const user = (req as unknown as AuthedRequest).user;
     return Promise.resolve(`${user?.tenantId ?? ''}:${user?.userId ?? ''}`);
