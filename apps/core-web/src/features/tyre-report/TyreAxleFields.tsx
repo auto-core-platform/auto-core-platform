@@ -172,6 +172,34 @@ function AxleDetailSummary({ form, indices, perWheel, onEdit }: { form: Form; in
   )
 }
 
+type DetailsSectionProps = {
+  form: Form
+  axle: AxleKind
+  indices: number[]
+  rearFollowsFront: boolean
+  perWheel: boolean
+  summarised: boolean
+  title: string
+  onEdit: () => void
+  onTogglePerWheel: () => void
+}
+
+/** The brand/model/size/DOT area of an axle: a summary line, or the fields and the per-wheel switch. */
+function AxleDetailsSection({ form, axle, indices, rearFollowsFront, perWheel, summarised, title, onEdit, onTogglePerWheel }: DetailsSectionProps) {
+  const { t } = useTranslation('workshop')
+  if (summarised) return <AxleDetailSummary form={form} indices={indices} perWheel={perWheel} onEdit={onEdit} />
+  return (
+    <>
+      <AxleDetails form={form} axle={axle} indices={indices} rearFollowsFront={rearFollowsFront} perWheel={perWheel} ariaPrefix={title} />
+      {indices.length > 1 && (
+        <button type="button" className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" aria-pressed={perWheel} onClick={onTogglePerWheel}>
+          {t('tyreReport.singleWheel')}
+        </button>
+      )}
+    </>
+  )
+}
+
 export type AxleKind = 'front' | 'rear' | 'spare'
 
 type Props = {
@@ -252,17 +280,9 @@ export function TyreAxleFields({
           {t('tyreReport.rearDiffers')}
         </Label>
       )}
-      {separate && summarised && (
-        <AxleDetailSummary form={form} indices={indices} perWheel={perWheel} onEdit={() => setEditingDetails(true)} />
-      )}
-      {separate && !summarised && (
-        <AxleDetails form={form} axle={axle} indices={indices} rearFollowsFront={rearFollowsFront} perWheel={perWheel}
-          ariaPrefix={title} />
-      )}
-      {separate && !summarised && indices.length > 1 && (
-        <button type="button" className="inline-flex min-h-11 items-center rounded-sm text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" aria-pressed={perWheel} onClick={togglePerWheel}>
-          {t('tyreReport.singleWheel')}
-        </button>
+      {separate && (
+        <AxleDetailsSection form={form} axle={axle} indices={indices} rearFollowsFront={rearFollowsFront} perWheel={perWheel}
+          summarised={summarised} title={title} onEdit={() => setEditingDetails(true)} onTogglePerWheel={togglePerWheel} />
       )}
     </fieldset>
   )

@@ -134,7 +134,7 @@ describe('TyreSetEinlagernFlow', () => {
     const [front] = await screen.findAllByTestId('axle-detail-summary')
     expect(front).toHaveTextContent('Conti WC 205/55 R16 · DOT 2321')
     expect(within(front).getByRole('button', { name: 'ändern' })).toBeVisible()
-    for (const input of screen.getAllByLabelText(new RegExp(TREAD_LABEL.replace(/[()]/g, '\\$&')))) {
+    for (const input of screen.getAllByLabelText(/Geringste Profiltiefe/)) {
       expect(input).toHaveValue('')
     }
   })

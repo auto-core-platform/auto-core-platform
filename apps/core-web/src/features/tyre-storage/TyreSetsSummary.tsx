@@ -62,6 +62,30 @@ function TyreSetChip({ set, readOnly, setEditSet }: { set: TyreSet; readOnly: bo
   )
 }
 
+type DialogsProps = {
+  createOpen: boolean
+  setCreateOpen: (open: boolean) => void
+  editSet: TyreSet | null
+  setEditSet: (set: TyreSet | null) => void
+  /** Only set when the member may create: the Einlagern flow is not mounted otherwise. */
+  customerId: string | undefined
+  vehicleId?: string
+  readOnly: boolean
+}
+
+function SummaryDialogs({ createOpen, setCreateOpen, editSet, setEditSet, customerId, vehicleId, readOnly }: DialogsProps) {
+  return (
+    <>
+      {customerId ? (
+        <TyreSetEinlagernFlow open={createOpen} onOpenChange={setCreateOpen} customerId={customerId} vehicleId={vehicleId ?? null} />
+      ) : null}
+      {readOnly ? null : (
+        <TyreSetFormDialog open={Boolean(editSet)} onOpenChange={(open) => { if (!open) setEditSet(null) }} existing={editSet} />
+      )}
+    </>
+  )
+}
+
 export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: Heading = 'h3' }: Props) {
   const { t } = useTranslation('inventory')
   useEffect(() => {
@@ -110,23 +134,8 @@ export function TyreSetsSummary({ vehicleId, customerId, readOnly = false, as: H
             ))}
         </div>
       ) : null}
-      {resolvedCustomerId && !readOnly && canCreate ? (
-        <TyreSetEinlagernFlow
-          open={createOpen}
-          onOpenChange={setCreateOpen}
-          customerId={resolvedCustomerId}
-          vehicleId={vehicleId ?? null}
-        />
-      ) : null}
-      {!readOnly ? (
-        <TyreSetFormDialog
-          open={Boolean(editSet)}
-          onOpenChange={(open) => {
-            if (!open) setEditSet(null)
-          }}
-          existing={editSet}
-        />
-      ) : null}
+      <SummaryDialogs createOpen={createOpen} setCreateOpen={setCreateOpen} editSet={editSet} setEditSet={setEditSet}
+        customerId={canCreate && !readOnly ? resolvedCustomerId : undefined} vehicleId={vehicleId} readOnly={readOnly} />
     </div>
   )
 }
