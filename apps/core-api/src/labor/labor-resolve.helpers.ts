@@ -76,6 +76,11 @@ function specificity(fitment: LaborResolveFitment): number {
   );
 }
 
+function isBetter(a: LaborResolveFitment, b: LaborResolveFitment): boolean {
+  const diff = specificity(a) - specificity(b);
+  return diff > 0 || (diff === 0 && a.id < b.id);
+}
+
 /**
  * The most specific matching fitment that carries a standard time: more set
  * fields win, ties go to the lowest id.
@@ -84,19 +89,39 @@ export function pickFitmentStandardAw(
   fitments: LaborResolveFitment[],
   vehicle: LaborResolveVehicle,
 ): number | null {
-  let best: LaborResolveFitment | null = null;
-  for (const fitment of fitments) {
-    if (fitment.standard_aw === null || !fitmentMatches(fitment, vehicle)) {
-      continue;
-    }
-    if (best === null) {
-      best = fitment;
-      continue;
-    }
-    const diff = specificity(fitment) - specificity(best);
-    if (diff > 0 || (diff === 0 && fitment.id < best.id)) best = fitment;
-  }
+  const candidates = fitments.filter(
+    (fitment) =>
+      fitment.standard_aw !== null && fitmentMatches(fitment, vehicle),
+  );
+  const best = candidates.reduce<LaborResolveFitment | undefined>(
+    (winner, fitment) =>
+      winner && !isBetter(fitment, winner) ? winner : fitment,
+    undefined,
+  );
   return best?.standard_aw == null ? null : Number(best.standard_aw);
+}
+
+/** Prisma filter for fitments that fit the vehicle (make, model, year range, engine code). */
+export function buildVehicleFitmentWhere(
+  vehicle: LaborResolveVehicle,
+): Prisma.LaborFitmentWhereInput {
+  const { make, model, year, engine_code } = vehicle;
+  return {
+    make: { equals: make, mode: 'insensitive' },
+    model: { equals: model, mode: 'insensitive' },
+    AND: [
+      { OR: [{ year_from: null }, { year_from: { lte: year } }] },
+      { OR: [{ year_to: null }, { year_to: { gte: year } }] },
+      engine_code
+        ? {
+            OR: [
+              { engine_code: null },
+              { engine_code: { equals: engine_code, mode: 'insensitive' } },
+            ],
+          }
+        : { engine_code: null },
+    ],
+  };
 }
 
 export function resolveLaborValues(

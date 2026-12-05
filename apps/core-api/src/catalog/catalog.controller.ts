@@ -1,9 +1,8 @@
-import { BadRequestException, Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import {
   ApiExtraModels,
   ApiConflictResponse,
   ApiOkResponse,
-  ApiQuery,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
@@ -21,6 +20,12 @@ import {
   CatalogExternalSearchQueryDto,
 } from './dto/catalog-external-search-query.dto.js';
 
+import {
+  ApiLaborSearchQuery,
+  LaborSearch,
+  type LaborSearchParams,
+} from '../labor/labor-search-query.js';
+
 @ApiTags('catalog')
 @ApiExtraModels(CatalogExternalPartsItemDto, CatalogExternalLaborItemDto)
 @Controller('catalog')
@@ -32,33 +37,14 @@ export class CatalogController {
 
   @Get('search')
   @ApiOkResponse({ type: CatalogSearchResponseDto })
-  @ApiQuery({ name: 'q', required: true, schema: { type: 'string' } })
-  @ApiQuery({
-    name: 'workshopOrderId',
-    required: true,
-    schema: { type: 'string' },
-  })
-  @ApiQuery({
-    name: 'makeBrandId',
-    required: false,
-    schema: { type: 'integer' },
-  })
+  @ApiLaborSearchQuery()
   search(
-    @Query('q') query: string,
-    @Query('workshopOrderId') workshopOrderId: string,
-    @Query('makeBrandId') makeBrandId?: string,
+    @LaborSearch() { query, workshopOrderId, makeBrandId }: LaborSearchParams,
   ) {
-    const parsedMakeBrandId = makeBrandId ? Number(makeBrandId) : undefined;
-    if (
-      parsedMakeBrandId !== undefined &&
-      !Number.isInteger(parsedMakeBrandId)
-    ) {
-      throw new BadRequestException('makeBrandId must be an integer');
-    }
     return this.catalogService.search(
-      query,
-      workshopOrderId,
-      parsedMakeBrandId,
+      query ?? '',
+      workshopOrderId ?? '',
+      makeBrandId,
     );
   }
 

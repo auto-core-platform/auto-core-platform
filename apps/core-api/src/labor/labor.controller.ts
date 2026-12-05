@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   Controller,
   Get,
   Post,
@@ -9,12 +8,7 @@ import {
   Param,
   Query,
 } from '@nestjs/common';
-import {
-  ApiCreatedResponse,
-  ApiOkResponse,
-  ApiQuery,
-  ApiTags,
-} from '@nestjs/swagger';
+import { ApiCreatedResponse, ApiOkResponse, ApiTags } from '@nestjs/swagger';
 import { LaborService } from './labor.service.js';
 import { LaborCategoryService } from './labor-category.service.js';
 import {
@@ -34,6 +28,12 @@ import {
   ResolvedLaborOperationResponseDto,
 } from './dto/labor-operation.dto.js';
 
+import {
+  ApiLaborSearchQuery,
+  LaborSearch,
+  type LaborSearchParams,
+} from './labor-search-query.js';
+
 @ApiTags('labor')
 @Controller('labor')
 export class LaborController {
@@ -44,30 +44,11 @@ export class LaborController {
 
   @Get('search')
   @ApiOkResponse({ type: LaborOperationSearchResponseDto })
-  @ApiQuery({ name: 'q', required: true, schema: { type: 'string' } })
-  @ApiQuery({
-    name: 'workshopOrderId',
-    required: true,
-    schema: { type: 'string' },
-  })
-  @ApiQuery({
-    name: 'makeBrandId',
-    required: false,
-    schema: { type: 'integer' },
-  })
+  @ApiLaborSearchQuery()
   search(
-    @Query('q') query?: string,
-    @Query('workshopOrderId') workshopOrderId?: string,
-    @Query('makeBrandId') makeBrandId?: string,
+    @LaborSearch() { query, workshopOrderId, makeBrandId }: LaborSearchParams,
   ) {
-    const parsedMakeBrandId = makeBrandId ? Number(makeBrandId) : undefined;
-    if (
-      parsedMakeBrandId !== undefined &&
-      !Number.isInteger(parsedMakeBrandId)
-    ) {
-      throw new BadRequestException('makeBrandId must be an integer');
-    }
-    return this.laborService.search(query, workshopOrderId, parsedMakeBrandId);
+    return this.laborService.search(query, workshopOrderId, makeBrandId);
   }
 
   // ── Labor Operations ──────────────────────────────────────────────────
