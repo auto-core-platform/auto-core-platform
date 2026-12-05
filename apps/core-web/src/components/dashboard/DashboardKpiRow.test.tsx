@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
+import type { Access } from '@/access/access'
 import type { EffectiveCapabilities } from '@/api/auth-session'
 import { registerGermanUiForTests } from '@/test/german-ui'
 import { DashboardKpiRow } from './DashboardKpiRow'
@@ -12,16 +14,24 @@ registerGermanUiForTests()
 const mocks = vi.hoisted(() => ({
   fetchWithAuth: vi.fn(),
   capabilities: null as EffectiveCapabilities | null,
+  tyreEnabled: false,
+  access: null as Access | null,
 }))
+
+vi.mock('@/access/use-access', () => ({ useAccess: () => mocks.access ?? accessForRole(null) }))
 
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/auth-session')>()),
-  useAuthSession: () => ({ data: { effectiveCapabilities: mocks.capabilities } }),
+  useAuthSession: () => ({ data: { effectiveCapabilities: mocks.capabilities, tyrePrepareListEnabled: mocks.tyreEnabled, activeSiteId: 'site-1' } }),
 }))
 vi.mock('@/api/client', () => ({ fetchWithAuth: mocks.fetchWithAuth }))
 
 const AT_CAPABILITIES: EffectiveCapabilities = { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true }
 const PICKERL_TITLE = /Pickerl fällig in \d+ Tagen/
+
+function LocationProbe() {
+  return <span data-testid="location">{useLocation().pathname}</span>
+}
 
 function renderRow() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -29,6 +39,7 @@ function renderRow() {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <DashboardKpiRow />
+        <LocationProbe />
       </MemoryRouter>
     </QueryClientProvider>,
   )
@@ -45,6 +56,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  mocks.tyreEnabled = false
+  mocks.access = null
   cleanup()
   vi.clearAllMocks()
 })
@@ -97,6 +110,8 @@ describe('dashboard KPI row error states (AUT-1253)', () => {
     failing = false
     fireEvent.click(retryButtons[0])
     await waitFor(() => expect(screen.getAllByText('4').length).toBeGreaterThan(0))
+    // only the retried Pickerl card recovered; the other three cards stay in error
+    expect(screen.getAllByRole('button', { name: 'Erneut versuchen' })).toHaveLength(3)
   })
 
   it('still renders a real zero as 0', async () => {
@@ -106,5 +121,38 @@ describe('dashboard KPI row error states (AUT-1253)', () => {
 
     await waitFor(() => expect(screen.getAllByText('0').length).toBeGreaterThanOrEqual(3))
     expect(screen.queryByRole('button', { name: 'Erneut versuchen' })).not.toBeInTheDocument()
+  })
+})
+
+describe('dashboard KPI row tyre-prepare and keyboard retry (AUT-1253)', () => {
+  it('shows an error with retry instead of "0 von 0 offen" when the tyre-prepare list fails', async () => {
+    mocks.capabilities = AT_CAPABILITIES
+    mocks.tyreEnabled = true
+    const permissions = new Set(accessForRole('ADMIN').permissions)
+    permissions.delete('report.workshop_kpi.read')
+    mocks.access = { ...accessForRole('ADMIN'), permissions }
+    mocks.fetchWithAuth.mockImplementation(async (url: string) => {
+      if (url.includes('/tyre-sets/prepare')) return new Response('{}', { status: 500 })
+      return new Response(JSON.stringify({ data: [], meta: { total: 4 }, summary: { over_90_count: 2, over_90_cost_basis: '10.00' } }))
+    })
+
+    renderRow()
+
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Erneut versuchen' })).toHaveLength(1))
+    expect(screen.queryByText(/0 von 0/)).not.toBeInTheDocument()
+  })
+
+  it('does not navigate away when Enter or Space is pressed on the stock-age retry button', async () => {
+    mocks.capabilities = { ...AT_CAPABILITIES, pickerl57a: false }
+    mocks.fetchWithAuth.mockImplementation(async () => new Response('{}', { status: 500 }))
+
+    renderRow()
+
+    const retry = await screen.findByRole('button', { name: 'Erneut versuchen' })
+    fireEvent.keyDown(retry, { key: 'Enter' })
+    fireEvent.keyDown(retry, { key: ' ' })
+
+    expect(screen.getByTestId('location')).toHaveTextContent('/')
+    expect(screen.getByTestId('location')).not.toHaveTextContent('vehicle-stock')
   })
 })

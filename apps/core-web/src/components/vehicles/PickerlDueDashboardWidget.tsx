@@ -22,10 +22,11 @@ function PickerlDueDashboardWidgetContent({ window }: { window: 30 | 60 | 90 }) 
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="text-3xl font-bold">
-          {isLoading ? <Skeleton className="h-9 w-12" /> : isError ? null : data?.meta?.total ?? 0}
-        </div>
-        {isError ? <DashboardCardError showPlaceholder={false} onRetry={() => void refetch()} /> : null}
+        {isError ? (
+          <DashboardCardError onRetry={() => void refetch()} />
+        ) : (
+          <div className="text-3xl font-bold">{isLoading ? <Skeleton className="h-9 w-12" /> : data?.meta?.total ?? 0}</div>
+        )}
       </CardContent>
     </Card>
   )

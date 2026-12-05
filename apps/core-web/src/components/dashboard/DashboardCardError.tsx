@@ -20,6 +20,7 @@ export function DashboardCardError({ onRetry, showPlaceholder = true, message }:
         variant="outline"
         size="sm"
         className="mt-2 max-sm:min-h-11"
+        onKeyDown={(event) => event.stopPropagation()}
         onClick={(event) => {
           event.stopPropagation()
           onRetry()
