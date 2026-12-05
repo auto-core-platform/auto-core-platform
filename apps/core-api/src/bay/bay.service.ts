@@ -162,16 +162,15 @@ export class BayService {
       throw new NotFoundException(`Bay with ID ${id} not found`);
     }
 
-    const linkedOrders = await this.prisma.workshopOrder.count({
-      where: { bay_id: id, tenant_id: tenantId, site_id: siteId },
-    });
-    if (linkedOrders > 0) {
-      throw new ConflictException(
-        `Cannot delete bay with ${linkedOrders} linked workshop orders`,
-      );
-    }
-
     if (existing.is_active) {
+      const linkedOrders = await this.prisma.workshopOrder.count({
+        where: { bay_id: id, tenant_id: tenantId, site_id: siteId },
+      });
+      if (linkedOrders > 0) {
+        throw new ConflictException(
+          `Cannot delete bay with ${linkedOrders} linked workshop orders`,
+        );
+      }
       const result = await this.prisma.bay.updateMany({
         where: { id, tenant_id: tenantId, site_id: siteId },
         data: { is_active: false },
@@ -188,8 +187,40 @@ export class BayService {
       return { id: updated.id, isActive: updated.is_active };
     }
 
-    await this.prisma.bay.deleteMany({
-      where: { id, tenant_id: tenantId, site_id: siteId },
+    await this.prisma.$transaction(async (tx) => {
+      // Row lock blocks concurrent FK assignments until commit, so the
+      // reference counts below cannot go stale before the delete.
+      // eslint-disable-next-line no-restricted-syntax -- bay row lock serializes hard delete against FK assignments (tenant/site scoped).
+      const locked = await tx.$queryRaw<{ id: string }[]>`
+        SELECT id
+        FROM bays
+        WHERE id = ${id} AND tenant_id = ${tenantId} AND site_id = ${siteId}
+        FOR UPDATE
+      `;
+      if (locked.length === 0) {
+        throw new NotFoundException(`Bay with ID ${id} not found`);
+      }
+
+      const where = { bay_id: id, tenant_id: tenantId };
+      const [orders, tasks, bookingRequests] = await Promise.all([
+        tx.workshopOrder.count({ where: { ...where, site_id: siteId } }),
+        tx.workshopTask.count({ where }),
+        tx.workshopBookingRequest.count({ where }),
+      ]);
+      if (orders + tasks + bookingRequests > 0) {
+        const parts = [
+          orders > 0 ? `${orders} workshop orders` : null,
+          tasks > 0 ? `${tasks} workshop tasks` : null,
+          bookingRequests > 0 ? `${bookingRequests} booking requests` : null,
+        ].filter((part): part is string => part !== null);
+        throw new ConflictException(
+          `Cannot delete bay with linked ${parts.join(', ')}`,
+        );
+      }
+
+      await tx.bay.deleteMany({
+        where: { id, tenant_id: tenantId, site_id: siteId },
+      });
     });
     return { id, deleted: true };
   }

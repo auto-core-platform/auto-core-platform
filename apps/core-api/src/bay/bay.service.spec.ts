@@ -20,6 +20,14 @@ const mockPrisma = {
   workshopOrder: {
     count: jest.fn(),
   },
+  workshopTask: {
+    count: jest.fn(),
+  },
+  workshopBookingRequest: {
+    count: jest.fn(),
+  },
+  $queryRaw: jest.fn(),
+  $transaction: jest.fn(),
 };
 
 describe('BayService', () => {
@@ -43,6 +51,13 @@ describe('BayService', () => {
       }),
     );
     jest.clearAllMocks();
+    mockPrisma.$transaction.mockImplementation((fn: (tx: unknown) => unknown) =>
+      fn(mockPrisma),
+    );
+    mockPrisma.$queryRaw.mockResolvedValue([{ id: 'bay-1' }]);
+    mockPrisma.workshopOrder.count.mockResolvedValue(0);
+    mockPrisma.workshopTask.count.mockResolvedValue(0);
+    mockPrisma.workshopBookingRequest.count.mockResolvedValue(0);
   });
 
   it('lists active bays by default', async () => {
@@ -159,6 +174,58 @@ describe('BayService', () => {
     expect(result).toEqual({ id: 'bay-1', deleted: true });
     expect(mockPrisma.bay.deleteMany).toHaveBeenCalledWith({
       where: { id: 'bay-1', tenant_id: 'tenant-1', site_id: 'site-1' },
+    });
+  });
+
+  describe('hard delete of inactive bay', () => {
+    beforeEach(() => {
+      mockPrisma.bay.findFirst.mockResolvedValue({
+        ...baseBay,
+        is_active: false,
+      });
+    });
+
+    it('returns 409 when referenced by workshop tasks', async () => {
+      mockPrisma.workshopTask.count.mockResolvedValue(3);
+
+      await expect(service.remove('bay-1')).rejects.toThrow(/3 workshop tasks/);
+      expect(mockPrisma.bay.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('returns 409 when referenced by booking requests', async () => {
+      mockPrisma.workshopBookingRequest.count.mockResolvedValue(1);
+
+      await expect(service.remove('bay-1')).rejects.toThrow(ConflictException);
+      expect(mockPrisma.bay.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('returns 409 when referenced by workshop orders', async () => {
+      mockPrisma.workshopOrder.count.mockResolvedValue(2);
+
+      await expect(service.remove('bay-1')).rejects.toThrow(ConflictException);
+      expect(mockPrisma.bay.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('locks the bay row before counting and scopes counts by tenant', async () => {
+      await service.remove('bay-1');
+
+      expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1);
+      expect(mockPrisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+        mockPrisma.workshopTask.count.mock.invocationCallOrder[0],
+      );
+      expect(mockPrisma.workshopTask.count).toHaveBeenCalledWith({
+        where: { bay_id: 'bay-1', tenant_id: 'tenant-1' },
+      });
+      expect(mockPrisma.workshopBookingRequest.count).toHaveBeenCalledWith({
+        where: { bay_id: 'bay-1', tenant_id: 'tenant-1' },
+      });
+    });
+
+    it('throws NotFound when the lock finds no row', async () => {
+      mockPrisma.$queryRaw.mockResolvedValue([]);
+
+      await expect(service.remove('bay-1')).rejects.toThrow(NotFoundException);
+      expect(mockPrisma.bay.deleteMany).not.toHaveBeenCalled();
     });
   });
 });
