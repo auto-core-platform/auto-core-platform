@@ -20,7 +20,7 @@ const BAY_LABEL_WIDTH = 140
 const SLOT_MIN_WIDTH = 48
 const CARD_MIN_WIDTH = 120
 // Room for the full shelf and the Dringend marker on one line (AUT-1124).
-const TYRE_CARD_MIN_WIDTH = 240
+const TYRE_CARD_MIN_WIDTH = 272
 const TIMELINE_MIN_WIDTH = 480
 const LANE_HEIGHT_REM = 6
 
