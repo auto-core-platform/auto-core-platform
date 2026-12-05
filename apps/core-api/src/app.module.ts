@@ -86,6 +86,7 @@ import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
 import { OnlineBookingModule } from './online-booking/online-booking.module.js';
 import { isSchedulerEnabled } from './scheduler/scheduler-enabled.js';
 import { ONLINE_BOOKING_THROTTLER_OPTIONS } from './online-booking/online-booking-public.throttler.js';
+import { TYRE_SET_RESOLVE_THROTTLER_OPTIONS } from './tyre-storage/tyre-set-resolve.throttling.js';
 import { SchedulerModule } from './scheduler/scheduler.module.js';
 
 @Module({
@@ -100,6 +101,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
       CONSENT_UNSUBSCRIBE_THROTTLER_OPTIONS,
       LANDING_DEMO_THROTTLER_OPTIONS,
       ONLINE_BOOKING_THROTTLER_OPTIONS,
+      TYRE_SET_RESOLVE_THROTTLER_OPTIONS,
     ]),
     DryRunModule,
     InventoryModule,
