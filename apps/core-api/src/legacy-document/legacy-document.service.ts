@@ -38,6 +38,10 @@ function encodeCursor(row: { doc_date: Date; id: string }): string {
   return Buffer.from(JSON.stringify(cursor)).toString('base64url');
 }
 
+const CURSOR_DATE = /^\d{4}-\d{2}-\d{2}$/;
+const CURSOR_ID =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 function decodeCursor(raw: string | undefined): Cursor | null {
   if (!raw) {
     return null;
@@ -46,7 +50,11 @@ function decodeCursor(raw: string | undefined): Cursor | null {
     const value = JSON.parse(
       Buffer.from(raw, 'base64url').toString('utf8'),
     ) as Partial<Cursor> | null;
-    return typeof value?.d === 'string' && typeof value.i === 'string'
+    return typeof value?.d === 'string' &&
+      typeof value.i === 'string' &&
+      CURSOR_DATE.test(value.d) &&
+      !Number.isNaN(Date.parse(`${value.d}T00:00:00.000Z`)) &&
+      CURSOR_ID.test(value.i)
       ? { d: value.d, i: value.i }
       : null;
   } catch {

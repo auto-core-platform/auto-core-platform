@@ -46,7 +46,10 @@ describe('LegacyDocumentService', () => {
   it('keeps the customer filter on paged requests', async () => {
     const { service, prisma } = build(null);
     const cursor = Buffer.from(
-      JSON.stringify({ d: '2020-01-01', i: 'doc-9' }),
+      JSON.stringify({
+        d: '2020-01-01',
+        i: '00000000-0000-4000-8000-000000000009',
+      }),
     ).toString('base64url');
     await service.list({ customer_id: 'c1', cursor });
     const where = prisma.legacyDocument.findMany.mock.calls[0][0].where;
@@ -59,10 +62,24 @@ describe('LegacyDocumentService', () => {
           { doc_date: { lt: new Date('2020-01-01T00:00:00.000Z') } },
           {
             doc_date: new Date('2020-01-01T00:00:00.000Z'),
-            id: { lt: 'doc-9' },
+            id: { lt: '00000000-0000-4000-8000-000000000009' },
           },
         ],
       },
+    ]);
+  });
+
+  it.each([
+    { d: 'x', i: 'y' },
+    { d: '2020-13-45', i: '00000000-0000-4000-8000-000000000009' },
+    { d: '2020-01-01', i: 'not-a-uuid' },
+  ])('ignores a malformed cursor %j instead of failing', async (payload) => {
+    const { service, prisma } = build(null);
+    const cursor = Buffer.from(JSON.stringify(payload)).toString('base64url');
+    await service.list({ vehicle_id: 'v1', cursor });
+    expect(prisma.legacyDocument.findMany.mock.calls[0][0].where.AND).toEqual([
+      {},
+      {},
     ]);
   });
 
