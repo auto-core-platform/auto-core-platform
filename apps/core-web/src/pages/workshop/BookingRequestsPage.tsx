@@ -110,6 +110,141 @@ function RequestCard({
   )
 }
 
+type RequestItem = NonNullable<ReturnType<typeof useBookingRequests>['data']>[number]
+
+async function runDecision(
+  target: RequestItem | undefined,
+  mutate: (id: string) => Promise<unknown>,
+  messages: { ok: string; failed: string; done: () => void },
+) {
+  if (!target) return
+  try {
+    await mutate(target.id)
+    toast.success(messages.ok)
+  } catch (error: unknown) {
+    toast.error(getErrorMessage(error, messages.failed))
+  } finally {
+    messages.done()
+  }
+}
+
+function RequestList({
+  requests,
+  items,
+  buttonProps,
+}: {
+  requests: ReturnType<typeof useBookingRequests>
+  items: RequestItem[]
+  buttonProps: ButtonProps
+}) {
+  const { t } = useTranslation('workshop')
+  if (requests.isError && !requests.data) {
+    return (
+      <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">
+        <p>{t('bookingRequests.loadFailed')}</p>
+      </div>
+    )
+  }
+  if (!requests.data) return <Skeleton className="h-40 w-full rounded-xl" />
+  if (items.length === 0) {
+    return (
+      <Empty className="rounded-xl border">
+        <EmptyDescription>{t('bookingRequests.empty')}</EmptyDescription>
+      </Empty>
+    )
+  }
+  return (
+    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {items.map((request) => (
+        <RequestCard key={request.id} request={request} buttonProps={buttonProps} />
+      ))}
+    </div>
+  )
+}
+
+function AcceptDialog({
+  target,
+  pending,
+  onCancel,
+  onConfirm,
+}: {
+  target: RequestItem | undefined
+  pending: boolean
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('bookingRequests.acceptTitle')}</DialogTitle>
+          <DialogDescription>{target ? bookingRequestLabel(target) : ''}</DialogDescription>
+        </DialogHeader>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
+            {t('bookingRequests.cancel')}
+          </Button>
+          <Button className="max-md:min-h-11" disabled={pending} onClick={onConfirm}>
+            {t('bookingRequests.acceptConfirm')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function RejectDialog({
+  target,
+  pending,
+  reason,
+  onReason,
+  onCancel,
+  onConfirm,
+}: {
+  target: RequestItem | undefined
+  pending: boolean
+  reason: BookingRequestRejectReason
+  onReason: (reason: BookingRequestRejectReason) => void
+  onCancel: () => void
+  onConfirm: () => void
+}) {
+  const { t } = useTranslation('workshop')
+  return (
+    <Dialog open={target !== undefined} onOpenChange={(open) => (open ? undefined : onCancel())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{t('bookingRequests.rejectTitle')}</DialogTitle>
+          <DialogDescription>{target ? bookingRequestLabel(target) : ''}</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-2">
+          <Label htmlFor="booking-request-reason">{t('bookingRequests.reason')}</Label>
+          <Select value={reason} onValueChange={(value) => onReason(value as BookingRequestRejectReason)}>
+            <SelectTrigger id="booking-request-reason" className="max-md:min-h-11">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {BOOKING_REQUEST_REJECT_REASONS.map((value) => (
+                <SelectItem key={value} value={value} className="max-md:min-h-11">
+                  {t(`bookingRequests.reasons.${value}`)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <DialogFooter className="gap-2">
+          <Button variant="outline" className="max-md:min-h-11" onClick={onCancel}>
+            {t('bookingRequests.cancel')}
+          </Button>
+          <Button variant="destructive" className="max-md:min-h-11" disabled={pending} onClick={onConfirm}>
+            {t('bookingRequests.rejectConfirm')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
 export default function BookingRequestsPage() {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
@@ -143,28 +278,18 @@ export default function BookingRequestsPage() {
   const acceptTarget = items.find((item) => item.id === acceptId)
   const rejectTarget = items.find((item) => item.id === rejectId)
 
-  const confirmAccept = async () => {
-    if (!acceptTarget) return
-    try {
-      await accept.mutateAsync({ id: acceptTarget.id })
-      toast.success(t('bookingRequests.accepted'))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('bookingRequests.acceptFailed')))
-    } finally {
-      setAcceptId(null)
-    }
-  }
-  const confirmReject = async () => {
-    if (!rejectTarget) return
-    try {
-      await reject.mutateAsync({ id: rejectTarget.id, reason })
-      toast.success(t('bookingRequests.rejected'))
-    } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('bookingRequests.rejectFailed')))
-    } finally {
-      setRejectId(null)
-    }
-  }
+  const confirmAccept = () =>
+    runDecision(acceptTarget, (id) => accept.mutateAsync({ id }), {
+      ok: t('bookingRequests.accepted'),
+      failed: t('bookingRequests.acceptFailed'),
+      done: () => setAcceptId(null),
+    })
+  const confirmReject = () =>
+    runDecision(rejectTarget, (id) => reject.mutateAsync({ id, reason }), {
+      ok: t('bookingRequests.rejected'),
+      failed: t('bookingRequests.rejectFailed'),
+      done: () => setRejectId(null),
+    })
 
   const buttonProps: ButtonProps = {
     definitions: actions,
@@ -186,77 +311,22 @@ export default function BookingRequestsPage() {
         }
       />
 
-      {requests.isError && !requests.data ? (
-        <div role="alert" className="rounded-xl border border-destructive/30 bg-destructive/10 p-6 text-sm text-destructive">
-          <p>{t('bookingRequests.loadFailed')}</p>
-        </div>
-      ) : !requests.data ? (
-        <Skeleton className="h-40 w-full rounded-xl" />
-      ) : items.length === 0 ? (
-        <Empty className="rounded-xl border">
-          <EmptyDescription>{t('bookingRequests.empty')}</EmptyDescription>
-        </Empty>
-      ) : (
-        <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {items.map((request) => (
-            <RequestCard key={request.id} request={request} buttonProps={buttonProps} />
-          ))}
-        </div>
-      )}
+      <RequestList requests={requests} items={items} buttonProps={buttonProps} />
 
-      <Dialog open={acceptTarget !== undefined} onOpenChange={(open) => (open ? undefined : setAcceptId(null))}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('bookingRequests.acceptTitle')}</DialogTitle>
-            <DialogDescription>{acceptTarget ? bookingRequestLabel(acceptTarget) : ''}</DialogDescription>
-          </DialogHeader>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" className="max-md:min-h-11" onClick={() => setAcceptId(null)}>
-              {t('bookingRequests.cancel')}
-            </Button>
-            <Button className="max-md:min-h-11" disabled={accept.isPending} onClick={() => void confirmAccept()}>
-              {t('bookingRequests.acceptConfirm')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={rejectTarget !== undefined} onOpenChange={(open) => (open ? undefined : setRejectId(null))}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>{t('bookingRequests.rejectTitle')}</DialogTitle>
-            <DialogDescription>{rejectTarget ? bookingRequestLabel(rejectTarget) : ''}</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-2">
-            <Label htmlFor="booking-request-reason">{t('bookingRequests.reason')}</Label>
-            <Select value={reason} onValueChange={(value) => setReason(value as BookingRequestRejectReason)}>
-              <SelectTrigger id="booking-request-reason" className="max-md:min-h-11">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {BOOKING_REQUEST_REJECT_REASONS.map((value) => (
-                  <SelectItem key={value} value={value} className="max-md:min-h-11">
-                    {t(`bookingRequests.reasons.${value}`)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-          <DialogFooter className="gap-2">
-            <Button variant="outline" className="max-md:min-h-11" onClick={() => setRejectId(null)}>
-              {t('bookingRequests.cancel')}
-            </Button>
-            <Button
-              variant="destructive"
-              className="max-md:min-h-11"
-              disabled={reject.isPending}
-              onClick={() => void confirmReject()}
-            >
-              {t('bookingRequests.rejectConfirm')}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <AcceptDialog
+        target={acceptTarget}
+        pending={accept.isPending}
+        onCancel={() => setAcceptId(null)}
+        onConfirm={() => void confirmAccept()}
+      />
+      <RejectDialog
+        target={rejectTarget}
+        pending={reject.isPending}
+        reason={reason}
+        onReason={setReason}
+        onCancel={() => setRejectId(null)}
+        onConfirm={() => void confirmReject()}
+      />
     </div>
   )
 }
