@@ -42989,6 +42989,28 @@
           "UNDOING"
         ]
       },
+      "ImportStockValueTotalsDto": {
+        "type": "object",
+        "properties": {
+          "total": {
+            "type": "string",
+            "description": "Planned stock value in EUR (two decimals)."
+          },
+          "control": {
+            "type": "string",
+            "nullable": true
+          },
+          "difference": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "total",
+          "control",
+          "difference"
+        ]
+      },
       "ImportJobTotalsDto": {
         "type": "object",
         "properties": {
@@ -43009,6 +43031,9 @@
           },
           "flagged_jumps": {
             "type": "number"
+          },
+          "stock_value": {
+            "$ref": "#/components/schemas/ImportStockValueTotalsDto"
           },
           "custom_field_counts": {
             "type": "object",

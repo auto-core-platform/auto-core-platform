@@ -110,9 +110,39 @@ async function assertOpeningUnchanged(
       reference_id: reference,
     },
     _sum: { quantity: true },
+    _min: { seq: true },
   });
   const current = posted._sum.quantity ?? new Decimal(0);
   if (!current.equals(new Decimal(payload.existing_quantity))) {
+    throw new ApplyRowStaleError();
+  }
+  if (!new Decimal(payload.delta).isZero() && posted._min.seq !== null) {
+    await assertNoLaterMovement(tx, ctx, payload, locationId, posted._min.seq);
+  }
+}
+
+/** A changed opening is refused once a non-opening movement follows the first opening posting. */
+async function assertNoLaterMovement(
+  tx: Prisma.TransactionClient,
+  ctx: StockOpeningApplyContext,
+  payload: StockOpeningPayload,
+  locationId: string,
+  firstOpeningSeq: bigint,
+): Promise<void> {
+  const later = await tx.inventoryTransaction.count({
+    where: {
+      tenant_id: ctx.tenantId,
+      site_id: payload.site_id,
+      item_id: payload.part_id,
+      location_id: locationId,
+      seq: { gt: firstOpeningSeq },
+      NOT: {
+        type: TransactionType.INITIAL_BALANCE,
+        reference_id: { startsWith: 'migration-opening:' },
+      },
+    },
+  });
+  if (later > 0) {
     throw new ApplyRowStaleError();
   }
 }

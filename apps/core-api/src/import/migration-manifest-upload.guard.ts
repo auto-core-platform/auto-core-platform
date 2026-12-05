@@ -17,7 +17,7 @@ export type MigrationUploadFileIdentity = {
   buffer?: Buffer;
 };
 
-/** A single stock_opening.csv upload cannot recompute the stock value; the dry-run report compares it with the manifest. */
+/** A single-file upload cannot recompute the stock value; the stock opening dry-run report compares it with the manifest. */
 function isStockValueDeferredToDryRun(
   issue: MigrationValidationIssue,
 ): boolean {

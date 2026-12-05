@@ -120,7 +120,7 @@ The Purchase Order goods receipt flow is the primary mechanism for stock enterin
 
 ## Opening stock at cutover (AUT-626)
 
-The migration import `STOCK_OPENING_BALANCE` loads the physical stock as `INITIAL_BALANCE` ledger entries with `reference_id = migration-opening:<cutover date>` and the row's unit cost as `cost_basis`. It writes only through `LedgerService`, so `InventoryStock` stays a derived cache. A rehearsal re-import posts only the quantity delta against the entries already posted for that reference, as another `INITIAL_BALANCE` entry. Once any other movement exists after the first opening entry of a part and bin, a changed quantity is refused. A cost-only difference is refused too and needs an explicit reconciliation.
+The migration import `STOCK_OPENING_BALANCE` loads the physical stock as `INITIAL_BALANCE` ledger entries with `reference_id = migration-opening:<cutover date>` and the row's unit cost as `cost_basis`. It writes only through `LedgerService`, so `InventoryStock` stays a derived cache. A rehearsal re-import posts only the quantity delta against the entries already posted for that reference, as another `INITIAL_BALANCE` entry. Once any other movement exists after the first opening entry of a part and bin, a changed quantity is refused. A cost-only difference is refused too and needs an explicit reconciliation. The cutover date lives only in `reference_id`: with no schema change the entries carry the apply time as `createdAt`, so reports that filter by `createdAt` do not see the opening on the cutover day.
 
 ## References
 

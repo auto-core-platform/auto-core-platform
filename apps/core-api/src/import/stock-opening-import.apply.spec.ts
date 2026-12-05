@@ -1,4 +1,9 @@
-import { ImportRowAction, Prisma, TransactionType } from '@prisma/client';
+import {
+  AuditLogAction,
+  ImportRowAction,
+  Prisma,
+  TransactionType,
+} from '@prisma/client';
 import { ApplyRowStaleError } from './import-apply.errors.js';
 import type { ImportApplyRow } from './import-type-handler.js';
 import { applyStockOpeningRow } from './stock-opening-import.apply.js';
@@ -19,8 +24,10 @@ function setup(posted: string | null, overrides: Record<string, unknown> = {}) {
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([]),
     inventoryTransaction: {
+      count: jest.fn().mockResolvedValue(0),
       aggregate: jest.fn().mockResolvedValue({
         _sum: { quantity: posted === null ? null : new Prisma.Decimal(posted) },
+        _min: { seq: posted === null ? null : 5n },
       }),
     },
     site: { findFirst: jest.fn().mockResolvedValue({ id: 'site-1' }) },
@@ -86,7 +93,17 @@ describe('applyStockOpeningRow', () => {
       row({ location_id: null, create_bin: true, location_code: 'NEW' }),
     );
     expect(tx.storageLocation.create).toHaveBeenCalledTimes(1);
-    expect(audit.writeEntityAudit).toHaveBeenCalled();
+    expect(audit.writeEntityAudit).toHaveBeenCalledWith(
+      tx,
+      'tenant-1',
+      'user-1',
+      'job-1',
+      'StorageLocation',
+      'loc-new',
+      AuditLogAction.CREATE,
+      null,
+      expect.objectContaining({ code: 'NEW', type: 'bin' }),
+    );
     expect(ledger.recordTransactions.mock.calls[0][0][0].locationId).toBe(
       'loc-new',
     );
@@ -97,6 +114,22 @@ describe('applyStockOpeningRow', () => {
     await expect(
       applyStockOpeningRow(tx as never, ctx as never, row()),
     ).rejects.toBeInstanceOf(ApplyRowStaleError);
+    expect(ledger.recordTransactions).not.toHaveBeenCalled();
+  });
+
+  it('turns a movement posted after the opening into a stale row', async () => {
+    const { tx, ctx, ledger, row } = setup('4.000');
+    tx.inventoryTransaction.count.mockResolvedValue(1);
+    await expect(
+      applyStockOpeningRow(
+        tx as never,
+        ctx as never,
+        row({ existing_quantity: '4.000', delta: '6.000' }),
+      ),
+    ).rejects.toBeInstanceOf(ApplyRowStaleError);
+    expect(tx.inventoryTransaction.count).toHaveBeenCalledWith({
+      where: expect.objectContaining({ seq: { gt: 5n }, item_id: 'part-1' }),
+    });
     expect(ledger.recordTransactions).not.toHaveBeenCalled();
   });
 

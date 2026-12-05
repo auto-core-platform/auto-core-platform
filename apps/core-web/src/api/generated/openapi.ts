@@ -12767,6 +12767,12 @@ export interface components {
         ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP";
         /** @enum {string} */
         ImportJobStatus: "DRY_RUN_DONE" | "APPLYING" | "APPLIED" | "FAILED" | "CANCELLED" | "UNDONE" | "PARTIALLY_UNDONE" | "UNDOING";
+        ImportStockValueTotalsDto: {
+            /** @description Planned stock value in EUR (two decimals). */
+            total: string;
+            control: string | null;
+            difference: string | null;
+        };
         ImportJobTotalsDto: {
             rows: number;
             create: number;
@@ -12774,6 +12780,7 @@ export interface components {
             skip: number;
             error: number;
             flagged_jumps?: number;
+            stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             custom_field_counts?: {
                 [key: string]: number;
             };

@@ -1,4 +1,4 @@
-import { ImportEntityType, type Prisma } from '@prisma/client';
+import { ImportEntityType, ImportJobStatus, type Prisma } from '@prisma/client';
 import type { LedgerService } from '../inventory/ledger.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { ParsedCsv } from './csv-parse.util.js';
@@ -49,11 +49,22 @@ export class StockOpeningImportHandler extends RowByRowImportHandler {
     const options = (job?.options_json ?? {}) as {
       stock_value_control?: string;
     };
-    return addStockValueTotals(
+    const totals = addStockValueTotals(
       input.totals,
       input.rows,
       options.stock_value_control ?? null,
     );
+    // The sync dry run stored its totals before this hook; a background job is not
+    // DRY_RUN_DONE yet and persists the returned totals itself.
+    await this.prisma.importJob.updateMany({
+      where: {
+        tenant_id: input.tenantId,
+        id: input.jobId,
+        status: ImportJobStatus.DRY_RUN_DONE,
+      },
+      data: { totals_json: totals },
+    });
+    return totals;
   }
 
   protected writeRow(

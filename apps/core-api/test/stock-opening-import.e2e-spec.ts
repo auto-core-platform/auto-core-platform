@@ -107,8 +107,6 @@ describe('Stock opening import (e2e)', () => {
 
   async function dryRun(rows: StockRow[], options = {}) {
     const response = await upload(rows, options);
-    if (response.status !== 201)
-      console.error(JSON.stringify(response.body).slice(0, 1500));
     expect(response.status).toBe(201);
     expect(response.body.status).toBe('DRY_RUN_DONE');
     return response.body;
@@ -224,6 +222,12 @@ describe('Stock opening import (e2e)', () => {
       difference: '0.00',
     });
 
+    const stored = await request(suite.app.getHttpServer())
+      .get(`/api/imports/${job.id}`)
+      .set('Authorization', `Bearer ${suite.token}`)
+      .expect(200);
+    expect(stored.body.totals.stock_value).toEqual(job.totals.stock_value);
+
     await apply(job.id);
 
     expect(await onHand('PART-1', 'OPEN-A1')).toBe(10);
@@ -245,6 +249,22 @@ describe('Stock opening import (e2e)', () => {
     });
     await apply(replay.id);
     expect(await openingRows()).toHaveLength(1);
+    const location = await suite.prisma.storageLocation.findFirstOrThrow({
+      where: { tenant_id: suite.tenant.tenantId, code: 'OPEN-A1' },
+    });
+    const keys = await suite.prisma.externalIdMapping.findMany({
+      where: {
+        tenant_id: suite.tenant.tenantId,
+        entity_type: 'STOCK_OPENING_BALANCE',
+      },
+    });
+    expect(keys.map((key) => key.external_id)).toContain(
+      `${partIds['PART-1']}|${location.id}|${CUTOVER}`,
+    );
+    expect(keys).toHaveLength(2);
+    expect(keys.find((key) => key.entity_id === location.id)?.external_id).toBe(
+      `${partIds['PART-1']}|${location.id}|${CUTOVER}`,
+    );
     expect(await onHand('PART-1', 'OPEN-A1')).toBe(10);
   });
 
