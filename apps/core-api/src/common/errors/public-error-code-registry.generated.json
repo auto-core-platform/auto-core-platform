@@ -1783,6 +1783,14 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_REQUEST_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_REQUEST_NOT_HELD": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_SLOT_TAKEN": {
       "public": true,
       "params": []
@@ -2539,6 +2547,18 @@
       "params": []
     },
     "WARRANTY_CLAIM_SUBMISSION_INCOMPLETE": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOKS_NOT_CONFIGURED": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOK_ENDPOINT_REVOKED": {
+      "public": true,
+      "params": []
+    },
+    "WEBHOOK_URL_NOT_ALLOWED": {
       "public": true,
       "params": []
     },

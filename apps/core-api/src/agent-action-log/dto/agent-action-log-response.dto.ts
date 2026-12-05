@@ -97,4 +97,12 @@ export class AgentActionTraceDetailResponseDto {
 
   @ApiProperty({ type: [AuditLogResponseDto] })
   auditEntries!: AuditLogResponseDto[];
+
+  @ApiProperty({ description: 'True when more log rows exist than returned.' })
+  logsTruncated!: boolean;
+
+  @ApiProperty({
+    description: 'True when more audit rows exist than returned.',
+  })
+  auditEntriesTruncated!: boolean;
 }

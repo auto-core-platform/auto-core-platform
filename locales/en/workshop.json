@@ -88,7 +88,6 @@
     "capture": "Take tyre photo",
     "pendingPhoto": "Please wait until the tyre photos have uploaded.",
     "noHotelPhotos": "Tyre photos are currently unavailable for tyre set events.",
-    "copy": "Copy brand, model and size to all wheels",
     "includeSpare": "Record spare wheel",
     "invalidField": "Please check this value.",
     "treadMin": "Tread depth min. 0 mm",
@@ -147,7 +146,21 @@
     "reasonInfoAria": "Austria winter tyre rule details",
     "reasonDetails": {
       "AT_WINTER_RULE_NOTICE": "Higher minimums apply by vehicle weight and tyre type."
-    }
+    },
+    "axles": {
+      "front": "Front axle",
+      "rear": "Rear axle"
+    },
+    "singleWheel": "Per wheel",
+    "rearDiffers": "Differs from front",
+    "treadLabel": "Lowest tread depth (mm)",
+    "treadHint": "Deepest point of the main grooves, central tread area, full circumference",
+    "treadHintAria": "Tread depth hint",
+    "threePoints": "3 points",
+    "onePoint": "1 value",
+    "treadHigh": "Over 12 mm: please check",
+    "unevenWear": "Uneven wear",
+    "footnote": "Rated by the lowest measured tread depth per wheel."
   },
   "board": {
     "title": "Workshop Board",
@@ -212,7 +225,8 @@
       "taskSequence": "Task {{sequence}}",
       "noPlate": "No plate",
       "bay": "Bay: {{name}}",
-      "scheduled": "Scheduled: {{date}}"
+      "scheduled": "Scheduled: {{date}}",
+      "scanLabel": "Scan label"
     },
     "taskDetail": {
       "loading": "Loading task…",
@@ -1751,7 +1765,10 @@
     "loanerCancelConfirmDescription": "The booking for {{customer}} is cancelled. The loaner vehicle is free again afterwards.",
     "loanerCancelConfirm": "Cancel booking",
     "loanerCancelKeep": "Keep booking",
-    "loanerBookingOption": "{{customer}}, {{from}} – {{to}}"
+    "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
+    "bookingRequestAccept": "Accept booking request",
+    "bookingRequestReject": "Reject booking request",
+    "bookingRequestOption": "{{request}}"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",
@@ -1846,5 +1863,33 @@
       "pending": "The workshop confirms by email.",
       "holdUntil": "Held until {{date}}."
     }
+  },
+  "bookingRequests": {
+    "title": "Booking requests",
+    "hintLabel": "About booking requests",
+    "infoText": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.",
+    "type": "Type",
+    "slot": "Slot",
+    "holdUntil": "Held until",
+    "accept": "Accept",
+    "reject": "Reject",
+    "cancel": "Cancel",
+    "acceptTitle": "Accept request?",
+    "acceptConfirm": "Accept",
+    "accepted": "Request accepted",
+    "rejectTitle": "Reject request?",
+    "rejectConfirm": "Reject",
+    "rejected": "Request rejected",
+    "reason": "Reason",
+    "reasons": {
+      "NO_CAPACITY": "No capacity",
+      "SERVICE_NOT_OFFERED": "Service not offered",
+      "CONTACT_US": "Please call us",
+      "OTHER": "Other"
+    },
+    "empty": "No open requests",
+    "loadFailed": "Could not load requests",
+    "acceptFailed": "Accept failed",
+    "rejectFailed": "Reject failed"
   }
 }
