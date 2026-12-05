@@ -28,6 +28,11 @@ export function canApplyWorkshopCommand(access: Access | null | undefined): bool
   return can(access, 'workshop.command.propose')
 }
 
+/** Setting a bill-to customer or a workshop order bill-to: whoever may update customers (TECH gets 403 from the API). */
+export function canEditBillTo(access: Access | null | undefined): boolean {
+  return can(access, 'customer.update')
+}
+
 export function canOpenCustomer(access: Access | null | undefined): boolean {
   return can(access, 'customer.read')
 }

@@ -1,0 +1,164 @@
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { toast } from 'sonner'
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import enWorkshop from '../../../../../../locales/en/workshop.json'
+import { deWorkshop } from '@/test/de-workshop'
+import { i18n } from '@/lib/i18n'
+import * as workshopApi from '@/api/workshop'
+import * as customersApi from '@/api/customers'
+import { OrderBillToField, OrderPartiesSummary } from './OrderParties'
+
+vi.mock('@/api/workshop')
+vi.mock('@/api/customers')
+const authState = vi.hoisted(() => ({ role: 'ADMIN' as string }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(authState.role as FixtureRole) }))
+vi.mock('@/api/auth-session', () => ({ useAuthSession: () => ({ data: { activeRole: authState.role } }) }))
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+const LEASING = {
+  id: 'cust-2',
+  type: 'COMPANY',
+  company_name: 'Leasing Beispiel GmbH',
+  first_name: 'Lea',
+  last_name: 'Sing',
+}
+
+function order(overrides: Record<string, unknown> = {}) {
+  return {
+    id: 'wo-1',
+    status: 'INTAKE',
+    customer_id: 'cust-1',
+    bill_to_customer_id: null,
+    bill_to_customer: null,
+    ...overrides,
+  } as never
+}
+
+const withBillTo = { bill_to_customer_id: 'cust-2', bill_to_customer: LEASING }
+
+describe('order parties (AUT-638)', () => {
+  const mutateAsync = vi.fn()
+
+  beforeEach(async () => {
+    vi.clearAllMocks()
+    i18n.addResourceBundle('en', 'workshop', enWorkshop, true, true)
+    await i18n.changeLanguage('de')
+    mutateAsync.mockResolvedValue({ id: 'wo-1' })
+    vi.mocked(workshopApi.useUpdateWorkshopOrder).mockReturnValue({ mutateAsync, isPending: false } as never)
+    vi.mocked(customersApi.useCustomers).mockReturnValue({
+      data: { data: [{ id: 'cust-1', type: 'PRIVATE', first_name: 'Max', last_name: 'Muster' }, LEASING] },
+      isLoading: false,
+    } as never)
+  })
+
+  afterEach(async () => {
+    authState.role = 'ADMIN'
+    cleanup()
+    await i18n.changeLanguage('de')
+  })
+
+  describe('estimate summary', () => {
+    it('shows Auftraggeber and Rechnungsempfänger in German', () => {
+      render(<OrderPartiesSummary order={order(withBillTo)} customerName='Max Muster' />)
+
+      expect(screen.getByText(deWorkshop.orderParties.orderingCustomer)).toBeInTheDocument()
+      expect(screen.getByText(deWorkshop.orderParties.billTo)).toBeInTheDocument()
+      expect(screen.getByTestId('order-parties-ordering')).toHaveTextContent('Max Muster')
+      expect(screen.getByTestId('order-parties-bill-to')).toHaveTextContent('Leasing Beispiel GmbH')
+    })
+
+    it('shows both labels in English', async () => {
+      await i18n.changeLanguage('en')
+      render(<OrderPartiesSummary order={order(withBillTo)} customerName='Max Muster' />)
+
+      expect(screen.getByText('Ordering customer')).toBeInTheDocument()
+      expect(screen.getByText('Bill-to customer')).toBeInTheDocument()
+    })
+
+    it('renders nothing without a bill-to customer (behaves as before)', () => {
+      const { container } = render(<OrderPartiesSummary order={order()} customerName='Max Muster' />)
+      expect(container).toBeEmptyDOMElement()
+    })
+  })
+
+  describe('bill-to field', () => {
+    it('shows the payer and offers a change while the order is not invoiced', () => {
+      render(<OrderBillToField order={order(withBillTo)} />)
+
+      expect(screen.getByTestId('order-bill-to-value')).toHaveTextContent('Leasing Beispiel GmbH')
+      expect(screen.getByRole('button', { name: deWorkshop.orderParties.change })).toBeInTheDocument()
+    })
+
+    it('offers only a set button when no payer is set and renders no picker', () => {
+      render(<OrderBillToField order={order()} />)
+
+      expect(screen.getByRole('button', { name: deWorkshop.orderParties.set })).toBeInTheDocument()
+      expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+    })
+
+    it('is read-only once the order is invoiced', () => {
+      render(<OrderBillToField order={order({ ...withBillTo, status: 'INVOICED' })} />)
+
+      expect(screen.getByTestId('order-bill-to-value')).toHaveTextContent('Leasing Beispiel GmbH')
+      expect(screen.queryByRole('button')).not.toBeInTheDocument()
+    })
+
+    it('renders nothing for an invoiced order without a payer', () => {
+      const { container } = render(<OrderBillToField order={order({ status: 'INVOICED' })} />)
+      expect(container).toBeEmptyDOMElement()
+    })
+
+    it('saves the picked payer and never offers the ordering customer', async () => {
+      render(<OrderBillToField order={order()} />)
+
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.set }))
+      fireEvent.click(screen.getByRole('combobox'))
+      expect(screen.queryByText('Max Muster')).not.toBeInTheDocument()
+      fireEvent.click(await screen.findByText('Leasing Beispiel GmbH'))
+
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'wo-1', billToCustomerId: 'cust-2' }))
+      expect(toast.success).toHaveBeenCalledWith(deWorkshop.orderParties.saved)
+    })
+
+    it('clears the payer with null', async () => {
+      render(<OrderBillToField order={order(withBillTo)} />)
+
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.change }))
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.clear }))
+
+      await waitFor(() => expect(mutateAsync).toHaveBeenCalledWith({ id: 'wo-1', billToCustomerId: null }))
+    })
+
+    it('reports a refused change with the German fallback', async () => {
+      mutateAsync.mockRejectedValue(new Error('Failed to update workshop order'))
+      render(<OrderBillToField order={order(withBillTo)} />)
+
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.change }))
+      fireEvent.click(screen.getByRole('button', { name: deWorkshop.orderParties.clear }))
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(deWorkshop.orderParties.saveFailed))
+    })
+
+    it('has no bill-to field for a stock-prep order without a customer', () => {
+      const { container } = render(<OrderBillToField order={order({ customer_id: null })} />)
+      expect(container).toBeEmptyDOMElement()
+    })
+  })
+
+  it('publishes the bill-to edit action to Cmd+K, except for TECH (AUT-638)', () => {
+    function PaletteProbe() {
+      const items = useCurrentRecordActions({ entity: 'workshop_order', id: 'wo-1' })
+      return <output data-testid='palette-ids'>{items.map((item) => item.id).join(',')}</output>
+    }
+    const { unmount } = render(<><OrderBillToField order={order(withBillTo)} /><PaletteProbe /></>)
+    expect(screen.getByTestId('palette-ids')).toHaveTextContent('workOrder.editBillTo')
+    unmount()
+
+    authState.role = 'TECH'
+    render(<><OrderBillToField order={order(withBillTo)} /><PaletteProbe /></>)
+    expect(screen.getByTestId('palette-ids')).toBeEmptyDOMElement()
+  })
+})

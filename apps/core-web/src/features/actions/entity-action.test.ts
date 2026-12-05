@@ -8,6 +8,7 @@ import { can } from '@/access/access'
 import { accessForRole } from '@/access/test-access'
 import deCommon from '../../../../../locales/de/common.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
+import { createCustomerBillToAction, createOrderBillToAction } from './bill-to-actions'
 import {
   createCustomerPageActions,
   createPickerlExportAction,
@@ -143,6 +144,8 @@ describe('entity action registry helpers', () => {
     const allRegistered = [
       notes.create, notes.edit(note), notes.pin(note), notes.remove,
       liftRestriction.current,
+      createCustomerBillToAction(passthroughT as TFunction<'customers'>),
+      createOrderBillToAction(passthroughT as TFunction<'workshop'>),
       ...Object.values(createCustomerPageActions(passthroughT as TFunction<'customers'>)),
       ...Object.values(createVehiclePageActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createVehicleInspectionActions(passthroughT as TFunction<'vehicles'>)),

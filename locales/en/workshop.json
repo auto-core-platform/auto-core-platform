@@ -1742,5 +1742,18 @@
     "loanerCancelConfirm": "Cancel booking",
     "loanerCancelKeep": "Keep booking",
     "loanerBookingOption": "{{customer}}, {{from}} – {{to}}"
+  },
+  "orderParties": {
+    "orderingCustomer": "Ordering customer",
+    "billTo": "Bill-to customer",
+    "none": "Same as ordering customer",
+    "search": "Search customers…",
+    "loading": "Loading…",
+    "empty": "No customer found.",
+    "clear": "Remove payer",
+    "saved": "Bill-to customer saved",
+    "saveFailed": "Bill-to customer not saved",
+    "change": "Change",
+    "set": "Set bill-to customer"
   }
 }

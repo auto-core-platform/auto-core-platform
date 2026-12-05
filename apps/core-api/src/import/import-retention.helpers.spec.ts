@@ -785,6 +785,88 @@ describe('purgeStaleImportJobRowsForTenant', () => {
     });
   });
 
+  describe('scan cap warning and database-time updatedAt', () => {
+    const makeJobs = (n: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: `job-cap-${i}`,
+        tenant_id: TENANT_A,
+        status: ImportJobStatus.APPLIED,
+        appliedAt: staleAppliedAt,
+        createdAt: new Date(`2020-01-0${i + 1}`),
+      }));
+
+    it('logs one structured warning with cap and candidate count when the scan cap is reached', async () => {
+      const { prisma } = createImportRetentionPrismaFake(
+        makeJobs(3),
+        {},
+        cutoffs,
+      );
+      const logger = { warn: jest.fn() };
+
+      await purgeStaleImportJobRowsForTenant(prisma as never, TENANT_A, NOW, {
+        maxCandidatesScanned: 2,
+        jobsPerTenant: 5,
+        logger,
+      });
+
+      expect(logger.warn).toHaveBeenCalledTimes(1);
+      expect(JSON.parse(logger.warn.mock.calls[0][0] as string)).toEqual({
+        event: 'import_job_row_purge.scan_cap_reached',
+        tenantId: TENANT_A,
+        cap: 2,
+        candidates: 2,
+      });
+    });
+
+    it('logs no cap warning when fewer candidates than the cap are found', async () => {
+      const { prisma } = createImportRetentionPrismaFake(
+        makeJobs(2),
+        {},
+        cutoffs,
+      );
+      const logger = { warn: jest.fn() };
+
+      await purgeStaleImportJobRowsForTenant(prisma as never, TENANT_A, NOW, {
+        maxCandidatesScanned: 3,
+        jobsPerTenant: 5,
+        logger,
+      });
+
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('leaves updatedAt to @updatedAt and never writes a JS date in purge writes', async () => {
+      const { prisma } = createImportRetentionPrismaFake(
+        [
+          {
+            id: 'job-stamp-failed',
+            tenant_id: TENANT_A,
+            status: ImportJobStatus.FAILED,
+            failed_at: staleFailedAt,
+            createdAt: new Date('2020-01-01'),
+            totals_json: { rows: 1, create: 1, update: 0, skip: 0, error: 0 },
+          },
+          {
+            id: 'job-stamp-dry-run',
+            tenant_id: TENANT_A,
+            status: ImportJobStatus.DRY_RUN_DONE,
+            createdAt: staleDryRunCreatedAt,
+            updatedAt: staleDryRunCreatedAt,
+          },
+        ],
+        { 'job-stamp-failed': [1], 'job-stamp-dry-run': [1] },
+        cutoffs,
+      );
+
+      await purgeStaleImportJobRowsForTenant(prisma as never, TENANT_A, NOW);
+
+      expect(prisma.importJob.updateMany.mock.calls.length).toBeGreaterThan(1);
+      for (const [args] of prisma.importJob.updateMany.mock.calls) {
+        expect(args.data).not.toHaveProperty('updatedAt');
+      }
+    });
+  });
+
   it('marks options_json.rows_purged = true on FAILED jobs after purging rows', async () => {
     const { prisma, jobs } = createImportRetentionPrismaFake(
       [
@@ -1224,7 +1306,6 @@ describe('purgeStaleImportJobRowsForTenant', () => {
           status: ImportJobStatus.FAILED,
         },
         data: {
-          updatedAt: expect.any(Date),
           options_json: {
             worker: { phase: 'dry_run', lease_token: 'lease-1' },
             custom_setting: 'preserve_this_value',
