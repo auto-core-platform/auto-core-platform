@@ -365,17 +365,17 @@ describe('runWithExplicitSite and ledger principal (AUT-1185)', () => {
       })
       .expect(201);
     const orderId = orderRes.body.id as string;
+    const taskRes = await request(app.getHttpServer())
+      .post(`/api/workshop/orders/${orderId}/tasks`)
+      .set('Authorization', `Bearer ${authToken}`)
+      .send({ title: 'Pick task' })
+      .expect(201);
     if (siteId !== mainSiteId) {
       await tenantPrisma().workshopOrder.update({
         where: { id: orderId },
         data: { site_id: siteId },
       });
     }
-    const taskRes = await request(app.getHttpServer())
-      .post(`/api/workshop/orders/${orderId}/tasks`)
-      .set('Authorization', `Bearer ${authToken}`)
-      .send({ title: 'Pick task' })
-      .expect(201);
     const tote = await tenantPrisma().storageLocation.create({
       data: {
         tenant_id: tenant.tenantId,
