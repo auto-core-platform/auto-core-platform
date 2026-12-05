@@ -28,6 +28,8 @@ vi.mock('sonner', () => ({
   },
 }))
 
+const settleTicks = () => new Promise((done) => setTimeout(done, 50))
+
 describe('CustomerDialog create flow', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -293,6 +295,34 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     expect((screen.getByLabelText(deCustomers.dialog.email) as HTMLInputElement).value).toBe('ada@example.test')
     expect(createCustomer).not.toHaveBeenCalled()
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
+  })
+
+  it('shows no name message before the first submit while a first name is typed', async () => {
+    mockMutations({ create: vi.fn() })
+    render(
+      <MemoryRouter>
+        <CustomerDialog open={true} onOpenChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.firstName), { target: { value: 'Max' } })
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.firstName), { target: { value: '' } })
+    await settleTicks()
+    expect(screen.queryByText(deCustomers.dialog.errors.nameRequired)).toBeNull()
+  })
+
+  it('clears the name message once a first name is entered', async () => {
+    mockMutations({ create: vi.fn() })
+    render(
+      <MemoryRouter>
+        <CustomerDialog open={true} onOpenChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
+    expect(await screen.findByText(deCustomers.dialog.errors.nameRequired)).toBeTruthy()
+
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.firstName), { target: { value: 'Max' } })
+
+    await waitFor(() => expect(screen.queryByText(deCustomers.dialog.errors.nameRequired)).toBeNull())
   })
 
   it('refuses a name made of spaces only', async () => {

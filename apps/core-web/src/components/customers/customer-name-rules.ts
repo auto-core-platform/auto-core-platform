@@ -9,3 +9,8 @@ export function missingCustomerNameField(values: NameFields): 'company_name' | '
   if (values.type === 'COMPANY') return filled(values.company_name) ? null : 'company_name'
   return filled(values.first_name) || filled(values.last_name) ? null : 'last_name'
 }
+
+/** The react-hook-form rule that flags `field` with `message` while the name is missing. */
+export function nameRule(field: 'company_name' | 'last_name', message: string) {
+  return { validate: (_value: unknown, values: NameFields) => missingCustomerNameField(values) !== field || message }
+}

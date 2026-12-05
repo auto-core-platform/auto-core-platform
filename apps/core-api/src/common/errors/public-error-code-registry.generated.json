@@ -432,7 +432,7 @@
       "params": []
     },
     "CUSTOMER_NAME_REQUIRED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "CUSTOMER_NO_CHANGES": {

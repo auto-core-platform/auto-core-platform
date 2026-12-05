@@ -74,7 +74,7 @@ async function submitCustomer(clicks = 1) {
   fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: 'Pilot' } })
   const submit = screen.getByRole('button', { name: deCustomers.dialog.createCustomer })
   for (let i = 0; i < clicks; i += 1) fireEvent.click(submit)
-  // The form validates the name before it submits, so closing takes a few more ticks on a loaded runner.
+  // react-hook-form validates asynchronously before it submits, so closing can take longer than 1 s on a loaded runner.
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument(), { timeout: 5000 })
 }
 
