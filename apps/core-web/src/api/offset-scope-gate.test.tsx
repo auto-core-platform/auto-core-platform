@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import deCommon from '../../../../locales/de/common.json'
 import { fetchWithAuth } from '@/api/client'
 import { handshakeScopeContext, resetScopeContextClientForTests } from '@/auth/scope-context-client'
 import { scopedOffsetTableProps, useOffsetScopeGate } from './offset-scope-gate'
@@ -42,6 +43,13 @@ describe('useOffsetScopeGate handshake failure', () => {
     expect(props.isLoading).toBe(false)
     expect(props.isError).toBe(true)
     expect(props.onRetry).toBeTypeOf('function')
-    expect(props.fetchErrorMessage).toBeTruthy()
+    expect(props.fetchErrorMessage).toBe(deCommon.dataTable.loading.scopeFailed)
+
+    const callsBefore = vi.mocked(fetchWithAuth).mock.calls.length
+    await act(async () => {
+      props.onRetry?.()
+      await vi.advanceTimersByTimeAsync(5000)
+    })
+    expect(vi.mocked(fetchWithAuth).mock.calls.length).toBeGreaterThan(callsBefore)
   })
 })

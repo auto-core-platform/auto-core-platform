@@ -38,6 +38,7 @@ for (const viewport of [
 
       const alert = page.getByRole('alert').filter({ hasText: DE_COMMON.dataTable.loading.scopeFailed });
       await expect(alert).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByRole('button', { name: DE_COMMON.dataTable.refreshList })).toBeHidden();
       await testInfo.attach(`scope-handshake-failed-${viewport.name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',

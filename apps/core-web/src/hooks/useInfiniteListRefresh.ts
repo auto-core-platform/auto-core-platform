@@ -5,6 +5,7 @@ import { isListAuthBlocked } from '@/api/cursor-recovery'
 import {
   handshakeBeforeExplicitListRefresh,
   isScopeContextQuarantined,
+  isScopeHandshakeBlocking,
   isScopeExplicitRefreshRequired,
   listQueryKeyForCurrentDigest,
   subscribeScopeContextClient,
@@ -27,6 +28,8 @@ export function useInfiniteListRefresh(queryKey: QueryKey | undefined) {
     },
     () => {
       if (queryKey !== undefined && isListAuthBlocked(queryKey)) return false
+      // A list without any scope shows its own error with retry: no second button.
+      if (isScopeHandshakeBlocking()) return false
       if (isScopeExplicitRefreshRequired()) return true
       if (queryClient === undefined || queryKey === undefined) return false
       const query = queryClient.getQueryCache().find({ queryKey, exact: true })

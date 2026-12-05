@@ -9,6 +9,7 @@ import {
   SCOPE_CONTEXT_HEADER,
 } from '@/auth/scope-context-client'
 import { resetCursorRecoveryForTests } from './cursor-recovery'
+import deCommon from '../../../../locales/de/common.json'
 import { fetchWithAuth } from './client'
 import { CURSOR_PAGE_LIMIT, useCursorList } from './cursor-list'
 
@@ -195,7 +196,7 @@ describe('useCursorList scope handshake failure', () => {
     await waitFor(() => expect(result.current.tableProps.isError).toBe(true))
     expect(result.current.tableProps.isLoading).toBe(false)
     expect(result.current.tableProps.onRetry).toBeTypeOf('function')
-    expect(result.current.tableProps.fetchErrorMessage).toBeTruthy()
+    expect(result.current.tableProps.fetchErrorMessage).toBe(deCommon.dataTable.loading.scopeFailed)
 
     handshakeOk = true
     await act(async () => {

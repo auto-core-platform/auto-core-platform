@@ -268,24 +268,37 @@ function broadcastSessionLineageToOtherTabs(): void {
   }
 }
 
+class HandshakeHttpError extends Error {
+  readonly status: number
+  constructor(status: number) {
+    super(`scope-context handshake failed (${status})`)
+    this.status = status
+  }
+}
+
 async function postHandshake(): Promise<components['schemas']['ScopeContextHandshakeResponseDto']> {
   const response = await fetchWithAuth(SCOPE_CONTEXT_HANDSHAKE_PATH, { method: 'POST' })
-  if (!response.ok) {
-    throw new Error(`scope-context handshake failed (${response.status})`)
-  }
+  if (!response.ok) throw new HandshakeHttpError(response.status)
   return response.json() as Promise<components['schemas']['ScopeContextHandshakeResponseDto']>
 }
 
 /** Three attempts with backoff (about 2 s in total) before a handshake counts as failed. */
 export const HANDSHAKE_RETRY_DELAYS_MS = [500, 1500] as const
 
+/** 4xx answers (401, 403) do not recover by repeating the request. */
+function isRetryableHandshakeError(error: unknown): boolean {
+  return !(error instanceof HandshakeHttpError) || error.status >= 500
+}
+
 async function postHandshakeWithRetry(epochAtStart: number) {
   for (const delay of HANDSHAKE_RETRY_DELAYS_MS) {
     try {
       return await postHandshake()
-    } catch {
+    } catch (error) {
+      if (!isRetryableHandshakeError(error)) throw error
       await new Promise((resolve) => setTimeout(resolve, delay))
-      if (epochAtStart !== handshakeEpoch) break
+      // A newer handshake owns the outcome: stop without another request.
+      if (epochAtStart !== handshakeEpoch) throw error
     }
   }
   return postHandshake()
@@ -370,13 +383,16 @@ export async function handshakeScopeContext(options?: { force?: boolean }): Prom
     } catch (error) {
       // A newer handshake owns the outcome; a late failure of this one must not latch an error over its scope.
       if (epochAtStart !== handshakeEpoch) return { kind: 'superseded' }
+      // Without any validated scope a later background success must load the lists on its own (no pending ack).
+      const hadScope = store.getState().context !== null
       applyHandshakeState(epochAtStart, {
         quarantined: true,
         explicitRefreshRequired: true,
-        pendingExternalScopeAck: true,
+        pendingExternalScopeAck: hadScope,
         handshakeFailed: true,
       })
-      Sentry.captureException(error)
+      // Only the failure that leaves lists without a scope is reported; lifecycle failures with a scope are not.
+      if (!hadScope) Sentry.captureException(error)
       return { kind: 'failed' }
     }
 

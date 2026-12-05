@@ -430,6 +430,19 @@ describe('scope-context-client handshake failure', () => {
     expect(getScopeContextDigest()).toBe('digest-1')
   })
 
+  it('does not retry a 403 and recovers on a later background handshake without a refresh tap', async () => {
+    vi.mocked(fetchWithAuth).mockImplementation(
+      async () => ({ ok: false, status: 403, json: async () => ({}) }) as Response,
+    )
+    expect(await handshakeScopeContext()).toEqual({ kind: 'failed' })
+    expect(fetchWithAuth).toHaveBeenCalledTimes(1)
+
+    vi.mocked(fetchWithAuth).mockImplementation(async () => ({ ok: true, json: async () => okBody }) as Response)
+    await handshakeScopeContext()
+    expect(isScopeContextQuarantined()).toBe(false)
+    expect(isScopeExplicitRefreshRequired()).toBe(false)
+  })
+
   it('recovers silently when a later attempt succeeds', async () => {
     let call = 0
     vi.mocked(fetchWithAuth).mockImplementation(async () => {
