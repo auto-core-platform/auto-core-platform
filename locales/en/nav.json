@@ -36,7 +36,8 @@
     "createTitle": "Create new",
     "punchTitle": "Time clock",
     "punchUnavailable": "Time clock is not available.",
-    "punchLoading": "Loading time clock …"
+    "punchLoading": "Loading time clock …",
+    "tyrePrepare": "Tyres"
   },
   "install": {
     "installApp": "Install app",
@@ -79,7 +80,8 @@
     "finance": "Finance settings",
     "settings": "Settings",
     "openCampaigns": "Open campaigns",
-    "legacyOpenItems": "Legacy open items"
+    "legacyOpenItems": "Legacy open items",
+    "workshopBookingRequests": "Booking requests"
   },
   "search": {
     "label": "Search",
@@ -199,6 +201,11 @@
       "createTyreSet": {
         "label": "Store tyre set",
         "description": "Set, measurement and storage in one step"
+      },
+      "tyrePrepare": {
+        "heading": "Tyres",
+        "label": "Open tyre preparation",
+        "description": "Tyre jobs of the target day."
       }
     }
   },
@@ -225,6 +232,7 @@
     "mechanicQueue": "My tasks",
     "mechanicTask": "Task",
     "login": "Sign in",
-    "notFound": "Page not found"
+    "notFound": "Page not found",
+    "tyrePrepare": "Prepare tyres"
   }
 }

@@ -25,7 +25,10 @@ export const A11Y_SMOKE_PATHS_BY_NAME = {
   'vendors list': '/vendors',
   'open campaigns list': '/vehicles/open-campaigns',
   'bank reconciliation': '/finance/bank-reconciliation',
+  'booking requests': '/workshop/booking-requests',
   'legacy open items': '/finance/legacy-open-items',
+  'tyre prepare list': '/workshop/tyre-storage/prepare',
+  'tyre prepare print': '/workshop/tyre-storage/prepare/print',
 } as const;
 
 export const A11Y_SMOKE_ROUTE_PATHS: readonly string[] = Object.values(A11Y_SMOKE_PATHS_BY_NAME);

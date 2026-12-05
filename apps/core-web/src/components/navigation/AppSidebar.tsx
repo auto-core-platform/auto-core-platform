@@ -114,6 +114,7 @@ export function AppSidebar({
     access,
     capabilities,
     bankReconciliationEnabled: Boolean(authSession?.bankReconciliationEnabled),
+    onlineBookingEnabled: Boolean(authSession?.onlineBookingEnabled),
   }
   const groups = getVisibleNavGroups(accessContext)
   const { isMobile } = useSidebar()

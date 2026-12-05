@@ -155,3 +155,23 @@ describe('permission parity with the former role rules', () => {
     expect(getPaletteSections({ access: accessForRole(null), platformRole: null }, '')).toEqual([])
   })
 })
+
+describe('palette entry "Reifen vorbereiten öffnen" (AUT-1140)', () => {
+  const prepareHrefs = (role: NonNullable<Role>, enabled: boolean) =>
+    getPaletteSections(context(role), '', null, [], false, false, enabled).flatMap((section) => hrefs(section))
+
+  it('WHEN the flag is off THEN no Cmd+K entry exists', () => {
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(prepareHrefs(role, false)).not.toContain('/workshop/tyre-storage/prepare')
+    }
+  })
+
+  it('WHEN the flag is on THEN roles that read tyre sets get the entry and others do not', () => {
+    for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+      expect(prepareHrefs(role, true)).toContain('/workshop/tyre-storage/prepare')
+    }
+    for (const role of ['DEMO', 'ACCOUNTING'] as const) {
+      expect(prepareHrefs(role, true)).not.toContain('/workshop/tyre-storage/prepare')
+    }
+  })
+})
