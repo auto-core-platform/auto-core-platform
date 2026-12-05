@@ -122,6 +122,12 @@ jobs:
       - name: Verify UI screenshot check script (unit tests)
         run: npm run ui-screenshots-check:test
 
+      - name: Verify ui-audit local mode helpers (unit tests)
+        run: npm run ui-audit:test
+
+      - name: Verify worktree tooling (unit tests)
+        run: npm run worktree:test
+
       # The PR body checks (Risk line, UI screenshots) run in pr-body.yaml.
 
       - name: Generate Prisma Client

@@ -42,6 +42,7 @@
     "db:seed:platform-admin": "tsx scripts/seed-platform-admin.ts",
     "db:seed:tenant-member": "tsx scripts/seed-tenant-member.ts",
     "db:seed:landing-demo-tenant": "tsx scripts/seed-landing-demo-tenant.ts",
+    "db:seed:ui-audit": "npm run build && node dist/prisma/ui-audit-seed/run-ui-audit-seed.js",
     "db:baseline": "tsx scripts/baseline-prisma-migrations.ts",
     "db:backfill:tyre-measurements": "tsx scripts/backfill-tyre-measurements.ts",
     "invoices:reconcile-totals": "tsx scripts/reconcile-issued-invoice-totals.ts",

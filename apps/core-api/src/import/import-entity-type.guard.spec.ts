@@ -11,6 +11,7 @@ describe('import type handler registry', () => {
       ImportEntityType.CUSTOMER,
       ImportEntityType.LABOR_OPERATION,
       ImportEntityType.LABOR_PRICE_GROUP,
+      ImportEntityType.LABOR_PACKAGE,
       ImportEntityType.LABOR_STANDARD_TIME,
       ImportEntityType.VEHICLE_PARTY,
       ImportEntityType.VEHICLE_DUE_DATE,

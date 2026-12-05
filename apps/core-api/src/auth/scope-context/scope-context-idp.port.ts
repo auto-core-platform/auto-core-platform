@@ -105,6 +105,19 @@ export class FakeScopeContextIdpAdapter implements ScopeContextIdpPort {
   }
 }
 
+/**
+ * The test adapter accepts locally signed `local-test-fixture` tokens. It is
+ * selected only for NODE_ENV=test; every other environment uses Firebase.
+ */
+export function selectScopeContextIdpAdapter(
+  nodeEnv: string | undefined,
+  jwtService: JwtService,
+): ScopeContextIdpPort {
+  return nodeEnv === 'test'
+    ? new TestScopeContextIdpAdapter(jwtService)
+    : new FirebaseScopeContextIdpAdapter();
+}
+
 function mapDecodedIdpToken(decoded: DecodedIdToken): VerifiedIdpToken {
   if (typeof decoded.auth_time !== 'number') {
     throw new UnauthorizedException('Token is missing auth_time.');

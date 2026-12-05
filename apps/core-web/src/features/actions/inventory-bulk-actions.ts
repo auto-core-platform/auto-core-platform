@@ -1,14 +1,14 @@
 import type { TFunction } from 'i18next'
-import { Percent } from 'lucide-react'
+import { ArrowRightLeft, Percent } from 'lucide-react'
 
 import type { InventoryItem } from '@/api/types'
-import { canEditInventoryItems } from './action-role-predicates'
+import { canEditInventoryItems, canMoveStock } from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 /** One request pair (read, then edit) per part: a larger selection would be slow and hard to report on. */
 export const MAX_BULK_INVENTORY_ITEMS = 100
 
-export type InventoryBulkRunContext = { openPriceDialog: () => void }
+export type InventoryBulkRunContext = { openPriceDialog: () => void; openMoveDialog: () => void }
 
 /** Bulk actions are registry actions whose record is the selected rows; buttons and Cmd+K run the same definition. */
 export function createInventoryBulkActions(
@@ -23,6 +23,16 @@ export function createInventoryBulkActions(
       isAllowed: canEditInventoryItems,
       isEnabled: (items) => items.length > 0 && items.length <= MAX_BULK_INVENTORY_ITEMS,
       run: (_items, { openPriceDialog }) => openPriceDialog(),
+    },
+    {
+      id: ENTITY_ACTION_IDS.inventoryItemMove,
+      kind: 'dialog',
+      label: t('moveStock.action'),
+      icon: ArrowRightLeft,
+      isAllowed: canMoveStock,
+      // Stock moves are per article: exactly one selected row.
+      isEnabled: (items) => items.length === 1,
+      run: (_items, { openMoveDialog }) => openMoveDialog(),
     },
   ]
 }

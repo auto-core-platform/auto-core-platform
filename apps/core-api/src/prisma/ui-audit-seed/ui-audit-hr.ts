@@ -1,0 +1,122 @@
+import { AttendanceEventType } from '@prisma/client';
+import { HrAttendanceService } from '../../hr/hr-attendance.service.js';
+import { HrLeaveService } from '../../hr/hr-leave.service.js';
+import { HrWorkScheduleService } from '../../hr/hr-work-schedule.service.js';
+import { service, type UiAuditSeedContext } from './ui-audit-context.js';
+import { viennaDate, viennaDateTime } from './ui-audit-dates.js';
+import type { UiAuditMasterData } from './ui-audit-master-data.js';
+
+type Punch = {
+  type: AttendanceEventType;
+  day: number;
+  hour: number;
+  minute?: number;
+};
+
+/** Clock times (yesterday complete, today still clocked in) and leave bookings for the seed staff. */
+export async function seedUiAuditHr(
+  ctx: UiAuditSeedContext,
+  master: UiAuditMasterData,
+): Promise<void> {
+  const employees = await ctx.prisma.employee.findMany({
+    where: { tenant_id: ctx.tenantId, is_active: true },
+    select: { id: true, name: true },
+    orderBy: { name: 'asc' },
+  });
+  const marked = await ctx.prisma.attendanceEvent.count({
+    where: { tenant_id: ctx.tenantId, note: { startsWith: 'UIA-' } },
+  });
+  if (marked === 0) {
+    const attendance = service(ctx, HrAttendanceService);
+    for (const [index, employee] of employees.entries()) {
+      const minute = (index * 10) % 60;
+      const punches: Punch[] = [
+        { type: AttendanceEventType.CLOCK_IN, day: -1, hour: 7, minute },
+        { type: AttendanceEventType.CLOCK_OUT, day: -1, hour: 16, minute },
+        { type: AttendanceEventType.CLOCK_IN, day: 0, hour: 7, minute },
+      ];
+      for (const punch of punches) {
+        await attendance.punchEmployee({
+          employeeId: employee.id,
+          type: punch.type,
+          occurredAt: viennaDateTime(
+            punch.day,
+            punch.hour,
+            punch.minute ?? 0,
+          ).toISOString(),
+          note: 'UIA-ZE · Demo-Stempelzeit',
+        });
+      }
+    }
+    ctx.log(`hr: clock times for ${employees.length} employees`);
+  }
+
+  await ensureWorkSchedules(ctx, employees);
+  const leave = service(ctx, HrLeaveService);
+  const bookings = [
+    {
+      key: 'UIA-UR-01',
+      employeeId: master.mechanicEmployeeId,
+      from: 14,
+      to: 18,
+      note: 'Sommerurlaub Kroatien',
+    },
+    {
+      key: 'UIA-UR-02',
+      employeeId: master.advisorEmployeeId,
+      from: -21,
+      to: -19,
+      note: 'Zeitausgleich',
+    },
+    {
+      key: 'UIA-UR-03',
+      employeeId: master.advisorEmployeeId,
+      from: 30,
+      to: 31,
+      note: 'Hochzeit Schwester',
+      cancel: true,
+    },
+  ];
+  let created = 0;
+  for (const booking of bookings) {
+    const existing = await ctx.prisma.leaveRequest.findFirst({
+      where: { tenant_id: ctx.tenantId, note: { startsWith: booking.key } },
+      select: { id: true },
+    });
+    if (existing) continue;
+    const request = await leave.createEmployeeLeave({
+      employeeId: booking.employeeId,
+      startOn: viennaDate(booking.from),
+      endOn: viennaDate(booking.to),
+      note: `${booking.key} · ${booking.note}`,
+    });
+    if (booking.cancel) await leave.cancelLeave(request.id);
+    created += 1;
+  }
+  ctx.log(`hr: ${created} leave bookings created`);
+}
+
+/** Leave is charged against the work schedule, so every employee gets a Mon–Fri schedule. */
+async function ensureWorkSchedules(
+  ctx: UiAuditSeedContext,
+  employees: { id: string }[],
+) {
+  const schedules = service(ctx, HrWorkScheduleService);
+  for (const employee of employees) {
+    const existing = await ctx.prisma.employeeWorkSchedule.count({
+      where: { tenant_id: ctx.tenantId, employee_id: employee.id },
+    });
+    if (existing > 0) continue;
+    await schedules.createForEmployee(employee.id, {
+      siteId: ctx.sites.main,
+      effectiveFrom: viennaDate(-90),
+      days: [1, 2, 3, 4, 5, 6, 7].map((weekday) => ({
+        weekday,
+        isWorking: weekday <= 5,
+        startTime: weekday <= 5 ? '07:30' : null,
+        endTime: weekday <= 5 ? '16:30' : null,
+        breakMinutes: weekday <= 5 ? 30 : 0,
+      })),
+    });
+  }
+}
