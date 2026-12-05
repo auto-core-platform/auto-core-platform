@@ -21,6 +21,7 @@ const LABEL_KINDS = new Set(['number', 'plate', 'name']);
 
 const SELECT = {
   id: true,
+  number: true,
   label: true,
   status: true,
   bin_label: true,
@@ -38,6 +39,7 @@ const ORDER_BY: Prisma.TyreSetOrderByWithRelationInput[] = [
 
 type TyreSetRow = {
   id: string;
+  number: string;
   label: string;
   status: string;
   bin_label: string | null;
@@ -67,6 +69,9 @@ function matchWhere(
   const or: Prisma.TyreSetWhereInput[] = [];
   if (query.kind === 'uuid') or.push({ id: query.text.toLowerCase() });
   if (LABEL_KINDS.has(query.kind)) or.push(labelWhere(query, tier));
+  if (query.kind === 'number') {
+    or.push({ number: tierFilter(tier, query.text) });
+  }
   const vehicle = vehicleMatchWhere(query, tier);
   if (vehicle) or.push({ vehicle: { ...vehicle, tenant_id: tenantId } });
   const customer = customerMatchWhere(query, tier, false);
@@ -83,7 +88,12 @@ function toResult({ row, score }: ScoredRow<TyreSetRow>): SearchResult {
     type: 'tyre_set',
     id: row.id,
     title: row.label,
-    subtitle: joinParts([row.status, storedAt, customerLabel(row.customer)]),
+    subtitle: joinParts([
+      row.number,
+      row.status,
+      storedAt,
+      customerLabel(row.customer),
+    ]),
     href: `/workshop/tyre-storage/${row.id}`,
     score,
     siteId: row.site_id,

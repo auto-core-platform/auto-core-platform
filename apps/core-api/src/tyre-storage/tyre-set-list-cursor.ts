@@ -27,6 +27,7 @@ export type TyreSetListFilters = Pick<
   TyreSetListQueryDto,
   | 'customerId'
   | 'vehicleSearch'
+  | 'search'
   | 'locationId'
   | 'season'
   | 'status'
@@ -83,6 +84,7 @@ export function tyreSetListFilterContext(query: TyreSetListFilters) {
   return {
     customerId: query.customerId ?? '',
     vehicleSearch: query.vehicleSearch ?? '',
+    search: query.search ?? '',
     locationId: query.locationId ?? '',
     season: query.season ?? '',
     status: query.status ?? '',

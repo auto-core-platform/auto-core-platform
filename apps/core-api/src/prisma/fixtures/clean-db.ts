@@ -291,8 +291,16 @@ export const TABLE_CLEANERS: TableCleaner[] = [
     table: 'inspection_catalogue_versions',
     clean: (p) => p.inspectionCatalogueVersion.deleteMany(),
   },
+  {
+    table: 'tyre_set_preparations',
+    clean: (p) => p.tyreSetPreparation.deleteMany(),
+  },
   { table: 'tyre_set_events', clean: (p) => p.tyreSetEvent.deleteMany() },
   { table: 'tyre_sets', clean: (p) => p.tyreSet.deleteMany() },
+  {
+    table: 'tyre_set_sequences',
+    clean: (p) => p.tyreSetSequence.deleteMany(),
+  },
   {
     table: 'tyre_storage_settings',
     clean: (p) => p.tyreStorageSettings.deleteMany(),
@@ -571,6 +579,18 @@ export const TABLE_CLEANERS: TableCleaner[] = [
   },
   { table: 'vendors', clean: (p) => p.vendor.deleteMany() },
   { table: 'brands', clean: (p) => p.brand.deleteMany() },
+  {
+    table: 'workshop_booking_request_idempotency',
+    clean: (p) => p.workshopBookingRequestIdempotency.deleteMany(),
+  },
+  {
+    table: 'workshop_booking_requests',
+    clean: (p) => p.workshopBookingRequest.deleteMany(),
+  },
+  {
+    table: 'workshop_altcha_challenges',
+    clean: (p) => p.workshopAltchaChallenge.deleteMany(),
+  },
   {
     table: 'workshop_online_booking_settings',
     clean: (p) => p.workshopOnlineBookingSettings.deleteMany(),

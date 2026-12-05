@@ -15,6 +15,7 @@ import {
 } from '@/components/ui/table'
 import { formatDate, formatIsoDateOnly } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
+import { LegacyHistoryTabContent } from '@/features/legacy-history/LegacyHistoryTab'
 import { CustomerActivityTimeline } from './CustomerActivityTimeline'
 import { CustomerConsentPanel } from './CustomerConsentPanel'
 import { formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
@@ -265,7 +266,7 @@ function VehiclesTable({ rows }: { rows: CustomerVehicleRow[] }) {
   )
 }
 
-const VALID_TABS = new Set(['activity', 'orders', 'invoices', 'vehicles', 'consent'])
+const VALID_TABS = new Set(['activity', 'orders', 'invoices', 'vehicles', 'consent', 'history'])
 
 export function CustomerDetailTabs({ customer }: { customer: CustomerDetailResponse }) {
   const { t } = useTranslation('customers')
@@ -291,6 +292,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
         <TabsTrigger value='invoices'>{t('detail.tabs.invoices')}</TabsTrigger>
         <TabsTrigger value='vehicles'>{t('detail.tabs.vehicles')}</TabsTrigger>
         <TabsTrigger value='consent'>{t('consent.tab')}</TabsTrigger>
+        <TabsTrigger value='history'>{t('legacyHistory.tab', { ns: 'common' })}</TabsTrigger>
       </TabsList>
 
       <TabsContent value='activity' className='mt-4'>
@@ -316,6 +318,8 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
           existingControllerLegalEntityIds={customer.communication_controller_legal_entity_ids}
         />
       </TabsContent>
+
+      <LegacyHistoryTabContent customerId={customer.id} />
     </Tabs>
   )
 }

@@ -34,8 +34,13 @@ export class McpAvailabilityReadService {
 
   async listWorkshopSlots(input: WorkshopSlotsInput) {
     const range = parsePlannerRange({ from: input.from, to: input.to });
-    const siteId = await this.siteContext.getSiteId();
+    const [siteId, tenantId] = await Promise.all([
+      this.siteContext.getSiteId(),
+      this.tenantContext.getTenantId(),
+    ]);
     const result = await this.workshopPlanner.listAvailableSlots({
+      tenantId,
+      siteId,
       from: input.from,
       to: input.to,
       durationMinutes: input.duration_minutes,

@@ -622,6 +622,13 @@
       "sourceFile": "api/labor-packages.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "The server picks the version valid today for the vehicle and distributes the fixed price over the lines; the client cannot predict the lines."
+    },
+    {
+      "operationId": "scanner.integration.admin",
+      "owningHook": "useScannerMutation",
+      "sourceFile": "api/scanner-integrations.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Credentials are shown once from the server response, and mappings are validated against sites and locations on the server."
     }
   ]
 }

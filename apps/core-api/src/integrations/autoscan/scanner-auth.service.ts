@@ -20,7 +20,8 @@ const LAST_USED_THROTTLE_MS = 5 * 60_000;
 export type ScannerSecrets = {
   basicUsername: string;
   accessKey: string;
-  authenticationToken: string;
+  /** Absent only for `GetHealth`, which authenticates with the Basic credentials alone. */
+  authenticationToken?: string;
 };
 
 /** `principal` is set whenever the Basic username named a live integration, so a refusal can still be logged. */

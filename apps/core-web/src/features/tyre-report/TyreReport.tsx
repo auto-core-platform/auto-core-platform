@@ -7,11 +7,13 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { NEUTRAL, statusClassMap } from '@/components/status/status-class-map'
 import { formatNumber } from '@/lib/format'
 import { cn } from '@/lib/utils'
+import { TyreWheelDamages } from './TyreWheelDamages'
 import sketchSvg from '@/features/workshop/check-in/assets/check-in-vehicle-sketch-v1.svg?raw'
 
-export type TyreReportWheel = Omit<components['schemas']['TyreWheelResponseDto'], 'id' | 'mediaId'> & {
+export type TyreReportWheel = Omit<components['schemas']['TyreWheelResponseDto'], 'id' | 'mediaId' | 'damages'> & {
   id?: string
   mediaId?: string | null
+  damages?: string[]
 }
 export type TyreReportMeasurement = {
   worstStatus: components['schemas']['TyreMeasurementResponseDto']['worstStatus']
@@ -230,6 +232,7 @@ function TyreWheelCard({
           ))}
         </dl>
       )}
+      <TyreWheelDamages damages={wheel.damages} />
       {photoUrl && <img src={photoUrl} alt={t('tyreReport.photo', { position })} referrerPolicy="no-referrer" className="h-24 w-24 rounded-md object-cover" />}
       {reasonLine && (
         <div className="flex items-center gap-1.5">

@@ -140,6 +140,7 @@ describe('StockTransferService', () => {
     getAuthenticatedUser: jest.fn(),
     setAuthenticatedUser: jest.fn(),
     setPublicEstimateApprovalTenant: jest.fn(),
+    setPublicOnlineBookingTenant: jest.fn(),
     setTenantIdForWorker: jest.fn(),
     getRequiredTenantId: jest.fn(),
   };

@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import type { AuthenticatedUser } from '../../auth/types/authenticated-user.js';
 import {
   PUBLIC_ESTIMATE_APPROVAL_ROLE,
+  PUBLIC_ONLINE_BOOKING_ROLE,
   TenantContextStorage,
 } from './tenant-context.storage.js';
 
@@ -23,6 +24,21 @@ export class TenantContextService {
       tenantId,
       role: PUBLIC_ESTIMATE_APPROVAL_ROLE,
       servicePrincipal: { kind: 'public-estimate-approval' },
+    });
+  }
+
+  /**
+   * The public online booking routes (ADR-0041) have no session. Once the slug lookup names its tenant, the
+   * request runs as that tenant under a service identity, so every later query is tenant-scoped. Slot and
+   * booking services still receive `{ tenantId, siteId }` explicitly and never read this identity.
+   */
+  setPublicOnlineBookingTenant(tenantId: string): void {
+    this.setAuthenticatedUser({
+      userId: 'public-online-booking',
+      email: '',
+      tenantId,
+      role: PUBLIC_ONLINE_BOOKING_ROLE,
+      servicePrincipal: { kind: 'public-online-booking' },
     });
   }
 

@@ -9,6 +9,7 @@ import {
     FileUp,
     Hammer,
     KeyRound,
+    ScanBarcode,
     Landmark,
     Languages,
     Layers,
@@ -25,12 +26,12 @@ import {
 import { can, type Access } from "@/access/access"
 import type settings from "../../../../locales/de/settings.json"
 
-const SETTINGS_TABS = ["finance", "voice-translation", "revenue-groups", "brands", "legal-entities", "sites", "locations", "employees", "bays", "hours", "labor", "vehicle-data", "margin-rules", "data-import", "custom-fields", "online-booking", "tyre-storage", "team", "api-keys", "audit-logs", "notifications"] as const
+const SETTINGS_TABS = ["finance", "voice-translation", "revenue-groups", "brands", "legal-entities", "sites", "locations", "employees", "bays", "hours", "labor", "vehicle-data", "margin-rules", "data-import", "custom-fields", "online-booking", "tyre-storage", "team", "api-keys", "scanner", "audit-logs", "notifications"] as const
 export type SettingsTab = typeof SETTINGS_TABS[number]
 
 const SETTINGS_TAB_SET: ReadonlySet<string> = new Set(SETTINGS_TABS)
 
-export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "vehicle-data", "margin-rules", "data-import", "custom-fields", "team", "api-keys", "audit-logs"])
+export const ADMIN_ONLY_TABS: ReadonlySet<SettingsTab> = new Set(["legal-entities", "sites", "vehicle-data", "margin-rules", "data-import", "custom-fields", "team", "api-keys", "scanner", "audit-logs"])
 
 /** Members who manage the settings always see the switch; readers only once online booking is on. */
 export function canSeeOnlineBookingTab(access: Access | null | undefined, onlineBookingEnabled: boolean): boolean {
@@ -115,7 +116,7 @@ export const SETTINGS_GROUPS: readonly SettingsGroupDefinition[] = [
     {
         id: "system",
         labelKey: "groups.system",
-        tabs: ["voice-translation", "data-import", "api-keys", "audit-logs", "notifications", "custom-fields"],
+        tabs: ["voice-translation", "data-import", "api-keys", "scanner", "audit-logs", "notifications", "custom-fields"],
     },
 ]
 
@@ -142,6 +143,7 @@ export const SETTINGS_SECTION_META: Record<SettingsTab, SettingsSectionMeta> = {
     "voice-translation": { labelKey: "tabs.voiceTranslation", descriptionKey: "descriptions.voiceTranslation", icon: Languages },
     "data-import": { labelKey: "tabs.dataImport", descriptionKey: "descriptions.dataImport", icon: FileUp },
     "api-keys": { labelKey: "tabs.apiKeys", descriptionKey: "descriptions.apiKeys", icon: KeyRound },
+    "scanner": { labelKey: "tabs.scanner", descriptionKey: "descriptions.scanner", icon: ScanBarcode },
     "audit-logs": { labelKey: "tabs.auditLogs", descriptionKey: "descriptions.auditLogs", icon: ScrollText },
     "notifications": { labelKey: "tabs.notifications", descriptionKey: "descriptions.notifications", icon: Bell },
     "custom-fields": { labelKey: "tabs.customFields", descriptionKey: "descriptions.customFields", icon: SlidersHorizontal },

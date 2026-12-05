@@ -207,6 +207,8 @@ export const ENTITY_ACTION_IDS = {
   vendorImportPriceList: 'vendor.importPriceList',
   vendorNewPurchaseOrder: 'vendor.newPurchaseOrder',
   vendorNewPurchaseBill: 'vendor.newPurchaseBill',
+  legacyDocumentDownloadPdf: 'legacyDocument.downloadPdf',
+  legacyDocumentCreateCorrection: 'legacyDocument.createCorrection',
 } as const
 
 export const REGISTERED_ENTITY_ACTION_IDS: readonly string[] = Object.values(ENTITY_ACTION_IDS)

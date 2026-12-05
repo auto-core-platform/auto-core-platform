@@ -191,6 +191,8 @@
     "LABOR_STANDARD_TIME": "Vorgabezeiten",
     "LABOR_PACKAGE": "Arbeitspakete",
     "LABOR_PRICE_GROUP": "Arbeitspreisgruppen",
+    "LEGACY_INVOICE": "Altbelege Rechnungen",
+    "LEGACY_SERVICE_ORDER": "Altbelege Aufträge",
     "VEHICLE_NOTICE": "Fahrzeughinweise",
     "STOCK_OPENING_BALANCE": "Eröffnungsbestand"
   },
@@ -507,6 +509,22 @@
     },
     "workshop_order_ready": "Auftrag abholbereit",
     "generic": "E-Mail-Vorlage"
+  },
+  "legacyDocumentType": {
+    "INVOICE": "Rechnung",
+    "CREDIT_MEMO": "Gutschrift",
+    "SERVICE_ORDER": "Werkstattauftrag",
+    "QUOTE": "Angebot",
+    "WARRANTY_CLAIM": "Garantieantrag",
+    "SERVICE_CONTRACT": "Servicevertrag",
+    "TYRE_ORDER": "Reifenauftrag",
+    "VEHICLE_HISTORY_SUMMARY": "Servicehistorie"
+  },
+  "costBearer": {
+    "CUSTOMER": "Kunde",
+    "WARRANTY": "Garantie",
+    "GOODWILL": "Kulanz",
+    "INTERNAL": "Intern"
   },
   "vehicleNoticeType": {
     "CAMPAIGN": "Kampagne",

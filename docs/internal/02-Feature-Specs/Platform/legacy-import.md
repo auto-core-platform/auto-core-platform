@@ -86,6 +86,35 @@ Before a dry-run, optional `options.migration_manifest` validates the uploaded C
 - Matches by `external_id` -> `sku` -> `ean`; duplicate `sku` in the file errors. Unknown `vendor_external_id` raises a warning and still creates the `CatalogItem` without a `VendorArticle`.
 - Supersession (`superseded_by_external_id`) is validated for cycles in dry-run and linked in a second pass after apply. Core/deposit parts (`is_core_part`, `core_charge_net`) are stored on `CatalogItem.specs` with a dry-run warning (no tax/invoice behavior).
 
+### Legacy service order and invoice history (`LEGACY_INVOICE`, `LEGACY_SERVICE_ORDER`)
+
+[AUT-629](https://linear.app/auto-core-platform/issue/AUT-629) imports canonical `legacy_documents.csv` and `legacy_document_lines.csv` (see [CSV 1.1 history](migration-csv-history.md)) as read-only `LegacyDocument` / `LegacyDocumentLine` rows. They are never ACP invoices ([ADR-0023](../../01-ADR/2026-09-20-legal-invoicing-and-accounting-export.md)): no invoice list, numbering, accounting export, export readiness or KPI revenue code reads them (guarded by `legacy-document-isolation.spec.ts`).
+
+- **Two jobs per history set.** Import customers and vehicles first, because the write-once trigger freezes the customer and vehicle links of a document and an unchanged re-run skips it. Then run the documents file, then the lines file, both with the same entity type and source system. A file with a `document_external_id` mapping is read as lines; otherwise as headers. `LEGACY_INVOICE` takes `INVOICE` and `CREDIT_MEMO`; `LEGACY_SERVICE_ORDER` takes `SERVICE_ORDER`, `QUOTE`, `WARRANTY_CLAIM`, `SERVICE_CONTRACT`, `TYRE_ORDER` and `VEHICLE_HISTORY_SUMMARY`. A row of the other group is an error.
+- **Links.** Customer, bill-to and vehicle resolve through `external_id_mappings`; the site resolves by site code, the legal entity through the site or the tenant's only legal entity. An unknown reference is stored unlinked with a warning (`IMPORT_UNKNOWN_CUSTOMER`, `IMPORT_UNKNOWN_VEHICLE`, `IMPORT_UNKNOWN_SITE`, `IMPORT_UNKNOWN_LEGAL_ENTITY`).
+- **Evidence.** `payload_json` keeps the source row cells unchanged next to the normalized projection; `payload_sha256` is the SHA-256 (hex) of the UTF-8 JSON text of the source cells as `[column, value]` pairs sorted by column name (code-unit order), values exactly as read, not over the raw byte slice. The sort keeps the digest independent of column order and recomputable from the stored JSONB. Example: the cells `{"b":"2","a":"1"}` serialise to `[["a","1"],["b","2"]]` and hash to `5f13efef7cdd95e7a0171a4cc6ef643955a42f10ad9dd98c6b2f1f4e6903f7f5`. Document and line rows hash their own row; the line digest is kept in the line's `payload_json`. `retain_until` is 31 December of the document year plus 7; `legal_hold` comes from the file. Original number and date are kept; credit memos stay positive magnitudes.
+- **Replay.** An unchanged row is skipped. A changed source row for an existing document or line is an error `IMPORT_EVIDENCE_IMMUTABLE` and the record is not touched. A new line for a document that already has lines is also a conflict (frozen line set).
+- **Cost bearer.** `cost_bearer_label` maps to `CostBearer` when it is `CUSTOMER`, `WARRANTY`, `GOODWILL` or `INTERNAL`; any other label stays in the line payload only.
+- **Scope of the read API.** `OPEN_ITEM` rows (from the `LEGACY_OPEN_ITEM` import, restricted to `legacy_open_item.read`) are excluded from list, detail, PDF and legal hold. A changed `doc_type` for an existing external id is reported as `IMPORT_EVIDENCE_IMMUTABLE`, never as a second record.
+- **Follow-up (AUT-1221).** One issue covering: PDF ingest with `file_sha256` and the trigger migration; list indexes for `LegacyDocument` (`vehicle_id`, `customer_id`, `bill_to_customer_id` with `doc_date DESC, id DESC`); per-site access gating of the read API; a database guard against concurrent import jobs (the frozen-line-set and `doc_type` conflicts are only checked in the dry run, so run history imports one job at a time); several cost bearers per job in the detail.
+- **Runbook.** The line set of a document is frozen by its first lines run: a later line with a new `line_no` is `IMPORT_EVIDENCE_IMMUTABLE`. Import each document's lines in one job, and fix invalid lines before the first lines run, otherwise a purge is needed. `document_totals` are only computed for `LEGACY_INVOICE`; per-type counts for service orders are not reconciled by the import.
+- **Open points.** The original PDF bytes (`file_ref`/`file_sha256`) are not ingested by this import; `pdf_asset_name` only raises `IMPORT_LEGACY_PDF_PENDING`. The write-once trigger freezes `file_ref`, `file_sha256`, `customer_id` and `vehicle_id` after insert, so attaching a PDF later needs a trigger migration or a purge and re-import; this is follow-up work. AC 1 (`file_sha256` and original PDF) therefore stays open in AUT-629 ; it moved to AUT-1221 (PDF ingest, `file_sha256`, trigger migration). Per-site access gating of unassigned history is also not part of this change. `legal_entity_code` is read and required but not looked up: the legal entity comes from the site or the tenant's only legal entity.
+
+#### Control sums per year-month
+
+A `LEGACY_INVOICE` dry-run that carries the manifest (`options.migration_manifest`) reports `totals.document_totals`: net, VAT, gross and row count per year-month and document type (`INVOICE`, `CREDIT_MEMO`), the manifest control sum for the same bucket and the signed difference. A control bucket without any file row appears with zero totals, so a missing month shows as a difference. Rows in error are not counted. The upload does not block on a difference; the report is part of the job totals returned by the import API.
+
+#### Read API (`/api/legacy-documents`)
+
+| Method | Path | Notes |
+|--------|------|--------|
+| GET | `/legacy-documents` | Cursor list; filters `vehicle_id`, `customer_id` (sell-to or bill-to); roles OWNER, ADMIN, SALES, ACCOUNTING, DEMO |
+| GET | `/legacy-documents/:id` | Detail with lines grouped by job and the VAT buckets |
+| GET | `/legacy-documents/:id/pdf` | Original PDF when stored, else 404 |
+| PATCH | `/legacy-documents/:id/legal-hold` | OWNER/ADMIN only; the only mutable field; audited |
+
+The vehicle and customer detail pages show a read-only **Historie (Vorsystem)** tab with the label *Altbeleg aus Vorsystem, nicht in ACP erstellt*. **Korrektur als neues ACP-Dokument** opens a new draft sales order that references the legacy number in its notes; the legacy record is not changed.
+
 ## API (`/api/imports`)
 
 | Method | Path | Notes |

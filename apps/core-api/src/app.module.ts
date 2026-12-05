@@ -17,6 +17,7 @@ import { JwtAuthGuard } from './auth/jwt-auth.guard.js';
 import { AUTH_THROTTLER_OPTIONS } from './auth/auth-throttling.js';
 import { LANDING_DEMO_THROTTLER_OPTIONS } from './landing-demo-access/landing-demo-access.constants.js';
 import { LandingDemoAccessModule } from './landing-demo-access/landing-demo-access.module.js';
+import { ONLINE_BOOKING_THROTTLER_OPTIONS } from './online-booking/online-booking.constants.js';
 import { ESTIMATE_APPROVAL_THROTTLER_OPTIONS } from './workshop/public-estimate-approval/public-estimate-approval.constants.js';
 import { CONSENT_UNSUBSCRIBE_THROTTLER_OPTIONS } from './customer-consent/public-customer-consent-unsubscribe.constants.js';
 import { PublicEstimateApprovalHeadersMiddleware } from './workshop/public-estimate-approval/public-estimate-approval.headers.middleware.js';
@@ -41,6 +42,7 @@ import { InvoicesModule } from './invoices/invoices.module.js';
 import { CreditNotesModule } from './credit-notes/credit-notes.module.js';
 import { LaborModule } from './labor/labor.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
+import { LegacyDocumentModule } from './legacy-document/legacy-document.module.js';
 import { VehicleModule } from './vehicle/vehicle.module.js';
 import { VehicleStockModule } from './vehicle-stock/vehicle-stock.module.js';
 import { VehicleEquipmentModule } from './vehicle/equipment/vehicle-equipment.module.js';
@@ -85,6 +87,7 @@ import { SavedViewsModule } from './saved-views/saved-views.module.js';
 import { CustomFieldsModule } from './custom-fields/custom-fields.module.js';
 import { OnlineBookingModule } from './online-booking/online-booking.module.js';
 import { isSchedulerEnabled } from './scheduler/scheduler-enabled.js';
+import { TYRE_SET_RESOLVE_THROTTLER_OPTIONS } from './tyre-storage/tyre-set-resolve.throttling.js';
 import { SchedulerModule } from './scheduler/scheduler.module.js';
 
 @Module({
@@ -96,8 +99,10 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     ThrottlerModule.forRoot([
       AUTH_THROTTLER_OPTIONS,
       ESTIMATE_APPROVAL_THROTTLER_OPTIONS,
+      ONLINE_BOOKING_THROTTLER_OPTIONS,
       CONSENT_UNSUBSCRIBE_THROTTLER_OPTIONS,
       LANDING_DEMO_THROTTLER_OPTIONS,
+      TYRE_SET_RESOLVE_THROTTLER_OPTIONS,
     ]),
     DryRunModule,
     InventoryModule,
@@ -121,6 +126,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     LaborModule,
     CatalogModule,
     VehicleModule,
+    LegacyDocumentModule,
     VehicleStockModule,
     VehicleEquipmentModule,
     VehicleListingModule,

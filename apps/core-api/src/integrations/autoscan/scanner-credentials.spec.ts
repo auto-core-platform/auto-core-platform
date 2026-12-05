@@ -73,4 +73,34 @@ describe('scanner credentials', () => {
       ),
     ).resolves.toBe(false);
   });
+
+  it('checks only the access key when no token is presented (GetHealth)', async () => {
+    const credentials = createScannerCredentials(TENANT);
+    const digests = await hashScannerCredentials('int-1', credentials, pepper);
+
+    await expect(
+      verifyScannerCredentials(
+        'int-1',
+        { accessKey: credentials.accessKey },
+        digests,
+        pepper,
+      ),
+    ).resolves.toBe(true);
+    await expect(
+      verifyScannerCredentials(
+        'int-1',
+        { accessKey: 'wrong' },
+        digests,
+        pepper,
+      ),
+    ).resolves.toBe(false);
+    await expect(
+      verifyScannerCredentials(
+        'int-1',
+        { accessKey: credentials.accessKey },
+        null,
+        pepper,
+      ),
+    ).resolves.toBe(false);
+  });
 });

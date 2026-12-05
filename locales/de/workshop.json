@@ -93,6 +93,7 @@
     "invalidField": "Bitte prüfen Sie diesen Wert.",
     "treadMin": "Profiltiefe min. 0 mm",
     "treadMax": "Profiltiefe max. 20 mm",
+    "damages": "Schäden",
     "minimumTread": "Geringste Profiltiefe",
     "weightClass": "Gewichtsklasse",
     "weights": {
