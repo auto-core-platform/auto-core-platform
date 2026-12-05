@@ -724,6 +724,40 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
       "last_name": {
         "type": "string"
       },
+      "salutation": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "MR",
+              "MS",
+              "NEUTRAL",
+              "COMPANY"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "title_suffix": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "letter_salutation": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
       "email": {
         "type": [
           "string",
@@ -2889,6 +2923,40 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               "last_name": {
                 "type": "string"
               },
+              "salutation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "MR",
+                      "MS",
+                      "NEUTRAL",
+                      "COMPANY"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title_suffix": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "letter_salutation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "email": {
                 "type": [
                   "string",
@@ -3156,6 +3224,40 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               },
               "last_name": {
                 "type": "string"
+              },
+              "salutation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "MR",
+                      "MS",
+                      "NEUTRAL",
+                      "COMPANY"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title_suffix": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "letter_salutation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "email": {
                 "type": [
@@ -8669,6 +8771,40 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
             "last_name": {
               "type": "string"
             },
+            "salutation": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "MR",
+                    "MS",
+                    "NEUTRAL",
+                    "COMPANY"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title_suffix": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "letter_salutation": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
             "email": {
               "type": [
                 "string",
@@ -10477,6 +10613,40 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
       },
       "last_name": {
         "type": "string"
+      },
+      "salutation": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "MR",
+              "MS",
+              "NEUTRAL",
+              "COMPANY"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "title": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "title_suffix": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "letter_salutation": {
+        "type": [
+          "string",
+          "null"
+        ]
       },
       "email": {
         "type": [
@@ -12711,6 +12881,40 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "last_name": {
                 "type": "string"
               },
+              "salutation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "MR",
+                      "MS",
+                      "NEUTRAL",
+                      "COMPANY"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title_suffix": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "letter_salutation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
               "email": {
                 "type": [
                   "string",
@@ -12978,6 +13182,40 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               },
               "last_name": {
                 "type": "string"
+              },
+              "salutation": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "MR",
+                      "MS",
+                      "NEUTRAL",
+                      "COMPANY"
+                    ]
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "title_suffix": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "letter_salutation": {
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "email": {
                 "type": [
@@ -19524,6 +19762,40 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
             },
             "last_name": {
               "type": "string"
+            },
+            "salutation": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "enum": [
+                    "MR",
+                    "MS",
+                    "NEUTRAL",
+                    "COMPANY"
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "title": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "title_suffix": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "letter_salutation": {
+              "type": [
+                "string",
+                "null"
+              ]
             },
             "email": {
               "type": [

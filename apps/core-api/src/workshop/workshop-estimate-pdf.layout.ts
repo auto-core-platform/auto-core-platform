@@ -1,3 +1,4 @@
+import { buildRecipientName } from '../customer/customer-salutation.js';
 import type { WorkshopLineItemType } from '@prisma/client';
 import type { TFunction } from 'i18next';
 import {
@@ -189,9 +190,10 @@ function buildPartiesSection(
         ? t('estimate.taxNumberLine', { value: seller.tax_number })
         : `Steuernummer: ${seller.tax_number}`
       : null;
-  const customerName = [customer.first_name, customer.last_name]
-    .filter(Boolean)
-    .join(' ');
+  const customerName =
+    customer.type === 'COMPANY'
+      ? [customer.first_name, customer.last_name].filter(Boolean).join(' ')
+      : buildRecipientName(customer, resolveDocumentLanguage(snapshot));
   const providerLabel = t ? t('estimate.providerLabel') : 'Anbieter';
   const customerLabel = t ? t('estimate.customerLabel') : 'Kunde';
   const vehicleLabel = t ? t('estimate.vehicleLabel') : 'Fahrzeug';

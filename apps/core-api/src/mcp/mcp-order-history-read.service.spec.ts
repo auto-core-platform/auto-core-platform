@@ -119,6 +119,26 @@ describe('McpOrderHistoryReadService', () => {
       ]);
     });
 
+    it('includes the salutation, title and letter salutation fields', async () => {
+      const detail = await customerService.findOne();
+      customerService.findOne.mockResolvedValue({
+        ...detail,
+        salutation: 'MR',
+        title: 'Dr.',
+        title_suffix: 'BSc',
+        letter_salutation: 'Lieber Max',
+      });
+
+      const result = await service.getCustomer({ customer_id: CUSTOMER_ID });
+
+      expect(result).toMatchObject({
+        salutation: 'MR',
+        title: 'Dr.',
+        title_suffix: 'BSc',
+        letter_salutation: 'Lieber Max',
+      });
+    });
+
     it('returns the default bill-to customer id (AUT-638)', async () => {
       const detail = await customerService.findOne();
       customerService.findOne.mockResolvedValue({
