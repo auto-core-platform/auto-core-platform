@@ -129,18 +129,22 @@ export function useLaborPriceGroups(enabled = true) {
   })
 }
 
+async function sendPriceGroup(url: string, method: 'POST' | 'PATCH', data: unknown) {
+  const res = await fetchWithAuth(url, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(data),
+  })
+  if (!res.ok) await throwHttpError(res, i18n.t('settings:labor.priceGroups.toast.saveFailed'))
+  return (await res.json()) as LaborPriceGroup
+}
+
+/** Creates a group, or updates it when `id` is given. */
 export function useSaveLaborPriceGroup() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async ({ id, data }: { id?: string; data: CreateLaborPriceGroupPayload | UpdateLaborPriceGroupPayload }) => {
-      const res = await fetchWithAuth(id ? `${LABOR_API}/price-groups/${id}` : `${LABOR_API}/price-groups`, {
-        method: id ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(data),
-      })
-      if (!res.ok) await throwHttpError(res, i18n.t('settings:labor.priceGroups.toast.saveFailed'))
-      return (await res.json()) as LaborPriceGroup
-    },
+    mutationFn: ({ id, data }: { id?: string; data: CreateLaborPriceGroupPayload | UpdateLaborPriceGroupPayload }) =>
+      id ? sendPriceGroup(`${LABOR_API}/price-groups/${id}`, 'PATCH', data) : sendPriceGroup(`${LABOR_API}/price-groups`, 'POST', data),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: laborKeys.priceGroups() })
     },

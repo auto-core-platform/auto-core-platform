@@ -111,6 +111,8 @@
     "CUSTOMER_IDENTITY_INCOMPLETE": "Customer identity is incomplete for invoice issuance.",
     "CUSTOMER_IS_BILL_TO": "This customer is the bill-to on orders. Remove it there first.",
     "CUSTOMER_NO_CHANGES": "CUSTOMER_NO_CHANGES: the submitted changes match the current customer data",
+    "CUSTOMER_PRICE_GROUP_INACTIVE": "Customer price group inactive.",
+    "CUSTOMER_PRICE_GROUP_NOT_FOUND": "Customer price group not found.",
     "CUSTOMER_PROPOSAL_INVALID": "CUSTOMER_PROPOSAL_INVALID: not a customer create proposal",
     "CUSTOMER_RETENTION_BLOCKS_DELETE": "This customer cannot be deleted while contact preferences or consent proof are retained. Use erasure processing or wait for the retention period to end.",
     "CUSTOMER_STALE_PROPOSAL": "Customer stale proposal.",
