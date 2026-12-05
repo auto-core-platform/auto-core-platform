@@ -24,6 +24,7 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
 import type { Customer } from '@/api/types'
+import { missingCustomerNameField } from './customer-name-rules'
 import { useAuthSession } from '@/api/auth-session'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { canEditCustomerBlock } from '@/access/legacy-roles'
@@ -147,6 +148,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                 <FormField
                                     control={form.control}
                                     name="company_name"
+                                    rules={{ validate: (_value, values) => missingCustomerNameField(values) !== 'company_name' || t('dialog.errors.companyNameRequired') }}
                                     render={({ field }) => (
                                         <FormItem className="sm:col-span-2">
                                             <FormLabel>{t('dialog.companyName')}</FormLabel>
@@ -190,6 +192,7 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                             <FormField
                                 control={form.control}
                                 name="last_name"
+                                rules={{ validate: (_value, values) => missingCustomerNameField(values) !== 'last_name' || t('dialog.errors.nameRequired') }}
                                 render={({ field }) => (
                                     <FormItem>
                                         <FormLabel>{t('dialog.lastName')}</FormLabel>

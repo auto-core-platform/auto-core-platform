@@ -237,7 +237,9 @@
     "checkFields": "Bitte die markierten Felder prüfen.",
     "errors": {
       "email": "Bitte eine gültige E-Mail-Adresse eingeben oder das Feld leer lassen.",
-      "invalid": "Bitte diese Angabe prüfen."
+      "invalid": "Bitte diese Angabe prüfen.",
+      "nameRequired": "Bitte Nachnamen oder Vornamen eingeben.",
+      "companyNameRequired": "Bitte Firmennamen eingeben."
     },
     "type": "Typ",
     "selectType": "Typ wählen",

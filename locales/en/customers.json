@@ -237,7 +237,9 @@
     "checkFields": "Please check the marked fields.",
     "errors": {
       "email": "Please enter a valid e-mail address or leave the field empty.",
-      "invalid": "Please check this entry."
+      "invalid": "Please check this entry.",
+      "nameRequired": "Please enter a last or first name.",
+      "companyNameRequired": "Please enter a company name."
     },
     "type": "Type",
     "selectType": "Select type",

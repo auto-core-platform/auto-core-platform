@@ -79,6 +79,8 @@ export const CANONICAL_EN_MESSAGES = {
     'First registration must be more than one year before handover.',
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
+  CUSTOMER_NAME_REQUIRED:
+    'Enter a name: last or first name, or the company name for companies.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   IMPORT_AMBIGUOUS_VENDOR:

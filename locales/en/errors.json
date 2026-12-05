@@ -110,6 +110,7 @@
     "CUSTOMER_HAS_VEHICLE_PARTIES": "This customer is still listed on a vehicle. End the party first.",
     "CUSTOMER_IDENTITY_INCOMPLETE": "Customer identity is incomplete for invoice issuance.",
     "CUSTOMER_IS_BILL_TO": "This customer is the bill-to on orders. Remove it there first.",
+    "CUSTOMER_NAME_REQUIRED": "Enter a name: last or first name, or the company name for companies.",
     "CUSTOMER_NO_CHANGES": "CUSTOMER_NO_CHANGES: the submitted changes match the current customer data",
     "CUSTOMER_PROPOSAL_INVALID": "CUSTOMER_PROPOSAL_INVALID: not a customer create proposal",
     "CUSTOMER_RETENTION_BLOCKS_DELETE": "This customer cannot be deleted while contact preferences or consent proof are retained. Use erasure processing or wait for the retention period to end.",

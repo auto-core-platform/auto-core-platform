@@ -118,6 +118,7 @@
   "CUSTOM_FIELD_UNKNOWN_OR_ARCHIVED": "Dieses eigene Feld ist unbekannt oder archiviert.",
   "CUSTOM_FIELD_VALUE_INVALID": "Der Wert für dieses eigene Feld ist ungültig.",
   "CUSTOMER_VAT_ID_INVALID": "Die UID ist ungültig. Bitte prüfen Sie das Format für Österreich oder Deutschland.",
+  "CUSTOMER_NAME_REQUIRED": "Bitte einen Namen eingeben: Nachname oder Vorname, bei Firmen den Firmennamen.",
   "DEVICE_BINDING_MISMATCH": "Gerätebindung stimmt nicht überein.",
   "DRY_RUN_NOT_SUPPORTED": "Probelauf wird nicht unterstützt.",
   "DUPLICATE_CUSTOMER": "Ein Kunde mit derselben E-Mail oder UID existiert bereits.",

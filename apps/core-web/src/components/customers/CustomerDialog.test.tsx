@@ -275,6 +275,78 @@ describe('CustomerDialog optional e-mail and refused fields (AUT-800)', () => {
     expect(createCustomer.mock.calls[0][0].email).toBeUndefined()
   })
 
+  it('refuses an empty form with a field message, keeps the dialog open and sends nothing', async () => {
+    const createCustomer = vi.fn().mockResolvedValue({ id: 'cust-9' })
+    const onOpenChange = vi.fn()
+    mockMutations({ create: createCustomer })
+
+    render(
+      <MemoryRouter>
+        <CustomerDialog open={true} onOpenChange={onOpenChange} />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.email), { target: { value: 'ada@example.test' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
+
+    expect(await screen.findByText(deCustomers.dialog.errors.nameRequired)).toBeTruthy()
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByLabelText(deCustomers.dialog.lastName)))
+    expect((screen.getByLabelText(deCustomers.dialog.email) as HTMLInputElement).value).toBe('ada@example.test')
+    expect(createCustomer).not.toHaveBeenCalled()
+    expect(onOpenChange).not.toHaveBeenCalledWith(false)
+  })
+
+  it('refuses a name made of spaces only', async () => {
+    const createCustomer = vi.fn().mockResolvedValue({ id: 'cust-9' })
+    mockMutations({ create: createCustomer })
+
+    render(
+      <MemoryRouter>
+        <CustomerDialog open={true} onOpenChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: '   ' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
+
+    expect(await screen.findByText(deCustomers.dialog.errors.nameRequired)).toBeTruthy()
+    expect(createCustomer).not.toHaveBeenCalled()
+  })
+
+  it('saves a private customer with only a last name', async () => {
+    const createCustomer = vi.fn().mockResolvedValue({ id: 'cust-9' })
+    mockMutations({ create: createCustomer })
+
+    render(
+      <MemoryRouter>
+        <CustomerDialog open={true} onOpenChange={vi.fn()} />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.lastName), { target: { value: 'Muster' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.createCustomer }))
+
+    await waitFor(() => expect(createCustomer).toHaveBeenCalled())
+    expect(createCustomer.mock.calls[0][0]).toMatchObject({ first_name: '', last_name: 'Muster' })
+  })
+
+  it('refuses a company without a company name', async () => {
+    const updateCustomer = vi.fn().mockResolvedValue({ id: 'cust-1' })
+    mockMutations({ update: updateCustomer })
+
+    render(
+      <MemoryRouter>
+        <CustomerDialog
+          open={true}
+          onOpenChange={vi.fn()}
+          customer={{ id: 'cust-1', type: 'COMPANY', company_name: 'Muster GmbH', first_name: 'Max', last_name: 'Muster' } as never}
+        />
+      </MemoryRouter>,
+    )
+    fireEvent.change(screen.getByLabelText(deCustomers.dialog.companyName), { target: { value: '  ' } })
+    fireEvent.click(screen.getByRole('button', { name: deCustomers.dialog.saveChanges }))
+
+    expect(await screen.findByText(deCustomers.dialog.errors.companyNameRequired)).toBeTruthy()
+    expect(updateCustomer).not.toHaveBeenCalled()
+  })
+
   it('clears the e-mail of an existing customer with null when the field is emptied', async () => {
     const updateCustomer = vi.fn().mockResolvedValue({ id: 'cust-1' })
     mockMutations({ update: updateCustomer })
