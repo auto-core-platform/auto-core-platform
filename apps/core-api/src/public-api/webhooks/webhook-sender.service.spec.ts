@@ -2,7 +2,6 @@ import { verifyWebhook } from './standard-webhooks.js';
 import type { WebhookNetwork, WebhookPostRequest } from './webhook-network.js';
 import {
   WEBHOOK_MAX_BODY_BYTES,
-  WEBHOOK_TIMEOUT_MS,
   WebhookSenderService,
 } from './webhook-sender.service.js';
 import { generateWebhookSecret } from './webhook-secret-envelope.js';
@@ -43,7 +42,8 @@ describe('WebhookSenderService', () => {
     expect(sent.address).toBe(PUBLIC_IP);
     expect(sent.hostname).toBe('hooks.example.com');
     expect(sent.path).toBe('/in?x=1');
-    expect(sent.timeoutMs).toBe(WEBHOOK_TIMEOUT_MS);
+    expect(sent.port).toBe(443);
+    expect(sent.signal.aborted).toBe(false);
     expect(verifyWebhook([secret], sent.headers, BODY, NOW)).toBe(true);
   });
 
@@ -132,6 +132,23 @@ describe('WebhookSenderService', () => {
         NOW,
       ),
     ).resolves.toEqual({ outcome: 'NETWORK_ERROR', statusCode: null });
+  });
+
+  it('reports a resolve that runs into the deadline as TIMEOUT', async () => {
+    const network = {
+      resolve: jest.fn(() => Promise.reject(new Error('WEBHOOK_TIMEOUT'))),
+      post: jest.fn(),
+    };
+
+    const result = await new WebhookSenderService(network).send(
+      'https://example.com/',
+      [secret],
+      BODY,
+      NOW,
+    );
+
+    expect(result).toEqual({ outcome: 'TIMEOUT', statusCode: null });
+    expect(network.post).not.toHaveBeenCalled();
   });
 
   it('refuses a body over the size cap', async () => {

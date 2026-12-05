@@ -26,6 +26,10 @@ describe('webhook target policy (SSRF)', () => {
     'fe80::1',
     '::ffff:127.0.0.1',
     '::ffff:7f00:1',
+    '::7f00:1',
+    '2002:7f00:1::1',
+    '64:ff9b:1::1',
+    '192.88.99.1',
     '64:ff9b::7f00:1',
     'not-an-ip',
   ])('blocks %s', (address) => {

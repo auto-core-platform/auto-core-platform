@@ -1,10 +1,15 @@
 import { randomUUID } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { signWebhook } from './standard-webhooks.js';
-import { WEBHOOK_NETWORK, type WebhookNetwork } from './webhook-network.js';
+import {
+  WEBHOOK_NETWORK,
+  WEBHOOK_TIMEOUT_ERROR,
+  type WebhookNetwork,
+} from './webhook-network.js';
 import {
   checkWebhookUrl,
   isBlockedWebhookAddress,
+  WEBHOOK_HTTPS_PORT,
 } from './webhook-target-policy.js';
 
 export const WEBHOOK_TIMEOUT_MS = 10_000;
@@ -50,7 +55,8 @@ export class WebhookSenderService {
       return failure('PAYLOAD_TOO_LARGE');
     }
 
-    const address = await this.resolvePublicAddress(target.hostname);
+    const signal = AbortSignal.timeout(WEBHOOK_TIMEOUT_MS);
+    const address = await this.resolvePublicAddress(target.hostname, signal);
     if (typeof address !== 'string') {
       return address;
     }
@@ -60,6 +66,7 @@ export class WebhookSenderService {
       const { status } = await this.network.post({
         address,
         hostname: target.hostname,
+        port: Number(WEBHOOK_HTTPS_PORT),
         path: `${target.url.pathname}${target.url.search}`,
         headers: {
           'content-type': 'application/json',
@@ -67,33 +74,36 @@ export class WebhookSenderService {
           ...signature,
         },
         body,
-        timeoutMs: WEBHOOK_TIMEOUT_MS,
+        signal,
       });
       return classifyStatus(status);
     } catch (error) {
-      return failure(
-        error instanceof Error && error.message === 'WEBHOOK_TIMEOUT'
-          ? 'TIMEOUT'
-          : 'NETWORK_ERROR',
-      );
+      return failure(errorOutcome(error));
     }
   }
 
   /** The vetted IP to pin, or the failure result. Every DNS answer must be public, not only the first. */
   private async resolvePublicAddress(
     hostname: string,
+    signal: AbortSignal,
   ): Promise<string | WebhookSendResult> {
     let addresses: string[];
     try {
-      addresses = await this.network.resolve(hostname);
-    } catch {
-      return failure('NETWORK_ERROR');
+      addresses = await this.network.resolve(hostname, signal);
+    } catch (error) {
+      return failure(errorOutcome(error));
     }
     if (addresses.length === 0 || addresses.some(isBlockedWebhookAddress)) {
       return failure('BLOCKED_TARGET');
     }
     return addresses[0];
   }
+}
+
+function errorOutcome(error: unknown): WebhookSendOutcome {
+  return error instanceof Error && error.message === WEBHOOK_TIMEOUT_ERROR
+    ? 'TIMEOUT'
+    : 'NETWORK_ERROR';
 }
 
 function classifyStatus(status: number): WebhookSendResult {
