@@ -1,5 +1,4 @@
 import { PrismaService } from '../prisma/prisma.service.js';
-import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { WorkshopPublicAppointmentSlotService } from './workshop-public-appointment-slot.service.js';
 import type { WorkshopSettingsService } from './workshop-settings.service.js';
 
@@ -55,16 +54,40 @@ function build(
   };
   const service = new WorkshopPublicAppointmentSlotService(
     prisma as unknown as PrismaService,
-    { getTenantId: () => Promise.resolve('tenant-1') } as TenantContextService,
     settings as unknown as WorkshopSettingsService,
   );
   return { service, prisma };
 }
 
 describe('WorkshopPublicAppointmentSlotService', () => {
+  it('scopes every query to the explicit tenant and site and holds no request context', async () => {
+    const { service, prisma } = build();
+    await service.listSlots('tenant-x', 'site-x', {
+      from: start(3).toISOString(),
+      to: new Date(start(3).getTime() + DAY_MS).toISOString(),
+      durationMinutes: 60,
+    });
+    for (const query of [
+      prisma.bay.findMany,
+      prisma.workshopHoliday.findMany,
+      prisma.workshopOrder.findMany,
+    ]) {
+      expect(query).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            tenant_id: 'tenant-x',
+            site_id: 'site-x',
+          }),
+        }),
+      );
+    }
+    // Built with prisma and settings only: there is no context to read.
+    expect(service.constructor.length).toBe(2);
+  });
+
   it('picks the first bay in sort order and no hold is written', async () => {
     const { service } = build();
-    const window = await service.resolveWindow('site-1', {
+    const window = await service.resolveWindow('tenant-1', 'site-1', {
       startAt: start(3),
       durationMinutes: 60,
     });
@@ -87,7 +110,7 @@ describe('WorkshopPublicAppointmentSlotService', () => {
     const one = build({ orders: [booked('bay-a')] });
     expect(
       (
-        await one.service.resolveWindow('site-1', {
+        await one.service.resolveWindow('tenant-1', 'site-1', {
           startAt: at,
           durationMinutes: 60,
         })
@@ -96,7 +119,10 @@ describe('WorkshopPublicAppointmentSlotService', () => {
 
     const all = build({ orders: [booked('bay-a'), booked('bay-b')] });
     await expect(
-      all.service.resolveWindow('site-1', { startAt: at, durationMinutes: 60 }),
+      all.service.resolveWindow('tenant-1', 'site-1', {
+        startAt: at,
+        durationMinutes: 60,
+      }),
     ).rejects.toMatchObject({
       response: { code: 'PUBLIC_API_SLOT_UNAVAILABLE' },
     });
@@ -113,7 +139,10 @@ describe('WorkshopPublicAppointmentSlotService', () => {
   ])('reports %s as one 422 reason', async (reason, at) => {
     const { service } = build();
     await expect(
-      service.resolveWindow('site-1', { startAt: at(), durationMinutes: 60 }),
+      service.resolveWindow('tenant-1', 'site-1', {
+        startAt: at(),
+        durationMinutes: 60,
+      }),
     ).rejects.toMatchObject({
       response: { code: 'PUBLIC_API_APPOINTMENT_INVALID', reason },
     });
@@ -122,17 +151,17 @@ describe('WorkshopPublicAppointmentSlotService', () => {
   it('rounds the type duration up to the site grid and refuses an inactive type', async () => {
     const found = build({ type: { default_duration_minutes: 45 } });
     expect(
-      await found.service.resolveDurationMinutes('site-1', {
+      await found.service.resolveDurationMinutes('tenant-1', 'site-1', {
         appointmentTypeId: 'type-1',
       }),
     ).toBe(60);
     await expect(
-      build().service.resolveDurationMinutes('site-1', {
+      build().service.resolveDurationMinutes('tenant-1', 'site-1', {
         appointmentTypeId: 'type-1',
       }),
     ).rejects.toMatchObject({ response: { reason: 'TYPE_INACTIVE' } });
     await expect(
-      build().service.resolveDurationMinutes('site-1', {}),
+      build().service.resolveDurationMinutes('tenant-1', 'site-1', {}),
     ).rejects.toMatchObject({ response: { reason: 'DURATION_REQUIRED' } });
   });
 
@@ -147,7 +176,7 @@ describe('WorkshopPublicAppointmentSlotService', () => {
 
     it('resolves the free bay when the first bay is held', async () => {
       const { service } = build({ holds: [hold] });
-      const window = await service.resolveWindow('site-1', {
+      const window = await service.resolveWindow('tenant-1', 'site-1', {
         startAt: at,
         durationMinutes: 60,
       });
@@ -156,7 +185,7 @@ describe('WorkshopPublicAppointmentSlotService', () => {
 
     it('does not list the held window on the held bay', async () => {
       const { service } = build({ holds: [hold] });
-      const result = await service.listSlots('site-1', {
+      const result = await service.listSlots('tenant-1', 'site-1', {
         from: new Date(at.getTime() - HOUR_MS).toISOString(),
         to: new Date(at.getTime() + 3 * HOUR_MS).toISOString(),
         durationMinutes: 60,
@@ -172,7 +201,10 @@ describe('WorkshopPublicAppointmentSlotService', () => {
         holds: [hold, { ...hold, id: 'req-2', bay_id: 'bay-b' }],
       });
       await expect(
-        service.resolveWindow('site-1', { startAt: at, durationMinutes: 60 }),
+        service.resolveWindow('tenant-1', 'site-1', {
+          startAt: at,
+          durationMinutes: 60,
+        }),
       ).rejects.toMatchObject({ status: 409 });
     });
   });

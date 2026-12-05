@@ -35,7 +35,10 @@ import {
   parseAltchaPayload,
   type AltchaChallenge,
 } from './online-booking-altcha.js';
-import { assertWithinOnlineLimits } from './online-booking-limits.js';
+import {
+  assertWithinOnlineLimits,
+  type PublicBookingSite,
+} from './online-booking-limits.js';
 import {
   hashVerifyPayload,
   normalizeEmail,
@@ -47,13 +50,12 @@ import {
   hashOtpCode,
   otpMatches,
 } from './online-booking-otp.js';
-import {
-  OnlineBookingPublicLookup,
-  type PublicBookingSite,
-} from './online-booking-public.lookup.js';
+import { PublicOnlineBookingLookup } from './public-online-booking.lookup.js';
 import {
   IDEMPOTENCY_KEY_PATTERN,
   ONLINE_BOOKING_CAPTCHA_INVALID_CODE,
+  ONLINE_BOOKING_NOT_FOUND,
+  PUBLIC_SLUG_PATTERN,
   ONLINE_BOOKING_IDEMPOTENCY_CONFLICT_CODE,
   ONLINE_BOOKING_OTP_EXPIRED_CODE,
   ONLINE_BOOKING_OTP_INVALID_CODE,
@@ -118,7 +120,7 @@ function holdView(
 export class OnlineBookingRequestService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly lookup: OnlineBookingPublicLookup,
+    private readonly lookup: PublicOnlineBookingLookup,
     private readonly tenantContext: TenantContextService,
     private readonly settingsService: WorkshopSettingsService,
     private readonly scheduleService: WorkshopScheduleService,
@@ -127,12 +129,14 @@ export class OnlineBookingRequestService {
 
   /** Unknown slug, flag off, inactive tenant or site: one and the same 404. */
   async resolveSite(slug: string): Promise<PublicBookingSite> {
-    const site = await this.lookup.findBySlug(slug);
-    if (!site) {
-      throw new NotFoundException('Not found');
+    const found = PUBLIC_SLUG_PATTERN.test(slug)
+      ? await this.lookup.findBySlug(slug)
+      : null;
+    if (!found?.onlineBookingEnabled) {
+      throw new NotFoundException(ONLINE_BOOKING_NOT_FOUND);
     }
-    this.tenantContext.setPublicOnlineBookingTenant(site.tenantId);
-    return site;
+    this.tenantContext.setPublicOnlineBookingTenant(found.tenantId);
+    return { tenantId: found.tenantId, siteId: found.siteId, ...found.limits };
   }
 
   async createChallenge(
@@ -160,7 +164,7 @@ export class OnlineBookingRequestService {
       select: { id: true },
     });
     if (!type) {
-      throw new NotFoundException('Not found');
+      throw new NotFoundException(ONLINE_BOOKING_NOT_FOUND);
     }
     const requestId = randomUUID();
     const code = generateOtpCode();
@@ -478,7 +482,7 @@ export class OnlineBookingRequestService {
       select: { default_duration_minutes: true },
     });
     if (!type) {
-      throw new NotFoundException('Not found');
+      throw new NotFoundException(ONLINE_BOOKING_NOT_FOUND);
     }
     const settings = await this.settingsService.getSettingsForSite(
       tenantId,

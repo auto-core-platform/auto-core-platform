@@ -19093,6 +19093,39 @@
         ]
       }
     },
+    "/api/tyre-sets/prepare": {
+      "get": {
+        "operationId": "TyreStorageController_prepareList",
+        "parameters": [
+          {
+            "name": "date",
+            "required": false,
+            "in": "query",
+            "description": "Target day (site time zone). Defaults to the lead time in working days.",
+            "schema": {
+              "example": "2026-12-07",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyrePrepareListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Tyre jobs of the target day (Morgen vorbereiten)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
     "/api/tyre-sets/by-customer/{customerId}": {
       "get": {
         "operationId": "TyreStorageController_byCustomer",
@@ -19858,6 +19891,93 @@
           }
         },
         "summary": "Record a tyre condition inspection (technicians allowed)",
+        "tags": [
+          "tyre-sets"
+        ]
+      }
+    },
+    "/api/tyre-sets/{id}/preparations": {
+      "put": {
+        "operationId": "TyreStorageController_tickPreparation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TyrePrepareTickDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyrePreparationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Mark a stored set as prepared for an order",
+        "tags": [
+          "tyre-sets"
+        ]
+      },
+      "delete": {
+        "operationId": "TyreStorageController_untickPreparation",
+        "parameters": [
+          {
+            "name": "expectedPreparedAt",
+            "required": true,
+            "in": "query",
+            "description": "preparedAt as returned by the list.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "workshopOrderId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TyrePreparationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Undo the prepared mark (the row is kept)",
         "tags": [
           "tyre-sets"
         ]
@@ -21015,6 +21135,74 @@
         "summary": "Update an appointment type",
         "tags": [
           "online-booking"
+        ]
+      }
+    },
+    "/api/public/online-booking/{slug}/slots": {
+      "get": {
+        "description": "Start and end times only. Window of at most 8 days. Unknown slug, disabled online booking and unknown type all answer 404.",
+        "operationId": "PublicOnlineBookingController_listSlots",
+        "parameters": [
+          {
+            "name": "appointmentTypeId",
+            "required": true,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": true,
+            "in": "query",
+            "description": "Range start as an ISO-8601 instant",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": true,
+            "in": "query",
+            "description": "Range end as an ISO-8601 instant, at most 8 days after from",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicSlotsResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "The window is invalid."
+          },
+          "404": {
+            "description": "Not available."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Free start times of one appointment type",
+        "tags": [
+          "public-online-booking"
         ]
       }
     },
@@ -47436,6 +47624,124 @@
           "data"
         ]
       },
+      "TyrePrepareItemDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "orderNumber": {
+            "type": "string"
+          },
+          "scheduledStartAt": {
+            "type": "string"
+          },
+          "bayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "plate": {
+            "type": "string",
+            "nullable": true
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "tyreSetId": {
+            "type": "string"
+          },
+          "setLabel": {
+            "type": "string"
+          },
+          "season": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TyreSeason"
+              }
+            ]
+          },
+          "locationCode": {
+            "type": "string",
+            "nullable": true
+          },
+          "binLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "worstStatus": {
+            "type": "string",
+            "nullable": true,
+            "enum": [
+              "GOOD",
+              "RECOMMENDED",
+              "URGENT"
+            ],
+            "description": "Worst wheel status of the latest measurement (urgency)."
+          },
+          "dotWarning": {
+            "type": "boolean"
+          },
+          "setSource": {
+            "type": "string",
+            "enum": [
+              "ORDER_LINK",
+              "SEASON",
+              "ALL_STORED"
+            ]
+          },
+          "prepared": {
+            "type": "boolean"
+          },
+          "preparedAt": {
+            "type": "string",
+            "nullable": true,
+            "description": "Send back as expectedPreparedAt when unticking."
+          }
+        },
+        "required": [
+          "workshopOrderId",
+          "orderNumber",
+          "scheduledStartAt",
+          "customerName",
+          "tyreSetId",
+          "setLabel",
+          "season",
+          "dotWarning",
+          "setSource",
+          "prepared"
+        ]
+      },
+      "TyrePrepareListResponseDto": {
+        "type": "object",
+        "properties": {
+          "targetDate": {
+            "type": "string",
+            "example": "2026-12-07"
+          },
+          "leadWorkingDays": {
+            "type": "number"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "OK",
+              "TYRE_PREPARE_TOO_MANY"
+            ]
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TyrePrepareItemDto"
+            }
+          }
+        },
+        "required": [
+          "targetDate",
+          "leadWorkingDays",
+          "state",
+          "items"
+        ]
+      },
       "TyreSetPaginatedResponseDto": {
         "type": "object",
         "properties": {
@@ -47792,6 +48098,40 @@
             "format": "date-time"
           }
         }
+      },
+      "TyrePrepareTickDto": {
+        "type": "object",
+        "properties": {
+          "workshopOrderId": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workshopOrderId"
+        ]
+      },
+      "TyrePreparationResponseDto": {
+        "type": "object",
+        "properties": {
+          "tyreSetId": {
+            "type": "string"
+          },
+          "workshopOrderId": {
+            "type": "string"
+          },
+          "prepared": {
+            "type": "boolean"
+          },
+          "preparedAt": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "tyreSetId",
+          "workshopOrderId",
+          "prepared"
+        ]
       },
       "CreateTyreMeasurementDto": {
         "type": "object",
@@ -48915,6 +49255,63 @@
             "type": "boolean"
           }
         }
+      },
+      "PublicAppointmentTypeDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "durationMinutes": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "durationMinutes"
+        ]
+      },
+      "PublicSlotDto": {
+        "type": "object",
+        "properties": {
+          "startAt": {
+            "type": "string"
+          },
+          "endAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "startAt",
+          "endAt"
+        ]
+      },
+      "PublicSlotsResponseDto": {
+        "type": "object",
+        "properties": {
+          "timezone": {
+            "type": "string"
+          },
+          "appointmentType": {
+            "$ref": "#/components/schemas/PublicAppointmentTypeDto"
+          },
+          "slots": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PublicSlotDto"
+            }
+          }
+        },
+        "required": [
+          "timezone",
+          "appointmentType",
+          "slots"
+        ]
       },
       "AltchaChallengeResponseDto": {
         "type": "object",

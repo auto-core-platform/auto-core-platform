@@ -170,15 +170,19 @@ function extractEntityId(value: unknown): string | undefined {
   return undefined;
 }
 
+const SYSTEM_ACTOR_ROLES: ReadonlySet<string> = new Set([
+  'worker',
+  PUBLIC_ESTIMATE_APPROVAL_ROLE,
+  PUBLIC_ONLINE_BOOKING_ROLE,
+]);
+
 function resolveActorType(
   user?: AuthenticatedUser,
   requestMeta?: RequestMeta,
 ): 'USER' | 'SYSTEM' | 'MIGRATION' {
   if (
     requestMeta?.source === 'JOB' ||
-    user?.role === 'worker' ||
-    user?.role === PUBLIC_ESTIMATE_APPROVAL_ROLE ||
-    user?.role === PUBLIC_ONLINE_BOOKING_ROLE
+    (user?.role !== undefined && SYSTEM_ACTOR_ROLES.has(user.role))
   ) {
     return 'SYSTEM';
   }

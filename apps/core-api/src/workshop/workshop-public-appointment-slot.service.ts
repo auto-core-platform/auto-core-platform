@@ -1,19 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
-import { TenantContextService } from '../common/services/tenant-context.service.js';
 import {
   appointmentInvalid,
   slotUnavailable,
 } from './workshop-public-appointment.errors.js';
-import { findOccupyingHolds } from './workshop-booking-holds.js';
-import type { PlannerBookableOrder } from './workshop-planner.bookings.js';
 import {
-  plannerBayFilter,
-  plannerOrderFilter,
-} from './workshop-planner.queries.js';
+  loadSiteSlotData,
+  roundUpToSlotGrid,
+} from './workshop-planner.slot-data.js';
 import {
   findWorkshopSlots,
-  type FindWorkshopSlotsInput,
   type WorkshopSlotCandidate,
 } from './workshop-planner.slots.js';
 import { parsePlannerRange } from './workshop-planner.window.js';
@@ -31,30 +27,24 @@ export type PublicAppointmentWindow = {
   slotMinutes: number;
 };
 
-type SiteSlotData = Omit<FindWorkshopSlotsInput, 'range' | 'durationMinutes'>;
-
-function roundUpToGrid(minutes: number, slotMinutes: number): number {
-  return Math.ceil(minutes / slotMinutes) * slotMinutes;
-}
-
 /**
  * Slot checks of the public appointment API. They use the planner slot engine with an explicit site,
- * because an API key has no ambient site (ADR-0042 sections 1 and 4). Nothing here writes.
+ * because an API key has no ambient site (ADR-0042 sections 1 and 4). Tenant and site are explicit arguments of
+ * every method; the service never reads the request context. Nothing here writes.
  */
 @Injectable()
 export class WorkshopPublicAppointmentSlotService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly tenantContext: TenantContextService,
     private readonly settings: WorkshopSettingsService,
   ) {}
 
   /** Duration in minutes of the request, rounded up to the site grid. */
   async resolveDurationMinutes(
+    tenantId: string,
     siteId: string,
     input: { appointmentTypeId?: string; durationMinutes?: number },
   ): Promise<number> {
-    const tenantId = await this.tenantContext.getTenantId();
     const site = await this.settings.getSettingsForSite(tenantId, siteId);
     let minutes = input.durationMinutes;
     if (input.appointmentTypeId) {
@@ -74,11 +64,12 @@ export class WorkshopPublicAppointmentSlotService {
     if (!minutes) {
       throw appointmentInvalid('DURATION_REQUIRED');
     }
-    return roundUpToGrid(minutes, site.slot_minutes);
+    return roundUpToSlotGrid(minutes, site.slot_minutes);
   }
 
   /** Free bay windows of a site inside a planner range (at most 8 days). */
   async listSlots(
+    tenantId: string,
     siteId: string,
     input: { from: string; to: string; durationMinutes: number },
   ): Promise<{
@@ -87,12 +78,12 @@ export class WorkshopPublicAppointmentSlotService {
     slots: WorkshopSlotCandidate[];
   }> {
     const range = parsePlannerRange(input);
-    const data = await this.loadSiteData(siteId, range);
+    const data = await this.loadSiteData(tenantId, siteId, range);
     return {
       slotMinutes: data.slotMinutes,
       timezone: data.timeZone,
       slots: findWorkshopSlots({
-        ...data.slotInput,
+        ...data,
         range,
         durationMinutes: input.durationMinutes,
       }),
@@ -104,6 +95,7 @@ export class WorkshopPublicAppointmentSlotService {
    * window is valid but every bay is taken. Holds are not written (ADR-0042 section 4).
    */
   async resolveWindow(
+    tenantId: string,
     siteId: string,
     input: { startAt: Date; durationMinutes: number },
   ): Promise<PublicAppointmentWindow> {
@@ -117,9 +109,9 @@ export class WorkshopPublicAppointmentSlotService {
     }
     const endAt = new Date(startMs + input.durationMinutes * 60_000);
     const range = { from: input.startAt, to: endAt };
-    const data = await this.loadSiteData(siteId, range);
+    const data = await this.loadSiteData(tenantId, siteId, range);
     const slotInput = {
-      ...data.slotInput,
+      ...data,
       range,
       durationMinutes: input.durationMinutes,
     };
@@ -156,65 +148,14 @@ export class WorkshopPublicAppointmentSlotService {
     throw appointmentInvalid(coversStart ? 'OFF_GRID' : 'OUTSIDE_HOURS');
   }
 
-  private async loadSiteData(
+  private loadSiteData(
+    tenantId: string,
     siteId: string,
     range: { from: Date; to: Date },
-  ): Promise<{
-    slotMinutes: number;
-    timeZone: string;
-    slotInput: SiteSlotData;
-  }> {
-    const tenantId = await this.tenantContext.getTenantId();
-    const now = new Date();
-    const [bays, site, holidays, orders, holds] = await Promise.all([
-      this.prisma.bay.findMany({
-        where: { tenant_id: tenantId, site_id: siteId, ...plannerBayFilter() },
-        orderBy: [{ sort_order: 'asc' }, { name: 'asc' }],
-        select: { id: true, sort_order: true },
-      }),
-      this.settings.getSettingsForSite(tenantId, siteId),
-      this.prisma.workshopHoliday.findMany({
-        where: { tenant_id: tenantId, site_id: siteId },
-      }),
-      this.prisma.workshopOrder.findMany({
-        where: {
-          tenant_id: tenantId,
-          site_id: siteId,
-          ...plannerOrderFilter(range),
-        },
-        select: {
-          id: true,
-          order_number: true,
-          status: true,
-          bay_id: true,
-          mechanic_id: true,
-          scheduled_start_at: true,
-          scheduled_end_at: true,
-          vehicle: {
-            select: { id: true, make: true, model: true, year: true },
-          },
-        },
-      }),
-      findOccupyingHolds(this.prisma, {
-        tenantId,
-        siteId,
-        now,
-        overlapping: range,
-      }),
-    ]);
-    return {
-      slotMinutes: site.slot_minutes,
-      timeZone: site.timezone,
-      slotInput: {
-        timeZone: site.timezone,
-        slotMinutes: site.slot_minutes,
-        bays,
-        holidays,
-        openingHours: site.openingHours,
-        orders: orders as PlannerBookableOrder[],
-        holds,
-        now,
-      },
-    };
+  ) {
+    return loadSiteSlotData(
+      { prisma: this.prisma, settings: this.settings },
+      { tenantId, siteId, range },
+    );
   }
 }

@@ -17,7 +17,18 @@ import {
   MAX_HOLDS_PER_PERSON,
   ONLINE_BOOKING_CONTACT_WORKSHOP_CODE,
 } from './online-booking.constants.js';
-import type { PublicBookingSite } from './online-booking-public.lookup.js';
+
+/** A slug resolved to its site, with the site's online booking limits flattened. */
+export type PublicBookingSite = {
+  tenantId: string;
+  siteId: string;
+  dailyOnlineCap: number;
+  maxOpenHolds: number;
+  onlineSharePercent: number;
+  holdTtlHours: number;
+  minLeadHours: number;
+  maxDaysAhead: number;
+};
 
 export type CapacityContext = {
   tx: Prisma.TransactionClient;

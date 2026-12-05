@@ -160,6 +160,8 @@ describe('Online booking requests, OTP, ALTCHA and holds (AUT-1151 e2e)', () => 
       async () => {
         const planner = app.get(WorkshopPlannerService);
         const result = await planner.listAvailableSlots({
+          tenantId,
+          siteId,
           from: new Date(around.getTime() - 3_600_000).toISOString(),
           to: new Date(around.getTime() + 86_400_000).toISOString(),
           durationMinutes,

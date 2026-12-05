@@ -32,7 +32,7 @@ import {
   SubmitBookingRequestResponseDto,
   VerifyBookingRequestDto,
 } from './dto/online-booking-public.dto.js';
-import { ONLINE_BOOKING_IP_THROTTLER } from './online-booking.constants.js';
+import { ONLINE_BOOKING_PUBLIC_IP_THROTTLER } from './online-booking.constants.js';
 import { OnlineBookingRequestService } from './online-booking-request.service.js';
 
 const HOUR_MS = 3_600_000;
@@ -57,7 +57,9 @@ export class OnlineBookingPublicController {
   @Public()
   @Get('altcha-challenge')
   @PublicBookingHeaders()
-  @Throttle({ [ONLINE_BOOKING_IP_THROTTLER]: { limit: 120, ttl: HOUR_MS } })
+  @Throttle({
+    [ONLINE_BOOKING_PUBLIC_IP_THROTTLER]: { limit: 120, ttl: HOUR_MS },
+  })
   @ApiOperation({ summary: 'ALTCHA proof-of-work challenge' })
   @ApiOkResponse({ type: AltchaChallengeResponseDto })
   @ApiNotFoundResponse({ description: 'Unknown slug or online booking off.' })
@@ -70,7 +72,9 @@ export class OnlineBookingPublicController {
   @Post('requests')
   @HttpCode(HttpStatus.ACCEPTED)
   @PublicBookingHeaders()
-  @Throttle({ [ONLINE_BOOKING_IP_THROTTLER]: { limit: 10, ttl: HOUR_MS } })
+  @Throttle({
+    [ONLINE_BOOKING_PUBLIC_IP_THROTTLER]: { limit: 10, ttl: HOUR_MS },
+  })
   @ApiOperation({
     summary: 'Submit a booking request',
     description:
@@ -91,7 +95,9 @@ export class OnlineBookingPublicController {
   @Post('requests/:requestId/verify')
   @HttpCode(HttpStatus.OK)
   @PublicBookingHeaders()
-  @Throttle({ [ONLINE_BOOKING_IP_THROTTLER]: { limit: 20, ttl: HOUR_MS } })
+  @Throttle({
+    [ONLINE_BOOKING_PUBLIC_IP_THROTTLER]: { limit: 20, ttl: HOUR_MS },
+  })
   @ApiOperation({
     summary: 'Verify the code and hold the slot',
     description:

@@ -123,6 +123,10 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'public',
     'Customer estimate tyre photo by signed token. Throttled.',
   ),
+  'PublicOnlineBookingController.listSlots': classified(
+    'public',
+    'Free booking slots by public slug. Per-IP throttle, generic 404, no customer data.',
+  ),
   'OnlineBookingPublicController.challenge': classified(
     'public',
     'Public online booking by site slug. Per-IP throttle, generic 404 when off.',

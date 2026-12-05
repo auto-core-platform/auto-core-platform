@@ -1755,6 +1755,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_OTP_EXPIRED": {
       "public": true,
       "params": []
@@ -2192,6 +2196,10 @@
       "params": []
     },
     "TYRE_MEASUREMENT_VEHICLE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_PREPARATION_CHANGED": {
       "public": true,
       "params": []
     },

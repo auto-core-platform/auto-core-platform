@@ -5,20 +5,27 @@ import { OnlineBookingEnabledGuard } from './online-booking-enabled.guard.js';
 import { OnlineBookingController } from './online-booking.controller.js';
 import { OnlineBookingService } from './online-booking.service.js';
 import { OnlineBookingPublicController } from './online-booking-public.controller.js';
-import { OnlineBookingPublicLookup } from './online-booking-public.lookup.js';
 import {
   NoopOnlineBookingOtpDelivery,
   OnlineBookingOtpDelivery,
 } from './online-booking-otp.js';
 import { OnlineBookingRequestService } from './online-booking-request.service.js';
+import { PublicOnlineBookingController } from './public-online-booking.controller.js';
+import { PublicOnlineBookingLookup } from './public-online-booking.lookup.js';
+import { PublicOnlineBookingService } from './public-online-booking.service.js';
 
 @Module({
   imports: [PrismaModule, WorkshopModule],
-  controllers: [OnlineBookingController, OnlineBookingPublicController],
+  controllers: [
+    OnlineBookingController,
+    PublicOnlineBookingController,
+    OnlineBookingPublicController,
+  ],
   providers: [
     OnlineBookingService,
     OnlineBookingEnabledGuard,
-    OnlineBookingPublicLookup,
+    PublicOnlineBookingLookup,
+    PublicOnlineBookingService,
     OnlineBookingRequestService,
     // The mail ticket (N1-5) binds this port to the notification outbox.
     {
