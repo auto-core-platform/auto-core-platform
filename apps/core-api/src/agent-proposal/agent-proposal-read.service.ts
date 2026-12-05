@@ -13,6 +13,7 @@ import { isSiteBoundPendingAction } from './site-bound-pending-actions.js';
 import { assertSupervisorAccess } from './agent-proposal.authorization.js';
 import { expirePendingProposal } from './agent-proposal-decision-lifecycle.js';
 import {
+  isWorkshopOrderLineAction,
   readExecutionSiteId,
   resolveWorkshopOrderId,
 } from './agent-proposal-payload.js';
@@ -30,7 +31,6 @@ import type {
   QueryAgentProposalsDto,
 } from './dto/agent-proposal.dto.js';
 
-/** Read paths for proposals: list and detail, with lazy expiry and display context. */
 /**
  * Site of a pending proposal for triage: the order's site, else the preview site.
  * `null` = tenant-wide action without any site binding; `undefined` = not resolvable.
@@ -48,9 +48,13 @@ function resolveTriageSiteId(
   if (previewSiteId) {
     return previewSiteId;
   }
-  return isSiteBoundPendingAction(actionType) ? undefined : null;
+  return isSiteBoundPendingAction(actionType) ||
+    isWorkshopOrderLineAction(actionType)
+    ? undefined
+    : null;
 }
 
+/** Read paths for proposals: list and detail, with lazy expiry and display context. */
 @Injectable()
 export class AgentProposalReadService {
   constructor(

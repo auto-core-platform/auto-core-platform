@@ -235,6 +235,54 @@ describe('AgentProposalReadService', () => {
     expect(rows).toEqual([]);
   });
 
+  it('returns exactly the decidable proposals for a mixed pending set', async () => {
+    const far = new Date('2099-01-01T00:00:00.000Z');
+    h.mockPrisma.agentProposal.findMany.mockResolvedValue([
+      createMockProposal({
+        id: 'order-allowed',
+        action_type: 'workshop_order.add_line',
+        payload_json: { order_id: 'wo-allowed' },
+        expires_at: far,
+      }),
+      createMockProposal({
+        id: 'tenant-wide',
+        action_type: 'customer.update',
+        payload_json: {},
+        expires_at: far,
+      }),
+      createMockProposal({
+        id: 'order-other-site',
+        action_type: 'workshop_order.add_line',
+        payload_json: { order_id: 'wo-other' },
+        expires_at: far,
+      }),
+      createMockProposal({
+        id: 'site-bound-no-site',
+        action_type: 'workshop_order.create',
+        payload_json: {},
+        expires_at: far,
+      }),
+      createMockProposal({
+        id: 'add-line-no-order',
+        action_type: 'workshop_order.add_line',
+        payload_json: {},
+        expires_at: far,
+      }),
+    ]);
+    h.mockPrisma.workshopOrder.findMany.mockResolvedValue([
+      { id: 'wo-allowed', site_id: 'site-1' },
+    ]);
+
+    const rows = await h.reads.listPendingApprovalTriageCandidates(tenantId, [
+      'site-1',
+    ]);
+
+    expect(rows.map((row) => row.entity_id).sort()).toEqual([
+      'order-allowed',
+      'tenant-wide',
+    ]);
+  });
+
   it('omits proposals that are no longer pending after a concurrent decision', async () => {
     const stillPending = createMockProposal({
       id: 'still-pending',

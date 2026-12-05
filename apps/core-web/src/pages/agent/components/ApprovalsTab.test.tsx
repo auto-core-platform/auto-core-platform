@@ -225,6 +225,8 @@ describe('ApprovalsTab characterization', () => {
         ],
       })
       expect(screen.getByTestId('proposal-card-p-tenant')).toBeInTheDocument()
+      expect(screen.getByTestId('approve-btn-p-tenant')).toBeEnabled()
+      expect(screen.getByTestId('reject-btn-p-tenant')).toBeEnabled()
     })
 
     it('switches to the all-status list and back', () => {
