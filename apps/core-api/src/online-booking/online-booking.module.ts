@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { NotificationsModule } from '../notifications/notifications.module.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
 import { WorkshopModule } from '../workshop/workshop.module.js';
 import { OnlineBookingEnabledGuard } from './online-booking-enabled.guard.js';
@@ -9,13 +10,14 @@ import {
   NoopOnlineBookingOtpDelivery,
   OnlineBookingOtpDelivery,
 } from './online-booking-otp.js';
+import { OnlineBookingNotificationService } from './online-booking-notification.service.js';
 import { OnlineBookingRequestService } from './online-booking-request.service.js';
 import { PublicOnlineBookingController } from './public-online-booking.controller.js';
 import { PublicOnlineBookingLookup } from './public-online-booking.lookup.js';
 import { PublicOnlineBookingService } from './public-online-booking.service.js';
 
 @Module({
-  imports: [PrismaModule, WorkshopModule],
+  imports: [PrismaModule, WorkshopModule, NotificationsModule],
   controllers: [
     OnlineBookingController,
     PublicOnlineBookingController,
@@ -27,11 +29,13 @@ import { PublicOnlineBookingService } from './public-online-booking.service.js';
     PublicOnlineBookingLookup,
     PublicOnlineBookingService,
     OnlineBookingRequestService,
-    // The mail ticket (N1-5) binds this port to the notification outbox.
+    OnlineBookingNotificationService,
+    // The OTP mail is not part of N1-5 (confirmation and rejection only); this port stays unbound.
     {
       provide: OnlineBookingOtpDelivery,
       useClass: NoopOnlineBookingOtpDelivery,
     },
   ],
+  exports: [OnlineBookingNotificationService],
 })
 export class OnlineBookingModule {}
