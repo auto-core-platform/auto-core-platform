@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
 import { measurement } from '@/features/tyre-report/tyre-report.test-fixtures'
+import { TREAD_LABEL, fillTreads, selectSeason } from '@/features/tyre-report/tyre-report.test-helpers'
 import { WorkshopCheckInFlow } from './WorkshopCheckInFlow'
 
 const mocks = vi.hoisted(() => ({ save: vi.fn(), complete: vi.fn(), refetch: vi.fn() }))
@@ -47,12 +48,9 @@ function show() {
 
 async function enterMeasurementAndReview() {
   fireEvent.click(screen.getByTestId('check-in-next'))
-  await waitFor(() => expect(screen.getByLabelText('Vorne links Innen')).toBeVisible())
-  for (const position of ['Vorne links', 'Vorne rechts', 'Hinten links', 'Hinten rechts']) {
-    for (const point of ['Innen', 'Mitte', 'Außen']) {
-      fireEvent.change(screen.getByLabelText(`${position} ${point}`), { target: { value: '5' } })
-    }
-  }
+  await waitFor(() => expect(screen.getByLabelText(`Vorne links ${TREAD_LABEL}`)).toBeVisible())
+  selectSeason()
+  fillTreads('5')
   fireEvent.click(screen.getByTestId('check-in-next'))
   await screen.findByTestId('check-in-step-review')
 }
@@ -73,9 +71,9 @@ describe('check-in measurement completion guard', () => {
     show()
     await enterMeasurementAndReview()
     fireEvent.click(screen.getByRole('button', { name: 'Zurück' }))
-    await waitFor(() => expect(screen.getByLabelText('Vorne links Innen')).toBeVisible())
+    await waitFor(() => expect(screen.getByLabelText(`Vorne links ${TREAD_LABEL}`)).toBeVisible())
     fireEvent.click(screen.getByRole('button', { name: 'Messung speichern' }))
-    await waitFor(() => expect(screen.getByLabelText('Vorne links Innen')).toBeDisabled())
+    await waitFor(() => expect(screen.getByLabelText(`Vorne links ${TREAD_LABEL}`)).toBeDisabled())
     fireEvent.click(screen.getByTestId('check-in-next'))
     await screen.findByTestId('check-in-step-review')
     expect(screen.getByTestId('check-in-complete')).toBeDisabled()
@@ -87,7 +85,7 @@ describe('check-in measurement completion guard', () => {
     show()
     await enterMeasurementAndReview()
     fireEvent.click(screen.getByRole('button', { name: 'Zurück' }))
-    await waitFor(() => expect(screen.getByLabelText('Vorne links Innen')).toBeVisible())
+    await waitFor(() => expect(screen.getByLabelText(`Vorne links ${TREAD_LABEL}`)).toBeVisible())
     fireEvent.click(screen.getByRole('button', { name: 'Messung verwerfen' }))
     fireEvent.click(screen.getByRole('button', { name: 'Verwerfen' }))
     fireEvent.click(screen.getByTestId('check-in-next'))

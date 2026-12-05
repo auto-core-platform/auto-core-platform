@@ -38,6 +38,15 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
       // login.spec.ts and landing-demo-email-link.spec.ts rewrite dev-server modules; they run on the dev server below.
       testIgnore: /login\.spec\.ts$|landing-demo-email-link\.spec\.ts$|i18n-en-login\.spec\.ts$|login-smoke\.spec\.ts$|pwa-shell\.spec\.ts$|\.visual\.spec\.ts$/,
+      // Titles tagged @mobile run in the chromium-mobile project below.
+      grepInvert: /@mobile/,
+    },
+    {
+      // AUT-1129: phone-sized touch viewport for keyboard and pinned-footer checks. Playwright cannot raise the iOS keyboard.
+      name: 'chromium-mobile',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true },
+      testMatch: /tyre-report\.spec\.ts$/,
+      grep: /@mobile/,
     },
     {
       name: 'chromium-dev-server',

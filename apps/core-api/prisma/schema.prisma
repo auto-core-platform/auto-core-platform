@@ -227,6 +227,7 @@ model Tenant {
   catalogPriceHistories            CatalogPriceHistory[]
   tenantApiKeys                    TenantApiKey[]
   scannerIntegrations              ScannerIntegration[]
+  webhookEndpoints                 WebhookEndpoint[]
   scannerInstallations             ScannerInstallation[]
   scannerStorageMappings           ScannerStorageMapping[]
   scannerUserLinks                 ScannerUserLink[]
@@ -365,6 +366,8 @@ model User {
   requestedDocumentBrandExtractions DocumentBrandExtraction[]    @relation("DocumentBrandExtractionRequestedBy")
   capturedRegistrationIntakes       RegistrationDocumentIntake[] @relation("RegistrationIntakeCapturedBy")
   createdTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyCreatedBy")
+  createdWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointCreatedBy")
+  revokedWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointRevokedBy")
   scannerUserLinks                  ScannerUserLink[]
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
@@ -1736,6 +1739,36 @@ model TenantApiKey {
 
   @@index([tenant_id, created_at])
   @@map("tenant_api_keys")
+}
+
+/// AUT-1156 (N2-3a) partner webhook endpoint. Secrets are envelope-encrypted (AES-256-GCM, per-secret DEK
+/// wrapped by SECRET_ENCRYPTION_KEY), never hashed: Standard Webhooks signing needs the key material back.
+/// Two slots support rotation: the current secret and the previous one until `previous_secret_expires_at`.
+model WebhookEndpoint {
+  id                         String    @id @default(uuid())
+  tenant_id                  String
+  tenant                     Tenant    @relation(fields: [tenant_id], references: [id])
+  name                       String
+  url                        String
+  /// Event type filters. Empty means all events (fan-out itself is N2-3b).
+  event_types                String[]  @default([])
+  enabled                    Boolean   @default(true)
+  /// Envelope blob of the current signing secret. Never plaintext.
+  secret_current_envelope    String
+  /// Envelope blob of the previous secret during rotation, otherwise null.
+  secret_previous_envelope   String?
+  previous_secret_expires_at DateTime?
+  secret_rotated_at          DateTime?
+  created_by_user_id         String?
+  created_by                 User?     @relation("WebhookEndpointCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  revoked_by_user_id         String?
+  revoked_by                 User?     @relation("WebhookEndpointRevokedBy", fields: [revoked_by_user_id], references: [id], onDelete: SetNull)
+  created_at                 DateTime  @default(now())
+  revoked_at                 DateTime?
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, created_at])
+  @@map("webhook_endpoints")
 }
 
 enum ScannerProvider {
@@ -4297,6 +4330,9 @@ model WorkshopOrder {
   mechanic            Employee?        @relation("WorkshopOrderMechanic", fields: [mechanic_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   bay_id              String?
   bay                 Bay?             @relation(fields: [bay_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  /// AUT-1153 ADR-0041 §7: the accepted online booking request this order came from.
+  online_booking_request_id String?
+  online_booking_request WorkshopBookingRequest? @relation(fields: [tenant_id, online_booking_request_id], references: [tenant_id, id], onDelete: Restrict)
 
   odometer                        Int
   fuel_level                      Int // 0-100
@@ -4336,6 +4372,7 @@ model WorkshopOrder {
   @@unique([tenant_id, id])
   @@unique([tenant_id, site_id, vehicle_id, id], map: "workshop_orders_tyre_context_key")
   @@unique([tenant_id, order_number]) // tenant-scoped
+  @@unique([tenant_id, online_booking_request_id])
   @@index([tenant_id])
   @@index([tenant_id, site_id])
   @@index([tenant_id, site_id, createdAt, id])
@@ -4599,6 +4636,10 @@ enum NotificationEventType {
   PUSH_TEST
   LANDING_DEMO_MAGIC_LINK
   LANDING_DEMO_OPERATOR_ALERT
+  /// AUT-1155 ADR-0041 §8: appointment confirmed to the customer of an online booking request.
+  ONLINE_BOOKING_ACCEPTED
+  /// AUT-1155 ADR-0041 §8: neutral notice that a request was rejected or its hold expired.
+  ONLINE_BOOKING_REJECTED
 }
 
 enum NotificationChannel {
@@ -6465,6 +6506,16 @@ enum WorkshopBookingRequestStatus {
   EXPIRED
 }
 
+/// AUT-1153 ADR-0041 §8: fixed reasons of a rejected or expired request. No free text reaches the customer.
+enum WorkshopBookingRequestReason {
+  NO_CAPACITY
+  SERVICE_NOT_OFFERED
+  CONTACT_US
+  OTHER
+  EXPIRED
+  ONLINE_BOOKING_DISABLED
+}
+
 /// AUT-1151 ADR-0041 §4: a public booking request. Only a verified HELD request occupies a bay.
 model WorkshopBookingRequest {
   id                  String                              @id @default(uuid())
@@ -6499,9 +6550,15 @@ model WorkshopBookingRequest {
   hold_expires_at     DateTime?
   /// An unverified request expires 15 minutes after submit.
   pending_expires_at  DateTime
+  /// AUT-1153: set on reject and on hold expiry.
+  reason              WorkshopBookingRequestReason?
+  /// AUT-1153: when staff accepted or rejected, or when the cron expired the hold.
+  decided_at          DateTime?
   createdAt           DateTime                            @default(now())
   updatedAt           DateTime                            @updatedAt
   idempotencyKeys     WorkshopBookingRequestIdempotency[]
+  /// AUT-1153: the order created on accept. The FK lives on the order (ADR-0041 §7).
+  order               WorkshopOrder?
 
   @@unique([tenant_id, id])
   @@index([tenant_id, site_id, status, hold_expires_at])

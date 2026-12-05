@@ -506,6 +506,7 @@ export async function cleanupTestTenantGraph(
 ): Promise<void> {
   const tenantPrisma = createTenantAwarePrisma(prisma, tenantId);
 
+  await tenantPrisma.webhookEndpoint.deleteMany({});
   await tenantPrisma.scannerRequestLog.deleteMany({});
   await tenantPrisma.scannerStorageMapping.deleteMany({});
   await tenantPrisma.scannerUserLink.deleteMany({});

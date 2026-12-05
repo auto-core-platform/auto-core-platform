@@ -23,6 +23,7 @@ Lock-Helfer: `SystemPrismaService.withCronJobLock(jobName, fn)` hält für den g
 | `notification-outbox-recovery` | Jede Minute | `NotificationOutboxRecoveryService` | Veraltete Benachrichtigungen fehlschlagen lassen, abgelaufene Leases freigeben, fällige Outbox-Zeilen wecken. |
 | `notification-outbox-body-purge` | `17 3 * * *` | `NotificationOutboxRetentionService` | Terminal-Benachrichtigungsinhalte nach Retention leeren. |
 | `registration-intake-byte-purge` | Jede Minute | `RegistrationIntakeBytePurgeService` | Zulassungs-Intake-Seitenbytes nach Apply löschen (Outbox-Claim). |
+| `online-booking-request-expiry` | Alle 5 Minuten | `OnlineBookingRequestExpiryService` | Offene Online-Buchungsanfragen nach TTL freigeben (Advisory-Lock). |
 | `registration-intake-expiry` | Stündlich | `RegistrationIntakeExpiryService` | Nicht angewendete Zulassungs-Intakes nach TTL abbrechen. |
 | `workshop-check-in-orphan-upload-cleanup` | Jede Minute | `WorkshopCheckInOrphanUploadCleanupService` | Nicht verknüpfte Werkstatt-Annahme-Medien purgen (env-gated). |
 | `workshop-command-session-purge` | Stündlich | `WorkshopCommandSessionRetentionService` | Abgelaufene Cmd+K-Befehls-Replay-Zeilen (Nachname, Kennzeichen, VIN) pro Mandant löschen. |

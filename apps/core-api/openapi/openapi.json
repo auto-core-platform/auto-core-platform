@@ -21675,6 +21675,110 @@
         ]
       }
     },
+    "/api/online-booking/requests": {
+      "get": {
+        "operationId": "OnlineBookingRequestsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Open (held) booking requests of the active site",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/requests/{id}/accept": {
+      "post": {
+        "operationId": "OnlineBookingRequestsController_accept",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AcceptBookingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestDecisionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Accept a held booking request and schedule its order",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
+    "/api/online-booking/requests/{id}/reject": {
+      "post": {
+        "operationId": "OnlineBookingRequestsController_reject",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RejectBookingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingRequestDecisionResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Reject a held booking request and free its slot",
+        "tags": [
+          "online-booking"
+        ]
+      }
+    },
     "/api/public/online-booking/{slug}/slots": {
       "get": {
         "description": "Start and end times only. Window of at most 8 days. Unknown slug, disabled online booking and unknown type all answer 404.",
@@ -22285,6 +22389,146 @@
         },
         "tags": [
           "tenant-api-keys"
+        ]
+      }
+    },
+    "/api/webhook-endpoints": {
+      "get": {
+        "operationId": "WebhookEndpointController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      },
+      "post": {
+        "operationId": "WebhookEndpointController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookEndpointDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointWithSecretResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
+    "/api/webhook-endpoints/{id}/rotate": {
+      "post": {
+        "operationId": "WebhookEndpointController_rotate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointWithSecretResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
+    "/api/webhook-endpoints/{id}/test-ping": {
+      "post": {
+        "operationId": "WebhookEndpointController_testPing",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookTestPingResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
+        ]
+      }
+    },
+    "/api/webhook-endpoints/{id}/revoke": {
+      "post": {
+        "operationId": "WebhookEndpointController_revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookEndpointResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "webhook-endpoints"
         ]
       }
     },
@@ -41005,11 +41249,21 @@
             "items": {
               "$ref": "#/components/schemas/AuditLogResponseDto"
             }
+          },
+          "logsTruncated": {
+            "type": "boolean",
+            "description": "True when more log rows exist than returned."
+          },
+          "auditEntriesTruncated": {
+            "type": "boolean",
+            "description": "True when more audit rows exist than returned."
           }
         },
         "required": [
           "logs",
-          "auditEntries"
+          "auditEntries",
+          "logsTruncated",
+          "auditEntriesTruncated"
         ]
       },
       "NotificationOutboxReplayRequestDto": {
@@ -51390,6 +51644,133 @@
           }
         }
       },
+      "BookingRequestListItemDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string"
+          },
+          "plate": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string",
+            "nullable": true
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "nullable": true
+          },
+          "message": {
+            "type": "string",
+            "nullable": true
+          },
+          "appointmentTypeName": {
+            "type": "string"
+          },
+          "bayName": {
+            "type": "string",
+            "nullable": true
+          },
+          "slotStartAt": {
+            "type": "string"
+          },
+          "slotEndAt": {
+            "type": "string"
+          },
+          "holdExpiresAt": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "customerName",
+          "email",
+          "plate",
+          "phone",
+          "vehicleLabel",
+          "message",
+          "appointmentTypeName",
+          "bayName",
+          "slotStartAt",
+          "slotEndAt",
+          "holdExpiresAt"
+        ]
+      },
+      "BookingRequestListResponseDto": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BookingRequestListItemDto"
+            }
+          }
+        },
+        "required": [
+          "items"
+        ]
+      },
+      "AcceptBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "description": "Existing customer; matched by email or created when omitted."
+          },
+          "vehicleId": {
+            "type": "string",
+            "description": "Existing vehicle; matched by plate or created when omitted."
+          }
+        }
+      },
+      "BookingRequestDecisionResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACCEPTED",
+              "REJECTED"
+            ]
+          },
+          "orderId": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "requestId",
+          "status",
+          "orderId"
+        ]
+      },
+      "RejectBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "enum": [
+              "NO_CAPACITY",
+              "SERVICE_NOT_OFFERED",
+              "CONTACT_US",
+              "OTHER"
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      },
       "PublicAppointmentTypeDto": {
         "type": "object",
         "properties": {
@@ -52580,6 +52961,212 @@
           "status",
           "createdAt",
           "token"
+        ]
+      },
+      "WebhookEndpointResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "previousSecretActive": {
+            "type": "boolean",
+            "description": "True while the previous secret is still accepted after a rotation."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdByEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "secretRotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "eventTypes",
+          "enabled",
+          "status",
+          "previousSecretActive",
+          "createdAt",
+          "createdByEmail",
+          "secretRotatedAt",
+          "revokedAt"
+        ]
+      },
+      "WebhookEndpointListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WebhookEndpointResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "CreateWebhookEndpointDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "url": {
+            "type": "string",
+            "maxLength": 2048,
+            "example": "https://partner.example.com/hooks",
+            "description": "HTTPS URL on port 443. Private and local targets are refused."
+          },
+          "eventTypes": {
+            "description": "Event type filters. Empty or omitted means all events.",
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "name",
+          "url"
+        ]
+      },
+      "WebhookEndpointWithSecretResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string"
+          },
+          "eventTypes": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "previousSecretActive": {
+            "type": "boolean",
+            "description": "True while the previous secret is still accepted after a rotation."
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "createdByEmail": {
+            "type": "string",
+            "nullable": true
+          },
+          "secretRotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "secret": {
+            "type": "string",
+            "description": "Signing secret (`whsec_...`). Shown once, at create and rotate. It cannot be read again."
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "url",
+          "eventTypes",
+          "enabled",
+          "status",
+          "previousSecretActive",
+          "createdAt",
+          "createdByEmail",
+          "secretRotatedAt",
+          "revokedAt",
+          "secret"
+        ]
+      },
+      "WebhookTestPingResponseDto": {
+        "type": "object",
+        "properties": {
+          "delivered": {
+            "type": "boolean"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "DELIVERED",
+              "HTTP_ERROR",
+              "REDIRECT_NOT_FOLLOWED",
+              "BLOCKED_TARGET",
+              "PAYLOAD_TOO_LARGE",
+              "TIMEOUT",
+              "NETWORK_ERROR"
+            ]
+          },
+          "statusCode": {
+            "type": "number",
+            "nullable": true
+          }
+        },
+        "required": [
+          "delivered",
+          "outcome",
+          "statusCode"
         ]
       },
       "PublicAddressDto": {

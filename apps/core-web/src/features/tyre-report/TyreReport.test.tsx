@@ -231,4 +231,24 @@ describe('TyreReport', () => {
     fireEvent.click(within(wheel).getByRole('button', { name: 'Hinweis zur Winterreifenpflicht in AT' }))
     expect(screen.getByText('Höhere Mindestwerte je nach Gewicht und Bauart.')).toBeVisible()
   })
+
+  it('explains the rating basis behind the info icon next to the title', () => {
+    render(<TyreReport measurement={measurement} />)
+    expect(screen.queryByText('Bewertung nach der geringsten gemessenen Profiltiefe je Rad.')).not.toBeInTheDocument()
+    fireEvent.click(screen.getByTestId('tyre-report-footnote'))
+    expect(screen.getByText('Bewertung nach der geringsten gemessenen Profiltiefe je Rad.')).toBeVisible()
+  })
+
+  it('shows a single measured value as the minimum and flags uneven wear', () => {
+    const single = {
+      ...measurement.wheels[0], treadInnerMm: null, treadOuterMm: null, treadMiddleMm: 3.2,
+      evaluation: { ...measurement.wheels[0].evaluation, minimumTreadMm: 3.2, treadPointsMeasured: 1 as const, unevenWear: true },
+    }
+    render(<TyreReport measurement={{ ...measurement, wheels: [single, measurement.wheels[1]] }} />)
+    const wheel = screen.getByRole('article', { name: 'Vorne links' })
+    expect(within(wheel).getByTestId('tyre-minimum-tread')).toHaveTextContent('3,2 mm')
+    expect(within(wheel).getByTestId('tyre-uneven-wear')).toHaveTextContent('Ungleichmäßiger Verschleiß')
+    const threePoint = screen.getByRole('article', { name: 'Vorne rechts' })
+    expect(within(threePoint).queryByTestId('tyre-uneven-wear')).not.toBeInTheDocument()
+  })
 })

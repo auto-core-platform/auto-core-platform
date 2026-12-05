@@ -561,6 +561,20 @@
       "serverConfirmedReason": "Toggling online booking or the public slug enforces OWNER/ADMIN role, seeds the default appointment types on first enable, and rejects a slug already used by another workshop."
     },
     {
+      "operationId": "onlineBooking.acceptRequest",
+      "owningHook": "useAcceptBookingRequest",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Accepting re-checks the bay and the hold on the server, creates the order and returns 409 when the hold expired or the slot was taken."
+    },
+    {
+      "operationId": "onlineBooking.rejectRequest",
+      "owningHook": "useRejectBookingRequest",
+      "sourceFile": "api/online-booking.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Rejecting releases the hold only while it is still open; the server returns 409 once the request was decided or expired."
+    },
+    {
       "operationId": "onlineBooking.createAppointmentType",
       "owningHook": "useCreateAppointmentType",
       "sourceFile": "api/online-booking.ts",

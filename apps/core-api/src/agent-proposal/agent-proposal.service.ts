@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { HttpException, Injectable, Logger } from '@nestjs/common';
 import type { AgentPolicyTier } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertSupervisorAccess } from './agent-proposal.authorization.js';
@@ -30,6 +30,8 @@ export type { LineItemFinancials };
  */
 @Injectable()
 export class AgentProposalService {
+  private readonly logger = new Logger(AgentProposalService.name);
+
   constructor(
     private readonly tenantContext: TenantContextService,
     private readonly reads: AgentProposalReadService,
@@ -58,26 +60,43 @@ export class AgentProposalService {
     return this.decisions.approveProposal(id);
   }
 
-  /** Applies each proposal on its own; one failure does not stop the others. */
+  /**
+   * Applies each unique proposal sequentially (no pool exhaustion, no
+   * intra-batch collisions); one failure does not stop the others. Duplicate
+   * ids reuse the result of their first execution.
+   */
   async batchApplyProposals(
     dto: BatchApplyAgentProposalsDto,
   ): Promise<BatchApplyAgentProposalsResponseDto> {
     assertSupervisorAccess(this.tenantContext);
-    const results = await Promise.all(
-      dto.ids.map(async (id) => {
-        try {
-          const proposal = await this.approveProposal(id);
-          return { id, status: 'applied' as const, proposal };
-        } catch (error) {
-          return {
-            id,
-            status: 'failed' as const,
-            error: error instanceof Error ? error.message : 'Apply failed',
-          };
-        }
-      }),
-    );
-    return { results };
+    const outcomes = new Map<
+      string,
+      BatchApplyAgentProposalsResponseDto['results'][number]
+    >();
+    for (const id of new Set(dto.ids)) {
+      outcomes.set(id, await this.applyOne(id));
+    }
+    return { results: dto.ids.map((id) => outcomes.get(id)!) };
+  }
+
+  private async applyOne(
+    id: string,
+  ): Promise<BatchApplyAgentProposalsResponseDto['results'][number]> {
+    try {
+      const proposal = await this.approveProposal(id);
+      return { id, status: 'applied', proposal };
+    } catch (error) {
+      this.logger.warn(
+        `Batch apply failed for proposal ${id}: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+      return {
+        id,
+        status: 'failed',
+        error: error instanceof HttpException ? error.message : 'Apply failed',
+      };
+    }
   }
 
   async createProposal(

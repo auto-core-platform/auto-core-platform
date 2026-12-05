@@ -1,4 +1,5 @@
 import { BadRequestException } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 
 export type ParsedCamt053Entry = {
   isCredit: boolean;
@@ -30,6 +31,17 @@ type XmlNode = {
   text: string;
 };
 
+function isAllowedXmlCodePoint(cp: number): boolean {
+  return (
+    cp === 0x9 ||
+    cp === 0xa ||
+    cp === 0xd ||
+    (cp >= 0x20 && cp <= 0xd7ff) ||
+    (cp >= 0xe000 && cp <= 0xfffd) ||
+    (cp >= 0x10000 && cp <= 0x10ffff)
+  );
+}
+
 function decodeXmlEntities(input: string): string {
   return input.replace(
     /&(#x[0-9a-fA-F]+|#[0-9]+|amp|lt|gt|quot|apos);/g,
@@ -39,10 +51,15 @@ function decodeXmlEntities(input: string): string {
       if (entity === 'gt') return '>';
       if (entity === 'quot') return '"';
       if (entity === 'apos') return "'";
-      if (entity.startsWith('#x')) {
-        return String.fromCodePoint(Number.parseInt(entity.slice(2), 16));
+      const codePoint = entity.startsWith('#x')
+        ? Number.parseInt(entity.slice(2), 16)
+        : Number.parseInt(entity.slice(1), 10);
+      if (!isAllowedXmlCodePoint(codePoint)) {
+        throw new BadRequestException(
+          'Malformed XML: invalid character reference.',
+        );
       }
-      return String.fromCodePoint(Number.parseInt(entity.slice(1), 10));
+      return String.fromCodePoint(codePoint);
     },
   );
 }
@@ -227,11 +244,26 @@ export function normalizeIban(raw: string): string {
   return raw.replace(/\s+/g, '').toUpperCase();
 }
 
-function parseIsoDateOnly(node: XmlNode | undefined): string | null {
+function parseIsoDateOnly(
+  node: XmlNode | undefined,
+  entryIndex: number,
+  field: 'BookgDt' | 'ValDt',
+): string | null {
   const dt = pathText(node, 'Dt') ?? pathText(node, 'DtTm');
   if (!dt) return null;
   const match = /^(\d{4}-\d{2}-\d{2})/.exec(dt);
-  return match ? match[1] : null;
+  const parsed = match ? new Date(`${match[1]}T00:00:00.000Z`) : null;
+  if (
+    !match ||
+    !parsed ||
+    Number.isNaN(parsed.getTime()) ||
+    parsed.toISOString().slice(0, 10) !== match[1]
+  ) {
+    throw new BadRequestException(
+      `Entry #${entryIndex + 1} has an invalid ${field} "${dt}".`,
+    );
+  }
+  return match[1];
 }
 
 function isBookedStatus(entry: XmlNode): boolean {
@@ -313,20 +345,28 @@ function parseEntry(
   const amtNode = child(entry, 'Amt');
   const rawAmt = textOf(amtNode);
   const currency = amtNode?.attrs.Ccy?.trim().toUpperCase();
-  if (!rawAmt || !/^\d+(?:\.\d+)?$/.test(rawAmt) || !currency) {
+  if (!rawAmt || !/^\d{1,10}(?:\.\d{1,2})?$/.test(rawAmt) || !currency) {
     throw new BadRequestException(
       `Entry #${entryIndex + 1} has invalid or missing Amt/Ccy.`,
     );
   }
-  const amount = Number.parseFloat(rawAmt).toFixed(2);
+  const amount = new Prisma.Decimal(rawAmt).toFixed(2);
 
-  const bookingDate = parseIsoDateOnly(child(entry, 'BookgDt'));
+  const bookingDate = parseIsoDateOnly(
+    child(entry, 'BookgDt'),
+    entryIndex,
+    'BookgDt',
+  );
   if (!bookingDate) {
     throw new BadRequestException(
       `Entry #${entryIndex + 1} is missing BookgDt.`,
     );
   }
-  const valueDate = parseIsoDateOnly(child(entry, 'ValDt'));
+  const valueDate = parseIsoDateOnly(
+    child(entry, 'ValDt'),
+    entryIndex,
+    'ValDt',
+  );
 
   const txDtls = child(child(entry, 'NtryDtls'), 'TxDtls');
   const bankRef = extractBankRef(

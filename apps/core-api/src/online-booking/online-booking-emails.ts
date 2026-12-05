@@ -1,0 +1,164 @@
+import type { DisplayLanguage } from '../common/i18n/display-language.js';
+import { createEmailTranslator } from '../common/i18n/email-i18n.js';
+import { isPlainEmailAddress } from '../notifications/email/email-address.js';
+import { isSingleLineText } from '../notifications/email/header-text.js';
+import type { EmailDraft } from '../notifications/notification-outbox.email-columns.js';
+
+export const ONLINE_BOOKING_EMAIL_TEMPLATE_VERSION = 1;
+
+export const ONLINE_BOOKING_EMAIL_TEMPLATE_IDS = {
+  accepted: 'online_booking.accepted',
+  rejected: 'online_booking.rejected',
+} as const;
+
+/** Why a request got the notice (ADR-0041 §8). Staff choose the first four; the other two come from the system. */
+export const ONLINE_BOOKING_REJECTION_REASONS = [
+  'NO_CAPACITY',
+  'SERVICE_NOT_OFFERED',
+  'CONTACT_US',
+  'OTHER',
+  'EXPIRED',
+  'ONLINE_BOOKING_DISABLED',
+] as const;
+
+export type OnlineBookingRejectionReason =
+  (typeof ONLINE_BOOKING_REJECTION_REASONS)[number];
+
+type WorkshopFacts = {
+  /** Display name of the workshop, used in the text and as sender. */
+  name: string;
+  address: string | null;
+  phone: string | null;
+  replyToEmail: string | null;
+};
+
+export type OnlineBookingAcceptedEmailInput = {
+  recipientEmail: string;
+  locale: DisplayLanguage;
+  workshop: WorkshopFacts;
+  appointmentTypeName: string;
+  startAt: Date;
+  timeZone: string;
+};
+
+export type OnlineBookingRejectedEmailInput = {
+  recipientEmail: string;
+  locale: DisplayLanguage;
+  workshop: WorkshopFacts;
+  reason: OnlineBookingRejectionReason;
+};
+
+function singleLine(name: string, value: string): string {
+  const trimmed = value.trim();
+  if (trimmed === '' || !isSingleLineText(trimmed)) {
+    throw new Error(`Online booking email field ${name} must be a single line`);
+  }
+  return trimmed;
+}
+
+function formatWhen(
+  locale: DisplayLanguage,
+  startAt: Date,
+  timeZone: string,
+): string {
+  if (Number.isNaN(startAt.getTime())) {
+    throw new Error('Online booking email field startAt must be a valid date');
+  }
+  return new Intl.DateTimeFormat(locale === 'de' ? 'de-AT' : 'en-GB', {
+    timeZone,
+    dateStyle: 'full',
+    timeStyle: 'short',
+  }).format(startAt);
+}
+
+function assemble(
+  input: {
+    recipientEmail: string;
+    locale: DisplayLanguage;
+    workshop: WorkshopFacts;
+  },
+  templateId: string,
+  subject: string,
+  paragraphs: string[],
+): EmailDraft {
+  const t = createEmailTranslator(input.locale);
+  const senderName = singleLine('workshop', input.workshop.name);
+  const replyTo = input.workshop.replyToEmail?.trim() || null;
+  return {
+    recipientEmail: input.recipientEmail,
+    senderName,
+    replyToEmail: replyTo && isPlainEmailAddress(replyTo) ? replyTo : null,
+    subject,
+    text: [
+      `${t('shared.defaultGreeting')},`,
+      ...paragraphs,
+      `${t('shared.closing')}\n${senderName}`,
+    ].join('\n\n'),
+    templateId,
+    templateVersion: ONLINE_BOOKING_EMAIL_TEMPLATE_VERSION,
+    documentLocale: input.locale,
+  };
+}
+
+/** Appointment facts only: workshop, time, type, contact. No prices, no marketing, no links. */
+export function renderOnlineBookingAcceptedEmail(
+  input: OnlineBookingAcceptedEmailInput,
+): EmailDraft {
+  const t = createEmailTranslator(input.locale);
+  const workshop = singleLine('workshop', input.workshop.name);
+  const when = formatWhen(input.locale, input.startAt, input.timeZone);
+  const facts = [
+    t('onlineBooking.accepted.when', { when }),
+    t('onlineBooking.accepted.type', {
+      type: singleLine('appointmentType', input.appointmentTypeName),
+    }),
+    ...(input.workshop.address
+      ? [
+          t('onlineBooking.accepted.place', {
+            address: singleLine('address', input.workshop.address),
+          }),
+        ]
+      : []),
+    ...(input.workshop.phone
+      ? [
+          t('onlineBooking.accepted.phone', {
+            phone: singleLine('phone', input.workshop.phone),
+          }),
+        ]
+      : []),
+  ];
+  return assemble(
+    input,
+    ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.accepted,
+    t('onlineBooking.accepted.subject', { when }),
+    [
+      t('onlineBooking.accepted.intro', { workshop }),
+      facts.join('\n'),
+      t('onlineBooking.accepted.cancel'),
+      t('onlineBooking.accepted.note'),
+    ],
+  );
+}
+
+/** Neutral text per reason; no free text from staff reaches the customer. */
+export function renderOnlineBookingRejectedEmail(
+  input: OnlineBookingRejectedEmailInput,
+): EmailDraft {
+  const t = createEmailTranslator(input.locale);
+  const workshop = singleLine('workshop', input.workshop.name);
+  const phone = input.workshop.phone?.trim();
+  return assemble(
+    input,
+    ONLINE_BOOKING_EMAIL_TEMPLATE_IDS.rejected,
+    t('onlineBooking.rejected.subject', { workshop }),
+    [
+      t('onlineBooking.rejected.intro'),
+      t(`onlineBooking.rejected.reason.${input.reason}`),
+      phone
+        ? t('onlineBooking.rejected.contact', {
+            phone: singleLine('phone', phone),
+          })
+        : t('onlineBooking.rejected.contactNoPhone'),
+    ],
+  );
+}

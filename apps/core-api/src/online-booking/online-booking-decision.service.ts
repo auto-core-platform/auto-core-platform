@@ -1,0 +1,391 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import {
+  Prisma,
+  WorkshopBookingRequestReason,
+  WorkshopBookingRequestStatus,
+  WorkshopOrderPurpose,
+  VehicleRecordSource,
+  WorkshopOrderStatus,
+  type WorkshopBookingRequest,
+} from '@prisma/client';
+import { SiteContextService } from '../common/services/site-context.service.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
+import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
+import { withPhoneDigits } from '../customer/customer-phone.util.js';
+import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
+import { PrismaService } from '../prisma/prisma.service.js';
+import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
+import { normalizePlate } from '../vehicle/vehicle-plate.util.js';
+import {
+  partyWriteContext,
+  setOwnerInTx,
+} from '../vehicle/vehicle-party.writer.js';
+import {
+  resolveCreateBillToCustomerId,
+  validateCreatePrerequisites,
+} from '../workshop/workshop-intake-create.helpers.js';
+import { executeCreateOrder } from '../workshop/workshop-intake-insert.helpers.js';
+import { generateNextWorkshopOrderNumber } from '../workshop/workshop-intake-number.helpers.js';
+import { WorkshopScheduleService } from '../workshop/workshop-schedule.service.js';
+import {
+  AcceptBookingRequestDto,
+  BookingRequestDecisionResponseDto,
+  BookingRequestListResponseDto,
+  RejectBookingRequestDto,
+} from './dto/online-booking-requests.dto.js';
+import {
+  OnlineBookingNotificationService,
+  type OnlineBookingEmailResult,
+} from './online-booking-notification.service.js';
+import {
+  ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
+  ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
+  ONLINE_BOOKING_SLOT_TAKEN_CODE,
+} from './online-booking.constants.js';
+
+type HeldRequest = WorkshopBookingRequest & {
+  bay_id: string;
+  scheduled_start_at: Date;
+  scheduled_end_at: Date;
+};
+
+function notFound(): NotFoundException {
+  return new NotFoundException({
+    code: ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
+    message: 'The booking request was not found.',
+  });
+}
+
+function notHeld(): ConflictException {
+  return new ConflictException({
+    code: ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
+    message: 'The booking request is no longer open.',
+  });
+}
+
+function slotTaken(): ConflictException {
+  return new ConflictException({
+    code: ONLINE_BOOKING_SLOT_TAKEN_CODE,
+    message: 'The slot is no longer free.',
+  });
+}
+
+function splitName(name: string): { first: string; last: string } {
+  const [first = name, ...rest] = name.trim().split(/\s+/);
+  return { first, last: rest.join(' ') || '-' };
+}
+
+function isHeld<T extends WorkshopBookingRequest>(
+  row: T,
+): row is T & HeldRequest {
+  return Boolean(row.bay_id && row.scheduled_start_at && row.scheduled_end_at);
+}
+
+/**
+ * Staff decisions on verified booking holds (ADR-0041 §4.4, §4.5, §5, §7). Every transition is a guarded
+ * `updateMany` on `HELD` with an unexpired hold; a count of 0 is a 409 and nothing else is written.
+ */
+@Injectable()
+export class OnlineBookingDecisionService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly siteContext: SiteContextService,
+    private readonly scheduleService: WorkshopScheduleService,
+    private readonly domainEventStore: DomainEventStoreService,
+    private readonly notifications: OnlineBookingNotificationService,
+  ) {}
+
+  async list(now = new Date()): Promise<BookingRequestListResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const rows = await this.prisma.workshopBookingRequest.findMany({
+      where: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: WorkshopBookingRequestStatus.HELD,
+        hold_expires_at: { gt: now },
+      },
+      orderBy: [{ scheduled_start_at: 'asc' }, { id: 'asc' }],
+      include: {
+        appointment_type: { select: { name: true } },
+        bay: { select: { name: true } },
+      },
+    });
+    return {
+      items: rows.filter(isHeld).map((row) => ({
+        id: row.id,
+        customerName: row.customer_name,
+        email: row.email,
+        plate: row.plate,
+        phone: row.phone,
+        vehicleLabel: row.vehicle_label,
+        message: row.message,
+        appointmentTypeName: row.appointment_type.name,
+        bayName: row.bay?.name ?? null,
+        slotStartAt: row.scheduled_start_at.toISOString(),
+        slotEndAt: row.scheduled_end_at.toISOString(),
+        holdExpiresAt: (
+          row.hold_expires_at ?? row.scheduled_start_at
+        ).toISOString(),
+      })),
+    };
+  }
+
+  /**
+   * One transaction: site lock, guarded `HELD → ACCEPTED`, then the normal staff booking path (`assertCanBook`
+   * through `executeCreateOrder`), the order link and the notifier hook. The request's own hold no longer
+   * occupies the bay once it is `ACCEPTED`, so the booking guard sees only real conflicts.
+   */
+  async accept(
+    requestId: string,
+    dto: AcceptBookingRequestDto,
+    now = new Date(),
+  ): Promise<BookingRequestDecisionResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const outcome = await this.prisma.$transaction(async (tx) => {
+      await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+      const request = await this.claim(tx, tenantId, siteId, requestId, now, {
+        status: WorkshopBookingRequestStatus.ACCEPTED,
+        reason: null,
+      });
+      const customerId = await this.resolveCustomer(tx, tenantId, request, dto);
+      const vehicleId = await this.resolveVehicle(
+        tx,
+        tenantId,
+        request,
+        customerId,
+        dto,
+      );
+      const createDto = {
+        customerId,
+        vehicleId,
+        purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+        status: WorkshopOrderStatus.SCHEDULED,
+        bayId: request.bay_id,
+        scheduledStartAt: request.scheduled_start_at.toISOString(),
+        scheduledEndAt: request.scheduled_end_at.toISOString(),
+        reportedIssue: request.message ?? undefined,
+      };
+      const { customer } = await validateCreatePrerequisites(
+        tx,
+        tenantId,
+        createDto,
+        WorkshopOrderPurpose.CUSTOMER_REPAIR,
+      );
+      // Same checks as the staff create path: an order-blocked customer is refused (no override on accept),
+      // and the customer's default bill-to is carried over.
+      if (customer) {
+        await assertCustomerNotBlocked({
+          customer,
+          action: 'ORDERS',
+          targetEntityType: 'WorkshopOrder',
+          targetEntityId: customer.id,
+        });
+      }
+      const billToCustomerId = await resolveCreateBillToCustomerId(
+        tx,
+        tenantId,
+        { billToCustomerId: undefined },
+        customer,
+      );
+      const order = await this.createOrder(
+        tx,
+        tenantId,
+        siteId,
+        createDto,
+        billToCustomerId,
+      );
+      await tx.workshopOrder.updateMany({
+        where: { id: order.id, tenant_id: tenantId, site_id: siteId },
+        data: { online_booking_request_id: request.id },
+      });
+      const mail = await this.notifications.enqueueAcceptedInTx(tx, {
+        tenantId,
+        siteId,
+        requestId: request.id,
+      });
+      return { orderId: order.id, mail };
+    });
+    await this.notifications.wakeUp(outcome.mail, tenantId);
+    return { requestId, status: 'ACCEPTED', orderId: outcome.orderId };
+  }
+
+  async reject(
+    requestId: string,
+    dto: RejectBookingRequestDto,
+    now = new Date(),
+  ): Promise<BookingRequestDecisionResponseDto> {
+    const tenantId = await this.tenantContext.getTenantId();
+    const siteId = await this.siteContext.getSiteId();
+    const mail: OnlineBookingEmailResult = await this.prisma.$transaction(
+      async (tx) => {
+        await lockSitesAndAssertActive(tx, tenantId, [siteId]);
+        const request = await this.claim(tx, tenantId, siteId, requestId, now, {
+          status: WorkshopBookingRequestStatus.REJECTED,
+          reason: dto.reason,
+        });
+        return this.notifications.enqueueRejectedInTx(tx, {
+          tenantId,
+          siteId,
+          requestId: request.id,
+          reason: dto.reason,
+        });
+      },
+    );
+    await this.notifications.wakeUp(mail, tenantId);
+    return { requestId, status: 'REJECTED', orderId: null };
+  }
+
+  /** ADR-0041 §4: guarded `HELD` transition; an expired hold is no longer decidable, whether or not the cron ran. */
+  private async claim(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    requestId: string,
+    now: Date,
+    next: {
+      status: WorkshopBookingRequestStatus;
+      reason: WorkshopBookingRequestReason | null;
+    },
+  ): Promise<HeldRequest> {
+    const claimed = await tx.workshopBookingRequest.updateMany({
+      where: {
+        id: requestId,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: WorkshopBookingRequestStatus.HELD,
+        hold_expires_at: { gt: now },
+      },
+      data: { status: next.status, reason: next.reason, decided_at: now },
+    });
+    if (claimed.count === 0) {
+      const exists = await tx.workshopBookingRequest.findFirst({
+        where: { id: requestId, tenant_id: tenantId, site_id: siteId },
+        select: { id: true },
+      });
+      throw exists ? notHeld() : notFound();
+    }
+    const request = await tx.workshopBookingRequest.findFirstOrThrow({
+      where: { id: requestId, tenant_id: tenantId, site_id: siteId },
+    });
+    if (!isHeld(request)) {
+      throw notHeld();
+    }
+    return request;
+  }
+
+  private async createOrder(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    siteId: string,
+    dto: Parameters<typeof executeCreateOrder>[0]['dto'],
+    billToCustomerId: string | null,
+  ) {
+    try {
+      return await executeCreateOrder({
+        tx,
+        tenantId,
+        siteId,
+        dto,
+        purpose: WorkshopOrderPurpose.CUSTOMER_REPAIR,
+        vehicleId: dto.vehicleId,
+        isScheduled: true,
+        billToCustomerId,
+        scheduleService: this.scheduleService,
+        domainEventStore: this.domainEventStore,
+        generateOrderNumber: (client) =>
+          generateNextWorkshopOrderNumber(client, tenantId),
+      });
+    } catch (error) {
+      // The booking guard names the order that holds the bay; staff see a stable code instead.
+      if (
+        error instanceof ConflictException &&
+        typeof (error.getResponse() as { code?: unknown }).code !== 'string'
+      ) {
+        throw slotTaken();
+      }
+      throw error;
+    }
+  }
+
+  private async resolveCustomer(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    request: HeldRequest,
+    dto: AcceptBookingRequestDto,
+  ): Promise<string> {
+    if (dto.customerId) {
+      return dto.customerId;
+    }
+    const existing = await tx.customer.findFirst({
+      where: {
+        tenant_id: tenantId,
+        email: { equals: request.email_normalized, mode: 'insensitive' },
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      return existing.id;
+    }
+    const { first, last } = splitName(request.customer_name);
+    const created = await tx.customer.create({
+      data: withPhoneDigits({
+        tenant_id: tenantId,
+        first_name: first,
+        last_name: last,
+        email: request.email_normalized,
+        phone: request.phone,
+      }),
+      select: { id: true },
+    });
+    return created.id;
+  }
+
+  private async resolveVehicle(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    request: HeldRequest,
+    customerId: string,
+    dto: AcceptBookingRequestDto,
+  ): Promise<string> {
+    if (dto.vehicleId) {
+      return dto.vehicleId;
+    }
+    const existing = await tx.vehicle.findFirst({
+      where: {
+        tenant_id: tenantId,
+        plate_normalized: request.plate_normalized,
+        OR: [{ customer_id: customerId }, { customer_id: null }],
+      },
+      select: { id: true },
+    });
+    if (existing) {
+      return existing.id;
+    }
+    const created = await tx.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        make: request.vehicle_label ?? 'Unknown',
+        model: request.vehicle_label ?? 'Unknown',
+        year: request.scheduled_start_at.getUTCFullYear(),
+        plate: request.plate,
+        plate_normalized: normalizePlate(request.plate),
+      },
+      select: { id: true },
+    });
+    await setOwnerInTx(
+      tx,
+      partyWriteContext(tenantId),
+      created.id,
+      customerId,
+      VehicleRecordSource.MANUAL,
+    );
+    return created.id;
+  }
+}

@@ -92,3 +92,67 @@ export function useUpdateAppointmentType() {
     },
   })
 }
+
+export type BookingRequestItem = components['schemas']['BookingRequestListItemDto']
+export type BookingRequestDecision = components['schemas']['BookingRequestDecisionResponseDto']
+export type AcceptBookingRequestPayload = components['schemas']['AcceptBookingRequestDto']
+export type BookingRequestRejectReason = components['schemas']['RejectBookingRequestDto']['reason']
+
+export const BOOKING_REQUEST_REJECT_REASONS: readonly BookingRequestRejectReason[] = [
+  'NO_CAPACITY',
+  'SERVICE_NOT_OFFERED',
+  'CONTACT_US',
+  'OTHER',
+]
+
+export const bookingRequestKeys = {
+  all: ['online-booking', 'requests'] as const,
+}
+
+export function useBookingRequests(options?: { enabled?: boolean }) {
+  return useQuery<BookingRequestItem[]>({
+    queryKey: bookingRequestKeys.all,
+    enabled: options?.enabled ?? true,
+    queryFn: async ({ signal }) => {
+      const body = await fetchJsonWithAuth<components['schemas']['BookingRequestListResponseDto']>(
+        '/api/online-booking/requests',
+        i18n.t('workshop:bookingRequests.loadFailed'),
+        { signal },
+      )
+      return body.items
+    },
+  })
+}
+
+/** Server-confirmed: the server decides capacity, so nothing is applied before the answer. */
+export function useAcceptBookingRequest() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['online-booking', 'request', 'accept'],
+    mutationFn: ({ id, data }: { id: string; data?: AcceptBookingRequestPayload }) =>
+      fetchJsonWithAuth<BookingRequestDecision>(
+        `/api/online-booking/requests/${id}/accept`,
+        i18n.t('workshop:bookingRequests.acceptFailed'),
+        { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(data ?? {}) },
+      ),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: bookingRequestKeys.all })
+    },
+  })
+}
+
+export function useRejectBookingRequest() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationKey: ['online-booking', 'request', 'reject'],
+    mutationFn: ({ id, reason }: { id: string; reason: BookingRequestRejectReason }) =>
+      fetchJsonWithAuth<BookingRequestDecision>(
+        `/api/online-booking/requests/${id}/reject`,
+        i18n.t('workshop:bookingRequests.rejectFailed'),
+        { method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ reason }) },
+      ),
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: bookingRequestKeys.all })
+    },
+  })
+}
