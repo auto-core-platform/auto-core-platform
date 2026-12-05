@@ -30074,6 +30074,37 @@
           "meta"
         ]
       },
+      "UpdateSalesOrderItemDto": {
+        "type": "object",
+        "properties": {
+          "catalog_item_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "description": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "number"
+          },
+          "unit_price": {
+            "type": "number"
+          },
+          "tax_rate": {
+            "type": "number"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Id of an existing line of this order. Lines without id are inserted; stored lines missing from the request are deleted."
+          }
+        },
+        "required": [
+          "description",
+          "quantity",
+          "unit_price"
+        ]
+      },
       "UpdateSalesOrderDto": {
         "type": "object",
         "properties": {
@@ -30091,7 +30122,7 @@
           "items": {
             "type": "array",
             "items": {
-              "$ref": "#/components/schemas/CreateSalesOrderItemDto"
+              "$ref": "#/components/schemas/UpdateSalesOrderItemDto"
             }
           },
           "status": {

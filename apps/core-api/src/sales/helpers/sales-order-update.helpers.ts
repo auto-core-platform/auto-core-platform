@@ -1,7 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  UnprocessableEntityException,
 } from '@nestjs/common';
 import { Prisma, SalesOrderStatus } from '@prisma/client';
 import {
@@ -9,6 +11,7 @@ import {
   guardedStatusUpdate,
 } from '../../common/utils/status-transition.js';
 import type { CreateSalesOrderItemDto } from '../sales-order/dto/create-sales-order.dto.js';
+import type { UpdateSalesOrderItemDto } from '../sales-order/dto/update-sales-order.dto.js';
 import {
   assertCatalogItemsBelongToTenant,
   type TenantScopedPrisma,
@@ -26,6 +29,7 @@ export const SALES_ORDER_NEXT_STATUS: Record<
 };
 
 export type SalesOrderItemCreateData = {
+  id?: string;
   tenant_id: string;
   catalog_item_id: string;
   description: string;
@@ -77,7 +81,7 @@ export function sumSalesOrderItemTotals(
 export async function prepareReplacementItems(
   prisma: TenantScopedPrisma,
   tenantId: string,
-  replacementItems: CreateSalesOrderItemDto[],
+  replacementItems: UpdateSalesOrderItemDto[],
 ): Promise<{ items: SalesOrderItemCreateData[]; totalAmount: Prisma.Decimal }> {
   const catalogItemIds = replacementItems
     .map((item) => item.catalog_item_id)
@@ -89,35 +93,154 @@ export async function prepareReplacementItems(
     );
   }
 
+  assertNoDuplicateItemIds(replacementItems);
   await assertCatalogItemsBelongToTenant(prisma, catalogItemIds, tenantId);
 
-  const items = replacementItems.map((item) =>
-    formatSalesOrderItem(tenantId, item),
-  );
+  const items = replacementItems.map((item) => ({
+    ...formatSalesOrderItem(tenantId, item),
+    id: item.id ?? randomUUID(),
+  }));
 
   return { items, totalAmount: sumSalesOrderItemTotals(items) };
 }
 
+/** A line that is deleted or whose quantity drops, so AS-5c can release its picks. */
+export type SalesOrderLineReduction = {
+  id: string;
+  previousQuantity: Prisma.Decimal;
+  nextQuantity: Prisma.Decimal;
+};
+
+/** Hook for AS-5c (pick release). No-op until picks exist. */
+export type SalesOrderLineReleaseCallback = (
+  tx: Prisma.TransactionClient,
+  reductions: SalesOrderLineReduction[],
+) => Promise<void>;
+
+export const noopSalesOrderLineRelease: SalesOrderLineReleaseCallback = () =>
+  Promise.resolve();
+
+export function assertNoDuplicateItemIds(items: Array<{ id?: string }>): void {
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (!item.id) continue;
+    if (seen.has(item.id)) {
+      throw new UnprocessableEntityException(
+        'Sales order item id appears more than once',
+      );
+    }
+    seen.add(item.id);
+  }
+}
+
+/**
+ * Diffs the stored lines against the requested ones: updates matching ids,
+ * inserts lines with a new id and deletes stored lines missing from the request.
+ * Ids that belong to another order (or tenant) are rejected with 422.
+ */
 export async function reconcileSalesOrderItems(
   tx: Prisma.TransactionClient,
   params: {
     salesOrderId: string;
     tenantId: string;
     items: SalesOrderItemCreateData[];
+    releaseLines?: SalesOrderLineReleaseCallback;
   },
 ): Promise<void> {
-  await tx.salesOrderItem.deleteMany({
-    where: {
-      sales_order_id: params.salesOrderId,
-      tenant_id: params.tenantId,
-    },
+  const where = {
+    sales_order_id: params.salesOrderId,
+    tenant_id: params.tenantId,
+  };
+  const existing = await tx.salesOrderItem.findMany({
+    where,
+    select: { id: true, quantity: true },
   });
-  await tx.salesOrderItem.createMany({
-    data: params.items.map((item) => ({
-      ...item,
-      sales_order_id: params.salesOrderId,
-    })),
+  const existingById = new Map(existing.map((row) => [row.id, row]));
+  const requestedIds = new Set<string>();
+  const toInsert: SalesOrderItemCreateData[] = [];
+  const toUpdate: SalesOrderItemCreateData[] = [];
+
+  for (const item of params.items) {
+    const stored = item.id ? existingById.get(item.id) : undefined;
+    if (stored) {
+      requestedIds.add(stored.id);
+      toUpdate.push(item);
+      continue;
+    }
+    if (item.id && (await isIdTakenElsewhere(tx, item.id))) {
+      throw new UnprocessableEntityException(
+        'Sales order item does not belong to this order',
+      );
+    }
+    toInsert.push(item);
+  }
+
+  const deleteIds = existing
+    .map((row) => row.id)
+    .filter((id) => !requestedIds.has(id));
+
+  const reductions: SalesOrderLineReduction[] = [
+    ...existing
+      .filter((row) => deleteIds.includes(row.id))
+      .map((row) => ({
+        id: row.id,
+        previousQuantity: row.quantity,
+        nextQuantity: new Prisma.Decimal(0),
+      })),
+    ...toUpdate.flatMap((item) => {
+      const previous = existingById.get(item.id as string)!.quantity;
+      return item.quantity.lt(previous)
+        ? [
+            {
+              id: item.id as string,
+              previousQuantity: previous,
+              nextQuantity: item.quantity,
+            },
+          ]
+        : [];
+    }),
+  ];
+  if (reductions.length > 0) {
+    await (params.releaseLines ?? noopSalesOrderLineRelease)(tx, reductions);
+  }
+
+  if (deleteIds.length > 0) {
+    await tx.salesOrderItem.deleteMany({
+      where: { ...where, id: { in: deleteIds } },
+    });
+  }
+  for (const item of toUpdate) {
+    await tx.salesOrderItem.updateMany({
+      where: { ...where, id: item.id as string },
+      data: {
+        catalog_item_id: item.catalog_item_id,
+        description: item.description,
+        quantity: item.quantity,
+        unit_price: item.unit_price,
+        tax_rate: item.tax_rate,
+        total: item.total,
+      },
+    });
+  }
+  if (toInsert.length > 0) {
+    await tx.salesOrderItem.createMany({
+      data: toInsert.map((item) => ({
+        ...item,
+        sales_order_id: params.salesOrderId,
+      })),
+    });
+  }
+}
+
+async function isIdTakenElsewhere(
+  tx: Prisma.TransactionClient,
+  id: string,
+): Promise<boolean> {
+  const row = await tx.salesOrderItem.findUnique({
+    where: { id },
+    select: { id: true },
   });
+  return row !== null;
 }
 
 export async function persistSalesOrderUpdate(
@@ -176,4 +299,23 @@ export async function persistSalesOrderUpdate(
     }
     throw new NotFoundException('Sales order not found');
   }
+}
+
+/** Orders the stored lines like the request so clients can map ids back to rows. */
+export function sortItemsByRequest<T extends { items: Array<{ id: string }> }>(
+  order: T,
+  requested: Array<{ id?: string }> | undefined,
+): T {
+  const position = new Map<string, number>(
+    (requested ?? []).flatMap((item, index) =>
+      item.id ? [[item.id, index] as [string, number]] : [],
+    ),
+  );
+  if (position.size === 0) return order;
+  return {
+    ...order,
+    items: [...order.items].sort(
+      (a, b) => (position.get(a.id) ?? 0) - (position.get(b.id) ?? 0),
+    ),
+  };
 }
