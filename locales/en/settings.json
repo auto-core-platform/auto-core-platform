@@ -101,7 +101,7 @@
       "ownerOnly": "Owner only",
       "payers": {
         "title": "Warranty and goodwill payer",
-        "hint": "Warranty and goodwill lines are billed to this payer (e.g. importer). A make beats “All makes”. Without a payer, invoicing is blocked.",
+        "info": "Warranty and goodwill lines are billed to this payer (e.g. importer). A make beats “All makes”. Without a payer, invoicing is blocked.",
         "bearer": "Cost bearer",
         "brand": "Make",
         "allBrands": "All makes",

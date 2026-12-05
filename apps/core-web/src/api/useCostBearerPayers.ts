@@ -12,6 +12,8 @@ export type UpsertCostBearerPayerPayload = {
 
 const costBearerPayerKeys = {
     all: ['finance', 'cost-bearer-payers'] as const,
+    upsert: ['finance', 'cost-bearer-payers', 'upsert'] as const,
+    remove: ['finance', 'cost-bearer-payers', 'delete'] as const,
 }
 
 export function useCostBearerPayers(enabled: boolean) {
@@ -29,6 +31,7 @@ export function useCostBearerPayers(enabled: boolean) {
 export function useUpsertCostBearerPayer() {
     const queryClient = useQueryClient()
     return useMutation({
+        mutationKey: costBearerPayerKeys.upsert,
         mutationFn: async (payload: UpsertCostBearerPayerPayload) => {
             const response = await fetchWithAuth('/api/finance/cost-bearer-payers', {
                 method: 'PUT',
@@ -45,6 +48,7 @@ export function useUpsertCostBearerPayer() {
 export function useDeleteCostBearerPayer() {
     const queryClient = useQueryClient()
     return useMutation({
+        mutationKey: costBearerPayerKeys.remove,
         mutationFn: async (id: string) => {
             const response = await fetchWithAuth(`/api/finance/cost-bearer-payers/${id}`, { method: 'DELETE' })
             if (!response.ok) throw await parseHttpError(response, 'Failed to delete payer')

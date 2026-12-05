@@ -101,7 +101,7 @@
       "ownerOnly": "Nur Inhaber",
       "payers": {
         "title": "Empfänger Garantie und Kulanz",
-        "hint": "Diesen Empfänger (z. B. Importeur) bekommen Garantie- und Kulanzpositionen. Eine Marke hat Vorrang vor „Alle Marken“. Ohne Empfänger ist die Rechnung gesperrt.",
+        "info": "Diesen Empfänger (z. B. Importeur) bekommen Garantie- und Kulanzpositionen. Eine Marke hat Vorrang vor „Alle Marken“. Ohne Empfänger ist die Rechnung gesperrt.",
         "bearer": "Kostenträger",
         "brand": "Marke",
         "allBrands": "Alle Marken",

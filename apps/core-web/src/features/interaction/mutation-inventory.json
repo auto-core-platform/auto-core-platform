@@ -657,6 +657,20 @@
       "sourceFile": "api/scanner-integrations.ts",
       "classification": "server-confirmed",
       "serverConfirmedReason": "Credentials are shown once from the server response, and mappings are validated against sites and locations on the server."
+    },
+    {
+      "operationId": "finance.costBearerPayer.upsert",
+      "owningHook": "useUpsertCostBearerPayer",
+      "sourceFile": "api/useCostBearerPayers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Saving a payer mapping can be rejected by the server (tenant checks, duplicate default or brand payer); the list shows only the server-confirmed result."
+    },
+    {
+      "operationId": "finance.costBearerPayer.delete",
+      "owningHook": "useDeleteCostBearerPayer",
+      "sourceFile": "api/useCostBearerPayers.ts",
+      "classification": "server-confirmed",
+      "serverConfirmedReason": "Removing a payer mapping changes which customer future warranty or goodwill invoices go to; the list updates only after the server confirms."
     }
   ]
 }

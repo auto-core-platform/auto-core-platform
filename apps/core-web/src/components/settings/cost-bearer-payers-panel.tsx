@@ -163,7 +163,7 @@ export function CostBearerPayersPanel() {
     <div className="space-y-4" data-testid="cost-bearer-payers-panel">
       <div className="flex items-center gap-1">
         <SettingsSectionHeading title={t('finance.splitInvoicing.payers.title')} />
-        <InfoHint label={t('finance.splitInvoicing.payers.title')}>{t('finance.splitInvoicing.payers.hint')}</InfoHint>
+        <InfoHint label={t('finance.splitInvoicing.payers.title')}>{t('finance.splitInvoicing.payers.info')}</InfoHint>
       </div>
       <PayerList />
       <PayerAddForm />

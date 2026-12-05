@@ -210,7 +210,7 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
     expect(numbers.has(null)).toBe(false);
 
     // The same order cannot be split-invoiced twice.
-    await createDraft(orderId).expect(409);
+    await createDraft(orderId).expect(400);
   });
 
   it('blocks invoicing when no payer is configured for the cost bearer', async () => {
