@@ -11,6 +11,7 @@ import type { ImportTypeHandler } from './import-type-handler.js';
 import { ImportVendorResolver } from './import-vendor.resolver.js';
 import {
   CUSTOMER_TEMPLATE,
+  LEGACY_OPEN_ITEM_TEMPLATE,
   LABOR_OPERATION_TEMPLATE,
   LABOR_PRICE_GROUP_TEMPLATE,
   PART_TEMPLATE,
@@ -22,6 +23,7 @@ import {
   VENDOR_TEMPLATE,
 } from './import.templates.js';
 import type { ImportTemplateDefinition } from './import.types.js';
+import { LegacyOpenItemImportHandler } from './legacy-open-item-import.handler.js';
 import { LaborOperationImportHandler } from './labor-operation-import.handler.js';
 import { LaborPriceGroupImportHandler } from './labor-price-group-import.handler.js';
 import { PartImportHandler } from './part-import.handler.js';
@@ -113,6 +115,13 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     wizard: false,
     createHandler: (deps) =>
       new VehicleDueDateImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.LEGACY_OPEN_ITEM]: {
+    template: LEGACY_OPEN_ITEM_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: false,
+    createHandler: (deps) =>
+      new LegacyOpenItemImportHandler(deps.prisma, deps.audit, deps.rowRunner),
   },
   [ImportEntityType.VENDOR]: {
     template: VENDOR_TEMPLATE,

@@ -151,6 +151,14 @@ No runtime/schema/API changes in this documentation PR. AUT-628/629 must reconci
 
 AUT-629/630 provide scoped read-only lists/details/downloads and CSV export through existing layout conventions. No native invoice edit/payment/dunning button or customer reminder is added by import. Unknown due date is visibly unknown. State publication is staged → validated → atomically applied/current (or failed); prior current open-items snapshot remains readable until replacement succeeds. OpenAPI/type regeneration and realtime opt-in are handled only when API code changes, not by this spec.
 
+## Open items implementation (AUT-630)
+
+- Handler `LEGACY_OPEN_ITEM` (API-only, not in the settings wizard) imports `open_items.csv` as `LegacyDocument` rows of type `OPEN_ITEM`. Each import job owns one `MigrationRun`; every row stores the signed original amount (`gross_total`), the signed `remaining_amount`, `due_date`, and the item type and instalments in `payload_json`. VAT is not guessed: `vat_total` is 0.00.
+- `customer_external_id` must resolve to an imported customer; an unknown customer or legal entity is a row error. A job with any blocked row writes its valid rows but never becomes current. `legal_entity_code` matches the legal entity name or id; a tenant with a single active legal entity needs no match.
+- The snapshot becomes current only after every row applied: older snapshots of the same legal entity are then marked `superseded_by_run_id` and kept. Readers show the newest applied, non-superseded snapshot only.
+- No `Invoice`, `Payment`, settlement, dunning or accounting export row is created or changed.
+- Read API (`/api/finance/legacy-open-items`, `/export`, `/customers/:id/summary`) is limited to OWNER, ADMIN and ACCOUNTING. The list page (Finance, "Offene Posten Vorsystem") filters by overdue and customer and exports CSV; the customer detail shows the net open amount. AUT-1077 folds both into the receivables page.
+
 ## Testing and completion gates
 
 - Exact headers/JSON/CSV quotes, multiline byte-slice hashes and original PDF size/hash/provenance; ambiguity and missing assets block, missing optional PDF warns.

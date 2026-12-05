@@ -221,7 +221,8 @@
       "address_city": "City",
       "address_country": "Country",
       "vat_id": "VAT ID"
-    }
+    },
+    "legacyOpenItems": "Legacy open: {{amount}}"
   },
   "dialog": {
     "editTitle": "Edit Customer",

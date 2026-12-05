@@ -221,7 +221,8 @@
       "address_city": "Ort",
       "address_country": "Land",
       "vat_id": "UID-Nummer"
-    }
+    },
+    "legacyOpenItems": "Altsystem offen: {{amount}}"
   },
   "dialog": {
     "editTitle": "Kunde bearbeiten",

@@ -5758,6 +5758,109 @@
         ]
       }
     },
+    "/api/finance/legacy-open-items": {
+      "get": {
+        "operationId": "LegacyOpenItemController_list",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "Only items past their due date",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
+    "/api/finance/legacy-open-items/export": {
+      "get": {
+        "operationId": "LegacyOpenItemController_exportCsv",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "overdue",
+            "required": false,
+            "in": "query",
+            "description": "Only items past their due date",
+            "schema": {
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
+    "/api/finance/legacy-open-items/customers/{customerId}/summary": {
+      "get": {
+        "operationId": "LegacyOpenItemController_customerSummary",
+        "parameters": [
+          {
+            "name": "customerId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LegacyOpenItemCustomerSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "LegacyOpenItem"
+        ]
+      }
+    },
     "/api/bank-reconciliation/transactions/{id}/suggestions": {
       "get": {
         "operationId": "BankReconciliationController_listSuggestions",
@@ -17440,6 +17543,7 @@
                       "LABOR_PRICE_GROUP",
                       "VEHICLE_PARTY",
                       "VEHICLE_DUE_DATE",
+                      "LEGACY_OPEN_ITEM",
                       "VENDOR",
                       "PART",
                       "TYRE_SET"
@@ -17495,6 +17599,7 @@
                 "LABOR_PRICE_GROUP",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
+                "LEGACY_OPEN_ITEM",
                 "VENDOR",
                 "PART",
                 "TYRE_SET"
@@ -17653,6 +17758,7 @@
                 "LABOR_PRICE_GROUP",
                 "VEHICLE_PARTY",
                 "VEHICLE_DUE_DATE",
+                "LEGACY_OPEN_ITEM",
                 "VENDOR",
                 "PART",
                 "TYRE_SET"
@@ -28049,6 +28155,156 @@
           "tenantWideBlockers",
           "data",
           "meta"
+        ]
+      },
+      "LegacyOpenItemResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "doc_type": {
+            "type": "string"
+          },
+          "doc_no": {
+            "type": "string"
+          },
+          "doc_date": {
+            "type": "string"
+          },
+          "due_date": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string"
+          },
+          "original_amount": {
+            "type": "string"
+          },
+          "remaining_amount": {
+            "type": "string"
+          },
+          "overdue": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "customer_id",
+          "customer_name",
+          "doc_type",
+          "doc_no",
+          "doc_date",
+          "due_date",
+          "currency",
+          "original_amount",
+          "remaining_amount",
+          "overdue"
+        ]
+      },
+      "LegacyOpenItemCustomerTotalDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string",
+            "nullable": true
+          },
+          "customer_name": {
+            "type": "string"
+          },
+          "count": {
+            "type": "number"
+          },
+          "remaining_amount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "customer_name",
+          "count",
+          "remaining_amount"
+        ]
+      },
+      "LegacyOpenItemTotalsDto": {
+        "type": "object",
+        "properties": {
+          "remaining_amount": {
+            "type": "string"
+          },
+          "by_customer": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemCustomerTotalDto"
+            }
+          }
+        },
+        "required": [
+          "remaining_amount",
+          "by_customer"
+        ]
+      },
+      "LegacyOpenItemListResponseDto": {
+        "type": "object",
+        "properties": {
+          "as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/LegacyOpenItemResponseDto"
+            }
+          },
+          "totals": {
+            "$ref": "#/components/schemas/LegacyOpenItemTotalsDto"
+          }
+        },
+        "required": [
+          "as_of",
+          "items",
+          "totals"
+        ]
+      },
+      "LegacyOpenItemCustomerSummaryDto": {
+        "type": "object",
+        "properties": {
+          "customer_id": {
+            "type": "string"
+          },
+          "as_of": {
+            "type": "string",
+            "nullable": true
+          },
+          "count": {
+            "type": "number"
+          },
+          "overdue_count": {
+            "type": "number"
+          },
+          "net_open_amount": {
+            "type": "string"
+          },
+          "currency": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "customer_id",
+          "as_of",
+          "count",
+          "overdue_count",
+          "net_open_amount",
+          "currency"
         ]
       },
       "BankMatchReasonDto": {
@@ -43476,6 +43732,7 @@
           "LABOR_PRICE_GROUP",
           "VEHICLE_PARTY",
           "VEHICLE_DUE_DATE",
+          "LEGACY_OPEN_ITEM",
           "VENDOR",
           "PART",
           "TYRE_SET"
@@ -43578,6 +43835,24 @@
                   "external_id",
                   "vehicle_external_id",
                   "kind"
+                ]
+              },
+              {
+                "entity_type": "LEGACY_OPEN_ITEM",
+                "wizard": false,
+                "required_fields": [
+                  "external_id",
+                  "customer_external_id",
+                  "legal_entity_code",
+                  "doc_type",
+                  "doc_no",
+                  "doc_date",
+                  "currency",
+                  "original_amount",
+                  "remaining_amount",
+                  "balance_as_of",
+                  "instalments",
+                  "legal_hold"
                 ]
               },
               {

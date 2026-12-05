@@ -538,5 +538,38 @@
       "transactionsList": "Open bank transactions",
       "uploadInput": "Choose bank statement file"
     }
+  },
+  "legacyOpenItems": {
+    "title": "Legacy open items",
+    "readOnly": "View only",
+    "asOf": "As of {{date}}",
+    "export": "Export CSV",
+    "overdueOnly": "Overdue only",
+    "customerFilter": "Filter customer",
+    "allCustomers": "All customers",
+    "overdue": "Overdue",
+    "dueUnknown": "Unknown",
+    "loading": "Loading…",
+    "empty": "No open items.",
+    "total": "Total open: {{amount}}",
+    "loadFailed": "Could not load open items.",
+    "exportFailed": "Export failed.",
+    "forbidden": "No access to open items.",
+    "columns": {
+      "customer": "Customer",
+      "docType": "Type",
+      "docNo": "Document",
+      "docDate": "Doc. date",
+      "dueDate": "Due",
+      "original": "Original",
+      "remaining": "Remaining"
+    },
+    "docType": {
+      "INVOICE": "Invoice",
+      "CREDIT_MEMO": "Credit memo",
+      "PAYMENT": "Payment",
+      "REFUND": "Refund",
+      "REMINDER_FEE": "Reminder fee"
+    }
   }
 }

@@ -1,0 +1,169 @@
+import { ImportRowAction } from '@prisma/client';
+import {
+  planOpenItemRows,
+  sumRemainingCents,
+  type NormalizedOpenItemRow,
+  type OpenItemPlanContext,
+} from './legacy-open-item-import.logic.js';
+
+const HEADERS = [
+  'external_id',
+  'document_external_id',
+  'customer_external_id',
+  'legal_entity_code',
+  'site_code',
+  'doc_type',
+  'doc_no',
+  'doc_date',
+  'due_date',
+  'currency',
+  'original_amount',
+  'remaining_amount',
+  'balance_as_of',
+  'instalments',
+  'legal_hold',
+];
+const MAPPING = Object.fromEntries(HEADERS.map((header) => [header, header]));
+
+const CONTEXT: OpenItemPlanContext = {
+  customerIdByExternalId: new Map([['C001', 'customer-1']]),
+  legalEntities: [{ id: 'entity-1', name: 'Seller A' }],
+  cutoverDate: '2026-11-30',
+};
+
+function record(overrides: Record<string, string> = {}) {
+  return {
+    external_id: 'OI001',
+    document_external_id: 'H001',
+    customer_external_id: 'C001',
+    legal_entity_code: 'Seller A',
+    site_code: '',
+    doc_type: 'INVOICE',
+    doc_no: 'OLD-001',
+    doc_date: '2026-09-30',
+    due_date: '2026-10-14',
+    currency: 'EUR',
+    original_amount: '120.00',
+    remaining_amount: '70.00',
+    balance_as_of: '2026-11-01',
+    instalments: '[]',
+    legal_hold: 'false',
+    ...overrides,
+  };
+}
+
+const plan = (...records: Record<string, string>[]) =>
+  planOpenItemRows(
+    records.map((entry, index) => ({ rowNo: index + 2, record: entry })),
+    MAPPING,
+    CONTEXT,
+  );
+
+describe('planOpenItemRows', () => {
+  it('creates a snapshot entry with signed amounts and the sample control sum', () => {
+    const rows = plan(
+      record(),
+      record({
+        external_id: 'OI002',
+        doc_type: 'CREDIT_MEMO',
+        doc_no: 'OLD-C01',
+        due_date: '',
+        original_amount: '-12.00',
+        remaining_amount: '-12.00',
+      }),
+    );
+    expect(rows.map((row) => row.action)).toEqual([
+      ImportRowAction.CREATE,
+      ImportRowAction.CREATE,
+    ]);
+    const items = rows.map((row) => row.normalized as NormalizedOpenItemRow);
+    expect(items[0]).toMatchObject({
+      customer_id: 'customer-1',
+      legal_entity_id: 'entity-1',
+      due_date: '2026-10-14',
+      remaining_amount: '70.00',
+    });
+    expect(items[1].due_date).toBeNull();
+    expect(sumRemainingCents(items)).toBe(5800n);
+  });
+
+  it('accepts a zero remaining amount and a matching instalment plan', () => {
+    const rows = plan(
+      record({
+        external_id: 'OI003',
+        instalments:
+          '[{"due_date":"2026-12-01","remaining_amount":"40.00"},{"due_date":"2027-01-01","remaining_amount":"30.00"}]',
+      }),
+      record({ external_id: 'OI004', remaining_amount: '0.00' }),
+    );
+    expect(rows.every((row) => row.errors.length === 0)).toBe(true);
+  });
+
+  it.each([
+    [
+      'unknown customer',
+      { customer_external_id: 'C999' },
+      'customer_external_id',
+    ],
+    ['unknown doc type', { doc_type: 'QUOTE' }, 'doc_type'],
+    [
+      'remaining beyond original',
+      { remaining_amount: '130.00' },
+      'remaining_amount',
+    ],
+    ['sign flipped', { remaining_amount: '-10.00' }, 'remaining_amount'],
+    ['document after snapshot', { doc_date: '2026-11-02' }, 'doc_date'],
+    [
+      'snapshot after cutover',
+      { balance_as_of: '2026-12-01' },
+      'balance_as_of',
+    ],
+    ['bad currency', { currency: 'USD' }, 'currency'],
+    ['bad hold flag', { legal_hold: 'yes' }, 'legal_hold'],
+    [
+      'instalments off the remaining amount',
+      { instalments: '[{"due_date":"2026-12-01","remaining_amount":"10.00"}]' },
+      'instalments',
+    ],
+    [
+      'duplicate instalment day',
+      {
+        instalments:
+          '[{"due_date":"2026-12-01","remaining_amount":"35.00"},{"due_date":"2026-12-01","remaining_amount":"35.00"}]',
+      },
+      'instalments',
+    ],
+  ])('blocks the row on %s', (_name, overrides, field) => {
+    const [row] = plan(record(overrides));
+    expect(row.action).toBe(ImportRowAction.ERROR);
+    expect(row.errors.map((issue) => issue.field)).toContain(field);
+  });
+
+  it('blocks a duplicate external id and a second snapshot date', () => {
+    const rows = plan(
+      record(),
+      record(),
+      record({ external_id: 'OI009', balance_as_of: '2026-10-31' }),
+    );
+    expect(rows[0].action).toBe(ImportRowAction.CREATE);
+    expect(rows[1].errors[0].code).toBe('IMPORT_DUPLICATE_EXTERNAL_ID_IN_FILE');
+    expect(rows[2].errors[0].code).toBe('IMPORT_SNAPSHOT_DATE_MISMATCH');
+  });
+
+  it('falls back to the only legal entity and rejects an unknown one among several', () => {
+    const [single] = plan(record({ legal_entity_code: 'SELLER_A' }));
+    expect(single.action).toBe(ImportRowAction.CREATE);
+    const [many] = planOpenItemRows(
+      [{ rowNo: 2, record: record({ legal_entity_code: 'Other' }) }],
+      MAPPING,
+      {
+        ...CONTEXT,
+        legalEntities: [
+          { id: 'entity-1', name: 'Seller A' },
+          { id: 'entity-2', name: 'Seller B' },
+        ],
+      },
+    );
+    expect(many.errors[0].code).toBe('IMPORT_UNKNOWN_LEGAL_ENTITY');
+  });
+});
