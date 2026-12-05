@@ -220,7 +220,10 @@
       "address_zip": "PLZ",
       "address_city": "Ort",
       "address_country": "Land",
-      "vat_id": "UID-Nummer"
+      "vat_id": "UID-Nummer",
+      "title": "Titel",
+      "title_suffix": "Titel nachgestellt",
+      "letter_salutation": "Briefanrede"
     }
   },
   "dialog": {
@@ -330,6 +333,29 @@
     "pinFailed": "Anheften konnte nicht geändert werden. Bitte versuchen Sie es erneut.",
     "deleteSuccess": "Notiz gelöscht.",
     "deleteFailed": "Notiz konnte nicht gelöscht werden. Bitte versuchen Sie es erneut."
+  },
+  "salutation": {
+    "label": "Anrede",
+    "none": "Keine",
+    "options": {
+      "MR": "Herr",
+      "MS": "Frau",
+      "NEUTRAL": "Neutral",
+      "COMPANY": "Firma"
+    },
+    "title": "Titel",
+    "titleSuffix": "Titel nachgestellt",
+    "letterSalutation": "Briefanrede",
+    "titlePlaceholder": "z. B. Dr.",
+    "titleSuffixPlaceholder": "z. B. BSc",
+    "letterPlaceholder": "Automatisch",
+    "empty": "–",
+    "aria": {
+      "salutation": "Anrede",
+      "title": "Titel",
+      "titleSuffix": "Titel nachgestellt",
+      "letterSalutation": "Briefanrede"
+    }
   },
   "billTo": {
     "label": "Rechnungsempfänger (abweichend)",

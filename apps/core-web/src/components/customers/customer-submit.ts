@@ -18,6 +18,10 @@ export function buildCustomerPayload(formData: Partial<Customer>, existing?: Cus
     payment_terms_text: toPaymentTermsText(formData.payment_terms_text, !!existing),
   }
   delete payload.legacy_ids
+  // A company has no personal salutation: switching a person to a company clears what the hidden fields still hold.
+  if (payload.type === 'COMPANY') {
+    Object.assign(payload, { salutation: null, title: null, title_suffix: null, letter_salutation: null })
+  }
   return existing && email !== (existing.email ?? '') ? { ...payload, contact_email_ok: false } : payload
 }
 

@@ -24373,6 +24373,15 @@
           "ALL"
         ]
       },
+      "CustomerSalutation": {
+        "type": "string",
+        "enum": [
+          "MR",
+          "MS",
+          "NEUTRAL",
+          "COMPANY"
+        ]
+      },
       "CustomerResponseDto": {
         "type": "object",
         "properties": {
@@ -24474,6 +24483,26 @@
             "nullable": true
           },
           "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "salutation": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerSalutation"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "title_suffix": {
+            "type": "string",
+            "nullable": true
+          },
+          "letter_salutation": {
             "type": "string",
             "nullable": true
           },
@@ -26215,6 +26244,29 @@
               }
             ]
           },
+          "salutation": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerSalutation"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "title_suffix": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "letter_salutation": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
+          },
           "block_level": {
             "allOf": [
               {
@@ -26890,6 +26942,29 @@
                 "$ref": "#/components/schemas/DisplayLanguage"
               }
             ]
+          },
+          "salutation": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerSalutation"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "title_suffix": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 60
+          },
+          "letter_salutation": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 200
           },
           "block_level": {
             "allOf": [
@@ -30037,6 +30112,26 @@
             "nullable": true
           },
           "payment_terms_text": {
+            "type": "string",
+            "nullable": true
+          },
+          "salutation": {
+            "nullable": true,
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/CustomerSalutation"
+              }
+            ]
+          },
+          "title": {
+            "type": "string",
+            "nullable": true
+          },
+          "title_suffix": {
+            "type": "string",
+            "nullable": true
+          },
+          "letter_salutation": {
             "type": "string",
             "nullable": true
           },

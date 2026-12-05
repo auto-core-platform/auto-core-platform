@@ -30,6 +30,7 @@ import {
   canEditCustomerBlock,
   CustomerDialogBlockFields,
 } from './CustomerBlockEditorSection'
+import { CustomerSalutationFields } from './CustomerSalutationFields'
 import { CustomerPaymentTermsFields } from './CustomerPaymentTermsFields'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'
 
@@ -50,6 +51,10 @@ const DEFAULT_CUSTOMER: Partial<Customer> = {
     first_name: '',
     last_name: '',
     company_name: '',
+    salutation: null,
+    title: '',
+    title_suffix: '',
+    letter_salutation: '',
     email: '',
     contact_email_ok: false,
     phone: '',
@@ -198,6 +203,8 @@ export function CustomerDialog({ customer, trigger, open: controlledOpen, onOpen
                                 )}
                             />
                         </div>
+
+                        <CustomerSalutationFields control={form.control} />
 
                         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                             <FormField

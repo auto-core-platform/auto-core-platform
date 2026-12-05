@@ -92,6 +92,37 @@ describe('buildInvoiceSnapshotV2', () => {
     expect(snapshot.translation_bundle_version).toBeTruthy();
   });
 
+  it('AUT-1168: freezes salutation fields only when set, and a later customer edit does not change the snapshot', () => {
+    const build = (row: typeof customer) =>
+      buildInvoiceSnapshotV2({
+        invoice: buildInvoice({ customer: row }),
+        seller,
+        siteId: 'site-1',
+        legalEntityId: seller.id,
+        lineAllocations: [buildLineAllocation()],
+        documentLocale: 'de',
+      });
+    const plain = build(customer);
+    expect(plain.customer).not.toHaveProperty('salutation');
+    expect(plain.customer).not.toHaveProperty('title');
+
+    const edited = {
+      ...customer,
+      salutation: 'MR' as const,
+      title: 'Dr.',
+      title_suffix: 'BSc',
+    };
+    const frozen = build(edited);
+    expect(frozen.customer).toMatchObject({
+      salutation: 'MR',
+      title: 'Dr.',
+      title_suffix: 'BSc',
+    });
+    const stored = JSON.stringify(frozen);
+    edited.title = 'Prof.';
+    expect(JSON.stringify(frozen)).toBe(stored);
+  });
+
   it('freezes seller, ownership and accounting allocation on v2 snapshot', () => {
     const snapshot = buildInvoiceSnapshotV2({
       invoice: {

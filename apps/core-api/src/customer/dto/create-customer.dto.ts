@@ -9,6 +9,7 @@ import {
   IsString,
   Max,
   IsUUID,
+  Matches,
   MaxLength,
   Min,
   ValidateIf,
@@ -16,9 +17,13 @@ import {
 import { Transform } from 'class-transformer';
 import {
   CustomerBlockLevel,
+  CustomerSalutation,
   CustomerType,
   DisplayLanguage,
 } from '@prisma/client';
+
+// Salutation text ends up in documents and emails, so line breaks and invisible characters are refused.
+const SINGLE_LINE_TEXT = /^[^\p{Cc}\p{Cf}\p{Zl}\p{Zp}]*$/u;
 
 export class CreateCustomerDto {
   @ApiPropertyOptional({ enum: CustomerType, enumName: 'CustomerType' })
@@ -105,6 +110,52 @@ export class CreateCustomerDto {
   @IsEnum(DisplayLanguage)
   @IsOptional()
   preferred_language?: DisplayLanguage | null;
+
+  @ApiPropertyOptional({
+    enum: CustomerSalutation,
+    enumName: 'CustomerSalutation',
+    nullable: true,
+  })
+  @IsEnum(CustomerSalutation)
+  @IsOptional()
+  salutation?: CustomerSalutation | null;
+
+  // A form sends an empty field as ""; blank text clears the value (null on a PATCH).
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 60 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsString()
+  @MaxLength(60)
+  @Matches(SINGLE_LINE_TEXT, {
+    message: '$property must be a single line without control characters',
+  })
+  @IsOptional()
+  title?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 60 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsString()
+  @MaxLength(60)
+  @Matches(SINGLE_LINE_TEXT, {
+    message: '$property must be a single line without control characters',
+  })
+  @IsOptional()
+  title_suffix?: string | null;
+
+  @ApiPropertyOptional({ type: String, nullable: true, maxLength: 200 })
+  @Transform(({ value }: { value: unknown }) =>
+    typeof value === 'string' ? value.trim() || null : value,
+  )
+  @IsString()
+  @MaxLength(200)
+  @Matches(SINGLE_LINE_TEXT, {
+    message: '$property must be a single line without control characters',
+  })
+  @IsOptional()
+  letter_salutation?: string | null;
 
   @ApiPropertyOptional({
     enum: CustomerBlockLevel,

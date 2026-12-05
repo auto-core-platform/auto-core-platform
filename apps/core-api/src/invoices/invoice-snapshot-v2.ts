@@ -1,6 +1,8 @@
 import { UnprocessableEntityException } from '@nestjs/common';
+import { pickSalutationSnapshot } from '../customer/customer-salutation.js';
 import {
   CustomerType,
+  type CustomerSalutation,
   DiscountType,
   InvoiceTaxMode,
   Prisma,
@@ -157,6 +159,9 @@ export type InvoiceSnapshotV2 = {
     address_city: string | null;
     address_zip: string | null;
     address_country: string | null;
+    salutation?: CustomerSalutation;
+    title?: string;
+    title_suffix?: string;
   };
   vehicle: null | {
     make: string;
@@ -564,6 +569,8 @@ function buildCustomerSnapshot(
     address_city: customer.address_city ?? null,
     address_zip: customer.address_zip ?? null,
     address_country: customer.address_country ?? null,
+    // Only set fields are stored, so a customer without them keeps the snapshot (and its hash) as before.
+    ...pickSalutationSnapshot(customer),
   };
 }
 
