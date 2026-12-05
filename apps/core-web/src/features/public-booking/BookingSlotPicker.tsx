@@ -1,6 +1,6 @@
 import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { SlotsState } from './use-booking-slots'
 import { groupSlotsByDay } from './slot-helpers'
@@ -70,12 +70,22 @@ export function BookingSlotPicker({ state, window, timezone, selected, onSelect,
         </div>
       ))}
       <div className='flex gap-2'>
-        <Button type='button' variant='outline' disabled={!window.hasPrevious} onClick={() => onPage(-1)}>
+        <button
+          type='button'
+          className={buttonVariants({ variant: 'outline' })}
+          disabled={!window.hasPrevious}
+          onClick={() => onPage(-1)}
+        >
           {t('publicBooking.earlier')}
-        </Button>
-        <Button type='button' variant='outline' disabled={!window.hasNext} onClick={() => onPage(1)}>
+        </button>
+        <button
+          type='button'
+          className={buttonVariants({ variant: 'outline' })}
+          disabled={!window.hasNext}
+          onClick={() => onPage(1)}
+        >
           {t('publicBooking.later')}
-        </Button>
+        </button>
       </div>
     </div>
   )

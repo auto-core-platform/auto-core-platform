@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { PageLoader } from '@/components/ui/PageLoader'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
 import { fetchBookingProfile, PublicBookingError } from '@/api/public-online-booking'
 import type { PublicBookingProfile } from '@/api/public-online-booking'
 import { BookingFlow } from '@/features/public-booking/BookingFlow'
@@ -85,9 +85,13 @@ export function PublicBookingPage({ slug }: { slug: string }) {
           <Alert variant='destructive'>
             <AlertDescription className='space-y-2'>
               <p>{t('publicBooking.loadFailed')}</p>
-              <Button type='button' variant='outline' onClick={() => setAttempt((value) => value + 1)}>
+              <button
+                type='button'
+                className={buttonVariants({ variant: 'outline' })}
+                onClick={() => setAttempt((value) => value + 1)}
+              >
                 {t('publicBooking.retry')}
-              </Button>
+              </button>
             </AlertDescription>
           </Alert>
         )}

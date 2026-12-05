@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { Alert, AlertDescription } from '@/components/ui/alert'
-import { Button } from '@/components/ui/button'
+import { buttonVariants } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -30,9 +31,9 @@ function PinnedAction({
 }) {
   return (
     <div className='sticky bottom-0 -mx-4 border-t bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]'>
-      <Button type='button' className='w-full' disabled={busy} onClick={onClick}>
+      <button type='button' className={cn(buttonVariants(), 'w-full')} disabled={busy} onClick={onClick}>
         {busy ? busyLabel : label}
-      </Button>
+      </button>
     </div>
   )
 }
