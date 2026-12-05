@@ -67,6 +67,7 @@ function useSessionSearchMeta(session: ReturnType<typeof useAuthSession>['data']
       access,
       capabilities: selectEffectiveCapabilities(session),
       bankReconciliationEnabled: Boolean(session.bankReconciliationEnabled),
+      onlineBookingEnabled: Boolean(session.onlineBookingEnabled),
     },
     activeSiteId,
     searchScope: open ? JSON.stringify([recentKey, activeSiteId, access.permissionsVersion]) : null,

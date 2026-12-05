@@ -1751,7 +1751,10 @@
     "loanerCancelConfirmDescription": "Die Buchung für {{customer}} wird storniert. Das Ersatzfahrzeug ist danach wieder frei.",
     "loanerCancelConfirm": "Buchung stornieren",
     "loanerCancelKeep": "Buchung behalten",
-    "loanerBookingOption": "{{customer}}, {{from}} – {{to}}"
+    "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
+    "bookingRequestAccept": "Buchungsanfrage annehmen",
+    "bookingRequestReject": "Buchungsanfrage ablehnen",
+    "bookingRequestOption": "{{request}}"
   },
   "orderParties": {
     "billToBlocked": "Rechnungsempfänger gesperrt",
@@ -1775,5 +1778,33 @@
     "plannedElsewhere": "In anderem Auftrag geplant",
     "taskAddedToast": "Aufgabe hinzugefügt.",
     "taskFailed": "Aufgabe konnte nicht hinzugefügt werden."
+  },
+  "bookingRequests": {
+    "title": "Buchungsanfragen",
+    "hintLabel": "Info zu Buchungsanfragen",
+    "hint": "Annehmen legt einen geplanten Auftrag an. Kunde und Fahrzeug werden per E-Mail und Kennzeichen zugeordnet oder neu angelegt.",
+    "type": "Terminart",
+    "slot": "Termin",
+    "holdUntil": "Reserviert bis",
+    "accept": "Annehmen",
+    "reject": "Ablehnen",
+    "cancel": "Abbrechen",
+    "acceptTitle": "Anfrage annehmen?",
+    "acceptConfirm": "Annehmen",
+    "accepted": "Anfrage angenommen",
+    "rejectTitle": "Anfrage ablehnen?",
+    "rejectConfirm": "Ablehnen",
+    "rejected": "Anfrage abgelehnt",
+    "reason": "Grund",
+    "reasons": {
+      "NO_CAPACITY": "Keine Kapazität",
+      "SERVICE_NOT_OFFERED": "Leistung nicht angeboten",
+      "CONTACT_US": "Bitte anrufen",
+      "OTHER": "Sonstiges"
+    },
+    "empty": "Keine offenen Anfragen",
+    "loadFailed": "Anfragen konnten nicht geladen werden",
+    "acceptFailed": "Annehmen fehlgeschlagen",
+    "rejectFailed": "Ablehnen fehlgeschlagen"
   }
 }

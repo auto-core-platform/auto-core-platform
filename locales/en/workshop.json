@@ -1751,7 +1751,10 @@
     "loanerCancelConfirmDescription": "The booking for {{customer}} is cancelled. The loaner vehicle is free again afterwards.",
     "loanerCancelConfirm": "Cancel booking",
     "loanerCancelKeep": "Keep booking",
-    "loanerBookingOption": "{{customer}}, {{from}} – {{to}}"
+    "loanerBookingOption": "{{customer}}, {{from}} – {{to}}",
+    "bookingRequestAccept": "Accept booking request",
+    "bookingRequestReject": "Reject booking request",
+    "bookingRequestOption": "{{request}}"
   },
   "orderParties": {
     "billToBlocked": "Bill-to blocked",
@@ -1775,5 +1778,33 @@
     "plannedElsewhere": "Planned on another order",
     "taskAddedToast": "Task added.",
     "taskFailed": "The task could not be added."
+  },
+  "bookingRequests": {
+    "title": "Booking requests",
+    "hintLabel": "About booking requests",
+    "hint": "Accepting creates a scheduled order. Customer and vehicle are matched by email and plate, or created.",
+    "type": "Type",
+    "slot": "Slot",
+    "holdUntil": "Held until",
+    "accept": "Accept",
+    "reject": "Reject",
+    "cancel": "Cancel",
+    "acceptTitle": "Accept request?",
+    "acceptConfirm": "Accept",
+    "accepted": "Request accepted",
+    "rejectTitle": "Reject request?",
+    "rejectConfirm": "Reject",
+    "rejected": "Request rejected",
+    "reason": "Reason",
+    "reasons": {
+      "NO_CAPACITY": "No capacity",
+      "SERVICE_NOT_OFFERED": "Service not offered",
+      "CONTACT_US": "Please call us",
+      "OTHER": "Other"
+    },
+    "empty": "No open requests",
+    "loadFailed": "Could not load requests",
+    "acceptFailed": "Accept failed",
+    "rejectFailed": "Reject failed"
   }
 }
