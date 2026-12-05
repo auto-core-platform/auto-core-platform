@@ -158,6 +158,8 @@ export const ENTITY_ACTION_IDS = {
   inventoryTransactionReverse: 'inventoryTransaction.reverse',
   salesOrderDelete: 'salesOrder.delete',
   salesOrderCreateInvoice: 'salesOrder.createInvoice',
+  salesOrderReleasePicks: 'salesOrder.releasePicks',
+  salesOrderLineReleasePicks: 'salesOrder.line.releasePicks',
   bankStatementUpload: 'bankStatement.upload',
   bankTransactionConfirm: 'bankTransaction.confirm',
   bankTransactionIgnore: 'bankTransaction.ignore',

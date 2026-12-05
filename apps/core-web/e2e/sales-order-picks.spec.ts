@@ -1,0 +1,177 @@
+import { test, expect, type Page } from '@playwright/test'
+import { AutoCorePage } from './pom/AutoCorePage'
+import { createMockSalesOrder } from './utils/mock-factories'
+import { elementsPastTheScreen, pageOverflow } from './utils/phone-layout'
+import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+
+const SIZES = [
+  { name: '1280', width: 1280, height: 800 },
+  { name: '375', width: 375, height: 812 },
+] as const
+const LOCALES = [
+  { language: 'de', sales: deSales },
+  { language: 'en', sales: enSales },
+] as const
+
+const ORDER_ID = 'so-picks'
+
+function pickedOrder(picked: { brake: string; wiper: string }) {
+  return {
+    ...createMockSalesOrder({ id: ORDER_ID, order_number: 'SO-2026-1001', status: 'CONFIRMED', total_amount: '35.00' }),
+    notes: null,
+    items: [
+      {
+        id: 'line-brake',
+        description: 'Brake pad',
+        quantity: '3',
+        picked_quantity: picked.brake,
+        unit_price: '10.00',
+        total: '30.00',
+        tax_rate: 20,
+        catalog_item: { sku: 'BP-1' },
+      },
+      {
+        id: 'line-wiper',
+        description: 'Wiper',
+        quantity: '1',
+        picked_quantity: picked.wiper,
+        unit_price: '5.00',
+        total: '5.00',
+        tax_rate: 20,
+        catalog_item: { sku: 'WP-1' },
+      },
+    ],
+  }
+}
+
+async function setSession(page: Page, language: 'de' | 'en', role = 'SALES') {
+  await page.addInitScript(
+    ({ language: lang, role: activeRole }) => {
+      window.localStorage.setItem('acp:ui-language', lang)
+      window.localStorage.setItem('e2e-active-role', activeRole)
+    },
+    { language, role },
+  )
+}
+
+/** Serves the order and records the release calls; a release clears the picked quantities like the API. */
+async function mockOrder(page: Page, initial: { brake: string; wiper: string }) {
+  let picked = { ...initial }
+  const releases: unknown[] = []
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}`), (route) =>
+    route.fulfill({ json: pickedOrder(picked) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales-orders/${ORDER_ID}/release-picks`), async (route) => {
+    const body = route.request().postDataJSON() as { item_id?: string }
+    releases.push(body)
+    if (!body.item_id) picked = { brake: '0', wiper: '0' }
+    else if (body.item_id === 'line-brake') picked = { ...picked, brake: '0' }
+    else picked = { ...picked, wiper: '0' }
+    await route.fulfill({ status: 201, json: { released_quantity: '2.000' } })
+  })
+  return releases
+}
+
+for (const { name, width, height } of SIZES) {
+  for (const { language, sales } of LOCALES) {
+    test(`WHEN the sales order is viewed at ${name} px (${language}) THEN the picked column fits`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      await setSession(page, language)
+      await mockOrder(page, { brake: '2', wiper: '0' })
+
+      await page.goto(`/sales-orders/${ORDER_ID}`)
+
+      await expect(page.getByRole('columnheader', { name: sales.orders.detail.columns.picked })).toBeVisible()
+      await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('2')
+      await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText('0')
+      expect(await pageOverflow(page)).toBe(0)
+      expect(await elementsPastTheScreen(page)).toEqual([])
+
+      const lineReset = page.getByRole('button', { name: sales.orders.detail.releaseLinePicks })
+      await expect(lineReset).toHaveCount(1)
+      const box = await lineReset.boundingBox()
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(44)
+      expect(box?.width ?? 0).toBeGreaterThanOrEqual(44)
+      const headerReset = page.getByRole('button', { name: sales.orders.detail.releasePicks })
+      if (width < 640) expect((await headerReset.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
+
+      await testInfo.attach(`sales-order-picked-column-${language}-${name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`WHEN "${sales.orders.detail.releasePicks}" runs at ${name} px (${language}) THEN every line shows 0 picked`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      await setSession(page, language)
+      const releases = await mockOrder(page, { brake: '2', wiper: '1' })
+
+      await page.goto(`/sales-orders/${ORDER_ID}`)
+      await page.getByRole('button', { name: sales.orders.detail.releasePicks }).click()
+      const dialog = page.getByRole('alertdialog')
+      await expect(dialog).toContainText(sales.orders.detail.releasePicksConfirm)
+      await dialog.getByRole('button', { name: sales.orders.detail.releasePicks }).click()
+
+      await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('0')
+      await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText('0')
+      expect(releases).toEqual([{}])
+      await expect(page.getByRole('button', { name: sales.orders.detail.releasePicks })).toHaveCount(0)
+      expect(await pageOverflow(page)).toBe(0)
+
+      await testInfo.attach(`sales-order-picking-reset-${language}-${name}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+}
+
+test('WHEN one line is reset THEN only that line drops to 0 picked', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 375, height: 812 })
+  await setSession(page, 'de')
+  const releases = await mockOrder(page, { brake: '2', wiper: '1' })
+
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+  await page.getByRole('button', { name: deSales.orders.detail.releaseLinePicks }).first().click()
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: deSales.orders.detail.releasePicks })
+    .click()
+
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('0')
+  await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText('1')
+  expect(releases).toEqual([{ item_id: 'line-brake' }])
+  await testInfo.attach('sales-order-line-picking-reset-de-375', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('WHEN Cmd+K opens on a picked sales order THEN "Kommissionierung zurücksetzen" runs from the palette', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await setSession(page, 'de')
+  const releases = await mockOrder(page, { brake: '2', wiper: '0' })
+
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+  await expect(page.locator('[data-action-id="salesOrder.releasePicks"]')).toBeVisible()
+  await page.keyboard.press('ControlOrMeta+k')
+  await page.getByRole('option').and(page.locator('[data-action-id="salesOrder.releasePicks"]')).click()
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: deSales.orders.detail.releasePicks })
+    .click()
+
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('0')
+  expect(releases).toEqual([{}])
+  await testInfo.attach('sales-order-reset-from-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('WHEN the member is a mechanic THEN no reset action is offered', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await setSession(page, 'de', 'TECH')
+  await mockOrder(page, { brake: '2', wiper: '0' })
+
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+
+  await expect(page.getByRole('button', { name: deSales.orders.detail.releasePicks })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: deSales.orders.detail.releaseLinePicks })).toHaveCount(0)
+  await testInfo.attach('sales-order-no-reset-tech-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})

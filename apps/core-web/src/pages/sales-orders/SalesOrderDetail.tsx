@@ -21,10 +21,16 @@ import {
   SalesOrderVehicleCard,
 } from './sales-order-detail-sections'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { createSalesOrderInvoiceAction, createSalesOrderRowActions } from '@/features/actions/sales-order-row-actions'
+import {
+  createSalesOrderInvoiceAction,
+  createSalesOrderReleasePicksAction,
+  createSalesOrderRowActions,
+} from '@/features/actions/sales-order-row-actions'
+import { canUpdateSalesOrder } from '@/features/actions/action-role-predicates'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { useSalesLocaleReady, useSalesOrderActions } from './useSalesOrderActions'
 import { useSalesOrderDeleteHandler } from './use-sales-order-delete-handler'
+import { useSalesOrderReleasePicksHandler } from './use-sales-order-release-picks-handler'
 
 /** Top-right header actions: create the invoice draft, or the disabled "invoiced" marker. */
 export function SalesOrderHeaderActions({
@@ -91,6 +97,26 @@ function SalesOrderDeleteHeaderButton({ order }: { order: SalesOrder }) {
   )
 }
 
+function SalesOrderReleasePicksHeaderButton({ order }: { order: SalesOrder }) {
+  const { t } = useTranslation('sales')
+  const access = useAccess()
+  const onReleasePicks = useSalesOrderReleasePicksHandler()
+  const action = useMemo(() => createSalesOrderReleasePicksAction(t), [t])
+  const runContext = useMemo(() => ({ onReleasePicks: (orderId: string) => onReleasePicks(orderId) }), [onReleasePicks])
+
+  return (
+    <RegistryActionButton
+      action={action}
+      record={order}
+      runContext={runContext}
+      access={access}
+      variant="outline"
+      size="lg"
+      className="gap-2 max-sm:min-h-11"
+    />
+  )
+}
+
 export default function SalesOrderDetail() {
   const { t } = useTranslation('sales')
   const salesLocaleReady = useSalesLocaleReady()
@@ -102,6 +128,8 @@ export default function SalesOrderDetail() {
     currentLabel: order?.order_number ?? t('orders.detail.breadcrumbFallback'),
   })
   const { createInvoice, saveNotes, handingOffInvoice } = useSalesOrderActions()
+  const access = useAccess()
+  const releasePicks = useSalesOrderReleasePicksHandler()
 
   if (!salesLocaleReady) {
     return <DetailSkeleton />
@@ -137,6 +165,7 @@ export default function SalesOrderDetail() {
         description={t('orders.detail.createdOn', { date: formatDate(order.createdAt) })}
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
+            <SalesOrderReleasePicksHeaderButton order={order} />
             <SalesOrderDeleteHeaderButton order={order} />
             <SalesOrderHeaderActions
               order={order}
@@ -159,7 +188,14 @@ export default function SalesOrderDetail() {
         </div>
 
         <div className="lg:col-span-2">
-          <SalesOrderItemsCard order={order} />
+          <SalesOrderItemsCard
+            order={order}
+            onReleaseLine={
+              order.status !== 'INVOICED' && canUpdateSalesOrder(access)
+                ? (itemId) => releasePicks(order.id, itemId)
+                : undefined
+            }
+          />
         </div>
       </div>
     </div>

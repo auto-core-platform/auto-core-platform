@@ -44,6 +44,8 @@ import {
   sumSalesOrderItemTotals,
 } from '../helpers/sales-order-update.helpers.js';
 import { mapNestedCatalogItemsForHttp } from '../../inventory/catalog-item-response.mapper.js';
+import { SalesPickService } from './sales-pick.service.js';
+import { openPickQuantity } from './sales-pick.helpers.js';
 
 @Injectable()
 export class SalesOrderService {
@@ -54,6 +56,7 @@ export class SalesOrderService {
     private readonly tenantContext: TenantContextService,
     @Inject(SiteContextService)
     private readonly siteContext: SiteContextService,
+    @Inject(SalesPickService) private readonly salesPicks: SalesPickService,
   ) {}
 
   async create(createDto: CreateSalesOrderDto) {
@@ -199,12 +202,49 @@ export class SalesOrderService {
     });
     if (!order) throw new NotFoundException(`Sales Order ${id} not found`);
     const orderForResponse = mapNestedCatalogItemsForHttp(order);
+    const picked = await this.pickedQuantitiesByItem(
+      order.items.map((i) => i.id),
+    );
     return {
       ...orderForResponse,
+      items: orderForResponse.items.map((item) => ({
+        ...item,
+        picked_quantity: (
+          picked.get(item.id) ?? new Prisma.Decimal(0)
+        ).toString(),
+      })),
       vehicle: orderForResponse.vehicle
         ? stripVehicleIdentityResolutionState(orderForResponse.vehicle)
         : orderForResponse.vehicle,
     };
+  }
+
+  /** Open picked quantity per line (picked minus released and consumed). */
+  private async pickedQuantitiesByItem(
+    itemIds: string[],
+  ): Promise<Map<string, Prisma.Decimal>> {
+    const picks =
+      itemIds.length === 0
+        ? []
+        : await this.prisma.salesOrderItemPick.findMany({
+            where: { sales_order_item_id: { in: itemIds } },
+            select: {
+              sales_order_item_id: true,
+              quantity: true,
+              released_quantity: true,
+              consumed_quantity: true,
+            },
+          });
+    const totals = new Map<string, Prisma.Decimal>();
+    for (const pick of picks) {
+      totals.set(
+        pick.sales_order_item_id,
+        (totals.get(pick.sales_order_item_id) ?? new Prisma.Decimal(0)).add(
+          openPickQuantity(pick),
+        ),
+      );
+    }
+    return totals;
   }
 
   async update(id: string, updateDto: UpdateSalesOrderDto) {
@@ -292,6 +332,11 @@ export class SalesOrderService {
         await lockSitesAndAssertActive(tx, tenantId, [persistedSiteId]);
       }
 
+      if (isRetargeting) {
+        // Picks sit on the pick location of the old site, so they go back to their bins first.
+        await this.salesPicks.releaseForOrder(tx, id);
+      }
+
       await persistSalesOrderUpdate(tx, {
         id,
         tenantId,
@@ -307,6 +352,8 @@ export class SalesOrderService {
           salesOrderId: id,
           tenantId,
           items: replacement.items,
+          releaseLines: (inner, reductions) =>
+            this.salesPicks.releaseForReductions(inner, reductions),
         });
       }
 
@@ -418,21 +465,42 @@ export class SalesOrderService {
 
   async remove(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    const result = await this.prisma.salesOrder.deleteMany({
-      where: {
-        id,
-        tenant_id: tenantId,
-        status: SalesOrderStatus.DRAFT,
-        invoice: null,
-      },
+    await this.prisma.$transaction(async (tx) => {
+      const order = await tx.salesOrder.findFirst({
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: SalesOrderStatus.DRAFT,
+          invoice: null,
+        },
+        select: { id: true },
+      });
+      if (!order) {
+        throw new BadRequestException(
+          'Sales order can only be deleted when it is DRAFT and has no invoice.',
+        );
+      }
+      await this.salesPicks.releaseForOrder(tx, order.id);
+      const result = await tx.salesOrder.deleteMany({
+        where: {
+          id,
+          tenant_id: tenantId,
+          status: SalesOrderStatus.DRAFT,
+          invoice: null,
+        },
+      });
+      if (result.count === 0) {
+        throw new BadRequestException(
+          'Sales order can only be deleted when it is DRAFT and has no invoice.',
+        );
+      }
     });
 
-    if (result.count === 0) {
-      throw new BadRequestException(
-        'Sales order can only be deleted when it is DRAFT and has no invoice.',
-      );
-    }
-
     return { id };
+  }
+
+  /** "Kommissionierung zurücksetzen": releases the picks of the order or of one line. */
+  releasePicks(orderId: string, itemId?: string) {
+    return this.salesPicks.releasePicks(orderId, itemId);
   }
 }

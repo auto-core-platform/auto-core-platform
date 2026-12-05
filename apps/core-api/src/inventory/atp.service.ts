@@ -253,10 +253,13 @@ export class AtpService {
       select: { quantity: true, quantity_received: true },
     });
 
-    const reservedBySlices = activeReservations.reduce(
+    const reservedByWorkshop = activeReservations.reduce(
       (sum, reservation) =>
         sum.add(this.getRemainingReservationCommitment(reservation)),
       new Prisma.Decimal(0),
+    );
+    const reservedBySlices = reservedByWorkshop.add(
+      await this.sumOpenSalesPicks(tx, context, stock),
     );
     const cachedReserved = new Prisma.Decimal(stock.quantity_reserved);
 
@@ -274,6 +277,30 @@ export class AtpService {
         `Inventory reservation invariant failed for stock ${stock.id}`,
       );
     }
+  }
+
+  /** Open sales picks (ADR-0044 section 10) hold stock reserved on the pick location. */
+  private async sumOpenSalesPicks(
+    tx: AtpTransactionClient,
+    context: AtpRequestContext,
+    stock: { location_id: string; catalog_item_id: string },
+  ): Promise<Prisma.Decimal> {
+    const totals = await tx.salesOrderItemPick.aggregate({
+      where: {
+        tenant_id: context.tenantId,
+        site_id: context.siteId,
+        pick_location_id: stock.location_id,
+        catalog_item_id: stock.catalog_item_id,
+      },
+      _sum: {
+        quantity: true,
+        released_quantity: true,
+        consumed_quantity: true,
+      },
+    });
+    return new Prisma.Decimal(totals._sum.quantity ?? 0)
+      .sub(totals._sum.released_quantity ?? 0)
+      .sub(totals._sum.consumed_quantity ?? 0);
   }
 
   calculateAtp(stock: AtpStockInput, context: AtpContext): AtpTotals {

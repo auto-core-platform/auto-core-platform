@@ -6,6 +6,7 @@ import {
 } from '../../../common/errors/application-errors.js';
 import { PrismaService } from '../../../prisma/prisma.service.js';
 import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
+import { openPickQuantity } from '../../../sales/sales-order/sales-pick.helpers.js';
 import { loadScopeIds } from './storage-scope.js';
 
 /** Parts modules accept stock-enabled location types only (ADR-0044 section 4). */
@@ -31,6 +32,8 @@ export type ScannerStockRow = {
 };
 
 export type ScannerReservation = {
+  /** `W` workshop order, `S` sales order pick. */
+  kind: 'W' | 'S';
   orderNumber: string;
   customerName: string;
   quantity: Prisma.Decimal;
@@ -267,6 +270,35 @@ export class ScannerArticleReadService {
       },
       orderBy: { createdAt: 'asc' },
     });
+    const picks = await this.prisma.salesOrderItemPick.findMany({
+      where: {
+        site_id: siteId,
+        catalog_item_id: { in: ids },
+      },
+      select: {
+        catalog_item_id: true,
+        quantity: true,
+        released_quantity: true,
+        consumed_quantity: true,
+        sales_order_item: {
+          select: {
+            sales_order: {
+              select: {
+                order_number: true,
+                customer: {
+                  select: {
+                    company_name: true,
+                    first_name: true,
+                    last_name: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
     return rows.map((row) => ({
       ...toArticle(row),
       storages: stocks
@@ -277,16 +309,31 @@ export class ScannerArticleReadService {
           onHand: s.quantity_on_hand,
           reserved: s.quantity_reserved,
         })),
-      reservations: reservations
-        .filter((r) => r.workshop_task_line_item.catalog_item_id === row.id)
-        .map((r) => {
-          const order = r.workshop_task_line_item.workshop_task.workshop_order;
-          return {
-            orderNumber: order.order_number,
-            customerName: order.customer ? customerName(order.customer) : '',
-            quantity: r.quantity,
-          };
-        }),
+      reservations: [
+        ...reservations
+          .filter((r) => r.workshop_task_line_item.catalog_item_id === row.id)
+          .map((r): ScannerReservation => {
+            const order =
+              r.workshop_task_line_item.workshop_task.workshop_order;
+            return {
+              kind: 'W',
+              orderNumber: order.order_number,
+              customerName: order.customer ? customerName(order.customer) : '',
+              quantity: r.quantity,
+            };
+          }),
+        ...picks
+          .filter((p) => p.catalog_item_id === row.id)
+          .map((p): ScannerReservation => ({
+            kind: 'S',
+            orderNumber: p.sales_order_item.sales_order.order_number,
+            customerName: p.sales_order_item.sales_order.customer
+              ? customerName(p.sales_order_item.sales_order.customer)
+              : '',
+            quantity: openPickQuantity(p),
+          }))
+          .filter((r) => r.quantity.gt(0)),
+      ],
     }));
   }
 }

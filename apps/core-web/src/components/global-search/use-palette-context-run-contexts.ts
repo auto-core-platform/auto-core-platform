@@ -18,6 +18,7 @@ import { useWorkOrderActionRunContext } from '@/features/actions/use-work-order-
 import { useStartVehicleStockPrep } from '@/features/actions/vehicle-stock-actions'
 import { useCustomerDeleteHandler } from '@/pages/customers/use-customer-delete-handler'
 import { useSalesOrderDeleteHandler } from '@/pages/sales-orders/use-sales-order-delete-handler'
+import { useSalesOrderReleasePicksHandler } from '@/pages/sales-orders/use-sales-order-release-picks-handler'
 
 import type { PaletteContextTranslations } from './use-palette-context-translations'
 
@@ -34,6 +35,7 @@ export function usePaletteContextRunContexts(
   const handleSalesOrderDelete = useSalesOrderDeleteHandler({
     onDeleted: () => navigate(APP_ROUTE_PATHS.salesOrders),
   })
+  const handleSalesOrderReleasePicks = useSalesOrderReleasePicksHandler()
   const markAsSent = useMarkPOSent()
   const deletePurchaseOrder = useDeletePurchaseOrder()
   const deletePOItem = useDeletePOItem()
@@ -50,7 +52,7 @@ export function usePaletteContextRunContexts(
     estimate: { navigate },
     tyreSet: { navigate },
     creditNote: { t: tFinance, generateAndDownload: creditNotePdf.download },
-    salesOrder: { navigate, onDelete: handleSalesOrderDelete, t: tSales },
+    salesOrder: { navigate, onDelete: handleSalesOrderDelete, onReleasePicks: handleSalesOrderReleasePicks, t: tSales },
     purchaseOrder: {
       navigate,
       onMarkAsSent: (po: PurchaseOrderDetailActionRecord) => {

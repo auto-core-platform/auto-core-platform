@@ -22,7 +22,7 @@ import {
 import { createCustomerNoteActions } from './customer-note-actions'
 import { createLegacyDocumentActions } from '@/features/legacy-history/legacy-document-actions'
 import { createCustomerRowActions } from './customer-row-actions'
-import { createSalesOrderRowActions } from './sales-order-row-actions'
+import { createSalesOrderLineReleasePicksAction, createSalesOrderRowActions } from './sales-order-row-actions'
 import { createEstimateRowActions } from './estimate-row-actions'
 import {
   ENTITY_ACTION_IDS,
@@ -191,6 +191,7 @@ describe('entity action registry helpers', () => {
       ...createInventoryBulkActions(passthroughT as TFunction<'inventory'>),
       ...createInventoryLedgerActions(passthroughT as TFunction<'inventory'>),
       ...createSalesOrderRowActions(passthroughT as TFunction<'sales'>),
+      createSalesOrderLineReleasePicksAction(passthroughT as TFunction<'sales'>),
       ...createBankReconciliationActions(passthroughT as TFunction<'finance'>),
       ...Object.values(createHrEmployeeActions(passthroughT as TFunction<'hr'>)),
       ...Object.values(createHrLeavePageActions(passthroughT as TFunction<'hr'>)),

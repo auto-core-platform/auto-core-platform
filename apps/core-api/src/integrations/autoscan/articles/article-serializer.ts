@@ -62,7 +62,7 @@ export function serializeArticleWithStock(view: ScannerArticleView): string {
       'CustomerOrderReservations',
       view.reservations.map((r, index) =>
         serializeGroup('CustomerOrderReservation', [
-          serializeField('CustomerOrderNumber', `W:${r.orderNumber}`),
+          serializeField('CustomerOrderNumber', `${r.kind}:${r.orderNumber}`),
           serializeField('CustomerName', r.customerName),
           serializeField('Quantity', quantity(r.quantity)),
           serializeField('Unit', view.unit),
