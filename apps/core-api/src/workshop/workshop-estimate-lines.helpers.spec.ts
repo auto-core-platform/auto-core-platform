@@ -21,6 +21,7 @@ const labor = (
   item_no: 'LAB-OIL',
   description: 'Ölwechsel',
   quantity: new Prisma.Decimal(quantity),
+  package_version_id: null,
   unit_price: new Prisma.Decimal(unitPrice),
   part_execution_status: null,
 });
