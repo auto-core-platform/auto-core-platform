@@ -6827,6 +6827,198 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/scanner-integrations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScannerIntegrationController_list"];
+        put?: never;
+        post: operations["ScannerIntegrationController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScannerIntegrationController_options"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch: operations["ScannerIntegrationController_update"];
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/rotate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ScannerIntegrationController_rotate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ScannerIntegrationController_revoke"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/installations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ScannerIntegrationController_addInstallation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/installations/{installationRowId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ScannerIntegrationController_removeInstallation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/installations/{installationRowId}/mappings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ScannerIntegrationController_addMapping"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/mappings/{mappingId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ScannerIntegrationController_removeMapping"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/user-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["ScannerIntegrationController_addUserLink"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/user-links/{linkId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["ScannerIntegrationController_removeUserLink"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/scanner-integrations/{id}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["ScannerIntegrationController_listRequests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/public/landing-demo/access": {
         parameters: {
             query?: never;
@@ -15276,6 +15468,171 @@ export interface components {
             slot_minutes: number;
             duration_minutes: number;
             slots: components["schemas"]["PublicAppointmentSlotDto"][];
+        };
+        ScannerStorageMappingResponseDto: {
+            /** Format: uuid */
+            id: string;
+            storageCode: string;
+            /** Format: uuid */
+            siteId: string;
+            /** Format: uuid */
+            warehouseLocationId: string | null;
+            /** Format: uuid */
+            receivingBinId: string | null;
+        };
+        ScannerInstallationResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description autoscan InstallationId. */
+            installationId: string;
+            name: string | null;
+            mappings: components["schemas"]["ScannerStorageMappingResponseDto"][];
+        };
+        ScannerUserLinkResponseDto: {
+            /** Format: uuid */
+            id: string;
+            scannerUserId: string;
+            /** Format: uuid */
+            userId: string;
+            userEmail: string | null;
+        };
+        ScannerIntegrationResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description HTTP Basic username. Not a secret. */
+            basicUsername: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "REVOKED";
+            enabledModules: ("ARTICLE_STORAGE_INFO" | "ARTICLE_ACCEPTING" | "ARTICLE_STORING" | "INVENTORY" | "DEPOT_ORDER" | "CUSTOMER_ORDER")[];
+            anonymousReads: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            rotatedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            installations: components["schemas"]["ScannerInstallationResponseDto"][];
+            userLinks: components["schemas"]["ScannerUserLinkResponseDto"][];
+        };
+        ScannerIntegrationListResponseDto: {
+            data: components["schemas"]["ScannerIntegrationResponseDto"][];
+        };
+        ScannerOptionsSiteDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+        };
+        ScannerOptionsLocationDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            siteId: string;
+            code: string;
+            name: string;
+            /** @enum {string} */
+            type: "warehouse" | "bin";
+        };
+        ScannerOptionsUserDto: {
+            /** Format: uuid */
+            id: string;
+            email: string;
+        };
+        ScannerOptionsResponseDto: {
+            sites: components["schemas"]["ScannerOptionsSiteDto"][];
+            locations: components["schemas"]["ScannerOptionsLocationDto"][];
+            users: components["schemas"]["ScannerOptionsUserDto"][];
+        };
+        CreateScannerIntegrationDto: {
+            name: string;
+        };
+        ScannerIntegrationSecretsDto: {
+            /** @description Basic username. */
+            basicUsername: string;
+            /** @description Basic password. Returned once; it cannot be retrieved again. */
+            accessKey: string;
+            /** @description AuthenticationToken for the SOAP body. Returned once; it cannot be retrieved again. */
+            authenticationToken: string;
+        };
+        ScannerIntegrationWithSecretsResponseDto: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @description HTTP Basic username. Not a secret. */
+            basicUsername: string;
+            /** @enum {string} */
+            status: "ACTIVE" | "REVOKED";
+            enabledModules: ("ARTICLE_STORAGE_INFO" | "ARTICLE_ACCEPTING" | "ARTICLE_STORING" | "INVENTORY" | "DEPOT_ORDER" | "CUSTOMER_ORDER")[];
+            anonymousReads: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            lastUsedAt: string | null;
+            /** Format: date-time */
+            rotatedAt: string | null;
+            /** Format: date-time */
+            revokedAt: string | null;
+            installations: components["schemas"]["ScannerInstallationResponseDto"][];
+            userLinks: components["schemas"]["ScannerUserLinkResponseDto"][];
+            secrets: components["schemas"]["ScannerIntegrationSecretsDto"];
+        };
+        UpdateScannerIntegrationDto: {
+            name?: string;
+            /** @description Enabled modules. Modules not listed are off. */
+            enabledModules?: ("ARTICLE_STORAGE_INFO" | "ARTICLE_ACCEPTING" | "ARTICLE_STORING" | "INVENTORY" | "DEPOT_ORDER" | "CUSTOMER_ORDER")[];
+            anonymousReads?: boolean;
+        };
+        CreateScannerInstallationDto: {
+            /** @description autoscan InstallationId (guid). */
+            installationId: string;
+            name?: string;
+        };
+        CreateScannerStorageMappingDto: {
+            /** @description autoscan storage code. */
+            storageCode: string;
+            /** Format: uuid */
+            siteId: string;
+            /**
+             * Format: uuid
+             * @description Warehouse root of the site.
+             */
+            warehouseLocationId?: string;
+            /**
+             * Format: uuid
+             * @description Receiving bin (a bin of the site).
+             */
+            receivingBinId?: string;
+        };
+        CreateScannerUserLinkDto: {
+            /** @description autoscan UserId. */
+            scannerUserId: string;
+            /**
+             * Format: uuid
+             * @description Staff user the scan runs as.
+             */
+            userId: string;
+        };
+        ScannerRequestLogEntryResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            integrationId: string;
+            operation: string;
+            /** @enum {string} */
+            outcome: "EXECUTED" | "REFUSED" | "FAILED";
+            statusCode: number;
+            reason: string | null;
+            latencyMs: number;
+            /** Format: date-time */
+            createdAt: string;
+        };
+        ScannerRequestLogPageResponseDto: {
+            data: components["schemas"]["ScannerRequestLogEntryResponseDto"][];
+            total: number;
+            page: number;
+            pageSize: number;
         };
         LandingDemoAccessRequestDto: {
             /** @example Maria Muster */
@@ -28920,6 +29277,300 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    ScannerIntegrationController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationListResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScannerIntegrationDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationWithSecretsResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_options: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerOptionsResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateScannerIntegrationDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_rotate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationWithSecretsResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_revoke: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_addInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScannerInstallationDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_removeInstallation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                installationRowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_addMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                installationRowId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScannerStorageMappingDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_removeMapping: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                mappingId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_addUserLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateScannerUserLinkDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_removeUserLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                linkId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerIntegrationResponseDto"];
+                };
+            };
+        };
+    };
+    ScannerIntegrationController_listRequests: {
+        parameters: {
+            query?: {
+                page?: number;
+                pageSize?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScannerRequestLogPageResponseDto"];
+                };
             };
         };
     };

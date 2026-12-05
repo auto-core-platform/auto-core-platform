@@ -38,7 +38,8 @@
     "auditLogs": "View audit trail and system activities.",
     "notifications": "Control email and system notifications.",
     "onlineBooking": "Online appointments for customers.",
-    "tyreStorage": "QR scan, prepare list, storage receipt."
+    "tyreStorage": "QR scan, prepare list, storage receipt.",
+    "scanner": "Set up the autoscan scanner integration."
   },
   "tabs": {
     "finance": "Finance",
@@ -61,7 +62,8 @@
     "notifications": "Notifications",
     "customFields": "Custom fields",
     "onlineBooking": "Online booking",
-    "tyreStorage": "Tyre storage"
+    "tyreStorage": "Tyre storage",
+    "scanner": "Scanner (autoscan)"
   },
   "employees": {
     "createButton": "+ Employee"
@@ -372,6 +374,107 @@
       "revokeFailed": "Failed to revoke API key"
     },
     "retry": "Retry"
+  },
+  "scanner": {
+    "title": "Scanner (autoscan)",
+    "infoLabel": "Notes on autoscan",
+    "infoAvv": "A data processing agreement (AVV) with AUTOSCAN GmbH is required before enabling (cloud service).",
+    "infoEndpoint": "Endpoint in autoscan: <Cloud Run URL>/api/integrations/autoscan/soap",
+    "createButton": "+ Integration",
+    "loadFailed": "Failed to load scanner integrations",
+    "retry": "Retry",
+    "emptyState": "No integration yet. Create one.",
+    "usernameLabel": "Username",
+    "lastUsed": "Last used",
+    "never": "Never",
+    "sections": {
+      "modules": "Modules",
+      "installations": "Installations",
+      "users": "Users",
+      "requests": "Requests"
+    },
+    "modules": {
+      "ARTICLE_STORAGE_INFO": "Articles & storage info",
+      "ARTICLE_ACCEPTING": "Goods receipt",
+      "ARTICLE_STORING": "Put-away",
+      "INVENTORY": "Stocktake",
+      "DEPOT_ORDER": "Tyre depot",
+      "CUSTOMER_ORDER": "Customer order"
+    },
+    "anonymousReads": "Read without user",
+    "actions": {
+      "rotate": "Rotate key",
+      "revoke": "Revoke",
+      "remove": "Remove",
+      "copy": "Copy"
+    },
+    "toast": {
+      "updateFailed": "Change failed",
+      "copied": "Copied",
+      "copyFailed": "Copy failed",
+      "actionFailed": "Action failed"
+    },
+    "createDialog": {
+      "title": "New integration",
+      "name": "Name",
+      "namePlaceholder": "Vienna branch",
+      "submit": "Create",
+      "creating": "Creating…",
+      "nameRequired": "Enter a name."
+    },
+    "secretsDialog": {
+      "title": "Credentials (shown once)",
+      "username": "Username",
+      "accessKey": "Access key",
+      "token": "AuthenticationToken",
+      "done": "Done"
+    },
+    "rotateDialog": {
+      "title": "Rotate key?",
+      "description": "The old credentials of \"{{name}}\" stop working at once.",
+      "confirm": "Rotate"
+    },
+    "revokeDialog": {
+      "title": "Revoke integration?",
+      "description": "\"{{name}}\" is blocked at once. This cannot be undone.",
+      "confirm": "Revoke"
+    },
+    "installations": {
+      "idLabel": "Installation ID",
+      "nameLabel": "Name",
+      "add": "Add installation",
+      "empty": "No installation.",
+      "idInvalid": "Enter a valid ID (GUID)."
+    },
+    "mappings": {
+      "storageCode": "Storage code",
+      "site": "Site",
+      "warehouse": "Warehouse root",
+      "receivingBin": "Receiving bin",
+      "none": "None",
+      "add": "Add mapping",
+      "empty": "No mapping.",
+      "siteRequired": "Choose a storage code and site."
+    },
+    "links": {
+      "scannerUserId": "autoscan user ID",
+      "staffUser": "Staff member",
+      "add": "Add link",
+      "empty": "No link.",
+      "required": "Enter an ID and choose a staff member."
+    },
+    "requests": {
+      "empty": "No requests yet.",
+      "status": "HTTP",
+      "previous": "Previous",
+      "next": "Next",
+      "page": "Page {{page}} of {{count}}",
+      "outcomes": {
+        "EXECUTED": "Executed",
+        "REFUSED": "Refused",
+        "FAILED": "Failed"
+      }
+    }
   },
   "auditLogs": {
     "filters": {

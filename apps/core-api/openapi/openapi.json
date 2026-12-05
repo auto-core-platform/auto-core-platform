@@ -22503,6 +22503,470 @@
         ]
       }
     },
+    "/api/scanner-integrations": {
+      "get": {
+        "operationId": "ScannerIntegrationController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationListResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      },
+      "post": {
+        "operationId": "ScannerIntegrationController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScannerIntegrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationWithSecretsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/options": {
+      "get": {
+        "operationId": "ScannerIntegrationController_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerOptionsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}": {
+      "patch": {
+        "operationId": "ScannerIntegrationController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateScannerIntegrationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/rotate": {
+      "post": {
+        "operationId": "ScannerIntegrationController_rotate",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationWithSecretsResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/revoke": {
+      "post": {
+        "operationId": "ScannerIntegrationController_revoke",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/installations": {
+      "post": {
+        "operationId": "ScannerIntegrationController_addInstallation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScannerInstallationDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/installations/{installationRowId}": {
+      "delete": {
+        "operationId": "ScannerIntegrationController_removeInstallation",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "installationRowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/installations/{installationRowId}/mappings": {
+      "post": {
+        "operationId": "ScannerIntegrationController_addMapping",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "installationRowId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScannerStorageMappingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/mappings/{mappingId}": {
+      "delete": {
+        "operationId": "ScannerIntegrationController_removeMapping",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "mappingId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/user-links": {
+      "post": {
+        "operationId": "ScannerIntegrationController_addUserLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateScannerUserLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/user-links/{linkId}": {
+      "delete": {
+        "operationId": "ScannerIntegrationController_removeUserLink",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "linkId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/{id}/requests": {
+      "get": {
+        "operationId": "ScannerIntegrationController_listRequests",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerRequestLogPageResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
     "/api/public/landing-demo/access": {
       "post": {
         "description": "Creates or refreshes a demo user in the landing demo tenant and emails a one-time magic sign-in link. Always returns {ok:true} for honeypot submissions.",
@@ -51132,6 +51596,573 @@
           "slot_minutes",
           "duration_minutes",
           "slots"
+        ]
+      },
+      "ScannerStorageMappingResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "storageCode": {
+            "type": "string"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "warehouseLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          },
+          "receivingBinId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "storageCode",
+          "siteId",
+          "warehouseLocationId",
+          "receivingBinId"
+        ]
+      },
+      "ScannerInstallationResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "installationId": {
+            "type": "string",
+            "description": "autoscan InstallationId."
+          },
+          "name": {
+            "type": "string",
+            "nullable": true
+          },
+          "mappings": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerStorageMappingResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "installationId",
+          "name",
+          "mappings"
+        ]
+      },
+      "ScannerUserLinkResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "scannerUserId": {
+            "type": "string"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userEmail": {
+            "type": "string",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "scannerUserId",
+          "userId",
+          "userEmail"
+        ]
+      },
+      "ScannerIntegrationResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "basicUsername": {
+            "type": "string",
+            "description": "HTTP Basic username. Not a secret."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "enabledModules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ARTICLE_STORAGE_INFO",
+                "ARTICLE_ACCEPTING",
+                "ARTICLE_STORING",
+                "INVENTORY",
+                "DEPOT_ORDER",
+                "CUSTOMER_ORDER"
+              ]
+            }
+          },
+          "anonymousReads": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "rotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "installations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerInstallationResponseDto"
+            }
+          },
+          "userLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerUserLinkResponseDto"
+            }
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "basicUsername",
+          "status",
+          "enabledModules",
+          "anonymousReads",
+          "createdAt",
+          "lastUsedAt",
+          "rotatedAt",
+          "revokedAt",
+          "installations",
+          "userLinks"
+        ]
+      },
+      "ScannerIntegrationListResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
+      "ScannerOptionsSiteDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ]
+      },
+      "ScannerOptionsLocationDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "warehouse",
+              "bin"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "siteId",
+          "code",
+          "name",
+          "type"
+        ]
+      },
+      "ScannerOptionsUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "email"
+        ]
+      },
+      "ScannerOptionsResponseDto": {
+        "type": "object",
+        "properties": {
+          "sites": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerOptionsSiteDto"
+            }
+          },
+          "locations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerOptionsLocationDto"
+            }
+          },
+          "users": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerOptionsUserDto"
+            }
+          }
+        },
+        "required": [
+          "sites",
+          "locations",
+          "users"
+        ]
+      },
+      "CreateScannerIntegrationDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "name"
+        ]
+      },
+      "ScannerIntegrationSecretsDto": {
+        "type": "object",
+        "properties": {
+          "basicUsername": {
+            "type": "string",
+            "description": "Basic username."
+          },
+          "accessKey": {
+            "type": "string",
+            "description": "Basic password. Returned once; it cannot be retrieved again."
+          },
+          "authenticationToken": {
+            "type": "string",
+            "description": "AuthenticationToken for the SOAP body. Returned once; it cannot be retrieved again."
+          }
+        },
+        "required": [
+          "basicUsername",
+          "accessKey",
+          "authenticationToken"
+        ]
+      },
+      "ScannerIntegrationWithSecretsResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "basicUsername": {
+            "type": "string",
+            "description": "HTTP Basic username. Not a secret."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "REVOKED"
+            ]
+          },
+          "enabledModules": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ARTICLE_STORAGE_INFO",
+                "ARTICLE_ACCEPTING",
+                "ARTICLE_STORING",
+                "INVENTORY",
+                "DEPOT_ORDER",
+                "CUSTOMER_ORDER"
+              ]
+            }
+          },
+          "anonymousReads": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "lastUsedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "rotatedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "revokedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "installations": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerInstallationResponseDto"
+            }
+          },
+          "userLinks": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerUserLinkResponseDto"
+            }
+          },
+          "secrets": {
+            "$ref": "#/components/schemas/ScannerIntegrationSecretsDto"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "basicUsername",
+          "status",
+          "enabledModules",
+          "anonymousReads",
+          "createdAt",
+          "lastUsedAt",
+          "rotatedAt",
+          "revokedAt",
+          "installations",
+          "userLinks",
+          "secrets"
+        ]
+      },
+      "UpdateScannerIntegrationDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "enabledModules": {
+            "type": "array",
+            "description": "Enabled modules. Modules not listed are off.",
+            "items": {
+              "type": "string",
+              "enum": [
+                "ARTICLE_STORAGE_INFO",
+                "ARTICLE_ACCEPTING",
+                "ARTICLE_STORING",
+                "INVENTORY",
+                "DEPOT_ORDER",
+                "CUSTOMER_ORDER"
+              ]
+            }
+          },
+          "anonymousReads": {
+            "type": "boolean"
+          }
+        }
+      },
+      "CreateScannerInstallationDto": {
+        "type": "object",
+        "properties": {
+          "installationId": {
+            "type": "string",
+            "description": "autoscan InstallationId (guid)."
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120
+          }
+        },
+        "required": [
+          "installationId"
+        ]
+      },
+      "CreateScannerStorageMappingDto": {
+        "type": "object",
+        "properties": {
+          "storageCode": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "autoscan storage code."
+          },
+          "siteId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "warehouseLocationId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Warehouse root of the site."
+          },
+          "receivingBinId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Receiving bin (a bin of the site)."
+          }
+        },
+        "required": [
+          "storageCode",
+          "siteId"
+        ]
+      },
+      "CreateScannerUserLinkDto": {
+        "type": "object",
+        "properties": {
+          "scannerUserId": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "autoscan UserId."
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Staff user the scan runs as."
+          }
+        },
+        "required": [
+          "scannerUserId",
+          "userId"
+        ]
+      },
+      "ScannerRequestLogEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "integrationId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "EXECUTED",
+              "REFUSED",
+              "FAILED"
+            ]
+          },
+          "statusCode": {
+            "type": "number"
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true
+          },
+          "latencyMs": {
+            "type": "number"
+          },
+          "createdAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "id",
+          "integrationId",
+          "operation",
+          "outcome",
+          "statusCode",
+          "reason",
+          "latencyMs",
+          "createdAt"
+        ]
+      },
+      "ScannerRequestLogPageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerRequestLogEntryResponseDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "pageSize"
         ]
       },
       "LandingDemoAccessRequestDto": {

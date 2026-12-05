@@ -1,4 +1,7 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
+import { AuditModule } from '../../audit/audit.module.js';
+import { ScannerIntegrationController } from './admin/scanner-integration.controller.js';
+import { ScannerIntegrationService } from './admin/scanner-integration.service.js';
 import { CommonModule } from '../../common/common.module.js';
 import { PrismaModule } from '../../prisma/prisma.module.js';
 import { AutoscanSoapController } from './soap/autoscan-soap.controller.js';
@@ -18,9 +21,10 @@ import { ScannerRequestResolver } from './scanner-request-resolver.service.js';
  * installation, user link, module flag and permission. The SOAP endpoint (AS-1b) is `soap/`.
  */
 @Module({
-  imports: [PrismaModule, CommonModule],
-  controllers: [AutoscanSoapController],
+  imports: [PrismaModule, CommonModule, AuditModule],
+  controllers: [AutoscanSoapController, ScannerIntegrationController],
   providers: [
+    ScannerIntegrationService,
     AutoscanSoapService,
     ScannerLocaleService,
     // Operation tickets add their handlers here; none are implemented yet (ADR-0044 section 13).

@@ -1,0 +1,80 @@
+---
+title: "Scanner (autoscan)"
+description: "autoscan-Scanner anbinden: Endpoint, Zugangsdaten, Zuordnungen und Modul-Schalter."
+---
+
+Mit der **autoscan**-Integration buchen Mitarbeitende per Scanner im Lager. Jede Buchung läuft als der verknüpfte ACP-Benutzer und mit dessen Berechtigungen.
+
+Nur **OWNER** und **ADMIN** sehen die Einstellung: Zahnrad → **Scanner (autoscan)**.
+
+<Warning>
+Vor der Aktivierung ist ein Auftragsverarbeitungsvertrag (AVV) mit der AUTOSCAN GmbH nötig. Der Cloud-Service verarbeitet Kundennamen und Kennzeichen.
+</Warning>
+
+## Einrichten
+
+<Steps>
+  <Step title="Integration anlegen">
+    **+ Integration** → Name (empfohlen: eine Integration je Filiale). Benutzername, Zugangsschlüssel und `AuthenticationToken` werden **einmal** angezeigt. Sofort kopieren und in autoscan hinterlegen.
+  </Step>
+  <Step title="Installation registrieren">
+    Reiter **Installationen** → die `InstallationId` aus autoscan eintragen. Eine unbekannte Installation wird abgelehnt.
+  </Step>
+  <Step title="Lagercodes zuordnen">
+    Je Installation: Lagercode aus autoscan → Standort, optional Lagerwurzel, optional Wareneingangsplatz. Lagerwurzel und Platz müssen zum gewählten Standort gehören.
+  </Step>
+  <Step title="Benutzer verknüpfen">
+    Reiter **Benutzer** → autoscan-`UserId` einem Mitarbeiter zuordnen. Ohne Verknüpfung sind Schreibaktionen nicht erlaubt.
+  </Step>
+  <Step title="Module einschalten">
+    Reiter **Module** → nur die Module aktivieren, die Sie nutzen. Alle Module sind standardmäßig aus.
+  </Step>
+</Steps>
+
+## Endpoint und Zugangsdaten
+
+| Wert | Inhalt |
+| --- | --- |
+| Endpoint | `<Cloud-Run-URL>/api/integrations/autoscan/soap` |
+| Authentifizierung | HTTP Basic: Benutzername und Zugangsschlüssel |
+| `AuthenticationToken` | in jedem Request-Body |
+
+Tragen Sie die **direkte Cloud-Run-URL** der API ein, nicht die Firebase-Hosting-Adresse.
+
+Mit **Schlüssel erneuern** entstehen neue Zugangsdaten (wieder einmalig sichtbar). Die alten Zugangsdaten antworten sofort mit `401`. **Widerrufen** sperrt die Integration endgültig.
+
+## Empfohlene Werte in `Settings-dmsendpoints.JSON`
+
+| Einstellung | Empfehlung |
+| --- | --- |
+| Endpoint-URL | wie oben, mit dem vollständigen Pfad |
+| Benutzername / Passwort | Benutzername und Zugangsschlüssel der Integration |
+| `AuthenticationToken` | Wert der Integration |
+| `ServiceToDmsTimeoutSeconds` | ausdrücklich setzen, mit Reserve über der gemessenen Kaltstartzeit der API (Wert aus der Messung AS-0c); nicht auf dem Standard von 60 Sekunden belassen |
+| Module | nur die in ACP aktivierten Module einschalten |
+| Reifen-Schwellen (Profiltiefe, DOT-Alter) | in autoscan **gleich** wie in den ACP-Reifenbericht-Einstellungen |
+
+## Module
+
+| Modul | Zweck |
+| --- | --- |
+| Artikel & Lagerinfo | Artikel suchen, Lagerplätze, Umlagern |
+| Wareneingang | Bestellungen annehmen |
+| Einlagerung | angenommene Ware einlagern |
+| Inventur | Zählungen erfassen |
+| Reifendepot | Reifensätze ein- und auslagern, Zustände erfassen |
+| Kundenauftrag | Teile für Aufträge entnehmen |
+
+**Lesen ohne Benutzer** erlaubt Leseaktionen ohne verknüpften Benutzer. Standard: aus.
+
+## Nach einem Timeout
+
+autoscan sendet eine Buchung nur einmal und zeigt bei einem Timeout nur seine eigene Meldung. ACP hat die Buchung möglicherweise schon verarbeitet.
+
+<Warning>
+Öffnen Sie nach einem Timeout oder Verbindungsfehler den Container erneut und prüfen Sie die angezeigte Summe, bevor Sie nochmals buchen. Sonst entsteht eine Doppelbuchung.
+</Warning>
+
+## Anfragen prüfen
+
+Reiter **Anfragen** zeigt das Anfrageprotokoll: Aktion, Ergebnis, HTTP-Status, Dauer und Zeit. Es enthält keine Inhalte und keine Zugangsdaten.

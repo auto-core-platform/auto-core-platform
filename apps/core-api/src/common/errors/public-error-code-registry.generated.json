@@ -2059,7 +2059,19 @@
       "public": true,
       "params": []
     },
+    "SCANNER_ALREADY_EXISTS": {
+      "public": true,
+      "params": []
+    },
     "SCANNER_INSTALLATION_UNKNOWN": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_INTEGRATION_REVOKED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_MAPPING_LOCATION_INVALID": {
       "public": true,
       "params": []
     },
@@ -2068,6 +2080,10 @@
       "params": []
     },
     "SCANNER_PERMISSION_DENIED": {
+      "public": true,
+      "params": []
+    },
+    "SCANNER_USER_INVALID": {
       "public": true,
       "params": []
     },
