@@ -75,6 +75,7 @@ const SUPPORTED_ENTITY_TYPES: Record<DashboardEntityType, true> = {
   PAYMENT: true,
   FISCAL_RECEIPT: true,
   SAVED_VIEW: true,
+  TYRE_SET: true,
 };
 
 function modelNameToEntityType(modelName: string): DashboardEntityType | null {
@@ -114,7 +115,7 @@ export function emitRealtimeForOperation(
   }
 
   const entityId = extractEntityId(result);
-  if (type === 'SAVED_VIEW' && !entityId) {
+  if ((type === 'SAVED_VIEW' || type === 'TYRE_SET') && !entityId) {
     // updateMany/deleteMany return { count }; SavedViewsService emits the slim event with id + listPath.
     return;
   }
@@ -156,6 +157,9 @@ function enrichRealtimePayload(
   }
   if (type === 'SAVED_VIEW') {
     return { ...base, listPath: readStringField(result, 'list_path') };
+  }
+  if (type === 'TYRE_SET') {
+    return { ...base, siteId: readStringField(result, 'site_id') };
   }
   if (type === 'PAYMENT') {
     return {

@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PendingActionExecutorService } from '../pending-action-executor/pending-action-executor.service.js';
 import { publicAppointmentInputSchema } from '../pending-action-executor/pending-action-executor.public-appointment.js';
+import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { WorkshopPublicAppointmentSlotService } from '../workshop/workshop-public-appointment-slot.service.js';
 import { PUBLIC_API_APPOINTMENT_ACTION } from './mcp-public-api-write.constants.js';
 import {
@@ -32,6 +33,7 @@ export class McpPublicApiWriteService {
     private readonly pipeline: McpWritePipelineService,
     private readonly executors: PendingActionExecutorService,
     private readonly slots: WorkshopPublicAppointmentSlotService,
+    private readonly tenantContext: TenantContextService,
   ) {}
 
   runAppointment(
@@ -63,14 +65,16 @@ export class McpPublicApiWriteService {
   /** Validates the window and picks the first free bay; runs after the replay gate, so a replay never re-checks. */
   private async resolveWindow(input: unknown): Promise<unknown> {
     const request = publicAppointmentRequestSchema.parse(input);
+    const tenantId = await this.tenantContext.getTenantId();
     const durationMinutes = await this.slots.resolveDurationMinutes(
+      tenantId,
       request.site_id,
       {
         appointmentTypeId: request.appointment_type_id,
         durationMinutes: request.duration_minutes,
       },
     );
-    const window = await this.slots.resolveWindow(request.site_id, {
+    const window = await this.slots.resolveWindow(tenantId, request.site_id, {
       startAt: new Date(request.scheduled_start_at),
       durationMinutes,
     });

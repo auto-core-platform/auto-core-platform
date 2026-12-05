@@ -47,6 +47,9 @@ function makeTx(overrides: Record<string, unknown> = {}) {
           ? { id: 'loc-1' }
           : null,
     },
+    tyreSetSequence: {
+      upsert: async () => ({ current: 1 }),
+    },
     tyreSet: {
       create: async ({ data }: { data: Record<string, unknown> }) => {
         const record = { id: 'tyre-set-1', ...data };

@@ -1743,6 +1743,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_SLUG_TAKEN": {
       "public": true,
       "params": []
@@ -2167,11 +2171,23 @@
       "public": true,
       "params": []
     },
+    "TYRE_PREPARATION_CHANGED": {
+      "public": true,
+      "params": []
+    },
     "TYRE_PREPARE_NO_WORKING_DAY": {
       "public": true,
       "params": []
     },
+    "TYRE_SET_CODE_AMBIGUOUS": {
+      "public": true,
+      "params": []
+    },
     "TYRE_SET_IDEMPOTENCY_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "TYRE_SET_NOT_FOUND": {
       "public": true,
       "params": []
     },

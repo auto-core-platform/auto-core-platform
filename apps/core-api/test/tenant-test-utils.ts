@@ -585,6 +585,7 @@ export async function cleanupTestTenantGraph(
   );
   // Tyre events point at workshop orders through a composite foreign key whose
   // ON DELETE SET NULL cannot null tenant_id, so they must go first.
+  await tenantPrisma.tyreSetPreparation.deleteMany({});
   await tenantPrisma.tyreSetEvent.deleteMany({});
   await tenantPrisma.tyreSet.deleteMany({});
   await tenantPrisma.workshopOrder.deleteMany({});
@@ -704,6 +705,10 @@ export async function cleanupTestTenantGraph(
   );
   await prisma.$executeRawUnsafe(
     `DELETE FROM purchase_order_sequences WHERE tenant_id = $1`,
+    tenantId,
+  );
+  await prisma.$executeRawUnsafe(
+    `DELETE FROM tyre_set_sequences WHERE tenant_id = $1`,
     tenantId,
   );
   for (const table of ['push_devices', 'push_preferences']) {

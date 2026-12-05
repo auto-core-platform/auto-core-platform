@@ -84,4 +84,15 @@ describe('buildTyreSetListWhere vehicleSearch', () => {
     expect(where.tenant_id).toBe(TENANT_ID);
     expect(where.site_id).toBe(SITE_ID);
   });
+
+  it.each([
+    ['TS-000042', { equals: 'TS-000042' }],
+    ['ts-42', { equals: 'TS-000042' }],
+    ['TS42', { equals: 'TS-000042' }],
+    ['TS-', { contains: 'TS-', mode: 'insensitive' }],
+  ])('maps the number search %s to a number filter', (search, expected) => {
+    expect(buildTyreSetListWhere(TENANT_ID, SITE_ID, { search }).number).toEqual(
+      expected,
+    );
+  });
 });

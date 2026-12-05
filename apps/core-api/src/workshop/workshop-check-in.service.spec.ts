@@ -742,4 +742,144 @@ describe('WorkshopCheckInService', () => {
     expect(mockPrisma.workshopOrder.findFirst).not.toHaveBeenCalled();
     expect(mockPrisma.workshopCheckIn.findFirst).not.toHaveBeenCalled();
   });
+  describe('moved-branch characterisation (AUT-1172)', () => {
+    const draftRow = (overrides: Record<string, unknown> = {}) => ({
+      id: CHECK_IN_ID,
+      tenant_id: TENANT_ID,
+      workshop_order_id: ORDER_ID,
+      inspection_id: null,
+      status: WorkshopCheckInStatus.DRAFT,
+      revision: 2,
+      condition_json: {},
+      damage_markers_json: [],
+      items_left: '',
+      key_count: 0,
+      warning_lights: [],
+      odometer: 1,
+      fuel_level: 1,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...overrides,
+    });
+
+    beforeEach(() => {
+      mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+        id: ORDER_ID,
+        status: WorkshopOrderStatus.IN_PROGRESS,
+        odometer: 1,
+        fuel_level: 1,
+      });
+      mockPrisma.workshopMedia.findMany.mockResolvedValue([]);
+    });
+
+    it.each([
+      [
+        'signature media is not a PNG',
+        () =>
+          mockPrisma.workshopMedia.findFirst.mockResolvedValue({
+            id: SIGNATURE_MEDIA_ID,
+            storage_bucket: 'bucket',
+            storage_key: 'key.jpg',
+            mime_type: 'image/jpeg',
+          }),
+      ],
+      [
+        'signature bytes cannot be read from storage',
+        () =>
+          mockMediaStorage.readObjectBytes.mockRejectedValue(
+            new Error('storage down'),
+          ),
+      ],
+    ])('rejects completion when %s', async (_label, arrange) => {
+      mockPrisma.workshopCheckIn.findFirst.mockResolvedValue({
+        id: CHECK_IN_ID,
+        status: WorkshopCheckInStatus.DRAFT,
+        revision: 2,
+      });
+      arrange();
+
+      await expect(
+        service.complete(ORDER_ID, completePayload(2)),
+      ).rejects.toMatchObject({
+        response: { code: 'CHECK_IN_SIGNATURE_REQUIRED' },
+      });
+      expect(mockPrisma.workshopCheckIn.updateMany).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      [
+        'the conditional update hits no row and the re-read finds none',
+        { count: 0 },
+        NotFoundException,
+        'Workshop check-in not found',
+      ],
+      [
+        'the update succeeds but the completed row cannot be re-read',
+        { count: 1 },
+        ConflictException,
+        'Check-in completion raced with another request.',
+      ],
+    ])(
+      'fails when %s',
+      async (_label, updateResult, errorType, message) => {
+        mockPrisma.workshopCheckIn.findFirst
+          .mockResolvedValueOnce({
+            id: CHECK_IN_ID,
+            status: WorkshopCheckInStatus.DRAFT,
+          })
+          .mockResolvedValueOnce(draftRow())
+          .mockResolvedValueOnce(null);
+        mockPrisma.workshopCheckIn.updateMany.mockResolvedValue(updateResult);
+
+        const promise = service.complete(ORDER_ID, completePayload(2));
+        await expect(promise).rejects.toBeInstanceOf(errorType);
+        await expect(promise).rejects.toMatchObject({ message });
+        if (errorType === ConflictException) {
+          await expect(promise).rejects.toMatchObject({
+            response: { code: 'CHECK_IN_CONFLICT' },
+          });
+        }
+      },
+    );
+
+    it('rejects idempotent create when the reception checklist link changed concurrently', async () => {
+      mockPrisma.workshopCheckIn.findFirst.mockResolvedValue(draftRow());
+      mockPrisma.inspectionTemplate.findFirst.mockResolvedValue({
+        id: 'template-1',
+        title: 'Annahme',
+        items: [{ id: 'item-1', label: 'Lights', unit: null }],
+      });
+      mockPrisma.workshopInspection.create.mockResolvedValue({ id: 'insp-1' });
+      mockPrisma.workshopCheckIn.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.create(ORDER_ID, { id: CHECK_IN_ID }),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'CHECK_IN_CONFLICT',
+          message: 'Check-in changed while linking the reception checklist.',
+        },
+      });
+    });
+
+    it('returns the existing check-in on a unique violation with the requested id', async () => {
+      mockPrisma.workshopCheckIn.findFirst
+        .mockResolvedValueOnce(null)
+        .mockResolvedValueOnce(null)
+        .mockResolvedValue(
+          draftRow({ status: WorkshopCheckInStatus.COMPLETED, revision: 3 }),
+        );
+      mockPrisma.workshopCheckIn.create.mockRejectedValue(
+        new Prisma.PrismaClientKnownRequestError('Unique constraint', {
+          code: 'P2002',
+          clientVersion: '7.0.0',
+        }),
+      );
+
+      const result = await service.create(ORDER_ID, { id: CHECK_IN_ID });
+
+      expect(result.created).toBe(false);
+      expect(result.body.id).toBe(CHECK_IN_ID);
+    });
+  });
 });

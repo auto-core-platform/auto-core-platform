@@ -68,6 +68,7 @@ describe('escapeCsvPhone', () => {
 describe('dueForSwapCsvLine', () => {
   const row: TyreSetResponseDto = {
     id: 'set-1',
+    number: 'TS-000042',
     customerId: 'customer-1',
     vehicleId: null,
     siteId: 'site-1',

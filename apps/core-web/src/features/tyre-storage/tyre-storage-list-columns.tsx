@@ -101,7 +101,19 @@ export function createTyreStorageListColumns(options: ColumnOptions): ColumnDef<
       header: ({ column }) => (
         <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.label')} />
       ),
-      cell: ({ row }) => <span className="font-medium">{row.original.label}</span>,
+      cell: ({ row }) => (
+        <>
+          <span className="font-medium">{row.original.label}</span>
+          <span className="font-mono text-xs text-muted-foreground md:hidden"> · {row.original.number}</span>
+        </>
+      ),
+    },
+    {
+      accessorKey: 'number',
+      header: ({ column }) => (
+        <DataTableColumnHeader column={column} title={t('tyreStorage.list.columns.number')} />
+      ),
+      cell: ({ row }) => <span className="font-mono text-sm">{row.original.number}</span>,
     },
     {
       accessorKey: 'customerName',

@@ -11,6 +11,7 @@ afterEach(cleanup)
 
 const baseSet: TyreSet = {
   id: 'set-1',
+  number: 'TS-000042',
   customerId: 'customer-1',
   vehicleId: 'vehicle-1',
   siteId: 'site-1',
@@ -64,6 +65,13 @@ describe('TyreSetPrintTag (AUT-1121)', () => {
     expect(tag.getByText('DOT: 1220 · 3521')).toBeInTheDocument()
     expect(tag.getByText('Profil: 5,5 mm · Gut')).toBeInTheDocument()
     expect(tag.getByText('Eingelagert am: 10.01.2026')).toBeInTheDocument()
+  })
+
+  it('prints the set number as text next to the label and adds no second QR code', () => {
+    const { container } = render(<TyreSetPrintTag tyreSet={baseSet} />)
+    const tag = container.querySelector('.tyre-set-print-tag') as HTMLElement
+    expect(within(tag).getByText('Nr.: TS-000042')).toBeInTheDocument()
+    expect(tag.querySelector('svg, canvas, img')).toBeNull()
   })
 
   it.each([
