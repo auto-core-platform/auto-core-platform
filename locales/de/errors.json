@@ -519,6 +519,8 @@
     "SCANNER_INSTALLATION_UNKNOWN": "Diese Scanner-Installation ist nicht eingerichtet.",
     "SCANNER_MODULE_DISABLED": "Dieses Scanner-Modul ist für die Integration nicht aktiviert.",
     "SCANNER_PERMISSION_DENIED": "Dem zugeordneten Benutzer fehlt die Berechtigung für diese Scanner-Aktion.",
+    "SCANNER_SITE_NOT_ALLOWED": "Der zugeordnete Benutzer hat keinen Zugriff auf den Standort dieses Lagerorts.",
+    "SCANNER_STORAGE_UNKNOWN": "Der Lagerort ist dem Scanner nicht zugeordnet.",
     "SCANNER_USER_NOT_LINKED": "Dieser Scanner-Benutzer ist keinem aktiven Benutzer zugeordnet.",
     "SEAT_HEATING": "Sitzheizung.",
     "SELECTION_NOT_OFFERED": "Die gewählte Option wurde nicht angeboten. Bitte wählen Sie aus der Liste.",

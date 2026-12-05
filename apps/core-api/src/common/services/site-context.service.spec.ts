@@ -2,6 +2,7 @@ import { UnprocessableEntityException } from '@nestjs/common';
 import { describe, expect, it, jest } from '@jest/globals';
 import { TenantContextService } from './tenant-context.service.js';
 import { TenantContextStorage } from './tenant-context.storage.js';
+import { runWithExplicitSite } from './explicit-site.storage.js';
 import { SiteContextService } from './site-context.service.js';
 import type { SystemPrismaService } from '../../prisma/system-prisma.service.js';
 
@@ -150,6 +151,42 @@ describe('SiteContextService', () => {
 
     await runWithAuthenticatedUser(tenantContext, SITE_ID, async () => {
       await expect(service.findSiteId()).resolves.toBeNull();
+    });
+  });
+  it('resolves the explicit site without the session active site and checks its membership', async () => {
+    const { service, findFirst, tenantContext } = createContext();
+    findFirst.mockResolvedValue({ active_site_id: 'session-site' });
+
+    await runWithAuthenticatedUser(tenantContext, 'session-site', async () => {
+      await expect(
+        runWithExplicitSite('scanner-site', () => service.getSiteId()),
+      ).resolves.toBe('scanner-site');
+    });
+
+    const where = (
+      findFirst.mock.calls[0]?.[0] as {
+        where: Record<string, unknown>;
+      }
+    ).where;
+    expect(where).not.toHaveProperty('active_site_id');
+    expect(where.siteMemberships).toEqual({
+      some: {
+        tenant_id: TENANT_ID,
+        site_id: 'scanner-site',
+        is_active: true,
+        site: { is_active: true },
+      },
+    });
+  });
+
+  it('rejects an explicit site without an active membership', async () => {
+    const { service, findFirst, tenantContext } = createContext();
+    findFirst.mockResolvedValue(null);
+
+    await runWithAuthenticatedUser(tenantContext, SITE_ID, async () => {
+      await expect(
+        runWithExplicitSite('scanner-site', () => service.getSiteId()),
+      ).rejects.toMatchObject({ status: 422 });
     });
   });
 });

@@ -519,6 +519,8 @@
     "SCANNER_INSTALLATION_UNKNOWN": "Scanner installation unknown.",
     "SCANNER_MODULE_DISABLED": "Scanner module disabled.",
     "SCANNER_PERMISSION_DENIED": "Scanner permission denied.",
+    "SCANNER_SITE_NOT_ALLOWED": "The linked user has no access to the site of this storage location.",
+    "SCANNER_STORAGE_UNKNOWN": "Storage location is not mapped to this scanner.",
     "SCANNER_USER_NOT_LINKED": "Scanner user not linked.",
     "SEAT_HEATING": "Seat heating.",
     "SELECTION_NOT_OFFERED": "The selection was not offered. Please choose from the provided options.",
