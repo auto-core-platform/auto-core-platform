@@ -15,6 +15,7 @@ import {
 } from './dto/labor-operation.dto.js';
 import {
   buildMakeBrandWhere,
+  buildVehicleFitmentWhere,
   loadFitmentsByOperation,
   loadLaborResolveContext,
   resolveLaborValues,
@@ -75,7 +76,6 @@ export class LaborService {
       );
     }
 
-    const { make, model, year, engine_code } = workshopOrder.vehicle;
     const makeWhere = buildMakeBrandWhere(
       makeBrandId ?? workshopOrder.vehicle.make_brand_id,
     );
@@ -98,30 +98,7 @@ export class LaborService {
           },
         },
       ],
-      fitments: {
-        some: {
-          make: { equals: make, mode: 'insensitive' },
-          model: { equals: model, mode: 'insensitive' },
-          AND: [
-            {
-              OR: [{ year_from: null }, { year_from: { lte: year } }],
-            },
-            {
-              OR: [{ year_to: null }, { year_to: { gte: year } }],
-            },
-            engine_code
-              ? {
-                  OR: [
-                    { engine_code: null },
-                    {
-                      engine_code: { equals: engine_code, mode: 'insensitive' },
-                    },
-                  ],
-                }
-              : { engine_code: null },
-          ],
-        },
-      },
+      fitments: { some: buildVehicleFitmentWhere(workshopOrder.vehicle) },
     };
 
     const [laborOperations, total] = await Promise.all([

@@ -1,4 +1,10 @@
-import { BadRequestException, applyDecorators } from '@nestjs/common';
+import {
+  BadRequestException,
+  applyDecorators,
+  createParamDecorator,
+  type ExecutionContext,
+} from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiQuery } from '@nestjs/swagger';
 
 /** OpenAPI query parameters shared by the labor search and the catalog search. */
@@ -26,3 +32,23 @@ export function parseMakeBrandIdQuery(value?: string): number | undefined {
   }
   return parsed;
 }
+
+export interface LaborSearchParams {
+  query?: string;
+  workshopOrderId?: string;
+  makeBrandId?: number;
+}
+
+/** The `q`, `workshopOrderId` and `makeBrandId` query parameters of a labor search. */
+export const LaborSearch = createParamDecorator(
+  (_data: unknown, context: ExecutionContext): LaborSearchParams => {
+    const { q, workshopOrderId, makeBrandId } = context
+      .switchToHttp()
+      .getRequest<Request>().query as Record<string, string | undefined>;
+    return {
+      query: q,
+      workshopOrderId,
+      makeBrandId: parseMakeBrandIdQuery(makeBrandId),
+    };
+  },
+);
