@@ -11,6 +11,27 @@ import {
 export interface HttpSecurityOptions {
   frontendUrl?: string;
   nodeEnv: AppEnv['NODE_ENV'];
+  trustedProxyHops?: string;
+}
+
+// Direct Cloud Run URL: exactly one trusted hop (the Google front end).
+export const DEFAULT_TRUSTED_PROXY_HOPS = 1;
+const MAX_TRUSTED_PROXY_HOPS = 10;
+
+// Express treats a number as "trust this many hops from the socket", so a
+// client-supplied X-Forwarded-For entry is never taken as req.ip. A boolean
+// `true` would trust every hop and is deliberately not expressible here.
+export function resolveTrustedProxyHops(raw: string | undefined): number {
+  const value = raw?.trim();
+  if (!value) {
+    return DEFAULT_TRUSTED_PROXY_HOPS;
+  }
+  if (!/^\d+$/.test(value) || Number(value) > MAX_TRUSTED_PROXY_HOPS) {
+    throw new Error(
+      `TRUSTED_PROXY_HOPS must be an integer between 0 and ${MAX_TRUSTED_PROXY_HOPS}`,
+    );
+  }
+  return Number(value);
 }
 
 export function configureHttpSecurity(
@@ -20,7 +41,10 @@ export function configureHttpSecurity(
   const expressApplication = app.getHttpAdapter().getInstance() as {
     set(name: string, value: unknown): void;
   };
-  expressApplication.set('trust proxy', true);
+  expressApplication.set(
+    'trust proxy',
+    resolveTrustedProxyHops(options.trustedProxyHops),
+  );
 
   if (options.nodeEnv === 'production') {
     app.use(helmet());

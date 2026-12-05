@@ -49,6 +49,7 @@ async function bootstrap() {
 
   configureCoreHttpApp(app, {
     frontendUrl: env.FRONTEND_URL,
+    trustedProxyHops: env.TRUSTED_PROXY_HOPS,
     nodeEnv: env.NODE_ENV,
     extraInterceptors: [
       new ScheduledJobTriggerInterceptor(app.get(ScheduledJobTriggerService)),

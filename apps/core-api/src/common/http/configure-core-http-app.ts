@@ -10,6 +10,7 @@ export function configureCoreHttpApp(
   app: INestApplication,
   options: {
     frontendUrl?: string;
+    trustedProxyHops?: string;
     nodeEnv: 'development' | 'production' | 'test';
     extraInterceptors?: NestInterceptor[];
   },
@@ -24,5 +25,6 @@ export function configureCoreHttpApp(
   configureHttpSecurity(app, {
     frontendUrl: options.frontendUrl,
     nodeEnv: options.nodeEnv,
+    trustedProxyHops: options.trustedProxyHops,
   });
 }
