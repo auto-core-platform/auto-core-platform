@@ -49,12 +49,16 @@ export const CANONICAL_EN_MESSAGES = {
     'The associated record for this tire measurement was not found. Reload the page and check the association.',
   TYRE_MEASUREMENT_VEHICLE_REQUIRED:
     'Tread readings require a tire set linked to a vehicle. Link a vehicle to the set first.',
+  TYRE_SET_CODE_AMBIGUOUS:
+    'This code matches several tire sets. Scan the label or enter the full ID.',
   TYRE_SET_IDEMPOTENCY_CONFLICT:
     'This tire set was already saved with different data. Reload the page.',
   TYRE_PREPARATION_CHANGED:
     'The preparation was changed in the meantime. Reload the page.',
   TYRE_PREPARE_NO_WORKING_DAY:
     'No working day found. Check opening hours and holidays.',
+  TYRE_SET_NOT_FOUND:
+    'No tire set found for this code.',
   TYRE_SET_STATE_CHANGED:
     'The tire set status has changed in the meantime. Reload the page.',
   TYRE_THRESHOLDS_INVALID:

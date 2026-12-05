@@ -1,6 +1,7 @@
 import { jest } from '@jest/globals';
 import {
   ExecutionContext,
+  ForbiddenException,
   InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
@@ -81,15 +82,25 @@ describe('CronInvokerOidcGuard', () => {
     expect(mockVerifyIdToken).not.toHaveBeenCalled();
   });
 
-  it('rejects wrong audience from verifyIdToken', async () => {
-    mockVerifyIdToken.mockRejectedValue(new Error('audience mismatch'));
+  it('rejects wrong audience with 403', async () => {
+    mockVerifyIdToken.mockRejectedValue(
+      new Error('Wrong recipient, payload audience != requiredAudience'),
+    );
     const guard = new CronInvokerOidcGuard();
     await expect(
       guard.canActivate(contextWithAuth('Bearer bad-aud')),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+  });
+
+  it('rejects an unverifiable or expired token with 401', async () => {
+    mockVerifyIdToken.mockRejectedValue(new Error('Token used too late'));
+    const guard = new CronInvokerOidcGuard();
+    await expect(
+      guard.canActivate(contextWithAuth('Bearer expired')),
     ).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('rejects wrong email', async () => {
+  it('rejects wrong service account with 403', async () => {
     mockVerifyIdToken.mockResolvedValue({
       getPayload: () => ({
         email: 'other@example.com',
@@ -99,10 +110,10 @@ describe('CronInvokerOidcGuard', () => {
     const guard = new CronInvokerOidcGuard();
     await expect(
       guard.canActivate(contextWithAuth('Bearer token')),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
-  it('rejects email_verified false', async () => {
+  it('rejects email_verified false with 403', async () => {
     mockVerifyIdToken.mockResolvedValue({
       getPayload: () => ({
         email: invokerEmail,
@@ -112,7 +123,7 @@ describe('CronInvokerOidcGuard', () => {
     const guard = new CronInvokerOidcGuard();
     await expect(
       guard.canActivate(contextWithAuth('Bearer token')),
-    ).rejects.toBeInstanceOf(UnauthorizedException);
+    ).rejects.toBeInstanceOf(ForbiddenException);
   });
 
   it('fails closed when cron OIDC env is missing', async () => {

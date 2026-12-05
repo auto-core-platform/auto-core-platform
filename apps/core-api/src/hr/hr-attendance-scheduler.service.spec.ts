@@ -548,4 +548,47 @@ describe('HrAttendanceSchedulerService', () => {
     );
     expect(systemPrisma.$transaction).toHaveBeenCalledTimes(1);
   });
+
+  it('is idempotent: a retried run closes the open shift only once', async () => {
+    const clockIn = {
+      id: 'a1',
+      tenant_id: 'tenant-1',
+      employee_id: 'e1',
+      type: AttendanceEventType.CLOCK_IN as AttendanceEventType,
+      occurred_at: new Date('2026-08-22T08:00:00Z'),
+    };
+    const events = [clockIn];
+    const latest = () => events[events.length - 1];
+    systemPrisma.attendanceEvent.groupBy.mockImplementation(() =>
+      Promise.resolve([
+        {
+          tenant_id: 'tenant-1',
+          employee_id: 'e1',
+          _max: { occurred_at: latest().occurred_at },
+        },
+      ]),
+    );
+    systemPrisma.attendanceEvent.findMany.mockImplementation(() =>
+      Promise.resolve([latest()]),
+    );
+    systemPrisma.attendanceEvent.findFirst.mockImplementation(() =>
+      Promise.resolve(latest()),
+    );
+    systemPrisma.attendanceEvent.create.mockImplementation(
+      (args: { data: Omit<typeof clockIn, 'id'> }) => {
+        events.push({ id: `a${events.length + 1}`, ...args.data });
+        return Promise.resolve({});
+      },
+    );
+
+    const closeTime = new Date('2026-08-22T23:59:00Z');
+    await service.run(closeTime);
+    await service.run(closeTime);
+
+    expect(systemPrisma.attendanceEvent.create).toHaveBeenCalledTimes(1);
+    expect(events.map((event) => event.type)).toEqual([
+      AttendanceEventType.CLOCK_IN,
+      AttendanceEventType.CLOCK_OUT,
+    ]);
+  });
 });
