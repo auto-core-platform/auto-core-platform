@@ -14,12 +14,19 @@ import { registerVitePreloadErrorHandler } from '@/lib/chunk-load-recovery'
 import { captureInstallPrompt } from '@/pwa/install-prompt'
 import { registerServiceWorker } from '@/pwa/register-service-worker'
 import { isPublicApprovalPath } from '@/lib/public-approval-path'
+import { isPublicBookingPath } from '@/lib/public-booking-path'
 import { preloadRouteForPathname } from '@/app/route-chunk-prefetch'
 import { PageLoader } from '@/components/ui/PageLoader'
 
 const PublicEstimateApprovalRoot = lazy(() =>
   import('@/pages/public/PublicEstimateApprovalRoot').then((m) => ({
     default: m.PublicEstimateApprovalRoot,
+  })),
+)
+
+const PublicBookingRoot = lazy(() =>
+  import('@/pages/public/PublicBookingRoot').then((m) => ({
+    default: m.PublicBookingRoot,
   })),
 )
 
@@ -31,7 +38,9 @@ const queryClient = createAppQueryClient()
 
 // The customer approval link is public: it renders without AuthProvider, App or any auth bootstrap.
 const isPublicApproval = isPublicApprovalPath(window.location.pathname)
-if (!isPublicApproval) {
+// The public booking page (/book/<slug>) is public too: no auth bootstrap, no session, no app chrome (ADR-0041 §3).
+const isPublicBooking = isPublicBookingPath(window.location.pathname)
+if (!isPublicApproval && !isPublicBooking) {
   preloadRouteForPathname(window.location.pathname)
 }
 
@@ -41,10 +50,10 @@ createRoot(document.getElementById('root')!, {
   onRecoverableError: reactErrorHandler(),
 }).render(
   <StrictMode>
-    {isPublicApproval ? (
+    {isPublicApproval || isPublicBooking ? (
       <I18nProvider>
         <Suspense fallback={<PageLoader />}>
-          <PublicEstimateApprovalRoot />
+          {isPublicBooking ? <PublicBookingRoot /> : <PublicEstimateApprovalRoot />}
         </Suspense>
       </I18nProvider>
     ) : (

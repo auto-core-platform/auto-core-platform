@@ -15,7 +15,10 @@ const QUERY = {
 describe('PublicOnlineBookingService', () => {
   const lookup = { findBySlug: jest.fn() };
   const tenantContext = { setPublicOnlineBookingTenant: jest.fn() };
-  const prisma = { workshopAppointmentType: { findFirst: jest.fn() } };
+  const prisma = {
+    workshopAppointmentType: { findFirst: jest.fn(), findMany: jest.fn() },
+    site: { findFirst: jest.fn() },
+  };
   const settings = { getSettingsForSite: jest.fn() };
   const planner = { listAvailableSlots: jest.fn() };
   let service: PublicOnlineBookingService;
@@ -138,5 +141,73 @@ describe('PublicOnlineBookingService', () => {
     expect(roundUpToSlotGrid(45, 30)).toBe(60);
     expect(roundUpToSlotGrid(60, 30)).toBe(60);
     expect(roundUpToSlotGrid(1, 15)).toBe(15);
+  });
+
+  describe('getProfile', () => {
+    beforeEach(() => {
+      lookup.findBySlug.mockResolvedValue({
+        tenantId: TENANT_ID,
+        siteId: SITE_ID,
+        onlineBookingEnabled: true,
+        limits: { maxDaysAhead: 42, minLeadHours: 24, holdTtlHours: 24 },
+      });
+      prisma.site.findFirst.mockResolvedValue({
+        name: 'Werkstatt Nord',
+        address_street: 'Hauptstrasse 1',
+        address_zip: '1010',
+        address_city: 'Wien',
+      });
+      prisma.workshopAppointmentType.findMany.mockResolvedValue([
+        { id: TYPE_ID, name: 'Inspection', default_duration_minutes: 45 },
+      ]);
+      settings.getSettingsForSite.mockResolvedValue({
+        slot_minutes: 30,
+        timezone: 'Europe/Vienna',
+      });
+    });
+
+    it('returns name, address, limits and bookable types only', async () => {
+      const result = await service.getProfile('my-shop');
+      expect(result).toEqual({
+        workshopName: 'Werkstatt Nord',
+        addressStreet: 'Hauptstrasse 1',
+        addressZip: '1010',
+        addressCity: 'Wien',
+        timezone: 'Europe/Vienna',
+        maxDaysAhead: 42,
+        minLeadHours: 24,
+        holdTtlHours: 24,
+        appointmentTypes: [
+          { id: TYPE_ID, name: 'Inspection', durationMinutes: 60 },
+        ],
+      });
+      expect(prisma.workshopAppointmentType.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            tenant_id: TENANT_ID,
+            is_active: true,
+            is_online_bookable: true,
+          },
+        }),
+      );
+    });
+
+    it.each([
+      ['an unknown slug', null],
+      [
+        'a disabled flag',
+        { tenantId: TENANT_ID, siteId: SITE_ID, onlineBookingEnabled: false },
+      ],
+    ])('answers the generic 404 for %s', async (_label, site) => {
+      lookup.findBySlug.mockResolvedValue(site);
+      const error = await service
+        .getProfile('my-shop')
+        .catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(NotFoundException);
+      expect((error as NotFoundException).getResponse()).toEqual(
+        ONLINE_BOOKING_NOT_FOUND,
+      );
+      expect(prisma.site.findFirst).not.toHaveBeenCalled();
+    });
   });
 });

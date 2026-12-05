@@ -16,6 +16,7 @@ import { TyreSetResolveService } from './tyre-set-resolve.service.js';
 import { TyreSetResolveThrottlerGuard } from './tyre-set-resolve.throttling.js';
 import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
 import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
+import { TyreScannerReadingService } from './tyre-scanner-reading.service.js';
 import { TyreStorageService } from './tyre-storage.service.js';
 
 @Module({
@@ -36,10 +37,16 @@ import { TyreStorageService } from './tyre-storage.service.js';
     TyreSetListReadService,
     TyreSetCursorListService,
     TyreStorageClock,
+    TyreScannerReadingService,
     TyreReceiptService,
     TyreReceiptRenderer,
     TyreReceiptLegalConfig,
   ],
-  exports: [TyreStorageService, TyreSetListReadService, TyreStorageClock],
+  exports: [
+    TyreStorageService,
+    TyreSetListReadService,
+    TyreStorageClock,
+    TyreScannerReadingService,
+  ],
 })
 export class TyreStorageModule {}
