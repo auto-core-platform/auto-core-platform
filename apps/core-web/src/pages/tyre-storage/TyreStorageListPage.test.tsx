@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import * as tyreStorageApi from '@/api/tyre-storage'
+import * as tyreStorageListApi from '@/api/tyre-storage-list'
 import * as locationsApi from '@/api/locations'
 import { fetchWithAuth } from '@/api/client'
 import { changeUiLanguage } from '@/lib/i18n'
@@ -15,6 +16,7 @@ import TyreStorageListPage from './TyreStorageListPage'
 
 registerGermanUiForTests()
 vi.mock('@/api/tyre-storage')
+vi.mock('@/api/tyre-storage-list')
 vi.mock('@/api/locations')
 vi.mock('@/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/api/client')>()),
@@ -42,9 +44,9 @@ function renderPage(path = '/workshop/tyre-storage') {
 
 describe('TyreStorageListPage', () => {
   beforeEach(() => {
-    vi.mocked(tyreStorageApi.useTyreSets).mockReturnValue({
-      data: { data: [], meta: { pageCount: 1 } },
-      isLoading: false,
+    vi.mocked(tyreStorageListApi.useTyreSetListState).mockReturnValue({
+      rows: [],
+      tableProps: { pageCount: 1, isLoading: false },
     } as never)
     vi.mocked(tyreStorageApi.useDueTyreSets).mockReturnValue({
       data: { data: [] },
@@ -86,7 +88,7 @@ describe('TyreStorageListPage', () => {
     const listbox = await openStatusSelect()
     fireEvent.click(await within(listbox).findByRole('option', { name: 'Am Fahrzeug' }))
     await waitFor(() => {
-      const params = vi.mocked(tyreStorageApi.useTyreSets).mock.calls.at(-1)?.[0]
+      const params = vi.mocked(tyreStorageListApi.useTyreSetListState).mock.calls.at(-1)?.[1]
       expect(params).toMatchObject({ status: 'ON_VEHICLE' })
     })
   })
@@ -172,9 +174,9 @@ describe('TyreStorageListPage due view (AUT-1123)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-11-30T09:00:00.000Z'))
-    vi.mocked(tyreStorageApi.useTyreSets).mockReturnValue({
-      data: { data: [], meta: { pageCount: 1 } },
-      isLoading: false,
+    vi.mocked(tyreStorageListApi.useTyreSetListState).mockReturnValue({
+      rows: [],
+      tableProps: { pageCount: 1, isLoading: false },
     } as never)
     vi.mocked(tyreStorageApi.useDueTyreSets).mockReturnValue({
       data: { data: dueRows },

@@ -1,6 +1,8 @@
 import { test, expect } from '@playwright/test'
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { mockCursorList } from './utils/cursor-list-mock'
+import { e2eActiveScopeContextDigest, mockScopeContextHandshake } from './utils/scope-context-handshake'
 import {
   createMockListResponse,
   createMockCustomerDetailResponse,
@@ -154,20 +156,32 @@ async function mockTyreSetListRoutes(
       body: JSON.stringify([]),
     })
   })
+  const rowsFor = (url: URL) =>
+    options.statusFilteredToOnVehicle && url.searchParams.get('status') !== null
+      ? [mockOnVehicleListTyreSet]
+      : [mockTyreSet, mockOnVehicleListTyreSet]
+  await mockScopeContextHandshake(page)
+  await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/capped-count'), async (route) => {
+    const rows = rowsFor(new URL(route.request().url()))
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ count: rows.length, isCapped: false, scopeContextDigest: e2eActiveScopeContextDigest(page) }),
+    })
+  })
   await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), async (route) => {
     if (route.request().method() !== 'GET') {
       await route.continue()
       return
     }
-    const hasStatusFilter = new URL(route.request().url()).searchParams.get('status') !== null
-    const rows =
-      options.statusFilteredToOnVehicle && hasStatusFilter
-        ? [mockOnVehicleListTyreSet]
-        : [mockTyreSet, mockOnVehicleListTyreSet]
+    const rows = rowsFor(new URL(route.request().url()))
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify(createMockListResponse(rows)),
+      body: JSON.stringify({
+        data: rows,
+        meta: { nextCursor: null, hasNextPage: false, limit: 50, scopeContextDigest: e2eActiveScopeContextDigest(page) },
+      }),
     })
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), async (route) => {
@@ -255,17 +269,7 @@ async function waitForRouteFade(page: import('@playwright/test').Page) {
 test.describe('Reifenlager', () => {
   test('shows tyre storage list', async ({ page }) => {
     const corePage = new AutoCorePage(page, 'Reifenlager')
-    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), async (route) => {
-      if (route.request().method() !== 'GET') {
-        await route.continue()
-        return
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse([mockTyreSet])),
-      })
-    })
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [mockTyreSet] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), async (route) => {
       await route.fulfill({
         status: 200,
@@ -280,17 +284,7 @@ test.describe('Reifenlager', () => {
 
   test('due view shows phone and email columns', async ({ page }) => {
     const corePage = new AutoCorePage(page, 'Reifenlager')
-    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), async (route) => {
-      if (route.request().method() !== 'GET') {
-        await route.continue()
-        return
-      }
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse([])),
-      })
-    })
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), async (route) => {
       await route.fulfill({
         status: 200,
@@ -327,9 +321,7 @@ test.describe('Reifenlager', () => {
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
       route.fulfill({ json: [] }),
     )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), (route) =>
-      route.fulfill({ json: createMockListResponse([]) }),
-    )
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
       route.fulfill({ json: { data: rows } }),
     )
@@ -1270,14 +1262,7 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
         ]),
       }),
     )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), (route) => {
-      if (route.request().method() !== 'GET') return route.continue()
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse([storedWithRack, rackNoBin])),
-      })
-    })
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [storedWithRack, rackNoBin] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
     )
@@ -1338,14 +1323,7 @@ test.describe('AUT-1122: Reifenlager list mobile cards, collapsible filters, and
     await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify([]) }),
     )
-    await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets'), (route) => {
-      if (route.request().method() !== 'GET') return route.continue()
-      return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse([mockTyreSet])),
-      })
-    })
+    await mockCursorList(page, { path: '/api/tyre-sets', rows: [mockTyreSet] })
     await page.route(AutoCorePage.apiRouteMatcher('/api/tyre-sets/due-for-swap'), (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
     )

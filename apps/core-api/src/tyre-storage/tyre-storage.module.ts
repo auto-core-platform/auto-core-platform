@@ -10,14 +10,23 @@ import { TyreReceiptService } from './receipt/tyre-receipt.service.js';
 import { TyreStorageController } from './tyre-storage.controller.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { TyreSetListReadService } from './tyre-set-list-read.service.js';
+import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
+import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { TyreStorageService } from './tyre-storage.service.js';
 
 @Module({
-  imports: [PrismaModule, CommonModule, SiteModule, DocumentBrandingModule],
+  imports: [
+    PrismaModule,
+    CommonModule,
+    SiteModule,
+    ScopeContextModule,
+    DocumentBrandingModule,
+  ],
   controllers: [TyreStorageController, TyreReceiptController],
   providers: [
     TyreStorageService,
     TyreSetListReadService,
+    TyreSetCursorListService,
     TyreStorageClock,
     TyreReceiptService,
     TyreReceiptRenderer,

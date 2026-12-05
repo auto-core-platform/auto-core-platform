@@ -21,6 +21,7 @@ import { ESTIMATE_APPROVAL_THROTTLER_OPTIONS } from './workshop/public-estimate-
 import { CONSENT_UNSUBSCRIBE_THROTTLER_OPTIONS } from './customer-consent/public-customer-consent-unsubscribe.constants.js';
 import { PublicEstimateApprovalHeadersMiddleware } from './workshop/public-estimate-approval/public-estimate-approval.headers.middleware.js';
 import { ApiKeyAuthGuard } from './public-api/api-keys/api-key.guard.js';
+import { ScannerModule } from './integrations/autoscan/scanner.module.js';
 import { PublicApiModule } from './public-api/public-api.module.js';
 
 import { PurchaseModule } from './purchase/purchase.module.js';
@@ -156,6 +157,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     DecisionShadowLogModule,
     McpModule,
     PublicApiModule,
+    ScannerModule,
     LandingDemoAccessModule,
     SchedulerModule,
   ],

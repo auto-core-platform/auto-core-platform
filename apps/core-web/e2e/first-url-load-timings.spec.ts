@@ -217,11 +217,22 @@ async function setupApiMocks(page: Page, purchaseOrderDelayMs = SIMULATED_API_RT
       })
       return
     }
+    if (path === '/api/tyre-sets/capped-count') {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ count: 1, isCapped: false, scopeContextDigest: e2eActiveScopeContextDigest(page) }),
+      })
+      return
+    }
     if (path === '/api/tyre-sets') {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
-        body: JSON.stringify(createMockListResponse([SAMPLE_TYRE_SET])),
+        body: JSON.stringify({
+          data: [SAMPLE_TYRE_SET],
+          meta: { nextCursor: null, hasNextPage: false, limit: 50, scopeContextDigest: e2eActiveScopeContextDigest(page) },
+        }),
       })
       return
     }
