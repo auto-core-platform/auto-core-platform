@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
+
 export const financeSettingsResult = {
   data: {
     lock_date: null as string | null,
@@ -156,10 +159,14 @@ vi.mock('@/api/locations', () => ({
   useDeleteLocation: () => deleteLocationResult,
 }))
 
-export const authSessionResult: { data?: { activeRole: string }; isLoading: boolean } = {
-  data: { activeRole: 'ADMIN' },
+export const authSessionResult: { data?: { customFieldsEnabled?: boolean }; isLoading: boolean } = {
+  data: {},
   isLoading: false,
 }
+
+export const accessState: { role: FixtureRole | null } = { role: 'ADMIN' }
+
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(accessState.role) }))
 
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => authSessionResult,

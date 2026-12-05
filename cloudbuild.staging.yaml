@@ -44,7 +44,7 @@ steps:
   - id: migrate-db
     # Migrate after the API image is pushed, so a failed build or push leaves the DB untouched.
     waitFor: [build-api-image, push-api-image]
-    name: node:26.13.1
+    name: node:26.14.0
     entrypoint: bash
     secretEnv:
       - DATABASE_URL

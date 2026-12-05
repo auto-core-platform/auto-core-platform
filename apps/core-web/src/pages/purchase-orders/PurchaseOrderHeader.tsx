@@ -1,7 +1,7 @@
 import { useEffect, useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { useAuthSession } from "@/api/auth-session";
+import { useAccess } from "@/access/use-access";
 import type { PurchaseOrder } from "@/api/types";
 import { StatusBadge } from "@/components/status/StatusBadge";
 import { DocumentSaveIndicator } from "@/components/document-save/DocumentSaveIndicator";
@@ -30,7 +30,7 @@ export function PurchaseOrderHeader({
 }) {
   const { t } = useTranslation("finance");
   const navigate = useNavigate();
-  const role = useAuthSession().data?.activeRole;
+  const access = useAccess();
   const actions = useMemo(() => createPurchaseOrderDetailActions(t, unbilledCount), [t, unbilledCount]);
   const record = useMemo(() => ({ ...po, unbilledCount }), [po, unbilledCount]);
   const runContext = useMemo(
@@ -63,7 +63,7 @@ export function PurchaseOrderHeader({
             action={actions.markAsSent}
             record={record}
             runContext={runContext}
-            role={role}
+            access={access}
             variant="default"
             className="max-sm:min-h-11"
             showIcon={false}
@@ -75,7 +75,7 @@ export function PurchaseOrderHeader({
             action={actions.createBill}
             record={record}
             runContext={runContext}
-            role={role}
+            access={access}
             label={t("purchaseOrders.detail.createBill", { count: unbilledCount })}
             variant="outline"
             whenUnavailable="disable"
@@ -86,7 +86,7 @@ export function PurchaseOrderHeader({
             action={actions.receive}
             record={record}
             runContext={runContext}
-            role={role}
+            access={access}
             variant="default"
             className="max-sm:min-h-11"
             showIcon={false}

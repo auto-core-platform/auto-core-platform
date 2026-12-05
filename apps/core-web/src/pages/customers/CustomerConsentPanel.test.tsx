@@ -1,6 +1,7 @@
 import { MemoryRouter } from 'react-router-dom'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import * as consentApi from '@/api/customer-consent'
 import * as authSessionApi from '@/api/auth-session'
 import * as sitesApi from '@/api/sites'
@@ -8,6 +9,7 @@ import { CustomerConsentPanel } from './CustomerConsentPanel'
 
 vi.mock('@/api/customer-consent')
 vi.mock('@/api/auth-session')
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(null) }))
 vi.mock('@/api/sites')
 
 const LE_1 = { id: 'site-1', code: 'S1', name: 'Site 1', legalEntityId: 'le-1', legalEntityName: 'Autohaus Nord GmbH' }

@@ -4,6 +4,8 @@ import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-r
 import { ArrowLeft, Box, ChevronDown, ChevronRight, Folder, Loader2, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
+import { can } from "@/access/access"
+import { useAccess } from "@/access/use-access"
 import { useAuthSession } from "@/api/auth-session"
 import { useRevenueGroups } from "@/api/useFinance"
 import { useBrands } from "@/api/brands"
@@ -395,11 +397,12 @@ export default function SettingsPage() {
         void ensureNamespaceLoaded('settings')
     }, [])
     const sessionQuery = useAuthSession()
+    const access = useAccess()
     const { section } = useParams<{ section?: string }>()
     const location = useLocation()
     const [searchParams] = useSearchParams()
 
-    if (sessionQuery.isLoading) {
+    if (sessionQuery.isLoading || !access.ready) {
         return <PageLoader />
     }
 
@@ -408,8 +411,8 @@ export default function SettingsPage() {
         return <Navigate to={legacyRedirect} replace />
     }
 
-    const canManageTeam = sessionQuery.data?.activeRole === 'ADMIN' || sessionQuery.data?.activeRole === 'OWNER'
-    const visibleTabs = getVisibleTabsForSession(sessionQuery.data, canManageTeam)
+    const canManageTeam = can(access, 'member.update')
+    const visibleTabs = getVisibleTabsForSession(sessionQuery.data, access, canManageTeam)
 
     if (!section) {
         return <SettingsOverview visibleTabs={visibleTabs} />

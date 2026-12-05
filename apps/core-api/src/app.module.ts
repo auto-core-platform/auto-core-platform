@@ -21,6 +21,7 @@ import { ESTIMATE_APPROVAL_THROTTLER_OPTIONS } from './workshop/public-estimate-
 import { CONSENT_UNSUBSCRIBE_THROTTLER_OPTIONS } from './customer-consent/public-customer-consent-unsubscribe.constants.js';
 import { PublicEstimateApprovalHeadersMiddleware } from './workshop/public-estimate-approval/public-estimate-approval.headers.middleware.js';
 import { ApiKeyAuthGuard } from './public-api/api-keys/api-key.guard.js';
+import { ScannerModule } from './integrations/autoscan/scanner.module.js';
 import { PublicApiModule } from './public-api/public-api.module.js';
 
 import { PurchaseModule } from './purchase/purchase.module.js';
@@ -48,6 +49,7 @@ import { DashboardRealtimeModule } from './dashboard-realtime/dashboard-realtime
 import { EmployeeModule } from './employee/employee.module.js';
 import { BayModule } from './bay/bay.module.js';
 import { SiteModule } from './site/site.module.js';
+import { MePermissionsModule } from './permissions/me-permissions.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { ScopeEpochModule } from './auth/scope-epoch.module.js';
 import { PlatformAdminModule } from './platform-admin/platform-admin.module.js';
@@ -126,6 +128,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     EmployeeModule,
     BayModule,
     SiteModule,
+    MePermissionsModule,
     StockTransferModule,
     AuthModule,
     ScopeEpochModule,
@@ -156,6 +159,7 @@ import { SchedulerModule } from './scheduler/scheduler.module.js';
     DecisionShadowLogModule,
     McpModule,
     PublicApiModule,
+    ScannerModule,
     LandingDemoAccessModule,
     SchedulerModule,
   ],

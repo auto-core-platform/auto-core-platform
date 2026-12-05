@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { Access } from "@/access/access";
 import { toast } from "sonner";
 import { downloadWarrantyClaimPdf, useUpdateWarrantyClaim } from "@/api/warranty-claims";
 import { ENTITY_ACTION_IDS } from "@/features/actions/entity-action";
@@ -62,8 +63,8 @@ type WarrantyClaimEditorProps = {
   tasks: WorkshopTask[];
   /** Line id to the label of the other open claim that already covers it. Those lines cannot be picked. */
   lineClaimedElsewhere: ReadonlyMap<string, string>;
-  /** Active role: the claim actions are gated like their Cmd+K entries. */
-  activeRole: string | undefined;
+  /** The member's access: the claim actions are gated like their Cmd+K entries. */
+  access: Access;
 };
 
 export function WarrantyClaimEditor({
@@ -72,7 +73,7 @@ export function WarrantyClaimEditor({
   claim,
   tasks,
   lineClaimedElsewhere,
-  activeRole,
+  access,
 }: WarrantyClaimEditorProps) {
   const { t } = useTranslation("workshop");
   const updateClaim = useUpdateWarrantyClaim();
@@ -237,7 +238,7 @@ export function WarrantyClaimEditor({
   const { buttonProps: claimActionButtonProps, submitBlockedReason } = useWarrantyClaimActions({
     orderId,
     claim,
-    activeRole,
+    access,
     isBusy,
     draft,
     hasCancelledLine,

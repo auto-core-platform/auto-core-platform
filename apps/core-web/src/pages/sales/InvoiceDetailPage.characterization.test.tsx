@@ -2,6 +2,9 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Access } from '@/access/access'
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 import InvoiceDetailPage from './InvoiceDetailPage'
 import { deSales } from '@/test/de-sales'
 import * as salesApi from '@/api/sales'
@@ -11,7 +14,7 @@ import { formatDateShort } from '@/lib/format'
 
 const detail = deSales.invoices.detail
 
-let mockRole = 'OWNER'
+let mockRole: FixtureRole | null = 'OWNER'
 let mockCreditContext: unknown
 let mockSettlement: unknown
 let mockWorkshop: { data?: unknown; isLoading: boolean; error: unknown }
@@ -23,9 +26,7 @@ vi.mock('@/hooks/usePdfDownload', () => ({
   usePdfDownload: () => ({ download: vi.fn(), isLoading: false, isDownloading: false }),
 }))
 vi.mock('@/api/sales')
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: mockRole } }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mockRole) }))
 vi.mock('@/api/useCreditNotes', () => ({
   useInvoiceCreditContext: (invoiceId: string) => {
     creditContextArgs.push(invoiceId)
@@ -48,8 +49,8 @@ vi.mock('@/api/useInvoiceSettlement', () => ({
   },
 }))
 vi.mock('@/components/finance/InvoiceSettlementActions', () => ({
-  InvoiceSettlementActions: (props: object) => (
-    <div data-testid="settlement-actions">{JSON.stringify(props)}</div>
+  InvoiceSettlementActions: (props: { access: Access }) => (
+    <div data-testid="settlement-actions">{JSON.stringify({ ...props, access: props.access.permissionsVersion })}</div>
   ),
 }))
 vi.mock('@/components/finance/InvoiceSettlementPanel', () => ({
@@ -284,7 +285,7 @@ describe('InvoiceDetailPage characterization: credit notes', () => {
   })
 
   it('shows guidance instead of the action to a role that cannot manage credit notes', () => {
-    mockRole = 'STAFF'
+    mockRole = null
     renderPage(makeInvoice())
     expect(creditContextArgs.every((arg) => arg === '')).toBe(true)
     expect(screen.getByText(detail.creditNoteGuidance)).toBeInTheDocument()
@@ -293,7 +294,7 @@ describe('InvoiceDetailPage characterization: credit notes', () => {
   })
 
   it('offers neither action nor guidance on a non-eligible invoice', () => {
-    mockRole = 'STAFF'
+    mockRole = null
     renderPage(makeInvoice({ status: 'DRAFT' }))
     expect(screen.queryByText(detail.creditNoteGuidance)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: detail.creditNote })).not.toBeInTheDocument()
@@ -347,13 +348,13 @@ describe('InvoiceDetailPage characterization: credit notes', () => {
 describe('InvoiceDetailPage characterization: settlement', () => {
   it.each(['ISSUED', 'PAID'] as const)('shows settlement actions and panel on a %s workshop invoice', (status) => {
     mockSettlement = { payment: { id: 'pay-1' }, rksvMode: 'ACTIVE', siteTimezone: 'Europe/Vienna' }
-    mockRole = 'STAFF'
+    mockRole = null
     renderPage(makeInvoice({ status, workshop_order_id: 'wo-1' }))
     expect(settlementArgs.every((arg) => arg === 'inv-1')).toBe(true)
     expect(JSON.parse(screen.getByTestId('settlement-actions').textContent ?? '')).toEqual({
       invoiceId: 'inv-1',
       invoiceStatus: status,
-      activeRole: mockRole,
+      access: accessForRole(mockRole).permissionsVersion,
     })
     expect(JSON.parse(screen.getByTestId('settlement-panel').textContent ?? '')).toEqual({
       outstanding: 120,
@@ -365,7 +366,7 @@ describe('InvoiceDetailPage characterization: settlement', () => {
 
   it('passes the API outstanding amount (not the invoice gross) to the settlement panel after a partial credit note', () => {
     mockSettlement = { payment: null, rksvMode: 'REQUIRED_EXTERNAL_KASSE', outstanding: '100.00' }
-    mockRole = 'STAFF'
+    mockRole = null
     renderPage(makeInvoice({ status: 'ISSUED', workshop_order_id: 'wo-1' }))
     expect(JSON.parse(screen.getByTestId('settlement-panel').textContent ?? '').outstanding).toBe(100)
   })

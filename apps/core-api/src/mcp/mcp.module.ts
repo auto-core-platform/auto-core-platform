@@ -3,10 +3,12 @@ import { Module } from '@nestjs/common';
 import { McpController } from './mcp.controller.js';
 import { MCP_NEST_IMPORTS } from './mcp-nest.imports.js';
 import { MCP_NEST_PROVIDERS } from './mcp-nest.providers.js';
+import { McpPublicApiWriteService } from './mcp-public-api-write.service.js';
 
 @Module({
   imports: MCP_NEST_IMPORTS,
   controllers: [McpController],
   providers: MCP_NEST_PROVIDERS,
+  exports: [McpPublicApiWriteService],
 })
 export class McpModule {}

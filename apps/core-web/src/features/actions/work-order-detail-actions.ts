@@ -150,7 +150,7 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       kind: 'dialog',
       label: t('checkout.primaryAction'),
       icon: ShoppingCart,
-      isAllowedForRole: canOpenBackOfficeDetail,
+      isAllowed: canOpenBackOfficeDetail,
       isEnabled: (record) => !isWorkOrderInvoiceOpenable(record) || record.isCheckoutOpen === true,
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderCheckout, (page) => page.toggleCheckout),
     },
@@ -159,7 +159,7 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       kind: 'navigate',
       label: t('checkout.openInvoice'),
       icon: Receipt,
-      isAllowedForRole: canOpenBackOfficeDetail,
+      isAllowed: canOpenBackOfficeDetail,
       isEnabled: isWorkOrderInvoiceOpenable,
       run: (record, { navigate }) => {
         if (record.invoice?.id) navigate(`/sales/invoices/${record.invoice.id}`)
@@ -170,7 +170,7 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       kind: 'run',
       label: t('checkoutSummary.createDraft'),
       icon: FileText,
-      isAllowedForRole: canOpenBackOfficeDetail,
+      isAllowed: canOpenBackOfficeDetail,
       isEnabled: canCreateWorkOrderDraftInvoice,
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderCreateDraftInvoice, (page) => page.createDraftInvoice),
     },
@@ -179,7 +179,7 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       kind: 'run',
       label: t('checkoutSummary.issue'),
       icon: Receipt,
-      isAllowedForRole: canOpenBackOfficeDetail,
+      isAllowed: canOpenBackOfficeDetail,
       isEnabled: canIssueWorkOrderInvoice,
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderIssueInvoice, (page) => page.issueInvoice),
     },
@@ -188,7 +188,7 @@ function checkoutActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinit
       kind: 'run',
       label: t('checkoutSummary.reopenTask'),
       icon: RotateCcw,
-      isAllowedForRole: canOpenBackOfficeDetail,
+      isAllowed: canOpenBackOfficeDetail,
       isEnabled: (record) => isOrderOpen(record) && hasTasks(record),
       children: (record) =>
         taskChildren(ENTITY_ACTION_IDS.workOrderReopenTask, record, (taskId, page) =>
@@ -206,7 +206,7 @@ function taskActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition[
       kind: 'dialog',
       label: t('registryActions.addTask'),
       icon: ListPlus,
-      isAllowedForRole: canManageWorkshopTasks,
+      isAllowed: canManageWorkshopTasks,
       isEnabled: isOrderOpen,
       run: pageOrLink(ENTITY_ACTION_IDS.workOrderAddTask, (page) => page.addTask),
     },
@@ -215,7 +215,7 @@ function taskActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition[
       kind: 'dialog',
       label: t('taskList.fitmentSearch'),
       icon: Search,
-      isAllowedForRole: canManageWorkshopTasks,
+      isAllowed: canManageWorkshopTasks,
       isEnabled: (record) => isOrderOpen(record) && hasTasks(record),
       children: (record) =>
         taskChildren(ENTITY_ACTION_IDS.workOrderFitmentSearch, record, (taskId, page) =>
@@ -242,7 +242,7 @@ function taskActions(t: TFunction<'workshop'>): WorkOrderDetailActionDefinition[
       kind: 'dialog',
       label: t('taskList.deleteTask'),
       icon: Trash2,
-      isAllowedForRole: canManageWorkshopTasks,
+      isAllowed: canManageWorkshopTasks,
       isEnabled: (record) => canDeleteWorkOrderTasks(record) && hasTasks(record),
       children: (record) =>
         taskChildren(ENTITY_ACTION_IDS.workOrderDeleteTask, record, (taskId, page) =>
@@ -263,7 +263,7 @@ export function createWorkOrderAddNoticeTaskAction(
     kind: 'dialog',
     label: t('vehicleNotices.addTask'),
     icon: ListPlus,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: (record) => isOrderOpen(record) && (record.noticeTargets?.length ?? 0) > 0,
     children: (record) =>
       (record.noticeTargets ?? []).map((target) => {
@@ -289,7 +289,7 @@ export function createWorkOrderCreateWarrantyClaimAction(
     kind: 'run',
     label: t('registryActions.createWarrantyClaim'),
     icon: ShieldCheck,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: () => true,
     run: pageOrLink(
       ENTITY_ACTION_IDS.workOrderCreateWarrantyClaim,

@@ -8,6 +8,7 @@ import { isDemoMutationAllowed } from '../landing-demo-access/demo-role-restrict
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { PermissionId } from './permission-catalogue.js';
 import { MCP_TOOL_TABLE, OPERATION_TABLE } from './operation-table.js';
+import { SCANNER_OPERATION_TABLE } from './operation-table.scanner.js';
 import type {
   ApiKeyOperation,
   ClassifiedOperation,
@@ -44,6 +45,7 @@ const PERMISSIONS_BY_ROLE: Readonly<Record<LegacyRole, Set<PermissionId>>> =
 for (const entry of [
   ...Object.values(OPERATION_TABLE),
   ...Object.values(MCP_TOOL_TABLE),
+  ...Object.values(SCANNER_OPERATION_TABLE).map((scanner) => scanner.operation),
 ]) {
   if (entry.kind === 'protected') {
     for (const role of entry.legacy) {
@@ -58,9 +60,11 @@ PERMISSIONS_BY_ROLE.OWNER.add('views.shared.manage');
 PERMISSIONS_BY_ROLE.ADMIN.add('views.shared.manage');
 
 export function legacyAccess(role: LegacyRole | null): EffectiveAccess {
+  // A role outside ADR-0013 holds nothing: the member has no domain role.
+  const known = role && Object.hasOwn(PERMISSIONS_BY_ROLE, role) ? role : null;
   return {
-    role,
-    permissions: role ? PERMISSIONS_BY_ROLE[role] : new Set<PermissionId>(),
+    role: known,
+    permissions: known ? PERMISSIONS_BY_ROLE[known] : new Set<PermissionId>(),
   };
 }
 

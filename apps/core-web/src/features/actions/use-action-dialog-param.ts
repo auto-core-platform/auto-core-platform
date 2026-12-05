@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { useCallback, useEffect, useRef } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
@@ -100,25 +101,25 @@ export function useActionParamDispatch(dispatch: (actionId: string) => boolean) 
 
 /**
  * Runs `?action=<id>` (a definition or child id) on a record page with the same gate as the page button.
- * Waits while the role or the record is still loading.
+ * Waits while the member's access or the record is still loading.
  */
 export function useRegistryActionParam<TRecord, TRunContext>(
   definitions: EntityActionDefinition<TRecord, TRunContext>[],
   record: TRecord | null | undefined,
   runContext: TRunContext,
-  role: string | undefined,
+  access: Access,
 ) {
   const dispatch = useCallback(
     (actionId: string) => {
-      if (!record || role === undefined) return false
+      if (!record || !access.ready) return false
       const action = findEntityActionById(definitions, actionId, record, runContext)
       if (!action) return false
-      if (action.isAllowedForRole(role) && action.isEnabled(record)) {
+      if (action.isAllowed(access) && action.isEnabled(record)) {
         executeEntityAction(action, record, runContext)
       }
       return true
     },
-    [definitions, record, role, runContext],
+    [definitions, record, access, runContext],
   )
   useActionParamDispatch(dispatch)
 }

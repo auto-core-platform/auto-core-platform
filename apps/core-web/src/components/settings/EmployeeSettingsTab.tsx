@@ -1,14 +1,15 @@
 import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 
-import { useAuthSession } from '@/api/auth-session'
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { EmployeeTable } from '@/components/hr/EmployeeTable'
 import { Button } from '@/components/ui/button'
 
 export function EmployeeSettingsTab() {
   const { t } = useTranslation('settings')
-  const sessionQuery = useAuthSession()
   const [createOpen, setCreateOpen] = React.useState(false)
+  const access = useAccess()
   return (
     <div className='space-y-4'>
       <div className='flex justify-end'>
@@ -16,7 +17,7 @@ export function EmployeeSettingsTab() {
       </div>
 
       <EmployeeTable
-        activeRole={sessionQuery.data?.activeRole}
+        canEditHr={can(access, 'hr.leave_balance.update')}
         createOpen={createOpen}
         onCreateOpenChange={setCreateOpen}
       />

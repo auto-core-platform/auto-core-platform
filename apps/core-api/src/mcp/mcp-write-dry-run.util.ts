@@ -1,5 +1,5 @@
 import { AgentPolicyTier } from '@prisma/client';
-import type { McpWriteToolName } from './mcp.constants.js';
+import type { McpWriteExecutionName } from './mcp-write-pipeline.types.js';
 import type { WouldChangeItem } from '../dry-run/dry-run.types.js';
 import { extractMcpWriteDryRunWarnings } from './mcp-write-dry-run.schema.js';
 
@@ -12,7 +12,7 @@ export type McpWritePolicyDecision = {
 
 export type McpWriteDryRunResult = {
   dry_run: true;
-  tool: McpWriteToolName;
+  tool: McpWriteExecutionName;
   tier: AgentPolicyTier;
   would_change: WouldChangeItem[];
   preview: unknown;
@@ -32,7 +32,7 @@ export function toMcpWritePolicyDecision(
 }
 
 export function buildMcpWriteDryRunResult(input: {
-  tool: McpWriteToolName;
+  tool: McpWriteExecutionName;
   tier: AgentPolicyTier;
   reasons: string[];
   would_change: WouldChangeItem[];

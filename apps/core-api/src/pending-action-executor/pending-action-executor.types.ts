@@ -4,6 +4,7 @@ import type { McpWriteToolResult } from '../mcp/mcp-write-pipeline.service.js';
 export type PendingActionType =
   | 'workshop_order.create'
   | 'workshop.booking_package'
+  | 'workshop.public_appointment'
   | 'purchase_order.propose_draft'
   | 'workshop_task.reserve_part'
   | 'inventory.part_reserve'

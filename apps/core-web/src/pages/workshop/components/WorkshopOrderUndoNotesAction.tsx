@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import type { WorkshopOrder } from '@/api/types'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
   createWorkshopOrderUndoNotesAction,
@@ -22,7 +22,7 @@ export function WorkshopOrderUndoNotesAction({
   runNotesUndo,
 }: WorkshopOrderUndoNotesActionProps) {
   const { t } = useTranslation('workshop')
-  const activeRole = useAuthSession()?.data?.activeRole
+  const access = useAccess()
   useUndoEligibleEntry()
   const definition = createWorkshopOrderUndoNotesAction(t)
   const runContext: WorkshopOrderUndoNotesRunContext = {
@@ -43,7 +43,7 @@ export function WorkshopOrderUndoNotesAction({
       action={definition}
       record={order}
       runContext={runContext}
-      role={activeRole}
+      access={access}
       variant="outline"
       size="sm"
       className="min-h-11"

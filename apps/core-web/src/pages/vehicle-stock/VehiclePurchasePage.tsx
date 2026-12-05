@@ -20,7 +20,7 @@ import {
 import type { Customer } from '@/api/types'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-actions'
 import { getErrorMessage } from '@/lib/error-utils'
@@ -169,7 +169,7 @@ export default function VehiclePurchasePage() {
     return () => window.clearTimeout(handle)
   }, [payload, isDraft, purchaseId, navigate, createPurchase, updatePurchase])
 
-  const role = useActiveSessionRole()
+  const access = useActionAccess()
   const purchaseActions = useMemo(() => createVehiclePurchaseActions(t), [t])
 
   const receive = useCallback(async (targetId = purchaseId) => {
@@ -196,7 +196,7 @@ export default function VehiclePurchasePage() {
     purchaseRecord,
     publishedActions,
     purchaseRunContext,
-    role,
+    access,
     t('purchase.title'),
   )
 
@@ -235,7 +235,7 @@ export default function VehiclePurchasePage() {
               action={purchaseActions.receive}
               record={purchaseRecord}
               runContext={purchaseRunContext}
-              role={role}
+              access={access}
               variant="default"
               showIcon={false}
               whenUnavailable="disable"

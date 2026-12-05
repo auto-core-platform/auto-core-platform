@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import type { Customer } from '@/api/types'
 import { useVehicleParties } from '@/api/vehicles'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -53,9 +53,8 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
   const [addOpen, setAddOpen] = useState(false)
   const partiesQuery = useVehicleParties(vehicleId)
   const { onEnd, endingPartyId } = useVehiclePartyEnd(vehicleId)
-  const sessionQuery = useAuthSession()
-  const role = sessionQuery.data?.activeRole
-  const canManage = canManageVehicleParties(role)
+  const access = useAccess()
+  const canManage = canManageVehicleParties(access)
   const actionNavigation = useRecordActionNavigation()
   const actions = createVehiclePageActions(t)
   useActionParamOpen(ENTITY_ACTION_IDS.vehicleAddParty, () => {
@@ -72,7 +71,7 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
         <div className='min-w-0 space-y-1.5'>
           <CardTitle>{t('parties.title')}</CardTitle>
         </div>
-        <RegistryActionButton size='sm' action={actions.addParty} record={{ id: vehicleId }} runContext={actionNavigation} role={role} />
+        <RegistryActionButton size='sm' action={actions.addParty} record={{ id: vehicleId }} runContext={actionNavigation} access={access} />
       </CardHeader>
       <CardContent className='space-y-4'>
         <MainContactLine contact={mainContact} partiesLoaded={partiesQuery.isSuccess} />
@@ -85,7 +84,7 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
           parties={active}
           onEnd={canManage ? onEnd : undefined}
           endingPartyId={endingPartyId}
-          role={role}
+          access={access}
         />
         <Collapsible>
           <CollapsibleTrigger asChild>
@@ -94,7 +93,7 @@ export function VehiclePartiesSection({ vehicleId, vehicleCustomer }: VehiclePar
             </Button>
           </CollapsibleTrigger>
           <CollapsibleContent className='pt-2'>
-            <VehiclePartyTable parties={history} emptyText={t('parties.historyEmpty')} />
+            <VehiclePartyTable parties={history} emptyText={t('parties.historyEmpty')} access={access} />
           </CollapsibleContent>
         </Collapsible>
       </CardContent>

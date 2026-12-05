@@ -60,6 +60,15 @@ The offset contracts (`page` / `limit` on credit notes, `page` / `pageSize` / `s
 
 The offset contracts (`page` / `pageSize` / `sortField` / `sortDirection`, `{ data, meta: { total, page, pageSize, pageCount } }`) stay the default and are unchanged. Purchase order `status` and the vendor name (relation) and supplier `email` and `account_number` sorts stay offset. In cursor mode `page` / `pageSize` return 400 `LIST_CURSOR_PARAM_FORBIDDEN`. Visibility is the offset resolver: purchase orders by tenant, active site, `status` (`open` is draft, sent and partial; `all` is no filter) and `search` (order number, supplier name); suppliers by tenant and `search` (name, email, account number). The cursor binds tenant, active site, sort, direction, the filter hash and the Scope Context digest. Scope Context (ADR-0038) is required on list and count from the first release: missing header 428 `CONTEXT_REQUIRED`, stale or foreign context 412 `CONTEXT_MISMATCH`, checked in one REPEATABLE READ snapshot with the data read. Permissions: `purchase.order.read` (site; TECH gets 403) and `vendor.read` (tenant; TECH gets 403). No new error codes. Indexes: migration `20261205120000_aut961_purchase_orders_vendors_cursor_indexes`. Plans: [aut961-purchase-orders-vendors-explain-evidence.md](./aut961-purchase-orders-vendors-explain-evidence.md).
 
+
+## Tyre storage (AUT-962)
+
+| Endpoint | Sort field | ASC cursor | DESC cursor | Default / cap | Capped count |
+| --- | --- | --- | --- | --- | --- |
+| `GET /api/tyre-sets?pagination=cursor` | `updatedAt` (default, last changed first); `id` tiebreaker in the same direction | yes | yes | 50 / 100 | `GET /api/tyre-sets/capped-count` |
+
+The offset contract (`page` / `pageSize`, `{ data, meta: { total, page, pageSize, pageCount } }`) stays the default and is unchanged; the offset list has no client sort. In cursor mode `page` / `pageSize` return 400 `LIST_CURSOR_PARAM_FORBIDDEN`. Visibility is the offset resolver: tenant, active site and the filters `customerId`, `vehicleSearch` (plate, VIN), `locationId`, `season`, `status` (`ON_VEHICLE` includes legacy `RETURNED`) and `dueFrom` / `dueTo`; rows carry the latest measurement as in the offset list. The cursor binds tenant, active site, sort, direction, the filter hash and the Scope Context digest. Scope Context (ADR-0038) is required on list and count from the first release: missing header 428 `CONTEXT_REQUIRED`, stale or foreign context 412 `CONTEXT_MISMATCH`, checked in one REPEATABLE READ snapshot with the data read. Permission: `tyre.set.read` (site; TECH gets 403 on list and count). `due-for-swap`, `by-customer` and `by-vehicle` are unpaged and stay as they are. No new error codes. Index: migration `20261205140000_aut962_tyre_sets_cursor_index`. Plans: [aut962-tyre-storage-explain-evidence.md](./aut962-tyre-storage-explain-evidence.md).
+
 ## Customers & customer vehicles (AUT-957)
 
 | Endpoint | Sort field | ASC cursor | DESC cursor | Default / cap | Capped count |
@@ -85,6 +94,7 @@ Offset contracts stay the default and are unchanged (`company_name`, `email`, `a
 | `GET /api/purchase-invoices` | `apps/core-web` `purchaseInvoiceKeys` / Incoming bill list | Infinite list (AUT-960) on `due_date`, `invoice_date`, `vendor_invoice_number` or no sort; vendor, status and total sort stay offset |
 | `GET /api/purchase-orders` | `apps/core-web` `purchaseOrderKeys` / Purchase order list | Infinite list (AUT-961) on `createdAt`, `order_number` or no sort; vendor and status sorts stay offset |
 | `GET /api/vendors` | `apps/core-web` `vendorKeys` / Supplier list | Infinite list (AUT-961) on `name` or no sort; email and account number sorts stay offset |
+| `GET /api/tyre-sets` | `apps/core-web` `tyreStorageKeys` / Tyre storage list | Infinite list (AUT-962) on the default order (no sort); any column sort stays offset |
 | `GET /api/workshop/orders` | `apps/core-web` `workshopKeys` / Workshop order list | Infinite list (AUT-956) on `createdAt` or no sort; `order_number`, `status`, `customer`, `vehicle` sorts stay offset |
 | `GET /api/customers` | `apps/core-web` `customerKeys` / Customer list | Infinite list (AUT-957) on `createdAt` or no sort; `company_name`, `email`, `address_city` sorts stay offset |
 | `GET /api/vehicles` | `apps/core-web` `vehicleKeys` / Customer vehicle list | Infinite list (AUT-957) on `createdAt` or no sort; `vehicle`, `year`, `vin`, `plate`, `customer` sorts stay offset |

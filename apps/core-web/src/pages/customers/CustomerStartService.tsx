@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { ACTION_DIALOG_SEARCH_PARAM, useActionParamOpen } from '@/features/actions/use-action-dialog-param'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { StartServiceDialog } from '@/components/workshop/StartServiceDialog'
 import type { Vehicle } from '@/api/types'
@@ -30,7 +30,7 @@ export function CustomerStartService({ customerId, vehicles }: CustomerStartServ
   const navigate = useNavigate()
   const [vehiclePickerOpen, setVehiclePickerOpen] = useState(false)
   const [selectedWorkshopVehicle, setSelectedWorkshopVehicle] = useState<Vehicle | null>(null)
-  const role = useAuthSession().data?.activeRole
+  const access = useAccess()
   const notAvailable = t('detail.notAvailable')
 
   const handleCreateWorkshopOrder = () => {
@@ -49,7 +49,7 @@ export function CustomerStartService({ customerId, vehicles }: CustomerStartServ
 
   const vehicleActions = vehicles.map((vehicle) => customerServiceVehicleActionId(vehicle.id))
   useActionParamOpen([ENTITY_ACTION_IDS.customerStartService, ...vehicleActions], () => {
-    if (!actions.startService.isAllowedForRole(role)) return
+    if (!actions.startService.isAllowed(access)) return
     const actionId = new URLSearchParams(actionNavigation.location.search).get(ACTION_DIALOG_SEARCH_PARAM)
     const selected = vehicles.find((vehicle) => customerServiceVehicleActionId(vehicle.id) === actionId)
     if (selected) {
@@ -61,7 +61,7 @@ export function CustomerStartService({ customerId, vehicles }: CustomerStartServ
 
   return (
     <>
-      <RegistryActionButton action={actions.startService} record={{ id: customerId }} runContext={actionNavigation} role={role} />
+      <RegistryActionButton action={actions.startService} record={{ id: customerId }} runContext={actionNavigation} access={access} />
 
       <Dialog open={vehiclePickerOpen} onOpenChange={setVehiclePickerOpen}>
         <DialogContent className='sm:max-w-lg'>

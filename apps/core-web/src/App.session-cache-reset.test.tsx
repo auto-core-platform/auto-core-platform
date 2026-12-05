@@ -3,6 +3,7 @@
  * are never discarded without asking when another user takes over the browser.
  */
 
+import { accessForRole } from '@/access/test-access'
 import * as React from 'react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -34,6 +35,7 @@ const mockUseAuth = vi.fn()
 const mockUseAuthSession = vi.fn()
 const mockUseSwitchTenant = vi.fn()
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/auth/AuthProvider', () => ({
   useAuth: () => mockUseAuth(),
 }))

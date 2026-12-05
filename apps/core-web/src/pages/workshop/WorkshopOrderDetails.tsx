@@ -11,7 +11,7 @@ import { TyreSetsSummary } from "@/features/tyre-storage/TyreSetsSummary";
 import { WorkshopOrderMeasurementsSection } from "@/components/workshop/WorkshopOrderMeasurementsSection";
 import { TyreMeasurementSection } from "@/features/tyre-report/TyreMeasurementSection";
 import { useWorkshopOrder } from "@/api/workshop";
-import { useAuthSession } from "@/api/auth-session";
+import { useAccess } from "@/access/use-access";
 import type { WorkshopOrder } from "@/api/types";
 import {
   canManageWorkshopTasks,
@@ -59,8 +59,8 @@ export function WorkshopOrderDetails() {
 
 function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
   const isLocked = isWorkshopOrderLockedStatus(order.status);
-  const activeRole = useAuthSession()?.data?.activeRole;
-  const taskWriteBlocked = isLocked || !canManageWorkshopTasks(activeRole);
+  const access = useAccess();
+  const taskWriteBlocked = isLocked || !canManageWorkshopTasks(access);
   const checkInHref = isWorkshopCheckInOpenStatus(order.status)
     ? APP_ROUTE_PATHS.workshopOrderCheckIn.replace(":id", order.id)
     : null;
@@ -98,7 +98,7 @@ function WorkshopOrderView({ order }: { order: WorkshopOrder }) {
 
   const { actionBinding, newTaskInputRef } = useWorkOrderDetailActionBinding({
     order,
-    role: activeRole,
+    access,
     checkout,
     openFitmentSearch: fitment.openFitmentSearch,
     openPackagePicker: (taskId: string) => {

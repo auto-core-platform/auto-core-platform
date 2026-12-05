@@ -1,3 +1,4 @@
+import { accessForRole } from '@/access/test-access'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
@@ -15,6 +16,7 @@ vi.mock('sonner', () => ({
     error: vi.fn(),
   },
 }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { customFieldsEnabled: false } }),
 }))

@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 
 import { ENTITY_ACTION_IDS, findEntityActionById, resolveEntityActionChildren } from './entity-action'
 import {
@@ -43,7 +44,7 @@ describe('warranty claim registry actions', () => {
   })
 
   it('withholds every claim action from a technician', () => {
-    for (const definition of definitions) expect(definition.isAllowedForRole('TECH')).toBe(false)
+    for (const definition of definitions) expect(definition.isAllowed(accessForRole('TECH'))).toBe(false)
   })
 
   it('runs the editor handler on the page and opens the claim with ?claim and ?action from Cmd+K', () => {

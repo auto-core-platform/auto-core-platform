@@ -259,6 +259,8 @@ export const createMockProposal = (overrides?: Partial<any>) => ({
   },
   preview_json: null,
   created_by_agent: null,
+  api_key_id: null,
+  site_id: null,
   tier: AgentPolicyTier.PROPOSE,
   status: AgentProposalStatus.PENDING,
   decided_by: null,

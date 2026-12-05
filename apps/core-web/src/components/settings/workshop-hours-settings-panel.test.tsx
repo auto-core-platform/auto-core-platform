@@ -1,4 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -37,7 +39,7 @@ const { mocks, defaultSettings, sampleHoliday } = vi.hoisted(() => {
   }
 
   const mocks = {
-    activeRole: 'ADMIN' as string,
+    role: 'ADMIN' as FixtureRole,
     settings: defaultSettings,
     holidays: [] as (typeof sampleHoliday)[],
     isSettingsError: false,
@@ -59,11 +61,8 @@ vi.mock('sonner', () => ({
   },
 }))
 
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({
-    data: { activeRole: mocks.activeRole },
-    isLoading: false,
-  }),
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole(mocks.role),
 }))
 
 vi.mock('@/api/workshop', () => ({
@@ -113,7 +112,7 @@ describe('WorkshopHoursSettingsPanel', () => {
   })
 
   beforeEach(() => {
-    mocks.activeRole = 'ADMIN'
+    mocks.role = 'ADMIN'
     mocks.settings = defaultSettings
     mocks.holidays = []
     mocks.isSettingsError = false
@@ -176,7 +175,7 @@ describe('WorkshopHoursSettingsPanel', () => {
   })
 
   it('hides write controls and disables fields for SALES', () => {
-    mocks.activeRole = 'SALES'
+    mocks.role = 'SALES'
     renderTab()
 
     expect(screen.queryByRole('button', { name: deSettings.workshopHours.saveHours })).not.toBeInTheDocument()

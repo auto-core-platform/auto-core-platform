@@ -1,5 +1,7 @@
+import type { FixtureRole } from '@/access/role-permissions'
 import type { TFunction } from 'i18next'
 import { describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 
 import { ENTITY_ACTION_IDS, filterEntityActions, findEntityActionById } from './entity-action'
 import {
@@ -16,8 +18,8 @@ function order(overrides: Partial<WorkOrderDetailRecord> = {}): WorkOrderDetailR
   return { id: 'order-1', status: 'IN_PROGRESS', invoice: null, tasks: [task], ...overrides }
 }
 
-function visibleIds(role: string | undefined, record: WorkOrderDetailRecord) {
-  return filterEntityActions(definitions, role, record).map((action) => action.id)
+function visibleIds(role: FixtureRole | null, record: WorkOrderDetailRecord) {
+  return filterEntityActions(definitions, accessForRole(role), record).map((action) => action.id)
 }
 
 describe('work order detail registry actions', () => {
@@ -58,7 +60,7 @@ describe('work order detail registry actions', () => {
     expect(visibleIds('SALES', record)).toContain(ENTITY_ACTION_IDS.workOrderCheckout)
   })
 
-  it.each([
+  it.each<[FixtureRole, string[]]>([
     ['TECH', []],
     ['ACCOUNTING', [ENTITY_ACTION_IDS.workOrderCheckout, ENTITY_ACTION_IDS.workOrderCreateWarrantyClaim]],
   ])('gates %s like the page', (role, offered) => {
@@ -66,7 +68,7 @@ describe('work order detail registry actions', () => {
     expect(ids).toEqual(expect.arrayContaining(offered))
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderAddTask)
     expect(ids).not.toContain(ENTITY_ACTION_IDS.workOrderDeleteTask)
-    if (role === 'TECH') expect(ids).toEqual([])
+    if (offered.length === 0) expect(ids).toEqual([])
   })
 
   it('runs the page handler on the page and opens the order with ?action from Cmd+K', () => {
@@ -114,7 +116,7 @@ describe('add campaign task registry action', () => {
     expect(navigate).toHaveBeenCalledExactlyOnceWith('/workshop/orders/order-1?action=workOrder.addNoticeTask.aaaa1111')
   })
 
-  it.each([
+  it.each<[FixtureRole, WorkOrderDetailRecord, boolean]>([
     ['SALES', order({ noticeTargets: targets }), true],
     ['TECH', order({ noticeTargets: targets }), false],
     ['SALES', order(), false],

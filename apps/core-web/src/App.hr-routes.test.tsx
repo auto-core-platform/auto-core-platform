@@ -5,10 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import deHr from '../../../locales/de/hr.json'
 import { AppRoutes } from './App'
+import { accessForRole } from '@/access/test-access'
 
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { activeRole: 'ADMIN' }, isLoading: false }),
 }))
+
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
 const LAZY_ROUTE_LOAD_TIMEOUT_MS = 5000
 
