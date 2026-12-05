@@ -27,6 +27,7 @@ import {
   canManageVendors,
   canManageWorkshopTasks,
   canOpenBackOfficeDetail,
+  canViewVehicleStockReports,
   canOpenCustomer,
   canOpenEstimate,
   canOpenVehicle,
@@ -73,6 +74,7 @@ const BEFORE: readonly [string, (access: Access | null | undefined) => boolean, 
   ['canOpenEstimate', canOpenEstimate, BACK_OFFICE],
   ['canOpenWorkshopOrder', canOpenWorkshopOrder, EVERYONE],
   ['canOpenBackOfficeDetail', canOpenBackOfficeDetail, NOT_TECH],
+  ['canViewVehicleStockReports', canViewVehicleStockReports, EVERYONE],
   ['canCheckInWorkshopOrder', canCheckInWorkshopOrder, EVERYONE],
   ['canGenerateWorkshopJobCardPdf', canGenerateWorkshopJobCardPdf, EVERYONE],
   ['canAssignWorkshopOrderMechanic', canAssignWorkshopOrderMechanic, EVERYONE],
@@ -107,6 +109,7 @@ const BACKEND_ONLY_DENIED: Record<string, Roles> = {
   canManagePurchaseOrders: ['DEMO'],
   canManageVendors: ['DEMO'],
   canPrintTyreSetTag: ['DEMO'],
+  canViewVehicleStockReports: ['TECH'],
   canCreateStockTransfer: ['DEMO'],
 }
 
