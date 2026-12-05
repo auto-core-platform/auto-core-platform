@@ -1,0 +1,74 @@
+import { jest } from '@jest/globals';
+import { UnauthorizedException } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
+
+const verifyIdToken = jest.fn<() => Promise<unknown>>();
+
+jest.unstable_mockModule('../firebase-admin.js', () => ({
+  getFirebaseAdminAuth: () => ({ verifyIdToken }),
+}));
+
+const {
+  FirebaseScopeContextIdpAdapter,
+  TestScopeContextIdpAdapter,
+  selectScopeContextIdpAdapter,
+} = await import('./scope-context-idp.port.js');
+
+const TEST_SECRET = 'aut-1234-test-jwt-secret-0123456789abcdef';
+
+function localTestFixtureToken(): string {
+  const now = Math.floor(Date.now() / 1000);
+  return new JwtService().sign(
+    {
+      sub: 'local-user',
+      email: 'local@example.com',
+      iss: 'local-test-fixture',
+      emailVerified: true,
+      auth_time: now,
+    },
+    { secret: TEST_SECRET },
+  );
+}
+
+describe('selectScopeContextIdpAdapter (AUT-1234)', () => {
+  const originalSecret = process.env.TEST_JWT_SECRET;
+
+  beforeEach(() => {
+    process.env.TEST_JWT_SECRET = TEST_SECRET;
+    verifyIdToken.mockReset();
+  });
+
+  afterAll(() => {
+    process.env.TEST_JWT_SECRET = originalSecret;
+  });
+
+  it('never selects the test adapter in production, even for a local-test-fixture token', async () => {
+    verifyIdToken.mockRejectedValue({ code: 'auth/argument-error' });
+    const adapter = selectScopeContextIdpAdapter('production', new JwtService());
+
+    expect(adapter).toBeInstanceOf(FirebaseScopeContextIdpAdapter);
+    await expect(
+      adapter.verifyIdTokenWithRevocation(localTestFixtureToken()),
+    ).rejects.toThrow(UnauthorizedException);
+    expect(verifyIdToken).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([undefined, 'development', 'staging'])(
+    'uses Firebase for NODE_ENV=%s',
+    (nodeEnv) => {
+      expect(
+        selectScopeContextIdpAdapter(nodeEnv, new JwtService()),
+      ).toBeInstanceOf(FirebaseScopeContextIdpAdapter);
+    },
+  );
+
+  it('verifies local-test-fixture tokens without Firebase when NODE_ENV=test', async () => {
+    const adapter = selectScopeContextIdpAdapter('test', new JwtService());
+
+    expect(adapter).toBeInstanceOf(TestScopeContextIdpAdapter);
+    await expect(
+      adapter.verifyIdTokenWithRevocation(localTestFixtureToken()),
+    ).resolves.toMatchObject({ sub: 'local-user' });
+    expect(verifyIdToken).not.toHaveBeenCalled();
+  });
+});
