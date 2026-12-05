@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Headers,
   HttpCode,
@@ -11,6 +12,7 @@ import {
   Post,
   Query,
   Req,
+  UseGuards,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import {
@@ -43,6 +45,13 @@ import {
   parseSortDirection,
 } from './inventory-list-query.js';
 import { ReceiveInventoryStockDto } from './dto/receive-inventory-stock.dto.js';
+import {
+  MoveInventoryStockDto,
+  MoveInventoryStockResponseDto,
+} from './dto/move-inventory-stock.dto.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
+import { StockMoveService } from './stock-move.service.js';
+import { CatalogItemDefaultLocationService } from './catalog-item-default-location.service.js';
 import { AdjustInventoryStockDto } from './dto/adjust-inventory-stock.dto.js';
 import {
   GuardedInventoryPricePatchDto,
@@ -70,6 +79,8 @@ export class InventoryController {
     private readonly inventoryItemMutations: InventoryItemMutationsService,
     private readonly guardedPrice: GuardedPriceService,
     private readonly inventoryPatchBodyPipe: InventoryPatchBodyPipe,
+    private readonly stockMove: StockMoveService,
+    private readonly defaultLocations: CatalogItemDefaultLocationService,
   ) {}
 
   @Get('availability/:sku')
@@ -156,6 +167,37 @@ export class InventoryController {
     @Body() dto: AdjustInventoryStockDto,
   ) {
     await this.inventoryItemMutations.adjustStock(id, dto);
+  }
+
+  @Post(':id/move')
+  @UseGuards(PermissionGuard)
+  @ApiCreatedResponse({ type: MoveInventoryStockResponseDto })
+  async moveStock(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() dto: MoveInventoryStockDto,
+  ): Promise<MoveInventoryStockResponseDto> {
+    return await this.stockMove.moveWithinSite({
+      itemId: id,
+      fromLocationId: dto.fromLocationId,
+      toLocationId: dto.toLocationId,
+      quantity: dto.quantity,
+      setAsDefault: dto.setAsDefault,
+    });
+  }
+
+  @Delete(':id/default-location')
+  @UseGuards(PermissionGuard)
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiQuery({
+    name: 'warehouseRootId',
+    required: false,
+    schema: { type: 'string', format: 'uuid' },
+  })
+  async clearDefaultLocation(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('warehouseRootId') warehouseRootId?: string,
+  ) {
+    await this.defaultLocations.clearForActiveSite(id, warehouseRootId ?? null);
   }
 
   @Patch(':id')

@@ -499,6 +499,10 @@
       "public": true,
       "params": []
     },
+    "DEFAULT_LOCATION_HOLDS_STOCK": {
+      "public": true,
+      "params": []
+    },
     "DEVICE_BINDING_MISMATCH": {
       "public": true,
       "params": []
@@ -2173,6 +2177,18 @@
     },
     "STATION_MISMATCH": {
       "public": false,
+      "params": []
+    },
+    "STOCK_MOVE_CROSS_SITE": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_MOVE_INSUFFICIENT_AVAILABLE": {
+      "public": true,
+      "params": []
+    },
+    "STOCK_MOVE_INVALID": {
+      "public": true,
       "params": []
     },
     "TEXT_TOO_LONG": {
