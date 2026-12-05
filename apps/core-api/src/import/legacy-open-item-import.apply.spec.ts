@@ -48,10 +48,19 @@ function makeTx(existing: { id: string; payload_sha256: string } | null) {
         },
       ),
       updateMany: jest.fn().mockResolvedValue({ count: 3 }),
+      aggregate: jest.fn().mockResolvedValue({
+        _sum: { remaining_amount: new Prisma.Decimal('58') },
+      }),
     },
     importJobRow: { update: jest.fn().mockResolvedValue({}) },
     migrationRun: {
-      findFirst: jest.fn().mockResolvedValue({ legal_entity_id: 'entity-1' }),
+      findFirst: jest.fn().mockResolvedValue({
+        legal_entity_id: 'entity-1',
+        manifest_json: {
+          kind: 'open_items_snapshot',
+          open_items_as_of: ITEM.balance_as_of,
+        },
+      }),
       updateMany: jest.fn().mockResolvedValue({ count: 1 }),
     },
     invoice: { create: jest.fn() },
@@ -139,6 +148,20 @@ describe('applyLegacyOpenItemRow', () => {
     ).rejects.toBeInstanceOf(ApplyRowStaleError);
   });
 
+  it.each([
+    ['legal entity', { legal_entity_id: 'entity-2' }],
+    ['snapshot date', { balance_as_of: '2026-01-01' }],
+  ])('refuses a row whose %s differs from the run', async (_name, change) => {
+    const { tx } = makeTx(null);
+    await expect(
+      applyLegacyOpenItemRow(tx as unknown as Prisma.TransactionClient, ctx, {
+        ...row,
+        normalized_json: { ...ITEM, ...change },
+      }),
+    ).rejects.toBeInstanceOf(ApplyRowStaleError);
+    expect(tx.legacyDocument.create).not.toHaveBeenCalled();
+  });
+
   it('refuses a row whose customer vanished since the preview', async () => {
     const { tx } = makeTx(null);
     tx.customer.findFirst.mockResolvedValue(null);
@@ -172,7 +195,12 @@ describe('publishOpenItemSnapshot', () => {
       data: { superseded_by_run_id: 'run-2' },
     });
     expect(tx.migrationRun.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ data: { status: 'APPLIED' } }),
+      expect.objectContaining({
+        data: {
+          status: 'APPLIED',
+          manifest_json: expect.objectContaining({ control_sum: '58.00' }),
+        },
+      }),
     );
   });
 });

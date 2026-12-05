@@ -19,11 +19,7 @@ import {
   publishOpenItemSnapshot,
 } from './legacy-open-item-import.apply.js';
 import { planLegacyOpenItemDryRun } from './legacy-open-item-import.dry-run.js';
-import {
-  sumRemainingCents,
-  type NormalizedOpenItemRow,
-} from './legacy-open-item-import.logic.js';
-import { formatMoneyFromCents } from './migration-money.util.js';
+import type { NormalizedOpenItemRow } from './legacy-open-item-import.logic.js';
 import { RowByRowImportHandler } from './row-by-row-import.handler.js';
 
 /** Legacy open items (canonical open_items.csv): a read-only snapshot per run, never invoices or payments. */
@@ -73,7 +69,6 @@ export class LegacyOpenItemImportHandler extends RowByRowImportHandler {
     const manifest = {
       kind: 'open_items_snapshot',
       open_items_as_of: items[0].balance_as_of,
-      control_sum: formatMoneyFromCents(sumRemainingCents(items)),
     };
     const run = await this.prisma.migrationRun.create({
       data: {

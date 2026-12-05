@@ -361,13 +361,3 @@ export function planOpenItemRows(
     };
   });
 }
-
-/** Signed sum of remaining amounts, as the manifest control sum states it. */
-export function sumRemainingCents(
-  rows: { remaining_amount: string }[],
-): bigint {
-  return rows.reduce(
-    (sum, row) => sum + (tryParseMoneyToCents(row.remaining_amount) ?? 0n),
-    0n,
-  );
-}

@@ -64,6 +64,12 @@ function auditCreatedOpenItem(
   );
 }
 
+function snapshotAsOf(manifest: Prisma.JsonValue | null): string | null {
+  return (
+    (manifest as { open_items_as_of?: string } | null)?.open_items_as_of ?? null
+  );
+}
+
 /** Writes one open item of the job's snapshot. A replay of the same row is a no-op; a changed row conflicts. */
 export async function applyLegacyOpenItemRow(
   tx: Prisma.TransactionClient,
@@ -83,6 +89,18 @@ export async function applyLegacyOpenItemRow(
     select: { migration_run_id: true },
   });
   if (!job?.migration_run_id || !item.customer_id) {
+    throw new ApplyRowStaleError();
+  }
+  const run = await tx.migrationRun.findFirst({
+    where: { id: job.migration_run_id, tenant_id: ctx.tenantId },
+    select: { legal_entity_id: true, manifest_json: true },
+  });
+  // Planning only compares rows within one slice; the run is the authority for the whole file.
+  if (
+    !run ||
+    run.legal_entity_id !== item.legal_entity_id ||
+    snapshotAsOf(run.manifest_json) !== item.balance_as_of
+  ) {
     throw new ApplyRowStaleError();
   }
   const customer = await tx.customer.findFirst({
@@ -169,11 +187,20 @@ export async function publishOpenItemSnapshot(
 ): Promise<void> {
   const run = await tx.migrationRun.findFirst({
     where: { id: runId, tenant_id: tenantId },
-    select: { legal_entity_id: true },
+    select: { legal_entity_id: true, manifest_json: true },
   });
   if (!run) {
     throw new ApplyRowStaleError();
   }
+  // The control sum covers every applied row, however many apply batches the job took.
+  const total = await tx.legacyDocument.aggregate({
+    where: {
+      tenant_id: tenantId,
+      doc_type: LegacyDocumentType.OPEN_ITEM,
+      migration_run_id: runId,
+    },
+    _sum: { remaining_amount: true },
+  });
   await tx.legacyDocument.updateMany({
     where: {
       tenant_id: tenantId,
@@ -186,6 +213,14 @@ export async function publishOpenItemSnapshot(
   });
   await tx.migrationRun.updateMany({
     where: { id: runId, tenant_id: tenantId },
-    data: { status: MigrationRunStatus.APPLIED },
+    data: {
+      status: MigrationRunStatus.APPLIED,
+      manifest_json: {
+        ...(run.manifest_json as Prisma.JsonObject),
+        control_sum: (
+          total._sum.remaining_amount ?? new Prisma.Decimal(0)
+        ).toFixed(2),
+      },
+    },
   });
 }

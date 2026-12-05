@@ -320,6 +320,26 @@ describe('Legacy open item import (e2e)', () => {
     expect(replaced.totals.remaining_amount).toBe('20.00');
   });
 
+  it('stores the control sum of the whole snapshot when it spans several apply batches', async () => {
+    const rows = Array.from({ length: 120 }, (_, index) =>
+      item({
+        external_id: `OIB${index}`,
+        doc_no: `BATCH-${index}`,
+        original_amount: '2.00',
+        remaining_amount: '1.50',
+      }),
+    );
+    await importSnapshot(rows);
+    const runs = await suite.prisma.migrationRun.findMany({
+      where: { tenant_id: suite.tenant.tenantId },
+    });
+    expect(runs).toHaveLength(1);
+    expect(runs[0].manifest_json).toMatchObject({ control_sum: '180.00' });
+    const list = (await get('?pageSize=1').expect(200)).body;
+    expect(list.total).toBe(120);
+    expect(list.totals.remaining_amount).toBe('180.00');
+  });
+
   it('pages the list while totals and customer options cover the whole filtered snapshot', async () => {
     await importSnapshot(SNAPSHOT());
     const first = (await get('?page=1&pageSize=2').expect(200)).body;

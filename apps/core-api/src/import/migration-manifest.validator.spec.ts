@@ -74,6 +74,7 @@ describe('validateMigrationBundle', () => {
         'vehicles.csv': vehicles,
         'vendors.csv': vendors,
         'parts.csv': parts,
+        'stock_opening.csv': loadFixture('stock_opening.csv'),
       },
     });
     expect(issues).toEqual([]);

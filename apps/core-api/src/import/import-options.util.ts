@@ -62,6 +62,16 @@ export function normalizeImportOptions(
     ...(typeof options.allow_bin_label_only === 'boolean'
       ? { allow_bin_label_only: options.allow_bin_label_only }
       : {}),
+    ...(options.missing_bin_mode === 'default_location'
+      ? { missing_bin_mode: 'default_location' as const }
+      : {}),
+    ...(trimmedStringOrUndefined(options.default_location_code)
+      ? {
+          default_location_code: trimmedStringOrUndefined(
+            options.default_location_code,
+          ),
+        }
+      : {}),
     ...(gdprFilter !== undefined ? { gdpr_activity_filter: gdprFilter } : {}),
   };
 }

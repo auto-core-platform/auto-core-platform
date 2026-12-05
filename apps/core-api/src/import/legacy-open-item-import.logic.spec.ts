@@ -1,7 +1,6 @@
 import { ImportRowAction } from '@prisma/client';
 import {
   planOpenItemRows,
-  sumRemainingCents,
   type NormalizedOpenItemRow,
   type OpenItemPlanContext,
 } from './legacy-open-item-import.logic.js';
@@ -84,7 +83,6 @@ describe('planOpenItemRows', () => {
       remaining_amount: '70.00',
     });
     expect(items[1].due_date).toBeNull();
-    expect(sumRemainingCents(items)).toBe(5800n);
   });
 
   it('accepts a zero remaining amount and a matching instalment plan', () => {

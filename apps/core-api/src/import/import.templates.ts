@@ -180,6 +180,20 @@ export const LEGACY_OPEN_ITEM_TEMPLATE: ImportTemplateDefinition = {
     'external_id;document_external_id;customer_external_id;legal_entity_code;site_code;doc_type;doc_no;doc_date;due_date;currency;original_amount;remaining_amount;balance_as_of;instalments;legal_hold',
 };
 
+export const STOCK_OPENING_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.STOCK_OPENING_BALANCE,
+  fields: [
+    { key: 'external_id', label_de: 'Bestandszeile-Nr', required: true },
+    { key: 'part_external_id', label_de: 'Teile-Nr', required: true },
+    { key: 'site_code', label_de: 'Standort-Code', required: true },
+    { key: 'bin_code', label_de: 'Lagerplatz-Code', required: true },
+    { key: 'quantity', label_de: 'Menge', required: true },
+    { key: 'unit_cost', label_de: 'Einstandspreis', required: true },
+  ],
+  csv_header:
+    'external_id;part_external_id;site_code;bin_code;quantity;unit_cost',
+};
+
 export const LABOR_PRICE_GROUP_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.LABOR_PRICE_GROUP,
   fields: [
