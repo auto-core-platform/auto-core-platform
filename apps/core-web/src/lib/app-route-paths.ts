@@ -73,6 +73,8 @@ export const APP_ROUTE_PATHS = {
   workshopOrderCheckIn: '/workshop/orders/:id/check-in',
   workshopOrderWarrantyClaims: '/workshop/orders/:id/garantie-kulanz',
   tyreStorage: '/workshop/tyre-storage',
+  tyreStoragePrepare: '/workshop/tyre-storage/prepare',
+  tyreStoragePreparePrint: '/workshop/tyre-storage/prepare/print',
   tyreStorageDetail: '/workshop/tyre-storage/:id',
   agentSupervision: '/agent/supervision',
 } as const
