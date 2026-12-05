@@ -2,7 +2,8 @@ import { useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { useDeletePurchaseInvoice, usePurchaseInvoices } from '@/api/usePurchaseInvoices'
+import { useDeletePurchaseInvoice } from '@/api/usePurchaseInvoices'
+import { usePurchaseInvoiceListState } from '@/api/purchase-invoice-list'
 import type { PurchaseInvoice } from '@/api/types'
 import { Button } from '@/components/ui/button'
 import { Plus } from 'lucide-react'
@@ -30,11 +31,9 @@ export default function PurchaseBillsPage() {
         initialSorting: [{ id: 'due_date', desc: false }] 
     })
 
-    const { data: responseData, isLoading } = usePurchaseInvoices(queryParams)
+    const list = usePurchaseInvoiceListState(queryParams)
     const deleteMutation = useDeletePurchaseInvoice()
-
-    const data: PurchaseInvoice[] = Array.isArray(responseData) ? responseData : responseData?.data ?? []
-    const pageCount = Array.isArray(responseData) ? 1 : responseData?.meta?.pageCount ?? 1
+    const data = list.bills
 
     const handleDelete = async (id: string) => {
         if (!confirm(t('purchaseBills.list.deleteConfirm'))) return
@@ -140,8 +139,7 @@ export default function PurchaseBillsPage() {
                 data={data}
                 saveViewTitle={t('purchaseBills.list.saveViewTitle')}
                 dashboardSource={DASHBOARD_WIDGET_SOURCE_PURCHASE_BILLS}
-                isLoading={isLoading}
-                pageCount={pageCount}
+                {...list.tableProps}
                 rowBehaviour={{
                   onRowClick: handleRowClick,
                   getRowContextActions: (row) =>

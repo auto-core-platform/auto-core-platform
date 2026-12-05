@@ -6,6 +6,7 @@ import {
   IsObject,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   ValidateIf,
 } from 'class-validator';
@@ -118,6 +119,16 @@ export class CreateCustomerDto {
   @MaxLength(500)
   @IsOptional()
   block_reason?: string | null;
+
+  @ApiPropertyOptional({
+    type: String,
+    format: 'uuid',
+    nullable: true,
+    description: 'Different payer (bill-to customer); prefilled on new orders.',
+  })
+  @IsUUID()
+  @IsOptional()
+  default_bill_to_customer_id?: string | null;
 
   @ApiPropertyOptional({
     type: Object,

@@ -780,6 +780,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           "null"
         ]
       },
+      "default_bill_to_customer_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "createdAt": {
         "type": "string",
         "format": "date-time",
@@ -2916,6 +2927,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                   "null"
                 ]
               },
+              "default_bill_to_customer_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -3153,6 +3175,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 "type": [
                   "string",
                   "null"
+                ]
+              },
+              "default_bill_to_customer_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "createdAt": {
@@ -5809,6 +5842,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
           }
         ]
       },
+      "bill_to_customer_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
       "vehicle_id": {
         "type": "string",
         "minLength": 1
@@ -7847,6 +7891,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
                 }
               ]
             },
+            "bill_to_customer_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "vehicle_id": {
               "type": "string",
               "minLength": 1
@@ -8614,6 +8669,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the JSON schema
               "type": [
                 "string",
                 "null"
+              ]
+            },
+            "default_bill_to_customer_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "createdAt": {
@@ -10394,6 +10460,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         "type": [
           "string",
           "null"
+        ]
+      },
+      "default_bill_to_customer_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
         ]
       },
       "createdAt": {
@@ -12600,6 +12677,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                   "null"
                 ]
               },
+              "default_bill_to_customer_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -12837,6 +12925,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 "type": [
                   "string",
                   "null"
+                ]
+              },
+              "default_bill_to_customer_id": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  {
+                    "type": "null"
+                  }
                 ]
               },
               "createdAt": {
@@ -15483,6 +15582,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
         ]
       },
       "customer_id": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "bill_to_customer_id": {
         "anyOf": [
           {
             "type": "string",
@@ -18565,6 +18675,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
                 }
               ]
             },
+            "bill_to_customer_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "vehicle_id": {
               "type": "string",
               "minLength": 1
@@ -19332,6 +19453,17 @@ exports[`MCP tool output schema registry snapshot (AUT-743) pins the tool names 
               "type": [
                 "string",
                 "null"
+              ]
+            },
+            "default_bill_to_customer_id": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
               ]
             },
             "createdAt": {

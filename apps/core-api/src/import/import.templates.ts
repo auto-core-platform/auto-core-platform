@@ -157,6 +157,18 @@ export const TYRE_SET_TEMPLATE: ImportTemplateDefinition = {
     'external_id;customer_external_id;vehicle_external_id;site_code;bin_code;bin_label;label;season;tyre_count;rim_type;brand;model;dimension;positions_json;condition_notes;status;stored_since;last_change_on;planned_swap_on',
 };
 
+export const LABOR_PRICE_GROUP_TEMPLATE: ImportTemplateDefinition = {
+  entity_type: ImportEntityType.LABOR_PRICE_GROUP,
+  fields: [
+    { key: 'external_id', label_de: 'Preisgruppen-Nr', required: true },
+    { key: 'code', label_de: 'Code', required: true },
+    { key: 'name', label_de: 'Name', required: true },
+    { key: 'hourly_rate', label_de: 'Stundensatz', required: true },
+    { key: 'is_active', label_de: 'Aktiv', required: false },
+  ],
+  csv_header: 'external_id;code;name;hourly_rate;is_active',
+};
+
 export const VENDOR_TEMPLATE: ImportTemplateDefinition = {
   entity_type: ImportEntityType.VENDOR,
   fields: [

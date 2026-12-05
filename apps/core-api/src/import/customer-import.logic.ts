@@ -46,6 +46,8 @@ export type CustomerMatchContext = {
   duplicateNameKeys: Set<string>;
   externalIdSeenInFile: Map<string, number>;
   emailSeenInFile: Map<string, number>;
+  /** Tenant price group codes; absent where the caller does not resolve price groups. */
+  priceGroupCodes?: ReadonlySet<string>;
 };
 
 function cellValue(
@@ -141,11 +143,32 @@ function validateVatId(
   return { vatId, issues, warnings: [] };
 }
 
+/** The known price group code of a customer row, or a warning and no group. */
+function resolvePriceGroupField(
+  raw: string,
+  known: ReadonlySet<string> | undefined,
+  warnings: ImportRowIssue[],
+): { labor_price_group_code?: string } {
+  if (!raw || !known) {
+    return {};
+  }
+  if (!known.has(raw)) {
+    warnings.push({
+      code: 'LABOR_PRICE_GROUP_UNKNOWN',
+      message: `Labor price group "${raw}" not found; imported without group`,
+      field: 'labor_price_group_code',
+    });
+    return {};
+  }
+  return { labor_price_group_code: raw };
+}
+
 export function normalizeCustomerRow(
   record: Record<string, string>,
   mapping: Record<string, string>,
   options: ImportJobOptions,
   customFieldsContext?: CustomFieldsDryRunContext,
+  priceGroupCodes?: ReadonlySet<string>,
 ): {
   row: NormalizedCustomerRow | null;
   issues: ImportRowIssue[];
@@ -211,6 +234,12 @@ export function normalizeCustomerRow(
   issues.push(...vatResult.issues);
   warnings.push(...vatResult.warnings);
 
+  const priceGroupField = resolvePriceGroupField(
+    cellValue(record, mapping, 'labor_price_group_code'),
+    priceGroupCodes,
+    warnings,
+  );
+
   const customFields = extractDryRunCustomFields(
     record,
     customFieldsContext,
@@ -231,6 +260,7 @@ export function normalizeCustomerRow(
     address_city: cellValue(record, mapping, 'address_city') || null,
     address_country: country || null,
     custom_fields: customFields,
+    ...priceGroupField,
     ...gdprNormalizedFields(gdpr),
   };
 
@@ -272,6 +302,9 @@ function buildCustomerPayload(row: NormalizedCustomerRow) {
     address_zip: row.address_zip,
     address_city: row.address_city,
     address_country: row.address_country,
+    ...(row.labor_price_group_code
+      ? { labor_price_group_code: row.labor_price_group_code }
+      : {}),
     ...(row.custom_fields ? { custom_fields: row.custom_fields } : {}),
     ...(row.legacy_restricted !== undefined
       ? { legacy_restricted: row.legacy_restricted }

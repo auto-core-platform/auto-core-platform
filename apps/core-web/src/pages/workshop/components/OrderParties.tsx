@@ -1,0 +1,135 @@
+import { useCallback, useMemo, useState } from 'react'
+import { useTranslation } from 'react-i18next'
+import { toast } from 'sonner'
+
+import { useUpdateWorkshopOrder } from '@/api/workshop'
+import type { WorkshopOrder } from '@/api/types'
+import { useAuthSession } from '@/api/auth-session'
+import { createOrderBillToAction } from '@/features/actions/bill-to-actions'
+import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { BillToCustomerPicker } from '@/components/customers/BillToCustomerPicker'
+import { getCustomerDisplayName } from '@/pages/customers/customer-detail-model'
+import { getErrorMessage } from '@/lib/error-utils'
+
+/** The order's payer when it differs from the customer: its id and display name, or null. */
+export function getOrderBillTo(order: Pick<WorkshopOrder, 'bill_to_customer' | 'bill_to_customer_id'>) {
+  if (!order.bill_to_customer_id) return null
+  const billTo = order.bill_to_customer
+  return { id: order.bill_to_customer_id, name: billTo ? (getCustomerDisplayName(billTo) ?? '') : '' }
+}
+
+/** Auftraggeber and Rechnungsempfänger as read-only lines, shown on the estimate. Nothing without a payer. */
+export function OrderPartiesSummary({ order, customerName }: { order: WorkshopOrder; customerName: string }) {
+  const { t } = useTranslation('workshop')
+  const billTo = getOrderBillTo(order)
+  if (!billTo) return null
+  return (
+    <dl className='grid grid-cols-1 gap-2 text-sm sm:grid-cols-2' data-testid='order-parties-summary'>
+      <div>
+        <dt className='text-muted-foreground'>{t('orderParties.orderingCustomer')}</dt>
+        <dd className='font-medium' data-testid='order-parties-ordering'>{customerName}</dd>
+      </div>
+      <div>
+        <dt className='text-muted-foreground'>{t('orderParties.billTo')}</dt>
+        <dd className='font-medium' data-testid='order-parties-bill-to'>{billTo.name}</dd>
+      </div>
+    </dl>
+  )
+}
+
+type Payer = { id: string; name: string } | null
+
+function OrderBillToEditor({ order, value, onDone }: { order: WorkshopOrder; value: Payer; onDone: () => void }) {
+  const { t } = useTranslation('workshop')
+  const updateOrder = useUpdateWorkshopOrder()
+
+  const save = async (next: Payer) => {
+    try {
+      await updateOrder.mutateAsync({ id: order.id, billToCustomerId: next?.id ?? null })
+      toast.success(t('orderParties.saved'))
+      onDone()
+    } catch (error: unknown) {
+      toast.error(getErrorMessage(error, t('orderParties.saveFailed')))
+    }
+  }
+
+  return (
+    <BillToCustomerPicker
+      value={value}
+      excludeId={order.customer_id ?? undefined}
+      disabled={updateOrder.isPending}
+      onChange={(next) => void save(next)}
+      labels={{
+        none: t('orderParties.none'),
+        search: t('orderParties.search'),
+        loading: t('orderParties.loading'),
+        empty: t('orderParties.empty'),
+        clear: t('orderParties.clear'),
+        ariaLabel: t('orderParties.billTo'),
+      }}
+    />
+  )
+}
+
+/** Marks the ordering customer as "Auftraggeber" once the order has a different payer. */
+export function OrderingCustomerLabel({ order }: { order: WorkshopOrder }) {
+  const { t } = useTranslation('workshop')
+  if (!order.bill_to_customer_id) return null
+  return <div className='text-muted-foreground'>{t('orderParties.orderingCustomer')}</div>
+}
+
+function useOrderBillToAction(order: WorkshopOrder, startEditing: () => void) {
+  const { t } = useTranslation('workshop')
+  const { data: session } = useAuthSession()
+  const role = session?.activeRole
+  const editAction = useMemo(() => createOrderBillToAction(t), [t])
+  const record = useMemo(() => ({ id: order.id }), [order.id])
+  const runContext = useMemo(() => ({ startEditing }), [startEditing])
+  const editable = order.status !== 'INVOICED' && !!order.customer_id
+  const definitions = useMemo(() => (editable ? [editAction] : []), [editable, editAction])
+  usePublishCurrentRecordActions('workshop_order', record, definitions, runContext, role, order.order_number ?? order.id)
+  return { editAction, record, runContext, role, editable }
+}
+
+/** The payer of the order: shown when set, editable until the order is invoiced. Without a payer nothing shows until asked. */
+export function OrderBillToField({ order }: { order: WorkshopOrder }) {
+  const { t } = useTranslation('workshop')
+  const [editing, setEditing] = useState(false)
+  const billTo = getOrderBillTo(order)
+  const startEditing = useCallback(() => setEditing(true), [])
+  const { editAction, record, runContext, role, editable } = useOrderBillToAction(order, startEditing)
+
+  if (editing && editable) {
+    return (
+      <div data-testid='order-bill-to'>
+        <div className='text-muted-foreground'>{t('orderParties.billTo')}</div>
+        <OrderBillToEditor order={order} value={billTo} onDone={() => setEditing(false)} />
+      </div>
+    )
+  }
+  if (!billTo && !editable) return null
+
+  return (
+    <div data-testid='order-bill-to'>
+      {billTo && (
+        <>
+          <div className='text-muted-foreground'>{t('orderParties.billTo')}</div>
+          <div className='font-medium' data-testid='order-bill-to-value'>{billTo.name}</div>
+        </>
+      )}
+      {editable && (
+        <RegistryActionButton
+          action={editAction}
+          record={record}
+          runContext={runContext}
+          role={role}
+          size='sm'
+          showIcon={false}
+          label={billTo ? t('orderParties.change') : t('orderParties.set')}
+          className='mt-1 min-h-11 sm:min-h-8'
+        />
+      )}
+    </div>
+  )
+}

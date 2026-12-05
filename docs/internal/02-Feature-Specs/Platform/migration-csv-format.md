@@ -42,7 +42,7 @@ The extractor stays in a separate private repository. ACP code, fixtures, docume
 | `stock_opening.csv` | Defined | STOCK_OPENING_BALANCE; AUT-626 |
 | `labor_operations.csv` | Defined | LABOR_OPERATION; AUT-637 |
 | `labor_standard_times.csv` | Defined | LABOR_STANDARD_TIME; AUT-637 |
-| `labor_price_groups.csv` | Defined | LABOR_PRICE_GROUP; AUT-637 |
+| `labor_price_groups.csv` | Defined, handler wired | LABOR_PRICE_GROUP; AUT-637, AUT-1174 |
 | `labor_packages.csv` | Defined | LABOR_PACKAGE headers/versions; AUT-643 |
 | `labor_package_items.csv` | Defined | LABOR_PACKAGE child rows; AUT-643 |
 | `vehicle_parties.csv` | [Defined in 1.1 — AUT-647](migration-csv-vehicles.md) | VEHICLE_PARTY; AUT-641 |
@@ -110,7 +110,7 @@ Table order is the exact header order. Optional text/date/reference values defau
 | payment_terms_days | O integer | 0–3650; no guessed payment term when blank. |
 | payment_terms_text | O text | Agreed payment wording. |
 | bill_to_external_id | O id | CUSTOMER reference; no self, cycles or chains longer than one edge (AUT-638). |
-| labor_price_group_code | O code | Resolve unique labor_price_groups.code within the same namespace. |
+| labor_price_group_code | O code | Resolve unique labor_price_groups.code of the tenant at apply time. Unknown code: row warning, customer imported without group. Import `labor_price_groups.csv` first. |
 | last_activity_date | O date | Latest qualifying business activity, not extraction timestamp; must not be after cutover_date. |
 | has_open_matters | R boolean | Upstream aggregation of open orders/receivables, warranty/goodwill, stored tyres or legal hold. |
 | privacy_objection | R boolean | No inferred consent; preserve restrictive meaning. |
@@ -198,10 +198,12 @@ Control stock value = sum of each row's `quantity * unit_cost`, rounded half-up 
 | Column | Value | Rule / ACP meaning |
 |---|---|---|
 | external_id | R id | LABOR_PRICE_GROUP identity. |
-| code | R code | Unique within company file; existing tenant code conflict requires explicit identity mapping. |
+| code | R code | Unique within the file (case-insensitive; a duplicate is a row error). An existing tenant group with the same code is matched and updated, never duplicated. |
 | name | R text | Display name. |
-| hourly_rate | R money | Strictly positive net EUR per hour. |
+| hourly_rate | R money | Net EUR per hour, zero or more, at most 2 decimals. Negative, non-numeric or more than 2 decimals is a row error. |
 | is_active | O boolean | Creation default true. |
+
+Upsert by `(tenant, code)` with an `ExternalIdMapping` for `external_id`; an unchanged re-run is a no-op. An import never deletes a group missing from the file.
 
 ### `labor_operations.csv`
 

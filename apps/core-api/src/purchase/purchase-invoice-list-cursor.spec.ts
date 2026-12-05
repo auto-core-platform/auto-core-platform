@@ -1,0 +1,84 @@
+import {
+  assertValidPurchaseInvoiceStatus,
+  buildPurchaseInvoiceListWhere,
+  parsePurchaseInvoiceSortDirection,
+  resolvePurchaseInvoiceOffsetPaging,
+  purchaseInvoiceListFilterContext,
+  resolvePurchaseInvoiceCursorLimit,
+  resolvePurchaseInvoiceCursorSort,
+} from './purchase-invoice-list-cursor.js';
+
+describe('purchase invoice list cursor helpers', () => {
+  it.each([
+    [undefined, undefined, 'due_date', 'asc'],
+    ['due_date', 'desc', 'due_date', 'desc'],
+    ['invoice_date', undefined, 'invoice_date', 'asc'],
+    ['createdAt', 'desc', 'createdAt', 'desc'],
+    ['vendor_invoice_number', undefined, 'vendor_invoice_number', 'asc'],
+  ])(
+    'WHEN sort is (%s, %s) THEN the cursor sort is %s %s (earliest due first by default)',
+    (sortField, sortDirection, field, direction) => {
+      expect(
+        resolvePurchaseInvoiceCursorSort(
+          sortField,
+          sortDirection as 'asc' | 'desc' | undefined,
+        ),
+      ).toMatchObject({ field, direction });
+    },
+  );
+
+  it('WHEN the sort is status or total THEN it is rejected and stays offset', () => {
+    expect(() => resolvePurchaseInvoiceCursorSort('status')).toThrow();
+    expect(() => resolvePurchaseInvoiceCursorSort('total_amount')).toThrow();
+  });
+
+  it('WHEN a limit is sent THEN it defaults to 50 and is clamped to 1..100', () => {
+    expect(resolvePurchaseInvoiceCursorLimit(undefined)).toBe(50);
+    expect(resolvePurchaseInvoiceCursorLimit('0')).toBe(1);
+    expect(resolvePurchaseInvoiceCursorLimit('500')).toBe(100);
+  });
+
+  it('WHEN filters are set THEN the where is tenant-scoped and the hash binds vendor and status', () => {
+    expect(buildPurchaseInvoiceListWhere('t1', {})).toEqual({
+      tenant_id: 't1',
+    });
+    expect(
+      buildPurchaseInvoiceListWhere('t1', { vendorId: 'v1', status: 'POSTED' }),
+    ).toEqual({ tenant_id: 't1', vendor_id: 'v1', status: 'POSTED' });
+    expect(purchaseInvoiceListFilterContext({ vendorId: 'v1' })).toEqual({
+      vendorId: 'v1',
+      status: '',
+    });
+  });
+
+  it('WHEN the status is unknown THEN cursor mode rejects it', () => {
+    expect(() => assertValidPurchaseInvoiceStatus('POSTED')).not.toThrow();
+    expect(() => assertValidPurchaseInvoiceStatus(undefined)).not.toThrow();
+    expect(() => assertValidPurchaseInvoiceStatus('NOPE')).toThrow();
+  });
+
+  it('WHEN the direction is not asc or desc THEN it is ignored', () => {
+    expect(parsePurchaseInvoiceSortDirection('desc')).toBe('desc');
+    expect(parsePurchaseInvoiceSortDirection('up')).toBeUndefined();
+    expect(parsePurchaseInvoiceSortDirection()).toBeUndefined();
+  });
+
+  it('WHEN offset paging is sent THEN invalid values fall back and the page size is capped at 100', () => {
+    expect(resolvePurchaseInvoiceOffsetPaging()).toEqual({
+      page: 1,
+      pageSize: 25,
+    });
+    expect(resolvePurchaseInvoiceOffsetPaging('3', '40')).toEqual({
+      page: 3,
+      pageSize: 40,
+    });
+    expect(resolvePurchaseInvoiceOffsetPaging('0', 'x')).toEqual({
+      page: 1,
+      pageSize: 25,
+    });
+    expect(resolvePurchaseInvoiceOffsetPaging('2', '500')).toEqual({
+      page: 2,
+      pageSize: 100,
+    });
+  });
+});

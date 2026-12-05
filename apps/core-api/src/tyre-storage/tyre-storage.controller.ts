@@ -4,13 +4,16 @@ import {
   Delete,
   Get,
   Header,
+  Headers,
   HttpCode,
+  HttpStatus,
   Param,
   Patch,
   Post,
   Put,
   Query,
   Req,
+  Res,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -19,7 +22,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
-import type { Request } from 'express';
+import type { Request, Response } from 'express';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
@@ -107,9 +110,23 @@ export class TyreStorageController {
   }
 
   @Post()
+  @ApiHeader({
+    name: 'Idempotency-Key',
+    required: false,
+    description:
+      'Repeats with the same key and payload return the first set (200).',
+  })
   @ApiCreatedResponse({ type: TyreSetResponseDto })
-  create(@Body() dto: CreateTyreSetDto) {
-    return this.tyreStorageService.create(dto);
+  @ApiOkResponse({ type: TyreSetResponseDto })
+  async create(
+    @Body() dto: CreateTyreSetDto,
+    @Headers('idempotency-key') idempotencyKey: string | undefined,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const { response, replayed } =
+      await this.tyreStorageService.createIdempotent(dto, idempotencyKey);
+    if (replayed) res.status(HttpStatus.OK);
+    return response;
   }
 
   @Patch(':id')

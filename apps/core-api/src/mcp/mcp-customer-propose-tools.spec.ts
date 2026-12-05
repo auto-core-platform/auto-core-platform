@@ -84,6 +84,41 @@ describe('MCP customer proposal tools (AUT-613)', () => {
     );
   });
 
+  it('accepts a bill-to change only as a closed propose_customer_update field (AUT-638)', () => {
+    const schema = MCP_REGISTERED_TOOL_INPUT_SCHEMAS.propose_customer_update as {
+      safeParse: (value: unknown) => { success: boolean };
+    };
+    const base = {
+      customer_id: '00000000-0000-4000-8000-000000000040',
+      reason: 'Leasing company pays',
+      idempotency_key: 'aut638-1',
+    };
+
+    expect(
+      schema.safeParse({
+        ...base,
+        changes: {
+          default_bill_to_customer_id: '00000000-0000-4000-8000-000000000041',
+        },
+      }).success,
+    ).toBe(true);
+    expect(
+      schema.safeParse({
+        ...base,
+        changes: { default_bill_to_customer_id: null },
+      }).success,
+    ).toBe(true);
+    expect(
+      schema.safeParse({
+        ...base,
+        changes: { default_bill_to_customer_id: 'not-a-uuid' },
+      }).success,
+    ).toBe(false);
+    expect(effectiveMcpWriteTier('propose_customer_update', AgentPolicyTier.AUTO)).toBe(
+      AgentPolicyTier.PROPOSE,
+    );
+  });
+
   it('publishes an output schema with the diff and the duplicate candidates', () => {
     const result = {
       tool: 'propose_customer_update',

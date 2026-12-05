@@ -1,0 +1,59 @@
+# Checks that read the PR body (declared Risk line, UI screenshots). They live in their own small workflow
+# so that editing the PR body re-runs only these two checks instead of the whole PR Build Check: an `edited`
+# trigger on build.yaml started a second full build and its concurrency group cancelled the build of the
+# push, which then reported failure while nothing in the code had failed.
+name: PR Body Checks
+
+on:
+  pull_request:
+    # Same bases as build.yaml.
+    branches:
+      - main
+      - 'feat/*'
+      - 'feature/*'
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - edited
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-body-checks-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-body:
+    name: PR Body Checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          # The scripts diff the PR head against the merge base with the base branch.
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: .nvmrc
+
+      # Both scripts use only Node built-ins: no npm ci needed.
+      - name: Verify declared PR risk meets path-derived minimum
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          node .github/scripts/risk-from-paths.mjs
+
+      - name: Verify UI PRs include screenshots
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+          node .github/scripts/ui-screenshots-check.mjs

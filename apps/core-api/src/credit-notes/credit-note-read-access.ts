@@ -13,6 +13,19 @@ export const CREDIT_NOTE_READ_ROLES: ReadonlySet<string> = new Set([
   'SALES',
 ]);
 
+/** Role half of the read gate; the cursor list and count run it inside the scope-context snapshot. */
+export function assertCreditNoteReadRole(
+  tenantContext: TenantContextService,
+): void {
+  if (
+    !CREDIT_NOTE_READ_ROLES.has(
+      tenantContext.getAuthenticatedUser()?.role ?? '',
+    )
+  ) {
+    throw new ForbiddenException('Tenant credit note read access is required.');
+  }
+}
+
 /**
  * Single read gate for every credit-note read route. Role first, then the site check, so a
  * TECH/DEMO caller is refused even when the note's site would otherwise be visible.
@@ -23,12 +36,6 @@ export async function assertCreditNoteReadAccess(
   tenantId: string,
   siteId: string,
 ): Promise<void> {
-  if (
-    !CREDIT_NOTE_READ_ROLES.has(
-      tenantContext.getAuthenticatedUser()?.role ?? '',
-    )
-  ) {
-    throw new ForbiddenException('Tenant credit note read access is required.');
-  }
+  assertCreditNoteReadRole(tenantContext);
   await assertSiteReadAccess(prisma, tenantContext, tenantId, siteId);
 }

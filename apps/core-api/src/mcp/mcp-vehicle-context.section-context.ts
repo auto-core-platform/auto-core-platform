@@ -1,6 +1,6 @@
-import { PrismaService } from '../prisma/prisma.service.js';
-import { VehiclePickerlBarrierService } from '../vehicle/vehicle-pickerl-barrier.service.js';
-import { McpDocumentReadService } from './mcp-document-read.service.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import type { VehiclePickerlBarrierService } from '../vehicle/vehicle-pickerl-barrier.service.js';
+import type { McpDocumentReadService } from './mcp-document-read.service.js';
 import { decodeMcpKeysetCursor } from './mcp-output.util.js';
 import {
   encodeMcpVehicleContextCursor,

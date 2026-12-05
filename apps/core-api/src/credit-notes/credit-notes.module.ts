@@ -1,8 +1,10 @@
 import { Module } from '@nestjs/common';
+import { ScopeContextModule } from '../auth/scope-context/scope-context.module.js';
 import { CommonModule } from '../common/index.js';
 import { DocumentBrandingModule } from '../document-branding/document-branding.module.js';
 import { InvoicePdfRenderer } from '../invoices/invoice-pdf.renderer.js';
 import { PrismaModule } from '../prisma/prisma.module.js';
+import { CreditNoteListService } from './credit-note-list.service.js';
 import { CreditNotePdfService } from './credit-note-pdf.service.js';
 import {
   CreditNotesController,
@@ -11,9 +13,19 @@ import {
 import { CreditNotesService } from './credit-notes.service.js';
 
 @Module({
-  imports: [PrismaModule, CommonModule, DocumentBrandingModule],
+  imports: [
+    PrismaModule,
+    CommonModule,
+    DocumentBrandingModule,
+    ScopeContextModule,
+  ],
   controllers: [CreditNotesController, InvoiceCreditNotesController],
-  providers: [CreditNotesService, CreditNotePdfService, InvoicePdfRenderer],
+  providers: [
+    CreditNotesService,
+    CreditNoteListService,
+    CreditNotePdfService,
+    InvoicePdfRenderer,
+  ],
   exports: [CreditNotesService],
 })
 export class CreditNotesModule {}

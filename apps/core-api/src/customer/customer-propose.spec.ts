@@ -455,6 +455,70 @@ describe('customer proposals (AUT-613)', () => {
   });
 });
 
+describe('customer bill-to proposals (AUT-638)', () => {
+  const PAYER_ID = '00000000-0000-4000-8000-000000000041';
+  const ctx = (harness: Harness) => ({
+    prisma: harness.prisma,
+    tenantId: TENANT_ID,
+  });
+  const billToInput = {
+    customer_id: CUSTOMER_ID,
+    changes: { default_bill_to_customer_id: PAYER_ID },
+    reason: 'Leasing company pays',
+    idempotency_key: 'aut638-bill-to-1',
+  };
+
+  it('stores the bill-to change as a proposal and writes nothing', async () => {
+    const harness = createHarness([
+      customerRow({ default_bill_to_customer_id: null }),
+    ]);
+
+    const proposal = await enrichCustomerUpdateProposal(ctx(harness), billToInput);
+
+    expect(proposal.changes).toEqual({ default_bill_to_customer_id: PAYER_ID });
+    expect(harness.customer.update).not.toHaveBeenCalled();
+  });
+
+  it('applies an approved bill-to proposal', async () => {
+    const harness = createHarness([
+      customerRow({ default_bill_to_customer_id: null }),
+      customerRow({
+        id: PAYER_ID,
+        email: 'payer@example.at',
+        default_bill_to_customer_id: null,
+      }),
+    ]);
+    const proposal = await enrichCustomerUpdateProposal(ctx(harness), billToInput);
+    harness.customer.findMany.mockResolvedValue([]);
+    Object.assign(harness.customer, { count: jest.fn().mockResolvedValue(0) });
+
+    await applyCustomerUpdateProposal(ctx(harness), proposal);
+
+    expect(harness.customer.update).toHaveBeenCalledWith({
+      where: { id: CUSTOMER_ID },
+      data: expect.objectContaining({
+        default_bill_to_customer_id: PAYER_ID,
+      }),
+    });
+  });
+
+  it('refuses a bill-to that has its own bill-to (chain) when applied', async () => {
+    const harness = createHarness([
+      customerRow({ default_bill_to_customer_id: null }),
+      customerRow({
+        id: PAYER_ID,
+        default_bill_to_customer_id: '00000000-0000-4000-8000-000000000042',
+      }),
+    ]);
+    const proposal = await enrichCustomerUpdateProposal(ctx(harness), billToInput);
+
+    await expect(
+      applyCustomerUpdateProposal(ctx(harness), proposal),
+    ).rejects.toMatchObject({ response: { code: 'CUSTOMER_BILL_TO_CHAIN' } });
+    expect(harness.customer.update).not.toHaveBeenCalled();
+  });
+});
+
 async function findCandidates(harness: Harness, input: Record<string, unknown>) {
   const { findDuplicateCandidates } = await import(
     './customer-duplicate-check.js'

@@ -5,7 +5,7 @@ import {
   idString,
   nonEmptyString,
   truncatedMarkerShape,
-  Shape,
+  type Shape,
   optionalShape,
 } from './mcp-tool-output-schemas.shared.js';
 

@@ -3,7 +3,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { type LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
-import { creditNoteDetailQueryOptions, useCreditNotes } from '@/api/useCreditNotes'
+import { creditNoteDetailQueryOptions } from '@/api/useCreditNotes'
+import { useCreditNoteListState } from '@/api/credit-note-list'
 import type { CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { useAuthSession } from '@/api/auth-session'
 import { createCreditNotePrintAction, creditNoteToActionRecord } from '@/features/actions/credit-note-row-actions'
@@ -23,8 +24,6 @@ import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { PAGE_HEADER_ROW } from '@/lib/page-header'
 
-const EMPTY_CREDIT_NOTES: CreditNoteResponseDto[] = []
-
 const formatDate = (value: string) => formatDateShort(value)
 
 export default function CreditNotesPage() {
@@ -40,14 +39,8 @@ export default function CreditNotesPage() {
     initialSorting: [{ id: 'date', desc: true }],
   })
 
-  const { data: responseData, isLoading } = useCreditNotes({
-    page: queryParams.page,
-    limit: queryParams.pageSize,
-    search: queryParams.search,
-  })
-
-  const data = responseData?.data ?? EMPTY_CREDIT_NOTES
-  const pageCount = responseData?.meta?.pageCount ?? 1
+  const list = useCreditNoteListState(queryParams)
+  const data = list.notes
   const role = useAuthSession().data?.activeRole
   const pdf = usePdfDownload()
   const definitions = useMemo(() => [createCreditNotePrintAction(t)], [t])
@@ -123,8 +116,7 @@ export default function CreditNotesPage() {
       <DataTable
         columns={columns}
         data={data}
-        pageCount={pageCount}
-        isLoading={isLoading}
+        {...list.tableProps}
         rowBehaviour={{
           getRowContextActions: (row) => {
             const record = creditNoteToActionRecord(row, role)
