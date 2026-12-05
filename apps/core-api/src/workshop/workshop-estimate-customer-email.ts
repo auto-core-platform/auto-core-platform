@@ -1,3 +1,7 @@
+import {
+  buildEmailGreeting,
+  type SalutationCustomer,
+} from '../customer/customer-salutation.js';
 import { createHmac } from 'node:crypto';
 import { UnprocessableEntityException } from '@nestjs/common';
 import type { DisplayLanguage } from '../common/i18n/display-language.js';
@@ -12,7 +16,7 @@ export interface CustomerEstimateEmailInput {
     contact_email_ok: boolean;
     email: string | null;
     preferred_language?: DisplayLanguage | null;
-  };
+  } & Partial<SalutationCustomer>;
   tenantDefaultLocale: DisplayLanguage;
   vehicle: { make: string; model: string };
   /** The seller's name as the estimate prints it. */
@@ -126,6 +130,7 @@ export function buildCustomerEstimateEmail(
       approvalUrl: buildApprovalUrl(input.approvalBaseUrl, input.approvalToken),
       validUntil: input.validUntil,
       documentLocale,
+      greeting: buildEmailGreeting(input.customer, documentLocale),
     });
     return { recipientEmail, draft };
   } catch {

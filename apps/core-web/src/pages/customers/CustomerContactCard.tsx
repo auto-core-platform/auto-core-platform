@@ -10,7 +10,9 @@ import { LegacyNumbers } from '@/components/LegacyNumbers'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
 import { TyreSetsSummary } from '@/features/tyre-storage/TyreSetsSummary'
 import { CustomFieldsSection } from '@/components/custom-fields/CustomFieldsSection'
+import { CustomerSalutationSection } from './CustomerSalutationSection'
 import { CustomerBlockEditorSection } from '@/components/customers/CustomerBlockEditorSection'
+import { CustomerPaymentTermsEditorSection } from '@/components/customers/CustomerPaymentTermsEditorSection'
 import { CustomerBillToField } from './CustomerBillToField'
 import type { CustomerDetailResponse } from './customer-detail-model'
 
@@ -113,7 +115,7 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
             </div>
           </div>
         )}
-  
+        <CustomerSalutationSection customer={customer} onSaveText={handleSaveCustomerField} />
         <div className='flex items-center gap-2'>
           <Mail className='h-4 w-4 text-muted-foreground' />
           {/* w-full keeps the same flex basis the button has on its own; min-w-0 then lets it shrink below the
@@ -215,6 +217,11 @@ export function CustomerContactCard({ customer }: { customer: CustomerDetailResp
           customerId={customer.id}
           blockLevel={customer.block_level}
           blockReason={customer.block_reason}
+        />
+        <CustomerPaymentTermsEditorSection
+          customerId={customer.id}
+          days={customer.payment_terms_days}
+          text={customer.payment_terms_text}
         />
       </CardContent>
     </Card>

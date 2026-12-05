@@ -1,4 +1,4 @@
-import type { ComponentProps } from 'react'
+import type { AriaRole, ComponentProps } from 'react'
 import { Loader2, type LucideIcon } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -55,6 +55,8 @@ export type RegistryActionButtonProps<TRecord, TRunContext> = Omit<
    * `hide` (default) or a disabled button, for pages that always showed the button. Roles without access never see it.
    */
   whenUnavailable?: 'hide' | 'disable'
+  /** The button's ARIA role (e.g. `tab`); `role` is the session role that gates the action. */
+  ariaRole?: AriaRole
 }
 
 function unavailableMode<TRecord, TRunContext>(
@@ -65,6 +67,17 @@ function unavailableMode<TRecord, TRunContext>(
   if (override) return override
   const mode = action.whenUnavailable
   return (typeof mode === 'function' ? mode(record) : mode) ?? 'hide'
+}
+
+function isHidden<TRecord, TRunContext>(
+  action: EntityActionDefinition<TRecord, TRunContext>,
+  record: TRecord,
+  role: string | undefined,
+  available: boolean,
+  override: 'hide' | 'disable' | undefined,
+) {
+  if (!action.isAllowedForRole(role)) return true
+  return !available && unavailableMode(action, record, override) === 'hide'
 }
 
 export function RegistryActionButton<TRecord, TRunContext>({
@@ -78,15 +91,13 @@ export function RegistryActionButton<TRecord, TRunContext>({
   showIcon = true,
   loading = false,
   whenUnavailable,
+  ariaRole,
   variant,
   disabled,
   ...buttonProps
 }: RegistryActionButtonProps<TRecord, TRunContext>) {
-  if (!action.isAllowedForRole(role)) {
-    return null
-  }
   const available = action.isEnabled(record)
-  if (!available && unavailableMode(action, record, whenUnavailable) === 'hide') {
+  if (isHidden(action, record, role, available, whenUnavailable)) {
     return null
   }
 
@@ -94,6 +105,7 @@ export function RegistryActionButton<TRecord, TRunContext>({
     <Button
       type="button"
       data-action-id={action.id}
+      role={ariaRole}
       variant={variant ?? (action.destructive ? 'destructive' : 'outline')}
       disabled={disabled || loading || !available}
       onClick={() => {

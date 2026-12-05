@@ -1,3 +1,7 @@
+import {
+  buildEmailGreeting,
+  type SalutationCustomer,
+} from '../customer/customer-salutation.js';
 import type { DisplayLanguage } from '../common/i18n/display-language.js';
 import { resolveCustomerDocumentLanguage } from '../common/i18n/customer-document-language.js';
 import { isPlainEmailAddress } from '../notifications/email/email-address.js';
@@ -12,12 +16,14 @@ export type ReadyEmailCustomerRefusalCode =
   | 'READY_EMAIL_INCOMPLETE';
 
 export interface ReadyEmailCustomerInput {
-  customer: {
-    id: string;
-    contact_email_ok: boolean;
-    email: string | null;
-    preferred_language?: DisplayLanguage | null;
-  } | null;
+  customer:
+    | ({
+        id: string;
+        contact_email_ok: boolean;
+        email: string | null;
+        preferred_language?: DisplayLanguage | null;
+      } & Partial<SalutationCustomer>)
+    | null;
   vehicle: { make: string; model: string };
   sellerName: string;
   orderNumber: string;
@@ -83,6 +89,7 @@ export function buildWorkshopOrderReadyCustomerEmail(
       orderNumber: input.orderNumber,
       vehicleLabel: `${make} ${model}`,
       documentLocale,
+      greeting: buildEmailGreeting(input.customer, documentLocale),
     });
     return { ok: true, recipientEmail, draft };
   } catch {
