@@ -64,7 +64,7 @@ function BookingLinkCard({ slug, canManage }: { slug: string; canManage: boolean
     <section className="space-y-3" data-testid="online-booking-link">
       <div className="flex items-center gap-1">
         <h3 className="text-sm font-semibold">{t('settings:onlineBooking.link.title')}</h3>
-        <InfoHint hint={t('settings:onlineBooking.link.hint')} />
+        <InfoHint hint={t('settings:onlineBooking.link.info')} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <code

@@ -1617,7 +1617,7 @@
     "saveFailed": "Speichern fehlgeschlagen.",
     "link": {
       "title": "Buchungslink",
-      "hint": "Diesen Link an Kunden weitergeben.",
+      "info": "Diesen Link an Kunden weitergeben.",
       "copy": "Link kopieren",
       "copied": "Link kopiert",
       "copyFailed": "Kopieren fehlgeschlagen",

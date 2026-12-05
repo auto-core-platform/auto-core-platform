@@ -1617,7 +1617,7 @@
     "saveFailed": "Saving failed.",
     "link": {
       "title": "Booking link",
-      "hint": "Share this link with customers.",
+      "info": "Share this link with customers.",
       "copy": "Copy link",
       "copied": "Link copied",
       "copyFailed": "Copy failed",
