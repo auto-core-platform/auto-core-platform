@@ -1,4 +1,5 @@
 import type { BrowserOptions } from '@sentry/react'
+import { hasOnlyNonAppFrames } from '@/sentry/app-frame-before-send'
 import { applyChunkLoadRecoveryBeforeSend } from '@/sentry/chunk-load-before-send'
 import { isForceCloseDeleteOriginRejection } from '@/sentry/force-close-delete-origin'
 
@@ -47,7 +48,7 @@ export function createSentryOptions(env: SentryEnv): BrowserOptions {
     replaysSessionSampleRate: 0.1,
     replaysOnErrorSampleRate: 1.0,
     beforeSend: (event, hint) => {
-      if (isForceCloseDeleteOriginRejection(event)) {
+      if (isForceCloseDeleteOriginRejection(event) || hasOnlyNonAppFrames(event)) {
         return null
       }
       return applyChunkLoadRecoveryBeforeSend(event, hint)

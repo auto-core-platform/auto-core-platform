@@ -26,6 +26,7 @@ import {
   PICKERL_TASK_TITLE,
 } from './workshop-pickerl.helpers.js';
 import type { WorkshopIntakeServices } from './workshop-intake-update.helpers.js';
+import { assertBillToCustomerInTenant } from '../customer/customer-bill-to.helpers.js';
 import {
   assertCustomerNotBlocked,
   isCustomerBlockedForAction,
@@ -86,6 +87,29 @@ export async function validateCreatePrerequisites(
   }
 
   return { vehicle, customer };
+}
+
+/**
+ * The payer of a new customer order: an explicit id (checked against the tenant), an explicit null for none, or,
+ * when omitted, the customer's default bill-to.
+ */
+export async function resolveCreateBillToCustomerId(
+  prisma: PrismaService | Prisma.TransactionClient,
+  tenantId: string,
+  dto: Pick<CreateWorkshopOrderDto, 'billToCustomerId'>,
+  customer: { default_bill_to_customer_id?: string | null } | null,
+): Promise<string | null> {
+  if (!customer) {
+    return null;
+  }
+  if (dto.billToCustomerId === undefined) {
+    return customer.default_bill_to_customer_id ?? null;
+  }
+  if (dto.billToCustomerId === null) {
+    return null;
+  }
+  await assertBillToCustomerInTenant(prisma, tenantId, dto.billToCustomerId);
+  return dto.billToCustomerId;
 }
 
 /**
@@ -227,6 +251,13 @@ export async function executeCreateWorkshopOrder(
     purpose,
   );
 
+  const billToCustomerId = await resolveCreateBillToCustomerId(
+    services.prisma,
+    tenantId,
+    dto,
+    customer,
+  );
+
   const authUser =
     customer &&
     (isCustomerBlockedForAction(customer.block_level, 'ORDERS') ||
@@ -283,6 +314,7 @@ export async function executeCreateWorkshopOrder(
         generateOrderNumber,
         domainEventStore: services.domainEventStore,
         traceId,
+        billToCustomerId,
         afterPromoteScheduledOrder: positionPlan
           ? async (client, orderId) => {
               await positionPlan.fulfillDeferredReservationsOnIntake(

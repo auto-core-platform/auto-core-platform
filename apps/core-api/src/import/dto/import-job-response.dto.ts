@@ -15,6 +15,17 @@ export class ImportJobProgressDto {
   eta_seconds!: number | null;
 }
 
+export class ImportStockValueTotalsDto {
+  @ApiProperty({ description: 'Planned stock value in EUR (two decimals).' })
+  total!: string;
+
+  @ApiProperty({ nullable: true, type: String })
+  control!: string | null;
+
+  @ApiProperty({ nullable: true, type: String })
+  difference!: string | null;
+}
+
 export class ImportJobTotalsDto {
   @ApiProperty()
   rows!: number;
@@ -33,6 +44,9 @@ export class ImportJobTotalsDto {
 
   @ApiPropertyOptional({ type: Number })
   flagged_jumps?: number;
+
+  @ApiPropertyOptional({ type: () => ImportStockValueTotalsDto })
+  stock_value?: ImportStockValueTotalsDto;
 
   @ApiPropertyOptional({
     type: 'object',

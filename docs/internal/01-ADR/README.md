@@ -50,5 +50,6 @@ One-page index of ADRs in this folder. Filename is the stable link; the number i
 | ADR-0040 | Bank Reconciliation for ACP Invoices                                   | Accepted | 2026-11-18                      | [2026-11-18-bank-reconciliation.md](2026-11-18-bank-reconciliation.md)                                             |
 | ADR-0041 | Online Appointment Booking for End Customers                           | Accepted | 2026-12-04 (amended by ADR-0042) | [2026-12-04-online-appointment-booking.md](2026-12-04-online-appointment-booking.md)                               |
 | ADR-0042 | Public API Write Scopes, Human-Gated Applies and Signed Webhooks       | Proposed | 2026-12-04                      | [2026-12-04-public-api-write-scopes-and-webhooks.md](2026-12-04-public-api-write-scopes-and-webhooks.md)           |
+| ADR-0043 | Receivables (Open Items) and Dunning Contract                          | Proposed | 2026-12-04                      | [2026-12-04-receivables-and-dunning.md](2026-12-04-receivables-and-dunning.md)                                     |
 
-Next free number: **ADR-0043**.
+Next free number: **ADR-0044**.

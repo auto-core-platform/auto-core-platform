@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import {
   CustomerBlockLevel,
+  CustomerSalutation,
   CustomerType,
   DisplayLanguage,
 } from '@prisma/client';
@@ -39,6 +40,9 @@ export class CustomerResponseDto extends DryRunMetaDto {
   vat_id?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
+  default_bill_to_customer_id?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
   address_street?: string | null;
 
   @ApiProperty({ type: String, required: false, nullable: true })
@@ -67,6 +71,29 @@ export class CustomerResponseDto extends DryRunMetaDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   block_reason?: string | null;
+
+  @ApiProperty({ type: Number, required: false, nullable: true })
+  payment_terms_days?: number | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  payment_terms_text?: string | null;
+
+  @ApiProperty({
+    enum: CustomerSalutation,
+    enumName: 'CustomerSalutation',
+    required: false,
+    nullable: true,
+  })
+  salutation?: CustomerSalutation | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  title?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  title_suffix?: string | null;
+
+  @ApiProperty({ type: String, required: false, nullable: true })
+  letter_salutation?: string | null;
 
   @ApiProperty({
     type: Object,

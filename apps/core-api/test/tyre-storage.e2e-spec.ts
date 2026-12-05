@@ -921,16 +921,108 @@ describe('Tyre storage (e2e)', () => {
     expect(media.body.code).toBe('TYRE_MEASUREMENT_MEDIA_INVALID');
   });
 
-  it.each(['ACCOUNTING', 'TECH'] as const)(
-    'returns 403 when %s exports the due CSV',
-    async (role) => {
+  it('links the earliest open same-site order to due rows and ignores other sites and closed orders (AUT-1123)', async () => {
+    const clock = app.get(TyreStorageClock);
+    // Fixed scenario clock: day 0 at 00:00 UTC, offsets in whole days.
+    const at = (days: number, hour = 0) =>
+      new Date(Date.UTC(2026, 10, 30 + days, hour));
+    clock.setOverride(at(0, 9));
+    try {
+      const dueVehicleId = await createPlateSearchVehicle('W-1123QA');
+      const dueSet = await tenantPrisma.tyreSet.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          vehicle_id: dueVehicleId,
+          site_id: siteId,
+          location_id: storageLocationId,
+          label: 'AUT-1123 due',
+          season: 'WINTER',
+          status: 'IN_STORAGE',
+          planned_swap_on: at(5),
+        },
+      });
+      const unbookedVehicleId = await createPlateSearchVehicle('W-1123UB');
+      const unbookedSet = await tenantPrisma.tyreSet.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: customerId,
+          vehicle_id: unbookedVehicleId,
+          site_id: siteId,
+          location_id: storageLocationId,
+          label: 'AUT-1123 unbooked',
+          season: 'WINTER',
+          status: 'IN_STORAGE',
+          planned_swap_on: at(6),
+        },
+      });
+      const order = (
+        suffix: string,
+        orderSiteId: string,
+        status: 'SCHEDULED' | 'COMPLETED',
+        startsAt: Date,
+        orderVehicleId = dueVehicleId,
+      ) =>
+        tenantPrisma.workshopOrder.create({
+          data: {
+            tenant_id: tenantId,
+            site_id: orderSiteId,
+            vehicle_id: orderVehicleId,
+            order_number: `WO-1123-${suffix}`,
+            status,
+            odometer: 100,
+            fuel_level: 50,
+            scheduled_start_at: startsAt,
+          },
+        });
+      await order('OTHERSITE', branchSiteId, 'SCHEDULED', at(0, 10));
+      await order('DONE', siteId, 'COMPLETED', at(1, 7));
+      await order('PAST', siteId, 'SCHEDULED', at(-1, 8));
+      await order('LATER', siteId, 'SCHEDULED', at(3, 8));
+      const next = await order('NEXT', siteId, 'SCHEDULED', at(1, 8));
+      await order('DONE-UB', siteId, 'COMPLETED', at(1, 8), unbookedVehicleId);
+
+      const res = await request(app.getHttpServer())
+        .get('/api/tyre-sets/due-for-swap')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      const byId = new Map<string, { nextWorkshopOrder: unknown }>(
+        res.body.data.map((row: { id: string }) => [row.id, row]),
+      );
+      expect(byId.get(dueSet.id)?.nextWorkshopOrder).toEqual({
+        id: next.id,
+        orderNumber: 'WO-1123-NEXT',
+        scheduledStartAt: at(1, 8).toISOString(),
+      });
+      expect(byId.get(unbookedSet.id)?.nextWorkshopOrder).toBeNull();
+
+      const csv = await request(app.getHttpServer())
+        .get('/api/tyre-sets/due-for-swap/export')
+        .set('Authorization', `Bearer ${authToken}`)
+        .expect(200);
+      expect(csv.text.split('\n')[0]).toContain(
+        'appointment_at,workshop_order_number,condition',
+      );
+      expect(csv.text).toContain(`${at(1, 8).toISOString()},WO-1123-NEXT`);
+    } finally {
+      clock.setOverride(null);
+    }
+  });
+
+  it.each([
+    ['/api/tyre-sets/due-for-swap/export', 'ACCOUNTING'],
+    ['/api/tyre-sets/due-for-swap/export', 'TECH'],
+    ['/api/tyre-sets/due-for-swap', 'ACCOUNTING'],
+  ] as const)(
+    'returns 403 for GET %s as %s',
+    async (path, role) => {
       await tenantPrisma.tenantMember.updateMany({
         where: { tenant_id: tenantId, user_id: userId },
         data: { role },
       });
       try {
         await request(app.getHttpServer())
-          .get('/api/tyre-sets/due-for-swap/export')
+          .get(path)
           .set('Authorization', `Bearer ${authToken}`)
           .expect(403);
       } finally {

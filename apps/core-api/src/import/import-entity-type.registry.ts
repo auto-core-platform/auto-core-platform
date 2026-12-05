@@ -2,6 +2,7 @@ import { ImportEntityType } from '@prisma/client';
 import type { RequestContextService } from '../common/services/request-context.service.js';
 import type { DecisionLiveApplyService } from '../decision/decision-live-apply.service.js';
 import type { DecisionUseCaseHooksService } from '../decision/decision-use-case-hooks.service.js';
+import type { LedgerService } from '../inventory/ledger.service.js';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import { CustomerImportHandler } from './customer-import.handler.js';
 import type { ImportApplySequenceOrderKey } from './import-apply-sequence-order.js';
@@ -13,7 +14,9 @@ import {
   CUSTOMER_TEMPLATE,
   LABOR_OPERATION_TEMPLATE,
   LABOR_PRICE_GROUP_TEMPLATE,
+  LABOR_STANDARD_TIME_TEMPLATE,
   PART_TEMPLATE,
+  STOCK_OPENING_TEMPLATE,
   SUPPLIER_PRICE_LIST_TEMPLATE,
   TYRE_SET_TEMPLATE,
   VEHICLE_DUE_DATE_TEMPLATE,
@@ -24,6 +27,8 @@ import {
 import type { ImportTemplateDefinition } from './import.types.js';
 import { LaborOperationImportHandler } from './labor-operation-import.handler.js';
 import { LaborPriceGroupImportHandler } from './labor-price-group-import.handler.js';
+import { LaborStandardTimeImportHandler } from './labor-standard-time-import.handler.js';
+import { StockOpeningImportHandler } from './stock-opening-import.handler.js';
 import { PartImportHandler } from './part-import.handler.js';
 import type { SupplierChunkedApplyRunner } from './supplier-price-list-apply.runner.js';
 import { SupplierPriceListImportHandler } from './supplier-price-list-import.handler.js';
@@ -41,6 +46,7 @@ export type ImportHandlerDeps = {
   decisionHooks: DecisionUseCaseHooksService;
   decisionLive: DecisionLiveApplyService;
   requestContext: RequestContextService;
+  ledger: LedgerService;
 };
 
 type ImportEntityTypeRegistration = {
@@ -100,6 +106,17 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     createHandler: (deps) =>
       new LaborPriceGroupImportHandler(deps.prisma, deps.audit, deps.rowRunner),
   },
+  [ImportEntityType.LABOR_STANDARD_TIME]: {
+    template: LABOR_STANDARD_TIME_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: false,
+    createHandler: (deps) =>
+      new LaborStandardTimeImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
+      ),
+  },
   [ImportEntityType.VEHICLE_PARTY]: {
     template: VEHICLE_PARTY_TEMPLATE,
     applyOrder: 'updates_first',
@@ -127,6 +144,18 @@ export const IMPORT_ENTITY_TYPE_REGISTRY = {
     wizard: true,
     createHandler: (deps) =>
       new PartImportHandler(deps.prisma, deps.audit, deps.rowRunner),
+  },
+  [ImportEntityType.STOCK_OPENING_BALANCE]: {
+    template: STOCK_OPENING_TEMPLATE,
+    applyOrder: 'row_no',
+    wizard: false,
+    createHandler: (deps) =>
+      new StockOpeningImportHandler(
+        deps.prisma,
+        deps.audit,
+        deps.rowRunner,
+        deps.ledger,
+      ),
   },
   [ImportEntityType.TYRE_SET]: {
     template: TYRE_SET_TEMPLATE,

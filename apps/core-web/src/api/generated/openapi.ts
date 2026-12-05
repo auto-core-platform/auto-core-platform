@@ -7459,6 +7459,8 @@ export interface components {
         };
         /** @enum {string} */
         CustomerBlockLevel: "NONE" | "INVOICING" | "ALL";
+        /** @enum {string} */
+        CustomerSalutation: "MR" | "MS" | "NEUTRAL" | "COMPANY";
         CustomerResponseDto: {
             /**
              * @description Indicates whether the request was executed in dry-run mode
@@ -7478,6 +7480,7 @@ export interface components {
             contact_email_ok?: boolean;
             phone?: string | null;
             vat_id?: string | null;
+            default_bill_to_customer_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -7485,6 +7488,12 @@ export interface components {
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -7946,8 +7955,19 @@ export interface components {
             address_zip?: string;
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
+            /**
+             * Format: uuid
+             * @description Different payer (bill-to customer); prefilled on new orders.
+             */
+            default_bill_to_customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -8042,6 +8062,14 @@ export interface components {
             pageCount: number;
             hasMore: boolean;
         };
+        CustomerBillToSummaryDto: {
+            id: string;
+            /** @enum {string} */
+            type: "PRIVATE" | "COMPANY";
+            company_name?: string | null;
+            first_name: string;
+            last_name: string;
+        };
         CustomerDetailResponseDto: {
             readonly legacy_ids: components["schemas"]["LegacyIdDto"][];
             id: string;
@@ -8080,6 +8108,7 @@ export interface components {
             payment_terms_days?: number | null;
             payment_terms_text?: string | null;
             default_bill_to_customer_id?: string | null;
+            default_bill_to_customer?: components["schemas"]["CustomerBillToSummaryDto"] | null;
             labor_price_group_id?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
@@ -8098,8 +8127,19 @@ export interface components {
             address_zip?: string;
             address_country?: string;
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
+            /**
+             * Format: uuid
+             * @description Different payer (bill-to customer); prefilled on new orders.
+             */
+            default_bill_to_customer_id?: string | null;
             /** @description Tenant-defined custom field values keyed by definition key. */
             custom_fields?: {
                 [key: string]: unknown;
@@ -8968,6 +9008,7 @@ export interface components {
             contact_email_ok?: boolean;
             phone?: string | null;
             vat_id?: string | null;
+            default_bill_to_customer_id?: string | null;
             address_street?: string | null;
             address_city?: string | null;
             address_zip?: string | null;
@@ -8975,6 +9016,12 @@ export interface components {
             preferred_language?: components["schemas"]["DisplayLanguage"] | null;
             block_level?: components["schemas"]["CustomerBlockLevel"];
             block_reason?: string | null;
+            payment_terms_days?: number | null;
+            payment_terms_text?: string | null;
+            salutation?: components["schemas"]["CustomerSalutation"] | null;
+            title?: string | null;
+            title_suffix?: string | null;
+            letter_salutation?: string | null;
             custom_fields?: {
                 [key: string]: unknown;
             };
@@ -9090,6 +9137,11 @@ export interface components {
             createPickerlTask?: boolean;
             /** Format: uuid */
             customerId?: string;
+            /**
+             * Format: uuid
+             * @description Payer. Omitted: prefilled from the customer default bill-to; null: no bill-to.
+             */
+            billToCustomerId?: string | null;
             /** Format: uuid */
             vehicleId: string;
             purpose?: components["schemas"]["WorkshopOrderPurpose"];
@@ -9229,6 +9281,8 @@ export interface components {
             staging_location_id?: string | null;
             stagingLocationId?: string | null;
             customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
+            /** @description Payer (Rechnungsempfänger) when different from the customer. */
+            bill_to_customer?: components["schemas"]["WorkshopCustomerSummaryDto"] | null;
             vehicle: components["schemas"]["WorkshopVehicleSummaryDto"];
             tasks: components["schemas"]["WorkshopTaskResponseDto"][];
             invoice?: components["schemas"]["WorkshopInvoiceSummaryDto"];
@@ -9255,6 +9309,11 @@ export interface components {
             mechanicId?: string | null;
             scheduledStartAt?: string;
             scheduledEndAt?: string;
+            /**
+             * Format: uuid
+             * @description Payer; null clears it. Rejected once the order is invoiced.
+             */
+            billToCustomerId?: string | null;
             /** Format: uuid */
             siteId?: string;
             /** Format: uuid */
@@ -12747,6 +12806,12 @@ export interface components {
         ImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "PART" | "VENDOR" | "STOCK_OPENING_BALANCE" | "OPEN_WORKSHOP_ORDER" | "LEGACY_SERVICE_ORDER" | "LEGACY_INVOICE" | "LEGACY_OPEN_ITEM" | "TYRE_SET" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VEHICLE_NOTICE" | "LABOR_STANDARD_TIME" | "LABOR_PRICE_GROUP";
         /** @enum {string} */
         ImportJobStatus: "DRY_RUN_DONE" | "APPLYING" | "APPLIED" | "FAILED" | "CANCELLED" | "UNDONE" | "PARTIALLY_UNDONE" | "UNDOING";
+        ImportStockValueTotalsDto: {
+            /** @description Planned stock value in EUR (two decimals). */
+            total: string;
+            control: string | null;
+            difference: string | null;
+        };
         ImportJobTotalsDto: {
             rows: number;
             create: number;
@@ -12754,6 +12819,7 @@ export interface components {
             skip: number;
             error: number;
             flagged_jumps?: number;
+            stock_value?: components["schemas"]["ImportStockValueTotalsDto"];
             custom_field_counts?: {
                 [key: string]: number;
             };
@@ -12901,7 +12967,7 @@ export interface components {
             csv: string;
         };
         /** @enum {string} */
-        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+        ImplementedImportEntityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
         ImportEntityTypeResponseDto: {
             entity_type: components["schemas"]["ImplementedImportEntityType"];
             /** @description Offered in the settings import wizard; otherwise API-only */
@@ -12960,6 +13026,17 @@ export interface components {
              *         ]
              *       },
              *       {
+             *         "entity_type": "LABOR_STANDARD_TIME",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "make",
+             *           "code",
+             *           "model",
+             *           "standard_aw"
+             *         ]
+             *       },
+             *       {
              *         "entity_type": "VEHICLE_PARTY",
              *         "wizard": false,
              *         "required_fields": [
@@ -12996,6 +13073,18 @@ export interface components {
              *           "name",
              *           "unit",
              *           "retail_price"
+             *         ]
+             *       },
+             *       {
+             *         "entity_type": "STOCK_OPENING_BALANCE",
+             *         "wizard": false,
+             *         "required_fields": [
+             *           "external_id",
+             *           "part_external_id",
+             *           "site_code",
+             *           "bin_code",
+             *           "quantity",
+             *           "unit_cost"
              *         ]
              *       },
              *       {
@@ -13252,6 +13341,12 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
         };
+        TyreSetNextWorkshopOrderDto: {
+            id: string;
+            orderNumber: string;
+            /** Format: date-time */
+            scheduledStartAt: string;
+        };
         TyreSetResponseDto: {
             id: string;
             customerId: string;
@@ -13276,6 +13371,8 @@ export interface components {
             events?: components["schemas"]["TyreSetEventResponseDto"][];
             /** @description Most recent tyre measurement linked to this set. */
             latestMeasurement?: components["schemas"]["TyreMeasurementResponseDto"] | null;
+            /** @description Due-for-swap list only: earliest open scheduled order of the same vehicle and site. */
+            nextWorkshopOrder?: components["schemas"]["TyreSetNextWorkshopOrderDto"] | null;
             customerName?: string;
             vehiclePlate?: string | null;
             customerPhone?: string | null;
@@ -24844,7 +24941,7 @@ export interface operations {
     ImportController_listJobs: {
         parameters: {
             query?: {
-                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                entityType?: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 limit?: string;
                 page?: string;
                 source?: string;
@@ -24879,7 +24976,7 @@ export interface operations {
                     /** Format: binary */
                     file: string;
                     /** @enum {string} */
-                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                    entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                     /** @example legacy-dms */
                     sourceSystem: string;
                     /** @description JSON object mapping logical fields to CSV headers */
@@ -24951,7 +25048,7 @@ export interface operations {
     ImportController_listMappingProfiles: {
         parameters: {
             query: {
-                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "TYRE_SET";
+                entityType: "CUSTOMER" | "VEHICLE" | "SUPPLIER_PRICE_LIST" | "LABOR_OPERATION" | "LABOR_PRICE_GROUP" | "LABOR_STANDARD_TIME" | "VEHICLE_PARTY" | "VEHICLE_DUE_DATE" | "VENDOR" | "PART" | "STOCK_OPENING_BALANCE" | "TYRE_SET";
                 sourceSystem: string;
             };
             header?: never;

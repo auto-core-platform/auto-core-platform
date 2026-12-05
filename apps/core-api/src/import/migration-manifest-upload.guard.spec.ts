@@ -15,6 +15,9 @@ describe('assertCanonicalMigrationUploadAllowed', () => {
     const manifest = parseMigrationManifestJson(
       readFileSync(join(fixtureDir, 'manifest.json')),
     );
+    manifest.files = manifest.files.filter(
+      (entry) => entry.name !== 'stock_opening.csv',
+    );
     manifest.control_totals.stock_value = '100.00';
     const headerStats = parseCsvBufferHeadersOnly(customers);
     const file = { originalname: 'customers.csv' };

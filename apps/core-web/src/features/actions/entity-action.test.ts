@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import deCommon from '../../../../../locales/de/common.json'
 import { EntityActionConfirmHost } from './action-confirm-host'
+import { createCustomerBillToAction, createOrderBillToAction } from './bill-to-actions'
 import {
   createCustomerPageActions,
   createPickerlExportAction,
@@ -71,6 +72,8 @@ import {
   createVehicleStockDetailActions,
   createVehicleStockListActions,
 } from './vehicle-stock-actions'
+import { listVehicleListingActions } from './vehicle-listing-actions'
+import { listVehicleStockReportsActions } from './vehicle-stock-reports-actions'
 
 type RecordItem = { id: string; status: string }
 type Context = { navigate: (path: string) => void }
@@ -141,6 +144,8 @@ describe('entity action registry helpers', () => {
     const allRegistered = [
       notes.create, notes.edit(note), notes.pin(note), notes.remove,
       liftRestriction.current,
+      createCustomerBillToAction(passthroughT as TFunction<'customers'>),
+      createOrderBillToAction(passthroughT as TFunction<'workshop'>),
       ...Object.values(createCustomerPageActions(passthroughT as TFunction<'customers'>)),
       ...Object.values(createVehiclePageActions(passthroughT as TFunction<'vehicles'>)),
       ...Object.values(createVehicleInspectionActions(passthroughT as TFunction<'vehicles'>)),
@@ -184,6 +189,8 @@ describe('entity action registry helpers', () => {
       ...Object.values(createVehicleStockDetailActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehiclePurchaseActions(passthroughT as TFunction<'vehicleStock'>)),
       ...Object.values(createVehicleSaleActions(passthroughT as TFunction<'vehicleStock'>)),
+      ...listVehicleListingActions(passthroughT as TFunction<'vehicleStock'>),
+      ...listVehicleStockReportsActions(passthroughT as TFunction<'vehicleStock'>),
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).create,
       createPurchaseOrderListActions(passthroughT as TFunction<'finance'>).remove,
       createPurchaseOrderDetailActions(passthroughT as TFunction<'finance'>).markAsSent,

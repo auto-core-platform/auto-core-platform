@@ -220,7 +220,10 @@
       "address_zip": "PLZ",
       "address_city": "Ort",
       "address_country": "Land",
-      "vat_id": "UID-Nummer"
+      "vat_id": "UID-Nummer",
+      "title": "Titel",
+      "title_suffix": "Titel nachgestellt",
+      "letter_salutation": "Briefanrede"
     }
   },
   "dialog": {
@@ -257,7 +260,18 @@
     "zip": "PLZ",
     "country": "Land",
     "cancel": "Abbrechen",
-    "save": "Speichern"
+    "save": "Speichern",
+    "paymentTerms": {
+      "section": "Zahlungsbedingungen",
+      "days": "Zahlungsziel (Tage)",
+      "daysHint": "Leer: Standard der Firma",
+      "text": "Zahlungstext",
+      "errors": {
+        "integer": "Bitte eine ganze Zahl eingeben.",
+        "range": "Bitte 0 bis {{max}} Tage eingeben."
+      },
+      "save": "Speichern"
+    }
   },
   "activity": {
     "loading": "Verlauf wird geladen…",
@@ -319,5 +333,39 @@
     "pinFailed": "Anheften konnte nicht geändert werden. Bitte versuchen Sie es erneut.",
     "deleteSuccess": "Notiz gelöscht.",
     "deleteFailed": "Notiz konnte nicht gelöscht werden. Bitte versuchen Sie es erneut."
+  },
+  "salutation": {
+    "label": "Anrede",
+    "none": "Keine",
+    "options": {
+      "MR": "Herr",
+      "MS": "Frau",
+      "NEUTRAL": "Neutral",
+      "COMPANY": "Firma"
+    },
+    "title": "Titel",
+    "titleSuffix": "Titel nachgestellt",
+    "letterSalutation": "Briefanrede",
+    "titlePlaceholder": "z. B. Dr.",
+    "titleSuffixPlaceholder": "z. B. BSc",
+    "letterPlaceholder": "Automatisch",
+    "empty": "–",
+    "aria": {
+      "salutation": "Anrede",
+      "title": "Titel",
+      "titleSuffix": "Titel nachgestellt",
+      "letterSalutation": "Briefanrede"
+    }
+  },
+  "billTo": {
+    "label": "Rechnungsempfänger (abweichend)",
+    "none": "Kein abweichender Empfänger",
+    "search": "Kunden suchen…",
+    "loading": "Lädt…",
+    "empty": "Kein Kunde gefunden.",
+    "clear": "Empfänger entfernen",
+    "saved": "Rechnungsempfänger gespeichert",
+    "saveFailed": "Rechnungsempfänger nicht gespeichert",
+    "change": "Ändern"
   }
 }

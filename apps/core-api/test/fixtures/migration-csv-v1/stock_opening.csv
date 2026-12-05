@@ -1,0 +1,4 @@
+external_id,part_external_id,site_code,bin_code,quantity,unit_cost
+stock-001,part-001,MAIN,A-01-01,12.000,4.50
+stock-002,part-002,MAIN,A-01-02,3.000,8.00
+stock-003,part-003,MAIN,B-02-01,0.000,85.00

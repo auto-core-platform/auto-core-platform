@@ -10,6 +10,8 @@ import { createPurchaseOrderListActions, createVendorListActions } from '@/featu
 import { createStockTransferCreateAction } from '@/features/actions/stock-transfer-actions'
 import { createTyreStorageListActions } from '@/features/actions/tyre-set-row-actions'
 import { createVehiclePurchaseActions, createVehicleSaleActions, createVehicleStockListActions } from '@/features/actions/vehicle-stock-actions'
+import { listVehicleStockReportsActions, vehicleStockReportsBucketActionId } from '@/features/actions/vehicle-stock-reports-actions'
+import { useVehicleStockReportsPaletteRecord } from '@/features/actions/vehicle-stock-reports-palette-state'
 import { buildActionDialogHref } from '@/features/actions/use-action-dialog-param'
 import { filterPaletteContextActions, mapRegistryActionsToPalette, type PaletteContextAction, type PaletteContextActionSection } from './global-search-context-actions'
 
@@ -31,6 +33,7 @@ type PageActionsCtx = {
   translations: ReturnType<typeof usePaletteContextTranslations>
   inventoryT: ReturnType<typeof useTranslation<'inventory'>>['t']
   dueCount: number
+  reportsRecord: ReturnType<typeof useVehicleStockReportsPaletteRecord>
 }
 
 type PaletteItems = PaletteContextAction[]
@@ -55,6 +58,24 @@ function vehicleSaleNewActions(c: PageActionsCtx): PaletteItems {
     c.role,
     { id: '', vehicleId, isDraft: true, isCancelled: false, isFinalizing: false, isDownloading: false, isSaving: false },
     { navigate: c.navigate, onDownload: () => undefined, onFinalize: () => undefined },
+    () => '',
+  )
+}
+
+/** Report actions need the page's live state, so the palette opens the page with `?action=<id>` and the page runs them. */
+function vehicleStockReportsActions(c: PageActionsCtx): PaletteItems {
+  const open = (id: string) => () => openDialog(c, id)
+  return mapRegistryActionsToPalette(
+    listVehicleStockReportsActions(c.translations.vehicleStock),
+    c.role,
+    c.reportsRecord,
+    {
+      navigate: c.navigate,
+      exportCsv: open(ENTITY_ACTION_IDS.vehicleStockReportsExportCsv),
+      changeTab: (tab) => openDialog(c, tab === 'age' ? ENTITY_ACTION_IDS.vehicleStockReportsShowAge : ENTITY_ACTION_IDS.vehicleStockReportsShowMargin),
+      setBucket: (bucket) => openDialog(c, vehicleStockReportsBucketActionId(bucket)),
+      changePage: (delta) => openDialog(c, delta < 0 ? ENTITY_ACTION_IDS.vehicleStockReportsPreviousPage : ENTITY_ACTION_IDS.vehicleStockReportsNextPage),
+    },
     () => '',
   )
 }
@@ -88,6 +109,7 @@ const PAGE_ACTION_BUILDERS: Record<string, (c: PageActionsCtx) => PaletteItems> 
       { navigate: c.navigate, receive: () => undefined },
       () => '',
     ),
+  [APP_ROUTE_PATHS.vehicleStockReports]: vehicleStockReportsActions,
   [APP_ROUTE_PATHS.vehicleStockSaleNew]: vehicleSaleNewActions,
   [APP_ROUTE_PATHS.purchaseOrders]: (c) =>
     mapRegistryActionsToPalette([createPurchaseOrderListActions(c.translations.finance).create], c.role, {}, { navigate: c.navigate }, () => ''),
@@ -161,6 +183,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
 
   const onTyreList = location.pathname === APP_ROUTE_PATHS.tyreStorage
   const dueCount = useDueTyreSets(open && onTyreList).data?.data.length ?? 0
+  const reportsRecord = useVehicleStockReportsPaletteRecord()
   const recordRef = usePaletteRecordRef(open, location.pathname)
   const entityPrefixFilter = Boolean(parseSearchInput(query).types)
   const { recordData, recordSection } = usePaletteRecordActions(
@@ -173,7 +196,7 @@ export function useGlobalSearchPaletteContext(open: boolean, query: string) {
   )
   const pageItems = open && !entityPrefixFilter
     ? filterPaletteContextActions(
-        listPageActions({ location, navigate, role, translations, inventoryT, dueCount }),
+        listPageActions({ location, navigate, role, translations, inventoryT, dueCount, reportsRecord }),
         query,
       )
     : []

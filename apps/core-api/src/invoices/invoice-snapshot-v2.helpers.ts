@@ -1,3 +1,4 @@
+import { pickSalutationSnapshot } from '../customer/customer-salutation.js';
 import {
   BadRequestException,
   ConflictException,
@@ -6,6 +7,7 @@ import {
 } from '@nestjs/common';
 import {
   CustomerType,
+  type CustomerSalutation,
   DiscountType,
   InvoiceTaxMode,
   Prisma,
@@ -351,6 +353,9 @@ export function buildCustomerSnapshot(customer: {
   address_city?: string | null;
   address_zip?: string | null;
   address_country?: string | null;
+  salutation?: CustomerSalutation | null;
+  title?: string | null;
+  title_suffix?: string | null;
 }): InvoiceCustomerSnapshot {
   return {
     type: customer.type,
@@ -364,6 +369,7 @@ export function buildCustomerSnapshot(customer: {
     address_city: customer.address_city ?? null,
     address_zip: customer.address_zip ?? null,
     address_country: customer.address_country ?? null,
+    ...pickSalutationSnapshot(customer),
   };
 }
 

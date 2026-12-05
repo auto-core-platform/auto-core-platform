@@ -72,6 +72,31 @@ describe('workshop estimate PDF layout', () => {
     expect(html).toContain('<table class="tax-breakdown">');
   });
 
+  it('AUT-1168: prints salutation, title, name and suffix in the customer block', () => {
+    const base = buildEstimateSnapshot();
+    const snapshot = buildEstimateSnapshot({
+      customer: {
+        ...base.customer,
+        first_name: 'Max',
+        last_name: 'Muster',
+        salutation: 'MR',
+        title: 'Dr.',
+        title_suffix: 'BSc',
+      },
+    });
+    const html = buildWorkshopEstimateHtmlDocument(snapshot, FONT_CSS, escapeHtml);
+
+    expect(html).toContain('Herrn Dr. Max Muster, BSc');
+  });
+
+  it('AUT-1168: prints the plain name when no salutation fields are set', () => {
+    const base = buildEstimateSnapshot();
+    const html = buildWorkshopEstimateHtmlDocument(base, FONT_CSS, escapeHtml);
+
+    expect(html).toContain(`${base.customer.first_name} ${base.customer.last_name}`);
+    expect(html).not.toContain(`${base.customer.last_name},`);
+  });
+
   it('prints net amounts with the VAT lines for a company customer', () => {
     const snapshot = buildEstimateSnapshot({
       customer: {

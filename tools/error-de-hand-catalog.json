@@ -254,6 +254,7 @@
   "IMPORT_JOB_PURGED": "Die zwischengespeicherten Zeilen dieses Imports wurden gelöscht. Bitte laden Sie die Datei erneut hoch und führen Sie den Probelauf erneut aus.",
   "IMPORT_JOB_STALE": "Der Probelauf ist nicht mehr aktuell. Bitte führen Sie ihn erneut aus.",
   "IMPORT_LABOR_CODE_CONFLICT": "Die externe Nummer und der Arbeitscode gehören zu verschiedenen Arbeitsvorgängen. Bitte prüfen Sie beide Werte.",
+  "IMPORT_LABOR_CODE_OTHER_MAKE": "Der Arbeitscode gehört bereits zu einer anderen Marke.",
   "IMPORT_LABOR_CODE_REQUIRED": "Der Arbeitscode fehlt. Bitte ergänzen Sie ihn in dieser Zeile.",
   "IMPORT_LABOR_DESCRIPTION_REQUIRED": "Die Beschreibung des Arbeitsvorgangs fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
   "IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED": "Für die Verwendbarkeit fehlen Marke oder Modell. Bitte ergänzen Sie beide Angaben.",
@@ -334,6 +335,9 @@
   "LIST_CURSOR_STOCK_FILTER_REQUIRED": "Für listenbasiertes Paging beim Fahrzeugbestand ist ein Bestandsstatus-Filter erforderlich (ohne Entwurfszeilen).",
   "KEYS_COMPLETE": "Schlüssel vollständig.",
   "LABOR_CATEGORY_UNKNOWN": "Die Arbeitskategorie wurde nicht gefunden. Bitte prüfen Sie die Kategorie; der Import erfolgt ohne Kategorie.",
+  "LABOR_FITMENT_KEY_CONFLICT": "Die externe ID gehört bereits zu einer Zuordnung mit anderer Marke, anderem Modell, Baujahr oder Motor. Bitte prüfen Sie die Zeile.",
+  "LABOR_FITMENT_STANDARD_AW_INVALID": "Die Vorgabezeit muss größer als null sein (max. 2 Nachkommastellen).",
+  "LABOR_OPERATION_UNKNOWN": "Der Arbeitsvorgang wurde nicht gefunden. Bitte prüfen Sie Marke und Code oder importieren Sie den Vorgang zuerst.",
   "LABOR_PRICE_GROUP_UNKNOWN": "Die Arbeitspreisgruppe wurde nicht gefunden. Bitte prüfen Sie den Code; der Kunde wird ohne Preisgruppe importiert.",
   "LABOR_NOT_AVAILABLE": "Arbeitsposition erfordert einen konfigurierten Arbeitsvorgang.",
   "LANDING_DEMO_ACCOUNT_CONFLICT": "Demo-Zugang kann für diese E-Mail nicht bereitgestellt werden.",
@@ -591,5 +595,9 @@
   "WORKSHOP_ORDER_NOT_OPEN": "Wartende Aufgaben können nur fortgesetzt werden, solange der Auftrag offen ist.",
   "WORKSHOP_ROLE_FORBIDDEN": "Werkstattrolle nicht berechtigt.",
   "WORKSHOP_TASK_CHANGED": "Die Aufgaben wurden beim Fortsetzen geändert. Laden Sie den Auftrag neu und versuchen Sie es erneut.",
-  "ZERO_UNIT_PRICE": "Stückpreis null."
+  "ZERO_UNIT_PRICE": "Stückpreis null.",
+  "CUSTOMER_IS_BILL_TO": "Dieser Kunde ist bei Aufträgen als Rechnungsempfänger eingetragen. Entfernen Sie ihn dort zuerst.",
+  "CUSTOMER_BILL_TO_SELF": "Der Kunde kann nicht sein eigener Rechnungsempfänger sein.",
+  "CUSTOMER_BILL_TO_CHAIN": "Der Rechnungsempfänger hat selbst einen Rechnungsempfänger oder ist schon Rechnungsempfänger.",
+  "CUSTOMER_BILL_TO_NOT_FOUND": "Rechnungsempfänger nicht gefunden."
 }
