@@ -6,7 +6,12 @@ import { useAuthSession } from '@/api/auth-session'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Skeleton } from '@/components/ui/skeleton'
-import { useLegacyDocument, type LegacyDocumentDetail, type LegacyDocumentJob } from '@/api/legacy-documents'
+import {
+  useLegacyDocument,
+  type LegacyDocumentDetail,
+  type LegacyDocumentJob,
+  type LegacyDocumentScope,
+} from '@/api/legacy-documents'
 import { formatDate } from '@/lib/format'
 import { formatCurrency } from '@/lib/format/display'
 import { translateEnum } from '@/lib/i18n/enum-labels'
