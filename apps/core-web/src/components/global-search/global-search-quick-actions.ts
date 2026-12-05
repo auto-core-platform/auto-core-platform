@@ -1,12 +1,13 @@
 import type { LucideIcon } from 'lucide-react'
+import type { Access } from '@/access/access'
 
 export type QuickAction = {
   href: string
   icon: LucideIcon
   label: string
   description: string
-  /** Role gate shared by the palette and the phone "Create" sheet. Absent means every role. */
-  isAllowedForRole?: (role: string | undefined) => boolean
+  /** Permission gate shared by the palette and the phone "Create" sheet. Absent means every member. */
+  isAllowed?: (access: Access | null | undefined) => boolean
 }
 
 export type QuickActionSection = {

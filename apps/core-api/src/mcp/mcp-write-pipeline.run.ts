@@ -13,11 +13,11 @@ import type { McpWritePipelineCommitDeps } from './mcp-write-pipeline.commit.js'
 import type {
   McpWriteCall,
   McpWriteExecution,
+  McpWriteExecutionName,
   McpWriteSimulation,
   McpWriteToolContext,
   McpWriteToolResult,
 } from './mcp-write-pipeline.types.js';
-import type { McpWriteToolName } from './mcp.constants.js';
 
 export type McpWritePipelineRunResult =
   McpWriteToolResult | McpWriteDryRunResult;
@@ -34,7 +34,7 @@ export async function runMcpWritePipeline(input: {
   evaluatePolicy: (call: McpWriteCall) => Promise<void>;
   simulate: (call: McpWriteCall) => Promise<McpWriteSimulation>;
   recordFailure: (call: McpWriteCall, error: unknown) => Promise<void>;
-  logActionType: (toolName: McpWriteToolName) => string;
+  logActionType: (toolName: McpWriteExecutionName) => string;
 }): Promise<McpWritePipelineRunResult> {
   const parsed = parseMcpWriteCommandInput(input.rawInput);
   const workInput = parsed.businessInput;

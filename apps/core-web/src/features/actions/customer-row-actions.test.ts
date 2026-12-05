@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
 import type { Customer } from '@/api/types'
 import { canDeleteCustomerFromList } from './action-role-predicates'
 import { createCustomerRowActions } from './customer-row-actions'
@@ -12,8 +13,8 @@ describe('customer row actions', () => {
   const customer = { id: 'cust-1' } as Customer
 
   it('keeps delete available for list roles and configures confirm on delete', () => {
-    expect(canDeleteCustomerFromList('MECHANIC')).toBe(true)
-    const actions = filterEntityActions(definitions, 'MECHANIC', customer)
+    expect(canDeleteCustomerFromList(accessForRole('SALES'))).toBe(true)
+    const actions = filterEntityActions(definitions, accessForRole('SALES'), customer)
     expect(actions.map((action) => action.id)).toEqual([
       ENTITY_ACTION_IDS.customerOpen,
       ENTITY_ACTION_IDS.customerDelete,

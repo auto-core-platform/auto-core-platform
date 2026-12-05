@@ -23,6 +23,12 @@ vi.mock('@/api/auth-session', async (original) => ({
   useAuthSession: () => ({ data: { effectiveCapabilities: capabilities, activeRole: 'ADMIN' } }),
 }))
 
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  const access = accessForRole('ADMIN')
+  return { useAccess: () => access }
+})
+
 registerGermanUiForTests()
 
 beforeEach(() => {

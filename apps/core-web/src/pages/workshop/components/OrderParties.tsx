@@ -1,10 +1,10 @@
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
 import { useUpdateWorkshopOrder } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
-import { useAuthSession } from '@/api/auth-session'
 import { createOrderBillToAction } from '@/features/actions/bill-to-actions'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -82,15 +82,14 @@ export function OrderingCustomerLabel({ order }: { order: WorkshopOrder }) {
 
 function useOrderBillToAction(order: WorkshopOrder, startEditing: () => void) {
   const { t } = useTranslation('workshop')
-  const { data: session } = useAuthSession()
-  const role = session?.activeRole
+  const access = useActionAccess()
   const editAction = useMemo(() => createOrderBillToAction(t), [t])
   const record = useMemo(() => ({ id: order.id }), [order.id])
   const runContext = useMemo(() => ({ startEditing }), [startEditing])
   const editable = order.status !== 'INVOICED' && !!order.customer_id
   const definitions = useMemo(() => (editable ? [editAction] : []), [editable, editAction])
-  usePublishCurrentRecordActions('workshop_order', record, definitions, runContext, role, order.order_number ?? order.id)
-  return { editAction, record, runContext, role, editable }
+  usePublishCurrentRecordActions('workshop_order', record, definitions, runContext, access, order.order_number ?? order.id)
+  return { editAction, record, runContext, access, editable }
 }
 
 /** Warns when the payer is blocked for invoicing; finalisation is refused for it. */
@@ -112,7 +111,7 @@ export function OrderBillToField({ order }: { order: WorkshopOrder }) {
   const [editing, setEditing] = useState(false)
   const billTo = getOrderBillTo(order)
   const startEditing = useCallback(() => setEditing(true), [])
-  const { editAction, record, runContext, role, editable } = useOrderBillToAction(order, startEditing)
+  const { editAction, record, runContext, access, editable } = useOrderBillToAction(order, startEditing)
 
   if (editing && editable) {
     return (
@@ -138,7 +137,7 @@ export function OrderBillToField({ order }: { order: WorkshopOrder }) {
           action={editAction}
           record={record}
           runContext={runContext}
-          role={role}
+          access={access}
           size='sm'
           showIcon={false}
           label={billTo ? t('orderParties.change') : t('orderParties.set')}

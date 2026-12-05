@@ -10,7 +10,7 @@ import { StatusBadge } from '@/components/status/StatusBadge'
 import { useVehicleStockDetail } from '@/api/vehicle-stock'
 import { executeEntityAction } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import {
   createVehicleStockDetailActions,
   useStartVehicleStockPrep,
@@ -21,7 +21,7 @@ export default function VehicleStockDetail() {
   const { vehicleId = '' } = useParams()
   const navigate = useNavigate()
   const { t } = useTranslation('vehicleStock')
-  const role = useActiveSessionRole()
+  const access = useActionAccess()
 
   useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
@@ -78,7 +78,7 @@ export default function VehicleStockDetail() {
               action={detailActions.listing}
               record={vehicle}
               runContext={runContext}
-              role={role}
+              access={access}
               variant="outline"
               showIcon={false}
               className="max-sm:min-h-11"
@@ -87,7 +87,7 @@ export default function VehicleStockDetail() {
               action={detailActions.stockPrep}
               record={vehicle}
               runContext={runContext}
-              role={role}
+              access={access}
               variant="outline"
               showIcon={false}
               whenUnavailable="disable"
@@ -97,7 +97,7 @@ export default function VehicleStockDetail() {
               action={detailActions.sell}
               record={vehicle}
               runContext={runContext}
-              role={role}
+              access={access}
               variant="default"
               showIcon={false}
               whenUnavailable="disable"

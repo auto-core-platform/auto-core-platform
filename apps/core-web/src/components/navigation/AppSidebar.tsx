@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Search } from 'lucide-react'
 import type { components } from '@/api/generated/openapi'
 import type { AuthSessionMembership, AuthSessionTenant } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { selectEffectiveCapabilities, useAuthSession } from '@/api/auth-session'
 import type { MeSite } from '@/api/sites'
 import {
@@ -23,7 +24,7 @@ import { NavGroupMenu } from './NavGroupMenu'
 import { NavUser } from './NavUser'
 import { ShellGlossaryHints } from './ShellGlossaryHints'
 import { TeamSwitcher } from './TeamSwitcher'
-import { getVisibleNavGroups } from './nav-config'
+import { getVisibleNavGroups, type NavAccessContext } from './nav-config'
 import { useIdleMainListPrefetch } from '@/app/route-chunk-prefetch'
 
 type AppSidebarProps = {
@@ -45,11 +46,7 @@ type AppSidebarProps = {
 
 type AppSidebarNavProps = {
   groups: ReturnType<typeof getVisibleNavGroups>
-  accessContext: {
-    platformRole: string | null
-    activeRole: components['schemas']['TenantMemberRole'] | null
-    capabilities: ReturnType<typeof selectEffectiveCapabilities>
-  }
+  accessContext: NavAccessContext
   showPickerl: boolean
 }
 
@@ -110,10 +107,11 @@ export function AppSidebar({
   onSignOut,
 }: AppSidebarProps) {
   const authSession = useAuthSession().data
+  const access = useAccess()
   const capabilities = selectEffectiveCapabilities(authSession)
-  const accessContext = {
+  const accessContext: NavAccessContext = {
     platformRole,
-    activeRole,
+    access,
     capabilities,
     bankReconciliationEnabled: Boolean(authSession?.bankReconciliationEnabled),
   }

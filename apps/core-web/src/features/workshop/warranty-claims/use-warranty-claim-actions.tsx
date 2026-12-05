@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 
+import type { Access } from '@/access/access'
 import type { WarrantyClaim } from '@/api/types'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
@@ -32,14 +33,14 @@ export type WarrantyClaimActionButtonProps = {
   definitions: WarrantyClaimActionDefinition[]
   record: WarrantyClaimsActionRecord
   runContext: WarrantyClaimActionContext
-  role: string | undefined
+  access: Access
   showIcon: false
 }
 
 type UseWarrantyClaimActionsOptions = {
   orderId: string
   claim: WarrantyClaim
-  activeRole: string | undefined
+  access: Access
   isBusy: boolean
   draft: WarrantyClaimDraft
   hasCancelledLine: boolean
@@ -53,7 +54,7 @@ type UseWarrantyClaimActionsOptions = {
 export function useWarrantyClaimActions({
   orderId,
   claim,
-  activeRole,
+  access,
   isBusy,
   draft,
   hasCancelledLine,
@@ -78,13 +79,13 @@ export function useWarrantyClaimActions({
       },
     },
   }
-  useRegistryActionParam(definitions, isBusy ? null : record, runContext, activeRole)
+  useRegistryActionParam(definitions, isBusy ? null : record, runContext, access)
 
   const buttonProps: WarrantyClaimActionButtonProps = {
     definitions,
     record,
     runContext,
-    role: activeRole,
+    access,
     showIcon: false,
   }
   return { buttonProps, submitBlockedReason }

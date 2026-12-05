@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import type { LucideIcon } from 'lucide-react'
 import type { TFunction } from 'i18next'
 
@@ -60,7 +61,7 @@ export function filterPaletteContextActions(
 
 function mapRegistryChildren<TRecord extends object, TRunContext>(
   children: EntityActionChild<TRecord, TRunContext>[] | undefined,
-  role: string | undefined,
+  access: Access,
   record: TRecord,
   runContext: TRunContext,
   fallbackDescription: string,
@@ -70,7 +71,7 @@ function mapRegistryChildren<TRecord extends object, TRunContext>(
   return children
     .filter(
       (child) =>
-        (child.isAllowedForRole ? child.isAllowedForRole(role) : true) &&
+        (child.isAllowed ? child.isAllowed(access) : true) &&
         (child.isEnabled ? child.isEnabled(record) : true),
     )
     .map((child) => {
@@ -81,7 +82,7 @@ function mapRegistryChildren<TRecord extends object, TRunContext>(
         icon: child.icon,
         description: child.description ?? fallbackDescription,
         destructive: child.destructive,
-        children: mapRegistryChildren(nested, role, record, runContext, fallbackDescription),
+        children: mapRegistryChildren(nested, access, record, runContext, fallbackDescription),
         onSelect: () => {
           executeEntityAction(child, record, runContext)
         },
@@ -99,19 +100,19 @@ function showDisabled<TRecord, TRunContext>(
 
 export function mapRegistryActionsToPalette<TRecord extends object, TRunContext>(
   definitions: EntityActionDefinition<TRecord, TRunContext>[],
-  role: string | undefined,
+  access: Access,
   record: TRecord,
   runContext: TRunContext,
   describe: (definition: EntityActionDefinition<TRecord, TRunContext>) => string,
 ): PaletteContextAction[] {
   return definitions.flatMap((definition) => {
-    if (!definition.isAllowedForRole(role)) return []
+    if (!definition.isAllowed(access)) return []
     const enabled = definition.isEnabled(record)
     if (!enabled && !showDisabled(definition, record)) return []
 
     const description = describe(definition)
     const rawChildren = resolveEntityActionChildren(definition.children, record, runContext)
-    const children = mapRegistryChildren(rawChildren, role, record, runContext, description)
+    const children = mapRegistryChildren(rawChildren, access, record, runContext, description)
     if (definition.children && (!children || children.length === 0)) return []
 
     return [
@@ -134,76 +135,76 @@ export function mapRegistryActionsToPalette<TRecord extends object, TRunContext>
 
 export function buildWorkshopOrderPaletteContextActions<TRunContext>(
   definitions: EntityActionDefinition<WorkshopOrderListRow, TRunContext>[],
-  role: string | undefined,
+  access: Access,
   order: WorkshopOrder,
   runContext: TRunContext,
   t: TFunction<'nav'>,
 ): PaletteContextAction[] {
   const record = workshopOrderToListRow(order)
-  return mapRegistryActionsToPalette(definitions, role, record, runContext, () =>
+  return mapRegistryActionsToPalette(definitions, access, record, runContext, () =>
     t('globalSearch.contextActions.workOrder', { orderNo: record.orderNo }),
   )
 }
 
 export function buildCustomerPaletteContextActions<TRunContext>(
   definitions: EntityActionDefinition<CustomerListRow, TRunContext>[],
-  role: string | undefined,
+  access: Access,
   customer: Customer,
   runContext: TRunContext,
   t: TFunction<'nav'>,
 ): PaletteContextAction[] {
-  return mapRegistryActionsToPalette(definitions, role, customer, runContext, () =>
+  return mapRegistryActionsToPalette(definitions, access, customer, runContext, () =>
     t('globalSearch.contextActions.customer'),
   )
 }
 
 export function buildSalesOrderPaletteContextActions<TRunContext>(
   definitions: EntityActionDefinition<SalesOrder, TRunContext>[],
-  role: string | undefined,
+  access: Access,
   salesOrder: SalesOrder,
   runContext: TRunContext,
   t: TFunction<'nav'>,
 ): PaletteContextAction[] {
-  return mapRegistryActionsToPalette(definitions, role, salesOrder, runContext, () =>
+  return mapRegistryActionsToPalette(definitions, access, salesOrder, runContext, () =>
     t('globalSearch.contextActions.salesOrder', { orderNo: salesOrder.order_number }),
   )
 }
 
 export function buildVehiclePaletteContextActions<TRunContext>(
   definitions: EntityActionDefinition<VehicleListRow, TRunContext>[],
-  role: string | undefined,
+  access: Access,
   vehicle: Vehicle,
   runContext: TRunContext,
   t: TFunction<'nav'>,
 ): PaletteContextAction[] {
   const record = vehicleToListRow(vehicle)
-  return mapRegistryActionsToPalette(definitions, role, record, runContext, () =>
+  return mapRegistryActionsToPalette(definitions, access, record, runContext, () =>
     t('globalSearch.contextActions.vehicle', { vehicle: record.vehicle }),
   )
 }
 
 export function buildEstimatePaletteContextActions<TRunContext>(
   definitions: EntityActionDefinition<EstimateActionRecord, TRunContext>[],
-  role: string | undefined,
+  access: Access,
   estimate: WorkshopEstimateVersionDetail,
   runContext: TRunContext,
   t: TFunction<'nav'>,
 ): PaletteContextAction[] {
   const record = estimateVersionToActionRecord(estimate)
-  return mapRegistryActionsToPalette(definitions, role, record, runContext, () =>
+  return mapRegistryActionsToPalette(definitions, access, record, runContext, () =>
     t('globalSearch.contextActions.estimate', { number: record.estimate_number, version: record.version }),
   )
 }
 
 export function buildCreditNotePaletteContextActions(
   definitions: EntityActionDefinition<CreditNoteActionRecord, CreditNoteRowActionContext>[],
-  role: string | undefined,
+  access: Access,
   creditNote: CreditNoteResponseDto,
   runContext: CreditNoteRowActionContext,
   t: TFunction<'nav'>,
 ): PaletteContextAction[] {
-  const record = creditNoteToActionRecord(creditNote, role)
-  return mapRegistryActionsToPalette(definitions, role, record, runContext, () =>
+  const record = creditNoteToActionRecord(creditNote, access)
+  return mapRegistryActionsToPalette(definitions, access, record, runContext, () =>
     t('globalSearch.contextActions.creditNote', {
       number: record.creditNumber ?? creditNote.id.slice(0, 8),
     }),

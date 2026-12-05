@@ -1,4 +1,5 @@
 import { DryRunStorage } from '../dry-run/dry-run.storage.js';
+import { writeLogActor } from './mcp-write-pipeline.actor.js';
 import type { WouldChangeItem } from '../dry-run/dry-run.types.js';
 import type { McpWriteCommandClaim } from './mcp-write-command-idempotency.service.js';
 import type { McpWritePipelineCommitDeps } from './mcp-write-pipeline.commit-deps.js';
@@ -22,9 +23,7 @@ export async function executeMcpWrite(
     return await deps.prisma.$transaction(async (tx) => {
       const record = await deps.agentActionLog.recordInTransaction(
         {
-          actorType: 'AGENT',
-          agentId: call.context.agentId,
-          onBehalfOfUserId: call.context.onBehalfOfUserId,
+          ...writeLogActor(call.context),
           actionType: call.actionType,
           tier: call.tier,
           status: 'EXECUTED',

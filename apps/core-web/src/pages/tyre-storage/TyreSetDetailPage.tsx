@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -7,7 +8,7 @@ import { formatTyreSetStatusLabel } from '@/lib/i18n/enum-labels'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { useTyreSet, type TyreSet } from '@/api/tyre-storage'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { useMySites, type MeSite } from '@/api/sites'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import {
@@ -32,7 +33,7 @@ type ActionKind = 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
 
 type TyreSetHeaderProps = {
   tyreSet: TyreSet
-  role: string | undefined
+  access: Access
   runContext: TyreSetRowActionContext
   setEditOpen: (open: boolean) => void
   setAction: (action: ActionKind) => void
@@ -40,29 +41,29 @@ type TyreSetHeaderProps = {
 
 function TyreSetInspectionAction({
   tyreSet,
-  role,
+  access,
   runContext,
 }: {
   tyreSet: TyreSet
-  role: string | undefined
+  access: Access
   runContext: TyreSetRowActionContext
 }) {
   const { t } = useTranslation('workshop')
   const inspectionAction = createTyreSetTyreMeasurementAction(t)
-  if (!canInspectTyreSet(inspectionAction, role, tyreSet)) return null
+  if (!canInspectTyreSet(inspectionAction, access, tyreSet)) return null
 
   return (
     <RegistryActionButton
       action={inspectionAction}
       record={tyreSet}
       runContext={runContext}
-      role={role}
+      access={access}
       className="min-h-11"
     />
   )
 }
 
-function TyreSetHeader({ tyreSet, role, runContext, setEditOpen, setAction }: TyreSetHeaderProps) {
+function TyreSetHeader({ tyreSet, access, runContext, setEditOpen, setAction }: TyreSetHeaderProps) {
   const { t } = useTranslation('inventory')
   const detailActions = useMemo(() => createTyreSetDetailActions(t), [t])
   const [editAction, printTagAction, checkInAction, checkOutAction, moveAction, disposeAction] =
@@ -77,7 +78,7 @@ function TyreSetHeader({ tyreSet, role, runContext, setEditOpen, setAction }: Ty
     [setAction, setEditOpen],
   )
 
-  usePublishCurrentRecordActions('tyre_set', tyreSet, detailActions, detailContext, role, tyreSet.label)
+  usePublishCurrentRecordActions('tyre_set', tyreSet, detailActions, detailContext, access, tyreSet.label)
 
   return (
     <div className="no-print flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
@@ -103,18 +104,18 @@ function TyreSetHeader({ tyreSet, role, runContext, setEditOpen, setAction }: Ty
           action={editAction}
           record={tyreSet}
           runContext={detailContext}
-          role={role}
+          access={access}
           variant="outline"
           className="min-h-11"
         />
         <LazyNamespaceContentGate namespaces={['workshop']}>
-          <TyreSetInspectionAction tyreSet={tyreSet} role={role} runContext={runContext} />
+          <TyreSetInspectionAction tyreSet={tyreSet} access={access} runContext={runContext} />
         </LazyNamespaceContentGate>
         <RegistryActionButton
           action={printTagAction}
           record={tyreSet}
           runContext={detailContext}
-          role={role}
+          access={access}
           variant="outline"
           className="min-h-11"
         />
@@ -122,7 +123,7 @@ function TyreSetHeader({ tyreSet, role, runContext, setEditOpen, setAction }: Ty
           action={checkInAction}
           record={tyreSet}
           runContext={detailContext}
-          role={role}
+          access={access}
           variant="default"
           className="min-h-11"
         />
@@ -130,7 +131,7 @@ function TyreSetHeader({ tyreSet, role, runContext, setEditOpen, setAction }: Ty
           action={checkOutAction}
           record={tyreSet}
           runContext={detailContext}
-          role={role}
+          access={access}
           variant="default"
           className="min-h-11"
         />
@@ -138,7 +139,7 @@ function TyreSetHeader({ tyreSet, role, runContext, setEditOpen, setAction }: Ty
           action={moveAction}
           record={tyreSet}
           runContext={detailContext}
-          role={role}
+          access={access}
           variant="secondary"
           className="min-h-11"
         />
@@ -146,7 +147,7 @@ function TyreSetHeader({ tyreSet, role, runContext, setEditOpen, setAction }: Ty
           action={disposeAction}
           record={tyreSet}
           runContext={detailContext}
-          role={role}
+          access={access}
           variant="destructive"
           className="min-h-11"
         />
@@ -316,10 +317,10 @@ function siteNameForSet(sites: MeSite[] | undefined, siteId: string): string | u
 
 function canInspectTyreSet(
   action: ReturnType<typeof createTyreSetTyreMeasurementAction>,
-  role: string | undefined,
+  access: Access,
   tyreSet: TyreSet | undefined,
 ): boolean {
-  return action.isAllowedForRole(role) && Boolean(tyreSet && action.isEnabled(tyreSet))
+  return action.isAllowed(access) && Boolean(tyreSet && action.isEnabled(tyreSet))
 }
 
 function TyreSetDetailLoading() {
@@ -350,7 +351,7 @@ function TyreSetDetailLoadError({ onRetry }: { onRetry: () => void }) {
 type TyreSetDetailViewProps = {
   tyreSet: TyreSet
   siteName: string | undefined
-  role: string | undefined
+  access: Access
   canWrite: boolean
   canInspect: boolean
   activeAction: ActionKind | null
@@ -365,7 +366,7 @@ type TyreSetDetailViewProps = {
 function TyreSetDetailView({
   tyreSet,
   siteName,
-  role,
+  access,
   canWrite,
   canInspect,
   activeAction,
@@ -380,7 +381,7 @@ function TyreSetDetailView({
     <div className="space-y-6 tyre-set-detail">
       <TyreSetHeader
         tyreSet={tyreSet}
-        role={role}
+        access={access}
         runContext={{ navigate, currentSearch }}
         setEditOpen={setEditOpen}
         setAction={setAction}
@@ -425,10 +426,10 @@ export default function TyreSetDetailPage() {
   const [editOpen, setEditOpen] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
   const navigate = useNavigate()
-  const role = useAuthSession().data?.activeRole
+  const access = useAccess()
   const { data: sites } = useMySites()
-  const canWrite = canWriteTyreSet(role)
-  const canInspect = canRecordTyreMeasurement(role) && Boolean(tyreSet?.vehicleId)
+  const canWrite = canWriteTyreSet(access)
+  const canInspect = canRecordTyreMeasurement(access) && Boolean(tyreSet?.vehicleId)
   const isInspectionUrl = searchParams.get('action') === 'recordTyreMeasurement'
   const activeAction = isInspectionUrl && canInspect ? 'inspect' : action
   const closeAction = () => {
@@ -456,7 +457,7 @@ export default function TyreSetDetailPage() {
     <TyreSetDetailView
       tyreSet={tyreSet}
       siteName={siteNameForSet(sites, tyreSet.siteId)}
-      role={role}
+      access={access}
       canWrite={canWrite}
       canInspect={canInspect}
       activeAction={activeAction}

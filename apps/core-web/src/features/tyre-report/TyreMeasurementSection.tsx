@@ -1,5 +1,7 @@
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { Access } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { useCreateTyreMeasurement, useOrderTyreMediaList, useTyreMeasurements, uploadOrderTyreMedia, type TyreMeasurementParent } from '@/api/tyre-measurements'
 import { useGenerateWorkshopPdf } from '@/api/workshop'
@@ -88,7 +90,7 @@ function OrderTyreSection({
   orderId,
   parent,
   readOnly,
-  role,
+  access,
   siteId,
   mediaUrls,
   onFormStateChange,
@@ -96,7 +98,7 @@ function OrderTyreSection({
   orderId: string
   parent: TyreMeasurementParent
   readOnly: boolean
-  role?: string
+  access: Access
   siteId?: string | null
   mediaUrls: Record<string, string>
   onFormStateChange?: (state: TyreMeasurementFormState) => void
@@ -126,7 +128,7 @@ function OrderTyreSection({
             action={createWorkshopOrderTyreMeasurementAction(t)}
             record={{ id: orderId }}
             runContext={{ navigate, generatePdf, t }}
-            role={role}
+            access={access}
             className="min-h-11"
           />
         )}
@@ -207,8 +209,8 @@ export function TyreMeasurementSection({
   mediaUrls = {},
 }: Props) {
   const session = useAuthSession().data
-  const role = session?.activeRole
-  if (!canRecordTyreMeasurement(role)) return null
+  const access = useAccess()
+  if (!canRecordTyreMeasurement(access)) return null
 
   if (parent.kind === 'order') {
     return (
@@ -216,7 +218,7 @@ export function TyreMeasurementSection({
         orderId={orderId}
         parent={parent}
         readOnly={readOnly}
-        role={role}
+        access={access}
         siteId={session?.activeSiteId}
         mediaUrls={mediaUrls}
         onFormStateChange={onFormStateChange}

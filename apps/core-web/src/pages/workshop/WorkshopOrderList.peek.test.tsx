@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import WorkshopOrderList from './WorkshopOrderList'
 import * as workshopApi from '@/api/workshop'
 import { DashboardWidgetsProvider } from '@/features/dashboard-widgets/DashboardWidgetsProvider'
@@ -22,9 +23,7 @@ vi.mock('@/api/workshop', async (importOriginal) => {
     useUpdateWorkshopTask: vi.fn(),
   }
 })
-vi.mock('@/auth/AuthProvider', () => ({
-  useAuth: () => ({ claims: { role: 'ADMIN' } }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/components/workshop/WorkshopOrderIntakeDialog', () => ({
   WorkshopOrderIntakeDialog: () => null,
 }))

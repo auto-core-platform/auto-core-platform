@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { accessForRole } from '@/access/test-access'
 import { fetchWithAuth } from '@/api/client'
 import { INTERACTION_LOADING_TIMINGS } from '@/features/interaction/loading-timings'
 import { SavedViewsProvider } from '@/features/saved-views/SavedViewsProvider'
@@ -22,6 +23,7 @@ vi.mock('@/api/inventory', async () => {
   }
 })
 const authSession = vi.hoisted(() => ({ activeSiteId: null as string | null }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({ data: { userId: 'user-1', activeRole: 'ADMIN', activeSiteId: authSession.activeSiteId } }),
 }))

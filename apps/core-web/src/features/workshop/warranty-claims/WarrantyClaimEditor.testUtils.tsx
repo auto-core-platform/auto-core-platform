@@ -3,6 +3,7 @@ import { cleanup, render } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, vi } from "vitest";
+import { accessForRole } from "@/access/test-access";
 import { fetchWithAuth } from "@/api/client";
 import type { WarrantyClaim, WorkshopTask } from "@/api/types";
 import { toast } from "sonner";
@@ -107,7 +108,7 @@ export function renderEditor(
       claim={claim}
       tasks={options.orderTasks ?? tasks}
       lineClaimedElsewhere={options.lineClaimedElsewhere ?? new Map()}
-      activeRole="SALES"
+      access={accessForRole("SALES")}
     />,
     { wrapper: queryClientWrapper(queryClient) },
   );

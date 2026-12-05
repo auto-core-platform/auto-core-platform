@@ -44,7 +44,10 @@ describe('McpWriteCommandIdempotencyService', () => {
     };
     agentProposal: { findFirst: jest.Mock };
   };
-  let siteContext: { resolveSiteId: jest.Mock; listAuthorizedSiteIds: jest.Mock };
+  let siteContext: {
+    resolveSiteId: jest.Mock;
+    listAuthorizedSiteIds: jest.Mock;
+  };
   let tenantContext: { getTenantId: jest.Mock };
 
   const context = { agentId: 'mcp:other-session', onBehalfOfUserId: 'user-1' };
@@ -165,12 +168,12 @@ describe('McpWriteCommandIdempotencyService', () => {
       count: 0,
     });
 
-    expect(
-      await service.tryReclaimStaleInFlight('receipt-1', 'tenant-1'),
-    ).toBe(true);
-    expect(
-      await service.tryReclaimStaleInFlight('receipt-1', 'tenant-1'),
-    ).toBe(false);
+    expect(await service.tryReclaimStaleInFlight('receipt-1', 'tenant-1')).toBe(
+      true,
+    );
+    expect(await service.tryReclaimStaleInFlight('receipt-1', 'tenant-1')).toBe(
+      false,
+    );
   });
 
   it('does not replay from another tenant', async () => {
@@ -248,5 +251,79 @@ describe('McpWriteCommandIdempotencyService', () => {
         originalTraceId: 'trace-new',
       }),
     ).rejects.toBeInstanceOf(ConflictException);
+  });
+  describe('with an API key principal', () => {
+    const keyReceipt = {
+      ...baseReceipt,
+      on_behalf_of_user_id: null,
+      api_key_id: 'key-1',
+      agent_id: 'api_key:key-1',
+      tool_name: 'public_api_appointment',
+      response_json: {
+        tool: 'public_api_appointment',
+        tier: 'PROPOSE',
+        status: 'needs_approval',
+        would_change: [],
+        pending_action_id: 'proposal-1',
+      },
+    };
+    const begin = (apiKeyId: string, siteId = 'site-1') =>
+      service.beginOrReplay({
+        commandId: keyReceipt.command_id,
+        toolName: 'public_api_appointment',
+        argsFingerprint: 'fp-1',
+        context: { agentId: `api_key:${apiKeyId}`, apiKeyId, siteId },
+        originalTraceId: '00000000-0000-4000-8000-000000000100',
+      });
+
+    it('claims a receipt for the key with no user id and the body site', async () => {
+      prisma.mcpWriteCommandReceipt.findFirst.mockResolvedValue(null);
+      prisma.mcpWriteCommandReceipt.create.mockResolvedValue({
+        id: 'receipt-2',
+      });
+
+      await begin('key-1');
+
+      expect(
+        prisma.mcpWriteCommandReceipt.create.mock.calls[0][0].data,
+      ).toEqual(
+        expect.objectContaining({
+          api_key_id: 'key-1',
+          on_behalf_of_user_id: null,
+          site_id: 'site-1',
+          tool_name: 'public_api_appointment',
+        }),
+      );
+      expect(siteContext.resolveSiteId).not.toHaveBeenCalled();
+    });
+
+    it('replays the receipt of the same key without checking site memberships', async () => {
+      prisma.mcpWriteCommandReceipt.findFirst.mockResolvedValue(keyReceipt);
+
+      const gate = await begin('key-1');
+
+      expect(gate.kind).toBe('replay');
+      expect(siteContext.listAuthorizedSiteIds).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['another key', 'key-2', 'site-1'],
+      ['another site', 'key-1', 'site-2'],
+    ])(
+      'answers %s with a 409 that names no owner',
+      async (_name, key, site) => {
+        prisma.mcpWriteCommandReceipt.findFirst.mockResolvedValue(keyReceipt);
+
+        const error: unknown = await begin(key, site).catch((e: unknown) => e);
+
+        expect(error).toBeInstanceOf(ConflictException);
+        expect((error as ConflictException).getResponse()).toMatchObject({
+          code: MCP_COMMAND_IDEMPOTENCY_CONFLICT,
+        });
+        expect(
+          JSON.stringify((error as ConflictException).getResponse()),
+        ).not.toContain('key-1');
+      },
+    );
   });
 });

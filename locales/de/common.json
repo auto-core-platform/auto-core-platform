@@ -570,5 +570,9 @@
       "from": "Von",
       "to": "Bis"
     }
+  },
+  "access": {
+    "none": "Kein Zugriff",
+    "loadFailed": "Zugriff konnte nicht geladen werden."
   }
 }

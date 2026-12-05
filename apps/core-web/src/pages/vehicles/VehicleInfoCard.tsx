@@ -1,7 +1,7 @@
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
 import { createVehiclePageActions } from '@/features/actions/customer-vehicle-page-actions'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { LazyNamespaceContentGate } from '@/features/i18n/LazyNamespaceContentGate'
@@ -41,7 +41,7 @@ type EditableFieldConfig = {
 
 function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
   const { t } = useTranslation('vehicles')
-  const role = useAuthSession().data?.activeRole
+  const access = useAccess()
   const actionNavigation = useRecordActionNavigation()
   return (
     <div className='pt-3 border-t'>
@@ -53,7 +53,7 @@ function VehicleCustomerAssignment({ vehicle }: VehicleInfoCardProps) {
           action={createVehiclePageActions(t).changeCustomer}
           record={vehicle}
           runContext={actionNavigation}
-          role={role}
+          access={access}
         />
       </div>
       {vehicle.customer ? (

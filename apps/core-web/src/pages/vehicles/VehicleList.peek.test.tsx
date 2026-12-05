@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import VehicleList from './VehicleList'
 import * as vehiclesApi from '@/api/vehicles'
 import { vehicleKeys } from '@/api/vehicles'
@@ -78,9 +79,7 @@ vi.mock('@/api/inventory', async (importOriginal) => {
 vi.mock('@/api/locations', () => ({
   useLocations: vi.fn(() => ({ data: [], isLoading: false })),
 }))
-vi.mock('@/auth/AuthProvider', () => ({
-  useAuth: () => ({ claims: { role: 'ADMIN' } }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/components/vehicles/VehicleDialog', () => ({
   VehicleDialog: () => null,
 }))

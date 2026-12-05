@@ -7,17 +7,19 @@ import {
 } from '../workshop/workshop-estimate-send-propose.preview.js';
 import type { WorkshopEstimateSendProposeService } from '../workshop/workshop-estimate-send-propose.service.js';
 import type { McpWriteCall } from './mcp-write-pipeline.types.js';
-import type { McpWriteToolName } from './mcp.constants.js';
+import type { McpWriteExecutionName } from './mcp-write-pipeline.types.js';
 import { requestWorkshopMediaUploadInputSchema } from '../mechanic/mechanic-finding-propose.schema.js';
 import { generateWeeklyReportPdfInputSchema } from '../reports/weekly-report/weekly-report-mcp.schema.js';
 
-const DRY_RUN_PREVIEW_TOOLS = new Set<McpWriteToolName>([
+const DRY_RUN_PREVIEW_TOOLS = new Set<McpWriteExecutionName>([
   'propose_estimate_send',
   'request_workshop_media_upload',
   'generate_weekly_report_pdf',
 ]);
 
-export function usesDedicatedDryRunPreview(tool: McpWriteToolName): boolean {
+export function usesDedicatedDryRunPreview(
+  tool: McpWriteExecutionName,
+): boolean {
   return DRY_RUN_PREVIEW_TOOLS.has(tool);
 }
 

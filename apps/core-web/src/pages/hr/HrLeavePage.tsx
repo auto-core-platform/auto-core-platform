@@ -5,7 +5,7 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Link } from 'react-router-dom'
 import { toast } from 'sonner'
 
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import type { Employee } from '@/api/employees'
 import { useEmployees } from '@/api/employees'
 import {
@@ -114,13 +114,12 @@ export default function HrLeavePage() {
   const { t } = useTranslation('hr')
   useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 
-  const sessionQuery = useAuthSession()
   const hrMeQuery = useHrMe()
   const meScheduleQuery = useEmployeeWorkSchedule(hrMeQuery.data?.employee.id ?? null)
   const timezone = hrMeQuery.data?.timezone ?? DEFAULT_TIMEZONE
-  const activeRole = sessionQuery.data?.activeRole
-  const isManager = canManageHr(activeRole)
-  const showsTeamLeave = canViewTeamLeave(activeRole)
+  const access = useAccess()
+  const isManager = canManageHr(access)
+  const showsTeamLeave = canViewTeamLeave(access)
   const tenantToday = getTenantDate(timezone)
   const [month, setMonth] = useState(() => getTenantMonth(DEFAULT_TIMEZONE))
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -218,7 +217,6 @@ export default function HrLeavePage() {
     setSelectedEndOn(endOn)
     setSheetOpen(true)
   }, [hrMeQuery.data?.employee.id, leaveEmployees])
-  const role = activeRole ?? undefined
   const handleBookLeave = useCallback(() => openCreateSheet(), [openCreateSheet])
   const shiftMonthBy = useCallback((offset: number) => setMonth((current) => shiftMonth(current, offset)), [])
   const { leaveActions, leaveRunContext, leaveCancelActions } = useHrLeaveRegistryActions({
@@ -227,7 +225,7 @@ export default function HrLeavePage() {
     showsTeamLeave,
     openCreateSheet: handleBookLeave,
     shiftMonthBy,
-    role,
+    access,
     bookings: pagedBookings,
     isManager,
     employeeId: hrMeQuery.data?.employee.id,
@@ -260,7 +258,7 @@ export default function HrLeavePage() {
             action={leaveActions.book}
             record={{}}
             runContext={leaveRunContext}
-            role={role}
+            access={access}
             variant='default'
             showIcon={false}
           />
@@ -307,7 +305,7 @@ export default function HrLeavePage() {
                 action={leaveActions.previousMonth}
                 record={{}}
                 runContext={leaveRunContext}
-                role={role}
+                access={access}
                 variant='outline'
                 size='sm'
                 showIcon={false}
@@ -317,7 +315,7 @@ export default function HrLeavePage() {
                 action={leaveActions.nextMonth}
                 record={{}}
                 runContext={leaveRunContext}
-                role={role}
+                access={access}
                 variant='outline'
                 size='sm'
                 showIcon={false}
@@ -338,7 +336,6 @@ export default function HrLeavePage() {
         <LeaveBookingSheet
           open={sheetOpen}
           onOpenChange={setSheetOpen}
-          activeRole={activeRole}
           employee={selectedEmployee}
           employees={leaveEmployees}
           timezone={timezone}

@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next'
 import { Ban, Check, PackageCheck, Plus, RotateCcw, Truck, X } from 'lucide-react'
 
+import { can } from '@/access/access'
 import type { StockTransfer } from '@/api/stock-transfers'
 import type { TransferAccess } from '@/pages/stock-transfers/stock-transfer-detail-logic'
 import {
@@ -21,7 +22,7 @@ export function createStockTransferCreateAction(
     kind: 'dialog',
     label: t('stockTransfers.list.newTransfer'),
     icon: Plus,
-    isAllowedForRole: canCreateStockTransfer,
+    isAllowed: canCreateStockTransfer,
     isEnabled: () => true,
     run: (_record, { openCreate }) => {
       openCreate()
@@ -61,7 +62,7 @@ export function createStockTransferDetailActions(
       kind: 'run',
       label: t('inventory:actions.approve'),
       icon: Check,
-      isAllowedForRole: canApproveOrRejectStockTransferRole,
+      isAllowed: canApproveOrRejectStockTransferRole,
       isEnabled: (record) => record.access.canApprove && !record.approvePending,
       whenUnavailable: (record) => (record.access.canApprove ? 'disable' : 'hide'),
       run: (record, context) => context.approve(record),
@@ -71,7 +72,7 @@ export function createStockTransferDetailActions(
       kind: 'dialog',
       label: t('inventory:actions.reject'),
       icon: X,
-      isAllowedForRole: canApproveOrRejectStockTransferRole,
+      isAllowed: (access) => can(access, 'stock.transfer.reject'),
       isEnabled: (record) => record.access.canApprove,
       run: (_record, context) => {
         context.openRejectDialog()
@@ -82,7 +83,7 @@ export function createStockTransferDetailActions(
       kind: 'dialog',
       label: t('common:actions.cancel'),
       icon: Ban,
-      isAllowedForRole: (role) => role !== '',
+      isAllowed: (access) => can(access, 'stock.transfer.cancel'),
       isEnabled: (record) => record.access.canCancel,
       run: (_record, context) => {
         context.openCancelDialog()
@@ -93,7 +94,7 @@ export function createStockTransferDetailActions(
       kind: 'run',
       label: t('inventory:actions.ship'),
       icon: Truck,
-      isAllowedForRole: (role) => role !== '',
+      isAllowed: (access) => can(access, 'stock.transfer.ship'),
       isEnabled: (record) => record.access.canShip && record.shipReady && !record.shipPending,
       whenUnavailable: (record) => (record.access.canShip ? 'disable' : 'hide'),
       run: (record, context) => context.ship(record),
@@ -103,7 +104,7 @@ export function createStockTransferDetailActions(
       kind: 'run',
       label: t('inventory:actions.receiveStock'),
       icon: PackageCheck,
-      isAllowedForRole: (role) => role !== '',
+      isAllowed: (access) => can(access, 'stock.transfer.receive'),
       isEnabled: (record) => record.access.canReceive && !record.receivePending,
       whenUnavailable: (record) => (record.access.canReceive ? 'disable' : 'hide'),
       run: (record, context) => context.receive(record),
@@ -113,7 +114,7 @@ export function createStockTransferDetailActions(
       kind: 'run',
       label: t('inventory:actions.returnUnreceived'),
       icon: RotateCcw,
-      isAllowedForRole: (role) => role !== '',
+      isAllowed: (access) => can(access, 'stock.transfer.return'),
       isEnabled: (record) => record.access.canReturn && !record.returnPending,
       whenUnavailable: (record) => (record.access.canReturn ? 'disable' : 'hide'),
       run: (record, context) => context.returnUnreceived(record),

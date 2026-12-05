@@ -27,7 +27,7 @@ export function createVehicleRowActions(
       label: t('list.actions.open'),
       icon: ExternalLink,
       shortcutKey: 'o',
-      isAllowedForRole: canOpenVehicle,
+      isAllowed: canOpenVehicle,
       isEnabled: () => true,
       run: (row, { navigate }) => {
         navigate(APP_ROUTE_PATHS.vehicleDetail.replace(':id', row.id))
@@ -45,7 +45,7 @@ export function createVehiclePickerlContactAction<TRecord extends { id: string }
     kind: 'dialog',
     label: t('pickerlDue.recordContact'),
     icon: Phone,
-    isAllowedForRole: canRecordVehicleInspection,
+    isAllowed: canRecordVehicleInspection,
     isEnabled: () => true,
     run: (row) => {
       onRecordContact?.(row)

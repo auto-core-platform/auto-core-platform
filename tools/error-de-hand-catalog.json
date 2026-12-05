@@ -628,5 +628,10 @@
   "ONLINE_BOOKING_OTP_INVALID": "Der Code ist nicht korrekt.",
   "ONLINE_BOOKING_REQUEST_GONE": "Diese Anfrage ist nicht mehr verfügbar.",
   "ONLINE_BOOKING_SLOT_TAKEN": "Dieser Termin ist nicht mehr frei. Bitte wählen Sie einen anderen.",
-  "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben."
+  "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben.",
+  "PUBLIC_API_APPOINTMENT_INVALID": "Der Terminwunsch ist ungültig (Zeitraster, Öffnungszeiten, Vorlauf oder Terminart).",
+  "PUBLIC_API_SLOT_UNAVAILABLE": "Für diesen Zeitraum ist kein Platz frei.",
+  "PUBLIC_API_SITE_INVALID": "Der Standort fehlt oder ist nicht aktiv.",
+  "IDEMPOTENCY_KEY_REQUIRED": "Der Wiederholschutz-Schlüssel fehlt oder ist keine gültige UUID.",
+  "MCP_COMMAND_IDEMPOTENCY_CONFLICT": "Dieser Wiederholschutz-Schlüssel wurde bereits mit anderen Daten verwendet."
 }

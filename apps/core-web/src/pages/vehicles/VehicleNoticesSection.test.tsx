@@ -2,7 +2,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { toast } from 'sonner'
-import * as authSession from '@/api/auth-session'
+import * as useAccessModule from '@/access/use-access'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import * as noticesApi from '@/api/vehicle-notices'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { requestEntityActionConfirm } from '@/features/actions/action-confirm-host'
@@ -10,7 +12,7 @@ import { deVehicles } from '@/test/de-vehicles'
 import { VehicleNoticesSection } from './VehicleNoticesSection'
 
 vi.mock('@/api/vehicle-notices')
-vi.mock('@/api/auth-session')
+vi.mock('@/access/use-access')
 vi.mock('@/features/actions/action-confirm-host', () => ({ requestEntityActionConfirm: vi.fn() }))
 vi.mock('./NoticeResolveDialog', () => ({
   NoticeResolveDialog: ({
@@ -48,8 +50,8 @@ const notice = (overrides: Record<string, unknown> = {}) =>
 
 const resolveMutation = vi.fn()
 
-function setup(role: string, state: Record<string, unknown>) {
-  vi.mocked(authSession.useAuthSession).mockReturnValue({ data: { activeRole: role } } as never)
+function setup(role: FixtureRole, state: Record<string, unknown>) {
+  vi.mocked(useAccessModule.useAccess).mockReturnValue(accessForRole(role))
   vi.mocked(noticesApi.useVehicleNotices).mockReturnValue({ isError: false, isSuccess: false, ...state } as never)
   vi.mocked(noticesApi.useResolveVehicleNotice).mockReturnValue({
     mutateAsync: resolveMutation,
@@ -162,7 +164,7 @@ describe('VehicleNoticesSection', () => {
     ['vehicle.noticeAdd', 'create'],
     ['vehicle.noticeEdit.n2', 'edit:n-2'],
   ])('opens the dialog for the Cmd+K link %s', (actionId, expected) => {
-    vi.mocked(authSession.useAuthSession).mockReturnValue({ data: { activeRole: 'OWNER' } } as never)
+    vi.mocked(useAccessModule.useAccess).mockReturnValue(accessForRole('OWNER'))
     vi.mocked(noticesApi.useVehicleNotices).mockReturnValue({
       isError: false,
       isSuccess: true,

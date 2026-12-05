@@ -1,5 +1,6 @@
 import { ConflictException, ForbiddenException } from '@nestjs/common';
 import { AgentPolicyTier } from '@prisma/client';
+import { writeLogActor } from './mcp-write-pipeline.actor.js';
 import type { WouldChangeItem } from '../dry-run/dry-run.types.js';
 import { MCP_AGENT_FACING_CODES } from './mcp.constants.js';
 import { effectiveMcpWriteTier } from './mcp-write-tier.util.js';
@@ -31,7 +32,11 @@ export async function evaluateMcpWritePolicy(
       call.execution.policyActionType,
       policyContext,
     );
-    call.tier = effectiveMcpWriteTier(call.execution.toolName, evaluation.tier);
+    call.tier = effectiveMcpWriteTier(
+      call.execution.toolName,
+      evaluation.tier,
+      call.context,
+    );
     call.reasons = evaluation.reasons;
   } catch (error) {
     await recordMcpWriteFailure(deps, call, error);
@@ -44,9 +49,7 @@ export async function refuseMcpWrite(
   call: McpWriteCall,
 ): Promise<never> {
   await deps.agentActionLog.record({
-    actorType: 'AGENT',
-    agentId: call.context.agentId,
-    onBehalfOfUserId: call.context.onBehalfOfUserId,
+    ...writeLogActor(call.context),
     actionType: call.actionType,
     tier: call.tier,
     status: MCP_AGENT_FACING_CODES.refusedLogStatus,
