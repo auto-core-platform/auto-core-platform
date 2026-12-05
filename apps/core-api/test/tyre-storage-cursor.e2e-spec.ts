@@ -18,6 +18,7 @@ import {
   type TestTenantResult,
 } from './tenant-test-utils.js';
 import { teardownTestApp } from './test-lifecycle.js';
+import { testTyreSetNumber } from './tyre-set-number-fixture.js';
 
 const SETS = '/api/tyre-sets';
 const COUNT = '/api/tyre-sets/capped-count';
@@ -112,6 +113,7 @@ describe('Tyre storage cursor list (AUT-962 e2e)', () => {
         tenant_id: tenant.tenantId,
         site_id: row.site_id ?? siteId,
         customer_id: customerId,
+        number: testTyreSetNumber(),
         label: `Set ${++setSeq}`,
         season: row.season ?? TyreSeason.WINTER,
         status: row.status ?? TyreSetStatus.IN_STORAGE,
@@ -295,6 +297,7 @@ describe('Tyre storage cursor list (AUT-962 e2e)', () => {
         tenant_id: otherTenant.tenantId,
         site_id: otherSite.id,
         customer_id: foreignCustomer.id,
+        number: testTyreSetNumber(),
         label: 'FOREIGN',
         season: TyreSeason.SUMMER,
       },
