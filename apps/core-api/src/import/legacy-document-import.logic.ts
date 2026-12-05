@@ -36,7 +36,8 @@ const COST_BEARERS = ['CUSTOMER', 'WARRANTY', 'GOODWILL', 'INTERNAL'] as const;
 const MAX_MONEY_CENTS = 9_999_999_999n;
 const MAX_INT = 2_147_483_647;
 const SIGNED_MONEY = /^-?(0|[1-9]\d{0,17})\.\d{2}$/;
-const SIGNED_QTY = /^-?(0|[1-9]\d{0,17})\.\d{3}$/;
+/** Matches Decimal(10,3): at most 7 integer digits. */
+const SIGNED_QTY = /^-?(0|[1-9]\d{0,6})\.\d{3}$/;
 const PCT = /^(0|[1-9]\d?|100)\.\d{2}$/;
 
 export type VatBucket = {

@@ -151,6 +151,7 @@ describe('legacy line normalization', () => {
     [{ gross: '119.00' }, 'gross'],
     [{ quantity: '1' }, 'quantity'],
     [{ quantity: '0.000' }, 'quantity'],
+    [{ quantity: '10000000.000' }, 'quantity'],
     [{ line_type: 'OTHER' }, 'line_type'],
     [{ vat_rate: '120.00' }, 'vat_rate'],
   ])('rejects %j', (override, field) => {

@@ -602,7 +602,7 @@
   "CUSTOMER_BILL_TO_SELF": "Der Kunde kann nicht sein eigener Rechnungsempfänger sein.",
   "CUSTOMER_BILL_TO_CHAIN": "Der Rechnungsempfänger hat selbst einen Rechnungsempfänger oder ist schon Rechnungsempfänger.",
   "CUSTOMER_BILL_TO_NOT_FOUND": "Rechnungsempfänger nicht gefunden.",
-  "IMPORT_LEGACY_PDF_PENDING": "Das Original-PDF ist nicht in dieser Datei enthalten und wird separat zugeordnet.",
+  "IMPORT_LEGACY_PDF_PENDING": "Das Original-PDF ist nicht in dieser Datei enthalten und wird nicht gespeichert.",
   "IMPORT_UNKNOWN_SITE": "Der Standort wurde nicht gefunden. Der Altbeleg wird ohne Standort gespeichert.",
   "IMPORT_UNKNOWN_LEGAL_ENTITY": "Die Firma wurde nicht gefunden. Der Altbeleg wird ohne Firma gespeichert."
 }

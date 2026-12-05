@@ -274,7 +274,7 @@
     "IMPORT_LABOR_CODE_REQUIRED": "Der Arbeitscode fehlt. Bitte ergänzen Sie ihn in dieser Zeile.",
     "IMPORT_LABOR_DESCRIPTION_REQUIRED": "Die Beschreibung des Arbeitsvorgangs fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
     "IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED": "Für die Verwendbarkeit fehlen Marke oder Modell. Bitte ergänzen Sie beide Angaben.",
-    "IMPORT_LEGACY_PDF_PENDING": "Das Original-PDF ist nicht in dieser Datei enthalten und wird separat zugeordnet.",
+    "IMPORT_LEGACY_PDF_PENDING": "Das Original-PDF ist nicht in dieser Datei enthalten und wird nicht gespeichert.",
     "IMPORT_MAKE_REQUIRED": "Die Fahrzeugmarke fehlt. Bitte ergänzen Sie sie in dieser Zeile.",
     "IMPORT_MAPPING_PROFILE_EXISTS": "Ein Zuordnungsprofil mit diesem Namen ist bereits vorhanden. Bitte wählen Sie einen anderen Namen.",
     "IMPORT_MATCHED_BY_PLATE": "Das Fahrzeug wurde über das Kennzeichen zugeordnet, weil die FIN fehlt. Bitte prüfen Sie die Zuordnung.",

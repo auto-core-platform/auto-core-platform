@@ -76,12 +76,11 @@ function resolveLegalEntity(
 ): string | null {
   const id = site?.legal_entity_id ?? ctx.soleLegalEntityId;
   if (!id) {
-    warnings.push(
-      unlinked(
-        { code: 'IMPORT_UNKNOWN_LEGAL_ENTITY', field: 'legal_entity_code' },
-        row.legal_entity_code,
-      ),
-    );
+    warnings.push({
+      code: 'IMPORT_UNKNOWN_LEGAL_ENTITY',
+      message: `No legal entity for site ${row.site_code ?? '(none)'} or the tenant; stored unlinked`,
+      field: 'legal_entity_code',
+    });
   }
   return id;
 }
@@ -191,8 +190,7 @@ export function planLegacyDocumentRow(
   if (row.pdf_asset_name) {
     warnings.push({
       code: 'IMPORT_LEGACY_PDF_PENDING',
-      message:
-        'The original PDF is not part of this file and is attached separately.',
+      message: 'The original PDF is not part of this file and is not stored.',
       field: 'pdf_asset_name',
     });
   }

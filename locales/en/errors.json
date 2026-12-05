@@ -274,7 +274,7 @@
     "IMPORT_LABOR_CODE_REQUIRED": "The labor code is missing. Enter a code for this row.",
     "IMPORT_LABOR_DESCRIPTION_REQUIRED": "The labor operation description is missing. Enter a description for this row.",
     "IMPORT_LABOR_FITMENT_MAKE_MODEL_REQUIRED": "The fitment make or model is missing. Enter both values.",
-    "IMPORT_LEGACY_PDF_PENDING": "The original PDF is not part of this file and is attached separately.",
+    "IMPORT_LEGACY_PDF_PENDING": "The original PDF is not part of this file and is not stored.",
     "IMPORT_MAKE_REQUIRED": "The vehicle make is missing. Enter the make for this row.",
     "IMPORT_MAPPING_PROFILE_EXISTS": "A mapping profile with this name already exists. Choose another name.",
     "IMPORT_MATCHED_BY_PLATE": "The vehicle was matched by license plate because the VIN is missing. Check the match.",
