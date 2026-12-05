@@ -29,11 +29,11 @@ import { summarizeTyreSetWheels } from './tyre-set-wheel-summary.js';
 import { TyreStorageClock } from './tyre-storage.clock.js';
 import { validateTyreThresholdOverrides } from '../tyre-measurement/tyre-thresholds.js';
 import { createTyreMeasurementRow } from '../tyre-measurement/tyre-measurement-create.js';
-import { toTyreMeasurementResponse } from '../tyre-measurement/tyre-measurement-response.js';
 import { requireActiveCurrentUser } from '../site/site.authorization.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
 import {
   loadLatestTyreMeasurements,
+  withLatestMeasurement,
   type TyreMeasurementWithWheels,
 } from './tyre-set-latest-measurement.js';
 import { queryTyreSetsForList } from './tyre-set-list.read.js';
@@ -958,18 +958,6 @@ export class TyreStorageService {
       })),
     };
   }
-}
-
-function withLatestMeasurement(
-  row: TyreSetResponseDto,
-  measurement: TyreMeasurementWithWheels | undefined,
-): TyreSetResponseDto {
-  return {
-    ...row,
-    latestMeasurement: measurement
-      ? toTyreMeasurementResponse(measurement)
-      : null,
-  };
 }
 
 async function lockMeasuredSite(

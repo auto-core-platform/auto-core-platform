@@ -145,6 +145,7 @@ describe('SettingsPage characterization: overview visibility by role', () => {
       '/settings/locations',
       '/settings/vehicle-data',
       '/settings/online-booking',
+      '/settings/tyre-storage',
       '/settings/finance',
       '/settings/revenue-groups',
       '/settings/margin-rules',
@@ -156,7 +157,7 @@ describe('SettingsPage characterization: overview visibility by role', () => {
     ])
   })
 
-  it.each(['SALES', 'TECH'])('hides the admin-only tiles from %s', (role) => {
+  it.each([['SALES', true], ['TECH', false]])('hides the admin-only tiles from %s (tyre tile: %s)', (role, tyreTile) => {
     setRole(role)
     renderSettings()
 
@@ -168,6 +169,7 @@ describe('SettingsPage characterization: overview visibility by role', () => {
       '/settings/hours',
       '/settings/labor',
       '/settings/locations',
+      ...(tyreTile ? ['/settings/tyre-storage'] : []),
       '/settings/finance',
       '/settings/revenue-groups',
       '/settings/voice-translation',

@@ -37,7 +37,8 @@
     "apiKeys": "Manage API keys for integrations.",
     "auditLogs": "View audit trail and system activities.",
     "notifications": "Control email and system notifications.",
-    "onlineBooking": "Online appointments for customers."
+    "onlineBooking": "Online appointments for customers.",
+    "tyreStorage": "QR scan, prepare list, storage receipt."
   },
   "tabs": {
     "finance": "Finance",
@@ -59,7 +60,8 @@
     "auditLogs": "Audit Logs",
     "notifications": "Notifications",
     "customFields": "Custom fields",
-    "onlineBooking": "Online booking"
+    "onlineBooking": "Online booking",
+    "tyreStorage": "Tyre storage"
   },
   "employees": {
     "createButton": "+ Employee"
@@ -1646,5 +1648,23 @@
       "editTitle": "Edit appointment type",
       "saved": "Appointment type saved"
     }
+  },
+  "tyreStorage": {
+    "loadFailed": "Could not load tyre storage settings.",
+    "saveFailed": "Saving failed.",
+    "saved": "Saved",
+    "save": "Save",
+    "invalid": "Invalid value",
+    "qrScan": "QR scan",
+    "prepareList": "Prepare tomorrow",
+    "receipt": "Storage receipt",
+    "receiptHint": "Available once the legal text is set.",
+    "leadDays": "Lead time (working days)",
+    "dueWindow": "Due window (days)",
+    "swapDates": "Swap dates",
+    "summerDay": "Summer: day",
+    "summerMonth": "Summer: month",
+    "winterDay": "Winter: day",
+    "winterMonth": "Winter: month"
   }
 }

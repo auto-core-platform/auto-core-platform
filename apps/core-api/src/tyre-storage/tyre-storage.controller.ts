@@ -17,16 +17,26 @@ import {
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
+  ApiExtraModels,
   ApiHeader,
   ApiOkResponse,
   ApiOperation,
   ApiTags,
+  getSchemaPath,
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 import { ApiPaginatedResponse } from '../common/dto/paginated-response.dto.js';
+import { ApiListCursorModeQuery } from '../common/dto/list-cursor-query.decorator.js';
+import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
+import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.constants.js';
+import { TyreSetCursorListService } from './tyre-set-cursor-list.service.js';
 import { MechanicAccessible } from '../common/decorators/mechanic-accessible.decorator.js';
 import { TyreSetListQueryDto } from './dto/tyre-set-list-query.dto.js';
-import { TyreSetListEnvelopeDto } from './dto/tyre-set-list-response.dto.js';
+import {
+  TyreSetCursorPageResponseDto,
+  TyreSetListEnvelopeDto,
+  TyreSetPaginatedResponseDto,
+} from './dto/tyre-set-list-response.dto.js';
 import {
   CreateTyreSetDto,
   TyreSetLocationActionDto,
@@ -50,6 +60,7 @@ import { TyreStorageService } from './tyre-storage.service.js';
 export class TyreStorageController {
   constructor(
     private readonly tyreStorageService: TyreStorageService,
+    private readonly tyreSetCursorList: TyreSetCursorListService,
     private readonly tyrePrepareService: TyrePrepareService,
   ) {}
 
@@ -114,9 +125,43 @@ export class TyreStorageController {
     return this.tyreStorageService.findByVehicle(vehicleId);
   }
 
+  @Get('capped-count')
+  @ApiOperation({
+    operationId: 'TyreStorageController_cappedCount',
+    summary: 'Bounded match count for the tyre storage list (ADR-0035)',
+  })
+  @ApiHeader({ name: SCOPE_CONTEXT_HEADER, required: true })
+  @ApiOkResponse({ type: CappedListCountResponseDto })
+  cappedCount(
+    @Query() query: TyreSetListQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    return this.tyreSetCursorList.cappedListCount(query, scopeContext);
+  }
+
   @Get()
-  @ApiPaginatedResponse(TyreSetResponseDto)
-  list(@Query() query: TyreSetListQueryDto) {
+  @ApiExtraModels(TyreSetPaginatedResponseDto, TyreSetCursorPageResponseDto)
+  @ApiOkResponse({
+    schema: {
+      oneOf: [
+        { $ref: getSchemaPath(TyreSetPaginatedResponseDto) },
+        { $ref: getSchemaPath(TyreSetCursorPageResponseDto) },
+      ],
+    },
+  })
+  @ApiListCursorModeQuery()
+  @ApiHeader({
+    name: SCOPE_CONTEXT_HEADER,
+    required: false,
+    description: 'Required in cursor mode (ADR-0038).',
+  })
+  list(
+    @Query() query: TyreSetListQueryDto,
+    @Headers(SCOPE_CONTEXT_HEADER) scopeContext?: string,
+  ) {
+    if (query.pagination === 'cursor' || query.cursor) {
+      return this.tyreSetCursorList.findAllWithCursor(query, scopeContext);
+    }
     return this.tyreStorageService.list(query);
   }
 
