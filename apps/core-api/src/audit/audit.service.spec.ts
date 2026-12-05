@@ -77,7 +77,7 @@ describe('AuditService', () => {
         where: expect.objectContaining({
           tenant_id: 'tenant-123',
         }),
-        orderBy: { occurred_at: 'desc' },
+        orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
         skip: 0,
         take: 20,
       }),
@@ -192,7 +192,7 @@ describe('AuditService', () => {
         },
         skip: 10,
         take: 10,
-        orderBy: { occurred_at: 'desc' },
+        orderBy: [{ occurred_at: 'desc' }, { id: 'desc' }],
       }),
     );
   });
