@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import VehicleSalePage from './VehicleSalePage'
 import * as vehicleStockApi from '@/api/vehicle-stock'
 import { expectFieldErrorLinked, expectFieldValid } from '@/test/form-a11y'
@@ -33,6 +34,7 @@ const {
   sessionCapabilities: { value: { nova: true, pickerl57a: true, kaufvertragAt: true, willhabenExport: true } as { nova: boolean, pickerl57a: boolean, kaufvertragAt: boolean, willhabenExport: boolean } | null },
 }))
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/auth-session', async (importOriginal) => ({
   ...await importOriginal<typeof import('@/api/auth-session')>(),
   useAuthSession: () => ({ data: { effectiveCapabilities: sessionCapabilities.value } }),

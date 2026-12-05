@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { TFunction } from 'i18next'
+import { accessForRole } from '@/access/test-access'
 import type { Vehicle } from '@/api/types'
 import { createCustomerPageActions, createVehicleInspectionActions, createVehiclePageActions, customerServiceVehicleChoices } from './customer-vehicle-page-actions'
 import { executeEntityAction, filterEntityActions, resolveEntityActionChildren } from './entity-action'
@@ -29,12 +30,18 @@ describe('customer and vehicle action parity', () => {
     expect(navigate).toHaveBeenCalledWith('/customers/record-1?tab=consent&action=customer.revokeConsent', { replace: false })
   })
 
-  it.each(['OWNER', 'ADMIN', 'SALES', 'TECH', 'ACCOUNTING', 'DEMO'] as const)(
+  it.each([
+    ['OWNER', 2],
+    ['ADMIN', 2],
+    ['SALES', 2],
+    ['TECH', 0],
+    ['ACCOUNTING', 0],
+    ['DEMO', 0],
+  ] as const)(
     'matches consent and vehicle party write availability for %s',
-    (role) => {
-      const expected = ['OWNER', 'ADMIN', 'SALES'].includes(role) ? 2 : 0
+    (role, expected) => {
       const actions = [createCustomerPageActions(customerT).grant, createVehiclePageActions(vehicleT).addParty]
-      expect(filterEntityActions(actions, role, record)).toHaveLength(expected)
+      expect(filterEntityActions(actions, accessForRole(role), record)).toHaveLength(expected)
     },
   )
 
@@ -56,6 +63,6 @@ describe('customer and vehicle action parity', () => {
     [null, 'vehicle.createInspectionOrder'],
   ] as const)('offers the inspection order action that matches the loaded order (%j)', (openOrder, id) => {
     const { openOrder: open, createOrder } = createVehicleInspectionActions(vehicleT)
-    expect(filterEntityActions([open, createOrder], 'ADMIN', { ...record, openOrder }).map((action) => action.id)).toEqual([id])
+    expect(filterEntityActions([open, createOrder], accessForRole('ADMIN'), { ...record, openOrder }).map((action) => action.id)).toEqual([id])
   })
 })

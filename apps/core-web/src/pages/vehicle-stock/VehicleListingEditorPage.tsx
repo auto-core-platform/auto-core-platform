@@ -7,7 +7,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
 import { RegistryActionByIdButton } from '@/features/actions/RegistryActionButton'
 import { ENTITY_ACTION_IDS, executeEntityAction, findEntityActionById } from '@/features/actions/entity-action'
-import { useActiveSessionRole } from '@/features/actions/use-active-session-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
+import type { Access } from '@/access/access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import {
   LISTING_EXPORT_ASSERTION_FIELDS,
@@ -86,7 +87,7 @@ type ListingActionProps = {
   definitions: VehicleListingActionDefinition[]
   record: VehicleListingActionRecord
   runContext: VehicleListingActionContext
-  role: string | undefined
+  access: Access
 }
 
 const ASSERTION_BUTTONS = [
@@ -171,7 +172,7 @@ export default function VehicleListingEditorPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { t, i18n } = useTranslation('vehicleStock')
-  const role = useActiveSessionRole()
+  const access = useActionAccess()
 
   React.useEffect(() => {
     void ensureNamespaceLoaded('vehicleStock')
@@ -505,19 +506,19 @@ export default function VehicleListingEditorPage() {
     actionRecord,
     listingActions,
     actionContext,
-    role,
+    access,
     t('listing.title'),
   )
   const actionProps: ListingActionProps = {
     definitions: listingActions,
     record: actionRecord,
     runContext: actionContext,
-    role,
+    access,
   }
 
   const runRegistryAction = (actionId: string) => {
     const action = findEntityActionById(listingActions, actionId, actionRecord, actionContext)
-    if (action?.isAllowedForRole(role) && action.isEnabled(actionRecord)) {
+    if (action?.isAllowed(access) && action.isEnabled(actionRecord)) {
       executeEntityAction(action, actionRecord, actionContext)
     }
   }

@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import type { components } from '@/api/generated/openapi'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import {
   useApplyWorkshopMeasurement,
   useInspectionDeviceSources,
@@ -47,7 +47,7 @@ function useMeasurementSectionAction(
   t: ReturnType<typeof useTranslation<'workshop'>>['t'],
   onOpenImport: () => void,
 ) {
-  const role = useAuthSession()?.data?.activeRole
+  const access = useAccess()
   const navigate = useNavigate()
   const measurementActions = useMemo(() => createWorkOrderMeasurementActions(t), [t])
   const measurementRecord = useMemo<WorkOrderMeasurementRecord>(
@@ -58,8 +58,8 @@ function useMeasurementSectionAction(
     () => ({ navigate, page: { openImport: onOpenImport } }),
     [navigate, onOpenImport],
   )
-  useRegistryActionParam(measurementActions, measurementRecord, measurementRunContext, role)
-  return { role, measurementActions, measurementRecord, measurementRunContext }
+  useRegistryActionParam(measurementActions, measurementRecord, measurementRunContext, access)
+  return { access, measurementActions, measurementRecord, measurementRunContext }
 }
 
 type MeasurementImport = components['schemas']['MeasurementImportListItemDto']
@@ -199,7 +199,7 @@ export function WorkshopOrderMeasurementsSection({
     setDialogOpen(true)
   }, [resetDialog])
 
-  const { role, measurementActions, measurementRecord, measurementRunContext } =
+  const { access, measurementActions, measurementRecord, measurementRunContext } =
     useMeasurementSectionAction(orderId, t, openImport)
 
   return (
@@ -212,7 +212,7 @@ export function WorkshopOrderMeasurementsSection({
           action={measurementActions[0]}
           record={measurementRecord}
           runContext={measurementRunContext}
-          role={role}
+          access={access}
           variant='outline'
           showIcon={false}
           className='shrink-0 self-start sm:self-center'

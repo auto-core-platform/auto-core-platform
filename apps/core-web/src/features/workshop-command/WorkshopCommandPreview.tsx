@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { useCustomer } from '@/api/customers'
 import { useVehicle } from '@/api/vehicles'
 import { useBay } from '@/api/bays'
@@ -144,8 +144,7 @@ function PreviewActions({
   onApply: () => void
 }) {
   const { t } = useTranslation('workshop')
-  const role = useAuthSession().data?.activeRole
-  const canApply = canApplyWorkshopCommand(role)
+  const canApply = canApplyWorkshopCommand(useAccess())
   return (
     <div className="flex flex-wrap gap-2">
       {canApply ? (

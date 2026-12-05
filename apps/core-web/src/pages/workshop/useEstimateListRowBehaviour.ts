@@ -8,7 +8,7 @@ import {
   getEstimateRowHref,
   type EstimateListRow,
 } from '@/features/actions/estimate-row-actions'
-import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useRegistryRowBehaviour } from '@/features/actions/use-registry-row-behaviour'
 import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-shortcuts'
 
@@ -16,24 +16,24 @@ import { useRegistryRowShortcuts } from '@/features/shortcuts/use-registry-row-s
 export function useEstimateListRowBehaviour(records: EstimateListRow[]) {
   const { t } = useTranslation('workshop')
   const navigate = useNavigate()
-  const role = useAuthRole()
+  const access = useActionAccess()
 
   const definitions = useMemo(() => createEstimateRowActions(t), [t])
   const runContext = useMemo(() => ({ navigate }), [navigate])
 
   const tableBehaviour = useMemo(
     () => ({
-      getRowHref: (row: EstimateListRow) => (canOpenEstimate(role) ? getEstimateRowHref(row) : undefined),
+      getRowHref: (row: EstimateListRow) => (canOpenEstimate(access) ? getEstimateRowHref(row) : undefined),
       getRowAccessibleName: (row: EstimateListRow) =>
         t('estimateList.rowAria', { number: row.estimate_number, version: row.version }),
       onRowClick: (row: EstimateListRow) => {
-        if (canOpenEstimate(role)) navigate(getEstimateRowHref(row))
+        if (canOpenEstimate(access)) navigate(getEstimateRowHref(row))
       },
     }),
-    [navigate, role, t],
+    [navigate, access, t],
   )
 
-  useRegistryRowShortcuts({ role, definitions, runContext, records })
+  useRegistryRowShortcuts({ access, definitions, runContext, records })
 
-  return useRegistryRowBehaviour({ role, definitions, runContext, tableBehaviour })
+  return useRegistryRowBehaviour({ access, definitions, runContext, tableBehaviour })
 }

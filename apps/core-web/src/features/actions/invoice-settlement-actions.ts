@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next'
-import { canManageCreditNotes } from '@/lib/credit-note-quantity'
+import { can } from '@/access/access'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 type SettlementRecord = { id: string }
@@ -14,7 +14,7 @@ export function createInvoiceSettlementActions(t: TFunction<'finance'>) {
     id: recordId,
     kind: 'run',
     label: t('actions.recordSettlement'),
-    isAllowedForRole: canManageCreditNotes,
+    isAllowed: (access) => can(access, 'invoice.settlement.record'),
     isEnabled: () => true,
     children: [
       { id: `${recordId}.cash`, label: t('settlement.methodCash'), run: (_record, context) => context.run('CASH') },
@@ -26,7 +26,7 @@ export function createInvoiceSettlementActions(t: TFunction<'finance'>) {
     id: ENTITY_ACTION_IDS.invoiceReconcileSettlement,
     kind: 'run',
     label: t('actions.reconcile'),
-    isAllowedForRole: canManageCreditNotes,
+    isAllowed: (access) => can(access, 'invoice.settlement.reconcile'),
     isEnabled: () => true,
     run: (_record, context) => context.run(),
   }
@@ -41,7 +41,7 @@ export function createInvoiceSettlementActions(t: TFunction<'finance'>) {
       confirmLabel: t('settlement.cancelFiscalReceipt'),
       cancelLabel: t('actions.cancel'),
     },
-    isAllowedForRole: canManageCreditNotes,
+    isAllowed: (access) => can(access, 'fiscal_receipt.cancel'),
     isEnabled: () => true,
     run: (_record, context) => context.run(),
   }

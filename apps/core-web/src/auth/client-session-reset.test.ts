@@ -9,6 +9,7 @@ import {
   useClientSessionGeneration,
   useClientSessionResetting,
 } from '@/auth/client-session-reset'
+import { mePermissionKeys } from '@/api/me-permissions'
 import { savedViewsStorageKey } from '@/features/saved-views/SavedViewsProvider'
 import { readListScrollAnchor, rememberListScrollAnchor } from '@/lib/list-scroll-anchors'
 import {
@@ -104,6 +105,17 @@ describe('resetClientSession', () => {
 
     expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
     expect(queryClient.getMutationCache().getAll()).toHaveLength(0)
+  })
+
+  it('removes the cached permissions and domain queries of the old tenant on a tenant switch', async () => {
+    const queryClient = new QueryClient()
+    queryClient.setQueryData(mePermissionKeys.member('tenant-a', 'user-1'), { permissions: ['customer.read'] })
+    queryClient.setQueryData(['customers', 'tenant-a', 'list'], [{ id: 'customer-1' }])
+
+    await resetClientSession(queryClient, 'context')
+
+    expect(queryClient.getQueryData(mePermissionKeys.member('tenant-a', 'user-1'))).toBeUndefined()
+    expect(queryClient.getQueryData(['customers', 'tenant-a', 'list'])).toBeUndefined()
   })
 
   it('removes session storage and the previous user keys but keeps per-user views and device preferences', async () => {

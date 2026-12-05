@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import { resetClientSession } from '@/auth/client-session-reset'
 import { UndoEligibleEntrySessionSync } from '@/features/interaction/use-undo-eligible-entry'
 import { clearUndoEligibleEntry, getBankUndoEligibleEntry } from '@/features/interaction/undo-eligible-entry-store'
@@ -19,12 +20,13 @@ vi.mock('@/api/client', () => ({
   fetchWithAuth: (...args: unknown[]) => mockFetchWithAuth(...args),
 }))
 
-let mockActiveRole: 'OWNER' | 'ADMIN' | 'MECHANIC' = 'OWNER'
+let mockActiveRole: 'OWNER' | 'ADMIN' | null = 'OWNER'
+
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole(mockActiveRole) }))
 
 vi.mock('@/api/auth-session', () => ({
   useAuthSession: () => ({
     data: {
-      activeRole: mockActiveRole,
       bankReconciliationEnabled: true,
       activeTenant: { id: 'tenant-a', name: 'Tenant A', slug: 'tenant-a' },
     },
@@ -562,7 +564,7 @@ describe('BankReconciliationPage persistent undo (AUT-1098)', () => {
   })
 
   it('Scenario 3: hides undo button and Cmd+K undo action for roles without bank-reconciliation access', async () => {
-    mockActiveRole = 'MECHANIC'
+    mockActiveRole = null
     mockFetchWithAuth.mockImplementation(async (url: string) => {
       if (url.includes('status=MATCHED')) {
         return jsonResponse({ data: [TX_MATCHED], meta: { nextCursor: null, hasNextPage: false } })

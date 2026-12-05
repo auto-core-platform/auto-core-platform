@@ -24,7 +24,7 @@ export function createCustomerNoteActions(t: TFunction<'customers'>, customerId:
     kind: 'dialog',
     label: t('notes.addAction'),
     icon: Plus,
-    isAllowedForRole: canManageCustomerNotes,
+    isAllowed: canManageCustomerNotes,
     isEnabled: () => true,
     run: (_record, context) => openRecordActionDialog(pathname, ids.customerAddNote, context),
   }
@@ -33,7 +33,7 @@ export function createCustomerNoteActions(t: TFunction<'customers'>, customerId:
     kind: 'dialog',
     label: t('notes.editAction'),
     icon: Pencil,
-    isAllowedForRole: canManageCustomerNotes,
+    isAllowed: canManageCustomerNotes,
     isEnabled: () => true,
     run: (_record, context) => openRecordActionDialog(pathname, customerNoteEditId(note.id), context),
   })
@@ -42,7 +42,7 @@ export function createCustomerNoteActions(t: TFunction<'customers'>, customerId:
     kind: 'run',
     label: note.pinned ? t('notes.unpinAction') : t('notes.pinAction'),
     icon: note.pinned ? PinOff : Pin,
-    isAllowedForRole: canManageCustomerNotes,
+    isAllowed: canManageCustomerNotes,
     isEnabled: () => true,
     run: (record, { onTogglePin }) => onTogglePin(record),
   } satisfies EntityActionDefinition<CustomerNote, NoteMutationContext>)
@@ -58,7 +58,7 @@ export function createCustomerNoteActions(t: TFunction<'customers'>, customerId:
       confirmLabel: t('notes.deleteAction'),
       cancelLabel: t('notes.cancelAction'),
     },
-    isAllowedForRole: canManageCustomerNotes,
+    isAllowed: canManageCustomerNotes,
     isEnabled: () => true,
     run: (record, { onDelete }) => onDelete(record),
   } satisfies EntityActionDefinition<CustomerNote, NoteMutationContext>

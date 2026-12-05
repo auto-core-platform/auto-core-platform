@@ -5,7 +5,6 @@ import type { LegacyColumnDef as ColumnDef } from '@tanstack/react-table/legacy'
 import { Pencil } from 'lucide-react'
 import { toast } from 'sonner'
 
-import type { components } from '@/api/generated/openapi'
 import {
   type Employee,
   type EmployeeRole,
@@ -57,10 +56,9 @@ import {
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 
 const EMPLOYEE_ROLE_OPTIONS: EmployeeRole[] = ['MECHANIC', 'SERVICE_ADVISOR', 'PARTS_CLERK']
-type TenantMemberRole = components['schemas']['TenantMemberRole']
 
 type EmployeeTableProps = {
-  activeRole?: TenantMemberRole | null
+  canEditHr: boolean
   createOpen: boolean
   onCreateOpenChange: (open: boolean) => void
 }
@@ -84,10 +82,6 @@ function normalizeSearch(value: string) {
 function getLanguageLabel(code: string | null | undefined, t: TFunction<'hr'>) {
   if (!code) return t('employees.languageDefault')
   return formatSourceLanguage(code)
-}
-
-function canEditHrFields(activeRole?: TenantMemberRole | null) {
-  return activeRole === 'OWNER' || activeRole === 'ADMIN'
 }
 
 function matchesEmployeeSearch(employee: Employee, term: string, t: TFunction<'hr'>) {
@@ -272,7 +266,7 @@ function EditableLeaveMinutesField({ ariaLabel, canEdit, initialValue, onSave }:
   )
 }
 
-export function EmployeeTable({ activeRole, createOpen, onCreateOpenChange }: EmployeeTableProps) {
+export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: EmployeeTableProps) {
   const { t } = useTranslation(['hr', 'common'])
   React.useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
 
@@ -300,7 +294,7 @@ export function EmployeeTable({ activeRole, createOpen, onCreateOpenChange }: Em
     return averageExpectedMinutesPerWorkday(current.days)
   }, [sheetScheduleQuery.data])
 
-  const hasHrEditAccess = canEditHrFields(activeRole)
+  const hasHrEditAccess = canEditHr
   const employees = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
 
   const filteredEmployees = React.useMemo(() => {

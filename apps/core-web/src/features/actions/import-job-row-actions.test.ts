@@ -2,6 +2,8 @@
 import type { TFunction } from 'i18next'
 import { describe, expect, it } from 'vitest'
 
+import type { FixtureRole } from '@/access/role-permissions'
+import { accessForRole } from '@/access/test-access'
 import type { ImportJobStatus } from '@/api/imports'
 import { ENTITY_ACTION_IDS, filterEntityActions } from './entity-action'
 import {
@@ -24,8 +26,8 @@ function record(
   return { id: 'job-1', status, totals: { error, create, update }, cancellable, undoable }
 }
 
-function enabledIds(role: string | undefined, rec: ImportJobActionRecord): string[] {
-  return filterEntityActions(createImportJobRowActions(t), role, rec).map((action) => action.id)
+function enabledIds(role: FixtureRole | null, rec: ImportJobActionRecord): string[] {
+  return filterEntityActions(createImportJobRowActions(t), accessForRole(role), rec).map((action) => action.id)
 }
 
 describe('createImportJobRowActions', () => {
@@ -85,8 +87,8 @@ describe('createImportJobRowActions', () => {
     ])
   })
 
-  it.each(['SALES', 'TECH', 'DEMO', undefined])(
-    'hides every action from a non-admin role (%s)',
+  it.each(['SALES', 'TECH', 'DEMO', null] as const)(
+    'hides every action from a member without import access (%s)',
     (role) => {
       expect(enabledIds(role, record('APPLIED', 0, false, 0, 0, true))).toEqual([])
     },

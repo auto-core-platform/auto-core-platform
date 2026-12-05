@@ -2,6 +2,8 @@ import * as React from 'react'
 import { useTranslation } from 'react-i18next'
 import { AlertTriangle, Loader2 } from 'lucide-react'
 
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import {
   useCreateCustomFieldDefinition,
@@ -189,7 +191,8 @@ export function DataImportCustomFieldsSection(props: DataImportCustomFieldsSecti
   const { t } = useTranslation(['settings', 'common'])
   const { data: session } = useAuthSession()
   const customFieldsEnabled = Boolean(session?.customFieldsEnabled)
-  const isAdmin = session?.activeRole === 'OWNER' || session?.activeRole === 'ADMIN'
+  const access = useAccess()
+  const isAdmin = can(access, 'custom_field.definition.manage')
   const isVisible = customFieldsEnabled && isAdmin && props.unmappedHeaders.length > 0
 
   const definitionsQuery = useCustomFieldDefinitions(props.entityType, { enabled: isVisible })

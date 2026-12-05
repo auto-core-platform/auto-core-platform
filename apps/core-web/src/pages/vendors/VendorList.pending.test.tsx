@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter } from 'react-router-dom'
 import { toast } from 'sonner'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 
 import { fetchWithAuth } from '@/api/client'
 import { INTERACTION_LOADING_TIMINGS } from '@/features/interaction/loading-timings'
@@ -13,6 +14,7 @@ import deFinance from '../../../../../locales/de/finance.json'
 import errorsDe from '../../../../../locales/de/errors.json'
 import VendorList from './VendorList'
 
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/client', () => ({ API_BASE_URL: 'http://127.0.0.1:3000', fetchWithAuth: vi.fn() }))
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 

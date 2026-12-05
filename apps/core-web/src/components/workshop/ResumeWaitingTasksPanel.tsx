@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { useResumeWaitingTasks } from '@/api/workshop-waiting-tasks'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
@@ -29,7 +29,7 @@ export interface ResumeWaitingTasksPanelProps {
 export function ResumeWaitingTasksPanel({ orderId, waitingCount, orderStatus }: ResumeWaitingTasksPanelProps) {
   const { t } = useTranslation('workshop')
   const resume = useResumeWaitingTasks()
-  const role = useAuthSession()?.data?.activeRole
+  const access = useAccess()
   const navigate = useNavigate()
 
   const resumeAction = useMemo(() => {
@@ -71,12 +71,12 @@ export function ResumeWaitingTasksPanel({ orderId, waitingCount, orderStatus }: 
     [handleResume, navigate],
   )
 
-  useRegistryActionParam([resumeAction], actionRecord, runContext, role)
+  useRegistryActionParam([resumeAction], actionRecord, runContext, access)
 
   if (
     waitingCount === 0 ||
     !isWorkshopEstimateOrderOpen(orderStatus) ||
-    !resumeAction.isAllowedForRole(role)
+    !resumeAction.isAllowed(access)
   ) {
     return null
   }
@@ -93,7 +93,7 @@ export function ResumeWaitingTasksPanel({ orderId, waitingCount, orderStatus }: 
         action={resumeAction}
         record={actionRecord}
         runContext={runContext}
-        role={role}
+        access={access}
         size="sm"
         variant="default"
         loading={resume.isPending}

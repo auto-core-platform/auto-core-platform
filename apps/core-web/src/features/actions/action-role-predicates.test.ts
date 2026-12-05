@@ -1,117 +1,116 @@
 import { describe, expect, it } from 'vitest'
 
+import type { Access } from '@/access/access'
+import { accessForRole } from '@/access/test-access'
+import type { FixtureRole } from '@/access/role-permissions'
 import {
   canApplyWorkshopCommand,
+  canApproveOrRejectStockTransferRole,
   canAssignWorkshopOrderMechanic,
   canBookLeave,
+  canCheckInWorkshopOrder,
+  canCreateStockTransfer,
+  canCreateWorkshopEntry,
+  canDeleteCustomerFromList,
+  canEditBillTo,
+  canDeleteSalesOrder,
+  canEditInventoryItems,
+  canGenerateWorkshopJobCardPdf,
+  canLiftCustomerLegacyRestriction,
+  canManageCustomerConsent,
+  canManageCustomerNotes,
   canManageHr,
   canManageImportJobs,
+  canManagePurchaseOrders,
+  canManageSharedSavedViews,
+  canManageVehicleParties,
+  canManageVendors,
   canManageWorkshopTasks,
-  canCheckInWorkshopOrder,
-  canDeleteCustomerFromList,
-  canDeleteSalesOrder,
-  isSalesOrderDraftDeletable,
-  canGenerateWorkshopJobCardPdf,
   canOpenBackOfficeDetail,
+  canViewVehicleStockReports,
   canOpenCustomer,
   canOpenEstimate,
   canOpenVehicle,
   canOpenWorkshopOrder,
+  canPrintCreditNote,
   canPrintTyreSetTag,
+  canReadCustomerNotes,
   canRecordTyreMeasurement,
-  canApproveOrRejectStockTransferRole,
-  canCreateStockTransfer,
   canUseWorkshopCommand,
   canViewTeamLeave,
   canWriteTyreSet,
+  isSalesOrderDraftDeletable,
   isWorkshopCheckInOpenStatus,
   isWorkshopOrderLockedStatus,
   isWorkshopTechAssignableStatus,
 } from './action-role-predicates'
 
+type Roles = readonly FixtureRole[]
+const ADMINS: Roles = ['OWNER', 'ADMIN']
+const BACK_OFFICE: Roles = ['OWNER', 'ADMIN', 'SALES']
+const NOT_TECH: Roles = ['OWNER', 'ADMIN', 'SALES', 'DEMO']
+const EVERYONE: Roles = ['OWNER', 'ADMIN', 'SALES', 'DEMO', 'TECH']
+const FIVE: Roles = ['OWNER', 'ADMIN', 'TECH', 'SALES', 'DEMO']
+
+/**
+ * The roles that held each action before the predicates moved to permission identifiers (AUT-866), as
+ * `[predicate, roles that may]`. Visible actions stay identical for OWNER/ADMIN/TECH/SALES/DEMO; the
+ * server still answers per request.
+ */
+const BEFORE: readonly [string, (access: Access | null | undefined) => boolean, Roles][] = [
+  ['canCreateWorkshopEntry', canCreateWorkshopEntry, NOT_TECH],
+  ['canUseWorkshopCommand', canUseWorkshopCommand, BACK_OFFICE],
+  ['canApplyWorkshopCommand', canApplyWorkshopCommand, ADMINS],
+  ['canEditBillTo', canEditBillTo, NOT_TECH],
+  ['canOpenCustomer', canOpenCustomer, EVERYONE],
+  ['canReadCustomerNotes', canReadCustomerNotes, BACK_OFFICE],
+  ['canManageCustomerNotes', canManageCustomerNotes, BACK_OFFICE],
+  ['canLiftCustomerLegacyRestriction', canLiftCustomerLegacyRestriction, BACK_OFFICE],
+  ['canDeleteCustomerFromList', canDeleteCustomerFromList, EVERYONE],
+  ['canDeleteSalesOrder', canDeleteSalesOrder, BACK_OFFICE],
+  ['canEditInventoryItems', canEditInventoryItems, ADMINS],
+  ['canOpenVehicle', canOpenVehicle, EVERYONE],
+  ['canOpenEstimate', canOpenEstimate, BACK_OFFICE],
+  ['canOpenWorkshopOrder', canOpenWorkshopOrder, EVERYONE],
+  ['canOpenBackOfficeDetail', canOpenBackOfficeDetail, NOT_TECH],
+  ['canViewVehicleStockReports', canViewVehicleStockReports, EVERYONE],
+  ['canCheckInWorkshopOrder', canCheckInWorkshopOrder, EVERYONE],
+  ['canGenerateWorkshopJobCardPdf', canGenerateWorkshopJobCardPdf, EVERYONE],
+  ['canAssignWorkshopOrderMechanic', canAssignWorkshopOrderMechanic, EVERYONE],
+  ['canManageWorkshopTasks', canManageWorkshopTasks, NOT_TECH],
+  ['canRecordTyreMeasurement', canRecordTyreMeasurement, ['OWNER', 'ADMIN', 'SALES', 'TECH']],
+  ['canManageImportJobs', canManageImportJobs, ADMINS],
+  ['canPrintCreditNote', canPrintCreditNote, BACK_OFFICE],
+  ['canManageSharedSavedViews', canManageSharedSavedViews, ADMINS],
+  ['canManageVehicleParties', canManageVehicleParties, BACK_OFFICE],
+  ['canManageCustomerConsent', canManageCustomerConsent, BACK_OFFICE],
+  ['canManageHr', canManageHr, ADMINS],
+  ['canViewTeamLeave', canViewTeamLeave, BACK_OFFICE],
+  ['canBookLeave', canBookLeave, EVERYONE],
+  ['canManagePurchaseOrders', canManagePurchaseOrders, NOT_TECH],
+  ['canManageVendors', canManageVendors, NOT_TECH],
+  ['canWriteTyreSet', canWriteTyreSet, BACK_OFFICE],
+  ['canPrintTyreSetTag', canPrintTyreSetTag, EVERYONE],
+  ['canCreateStockTransfer', canCreateStockTransfer, NOT_TECH],
+  ['canApproveOrRejectStockTransferRole', canApproveOrRejectStockTransferRole, ADMINS],
+]
+
 describe('action-role-predicates', () => {
+  it.each(BEFORE)('%s keeps the visible actions of every role', (name, predicate, before) => {
+    for (const role of FIVE) {
+      expect(predicate(accessForRole(role)), `${name} for ${role}`).toBe(before.includes(role))
+    }
+  })
+
+  it.each(BEFORE)('%s allows nothing for a member without a role or a loaded answer', (_name, predicate) => {
+    expect(predicate(accessForRole(null))).toBe(false)
+    expect(predicate(undefined)).toBe(false)
+  })
+
   it('limits sales order delete to back-office roles and draft orders without an invoice', () => {
-    expect(canDeleteSalesOrder('SALES')).toBe(true)
-    expect(canDeleteSalesOrder('TECH')).toBe(false)
-    expect(isSalesOrderDraftDeletable({ status: 'DRAFT', invoice: null })).toBe(true)
+        expect(isSalesOrderDraftDeletable({ status: 'DRAFT', invoice: null })).toBe(true)
     expect(isSalesOrderDraftDeletable({ status: 'CONFIRMED', invoice: null })).toBe(false)
     expect(isSalesOrderDraftDeletable({ status: 'DRAFT', invoice: { id: 'inv-1' } })).toBe(false)
-  })
-
-  it('allows standard roles for customer, vehicle and workshop order actions', () => {
-    expect(canOpenCustomer('ADMIN')).toBe(true)
-    expect(canDeleteCustomerFromList('MECHANIC')).toBe(true)
-    expect(canOpenVehicle('SALES')).toBe(true)
-    expect(canOpenWorkshopOrder('ADMIN')).toBe(true)
-    expect(canCheckInWorkshopOrder('SERVICE_ADVISOR')).toBe(true)
-    expect(canGenerateWorkshopJobCardPdf('OWNER')).toBe(true)
-    expect(canAssignWorkshopOrderMechanic('ADMIN')).toBe(true)
-
-    expect(canOpenCustomer('')).toBe(false)
-    expect(canDeleteCustomerFromList('')).toBe(false)
-    expect(canOpenVehicle('')).toBe(false)
-    expect(canOpenWorkshopOrder('')).toBe(false)
-    expect(canCheckInWorkshopOrder('')).toBe(false)
-    expect(canGenerateWorkshopJobCardPdf('')).toBe(false)
-    expect(canAssignWorkshopOrderMechanic('')).toBe(false)
-    expect(canOpenBackOfficeDetail('ADMIN')).toBe(true)
-    expect(canOpenBackOfficeDetail('SALES')).toBe(true)
-    expect(canOpenBackOfficeDetail('OWNER')).toBe(true)
-    expect(canOpenBackOfficeDetail(undefined)).toBe(true)
-    expect(canOpenBackOfficeDetail('TECH')).toBe(false)
-    expect(canOpenBackOfficeDetail('')).toBe(false)
-  })
-
-  it.each([
-    ['OWNER', true], ['ADMIN', true], ['SALES', true], ['DEMO', true],
-    ['TECH', false], ['MECHANIC', false],
-    ['SERVICE_ADVISOR', false], ['owner', false], ['', false], [null, false], [undefined, false],
-  ] as const)('gates workshop task writes to back-office roles plus demo (%s: %s)', (role, expected) => {
-    expect(canManageWorkshopTasks(role)).toBe(expected)
-  })
-
-  it('limits the estimates list to the roles that manage estimates', () => {
-    for (const role of ['OWNER', 'ADMIN', 'SALES']) {
-      expect(canOpenEstimate(role)).toBe(true)
-    }
-    for (const role of ['TECH', 'MECHANIC', '', undefined]) {
-      expect(canOpenEstimate(role)).toBe(false)
-    }
-  })
-
-  it.each([
-    ['OWNER', true], ['ADMIN', true], ['SALES', true],
-    ['TECH', false], ['MECHANIC', false], ['SERVICE_ADVISOR', false],
-    ['ACCOUNTANT', false], ['SUPER_ADMIN', false], ['DEMO', false],
-    ['owner', false], ['', false], [null, false], [undefined, false],
-  ] as const)('opens the command mode only for authorized roles (%s: %s)', (role, expected) => {
-    expect(canUseWorkshopCommand(role)).toBe(expected)
-  })
-
-  it.each([
-    ['OWNER', true], ['ADMIN', true],
-    ['SALES', false], ['TECH', false], ['MECHANIC', false], ['SERVICE_ADVISOR', false],
-    ['ACCOUNTANT', false], ['SUPER_ADMIN', false], ['DEMO', false],
-    ['owner', false], ['', false], [null, false], [undefined, false],
-  ] as const)('allows workshop command apply only for supervisor roles (%s: %s)', (role, expected) => {
-    expect(canApplyWorkshopCommand(role)).toBe(expected)
-  })
-
-  it.each([
-    ['OWNER', true], ['ADMIN', true], ['SALES', true], ['TECH', true],
-    ['ACCOUNTANT', false], ['SERVICE_ADVISOR', false], ['MECHANIC', false],
-    ['SUPER_ADMIN', false], ['owner', false], ['', false], [null, false], [undefined, false],
-  ] as const)('allows tyre measurement only for authorized roles (%s)', (role, expected) => {
-    expect(canRecordTyreMeasurement(role)).toBe(expected)
-  })
-
-  it.each([
-    ['OWNER', true], ['ADMIN', true],
-    ['SALES', false], ['TECH', false], ['ACCOUNTANT', false],
-    ['SERVICE_ADVISOR', false], ['MECHANIC', false], ['DEMO', false],
-    ['SUPER_ADMIN', false], ['owner', false], ['', false], [null, false], [undefined, false],
-  ] as const)('allows import job actions only for tenant admins (%s)', (role, expected) => {
-    expect(canManageImportJobs(role)).toBe(expected)
   })
 
   it('evaluates workshop order status predicates consistently', () => {
@@ -129,57 +128,5 @@ describe('action-role-predicates', () => {
 
     expect(isWorkshopOrderLockedStatus('INVOICED')).toBe(true)
     expect(isWorkshopOrderLockedStatus('IN_PROGRESS')).toBe(false)
-  })
-
-  it.each([
-    ['OWNER', true], ['ADMIN', true],
-    ['SALES', false], ['TECH', false], ['ACCOUNTANT', false],
-    ['SERVICE_ADVISOR', false], ['MECHANIC', false], ['DEMO', false],
-    ['owner', false], ['', false], [null, false], [undefined, false],
-  ] as const)('gates HR management actions to OWNER/ADMIN (%s: %s)', (role, expected) => {
-    expect(canManageHr(role)).toBe(expected)
-  })
-
-  it.each([
-    ['OWNER', true], ['ADMIN', true], ['SALES', true],
-    ['TECH', false], ['VIEWER', false], ['ACCOUNTANT', false], ['', false], [undefined, false],
-  ] as const)('gates tyre-set write actions to OWNER/ADMIN/SALES (%s: %s)', (role, expected) => {
-    expect(canWriteTyreSet(role)).toBe(expected)
-  })
-
-  it('allows printing tyre-set tags for any active role except empty string', () => {
-    expect(canPrintTyreSetTag('ADMIN')).toBe(true)
-    expect(canPrintTyreSetTag('TECH')).toBe(true)
-    expect(canPrintTyreSetTag(undefined)).toBe(true)
-    expect(canPrintTyreSetTag('')).toBe(false)
-  })
-
-  it.each([
-    ['OWNER', true], ['ADMIN', true], ['SALES', true],
-    ['TECH', false], ['ACCOUNTANT', false], ['DEMO', false],
-    ['', false], [null, false], [undefined, false],
-  ] as const)('gates team leave viewing to OWNER/ADMIN/SALES (%s: %s)', (role, expected) => {
-    expect(canViewTeamLeave(role)).toBe(expected)
-  })
-
-  it.each([
-    ['OWNER', true], ['ADMIN', true], ['SALES', true], ['TECH', true],
-    ['', false], [null, false], [undefined, false],
-  ] as const)('allows leave booking for any signed-in role (%s: %s)', (role, expected) => {
-    expect(canBookLeave(role)).toBe(expected)
-  })
-
-  it.each([
-    ['OWNER', true], ['ADMIN', true], ['SALES', true],
-    ['TECH', false], ['', false],
-  ] as const)('gates stock transfer creation to back-office roles (%s: %s)', (role, expected) => {
-    expect(canCreateStockTransfer(role)).toBe(expected)
-  })
-
-  it.each([
-    ['OWNER', true], ['ADMIN', true],
-    ['SALES', false], ['TECH', false], ['', false], [undefined, false],
-  ] as const)('gates stock transfer approval/rejection to OWNER/ADMIN (%s: %s)', (role, expected) => {
-    expect(canApproveOrRejectStockTransferRole(role)).toBe(expected)
   })
 })

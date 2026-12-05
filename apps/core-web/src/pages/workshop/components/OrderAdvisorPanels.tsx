@@ -1,4 +1,4 @@
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import type { WorkshopOrder } from '@/api/types'
 import { MechanicFindingAdvisorPanel } from '@/components/workshop/MechanicFindingAdvisorPanel'
 import { ResumeWaitingTasksPanel } from '@/components/workshop/ResumeWaitingTasksPanel'
@@ -14,10 +14,10 @@ function countWaitingTasks(tasks: ReadonlyArray<{ status: string }> | null | und
   return (tasks ?? []).filter((task) => task.status === 'WAITING_CUSTOMER').length
 }
 
-/** Estimate, waiting-task and customer communication panels. Only roles that manage estimates see them. */
+/** Estimate, waiting-task and customer communication panels. Only members who manage estimates see them. */
 export function OrderAdvisorPanels({ order, isLocked }: { order: WorkshopOrder; isLocked: boolean }) {
-  const sessionQuery = useAuthSession()
-  if (!canManageWorkshopEstimates(sessionQuery.data?.activeRole)) return null
+  const access = useAccess()
+  if (!canManageWorkshopEstimates(access)) return null
 
   return (
     <>

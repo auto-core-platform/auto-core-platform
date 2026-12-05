@@ -52,6 +52,12 @@ import { NewVersionAvailableBanner } from '@/components/NewVersionAvailableBanne
 import { RouteTitle } from '@/components/RouteTitle'
 import { PageBreadcrumbsProvider, PageContainerWithBreadcrumbs } from '@/components/layout/PageBreadcrumbs'
 import { PageLoader } from '@/components/ui/PageLoader'
+import { Button } from '@/components/ui/button'
+import { hasNoAccess, isMechanicProfile } from '@/access/access'
+import { AccessLoadFailed } from '@/access/AccessLoadFailed'
+import { NoAccessState } from '@/access/NoAccessState'
+import { useAccess } from '@/access/use-access'
+import { PermissionsSync } from '@/access/PermissionsSync'
 import { AppRoutes, MechanicRoutes } from '@/app/AppRouteTree'
 import { useBootstrapPrefetch } from '@/auth/bootstrap-prefetch'
 import { InvoiceDraftEditorNavigationHost } from '@/pages/sales/invoice-draft-editor-navigation'
@@ -200,7 +206,7 @@ function AppShell({
               <UndoEligibleEntrySessionSync />
               <GlobalShortcutLayer userKey={effectiveUserKey} />
               <AppMain />
-              <AdminPhoneNav platformRole={platformRole} activeRole={activeRole} onOpenSearch={() => setSearchOpen(true)} />
+              <AdminPhoneNav platformRole={platformRole} onOpenSearch={() => setSearchOpen(true)} />
             </SidebarProvider>
           </>
         </RealtimeDashboardSyncProvider>
@@ -213,7 +219,6 @@ function AppShell({
 
 const ADMIN_HOME_PATH = APP_ROUTE_PATHS.dashboard
 const SUPER_ADMIN_ROLE = 'SUPER_ADMIN'
-const TECH_ROLE = 'TECH'
 
 type ShellRouterProps = AppShellProps & {
   onSignOut: () => void
@@ -221,12 +226,12 @@ type ShellRouterProps = AppShellProps & {
 
 function resolveShellRedirect(input: {
   pathname: string
-  activeRole: components['schemas']['TenantMemberRole'] | null
+  mechanicMode: boolean
   platformRole: string | null
 }): string | null {
   // Frontend-only UX gates. API authorization remains the source of truth.
   const mechanicPath = isMechanicPath(input.pathname)
-  const mechanicMode = input.activeRole === TECH_ROLE
+  const mechanicMode = input.mechanicMode
 
   if (mechanicPath && !mechanicMode) {
     return ADMIN_HOME_PATH
@@ -241,23 +246,39 @@ function resolveShellRedirect(input: {
 
 export function ShellRouter(props: ShellRouterProps) {
   const location = useLocation()
+  const access = useAccess()
+  const mechanicMode = isMechanicProfile(access)
+  const waitingForAccess = !access.ready
   const redirectTo = resolveShellRedirect({
     pathname: location.pathname,
-    activeRole: props.activeRole,
+    mechanicMode,
     platformRole: props.platformRole,
   })
+
+  // Shell and redirects depend on the profile: nothing is decided before the API answered.
+  if (access.failed) {
+    return <AccessLoadFailed />
+  }
+
+  if (waitingForAccess) {
+    return <PageLoader />
+  }
 
   if (redirectTo) {
     return <Navigate to={redirectTo} replace />
   }
 
-  const mechanicDetailPath = props.activeRole === TECH_ROLE && (
+  if (hasNoAccess(access)) {
+    return <NoAccessShell onSignOut={props.onSignOut} />
+  }
+
+  const mechanicDetailPath = mechanicMode && (
     matchPath({ path: APP_ROUTE_PATHS.workshopOrderDetail, end: true }, location.pathname) !== null ||
     matchPath({ path: APP_ROUTE_PATHS.tyreStorageDetail, end: true }, location.pathname) !== null
   )
   const mechanicRoute = isMechanicPath(location.pathname) || mechanicDetailPath
 
-  if (props.activeRole === TECH_ROLE && !mechanicRoute) {
+  if (mechanicMode && !mechanicRoute) {
     return (
       <MechanicShell
         activeTenant={props.activeTenant}
@@ -284,6 +305,19 @@ export function ShellRouter(props: ShellRouterProps) {
   }
 
   return <AppShell {...props} />
+}
+
+/** A member without any permission gets one short line and a way out, no shell. */
+function NoAccessShell({ onSignOut }: { onSignOut: () => void }) {
+  const { t } = useTranslation('common')
+  return (
+    <div className="flex min-h-svh flex-col items-center justify-center gap-3 px-4">
+      <NoAccessState />
+      <Button variant="outline" className="min-h-11" onClick={onSignOut}>
+        {t('profile.signOut')}
+      </Button>
+    </div>
+  )
 }
 
 function resolvePostLoginPath(state: unknown) {
@@ -376,6 +410,7 @@ function AuthenticatedShell({
 
   return (
     <>
+      <PermissionsSync />
       <PushLinkGate resolving={pushLink.resolving}>
         <ActiveSiteGateProvider
           activeSiteId={session.activeSiteId}

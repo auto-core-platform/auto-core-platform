@@ -1,7 +1,7 @@
 import { TriangleAlert } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { canOpenBackOfficeDetail } from '@/features/actions/action-role-predicates'
 import { useAddNoticeTask, useVehicleNotices, type VehicleNotice } from '@/api/vehicle-notices'
 import { Alert, AlertTitle } from '@/components/ui/alert'
@@ -65,7 +65,7 @@ export function VehicleNoticeBanner({ vehicleId, orderId, className }: VehicleNo
   const query = useVehicleNotices(vehicleId, 'OPEN')
   const notices = selectIntakeNotices(query.data?.data ?? [])
   // The endpoint is back-office only: a mechanic sees the warning without the button.
-  const canAddTask = canOpenBackOfficeDetail(useAuthSession().data?.activeRole)
+  const canAddTask = canOpenBackOfficeDetail(useAccess())
 
   if (notices.length === 0) {
     return null

@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { accessForRole } from "@/access/test-access";
 import { useCreateWarrantyClaim, useWarrantyClaim, useWarrantyClaims } from "@/api/warranty-claims";
 import { useWorkshopOrder } from "@/api/workshop";
 import { WorkshopOrderWarrantyClaims } from "./WorkshopOrderWarrantyClaims";
@@ -9,9 +10,7 @@ import { deWorkshop } from "@/test/de-workshop";
 const createClaimLabel = deWorkshop.warrantyClaimsPage.create;
 
 vi.mock("@/api/workshop", () => ({ useWorkshopOrder: vi.fn() }));
-vi.mock("@/api/auth-session", () => ({
-  useAuthSession: () => ({ data: { activeRole: "SALES" } }),
-}));
+vi.mock("@/access/use-access", () => ({ useAccess: () => accessForRole("SALES") }));
 vi.mock("@/api/warranty-claims", () => ({
   useWarrantyClaims: vi.fn(),
   useWarrantyClaim: vi.fn(),

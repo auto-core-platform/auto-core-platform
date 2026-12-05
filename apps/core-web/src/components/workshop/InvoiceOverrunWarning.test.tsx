@@ -1,18 +1,15 @@
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useAuthSession } from '@/api/auth-session'
+import { accessForRole } from '@/access/test-access'
+import { useAccess } from '@/access/use-access'
 import { useWorkshopOrderEstimate } from '@/api/workshop-estimates'
 import { InvoiceOverrunWarning } from './InvoiceOverrunWarning'
 
-vi.mock('@/api/auth-session', () => ({ useAuthSession: vi.fn() }))
+vi.mock('@/access/use-access', () => ({ useAccess: vi.fn() }))
 vi.mock('@/api/workshop-estimates', () => ({ useWorkshopOrderEstimate: vi.fn() }))
 
-const sessionMock = vi.mocked(useAuthSession)
+const accessMock = vi.mocked(useAccess)
 const estimateMock = vi.mocked(useWorkshopOrderEstimate)
-
-function session(activeRole: string) {
-  return { data: { activeRole } } as unknown as ReturnType<typeof useAuthSession>
-}
 
 function estimateWithNotice(requiresCustomerNotice: boolean) {
   return {
@@ -43,7 +40,7 @@ function estimateNoticedAtEarlierTotal() {
 
 describe('InvoiceOverrunWarning', () => {
   beforeEach(() => {
-    sessionMock.mockReturnValue(session('SALES'))
+    accessMock.mockReturnValue(accessForRole('SALES'))
     estimateMock.mockReturnValue(estimateWithNotice(true))
   })
 
@@ -61,7 +58,7 @@ describe('InvoiceOverrunWarning', () => {
   })
 
   it('stays hidden for a role that cannot read estimates, and does not request the estimate', () => {
-    sessionMock.mockReturnValue(session('TECH'))
+    accessMock.mockReturnValue(accessForRole('TECH'))
 
     render(<InvoiceOverrunWarning orderId="order-1" canIssueInvoice />)
 

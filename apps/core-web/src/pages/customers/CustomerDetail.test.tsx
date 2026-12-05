@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import CustomerDetail from './CustomerDetail'
 import { toast } from 'sonner'
 import { fetchWithAuth } from '@/api/client'
@@ -50,9 +51,7 @@ vi.mock('@/api/customers', async (importOriginal) => {
     })),
   }
 })
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: 'ADMIN' } }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
   return {

@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router-dom'
 import { customerDetailQueryOptions } from '@/api/customers'
 import { canOpenCustomer } from '@/features/actions/action-role-predicates'
 import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
-import { useAuthRole } from '@/features/actions/use-auth-role'
+import { useActionAccess } from '@/features/actions/use-action-access'
 import { useCustomerDeleteHandler } from './use-customer-delete-handler'
 import {
   createCustomerRowActions,
@@ -23,7 +23,7 @@ export function useCustomerListRowBehaviour(
 ) {
   const { t } = useTranslation('customers')
   const navigate = useNavigate()
-  const role = useAuthRole()
+  const access = useActionAccess()
   const queryClient = useQueryClient()
   const handleDelete = useCustomerDeleteHandler()
 
@@ -34,24 +34,24 @@ export function useCustomerListRowBehaviour(
 
   const prefetchCustomerDetail = useCallback(
     (row: CustomerListRow) => {
-      if (!canOpenCustomer(role)) return
+      if (!canOpenCustomer(access)) return
       scheduleDetailPrefetch(queryClient, customerDetailQueryOptions(row.id))
     },
-    [queryClient, role],
+    [queryClient, access],
   )
 
   const tableRowBehaviour = useMemo(
     () => ({
       getRowHref: (row: CustomerListRow) =>
-        canOpenCustomer(role) ? `/customers/${row.id}` : undefined,
+        canOpenCustomer(access) ? `/customers/${row.id}` : undefined,
       getRowAccessibleName: (row: CustomerListRow) =>
         t('list.rowAria', { name: getCustomerListRowLabel(row) }),
       onRowClick: (row: CustomerListRow) => {
-        if (canOpenCustomer(role)) openPeek(row.id)
+        if (canOpenCustomer(access)) openPeek(row.id)
       },
       onRowPrefetch: prefetchCustomerDetail,
     }),
-    [openPeek, prefetchCustomerDetail, role, t],
+    [openPeek, prefetchCustomerDetail, access, t],
   )
 
   const runContext = useMemo(
@@ -60,14 +60,14 @@ export function useCustomerListRowBehaviour(
   )
 
   useRegistryRowShortcuts({
-    role,
+    access,
     definitions: customerActionDefinitions,
     runContext,
     records,
   })
 
   return useRegistryRowBehaviour({
-    role,
+    access,
     definitions: customerActionDefinitions,
     runContext,
     tableBehaviour: tableRowBehaviour,

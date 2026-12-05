@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { accessForRole } from '@/access/test-access'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { describeMeasurementError } from '@/api/measurement-errors'
 import { WorkshopOrderMeasurementsSection } from './WorkshopOrderMeasurementsSection'
 
-vi.mock('@/api/auth-session', () => ({
-  useAuthSession: () => ({ data: { activeRole: 'ADMIN' } }),
+vi.mock('@/access/use-access', () => ({
+  useAccess: () => accessForRole('ADMIN'),
 }))
 
 vi.mock('@/api/workshop-measurements', () => ({

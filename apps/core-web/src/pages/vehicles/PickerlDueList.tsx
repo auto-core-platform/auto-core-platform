@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
 import { createPickerlExportAction } from '@/features/actions/customer-vehicle-page-actions'
 import { useActionParamOpen } from '@/features/actions/use-action-dialog-param'
@@ -21,7 +22,7 @@ import {
   type PickerlDueRow,
 } from '@/components/vehicles/pickerl-due-columns'
 import { WorkshopOrderIntakeDialog } from '@/components/workshop/WorkshopOrderIntakeDialog'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { MAX_VEHICLE_LIST_PAGE_SIZE, VEHICLE_LIST_PAGE_SIZE_OPTIONS } from '@/lib/list-page-size'
 import { canRecordVehicleInspection } from '@/components/vehicles/vehicle-pickerl-permissions'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
@@ -37,10 +38,10 @@ function matchesClientSearch(row: PickerlDueRow, term: string): boolean {
 
 function PickerlExportButton({
   queryParams,
-  role,
+  access,
 }: {
   queryParams: ReturnType<typeof buildPickerlDueQueryParams>
-  role: string | undefined
+  access: Access
 }) {
   const { t } = useTranslation('vehicles')
   const exportDueCsv = async () => {
@@ -65,7 +66,7 @@ function PickerlExportButton({
 
   const exportAction = createPickerlExportAction(t)
   useActionParamOpen(ENTITY_ACTION_IDS.vehiclePickerlExport, () => {
-    if (exportAction.isAllowedForRole(role)) void exportDueCsv()
+    if (exportAction.isAllowed(access)) void exportDueCsv()
   })
 
   return (
@@ -75,7 +76,7 @@ function PickerlExportButton({
       action={exportAction}
       record={{}}
       runContext={{ exportCsv: exportDueCsv }}
-      role={role}
+      access={access}
     />
   )
 }
@@ -87,8 +88,8 @@ export default function PickerlDueList() {
   }, [])
   const navigate = useNavigate()
   const emDash = t('shared.emDash')
-  const sessionQuery = useAuthSession()
-  const canManagePickerl = canRecordVehicleInspection(sessionQuery.data?.activeRole)
+  const access = useAccess()
+  const canManagePickerl = canRecordVehicleInspection(access)
   const {
     queryParams: tableQueryParams,
     columnFilters,
@@ -141,7 +142,7 @@ export default function PickerlDueList() {
       <PageHeader
         className="mb-0"
         title={t('pickerlDue.title')}
-        actions={<PickerlExportButton queryParams={queryParams} role={sessionQuery.data?.activeRole} />}
+        actions={<PickerlExportButton queryParams={queryParams} access={access} />}
       />
 
       <PickerlDueFilters

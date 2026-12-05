@@ -26,10 +26,8 @@ import { CUSTOMER_FIELD_MAX_LENGTH } from '@/constants/field-limits'
 import type { Customer } from '@/api/types'
 import { useAuthSession } from '@/api/auth-session'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import {
-  canEditCustomerBlock,
-  CustomerDialogBlockFields,
-} from './CustomerBlockEditorSection'
+import { canEditCustomerBlock } from '@/access/legacy-roles'
+import { CustomerDialogBlockFields } from './CustomerBlockEditorSection'
 import { CustomerSalutationFields } from './CustomerSalutationFields'
 import { CustomerPaymentTermsFields } from './CustomerPaymentTermsFields'
 import { useCustomerDialogSubmit } from './use-customer-dialog-submit'

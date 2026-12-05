@@ -141,7 +141,7 @@ function bookingAction(t: TFunction<'workshop'>, spec: BookingSpec): LoanerBooki
     kind: spec.kind,
     label: spec.label,
     icon: spec.icon,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: (record) => record.bookings.some(spec.isAvailable),
     children,
     run: () => undefined,
@@ -216,7 +216,7 @@ export function createLoanerFleetActions(t: TFunction<'workshop'>): LoanerFleetA
       kind: 'dialog',
       label: t('registryActions.loanerAddVehicle'),
       icon: CarFront,
-      isAllowedForRole: canOpenBackOfficeDetail,
+      isAllowed: canOpenBackOfficeDetail,
       isEnabled: () => true,
       run: (_record, context) => {
         if (context.page?.addVehicle) context.page.addVehicle()
@@ -228,7 +228,7 @@ export function createLoanerFleetActions(t: TFunction<'workshop'>): LoanerFleetA
       kind: 'dialog',
       label: t('registryActions.loanerBook'),
       icon: CalendarPlus,
-      isAllowedForRole: canOpenBackOfficeDetail,
+      isAllowed: canOpenBackOfficeDetail,
       isEnabled: (record) => record.vehicle !== null,
       run: (record, context) => {
         if (context.page?.book) {
@@ -253,7 +253,7 @@ export function createLoanerBookingPrintAction(
     kind: 'run',
     label: t('registryActions.loanerPrint'),
     icon: Printer,
-    isAllowedForRole: canOpenBackOfficeDetail,
+    isAllowed: canOpenBackOfficeDetail,
     isEnabled: () => true,
     run: () => window.print(),
   }

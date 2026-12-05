@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Phone, Clock, Key, MapPin, User } from 'lucide-react'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { useGenerateWorkshopPdf } from '@/api/workshop'
 import { APP_ROUTE_PATHS } from '@/lib/app-route-paths'
 import { formatDateShort, formatOdometerKm } from '@/lib/format'
@@ -99,7 +99,7 @@ function OrderJobCardPdfButton({ order }: { order: WorkshopOrder }) {
   const navigate = useNavigate()
   const generatePdf = useGenerateWorkshopPdf()
   const [isPollingPdf, setIsPollingPdf] = useState(false)
-  const role = useAuthSession()?.data?.activeRole
+  const access = useAccess()
   const jobCardPdfAction = useMemo(() => createWorkshopOrderJobCardPdfAction(t), [t])
   const listRow = useMemo(() => workshopOrderToListRow(order), [order])
   const runContext = useMemo(
@@ -112,7 +112,7 @@ function OrderJobCardPdfButton({ order }: { order: WorkshopOrder }) {
       action={jobCardPdfAction}
       record={listRow}
       runContext={runContext}
-      role={role}
+      access={access}
       label={t('orderHeader.printJobCard')}
       loading={generatePdf.isPending || isPollingPdf}
       className="min-h-11"

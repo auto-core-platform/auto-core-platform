@@ -1,3 +1,4 @@
+import { can, type Access } from '@/access/access'
 import type { TyreSet } from '@/api/tyre-storage'
 import type { LoanerBooking, LoanerVehicle } from '@/api/loaner-vehicles'
 import { getLoanerBookingCustomerLabel } from '@/api/loaner-vehicles'
@@ -110,7 +111,7 @@ type PaletteRecords = {
 
 type PaletteSectionInput = {
   ref: GlobalSearchRecordRef
-  role: string | undefined
+  access: Access
   records: PaletteRecords
   translations: PaletteContextTranslations
   runContexts: PaletteContextRunContexts
@@ -137,7 +138,7 @@ function technicianOrderItems(input: PaletteSectionInput): PaletteContextAction[
       createWorkshopOrderTyreMeasurementAction(workshop),
       ...orderActions.filter((action) => action.id === ENTITY_ACTION_IDS.workOrderReschedule),
     ],
-    input.role,
+    input.access,
     technicianOrderRecord(input),
     input.runContexts.workshop,
     () => '',
@@ -150,7 +151,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   const workshop = input.translations.workshop
   const rowActions = buildWorkshopOrderPaletteContextActions(
     createWorkshopOrderRowActions(workshop),
-    input.role,
+    input.access,
     order,
     input.runContexts.workshop,
     input.translations.nav,
@@ -161,7 +162,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
     })
   const undoItems = mapRegistryActionsToPalette(
     [createWorkshopOrderUndoNotesAction(workshop)],
-    input.role,
+    input.access,
     order,
     input.runContexts.workshop,
     () => order.order_number ?? order.id,
@@ -169,21 +170,21 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   // Checkout, invoice, task and warranty actions of the order page: from Cmd+K they open the page with `?action=<id>`.
   const detailItems = mapRegistryActionsToPalette(
     createWorkOrderDetailActions(workshop),
-    input.role,
+    input.access,
     { ...order, noticeTargets: input.records.noticeTargets },
     input.runContexts.workshop,
     describeOrder,
   )
   const measurementItems = mapRegistryActionsToPalette(
     createWorkOrderMeasurementActions(workshop),
-    input.role,
+    input.access,
     { id: order.id },
     input.runContexts.workshop,
     describeOrder,
   )
   const estimateItemsForOrder = mapRegistryActionsToPalette(
     createWorkOrderEstimateActions(workshop),
-    input.role,
+    input.access,
     {
       orderId: order.id,
       orderStatus: order.status,
@@ -198,7 +199,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   )
   const warrantyItems = mapRegistryActionsToPalette(
     createWarrantyClaimActions(workshop),
-    input.role,
+    input.access,
     { id: order.id, claims: input.records.warrantyClaims ?? [] },
     input.runContexts.workshop,
     describeOrder,
@@ -207,7 +208,7 @@ function workshopOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   const loanerItems = loaner
     ? mapRegistryActionsToPalette(
         createLoanerBookingActions(workshop),
-        input.role,
+        input.access,
         {
           id: loaner.loanerVehicleId,
           bookings: [toLoanerBookingActionBooking(loaner, workshopOrderToListRow(order).customer)],
@@ -234,7 +235,7 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
   const describe = () => vehicle?.displayName ?? workshop('loaner.title')
   const fleetItems = mapRegistryActionsToPalette(
     createLoanerFleetActions(workshop),
-    input.role,
+    input.access,
     { vehicle: vehicle ? { id: vehicle.id } : null },
     input.runContexts.workshop,
     describe,
@@ -245,7 +246,7 @@ function loanerVehicleItems(input: PaletteSectionInput): PaletteContextAction[] 
     .map((booking) => toLoanerBookingActionBooking(booking, getLoanerBookingCustomerLabel(booking)))
   const bookingItems = mapRegistryActionsToPalette(
     createLoanerBookingActions(workshop),
-    input.role,
+    input.access,
     { id: vehicle.id, bookings },
     input.runContexts.workshop,
     describe,
@@ -259,7 +260,7 @@ function loanerBookingItems(input: PaletteSectionInput): PaletteContextAction[] 
   if (!booking) return []
   return mapRegistryActionsToPalette(
     [createLoanerBookingPrintAction(input.translations.workshop)],
-    input.role,
+    input.access,
     booking,
     {},
     () => booking.loanerVehicle?.displayName ?? getLoanerBookingCustomerLabel(booking),
@@ -282,7 +283,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
     id: action.id,
     label: action.label,
     icon: action.icon,
-    isAllowedForRole: canManageCustomerNotes,
+    isAllowed: canManageCustomerNotes,
     isEnabled: () => true,
     run: () => {},
     children: notes.map((note): EntityActionChild<Customer, CustomerRowActionContext> => {
@@ -308,7 +309,7 @@ function customerItems(input: PaletteSectionInput): PaletteContextAction[] {
       actions.create,
       ...noteGroups,
     ],
-    input.role,
+    input.access,
     customer,
     context,
     input.translations.nav,
@@ -328,7 +329,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
     id: endAction.id,
     label: endAction.label,
     kind: 'run',
-    isAllowedForRole: canManageVehicleParties,
+    isAllowed: canManageVehicleParties,
     isEnabled: () => activeParties.length > 0,
     run: () => {},
     children: activeParties.map((party) => ({
@@ -338,7 +339,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
       label: `${formatPartyCustomerName(party.customer)} · ${formatVehiclePartyRole(party.role)}`,
       run: () => endAction.run(party, { onEnd }),
     })),
-  }], input.role, vehicle, { onEnd }, () => '') : []
+  }], input.access, vehicle, { onEnd }, () => '') : []
   return [
     ...buildVehiclePaletteContextActions(
       [
@@ -346,7 +347,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
         edit, startService, changeCustomer, addParty, addNotice,
         ...(context.pathname === APP_ROUTE_PATHS.vehicleDetail.replace(':id', vehicle.id) ? [back] : []),
       ],
-      input.role,
+      input.access,
       vehicle,
       context,
       input.translations.nav,
@@ -354,7 +355,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
     ...endPartyItems,
     ...mapRegistryActionsToPalette(
       createVehicleNoticePaletteActions(t, input.records.vehicleNotices ?? []),
-      input.role,
+      input.access,
       { id: vehicle.id },
       context,
       () => '',
@@ -362,7 +363,7 @@ function vehicleItems(input: PaletteSectionInput): PaletteContextAction[] {
     ...(input.records.inspection
       ? mapRegistryActionsToPalette(
           Object.values(createVehicleInspectionActions(t)),
-          input.role,
+          input.access,
           { id: vehicle.id, ...input.records.inspection },
           context,
           () => '',
@@ -376,7 +377,7 @@ function estimateItems(input: PaletteSectionInput): PaletteContextAction[] {
   if (!estimate) return []
   return buildEstimatePaletteContextActions(
     createEstimateRowActions(input.translations.workshop),
-    input.role,
+    input.access,
     estimate,
     input.runContexts.estimate,
     input.translations.nav,
@@ -388,7 +389,7 @@ function tyreSetItems(input: PaletteSectionInput): PaletteContextAction[] {
   if (!tyreSet) return []
   return mapRegistryActionsToPalette(
     [createTyreSetTyreMeasurementAction(input.translations.workshop)],
-    input.role,
+    input.access,
     tyreSet,
     input.runContexts.tyreSet,
     () => tyreSet.label,
@@ -400,7 +401,7 @@ function creditNoteItems(input: PaletteSectionInput): PaletteContextAction[] {
   if (!creditNote) return []
   return buildCreditNotePaletteContextActions(
     [createCreditNotePrintAction(input.translations.finance)],
-    input.role,
+    input.access,
     creditNote,
     input.runContexts.creditNote,
     input.translations.nav,
@@ -412,7 +413,7 @@ function salesOrderItems(input: PaletteSectionInput): PaletteContextAction[] {
   if (!salesOrder) return []
   return buildSalesOrderPaletteContextActions(
     createSalesOrderRowActions(input.translations.sales),
-    input.role,
+    input.access,
     salesOrder,
     input.runContexts.salesOrder,
     input.translations.nav,
@@ -427,7 +428,7 @@ function vehicleStockItems(input: PaletteSectionInput): PaletteContextAction[] {
   const label = `${vehicleStock.year} ${vehicleStock.make} ${vehicleStock.model}`
   return mapRegistryActionsToPalette(
     [back, listing, stockPrep, sell],
-    input.role,
+    input.access,
     vehicleStock,
     runContext,
     () => input.translations.nav('globalSearch.contextActions.vehicleStock', { vehicle: label }),
@@ -441,7 +442,7 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   const actions = createPurchaseOrderDetailActions(input.translations.finance, purchaseOrder.unbilledCount)
   return mapRegistryActionsToPalette(
     [actions.markAsSent, actions.createBill, actions.receive, actions.quickAdd, actions.deleteItem, actions.remove],
-    input.role,
+    input.access,
     purchaseOrder,
     runContext,
     () =>
@@ -459,7 +460,7 @@ function vendorItems(input: PaletteSectionInput): PaletteContextAction[] {
   const list = createVendorListActions(input.translations.finance)
   return mapRegistryActionsToPalette(
     [detail.importPriceList, detail.newPurchaseOrder, detail.newPurchaseBill, list.remove],
-    input.role,
+    input.access,
     vendor,
     runContext,
     () =>
@@ -485,11 +486,11 @@ const PALETTE_ITEMS: Record<
   purchase_order: purchaseOrderItems,
   vendor: vendorItems,
   stock_transfer: () => [],
-  invoice: ({ records, role, translations, runContexts }) => {
+  invoice: ({ records, access, translations, runContexts }) => {
     if (!records.invoice || !runContexts.invoice) return []
     return mapRegistryActionsToPalette(
       [createInvoiceDownloadAction(translations.sales)],
-      role,
+      access,
       records.invoice,
       runContexts.invoice,
       ({ label }) => records.invoice?.invoice_number ?? label,
@@ -504,7 +505,7 @@ const PALETTE_ITEMS: Record<
 }
 
 function paletteItems(input: PaletteSectionInput): PaletteContextAction[] {
-  if (input.ref.entity === 'workshop_order' && input.role === 'TECH') {
+  if (input.ref.entity === 'workshop_order' && !can(input.access, 'workshop.order.read')) {
     return technicianOrderItems(input)
   }
   return PALETTE_ITEMS[input.ref.entity](input)
@@ -512,7 +513,7 @@ function paletteItems(input: PaletteSectionInput): PaletteContextAction[] {
 
 export function buildPaletteContextSection(
   ref: GlobalSearchRecordRef,
-  role: string | undefined,
+  access: Access,
   query: string,
   records: PaletteRecords,
   translations: PaletteContextTranslations,
@@ -520,7 +521,7 @@ export function buildPaletteContextSection(
   mountedActions: PaletteContextAction[] = [],
 ): PaletteContextActionSection | null {
   const filtered = filterPaletteContextActions(
-    [...paletteItems({ ref, role, records, translations, runContexts }), ...mountedActions],
+    [...paletteItems({ ref, access, records, translations, runContexts }), ...mountedActions],
     query,
   )
   if (filtered.length === 0) return null

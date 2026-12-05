@@ -1,5 +1,6 @@
 import { fireEvent, render } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { accessForRole } from '@/access/test-access'
 import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import WorkshopOrderList from './WorkshopOrderList'
@@ -15,9 +16,7 @@ vi.mock('@/api/workshop', async (importOriginal) => {
   return { ...actual, useWorkshopOrders: vi.fn() }
 })
 
-vi.mock('@/auth/AuthProvider', () => ({
-  useAuth: () => ({ claims: { role: 'ADMIN' } }),
-}))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 
 vi.mock('@/api/client', () => ({ fetchWithAuth: vi.fn() }))
 

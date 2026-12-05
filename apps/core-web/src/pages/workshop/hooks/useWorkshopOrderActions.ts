@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { useUpdateWorkshopOrderNotes } from '@/api/workshop'
 import type { WorkshopOrder } from '@/api/types'
-import { useAuthSession } from '@/api/auth-session'
+import { useAccess } from '@/access/use-access'
 import { toastSuccessWithUndo } from '@/lib/toast-actions'
 import { useOptimisticFieldSave } from '@/features/interaction/use-optimistic-field-save'
 import { canUndoWorkshopOrderNotes } from '@/features/interaction/can-undo-workshop-order-notes'
@@ -15,7 +15,7 @@ type OrderField = 'notes' | 'reportedIssue'
 export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean) {
   const { t } = useTranslation('workshop')
   const updateOrder = useUpdateWorkshopOrderNotes()
-  const activeRole = useAuthSession()?.data?.activeRole
+  const access = useAccess()
   const runNotesUndo = useRunWorkshopOrderNotesUndo()
 
   const { saveField, failures, retry, dismiss } = useOptimisticFieldSave<OrderField, string>({
@@ -30,7 +30,7 @@ export function useWorkshopOrderActions(order: WorkshopOrder, isLocked: boolean)
     onSaved: (result, field) => {
       const { updated, previousNotes } = result as { updated: WorkshopOrder; previousNotes: string | null }
       if (field !== 'notes') return void toast.success(t('orderDetail.toast.reportedIssueSaved'))
-      if (!canUndoWorkshopOrderNotes(activeRole) || !updated.updatedAt) {
+      if (!canUndoWorkshopOrderNotes(access) || !updated.updatedAt) {
         return void toast.success(t('orderDetail.toast.notesSaved'))
       }
       registerWorkshopOrderNotesUndo({ orderId: order.id, previousNotes, expectedUpdatedAt: updated.updatedAt })

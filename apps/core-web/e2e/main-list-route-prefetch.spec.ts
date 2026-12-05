@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { DE_COMMON } from './helpers/de-common'
 import { DE_SHELL } from './helpers/de-shell'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse } from './utils/mock-factories'
@@ -157,8 +158,9 @@ test.describe('AUT-983: main-list route chunk prefetch', () => {
       .toBe(1)
     expect(counts.workshopEstimates).toBe(0)
 
+    // The route guard closes the view from the permission set; the API 403 is never needed to hide it.
     await page.goto('/workshop/estimates')
-    await expect(page.getByRole('alert')).toBeVisible()
+    await expect(page.getByRole('status').filter({ hasText: DE_COMMON.access.none })).toBeVisible()
   })
 
   test('Scenario 5: when saveData is on, no idle prefetch happens and navigation shows immediate skeleton feedback', async ({ page }) => {
@@ -197,7 +199,7 @@ test.describe('AUT-983: main-list route chunk prefetch', () => {
     await woLink.click()
 
     await expect(page.locator('#main-content [aria-busy="true"]')).toBeVisible({ timeout: 1000 })
-    await expect(page.locator('#main-content .animate-pulse').first()).toBeVisible({ timeout: 1000 })
+    await expect(page.locator('#main-content .animate-pulse:visible').first()).toBeVisible({ timeout: 1000 })
     releaseWoChunk()
   })
 })

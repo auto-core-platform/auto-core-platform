@@ -1,3 +1,4 @@
+import type { Access } from '@/access/access'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -61,17 +62,17 @@ export function useLegacyOpenItemsExport(filter: LegacyOpenItemFilter) {
 export function ExportCsvButton({
   filter,
   hasItems,
-  role,
+  access,
 }: {
   filter: LegacyOpenItemFilter
   hasItems: boolean
-  role: string | undefined
+  access: Access
 }) {
   const { t } = useTranslation('finance')
   const { exportCsv, isExporting } = useLegacyOpenItemsExport(filter)
   const action = createLegacyOpenItemsExportAction(t)
   useActionParamOpen(ENTITY_ACTION_IDS.legacyOpenItemsExportCsv, () => {
-    if (action.isAllowedForRole(role)) void exportCsv()
+    if (action.isAllowed(access)) void exportCsv()
   })
   return (
     <RegistryActionButton
@@ -79,7 +80,7 @@ export function ExportCsvButton({
       action={action}
       record={{ hasItems }}
       runContext={{ exportCsv }}
-      role={role}
+      access={access}
       loading={isExporting}
     />
   )
