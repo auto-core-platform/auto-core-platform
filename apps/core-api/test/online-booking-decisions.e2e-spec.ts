@@ -1,0 +1,524 @@
+import { INestApplication } from '@nestjs/common';
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
+import {
+  OnlineBookingDecisionNotifier,
+  type BookingDecisionNotice,
+} from '../src/online-booking/online-booking-decision-notifier.js';
+import { OnlineBookingRequestExpiryService } from '../src/online-booking/online-booking-request-expiry.service.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { WorkshopPlannerService } from '../src/workshop/workshop-planner.service.js';
+import { zonedWallClockToUtc } from '../src/workshop/workshop-planner.time.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  cleanupTestTenantGraph,
+  createMemberBearer,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+  resolveTestMainSiteId,
+  runWithTenantContext,
+  type TestTenantResult,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+jest.setTimeout(120000);
+
+const HOUR_MS = 3_600_000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Records every hook call; the mail ticket (N1-5) replaces it with the outbox writer. */
+class CapturingNotifier extends OnlineBookingDecisionNotifier {
+  readonly accepted: Array<BookingDecisionNotice & { orderId: string }> = [];
+  readonly rejected: Array<BookingDecisionNotice & { reason: string }> = [];
+  requestAccepted(
+    _tx: unknown,
+    notice: BookingDecisionNotice & { orderId: string },
+  ): Promise<void> {
+    this.accepted.push(notice);
+    return Promise.resolve();
+  }
+  requestRejected(
+    _tx: unknown,
+    notice: BookingDecisionNotice & { reason: string },
+  ): Promise<void> {
+    this.rejected.push(notice);
+    return Promise.resolve();
+  }
+}
+
+describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () => {
+  let app: INestApplication;
+  let basePrisma: PrismaService;
+  let prisma: PrismaService;
+  let tenant: TestTenantResult;
+  let tenantId: string;
+  let siteId: string;
+  let typeId: string;
+  let bayId: string;
+  let adminToken: string;
+  let salesToken: string;
+  let techToken: string;
+  let notifier: CapturingNotifier;
+  let dayCounter = 0;
+
+  const headers = (token: string) => ({
+    Authorization: token.startsWith('Bearer ') ? token : `Bearer ${token}`,
+    'x-tenant-id': tenantId,
+    'x-site-id': siteId,
+  });
+  const post = (token: string, path: string, body: object = {}) =>
+    request(app.getHttpServer())
+      .post(`/api/online-booking/requests/${path}`)
+      .set(headers(token))
+      .send(body);
+
+  /** A distinct future weekday at 10:00 Vienna per call, so holds of different tests never collide. */
+  function nextWindow(): { start: Date; end: Date } {
+    const day = new Date(Date.now() + 2 * DAY_MS);
+    let remaining = (dayCounter += 1);
+    while (remaining > 0 || [0, 6].includes(day.getUTCDay())) {
+      day.setUTCDate(day.getUTCDate() + 1);
+      if (![0, 6].includes(day.getUTCDay())) {
+        remaining -= 1;
+      }
+    }
+    const start = zonedWallClockToUtc(
+      'Europe/Vienna',
+      day.getUTCFullYear(),
+      day.getUTCMonth() + 1,
+      day.getUTCDate(),
+      10,
+      0,
+    );
+    return { start, end: new Date(start.getTime() + HOUR_MS) };
+  }
+
+  async function heldRequest(
+    options: {
+      window?: { start: Date; end: Date };
+      holdExpiresInMs?: number;
+      status?: 'HELD' | 'ACCEPTED';
+    } = {},
+  ): Promise<{ id: string; window: { start: Date; end: Date } }> {
+    const window = options.window ?? nextWindow();
+    const id = randomUUID();
+    await prisma.workshopBookingRequest.create({
+      data: {
+        id,
+        tenant_id: tenantId,
+        site_id: siteId,
+        status: options.status ?? 'HELD',
+        appointment_type_id: typeId,
+        customer_name: 'Erika Beispiel',
+        email: `hold-${id}@example.com`,
+        email_normalized: `hold-${id}@example.com`,
+        plate: 'W 123 AB',
+        plate_normalized: `W${id.slice(0, 6).toUpperCase()}`,
+        phone: '+43 660 1234567',
+        vehicle_label: 'VW Golf',
+        message: 'Brake noise',
+        locale: 'de',
+        verified_at: new Date(),
+        bay_id: bayId,
+        scheduled_start_at: window.start,
+        scheduled_end_at: window.end,
+        hold_expires_at: new Date(
+          Date.now() + (options.holdExpiresInMs ?? 6 * HOUR_MS),
+        ),
+        pending_expires_at: new Date(Date.now() + 15 * 60_000),
+      },
+    });
+    return { id, window };
+  }
+
+  async function slotIsFree(window: { start: Date; end: Date }) {
+    return runWithTenantContext(
+      tenantId,
+      async () => {
+        const planner = app.get(WorkshopPlannerService);
+        const result = await planner.listAvailableSlots({
+          tenantId,
+          siteId,
+          from: new Date(window.start.getTime() - HOUR_MS).toISOString(),
+          to: new Date(window.end.getTime() + HOUR_MS).toISOString(),
+          durationMinutes: 60,
+        });
+        return result.slots.some(
+          (slot) => slot.startAt.getTime() === window.start.getTime(),
+        );
+      },
+      { userId: tenant.firebaseUid, activeSiteId: siteId },
+    );
+  }
+
+  const orderCount = () =>
+    prisma.workshopOrder.count({ where: { tenant_id: tenantId } });
+
+  beforeAll(async () => {
+    notifier = new CapturingNotifier();
+    app = await createE2eApp(
+      (builder) =>
+        builder
+          .overrideProvider(OnlineBookingDecisionNotifier)
+          .useValue(notifier),
+      { productionErrorFilter: true },
+    );
+    basePrisma = app.get(PrismaService);
+    tenant = await createTestTenant(basePrisma, 'aut1153');
+    tenantId = tenant.tenantId;
+    prisma = createTenantAwarePrisma(basePrisma, tenantId);
+    siteId = await resolveTestMainSiteId(basePrisma, tenantId);
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { online_booking_enabled: true },
+    });
+    await prisma.workshopOnlineBookingSettings.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        public_slug: `aut1153-${randomUUID().slice(0, 8)}`,
+      },
+    });
+    typeId = (
+      await prisma.workshopAppointmentType.create({
+        data: {
+          tenant_id: tenantId,
+          name: 'Hour',
+          default_duration_minutes: 60,
+          is_online_bookable: true,
+        },
+      })
+    ).id;
+    bayId = (
+      await prisma.bay.create({
+        data: {
+          tenant_id: tenantId,
+          site_id: siteId,
+          name: 'Bay 1',
+          sort_order: 1,
+        },
+      })
+    ).id;
+    const authService = app.get(AuthService);
+    adminToken = createTestAuthToken(authService, tenant, { role: 'ADMIN' });
+    salesToken = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenant,
+      'SALES',
+    );
+    techToken = await createMemberBearer(
+      basePrisma,
+      authService,
+      tenant,
+      'TECH',
+    );
+    // Member users start without an active site; the staff routes need one.
+    const members = await basePrisma.user.findMany({
+      where: { active_tenant_id: tenantId, active_site_id: null },
+      select: { id: true },
+    });
+    const siteScoped = createTenantAwarePrisma(basePrisma, tenantId);
+    for (const member of members) {
+      await siteScoped.siteMembership.create({
+        data: { tenant_id: tenantId, user_id: member.id, site_id: siteId },
+      });
+      await basePrisma.user.update({
+        where: { id: member.id },
+        data: { active_site_id: siteId },
+      });
+    }
+  });
+
+  afterAll(async () => {
+    if (tenantId) {
+      await cleanupTestTenantGraph(basePrisma, tenantId);
+    }
+    await teardownTestApp(app, basePrisma);
+  });
+
+  it('Scenario 1: WHEN an advisor accepts a valid hold THEN a SCHEDULED order exists, the hold is consumed and the bay is occupied by that order', async () => {
+    const { id, window } = await heldRequest();
+    expect(await slotIsFree(window)).toBe(false);
+    const before = await orderCount();
+
+    const res = await post(salesToken, `${id}/accept`).expect(200);
+    const orderId = (res.body as { orderId: string }).orderId;
+    expect(res.body).toMatchObject({ requestId: id, status: 'ACCEPTED' });
+    expect(await orderCount()).toBe(before + 1);
+
+    const order = await prisma.workshopOrder.findFirstOrThrow({
+      where: { id: orderId, tenant_id: tenantId },
+    });
+    expect(order).toMatchObject({
+      status: 'SCHEDULED',
+      bay_id: bayId,
+      site_id: siteId,
+      online_booking_request_id: id,
+    });
+    expect(order.scheduled_start_at?.toISOString()).toBe(
+      window.start.toISOString(),
+    );
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.status).toBe('ACCEPTED');
+    expect(stored.decided_at).not.toBeNull();
+    expect(await slotIsFree(window)).toBe(false);
+    expect(notifier.accepted.map((n) => n.requestId)).toContain(id);
+
+    const list = await request(app.getHttpServer())
+      .get('/api/online-booking/requests')
+      .set(headers(salesToken))
+      .expect(200);
+    expect(
+      (list.body as { items: Array<{ id: string }> }).items.map((i) => i.id),
+    ).not.toContain(id);
+
+    const again = await post(salesToken, `${id}/accept`).expect(409);
+    expect(again.body.code).toBe('ONLINE_BOOKING_REQUEST_NOT_HELD');
+    expect(await orderCount()).toBe(before + 1);
+  });
+
+  it('Scenario 2: WHEN an advisor rejects a hold THEN no order is created and the slot is free again', async () => {
+    const { id, window } = await heldRequest();
+    expect(await slotIsFree(window)).toBe(false);
+    const before = await orderCount();
+
+    const res = await post(adminToken, `${id}/reject`, {
+      reason: 'NO_CAPACITY',
+    }).expect(200);
+    expect(res.body).toMatchObject({
+      requestId: id,
+      status: 'REJECTED',
+      orderId: null,
+    });
+    expect(await orderCount()).toBe(before);
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored).toMatchObject({ status: 'REJECTED', reason: 'NO_CAPACITY' });
+    expect(await slotIsFree(window)).toBe(true);
+    expect(notifier.rejected).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ requestId: id, reason: 'NO_CAPACITY' }),
+      ]),
+    );
+
+    await post(adminToken, `${id}/reject`, { reason: 'NO_CAPACITY' }).expect(
+      409,
+    );
+    await post(adminToken, `${randomUUID()}/reject`, {
+      reason: 'OTHER',
+    }).expect(404);
+    await post(adminToken, `${id}/reject`, { reason: 'EXPIRED' }).expect(400);
+  });
+
+  it('Scenario 3: WHEN the hold expired THEN accept returns a client-safe 409 and no order is created', async () => {
+    const { id } = await heldRequest({ holdExpiresInMs: -60_000 });
+    const before = await orderCount();
+
+    const res = await post(salesToken, `${id}/accept`).expect(409);
+    expect(res.body.code).toBe('ONLINE_BOOKING_REQUEST_NOT_HELD');
+    expect(await orderCount()).toBe(before);
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.status).toBe('HELD');
+  });
+
+  it('Scenario 3 / anti-criterion: WHEN the bay was taken before accept THEN accept re-checks the booking guard, returns 409 and creates no order', async () => {
+    const { id, window } = await heldRequest({ holdExpiresInMs: HOUR_MS });
+    // The bay is taken by an order that appeared without going through the hold guard (e.g. a data fix).
+    const customer = await prisma.customer.create({
+      data: { tenant_id: tenantId, first_name: 'Blocker', last_name: 'Kunde' },
+    });
+    const vehicle = await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: customer.id,
+        make: 'Audi',
+        model: 'A4',
+        year: 2020,
+      },
+    });
+    await prisma.workshopOrder.create({
+      data: {
+        tenant_id: tenantId,
+        site_id: siteId,
+        order_number: `WO-AUT1153-${randomUUID().slice(0, 8)}`,
+        status: 'SCHEDULED',
+        customer_id: customer.id,
+        vehicle_id: vehicle.id,
+        bay_id: bayId,
+        odometer: 0,
+        fuel_level: 0,
+        scheduled_start_at: window.start,
+        scheduled_end_at: window.end,
+      },
+    });
+    const before = await orderCount();
+
+    const res = await post(salesToken, `${id}/accept`).expect(409);
+    expect(res.body.code).toBe('ONLINE_BOOKING_SLOT_TAKEN');
+    expect(JSON.stringify(res.body)).not.toMatch(/WO-/);
+    expect(await orderCount()).toBe(before);
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.status).toBe('HELD');
+    expect(
+      await prisma.customer.count({
+        where: { tenant_id: tenantId, email: `hold-${id}@example.com` },
+      }),
+    ).toBe(0);
+  });
+
+  it('Scenario 4: WHEN the expiry cron runs twice at once THEN each expired hold is released once', async () => {
+    const expired = await Promise.all([
+      heldRequest({ holdExpiresInMs: -60_000 }),
+      heldRequest({ holdExpiresInMs: -120_000 }),
+      heldRequest({ holdExpiresInMs: -180_000 }),
+    ]);
+    const open = await heldRequest({ holdExpiresInMs: 6 * HOUR_MS });
+    const ids = expired.map((row) => row.id);
+    // Holds left expired by earlier scenarios are released by the same run.
+    const dueBefore = await prisma.workshopBookingRequest.count({
+      where: {
+        tenant_id: tenantId,
+        status: 'HELD',
+        hold_expires_at: { lte: new Date() },
+      },
+    });
+    const notifiedBefore = notifier.rejected.length;
+    const cron = app.get(OnlineBookingRequestExpiryService);
+    const now = new Date();
+
+    const results = await runWithTenantContext(
+      tenantId,
+      () =>
+        Promise.all([
+          cron.expireForTenant(tenantId, now),
+          cron.expireForTenant(tenantId, now),
+        ]),
+      { userId: tenant.firebaseUid, activeSiteId: siteId },
+    );
+    expect(results.reduce((sum, r) => sum + r.holdsExpired, 0)).toBe(dueBefore);
+
+    const rows = await prisma.workshopBookingRequest.findMany({
+      where: { tenant_id: tenantId, id: { in: ids } },
+    });
+    expect(rows.map((r) => r.status)).toEqual(ids.map(() => 'EXPIRED'));
+    expect(rows.every((r) => r.reason === 'EXPIRED')).toBe(true);
+    const notified = notifier.rejected
+      .slice(notifiedBefore)
+      .filter((n) => ids.includes(n.requestId));
+    expect(notified).toHaveLength(ids.length);
+    expect(new Set(notified.map((n) => n.requestId)).size).toBe(ids.length);
+    expect(notified.every((n) => n.reason === 'EXPIRED')).toBe(true);
+    const stillOpen = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id: open.id, tenant_id: tenantId },
+    });
+    expect(stillOpen.status).toBe('HELD');
+
+    // The locked entry point: a second concurrent run is skipped or finds nothing left to release.
+    const runs = await Promise.all([cron.run(), cron.run()]);
+    expect(runs).toContain(true);
+    expect(
+      notifier.rejected
+        .slice(notifiedBefore)
+        .filter((n) => ids.includes(n.requestId)),
+    ).toHaveLength(ids.length);
+  });
+
+  it('Anti-criterion: WHEN the cron runs on an accepted request THEN request and order are untouched', async () => {
+    const { id } = await heldRequest();
+    const accepted = await post(salesToken, `${id}/accept`).expect(200);
+    const orderId = (accepted.body as { orderId: string }).orderId;
+    // The hold timestamp lies in the past, as it does for every accepted request once its TTL has passed.
+    await prisma.workshopBookingRequest.updateMany({
+      where: { id, tenant_id: tenantId },
+      data: { hold_expires_at: new Date(Date.now() - HOUR_MS) },
+    });
+    const orders = await orderCount();
+    const notifiedBefore = notifier.rejected.length;
+
+    const result = await runWithTenantContext(
+      tenantId,
+      () =>
+        app
+          .get(OnlineBookingRequestExpiryService)
+          .expireForTenant(tenantId, new Date()),
+      { userId: tenant.firebaseUid, activeSiteId: siteId },
+    );
+    expect(result.holdsExpired).toBe(0);
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.status).toBe('ACCEPTED');
+    expect(await orderCount()).toBe(orders);
+    expect(
+      await prisma.workshopOrder.count({
+        where: { id: orderId, tenant_id: tenantId },
+      }),
+    ).toBe(1);
+    expect(notifier.rejected).toHaveLength(notifiedBefore);
+  });
+
+  it('Scenario 5: WHEN a mechanic calls list, accept or reject THEN 403 and nothing changes', async () => {
+    const { id } = await heldRequest();
+    const before = await orderCount();
+    await request(app.getHttpServer())
+      .get('/api/online-booking/requests')
+      .set(headers(techToken))
+      .expect(403);
+    await post(techToken, `${id}/accept`).expect(403);
+    await post(techToken, `${id}/reject`, { reason: 'OTHER' }).expect(403);
+    expect(await orderCount()).toBe(before);
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.status).toBe('HELD');
+  });
+
+  it('Feature flag: WHEN online_booking is off THEN list, accept and reject are denied', async () => {
+    const { id } = await heldRequest();
+    await prisma.tenant.update({
+      where: { id: tenantId },
+      data: { online_booking_enabled: false },
+    });
+    try {
+      const list = await request(app.getHttpServer())
+        .get('/api/online-booking/requests')
+        .set(headers(salesToken))
+        .expect(403);
+      expect(list.body.code).toBe('ONLINE_BOOKING_DISABLED');
+      await post(salesToken, `${id}/accept`).expect(403);
+      await post(salesToken, `${id}/reject`, { reason: 'OTHER' }).expect(403);
+    } finally {
+      await prisma.tenant.update({
+        where: { id: tenantId },
+        data: { online_booking_enabled: true },
+      });
+    }
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    expect(stored.status).toBe('HELD');
+  });
+
+  it('Anti-criterion: the decision and expiry services call no mail provider directly', () => {
+    for (const file of [
+      '../src/online-booking/online-booking-decision.service.ts',
+      '../src/online-booking/online-booking-request-expiry.service.ts',
+    ]) {
+      const source = readFileSync(new URL(file, import.meta.url), 'utf8');
+      expect(source).not.toMatch(
+        /nodemailer|smtp|sendgrid|postmark|resend|sendMail/i,
+      );
+    }
+  });
+});

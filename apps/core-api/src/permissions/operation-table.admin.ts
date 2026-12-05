@@ -442,6 +442,23 @@ export const ADMIN_OPERATIONS: OperationTable = {
     BACK_OFFICE,
     'tenant',
   ),
+  'OnlineBookingRequestsController.list': op(
+    'online_booking.request.read',
+    BACK_OFFICE,
+    'site',
+  ),
+  'OnlineBookingRequestsController.accept': op(
+    'online_booking.request.decide',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
+  'OnlineBookingRequestsController.reject': op(
+    'online_booking.request.decide',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'SearchController.search': op('search.global', EVERY_ROLE, 'site'),
   'SearchController.stream': op('search.global', EVERY_ROLE, 'site'),
 };
