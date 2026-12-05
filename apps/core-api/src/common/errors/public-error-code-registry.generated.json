@@ -1731,7 +1731,35 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_CAPTCHA_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_CONTACT_WORKSHOP": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_IDEMPOTENCY_CONFLICT": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_OTP_EXPIRED": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_OTP_INVALID": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_REQUEST_GONE": {
+      "public": true,
+      "params": []
+    },
+    "ONLINE_BOOKING_SLOT_TAKEN": {
       "public": true,
       "params": []
     },

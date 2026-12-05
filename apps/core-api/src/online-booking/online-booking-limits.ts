@@ -1,0 +1,164 @@
+import { ConflictException } from '@nestjs/common';
+import {
+  WorkshopBookingRequestStatus,
+  type Prisma,
+  type WorkshopHoliday,
+  type WorkshopOpeningHour,
+} from '@prisma/client';
+import { effectiveHours } from '../workshop/workshop-planner.hours.js';
+import {
+  addIsoDays,
+  formatLocalDate,
+  parseHhMm,
+  parseLocalDate,
+  zonedWallClockToUtc,
+} from '../workshop/workshop-planner.time.js';
+import {
+  MAX_HOLDS_PER_PERSON,
+  ONLINE_BOOKING_CONTACT_WORKSHOP_CODE,
+} from './online-booking.constants.js';
+import type { PublicBookingSite } from './online-booking-public.lookup.js';
+
+export type CapacityContext = {
+  tx: Prisma.TransactionClient;
+  site: PublicBookingSite;
+  now: Date;
+  slotStart: Date;
+  durationMinutes: number;
+  timeZone: string;
+  holidays: WorkshopHoliday[];
+  openingHours: WorkshopOpeningHour[];
+  activeBayCount: number;
+  emailNormalized: string;
+  plateNormalized: string;
+};
+
+/** One generic answer for every limit, so the page never says which limit was hit (ADR-0041 §9.5). */
+export function contactWorkshopError(): ConflictException {
+  return new ConflictException({
+    code: ONLINE_BOOKING_CONTACT_WORKSHOP_CODE,
+    message: 'Please contact the workshop.',
+  });
+}
+
+/** An unexpired hold, or an accepted request, counts as an online booking (ADR-0041 §6). */
+function onlineBookingWhere(
+  ctx: CapacityContext,
+): Prisma.WorkshopBookingRequestWhereInput {
+  return {
+    tenant_id: ctx.site.tenantId,
+    site_id: ctx.site.siteId,
+    OR: [
+      {
+        status: WorkshopBookingRequestStatus.HELD,
+        hold_expires_at: { gt: ctx.now },
+      },
+      { status: WorkshopBookingRequestStatus.ACCEPTED },
+    ],
+  };
+}
+
+function localDayBounds(ctx: CapacityContext): {
+  isoDate: string;
+  start: Date;
+  end: Date;
+} {
+  const isoDate = formatLocalDate(ctx.slotStart, ctx.timeZone);
+  const day = parseLocalDate(isoDate);
+  const next = parseLocalDate(addIsoDays(isoDate, 1));
+  return {
+    isoDate,
+    start: zonedWallClockToUtc(
+      ctx.timeZone,
+      day.year,
+      day.month,
+      day.day,
+      0,
+      0,
+    ),
+    end: zonedWallClockToUtc(
+      ctx.timeZone,
+      next.year,
+      next.month,
+      next.day,
+      0,
+      0,
+    ),
+  };
+}
+
+function bookableMinutesOfDay(ctx: CapacityContext, isoDate: string): number {
+  const hours = effectiveHours(isoDate, ctx.holidays, ctx.openingHours);
+  if (hours.isClosed || !hours.openTime || !hours.closeTime) {
+    return 0;
+  }
+  const open = parseHhMm(hours.openTime);
+  const close = parseHhMm(hours.closeTime);
+  const perBay =
+    close.hour * 60 + close.minute - (open.hour * 60 + open.minute);
+  return Math.max(0, perBay) * ctx.activeBayCount;
+}
+
+/**
+ * ADR-0041 §6.2-6.5. Runs inside the booking transaction after the site row lock, so the counts cannot move
+ * under it. Any limit hit gives the same generic error.
+ */
+export async function assertWithinOnlineLimits(
+  ctx: CapacityContext,
+): Promise<void> {
+  const holdWhere: Prisma.WorkshopBookingRequestWhereInput = {
+    tenant_id: ctx.site.tenantId,
+    site_id: ctx.site.siteId,
+    status: WorkshopBookingRequestStatus.HELD,
+    hold_expires_at: { gt: ctx.now },
+  };
+
+  const openHolds = await ctx.tx.workshopBookingRequest.count({
+    where: holdWhere,
+  });
+  if (openHolds + 1 > ctx.site.maxOpenHolds) {
+    throw contactWorkshopError();
+  }
+
+  const sameContact = await ctx.tx.workshopBookingRequest.count({
+    where: {
+      ...holdWhere,
+      OR: [
+        { email_normalized: ctx.emailNormalized },
+        { plate_normalized: ctx.plateNormalized },
+      ],
+    },
+  });
+  if (sameContact + 1 > MAX_HOLDS_PER_PERSON) {
+    throw contactWorkshopError();
+  }
+
+  const day = localDayBounds(ctx);
+  const sameDay = await ctx.tx.workshopBookingRequest.findMany({
+    where: {
+      ...onlineBookingWhere(ctx),
+      scheduled_start_at: { gte: day.start, lt: day.end },
+    },
+    select: { scheduled_start_at: true, scheduled_end_at: true },
+  });
+  if (sameDay.length + 1 > ctx.site.dailyOnlineCap) {
+    throw contactWorkshopError();
+  }
+
+  const usedMinutes = sameDay.reduce(
+    (sum, row) =>
+      row.scheduled_start_at && row.scheduled_end_at
+        ? sum +
+          (row.scheduled_end_at.getTime() - row.scheduled_start_at.getTime()) /
+            60_000
+        : sum,
+    0,
+  );
+  const bookable = bookableMinutesOfDay(ctx, day.isoDate);
+  if (
+    (usedMinutes + ctx.durationMinutes) * 100 >
+    ctx.site.onlineSharePercent * bookable
+  ) {
+    throw contactWorkshopError();
+  }
+}

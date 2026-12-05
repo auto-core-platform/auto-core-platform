@@ -7,6 +7,7 @@ import {
 import { redactAuditSecrets } from '../audit/audit-redaction.util.js';
 import {
   PUBLIC_ESTIMATE_APPROVAL_ROLE,
+  PUBLIC_ONLINE_BOOKING_ROLE,
   TenantContextStorage,
   type RequestMeta,
 } from '../common/services/tenant-context.storage.js';
@@ -176,7 +177,8 @@ function resolveActorType(
   if (
     requestMeta?.source === 'JOB' ||
     user?.role === 'worker' ||
-    user?.role === PUBLIC_ESTIMATE_APPROVAL_ROLE
+    user?.role === PUBLIC_ESTIMATE_APPROVAL_ROLE ||
+    user?.role === PUBLIC_ONLINE_BOOKING_ROLE
   ) {
     return 'SYSTEM';
   }

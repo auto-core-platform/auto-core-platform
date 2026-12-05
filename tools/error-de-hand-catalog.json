@@ -616,6 +616,13 @@
   "CUSTOMER_BILL_TO_NOT_FOUND": "Rechnungsempfänger nicht gefunden.",
   "ONLINE_BOOKING_APPOINTMENT_TYPE_NAME_TAKEN": "Eine Terminart mit diesem Namen existiert bereits.",
   "ONLINE_BOOKING_APPOINTMENT_TYPE_NOT_FOUND": "Die Terminart wurde nicht gefunden.",
+  "ONLINE_BOOKING_CAPTCHA_INVALID": "Die Sicherheitsprüfung ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+  "ONLINE_BOOKING_CONTACT_WORKSHOP": "Diese Anfrage ist online nicht möglich. Bitte rufen Sie die Werkstatt an.",
   "ONLINE_BOOKING_DISABLED": "Die Online-Terminbuchung ist nicht aktiviert.",
+  "ONLINE_BOOKING_IDEMPOTENCY_CONFLICT": "Dieser Schlüssel wurde bereits mit anderen Angaben verwendet.",
+  "ONLINE_BOOKING_OTP_EXPIRED": "Der Code ist abgelaufen. Bitte fordern Sie einen neuen an.",
+  "ONLINE_BOOKING_OTP_INVALID": "Der Code ist nicht korrekt.",
+  "ONLINE_BOOKING_REQUEST_GONE": "Diese Anfrage ist nicht mehr verfügbar.",
+  "ONLINE_BOOKING_SLOT_TAKEN": "Dieser Termin ist nicht mehr frei. Bitte wählen Sie einen anderen.",
   "ONLINE_BOOKING_SLUG_TAKEN": "Dieser Buchungslink ist bereits vergeben."
 }

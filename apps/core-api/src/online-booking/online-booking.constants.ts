@@ -25,3 +25,30 @@ export const APPOINTMENT_TYPE_SEEDS = [
   { key: 'diagnosis', de: 'Fehlerdiagnose', en: 'Diagnosis', minutes: 60 },
   { key: 'other', de: 'Sonstiges', en: 'Other', minutes: 60 },
 ] as const;
+
+/** Public booking request errors (ADR-0041 §4, §8). All are client-safe and carry no tenant data. */
+export const ONLINE_BOOKING_SLOT_TAKEN_CODE = 'ONLINE_BOOKING_SLOT_TAKEN';
+export const ONLINE_BOOKING_CONTACT_WORKSHOP_CODE =
+  'ONLINE_BOOKING_CONTACT_WORKSHOP';
+export const ONLINE_BOOKING_REQUEST_GONE_CODE = 'ONLINE_BOOKING_REQUEST_GONE';
+export const ONLINE_BOOKING_OTP_INVALID_CODE = 'ONLINE_BOOKING_OTP_INVALID';
+export const ONLINE_BOOKING_OTP_EXPIRED_CODE = 'ONLINE_BOOKING_OTP_EXPIRED';
+export const ONLINE_BOOKING_CAPTCHA_INVALID_CODE =
+  'ONLINE_BOOKING_CAPTCHA_INVALID';
+export const ONLINE_BOOKING_IDEMPOTENCY_CONFLICT_CODE =
+  'ONLINE_BOOKING_IDEMPOTENCY_CONFLICT';
+
+/** Named per-IP throttler of the public booking routes. Limits per route are set with @Throttle. */
+export const ONLINE_BOOKING_IP_THROTTLER = 'online-booking-ip';
+
+/** ADR-0041 §4.1: an unverified request lives 15 minutes. */
+export const PENDING_REQUEST_TTL_MS = 15 * 60_000;
+/** ADR-0041 §4.2: the code is valid 10 minutes and may be tried 5 times per request. */
+export const OTP_VALIDITY_MS = 10 * 60_000;
+export const OTP_MAX_ATTEMPTS = 5;
+/** ADR-0041 §4.1: an ALTCHA challenge is valid 5 minutes. */
+export const ALTCHA_VALIDITY_MS = 5 * 60_000;
+/** ADR-0041 §6.4: per email or plate, at most two unexpired holds at a site. */
+export const MAX_HOLDS_PER_PERSON = 2;
+
+export const IDEMPOTENCY_KEY_PATTERN = /^[A-Za-z0-9_-]{8,80}$/;

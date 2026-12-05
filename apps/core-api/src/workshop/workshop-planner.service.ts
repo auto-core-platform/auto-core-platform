@@ -9,6 +9,7 @@ import type {
   PlannerQueryDto,
 } from './dto/workshop-planner.dto.js';
 import type { PlannerBookableOrder } from './workshop-planner.bookings.js';
+import { findOccupyingHolds } from './workshop-booking-holds.js';
 import { buildPlannerGrid } from './workshop-planner.grid.js';
 import {
   effectiveHours as effectiveHoursForDate,
@@ -138,7 +139,8 @@ export class WorkshopPlannerService {
       this.tenantContext.getTenantId(),
       this.siteContext.getSiteId(),
     ]);
-    const [bays, settings, holidays, orders] = await Promise.all([
+    const now = new Date();
+    const [bays, settings, holidays, orders, holds] = await Promise.all([
       this.prisma.bay.findMany({
         where: {
           tenant_id: tenantId,
@@ -176,6 +178,13 @@ export class WorkshopPlannerService {
           },
         },
       }),
+      findOccupyingHolds(this.prisma, {
+        tenantId,
+        siteId,
+        now,
+        bayId: input.bayId,
+        overlapping: { from: range.from, to: range.to },
+      }),
     ]);
 
     if (input.bayId && bays.length === 0) {
@@ -191,7 +200,8 @@ export class WorkshopPlannerService {
       holidays,
       openingHours: settings.openingHours,
       orders: orders as PlannerBookableOrder[],
-      now: new Date(),
+      holds,
+      now,
     });
 
     return {

@@ -60,6 +60,9 @@ model Tenant {
 
   workshopAppointmentTypes         WorkshopAppointmentType[]
   workshopOnlineBookingSettings    WorkshopOnlineBookingSettings[]
+  bookingRequests                  WorkshopBookingRequest[]
+  bookingRequestKeys               WorkshopBookingRequestIdempotency[]
+  altchaChallenges                 WorkshopAltchaChallenge[]
   revenueGroups                    RevenueGroup[]
   financeSettings                  FinanceSettings?
   voiceTranslationSettings         VoiceTranslationSettings?
@@ -994,6 +997,7 @@ model Site {
   memberships                    SiteMembership[]
   openingHours                   WorkshopOpeningHour[]
   onlineBookingSettings          WorkshopOnlineBookingSettings?
+  bookingRequests                WorkshopBookingRequest[]
   holidays                       WorkshopHoliday[]
   employeeWorkSchedules          EmployeeWorkSchedule[]
   bays                           Bay[]
@@ -4052,6 +4056,7 @@ model Bay {
   sort_order     Int             @default(0)
   workshopOrders WorkshopOrder[]
   workshopTasks  WorkshopTask[]  @relation("WorkshopTaskBay")
+  bookingRequests WorkshopBookingRequest[]
   createdAt      DateTime        @default(now())
   updatedAt      DateTime        @updatedAt
 
@@ -6115,6 +6120,8 @@ model WorkshopAppointmentType {
   createdAt                DateTime @default(now())
   updatedAt                DateTime @updatedAt
 
+  bookingRequests          WorkshopBookingRequest[]
+
   @@unique([tenant_id, id])
   @@unique([tenant_id, name])
   @@index([tenant_id, is_active, sort_order])
@@ -6130,6 +6137,18 @@ model WorkshopOnlineBookingSettings {
   site        Site     @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
   /// Globally unique through a raw-SQL index in the migration (ADR-0041 §3); the schema lint forbids a global @unique.
   public_slug String   @db.VarChar(48)
+  /// AUT-1151 ADR-0041 §6: max online bookings per local day at this site.
+  daily_online_cap     Int @default(4)
+  /// Max unexpired HELD requests at this site.
+  max_open_holds       Int @default(20)
+  /// Max share (1-100) of the day's bookable bay-minutes that online bookings may occupy.
+  online_share_percent Int @default(50)
+  /// Lifetime of a verified hold (2-72 hours).
+  hold_ttl_hours       Int @default(24)
+  /// Earliest bookable slot start relative to now.
+  min_lead_hours       Int @default(24)
+  /// Booking horizon in days.
+  max_days_ahead       Int @default(42)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
@@ -6137,4 +6156,89 @@ model WorkshopOnlineBookingSettings {
   @@unique([tenant_id, public_slug])
   @@index([tenant_id])
   @@map("workshop_online_booking_settings")
+}
+
+enum WorkshopBookingRequestStatus {
+  PENDING_VERIFICATION
+  HELD
+  ACCEPTED
+  REJECTED
+  EXPIRED
+}
+
+/// AUT-1151 ADR-0041 §4: a public booking request. Only a verified HELD request occupies a bay.
+model WorkshopBookingRequest {
+  id                  String                              @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant                              @relation(fields: [tenant_id], references: [id])
+  site_id             String
+  site                Site                                @relation(fields: [tenant_id, site_id], references: [tenant_id, id])
+  status              WorkshopBookingRequestStatus        @default(PENDING_VERIFICATION)
+  appointment_type_id String
+  appointment_type    WorkshopAppointmentType             @relation(fields: [tenant_id, appointment_type_id], references: [tenant_id, id])
+  customer_name       String                              @db.VarChar(120)
+  email               String                              @db.VarChar(254)
+  /// Trimmed and lowercased.
+  email_normalized    String                              @db.VarChar(254)
+  plate               String                              @db.VarChar(20)
+  /// Uppercase without spaces or hyphens.
+  plate_normalized    String                              @db.VarChar(20)
+  phone               String?                             @db.VarChar(40)
+  vehicle_label       String?                             @db.VarChar(120)
+  message             String?                             @db.VarChar(500)
+  locale              String                              @default("de") @db.VarChar(2)
+  /// HMAC of the OTP code; cleared on verify.
+  otp_hash            String?                             @db.VarChar(64)
+  otp_issued_at       DateTime?
+  otp_attempts        Int                                 @default(0)
+  verified_at         DateTime?
+  bay_id              String?
+  bay                 Bay?                                @relation(fields: [tenant_id, bay_id], references: [tenant_id, id])
+  scheduled_start_at  DateTime?
+  scheduled_end_at    DateTime?
+  /// A hold with hold_expires_at <= now is free whether or not the expiry cron ran (ADR-0041 §6.1).
+  hold_expires_at     DateTime?
+  /// An unverified request expires 15 minutes after submit.
+  pending_expires_at  DateTime
+  createdAt           DateTime                            @default(now())
+  updatedAt           DateTime                            @updatedAt
+  idempotencyKeys     WorkshopBookingRequestIdempotency[]
+
+  @@unique([tenant_id, id])
+  @@index([tenant_id, site_id, status, hold_expires_at])
+  @@index([tenant_id, site_id, status, email_normalized])
+  @@index([tenant_id, site_id, status, plate_normalized])
+  @@index([tenant_id, site_id, bay_id, status, scheduled_start_at])
+  @@map("workshop_booking_requests")
+}
+
+/// AUT-1151: idempotency of the verify POST. Same key and same hash returns the first hold.
+model WorkshopBookingRequestIdempotency {
+  id                 String                 @id @default(uuid())
+  tenant_id          String
+  tenant             Tenant                 @relation(fields: [tenant_id], references: [id])
+  site_id            String
+  key                String                 @db.VarChar(80)
+  request_hash       String                 @db.VarChar(64)
+  booking_request_id String
+  booking_request    WorkshopBookingRequest @relation(fields: [tenant_id, booking_request_id], references: [tenant_id, id])
+  createdAt          DateTime               @default(now())
+
+  @@unique([tenant_id, site_id, key])
+  @@index([tenant_id, booking_request_id])
+  @@map("workshop_booking_request_idempotency")
+}
+
+/// AUT-1151 ADR-0041 §4.1: one row per solved ALTCHA challenge, so a solution works once across instances.
+model WorkshopAltchaChallenge {
+  id             String   @id @default(uuid())
+  tenant_id      String
+  tenant         Tenant   @relation(fields: [tenant_id], references: [id])
+  challenge_hash String   @db.VarChar(64)
+  expires_at     DateTime
+  createdAt      DateTime @default(now())
+
+  @@unique([tenant_id, challenge_hash])
+  @@index([expires_at])
+  @@map("workshop_altcha_challenges")
 }

@@ -20749,6 +20749,167 @@
         ]
       }
     },
+    "/api/public/online-booking/{slug}/altcha-challenge": {
+      "get": {
+        "operationId": "OnlineBookingPublicController_challenge",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AltchaChallengeResponseDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown slug or online booking off."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "ALTCHA proof-of-work challenge",
+        "tags": [
+          "public-online-booking"
+        ]
+      }
+    },
+    "/api/public/online-booking/{slug}/requests": {
+      "post": {
+        "description": "Stores an unverified request and sends a code. It occupies no bay.",
+        "operationId": "OnlineBookingPublicController_submit",
+        "parameters": [
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubmitBookingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SubmitBookingRequestResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "ALTCHA or fields invalid."
+          },
+          "404": {
+            "description": "Unknown slug or online booking off."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Submit a booking request",
+        "tags": [
+          "public-online-booking"
+        ]
+      }
+    },
+    "/api/public/online-booking/{slug}/requests/{requestId}/verify": {
+      "post": {
+        "description": "Needs an Idempotency-Key header. The same key and payload returns the first hold; the same key with another payload is a conflict.",
+        "operationId": "OnlineBookingPublicController_verify",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "requestId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "slug",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyBookingRequestDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BookingHoldResponseDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Code wrong or key missing."
+          },
+          "404": {
+            "description": "Unknown slug or online booking off."
+          },
+          "409": {
+            "description": "Slot taken, a limit was reached, or the key was used with another payload."
+          },
+          "410": {
+            "description": "Request or code expired."
+          },
+          "429": {
+            "description": "Too many requests."
+          }
+        },
+        "summary": "Verify the code and hold the slot",
+        "tags": [
+          "public-online-booking"
+        ]
+      }
+    },
     "/api/workshop/commands/interpret": {
       "post": {
         "description": "Local resolution only. No provider call and no domain write; one replay row is stored for the command.",
@@ -48184,6 +48345,149 @@
             "type": "boolean"
           }
         }
+      },
+      "AltchaChallengeResponseDto": {
+        "type": "object",
+        "properties": {
+          "algorithm": {
+            "type": "string",
+            "example": "SHA-256"
+          },
+          "challenge": {
+            "type": "string"
+          },
+          "maxnumber": {
+            "type": "number"
+          },
+          "salt": {
+            "type": "string"
+          },
+          "signature": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "algorithm",
+          "challenge",
+          "maxnumber",
+          "salt",
+          "signature"
+        ]
+      },
+      "SubmitBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "altcha": {
+            "type": "string",
+            "description": "Base64 JSON solution of the ALTCHA challenge."
+          },
+          "appointmentTypeId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerName": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254
+          },
+          "plate": {
+            "type": "string",
+            "maxLength": 20
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 40
+          },
+          "vehicleLabel": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "message": {
+            "type": "string",
+            "maxLength": 500
+          },
+          "locale": {
+            "type": "string",
+            "enum": [
+              "de",
+              "en"
+            ],
+            "default": "de"
+          }
+        },
+        "required": [
+          "altcha",
+          "appointmentTypeId",
+          "customerName",
+          "email",
+          "plate"
+        ]
+      },
+      "SubmitBookingRequestResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "requestId"
+        ]
+      },
+      "VerifyBookingRequestDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "description": "Six digit code from the email."
+          },
+          "slotStartAt": {
+            "type": "string",
+            "description": "Start of the chosen slot (ISO 8601)."
+          }
+        },
+        "required": [
+          "code",
+          "slotStartAt"
+        ]
+      },
+      "BookingHoldResponseDto": {
+        "type": "object",
+        "properties": {
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "HELD"
+            ]
+          },
+          "slotStartAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "slotEndAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "holdExpiresAt": {
+            "type": "string",
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "requestId",
+          "status",
+          "slotStartAt",
+          "slotEndAt",
+          "holdExpiresAt"
+        ]
       },
       "WorkshopCommandPositionLineDto": {
         "type": "object",

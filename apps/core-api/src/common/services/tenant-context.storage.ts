@@ -60,3 +60,6 @@ export class TenantContextStorage {
 
 /** The tenant-bound identity of the public estimate approval route (ADR-0025 §7). It is not a staff user. */
 export const PUBLIC_ESTIMATE_APPROVAL_ROLE = 'PUBLIC_ESTIMATE_APPROVAL';
+
+/** The tenant-bound identity of the public online booking routes (ADR-0041 §3). It is not a staff user. */
+export const PUBLIC_ONLINE_BOOKING_ROLE = 'PUBLIC_ONLINE_BOOKING';

@@ -58,6 +58,7 @@ VALUES
   ('vehicle_listing_push_settings'),
   ('vendors'),
   ('voice_translation_settings'),
+  ('workshop_altcha_challenges'),
   ('workshop_appointment_types'),
   ('workshop_command_presets'),
   ('workshop_command_sessions'),
@@ -125,6 +126,7 @@ VALUES
   ('stock_transfer_commands'),
   ('stock_transfer_lines'),
   ('vehicles'),
+  ('workshop_booking_requests'),
   ('inspection_exchange_imports'),
   ('inspection_report_identities'),
   ('legacy_documents'),
@@ -137,6 +139,7 @@ VALUES
   ('vehicle_parties'),
   ('vehicle_purchases'),
   ('vehicle_valuation_snapshots'),
+  ('workshop_booking_request_idempotency'),
   ('workshop_orders'),
   ('external_inspection_results'),
   ('inspection_exchange_events'),
@@ -648,7 +651,14 @@ VALUES
   ('warranty_claim_lines', 'workshop_task_line_items', 'workshop_task_line_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claims', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claims', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('workshop_altcha_challenges', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_appointment_types', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_booking_request_idempotency', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_booking_request_idempotency', 'workshop_booking_requests', 'tenant_id,booking_request_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('workshop_booking_requests', 'bays', 'tenant_id,bay_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('workshop_booking_requests', 'sites', 'tenant_id,site_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('workshop_booking_requests', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('workshop_booking_requests', 'workshop_appointment_types', 'tenant_id,appointment_type_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_check_ins', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('workshop_check_ins', 'workshop_inspections', 'tenant_id,inspection_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('workshop_check_ins', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
@@ -1013,6 +1023,8 @@ DELETE FROM public."external_inspection_results"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_orders"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."workshop_booking_request_idempotency"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_valuation_snapshots"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicle_purchases"
@@ -1036,6 +1048,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_report_identities"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_exchange_imports"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."workshop_booking_requests"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
@@ -1171,6 +1185,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_command_presets"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_appointment_types"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."workshop_altcha_challenges"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."voice_translation_settings"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

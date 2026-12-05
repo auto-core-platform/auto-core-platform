@@ -6327,6 +6327,63 @@ export interface paths {
         patch: operations["OnlineBookingController_updateAppointmentType"];
         trace?: never;
     };
+    "/api/public/online-booking/{slug}/altcha-challenge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ALTCHA proof-of-work challenge */
+        get: operations["OnlineBookingPublicController_challenge"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/online-booking/{slug}/requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Submit a booking request
+         * @description Stores an unverified request and sends a code. It occupies no bay.
+         */
+        post: operations["OnlineBookingPublicController_submit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/public/online-booking/{slug}/requests/{requestId}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify the code and hold the slot
+         * @description Needs an Idempotency-Key header. The same key and payload returns the first hold; the same key with another payload is a conflict.
+         */
+        post: operations["OnlineBookingPublicController_verify"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/commands/interpret": {
         parameters: {
             query?: never;
@@ -14386,6 +14443,53 @@ export interface components {
             defaultDurationMinutes?: number;
             isOnlineBookable?: boolean;
             isActive?: boolean;
+        };
+        AltchaChallengeResponseDto: {
+            /** @example SHA-256 */
+            algorithm: string;
+            challenge: string;
+            maxnumber: number;
+            salt: string;
+            signature: string;
+        };
+        SubmitBookingRequestDto: {
+            /** @description Base64 JSON solution of the ALTCHA challenge. */
+            altcha: string;
+            /** Format: uuid */
+            appointmentTypeId: string;
+            customerName: string;
+            email: string;
+            plate: string;
+            phone?: string;
+            vehicleLabel?: string;
+            message?: string;
+            /**
+             * @default de
+             * @enum {string}
+             */
+            locale: "de" | "en";
+        };
+        SubmitBookingRequestResponseDto: {
+            /** Format: uuid */
+            requestId: string;
+        };
+        VerifyBookingRequestDto: {
+            /** @description Six digit code from the email. */
+            code: string;
+            /** @description Start of the chosen slot (ISO 8601). */
+            slotStartAt: string;
+        };
+        BookingHoldResponseDto: {
+            /** Format: uuid */
+            requestId: string;
+            /** @enum {string} */
+            status: "HELD";
+            /** Format: date-time */
+            slotStartAt: string;
+            /** Format: date-time */
+            slotEndAt: string;
+            /** Format: date-time */
+            holdExpiresAt: string;
         };
         WorkshopCommandPositionLineDto: {
             preset_key?: string;
@@ -27448,6 +27552,150 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["WorkshopAppointmentTypeResponseDto"];
                 };
+            };
+        };
+    };
+    OnlineBookingPublicController_challenge: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AltchaChallengeResponseDto"];
+                };
+            };
+            /** @description Unknown slug or online booking off. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OnlineBookingPublicController_submit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SubmitBookingRequestDto"];
+            };
+        };
+        responses: {
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SubmitBookingRequestResponseDto"];
+                };
+            };
+            /** @description ALTCHA or fields invalid. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown slug or online booking off. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    OnlineBookingPublicController_verify: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                requestId: string;
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerifyBookingRequestDto"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BookingHoldResponseDto"];
+                };
+            };
+            /** @description Code wrong or key missing. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Unknown slug or online booking off. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Slot taken, a limit was reached, or the key was used with another payload. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request or code expired. */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -119,6 +119,18 @@ export const CLASSIFIED_OPERATIONS: OperationTable = {
     'public',
     'Customer estimate tyre photo by signed token. Throttled.',
   ),
+  'OnlineBookingPublicController.challenge': classified(
+    'public',
+    'Public online booking by site slug. Per-IP throttle, generic 404 when off.',
+  ),
+  'OnlineBookingPublicController.submit': classified(
+    'public',
+    'Public online booking by site slug. ALTCHA, per-IP throttle, generic 404 when off.',
+  ),
+  'OnlineBookingPublicController.verify': classified(
+    'public',
+    'Public online booking by site slug. Email code, idempotency key, per-IP throttle, generic 404 when off.',
+  ),
   'PublicCustomerConsentUnsubscribeController.unsubscribe': classified(
     'public',
     'Customer unsubscribe by signed token. Throttled.',
