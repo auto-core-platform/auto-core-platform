@@ -3869,7 +3869,7 @@ model Invoice {
   @@unique([tenant_id, legal_entity_id, id])
   // AUT-640 (split-invoicing spec): at most one invoice per (order, cost bearer, payer); a cancelled
   // invoice keeps its group, it is never recycled. NULL workshop_order_id (other sources) never collides.
-  @@unique([tenant_id, workshop_order_id, cost_bearer, customer_id])
+  @@unique([tenant_id, workshop_order_id, cost_bearer, customer_id]) // tenant-scoped
   @@index([tenant_id, workshop_order_id])
   @@index([tenant_id])
   @@index([tenant_id, site_id, date])

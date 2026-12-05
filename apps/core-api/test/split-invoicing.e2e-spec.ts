@@ -121,7 +121,23 @@ describe('Split invoicing per cost bearer (AUT-640, e2e)', () => {
     token = createTestAuthToken(auth, tenant);
     await seedReadySellerAndAccountingProfile(basePrisma, tenantId);
     ordererId = (await seedInvoiceReadyCustomer(basePrisma, tenantId)).id;
-    importerId = (await seedInvoiceReadyCustomer(basePrisma, tenantId)).id;
+    importerId = (
+      await prisma.customer.create({
+        data: {
+          tenant_id: tenantId,
+          type: 'COMPANY',
+          company_name: 'Synthetic Importer GmbH',
+          first_name: 'Synthetic',
+          last_name: 'Importer',
+          email: `importer-${randomUUID()}@importer.example`,
+          address_street: 'Importerweg 1',
+          address_zip: '1010',
+          address_city: 'Wien',
+          address_country: 'AT',
+          payment_terms_days: 30,
+        },
+      })
+    ).id;
   });
 
   afterAll(async () => {
