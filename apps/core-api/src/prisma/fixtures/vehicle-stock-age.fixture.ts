@@ -66,7 +66,6 @@ export async function seedVehicleStockAgeDemo(
           plate_normalized: normalizePlate(`E12-${index + 1}`),
           purchases: {
             create: {
-              tenant_id: tenantId,
               site_id: siteId,
               purchase_number: purchaseNumber,
               status: VehiclePurchaseStatus.RECEIVED,

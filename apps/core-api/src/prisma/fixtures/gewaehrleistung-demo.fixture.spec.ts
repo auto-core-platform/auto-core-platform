@@ -129,6 +129,8 @@ describe('seedDemoGewaehrleistungSales', () => {
         data.plate.replace(/[\s.-]+/g, '').toUpperCase(),
       );
       expect(data.purchases.create.status).toBe('RECEIVED');
+      expect(data.tenant_id).toBe('tenant-1');
+      expect(data.purchases.create).not.toHaveProperty('tenant_id');
       expect(data.ledger_entries.create.entry_type).toBe('PURCHASE');
       expect(data.ledger_entries.create).not.toHaveProperty('tenant_id');
       expect(data.ledger_entries.create.amount).toBe(data.stock_cost_basis);

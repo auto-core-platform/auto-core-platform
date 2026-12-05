@@ -20,6 +20,7 @@ describe('seedDemoVehicleTradeInExample', () => {
 
     const [{ data }] = tx.vehicle.create.mock.calls[0];
     expect(data.tenant_id).toBe('tenant-1');
+    expect(data.purchases.create).not.toHaveProperty('tenant_id');
     expect(data.ledger_entries.create.entry_type).toBe('PURCHASE');
     expect(data.ledger_entries.create).not.toHaveProperty('tenant_id');
     expect(tx.vehicleSale.create).toHaveBeenCalledTimes(1);
