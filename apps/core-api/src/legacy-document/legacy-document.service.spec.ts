@@ -59,7 +59,7 @@ describe('LegacyDocumentService', () => {
     const { service, tx, audit } = build({ legal_hold: false });
     jest
       .spyOn(service, 'findOne')
-      .mockResolvedValue({});
+      .mockImplementation(jest.fn().mockResolvedValue({}));
     await service.setLegalHold('d1', { legal_hold: true, reason: 'audit' });
     expect(tx.legacyDocument.update).toHaveBeenCalledWith({
       where: { id: 'd1' },
@@ -84,7 +84,7 @@ describe('LegacyDocumentService', () => {
     const { service, tx, audit } = build({ legal_hold: true });
     jest
       .spyOn(service, 'findOne')
-      .mockResolvedValue({});
+      .mockImplementation(jest.fn().mockResolvedValue({}));
     await service.setLegalHold('d1', { legal_hold: true });
     expect(tx.legacyDocument.update).not.toHaveBeenCalled();
     expect(audit.recordTenantMutation).not.toHaveBeenCalled();
