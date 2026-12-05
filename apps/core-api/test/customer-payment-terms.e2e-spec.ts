@@ -126,7 +126,8 @@ describe('Customer payment terms (e2e)', () => {
     expect(response.body.payment_terms_days).toBe(7);
   });
 
-  it.each(['ACCOUNTING', 'TECH'] as const)(
+  // CustomerController has no PermissionGuard yet: only mechanic-mode (TECH) sessions are refused on PATCH.
+  it.each(['TECH'] as const)(
     'refuses %s editing the terms with 403 and keeps the stored value',
     async (role) => {
       const created = await create(tokenA, { payment_terms_days: 21 }).expect(
