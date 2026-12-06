@@ -1977,6 +1977,14 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "PLATFORM_TENANT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "PRICE_JUMP_EXCEEDED": {
       "public": true,
       "params": []
@@ -2014,6 +2022,10 @@
       "params": []
     },
     "PUBLIC_API_WRITE_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": {
       "public": true,
       "params": []
     },

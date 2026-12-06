@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -27,6 +28,9 @@ vi.mock('@/api/tyre-storage', () => ({
   useTyreSet: () => ({ data: state.isError || state.isLoading ? undefined : state.tyreSet, isLoading: state.isLoading, isError: state.isError, refetch }),
   useTyreSetAction: () => ({ mutateAsync: vi.fn().mockResolvedValue({}), isPending: false }),
   useCreateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useTyreSetsByVehicle: () => ({ data: { data: [] } }),
+  useTyreStorageSettings: () => ({ data: undefined }),
+  tyreStorageKeys: { all: ['tyre-sets'] },
   useUpdateTyreSet: () => ({ mutateAsync: vi.fn(), isPending: false }),
 }))
 vi.mock('@/features/tyre-qr/use-tyre-qr-scan-enabled', () => ({ useTyreQrScanEnabled: () => state.qrEnabled }))
@@ -57,9 +61,9 @@ function UrlState() {
   return <output aria-label="Current URL">{location.search}</output>
 }
 function renderPage(search = '') {
-  return render(<MemoryRouter initialEntries={[`/workshop/tyre-storage/set-1${search}`]}>
+  return render(<QueryClientProvider client={new QueryClient()}><MemoryRouter initialEntries={[`/workshop/tyre-storage/set-1${search}`]}>
     <Routes><Route path="/workshop/tyre-storage/:id" element={<><TyreSetDetailPage /><UrlState /></>} /></Routes>
-  </MemoryRouter>)
+  </MemoryRouter></QueryClientProvider>)
 }
 
 describe('TyreSetDetailPage', () => {

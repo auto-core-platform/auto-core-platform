@@ -160,7 +160,8 @@
     "onePoint": "1 value",
     "treadHigh": "Over 12 mm: please check",
     "unevenWear": "Uneven wear",
-    "footnote": "Rated by the lowest measured tread depth per wheel."
+    "footnote": "Rated by the lowest measured tread depth per wheel.",
+    "changeDetails": "change"
   },
   "board": {
     "title": "Workshop Board",
@@ -275,7 +276,14 @@
         "title": "Parts",
         "request": "Request Part",
         "empty": "No parts requested yet.",
-        "qty": "qty {{qty}}"
+        "qty": "qty {{qty}}",
+        "status": {
+          "REQUESTED": "Requested",
+          "PENDING_PICK": "Requested",
+          "STAGED": "Staged",
+          "CONSUMED": "Fitted",
+          "CANCELLED": "Cancelled"
+        }
       },
       "media": {
         "title": "Media",

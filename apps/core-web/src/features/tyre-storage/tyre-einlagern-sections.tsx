@@ -1,0 +1,236 @@
+import { useTranslation } from 'react-i18next'
+import type { components } from '@/api/generated/openapi'
+import type { StorageLocation } from '@/api/locations'
+import type { TyreSet } from '@/api/tyre-storage'
+import type { Customer } from '@/api/types'
+import { CustomerSearch } from '@/components/sales/CustomerSearch'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { WorkshopOrderPicker } from '@/components/workshop/WorkshopOrderPicker'
+import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
+import { cn } from '@/lib/utils'
+import { seasonLabelKey, type EinlagernDraft, type EinlagernStep } from './tyre-einlagern-model'
+
+type Season = components['schemas']['TyreSeason']
+type VehicleOption = { id: string; make: string; model: string; plate?: string | null }
+type Patch = (patch: Partial<EinlagernDraft>) => void
+
+const SECTION_ID_PREFIX = 'einlagern-section-'
+/** Step navigation inside the dialog, not a registry action. */
+const NEXT_ACTION_ID = 'tyreSet.einlagern.next'
+const stepActionId = (step: EinlagernStep) => `tyreSet.einlagern.step.${step}`
+const SEASONS: readonly Season[] = ['WINTER', 'SUMMER', 'ALL_SEASON']
+/** Phone: one step at a time. From md every section is visible and the stepper anchors to it. */
+export function EinlagernSection({ id, active, children }: { id: EinlagernStep; active: boolean; children: React.ReactNode }) {
+  return (
+    <section id={`${SECTION_ID_PREFIX}${id}`} data-step={id} className={cn('min-w-0 space-y-4', !active && 'hidden md:block')}>
+      {children}
+    </section>
+  )
+}
+
+export function EinlagernStepper({ steps, step, onStep }: { steps: readonly EinlagernStep[]; step: EinlagernStep; onStep: (step: EinlagernStep) => void }) {
+  const { t } = useTranslation('inventory')
+  return (
+    <nav aria-label={t('tyreStorage.einlagern.stepsAria')} className="flex flex-wrap gap-2">
+      {steps.map((id) => (
+        <Button key={id} type="button" variant={step === id ? 'default' : 'outline'} className="min-h-11"
+          aria-current={step === id ? 'step' : undefined} data-action-id={stepActionId(id)} onClick={() => onStep(id)}>
+          {t(`tyreStorage.einlagern.steps.${id}`)}
+        </Button>
+      ))}
+    </nav>
+  )
+}
+
+export function NextStepButton({ onClick }: { onClick: () => void }) {
+  const { t } = useTranslation('inventory')
+  return (
+    <Button type="button" variant="outline" className="min-h-11 md:hidden" data-action-id={NEXT_ACTION_ID} onClick={onClick}>
+      {t('tyreStorage.einlagern.next')}
+    </Button>
+  )
+}
+
+function Field({ id, label, invalid, children }: { id: string; label: string; invalid: boolean; children: React.ReactNode }) {
+  const { t } = useTranslation('inventory')
+  return (
+    <div className="space-y-2" data-invalid={invalid ? 'true' : undefined}>
+      <Label htmlFor={id}>{label}</Label>
+      {children}
+      {invalid && <p id={`${id}-error`} className="text-sm text-destructive">{t('tyreStorage.einlagern.required')}</p>}
+    </div>
+  )
+}
+
+type SetSectionProps = {
+  draft: EinlagernDraft
+  update: Patch
+  vehicles: VehicleOption[]
+  showErrors: boolean
+  presetCustomer: boolean
+}
+
+function CustomerField({ draft, update, invalid }: { draft: EinlagernDraft; update: Patch; invalid: boolean }) {
+  const { t } = useTranslation('inventory')
+  return (
+    <div className="space-y-2" data-invalid={invalid ? 'true' : undefined}>
+      <Label id="einlagern-customer-label">{t('tyreStorage.einlagern.customer')}</Label>
+      <CustomerSearch value={draft.customer} labelledBy="einlagern-customer-label"
+        onChange={(customer: Customer | null) => update({ customer, vehicleId: '' })} />
+      {invalid && <p className="text-sm text-destructive">{t('tyreStorage.einlagern.required')}</p>}
+    </div>
+  )
+}
+
+function vehicleOptionLabel(vehicle: VehicleOption): string {
+  return [vehicle.make, vehicle.model, vehicle.plate].filter(Boolean).join(' · ')
+}
+
+function VehicleField({ value, vehicles, noVehicles, disabled, invalid, onChange }: {
+  value: string
+  vehicles: VehicleOption[]
+  noVehicles: boolean
+  disabled: boolean
+  invalid: boolean
+  onChange: (vehicleId: string) => void
+}) {
+  const { t } = useTranslation('inventory')
+  const placeholder = t(noVehicles ? 'tyreStorage.einlagern.noVehicle' : 'tyreStorage.einlagern.vehiclePlaceholder')
+  return (
+    <Field id="einlagern-vehicle" label={t('tyreStorage.einlagern.vehicle')} invalid={invalid}>
+      <select id="einlagern-vehicle" className={`${mobileNativeSelectClass} min-h-11`} value={value} aria-invalid={invalid}
+        disabled={disabled} onChange={(event) => onChange(event.target.value)}>
+        <option value="">{placeholder}</option>
+        {vehicles.map((vehicle) => <option key={vehicle.id} value={vehicle.id}>{vehicleOptionLabel(vehicle)}</option>)}
+      </select>
+    </Field>
+  )
+}
+
+/** Which required fields of step 1 are empty; only shown after a save attempt. */
+function missingSetFields(draft: EinlagernDraft, show: boolean) {
+  return {
+    customer: show && !draft.customer,
+    vehicle: show && !draft.vehicleId,
+    label: show && !draft.label.trim(),
+    season: show && !draft.season,
+  }
+}
+
+export function SetSectionFields({ draft, update, vehicles, showErrors, presetCustomer }: SetSectionProps) {
+  const { t } = useTranslation('inventory')
+  const missing = missingSetFields(draft, showErrors)
+  return (
+    <>
+      <CustomerField draft={draft} update={update} invalid={missing.customer} />
+      <VehicleField value={draft.vehicleId} vehicles={vehicles} invalid={missing.vehicle}
+        noVehicles={Boolean(draft.customer) && vehicles.length === 0}
+        disabled={!draft.customer && !presetCustomer} onChange={(vehicleId) => update({ vehicleId })} />
+      <Field id="einlagern-season" label={t('tyreStorage.einlagern.season')} invalid={missing.season}>
+        <select id="einlagern-season" className={`${mobileNativeSelectClass} min-h-11`} value={draft.season}
+          aria-invalid={missing.season} onChange={(event) => update({ season: event.target.value as Season | '' })}>
+          <option value="">{t('tyreStorage.einlagern.seasonPlaceholder')}</option>
+          {SEASONS.map((season) => <option key={season} value={season}>{t(seasonLabelKey(season))}</option>)}
+        </select>
+      </Field>
+      <Field id="einlagern-label" label={t('tyreStorage.einlagern.label')} invalid={missing.label}>
+        <Input id="einlagern-label" className="min-h-11" value={draft.label} aria-invalid={missing.label} maxLength={120}
+          onChange={(event) => update({ label: event.target.value, labelEdited: true })} />
+      </Field>
+      <Field id="einlagern-swap" label={t('tyreStorage.einlagern.plannedSwapOn')} invalid={false}>
+        <Input id="einlagern-swap" type="date" className="min-h-11" value={draft.plannedSwapOn}
+          onChange={(event) => update({ plannedSwapOn: event.target.value, plannedSwapEdited: true })} />
+      </Field>
+    </>
+  )
+}
+
+type StorageSectionProps = {
+  draft: EinlagernDraft
+  update: Patch
+  hydrate: Patch
+  locations: StorageLocation[]
+  vehicleId?: string | null
+  customerId?: string | null
+  showErrors: boolean
+}
+
+function locationLabel(location: StorageLocation): string {
+  return location.name && location.name !== location.code ? `${location.name} · ${location.code}` : location.code
+}
+
+export function StorageSectionFields({ draft, update, hydrate, locations, vehicleId, customerId, showErrors }: StorageSectionProps) {
+  const { t } = useTranslation('inventory')
+  const noRack = showErrors && !draft.locationId
+  return (
+    <>
+      <Field id="einlagern-rack" label={t('tyreStorage.einlagern.rack')} invalid={noRack}>
+        <Select value={draft.locationId} onValueChange={(locationId) => update({ locationId })}>
+          <SelectTrigger id="einlagern-rack" className="min-h-11" aria-invalid={noRack}>
+            <SelectValue placeholder={t('tyreStorage.actionDialog.selectRack')} />
+          </SelectTrigger>
+          <SelectContent>
+            {locations.map((location) => <SelectItem key={location.id} value={location.id}>{locationLabel(location)}</SelectItem>)}
+          </SelectContent>
+        </Select>
+      </Field>
+      <Field id="einlagern-bin" label={t('tyreStorage.einlagern.bin')} invalid={false}>
+        <Input id="einlagern-bin" className="min-h-11" value={draft.binLabel} maxLength={64}
+          onChange={(event) => update({ binLabel: event.target.value })} />
+      </Field>
+      <Field id="einlagern-order" label={t('tyreStorage.einlagern.order')} invalid={false}>
+        <WorkshopOrderPicker id="einlagern-order" ariaLabel={t('tyreStorage.einlagern.order')} vehicleId={vehicleId}
+          customerId={customerId} value={draft.workshopOrderId} preselectToday
+          onChange={(workshopOrderId) => hydrate({ workshopOrderId })} />
+      </Field>
+      <Field id="einlagern-odometer" label={t('tyreStorage.einlagern.odometer')} invalid={false}>
+        <Input id="einlagern-odometer" className="min-h-11" inputMode="numeric" enterKeyHint="done" value={draft.odometer}
+          onChange={(event) => update({ odometer: event.target.value.replace(/\D/g, '') })} />
+      </Field>
+    </>
+  )
+}
+
+type SectionsProps = {
+  steps: readonly EinlagernStep[]
+  step: EinlagernStep
+  onStep: (step: EinlagernStep) => void
+  existing: TyreSet | null | undefined
+  presetCustomer: string | null | undefined
+  draft: EinlagernDraft
+  update: Patch
+  hydrate: Patch
+  vehicles: VehicleOption[]
+  locations: StorageLocation[]
+  showErrors: boolean
+  measurement: React.ReactNode
+}
+
+/** Stepper and the three sections of the dialog form (the measurement body comes from the measurement form hook). */
+export function EinlagernSections(props: SectionsProps) {
+  const { steps, step, onStep, existing, draft, update, hydrate, showErrors } = props
+  const vehicleId = draft.vehicleId || existing?.vehicleId
+  const customerId = existing?.customerId ?? draft.customer?.id
+  return (
+    <>
+      <EinlagernStepper steps={steps} step={step} onStep={onStep} />
+      {!existing && (
+        <EinlagernSection id="set" active={step === 'set'}>
+          <SetSectionFields draft={draft} update={update} vehicles={props.vehicles} showErrors={showErrors} presetCustomer={Boolean(props.presetCustomer)} />
+          <NextStepButton onClick={() => onStep('measurement')} />
+        </EinlagernSection>
+      )}
+      <EinlagernSection id="measurement" active={step === 'measurement'}>
+        {props.measurement}
+        <NextStepButton onClick={() => onStep('storage')} />
+      </EinlagernSection>
+      <EinlagernSection id="storage" active={step === 'storage'}>
+        <StorageSectionFields draft={draft} update={update} hydrate={hydrate} locations={props.locations}
+          vehicleId={vehicleId} customerId={customerId} showErrors={showErrors} />
+      </EinlagernSection>
+    </>
+  )
+}

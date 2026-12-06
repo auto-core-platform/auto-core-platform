@@ -9,6 +9,7 @@ export type ScannerSecrets = components['schemas']['ScannerIntegrationSecretsDto
 export type ScannerInstallation = components['schemas']['ScannerInstallationResponseDto']
 export type ScannerOptions = components['schemas']['ScannerOptionsResponseDto']
 export type ScannerRequestLogPage = components['schemas']['ScannerRequestLogPageResponseDto']
+export type ScannerDuplicateWritePage = components['schemas']['ScannerDuplicateWritePageResponseDto']
 export type ScannerModuleId = ScannerIntegration['enabledModules'][number]
 export type UpdateScannerIntegrationPayload = components['schemas']['UpdateScannerIntegrationDto']
 export type CreateScannerInstallationPayload = components['schemas']['CreateScannerInstallationDto']
@@ -30,6 +31,7 @@ export const scannerKeys = {
   all: ['scanner-integrations'] as const,
   list: () => [...scannerKeys.all, 'list'] as const,
   options: () => [...scannerKeys.all, 'options'] as const,
+  duplicates: (page: number) => [...scannerKeys.all, 'duplicate-writes', page] as const,
   requests: (id: string, page: number) => [...scannerKeys.all, 'requests', id, page] as const,
 }
 
@@ -68,6 +70,14 @@ export function useScannerRequests(id: string, page: number, enabled: boolean) {
     enabled,
     queryFn: () =>
       scannerFetch(`/api/scanner-integrations/${id}/requests?page=${page}&pageSize=${REQUEST_LOG_PAGE_SIZE}`, undefined, 'Failed to load scanner requests'),
+  })
+}
+
+export function useScannerDuplicateWrites(page: number) {
+  return useQuery<ScannerDuplicateWritePage>({
+    queryKey: scannerKeys.duplicates(page),
+    queryFn: () =>
+      scannerFetch(`/api/scanner-integrations/duplicate-writes?page=${page}&pageSize=${REQUEST_LOG_PAGE_SIZE}`, undefined, 'Failed to load duplicate bookings'),
   })
 }
 
