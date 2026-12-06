@@ -87,8 +87,6 @@ function canActivate(role: string, c: Case): Promise<boolean> {
   return new PermissionGuard(resolver).canActivate(context);
 }
 
-const label = (c: Case) => `${c.controller.name}.${c.handler}`;
-
 describe('Workshop board/capacity permissions (AUT-1854)', () => {
   it('registers the PermissionGuard on every route of both controllers', () => {
     const routes = listRegisteredRoutes(ApiRootModule).filter(
@@ -116,11 +114,10 @@ describe('Workshop board/capacity permissions (AUT-1854)', () => {
     await expect(canActivate('TECH', c)).rejects.toThrow(ForbiddenException);
   });
 
-  it.each(CASES)('allows the table roles on %#', async (c) => {
+  it.each(CASES)('allows the table roles on $handler', async (c) => {
     for (const role of c.allowed) {
       await expect(canActivate(role, c)).resolves.toBe(true);
     }
-    expect(label(c)).toContain('.');
   });
 
   it('keeps DEMO read-only: denied on register and assign', async () => {
