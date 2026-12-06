@@ -231,6 +231,46 @@ describe('Legacy open item import (e2e)', () => {
     });
   });
 
+  it('never treats a past-due credit as overdue in list, totals, CSV and summary', async () => {
+    await importSnapshot([
+      item(),
+      item({
+        external_id: 'OI004',
+        doc_type: 'CREDIT_MEMO',
+        doc_no: 'OLD-C02',
+        due_date: day(-10),
+        original_amount: '-120.00',
+        remaining_amount: '-120.00',
+      }),
+    ]);
+
+    const overdue = (await get('?overdue=true').expect(200)).body;
+    expect(
+      overdue.items.map((entry: { doc_no: string }) => entry.doc_no),
+    ).toEqual(['OLD-001']);
+    expect(overdue.totals.remaining_amount).toBe('70.00');
+
+    const all = (await get('').expect(200)).body;
+    const credit = all.items.find(
+      (entry: { doc_no: string }) => entry.doc_no === 'OLD-C02',
+    );
+    expect(credit).toMatchObject({
+      remaining_amount: '-120.00',
+      overdue: false,
+    });
+
+    const exported = await get('/export').expect(200);
+    const creditLine = exported.text
+      .split('\n')
+      .find((line: string) => line.includes('OLD-C02'));
+    expect(creditLine?.endsWith(',false')).toBe(true);
+
+    const summary = (
+      await get(`/customers/${customerIds.C001}/summary`).expect(200)
+    ).body;
+    expect(summary.overdue_count).toBe(1);
+  });
+
   it('replaces the snapshot on a new run and keeps the older one marked superseded', async () => {
     await importSnapshot(SNAPSHOT());
     await importSnapshot([
