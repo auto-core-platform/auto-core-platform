@@ -1004,7 +1004,11 @@
       "roleAria": "Mandantenrolle des Mitglieds",
       "status": "Status",
       "deactivate": "Mitglied deaktivieren",
-      "reactivate": "Mitglied reaktivieren"
+      "reactivate": "Mitglied reaktivieren",
+      "lock": {
+        "self": "Eigene Rolle kann nur ein anderer Admin ändern.",
+        "ownerOnly": "Nur ein Inhaber ändert einen Inhaber."
+      }
     },
     "toast": {
       "invited": "Mitglied eingeladen",

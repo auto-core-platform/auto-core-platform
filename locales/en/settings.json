@@ -1004,7 +1004,11 @@
       "roleAria": "Tenant member role",
       "status": "Status",
       "deactivate": "Deactivate Member",
-      "reactivate": "Reactivate Member"
+      "reactivate": "Reactivate Member",
+      "lock": {
+        "self": "Only another admin can change your own role.",
+        "ownerOnly": "Only an owner can change an owner."
+      }
     },
     "toast": {
       "invited": "Member invited",

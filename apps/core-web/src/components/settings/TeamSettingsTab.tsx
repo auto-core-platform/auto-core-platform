@@ -34,11 +34,12 @@ import {
   SheetHeader,
   SheetTitle,
 } from '@/components/ui/sheet'
+import { useAuth } from '@/auth/AuthProvider'
 import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { formatTenantMemberRole } from '@/lib/i18n'
 
-const TEAM_ROLE_OPTIONS = ['OWNER', 'ADMIN', 'TECH', 'SALES', 'ACCOUNTING'] as const
+import { getSelectableRoles, getTeamMemberAccess } from './team-member-access'
 
 type InviteMemberFormState = {
   email: string
@@ -118,6 +119,8 @@ function sortMembers(
 
 export function TeamSettingsTab() {
   const { t } = useTranslation('settings')
+  const { user, claims } = useAuth()
+  const callerRole = claims?.role
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { data: responseData, error, isLoading, refetch } = useTenantMembers({
     includeInactive: true,
@@ -130,6 +133,10 @@ export function TeamSettingsTab() {
   const [inviteFormState, setInviteFormState] = React.useState<InviteMemberFormState>(defaultInviteMemberFormState)
   const [selectedMember, setSelectedMember] = React.useState<TenantMember | null>(null)
   const [sheetOpen, setSheetOpen] = React.useState(false)
+
+  const selectedAccess = selectedMember
+    ? getTeamMemberAccess(selectedMember, { email: user?.email, role: callerRole })
+    : null
 
   const members = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
 
@@ -289,7 +296,7 @@ export function TeamSettingsTab() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  {TEAM_ROLE_OPTIONS.map((role) => (
+                  {getSelectableRoles(callerRole).map((role) => (
                     <SelectItem key={role} value={role}>
                       {formatTenantMemberRole(role)}
                     </SelectItem>
@@ -327,7 +334,7 @@ export function TeamSettingsTab() {
                 <Label>{t('team.sheet.role')}</Label>
                 <Select
                   value={selectedMember.role}
-                  disabled={updateMutation.isPending}
+                  disabled={updateMutation.isPending || selectedAccess?.locked}
                   onValueChange={async (nextRole) => {
                     if (nextRole === selectedMember.role) return
                     try {
@@ -346,13 +353,18 @@ export function TeamSettingsTab() {
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {TEAM_ROLE_OPTIONS.map((role) => (
+                    {getSelectableRoles(callerRole, selectedMember.role).map((role) => (
                       <SelectItem key={role} value={role}>
                         {formatTenantMemberRole(role)}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
+                {selectedAccess?.lockReason ? (
+                  <p className='text-sm text-muted-foreground' data-testid='team-member-lock-hint'>
+                    {t(`team.sheet.lock.${selectedAccess.lockReason}`)}
+                  </p>
+                ) : null}
               </div>
 
               <div className='space-y-2'>
@@ -364,7 +376,7 @@ export function TeamSettingsTab() {
                 <Button
                   variant={selectedMember.isActive ? 'destructive' : 'default'}
                   onClick={() => void handleToggleActive(selectedMember)}
-                  disabled={updateMutation.isPending}
+                  disabled={updateMutation.isPending || selectedAccess?.locked}
                 >
                   {selectedMember.isActive ? t('team.sheet.deactivate') : t('team.sheet.reactivate')}
                 </Button>

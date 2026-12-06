@@ -1,0 +1,33 @@
+import type { TenantMember, TenantMemberRole } from '@/api/tenant-members'
+
+export const TEAM_ROLE_OPTIONS = ['OWNER', 'ADMIN', 'TECH', 'SALES', 'ACCOUNTING'] as const
+
+export type TeamMemberLockReason = 'self' | 'ownerOnly' | null
+
+export type TeamMemberAccess = {
+  lockReason: TeamMemberLockReason
+  /** Role select and deactivate button are disabled. */
+  locked: boolean
+}
+
+/** Mirrors the API guards: no self-change, and only an owner may touch an owner. */
+export function getTeamMemberAccess(
+  member: Pick<TenantMember, 'email' | 'role'>,
+  caller: { email: string | null | undefined; role: string | undefined },
+): TeamMemberAccess {
+  const isSelf = !!caller.email && caller.email.toLowerCase() === member.email.toLowerCase()
+  const lockReason: TeamMemberLockReason = isSelf
+    ? 'self'
+    : member.role === 'OWNER' && caller.role !== 'OWNER'
+      ? 'ownerOnly'
+      : null
+  return { lockReason, locked: lockReason !== null }
+}
+
+/** OWNER can only be picked by an owner; the member's current role always stays visible. */
+export function getSelectableRoles(
+  callerRole: string | undefined,
+  currentRole?: TenantMemberRole,
+): TenantMemberRole[] {
+  return TEAM_ROLE_OPTIONS.filter((role) => role !== 'OWNER' || callerRole === 'OWNER' || currentRole === 'OWNER')
+}

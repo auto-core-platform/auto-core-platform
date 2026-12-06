@@ -39,9 +39,15 @@ import {
   recordTenantMemberAudit,
 } from './tenant-member.audit.js';
 import {
+  assertMembershipChangeAllowed,
+  assertOwnerGrantAllowed,
+  type MembershipChangeRequest,
+} from './tenant-member.guards.js';
+import {
   buildMembershipUpdateData,
   isSecuritySensitiveChange,
 } from './tenant-member.update.js';
+import type { TenantMemberRole } from '@prisma/client';
 import type { AuditActorContext } from '../prisma/prisma-audit.extension.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { cleanupSavedViewsForRemovedMember } from '../saved-views/saved-views.cleanup.js';
@@ -89,6 +95,9 @@ export class TenantMemberService {
     this.assertTenantAdminAccess();
 
     const tenantId = this.tenantContext.getRequiredTenantId();
+    const caller = this.getCaller();
+    assertOwnerGrantAllowed(caller, dto.role);
+    await this.assertReinviteAllowed(tenantId, dto);
     const actor = membershipAuditActor(
       this.tenantContext.getAuthenticatedUser(),
     );
@@ -187,6 +196,10 @@ export class TenantMemberService {
 
     const tenantId = this.tenantContext.getRequiredTenantId();
     const existingMembership = await this.findMembershipOrThrow(id, tenantId);
+    await this.assertChangeAllowed(tenantId, existingMembership, {
+      role: dto.role,
+      isActive: dto.isActive,
+    });
 
     const actor = membershipAuditActor(
       this.tenantContext.getAuthenticatedUser(),
@@ -246,6 +259,9 @@ export class TenantMemberService {
 
     const tenantId = this.tenantContext.getRequiredTenantId();
     const existingMembership = await this.findMembershipOrThrow(id, tenantId);
+    await this.assertChangeAllowed(tenantId, existingMembership, {
+      remove: true,
+    });
 
     await this.prisma.$transaction(async (tx) => {
       await tx.tenantMember.delete({
@@ -271,6 +287,63 @@ export class TenantMemberService {
       wasActiveTenant:
         existingMembership.tenant_id ===
         existingMembership.user.active_tenant_id,
+    });
+  }
+
+  private getCaller() {
+    const user = this.tenantContext.getAuthenticatedUser();
+    return { userId: user?.userId ?? '', role: user?.role ?? '' };
+  }
+
+  private async assertChangeAllowed(
+    tenantId: string,
+    membership: {
+      id: string;
+      user_id: string;
+      role: TenantMemberRole;
+      is_active: boolean;
+    },
+    change: MembershipChangeRequest,
+  ): Promise<void> {
+    const countOthers = (roles: TenantMemberRole[]) => () =>
+      this.systemPrisma.tenantMember.count({
+        where: {
+          tenant_id: tenantId,
+          is_active: true,
+          role: { in: roles },
+          id: { not: membership.id },
+        },
+      });
+    await assertMembershipChangeAllowed(
+      this.getCaller(),
+      {
+        userId: membership.user_id,
+        role: membership.role,
+        isActive: membership.is_active,
+      },
+      change,
+      {
+        owners: countOthers(['OWNER']),
+        privileged: countOthers(['OWNER', 'ADMIN']),
+      },
+    );
+  }
+
+  /** Inviting an existing member again rewrites role/status: same rules as PATCH. */
+  private async assertReinviteAllowed(
+    tenantId: string,
+    dto: InviteTenantMemberDto,
+  ): Promise<void> {
+    const existing = await this.systemPrisma.tenantMember.findFirst({
+      where: {
+        tenant_id: tenantId,
+        user: { email: normalizeEmail(dto.email) },
+      },
+    });
+    if (!existing) return;
+    await this.assertChangeAllowed(tenantId, existing, {
+      role: dto.role,
+      isActive: true,
     });
   }
 

@@ -1,0 +1,168 @@
+import { TenantMemberRole } from '@prisma/client';
+import type { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
+import type { TenantContextService } from '../common/services/tenant-context.service.js';
+import type { PrismaService } from '../prisma/prisma.service.js';
+import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
+import { TENANT_MEMBER_ERROR_CODES } from './tenant-member.guards.js';
+import { TenantMemberService } from './tenant-member.service.js';
+
+type Role = TenantMemberRole;
+
+function membership(over: {
+  id?: string;
+  userId?: string;
+  role?: Role;
+  active?: boolean;
+}) {
+  return {
+    id: over.id ?? 'm-target',
+    tenant_id: 'tenant-a',
+    user_id: over.userId ?? 'target-user',
+    role: over.role ?? TenantMemberRole.TECH,
+    is_active: over.active ?? true,
+    user: { id: over.userId ?? 'target-user', email: 't@x.de' },
+  };
+}
+
+function setup(
+  caller: { userId: string; role: string },
+  target: unknown,
+  others = 1,
+) {
+  const systemPrisma = {
+    tenantMember: {
+      findFirst: jest.fn().mockResolvedValue(target),
+      count: jest.fn().mockResolvedValue(others),
+      update: jest.fn(),
+    },
+    $transaction: jest.fn(),
+  };
+  const prisma = { $transaction: jest.fn() };
+  const tenantContext = {
+    getRequiredTenantId: jest.fn().mockReturnValue('tenant-a'),
+    getAuthenticatedUser: jest.fn().mockReturnValue({
+      ...caller,
+      email: 'c@x.de',
+      tenantId: 'tenant-a',
+    }),
+  };
+  const service = new TenantMemberService(
+    systemPrisma as unknown as SystemPrismaService,
+    tenantContext as unknown as TenantContextService,
+    {} as DashboardRealtimeService,
+    prisma as unknown as PrismaService,
+  );
+  return { service, systemPrisma, prisma };
+}
+
+const ADMIN = { userId: 'admin-user', role: 'ADMIN' };
+const OWNER = { userId: 'owner-user', role: 'OWNER' };
+
+function rejectsWith(promise: Promise<unknown>, code: string) {
+  return expect(promise).rejects.toMatchObject({
+    response: { code },
+  });
+}
+
+describe('TenantMemberService membership guards', () => {
+  it('rejects an admin changing their own role (nothing written)', async () => {
+    const { service, systemPrisma } = setup(
+      ADMIN,
+      membership({ userId: 'admin-user', role: TenantMemberRole.ADMIN }),
+    );
+    await rejectsWith(
+      service.update('m-target', { role: TenantMemberRole.TECH }),
+      TENANT_MEMBER_ERROR_CODES.SELF_CHANGE_FORBIDDEN,
+    );
+    expect(systemPrisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects self-deactivation and self-removal', async () => {
+    const own = membership({
+      userId: 'admin-user',
+      role: TenantMemberRole.ADMIN,
+    });
+    const a = setup(ADMIN, own);
+    await rejectsWith(
+      a.service.update('m-target', { isActive: false }),
+      TENANT_MEMBER_ERROR_CODES.SELF_CHANGE_FORBIDDEN,
+    );
+    const b = setup(ADMIN, own);
+    await rejectsWith(
+      b.service.remove('m-target'),
+      TENANT_MEMBER_ERROR_CODES.SELF_CHANGE_FORBIDDEN,
+    );
+    expect(b.prisma.$transaction).not.toHaveBeenCalled();
+  });
+
+  it('rejects demoting, deactivating and removing the last active admin', async () => {
+    const lastAdmin = membership({ role: TenantMemberRole.ADMIN });
+    for (const run of [
+      (s: TenantMemberService) =>
+        s.update('m-target', { role: TenantMemberRole.TECH }),
+      (s: TenantMemberService) => s.update('m-target', { isActive: false }),
+      (s: TenantMemberService) => s.remove('m-target'),
+    ]) {
+      const { service, systemPrisma, prisma } = setup(OWNER, lastAdmin, 0);
+      await rejectsWith(run(service), TENANT_MEMBER_ERROR_CODES.LAST_ADMIN);
+      expect(systemPrisma.tenantMember.count).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: 'tenant-a' }),
+        }),
+      );
+      expect(systemPrisma.$transaction).not.toHaveBeenCalled();
+      expect(prisma.$transaction).not.toHaveBeenCalled();
+    }
+  });
+
+  it('rejects removing the last active owner', async () => {
+    const { service } = setup(
+      OWNER,
+      membership({ role: TenantMemberRole.OWNER }),
+      0,
+    );
+    await rejectsWith(
+      service.update('m-target', { role: TenantMemberRole.ADMIN }),
+      TENANT_MEMBER_ERROR_CODES.LAST_OWNER,
+    );
+  });
+
+  it('lets an admin neither grant OWNER nor change an owner', async () => {
+    const grant = setup(ADMIN, membership({ role: TenantMemberRole.TECH }));
+    await rejectsWith(
+      grant.service.update('m-target', { role: TenantMemberRole.OWNER }),
+      TENANT_MEMBER_ERROR_CODES.OWNER_ONLY,
+    );
+    const revoke = setup(ADMIN, membership({ role: TenantMemberRole.OWNER }));
+    await rejectsWith(
+      revoke.service.update('m-target', { isActive: false }),
+      TENANT_MEMBER_ERROR_CODES.OWNER_ONLY,
+    );
+    const remove = setup(ADMIN, membership({ role: TenantMemberRole.OWNER }));
+    await rejectsWith(
+      remove.service.remove('m-target'),
+      TENANT_MEMBER_ERROR_CODES.OWNER_ONLY,
+    );
+  });
+
+  it('rejects an admin inviting with the OWNER role before any lookup', async () => {
+    const { service, systemPrisma } = setup(ADMIN, null);
+    await rejectsWith(
+      service.invite({ email: 'new@x.de', role: TenantMemberRole.OWNER }),
+      TENANT_MEMBER_ERROR_CODES.OWNER_ONLY,
+    );
+    expect(systemPrisma.tenantMember.findFirst).not.toHaveBeenCalled();
+  });
+
+  it('applies the same guards when an invite would demote the last admin', async () => {
+    const { service } = setup(
+      OWNER,
+      membership({ role: TenantMemberRole.ADMIN }),
+      0,
+    );
+    await rejectsWith(
+      service.invite({ email: 't@x.de', role: TenantMemberRole.TECH }),
+      TENANT_MEMBER_ERROR_CODES.LAST_ADMIN,
+    );
+  });
+});
