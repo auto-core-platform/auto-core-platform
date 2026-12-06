@@ -182,6 +182,7 @@ const DEFINITIONS = [
     'Mahneinstellungen ändern',
     'Edit dunning settings',
   ],
+  ['finance.receivables.read', 'Offene Posten ansehen', 'View receivables'],
   [
     'finance.revenue_analytics.read',
     'Erlösanalyse ansehen',

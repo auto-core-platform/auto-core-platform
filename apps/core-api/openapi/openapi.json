@@ -5980,6 +5980,502 @@
         ]
       }
     },
+    "/api/finance/receivables": {
+      "get": {
+        "operationId": "ReceivablesController_list",
+        "parameters": [
+          {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReceivableBucket"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PRIVATE",
+                "COMPANY"
+              ]
+            }
+          },
+          {
+            "name": "dueFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dueTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "minOutstanding",
+            "required": false,
+            "in": "query",
+            "description": "Outstanding amount at least.",
+            "schema": {
+              "example": "100.00",
+              "type": "string"
+            }
+          },
+          {
+            "name": "overdueOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          },
+          {
+            "name": "sortField",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": "dueDate",
+              "type": "string",
+              "enum": [
+                "dueDate",
+                "daysOverdue",
+                "outstanding"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListReceivablesResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/customers": {
+      "get": {
+        "operationId": "ReceivablesController_customers",
+        "parameters": [
+          {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReceivableBucket"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PRIVATE",
+                "COMPANY"
+              ]
+            }
+          },
+          {
+            "name": "dueFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dueTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50,
+              "type": "number"
+            }
+          },
+          {
+            "name": "minOutstanding",
+            "required": false,
+            "in": "query",
+            "description": "Outstanding amount at least.",
+            "schema": {
+              "example": "100.00",
+              "type": "string"
+            }
+          },
+          {
+            "name": "overdueOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "sortDirection",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "asc",
+                "desc"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListReceivableCustomersResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/summary": {
+      "get": {
+        "operationId": "ReceivablesController_summary",
+        "parameters": [
+          {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReceivableBucket"
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PRIVATE",
+                "COMPANY"
+              ]
+            }
+          },
+          {
+            "name": "dueFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dueTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "minOutstanding",
+            "required": false,
+            "in": "query",
+            "description": "Outstanding amount at least.",
+            "schema": {
+              "example": "100.00",
+              "type": "string"
+            }
+          },
+          {
+            "name": "overdueOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceivablesSummaryDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
+    "/api/finance/receivables/export.csv": {
+      "get": {
+        "operationId": "ReceivablesController_exportCsv",
+        "parameters": [
+          {
+            "name": "bucket",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "$ref": "#/components/schemas/ReceivableBucket"
+            }
+          },
+          {
+            "name": "customerId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "customerType",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "PRIVATE",
+                "COMPANY"
+              ]
+            }
+          },
+          {
+            "name": "dueFrom",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-01",
+              "type": "string"
+            }
+          },
+          {
+            "name": "dueTo",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "example": "2026-12-31",
+              "type": "string"
+            }
+          },
+          {
+            "name": "legalEntityId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "name": "minOutstanding",
+            "required": false,
+            "in": "query",
+            "description": "Outstanding amount at least.",
+            "schema": {
+              "example": "100.00",
+              "type": "string"
+            }
+          },
+          {
+            "name": "overdueOnly",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "siteId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "finance"
+        ]
+      }
+    },
     "/api/finance/accounting-exports/preview": {
       "post": {
         "operationId": "AccountingExportController_preview",
@@ -32715,6 +33211,357 @@
         },
         "required": [
           "levels"
+        ]
+      },
+      "ReceivableBucket": {
+        "type": "string",
+        "enum": [
+          "NOT_DUE",
+          "DAYS_1_30",
+          "DAYS_31_60",
+          "DAYS_61_90",
+          "DAYS_91_PLUS"
+        ]
+      },
+      "ReceivableRowDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string",
+            "nullable": true
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ISSUED",
+              "FINALIZED",
+              "PAID"
+            ]
+          },
+          "invoiceDate": {
+            "type": "string",
+            "example": "2026-11-02"
+          },
+          "dueDate": {
+            "type": "string",
+            "example": "2026-12-02"
+          },
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerType": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "COMPANY"
+            ]
+          },
+          "legalEntityId": {
+            "type": "string",
+            "nullable": true
+          },
+          "legalEntityName": {
+            "type": "string",
+            "nullable": true
+          },
+          "siteId": {
+            "type": "string",
+            "nullable": true
+          },
+          "siteName": {
+            "type": "string",
+            "nullable": true
+          },
+          "currency": {
+            "type": "string",
+            "example": "EUR"
+          },
+          "gross": {
+            "type": "string",
+            "example": "1000.00"
+          },
+          "credited": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "paid": {
+            "type": "string",
+            "example": "300.00"
+          },
+          "outstanding": {
+            "type": "string",
+            "example": "700.00"
+          },
+          "daysOverdue": {
+            "type": "number",
+            "minimum": 0
+          },
+          "bucket": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableBucket"
+              }
+            ]
+          },
+          "lastPaymentDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-11-20"
+          },
+          "paymentUnderReview": {
+            "type": "boolean",
+            "description": "A payment is pending or unknown."
+          },
+          "overpayment": {
+            "type": "boolean",
+            "description": "Paid and credited exceed the gross amount."
+          }
+        },
+        "required": [
+          "id",
+          "invoiceNumber",
+          "status",
+          "invoiceDate",
+          "dueDate",
+          "customerId",
+          "customerName",
+          "customerType",
+          "legalEntityId",
+          "legalEntityName",
+          "siteId",
+          "siteName",
+          "currency",
+          "gross",
+          "credited",
+          "paid",
+          "outstanding",
+          "daysOverdue",
+          "bucket",
+          "lastPaymentDate",
+          "paymentUnderReview",
+          "overpayment"
+        ]
+      },
+      "ReceivablesListMetaDto": {
+        "type": "object",
+        "properties": {
+          "nextCursor": {
+            "type": "string",
+            "nullable": true
+          },
+          "hasNextPage": {
+            "type": "boolean"
+          },
+          "limit": {
+            "type": "number",
+            "minimum": 1
+          },
+          "scopeContextDigest": {
+            "type": "string",
+            "description": "Echoed SHA-256 digest of a valid X-ACP-Scope-Context header (ADR-0038 §8)."
+          },
+          "totalCount": {
+            "type": "number",
+            "description": "Exact number of rows matching the filters."
+          }
+        },
+        "required": [
+          "nextCursor",
+          "hasNextPage",
+          "limit",
+          "totalCount"
+        ]
+      },
+      "ListReceivablesResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceivableRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ReceivablesListMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "ReceivableBucketAmountsDto": {
+        "type": "object",
+        "properties": {
+          "notDue": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "days1To30": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "days31To60": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "days61To90": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "days91Plus": {
+            "type": "string",
+            "example": "0.00"
+          }
+        },
+        "required": [
+          "notDue",
+          "days1To30",
+          "days31To60",
+          "days61To90",
+          "days91Plus"
+        ]
+      },
+      "ReceivableCustomerRowDto": {
+        "type": "object",
+        "properties": {
+          "customerId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "customerType": {
+            "type": "string",
+            "enum": [
+              "PRIVATE",
+              "COMPANY"
+            ]
+          },
+          "openTotal": {
+            "type": "string",
+            "example": "700.00"
+          },
+          "overdueTotal": {
+            "type": "string",
+            "example": "700.00"
+          },
+          "oldestDueDate": {
+            "type": "string",
+            "nullable": true,
+            "example": "2026-12-02"
+          },
+          "invoiceCount": {
+            "type": "number"
+          },
+          "nonEurInvoiceCount": {
+            "type": "number",
+            "description": "Invoices in other currencies, not summed."
+          },
+          "buckets": {
+            "$ref": "#/components/schemas/ReceivableBucketAmountsDto"
+          }
+        },
+        "required": [
+          "customerId",
+          "customerName",
+          "customerType",
+          "openTotal",
+          "overdueTotal",
+          "oldestDueDate",
+          "invoiceCount",
+          "nonEurInvoiceCount",
+          "buckets"
+        ]
+      },
+      "ListReceivableCustomersResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceivableCustomerRowDto"
+            }
+          },
+          "meta": {
+            "$ref": "#/components/schemas/ListCursorPageMetaDto"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ]
+      },
+      "ReceivableSummaryBucketDto": {
+        "type": "object",
+        "properties": {
+          "bucket": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReceivableBucket"
+              }
+            ]
+          },
+          "invoiceCount": {
+            "type": "number"
+          },
+          "outstanding": {
+            "type": "string",
+            "example": "0.00"
+          }
+        },
+        "required": [
+          "bucket",
+          "invoiceCount",
+          "outstanding"
+        ]
+      },
+      "ReceivablesSummaryDto": {
+        "type": "object",
+        "properties": {
+          "referenceDate": {
+            "type": "string",
+            "example": "2026-12-05",
+            "description": "Vienna calendar day."
+          },
+          "totalOutstanding": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "totalOverdue": {
+            "type": "string",
+            "example": "0.00"
+          },
+          "invoiceCount": {
+            "type": "number"
+          },
+          "nonEurInvoiceCount": {
+            "type": "number",
+            "description": "Invoices in other currencies, not summed."
+          },
+          "buckets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceivableSummaryBucketDto"
+            }
+          }
+        },
+        "required": [
+          "referenceDate",
+          "totalOutstanding",
+          "totalOverdue",
+          "invoiceCount",
+          "nonEurInvoiceCount",
+          "buckets"
         ]
       },
       "PreviewAccountingExportDto": {

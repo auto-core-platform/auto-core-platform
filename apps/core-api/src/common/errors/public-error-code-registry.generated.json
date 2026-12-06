@@ -2142,6 +2142,10 @@
       "public": true,
       "params": []
     },
+    "RECEIVABLES_EXPORT_TOO_LARGE": {
+      "public": false,
+      "params": []
+    },
     "RECIPIENT_INVALID": {
       "public": false,
       "params": []

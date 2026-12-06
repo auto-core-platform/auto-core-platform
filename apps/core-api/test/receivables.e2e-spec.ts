@@ -1,0 +1,542 @@
+import type { INestApplication } from '@nestjs/common';
+import {
+  CreditNoteStatus,
+  PaymentMethod,
+  PaymentStatus,
+  type InvoiceStatus,
+} from '@prisma/client';
+import { randomUUID } from 'node:crypto';
+import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
+import {
+  addDays,
+  viennaToday,
+} from '../src/finance/receivables/receivables-bucket.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+import { createE2eApp } from './helpers/e2e-suite.js';
+import { bankFixture } from './support/bank-reconciliation-fixture.js';
+import {
+  createMemberBearer,
+  createTenantAwarePrisma,
+  createTestAuthToken,
+  createTestTenant,
+} from './tenant-test-utils.js';
+import { teardownTestApp } from './test-lifecycle.js';
+
+type Row = {
+  id: string;
+  invoiceNumber: string;
+  customerId: string;
+  outstanding: string;
+  daysOverdue: number;
+  bucket: string;
+  status: string;
+  lastPaymentDate: string | null;
+  paymentUnderReview: boolean;
+  overpayment: boolean;
+};
+
+const BASE = '/api/finance/receivables';
+
+describe('Receivables API (e2e)', () => {
+  let app: INestApplication;
+  let base: PrismaService;
+  let prisma: PrismaService;
+  let fixture: Awaited<ReturnType<typeof bankFixture>>;
+  let otherFixture: Awaited<ReturnType<typeof bankFixture>>;
+  let tenant: Awaited<ReturnType<typeof createTestTenant>>;
+  let admin: string;
+  let accounting: string;
+  let sales: string;
+  let otherAdmin: string;
+  let privateCustomerId: string;
+  let companyCustomerId: string;
+  let today: string;
+  const seq = { n: 0 };
+
+  /** Instant that is the given Vienna calendar day in both CET and CEST. */
+  const dueInstant = (day: string) => new Date(`${day}T12:00:00.000Z`);
+  const offsetDay = (offset: number) => addDays(today, -offset);
+
+  const createInvoice = async (
+    over: {
+      gross?: number;
+      overdueDays?: number;
+      status?: InvoiceStatus;
+      customerId?: string;
+      currency?: string;
+      due?: Date;
+      number?: string;
+      fx?: typeof fixture;
+    } = {},
+  ) => {
+    const fx = over.fx ?? fixture;
+    seq.n += 1;
+    const number = over.number ?? `RE-RCV-${seq.n}`;
+    const customerId =
+      over.customerId ?? (over.fx ? undefined : privateCustomerId);
+    return fx
+      .invoice(number, over.gross ?? 100, undefined, 'ISSUED')
+      .then((invoice) =>
+        createTenantAwarePrisma(base, fx.ownership.tenant_id).invoice.update({
+          where: { id: invoice.id },
+          data: {
+            status: over.status ?? 'ISSUED',
+            ...(customerId ? { customer_id: customerId } : {}),
+            currency: over.currency ?? 'EUR',
+            due_date: over.due ?? dueInstant(offsetDay(over.overdueDays ?? 0)),
+          },
+        }),
+      );
+  };
+
+  const pay = (
+    invoiceId: string,
+    amount: number,
+    status: PaymentStatus = PaymentStatus.SETTLED,
+    extra: { external_receipt_date?: Date } = {},
+  ) =>
+    prisma.payment.create({
+      data: {
+        ...fixture.ownership,
+        site_id: fixture.site.id,
+        invoice_id: invoiceId,
+        status,
+        method: PaymentMethod.CASH,
+        amount,
+        currency: 'EUR',
+        idempotency_key: `rcv:${randomUUID()}`,
+        request_hash: 'rcv-hash',
+        ...extra,
+      },
+    });
+
+  const creditNote = (
+    invoiceId: string,
+    gross: number,
+    status: CreditNoteStatus,
+  ) =>
+    prisma.creditNote.create({
+      data: {
+        ...fixture.ownership,
+        site_id: fixture.site.id,
+        original_invoice_id: invoiceId,
+        status,
+        date: fixture.date,
+        reason: 'Receivables fixture',
+        total_net: gross,
+        total_tax: '0.00',
+        total_gross: gross,
+      },
+    });
+
+  const get = (
+    path: string,
+    query: Record<string, unknown> = {},
+    auth = admin,
+  ) =>
+    request(app.getHttpServer())
+      .get(`${BASE}${path}`)
+      .query(query)
+      .set('Authorization', auth);
+
+  const rows = async (query: Record<string, unknown> = {}) =>
+    (await get('', { limit: 100, ...query }).expect(200)).body.data as Row[];
+
+  const numbers = (list: Row[]) => list.map((row) => row.invoiceNumber);
+
+  beforeAll(async () => {
+    app = await createE2eApp();
+    base = app.get(PrismaService);
+    today = viennaToday();
+    tenant = await createTestTenant(base, 'aut1075-receivables');
+    const other = await createTestTenant(base, 'aut1075-other');
+    prisma = createTenantAwarePrisma(base, tenant.tenantId);
+    fixture = await bankFixture(prisma, tenant.tenantId);
+    otherFixture = await bankFixture(
+      createTenantAwarePrisma(base, other.tenantId),
+      other.tenantId,
+    );
+    privateCustomerId =
+      fixture.ownership.tenant_id &&
+      (
+        await prisma.customer.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            type: 'PRIVATE',
+            first_name: 'Erika',
+            last_name: 'Privat',
+          },
+        })
+      ).id;
+    companyCustomerId = (
+      await prisma.customer.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          type: 'COMPANY',
+          company_name: 'Muster GmbH',
+          first_name: 'Max',
+          last_name: 'Muster',
+        },
+      })
+    ).id;
+    const auth = app.get(AuthService);
+    admin = `Bearer ${createTestAuthToken(auth, tenant)}`;
+    // createMemberBearer authenticates as the fixture admin (`sub`); re-sign for the member itself.
+    const memberBearer = async (role: 'ACCOUNTING' | 'SALES') => {
+      await createMemberBearer(base, auth, tenant, role);
+      return `Bearer ${createTestAuthToken(auth, tenant, {
+        sub: `e2e-${role.toLowerCase()}-${tenant.tenantId}`,
+        email: `${role.toLowerCase()}-${tenant.tenantId}@example.com`,
+        role,
+      })}`;
+    };
+    accounting = await memberBearer('ACCOUNTING');
+    sales = await memberBearer('SALES');
+    otherAdmin = `Bearer ${createTestAuthToken(auth, other)}`;
+    await fixture.enable(false);
+  });
+
+  afterAll(async () => teardownTestApp(app, base));
+
+  it('lists a partly paid invoice with outstanding 700 of 1000 (and last payment date)', async () => {
+    const invoice = await createInvoice({ gross: 1000, number: 'RE-RCV-PART' });
+    await pay(invoice.id, 300, PaymentStatus.SETTLED, {
+      external_receipt_date: new Date(`${offsetDay(40)}T00:00:00.000Z`),
+    });
+    const row = (await rows()).find((r) => r.invoiceNumber === 'RE-RCV-PART');
+    expect(row).toMatchObject({
+      outstanding: '700.00',
+      status: 'ISSUED',
+      lastPaymentDate: offsetDay(40),
+      paymentUnderReview: false,
+    });
+  });
+
+  it('hides an invoice fully credited by a finalized credit note; a draft credit note does not count', async () => {
+    const credited = await createInvoice({ gross: 1000, number: 'RE-RCV-CN' });
+    await creditNote(credited.id, 1000, CreditNoteStatus.FINALIZED);
+    const drafted = await createInvoice({
+      gross: 1000,
+      number: 'RE-RCV-CNDRAFT',
+    });
+    await creditNote(drafted.id, 1000, CreditNoteStatus.DRAFT);
+    const list = await rows();
+    expect(numbers(list)).not.toContain('RE-RCV-CN');
+    expect(
+      list.find((r) => r.invoiceNumber === 'RE-RCV-CNDRAFT'),
+    ).toMatchObject({
+      outstanding: '1000.00',
+    });
+  });
+
+  it('lists a FINALIZED invoice (vehicle sale / sales order) and flags pending payments and overpayment', async () => {
+    await createInvoice({ status: 'FINALIZED', number: 'RE-RCV-FIN' });
+    const pending = await createInvoice({ number: 'RE-RCV-PENDING' });
+    await pay(pending.id, 10, PaymentStatus.PENDING);
+    const over = await createInvoice({ gross: 100, number: 'RE-RCV-OVER' });
+    await pay(over.id, 120);
+    const list = await rows();
+    expect(list.find((r) => r.invoiceNumber === 'RE-RCV-FIN')).toMatchObject({
+      status: 'FINALIZED',
+      outstanding: '100.00',
+    });
+    expect(
+      list.find((r) => r.invoiceNumber === 'RE-RCV-PENDING')
+        ?.paymentUnderReview,
+    ).toBe(true);
+    expect(list.find((r) => r.invoiceNumber === 'RE-RCV-OVER')).toMatchObject({
+      overpayment: true,
+      outstanding: '0.00',
+    });
+  });
+
+  it('assigns buckets at the boundaries 0/1/30/31/60/61/90/91 days overdue', async () => {
+    const expected: Record<number, string> = {
+      0: 'NOT_DUE',
+      1: 'DAYS_1_30',
+      30: 'DAYS_1_30',
+      31: 'DAYS_31_60',
+      60: 'DAYS_31_60',
+      61: 'DAYS_61_90',
+      90: 'DAYS_61_90',
+      91: 'DAYS_91_PLUS',
+    };
+    for (const days of Object.keys(expected).map(Number)) {
+      await createInvoice({ overdueDays: days, number: `RE-RCV-B${days}` });
+    }
+    const list = await rows();
+    for (const [days, bucket] of Object.entries(expected)) {
+      expect(
+        list.find((r) => r.invoiceNumber === `RE-RCV-B${days}`),
+      ).toMatchObject({
+        bucket,
+        daysOverdue: Number(days),
+      });
+    }
+  });
+
+  it('treats an invoice due today at 23:30 Vienna as not overdue', async () => {
+    // 21:30Z is 22:30 CET / 23:30 CEST: the same Vienna calendar day in both seasons.
+    await createInvoice({
+      number: 'RE-RCV-LATE',
+      due: new Date(`${today}T21:30:00.000Z`),
+    });
+    expect(
+      (await rows()).find((r) => r.invoiceNumber === 'RE-RCV-LATE'),
+    ).toMatchObject({
+      daysOverdue: 0,
+      bucket: 'NOT_DUE',
+    });
+  });
+
+  it('pages combined filters (overdue only + amount + bucket) to the end with full pages and a matching count', async () => {
+    const seeded: string[] = [];
+    for (let i = 0; i < 7; i += 1) {
+      const invoice = await createInvoice({
+        gross: 500 + i,
+        overdueDays: 10 + i,
+        number: `RE-RCV-PAGE-${i}`,
+        customerId: i % 2 ? companyCustomerId : privateCustomerId,
+      });
+      seeded.push(invoice.id);
+    }
+    await createInvoice({
+      gross: 5,
+      overdueDays: 12,
+      number: 'RE-RCV-PAGE-SMALL',
+    });
+    const filter = {
+      overdueOnly: true,
+      minOutstanding: '500',
+      bucket: 'DAYS_1_30',
+    };
+    const collected: Row[] = [];
+    let cursor: string | undefined;
+    let pages = 0;
+    for (;;) {
+      const response = await get('', { ...filter, limit: 3, cursor }).expect(
+        200,
+      );
+      pages += 1;
+      expect(response.body.meta.totalCount).toBe(7);
+      collected.push(...response.body.data);
+      if (response.body.meta.hasNextPage) {
+        expect(response.body.data).toHaveLength(3);
+        cursor = response.body.meta.nextCursor;
+      } else {
+        break;
+      }
+    }
+    expect(pages).toBe(3);
+    expect(new Set(collected.map((r) => r.id)).size).toBe(7);
+    expect(collected.map((r) => r.id).sort()).toEqual([...seeded].sort());
+  });
+
+  it('keeps cursor paging stable for every sort and rejects a cursor from another filter', async () => {
+    for (const sortField of ['dueDate', 'daysOverdue', 'outstanding']) {
+      for (const sortDirection of ['asc', 'desc']) {
+        const all = await rows({ sortField, sortDirection });
+        const walked: string[] = [];
+        let cursor: string | undefined;
+        do {
+          const response = await get('', {
+            sortField,
+            sortDirection,
+            limit: 4,
+            cursor,
+          }).expect(200);
+          walked.push(...response.body.data.map((r: Row) => r.id));
+          cursor = response.body.meta.nextCursor ?? undefined;
+        } while (cursor);
+        expect(walked).toEqual(all.map((r) => r.id));
+      }
+    }
+    const first = await get('', { limit: 1 }).expect(200);
+    await get('', {
+      limit: 1,
+      overdueOnly: true,
+      cursor: first.body.meta.nextCursor,
+    }).expect(400);
+    await get('', { sortField: 'customerName' }).expect(400);
+  });
+
+  it('filters by customer type, customer and due range', async () => {
+    const company = await rows({ customerType: 'COMPANY' });
+    expect(company.length).toBeGreaterThan(0);
+    expect(company.every((r) => r.customerId === companyCustomerId)).toBe(true);
+    const due = await rows({ dueFrom: offsetDay(12), dueTo: offsetDay(12) });
+    expect(numbers(due)).toContain('RE-RCV-PAGE-SMALL');
+    expect(due.every((r) => r.daysOverdue === 12)).toBe(true);
+    const single = await rows({ customerId: companyCustomerId });
+    expect(single.every((r) => r.customerId === companyCustomerId)).toBe(true);
+  });
+
+  it('keeps other currencies out of the sums and counts them apart', async () => {
+    await createInvoice({ gross: 999, currency: 'CHF', number: 'RE-RCV-CHF' });
+    const summary = (await get('/summary').expect(200)).body;
+    expect(summary.nonEurInvoiceCount).toBe(1);
+    const eurRows = (await rows()).filter(
+      (r) => r.invoiceNumber !== 'RE-RCV-CHF',
+    );
+    const eurTotal = eurRows.reduce((sum, r) => sum + Number(r.outstanding), 0);
+    expect(Number(summary.totalOutstanding)).toBeCloseTo(eurTotal, 2);
+  });
+
+  it('customer aggregate equals the sum of its invoice rows', async () => {
+    const list = (await rows()).filter((r) => r.invoiceNumber !== 'RE-RCV-CHF');
+    const response = await get('/customers', { limit: 100 }).expect(200);
+    const byCustomer = new Map<string, { total: number; count: number }>();
+    for (const row of list) {
+      const entry = byCustomer.get(row.customerId) ?? { total: 0, count: 0 };
+      entry.total += Number(row.outstanding);
+      entry.count += 1;
+      byCustomer.set(row.customerId, entry);
+    }
+    expect(response.body.data).toHaveLength(byCustomer.size);
+    for (const customer of response.body.data) {
+      const expected = byCustomer.get(customer.customerId)!;
+      expect(Number(customer.openTotal)).toBeCloseTo(expected.total, 2);
+      expect(customer.invoiceCount).toBe(expected.count);
+      const buckets = Object.values(customer.buckets as Record<string, string>);
+      expect(buckets.reduce((s, v) => s + Number(v), 0)).toBeCloseTo(
+        expected.total,
+        2,
+      );
+    }
+    const totals = response.body.data.map((c: { openTotal: string }) =>
+      Number(c.openTotal),
+    );
+    expect([...totals].sort((a, b) => b - a)).toEqual(totals);
+    expect(
+      response.body.data.find(
+        (c: { customerId: string }) => c.customerId === companyCustomerId,
+      ),
+    ).toMatchObject({ customerName: 'Muster GmbH', customerType: 'COMPANY' });
+  });
+
+  it('pages the customer aggregate by keyset on (sum, customer id)', async () => {
+    const all = (await get('/customers', { limit: 100 }).expect(200)).body.data;
+    const first = await get('/customers', { limit: 1 }).expect(200);
+    expect(first.body.meta.hasNextPage).toBe(true);
+    const second = await get('/customers', {
+      limit: 1,
+      cursor: first.body.meta.nextCursor,
+    }).expect(200);
+    expect([
+      first.body.data[0].customerId,
+      second.body.data[0].customerId,
+    ]).toEqual(
+      all.slice(0, 2).map((c: { customerId: string }) => c.customerId),
+    );
+  });
+
+  it('list, summary and CSV agree on totals for the same filters', async () => {
+    const filter = { overdueOnly: true, minOutstanding: '100' };
+    const list = await rows(filter);
+    const summary = (await get('/summary', filter).expect(200)).body;
+    const csv = (await get('/export.csv', filter).expect(200)).text;
+    const listTotal = list
+      .filter((r) => r.invoiceNumber !== 'RE-RCV-CHF')
+      .reduce((s, r) => s + Number(r.outstanding), 0);
+    expect(Number(summary.totalOutstanding)).toBeCloseTo(listTotal, 2);
+    expect(summary.referenceDate).toBe(today);
+    const lines = csv
+      .replace(/^\ufeff/, '')
+      .trim()
+      .split('\r\n');
+    expect(lines).toHaveLength(list.length + 1);
+    const csvTotal = lines
+      .slice(1)
+      .filter((line) => line.split(';')[6] === 'EUR')
+      .reduce(
+        (s, line) => s + Number(line.split(';')[10].replace(',', '.')),
+        0,
+      );
+    expect(csvTotal).toBeCloseTo(listTotal, 2);
+  });
+
+  it('exports a golden CSV: semicolon, UTF-8 BOM, decimal comma', async () => {
+    const response = await get('/export.csv', {
+      customerId: companyCustomerId,
+    }).expect(200);
+    expect(response.headers['content-type']).toContain('text/csv');
+    expect(response.headers['content-disposition']).toContain(
+      'offene-posten.csv',
+    );
+    expect(response.text.startsWith('\ufeff')).toBe(true);
+    const [header, first] = response.text.slice(1).split('\r\n');
+    expect(header).toBe(
+      'Rechnungsnr.;Rechnungsdatum;Fällig am;Kunde;Rechtsträger;Standort;Währung;Brutto;Gutgeschrieben;Bezahlt;Offen;Tage überfällig;Bucket;Letzte Zahlung;Zahlung in Prüfung;Überzahlung',
+    );
+    expect(first).toMatch(
+      /;Muster GmbH;.*;EUR;\d+,\d{2};0,00;0,00;\d+,\d{2};\d+;[A-Z_0-9]+;;nein;nein$/,
+    );
+  });
+
+  it('answers empty or 404 for another tenant, legal entity or site', async () => {
+    const foreignInvoice = await createInvoice({
+      fx: otherFixture,
+      number: 'RE-RCV-FOREIGN',
+    });
+    expect(numbers(await rows())).not.toContain('RE-RCV-FOREIGN');
+    const otherRows = (await get('', {}, otherAdmin).expect(200)).body
+      .data as Row[];
+    expect(otherRows.map((r) => r.id)).toEqual([foreignInvoice.id]);
+    await get('', {
+      legalEntityId: otherFixture.ownership.legal_entity_id,
+    }).expect(404);
+    await get('', { siteId: otherFixture.site.id }).expect(404);
+    expect(
+      (await get('', { customerId: randomUUID() }).expect(200)).body.data,
+    ).toEqual([]);
+  });
+
+  it('filters by own legal entity and site', async () => {
+    const own = await rows({
+      legalEntityId: fixture.ownership.legal_entity_id,
+      siteId: fixture.site.id,
+    });
+    expect(own.length).toBeGreaterThan(0);
+  });
+
+  it('allows OWNER/ADMIN/ACCOUNTING and answers 403 without finance.receivables.read', async () => {
+    for (const path of ['', '/customers', '/summary', '/export.csv']) {
+      await get(path, {}, accounting).expect(200);
+      const denied = await get(path, {}, sales);
+      expect([path, denied.status]).toEqual([path, 403]);
+    }
+  });
+
+  it('works with dunning and bank reconciliation switched off (no feature flag)', async () => {
+    await fixture.enable(false);
+    await get('').expect(200);
+    await get('/summary').expect(200);
+  });
+
+  it('changes the outstanding amount immediately when a bank allocation is confirmed and undone', async () => {
+    await fixture.enable(true);
+    const invoice = await createInvoice({ gross: 120, number: 'RE-RCV-BANK' });
+    const transfer = await fixture.transfer('Payment RE-RCV-BANK', 120);
+    const outstanding = async () =>
+      (await rows()).find((r) => r.invoiceNumber === 'RE-RCV-BANK')
+        ?.outstanding;
+    expect(await outstanding()).toBe('120.00');
+    await request(app.getHttpServer())
+      .post(`/api/bank-reconciliation/transactions/${transfer.id}/confirm`)
+      .set('Authorization', admin)
+      .send({ invoiceId: invoice.id, transactionVersion: 1 })
+      .expect(200);
+    expect(await outstanding()).toBeUndefined();
+    const after = (await get('', { limit: 100 }).expect(200)).body
+      .data as Row[];
+    expect(after.some((r) => r.invoiceNumber === 'RE-RCV-BANK')).toBe(false);
+    await request(app.getHttpServer())
+      .post(`/api/bank-reconciliation/transactions/${transfer.id}/undo`)
+      .set('Authorization', admin)
+      .send({ expectedVersion: 2 })
+      .expect(200);
+    expect(await outstanding()).toBe('120.00');
+    await fixture.enable(false);
+  });
+});
