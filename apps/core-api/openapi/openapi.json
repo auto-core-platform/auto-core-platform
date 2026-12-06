@@ -11188,6 +11188,16 @@
             }
           }
         ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveVehiclePurchaseDto"
+              }
+            }
+          }
+        },
         "responses": {
           "201": {
             "description": ""
@@ -40703,6 +40713,15 @@
           "expectedSiteId": {
             "type": "string",
             "description": "Expected site ID for optimistic concurrency checks"
+          }
+        }
+      },
+      "ReceiveVehiclePurchaseDto": {
+        "type": "object",
+        "properties": {
+          "confirm_stock_data_overwrite": {
+            "type": "boolean",
+            "description": "Confirms that year, make and model of the known vehicle are overwritten by the purchase data."
           }
         }
       },

@@ -2784,6 +2784,17 @@
       "public": true,
       "params": []
     },
+    "VEHICLE_PURCHASE_STOCK_DATA_DIFFERS": {
+      "public": true,
+      "params": [
+        "currentYear",
+        "newYear",
+        "currentMake",
+        "newMake",
+        "currentModel",
+        "newModel"
+      ]
+    },
     "VEHICLE_STALE_PROPOSAL": {
       "public": false,
       "params": []

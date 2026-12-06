@@ -80,7 +80,14 @@
     "receiveFailed": "Receive failed",
     "saveFailed": "Failed to save",
     "selectVendor": "Select vendor...",
-    "receivedSuccess": "Vehicle received into stock"
+    "receivedSuccess": "Vehicle received into stock",
+    "yearRequired": "Enter the year",
+    "diff": {
+      "title": "Known vehicle will be overwritten",
+      "change": "{{current}} → {{incoming}}",
+      "confirm": "Overwrite and receive",
+      "cancel": "Cancel"
+    }
   },
   "sale": {
     "title": "Vehicle sale",
