@@ -887,7 +887,9 @@
     "chip": {
       "starts": "Beginnt {{time}}",
       "onFloor": "Bereits in der Halle",
-      "noPlate": "Kein Kennzeichen"
+      "noPlate": "Kein Kennzeichen",
+      "overdueSince": "Überfällig seit {{date}}",
+      "occupiedSince": "Belegt seit {{date}}"
     },
     "page": {
       "title": "Werkstattkapazität",
@@ -902,6 +904,17 @@
       "tryAgain": "Erneut versuchen",
       "noBays": "Für diesen Standort sind noch keine aktiven Hebebühnen vorhanden.",
       "openBaySettings": "Hebebühnen-Einstellungen öffnen"
+    },
+    "slots": {
+      "title": "Freien Termin suchen",
+      "hours": "Dauer (Stunden)",
+      "bay": "Bühne",
+      "anyBay": "Alle Bühnen",
+      "from": "Ab Datum",
+      "search": "Suchen",
+      "empty": "Kein freier Termin in den nächsten 8 Wochen.",
+      "error": "Suche fehlgeschlagen.",
+      "invalidHours": "{{min}} bis {{max}} Stunden eingeben."
     }
   },
   "catalog": {

@@ -887,7 +887,9 @@
     "chip": {
       "starts": "Starts {{time}}",
       "onFloor": "Already on the floor",
-      "noPlate": "No plate"
+      "noPlate": "No plate",
+      "overdueSince": "Overdue since {{date}}",
+      "occupiedSince": "Occupied since {{date}}"
     },
     "page": {
       "title": "Workshop Capacity",
@@ -902,6 +904,17 @@
       "tryAgain": "Try again",
       "noBays": "No active bays for this site yet.",
       "openBaySettings": "Open bay settings"
+    },
+    "slots": {
+      "title": "Find free slot",
+      "hours": "Duration (hours)",
+      "bay": "Bay",
+      "anyBay": "All bays",
+      "from": "From date",
+      "search": "Search",
+      "empty": "No free slot in the next 8 weeks.",
+      "error": "Search failed.",
+      "invalidHours": "Enter {{min}} to {{max}} hours."
     }
   },
   "catalog": {
