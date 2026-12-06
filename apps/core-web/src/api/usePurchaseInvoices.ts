@@ -125,7 +125,7 @@ export function useCreatePurchaseInvoice() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(payload),
             })
-            if (!response.ok) return throwHttpError(response, 'Failed to create purchase invoice')
+            if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.createFailed'))
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: () => {
@@ -145,7 +145,7 @@ export function useUpdatePurchaseInvoice() {
                 body: JSON.stringify(payload),
                 signal,
             })
-            if (!response.ok) return throwHttpError(response, 'Failed to update purchase invoice')
+            if (!response.ok) return throwHttpError(response, i18n.t('common:apiErrors.purchaseInvoices.updateFailed'))
             return response.json() as Promise<PurchaseInvoice>
         },
         onSuccess: (data) => {
