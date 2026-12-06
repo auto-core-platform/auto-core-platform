@@ -432,7 +432,7 @@ describe('EmployeeTable', () => {
     expect(createEmployee.mock.calls[0]?.[0]).not.toHaveProperty('annualLeaveMinutes')
   })
 
-  it('converts allowance days to minutes when creating an employee', async () => {
+  it('sends leave days (not minutes) when creating an employee and shows no minutes field', async () => {
     const createEmployee = vi.fn().mockResolvedValue(employeeFixture)
     vi.mocked(useCreateEmployee).mockReturnValue({
       mutateAsync: createEmployee,
@@ -459,10 +459,12 @@ describe('EmployeeTable', () => {
       expect(createEmployee).toHaveBeenCalledWith(
         expect.objectContaining({
           name: 'New Hire',
-          annualLeaveMinutes: 25 * 480,
+          annualLeaveDays: 25,
         }),
       )
     })
+    expect(createEmployee.mock.calls[0][0]).not.toHaveProperty('annualLeaveMinutes')
+    expect(screen.queryByLabelText('Urlaub (Min.)')).not.toBeInTheDocument()
   })
 
   it('converts allowance days to minutes from the employee sheet', async () => {

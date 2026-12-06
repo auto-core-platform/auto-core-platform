@@ -294,7 +294,9 @@
       },
       "receiveDialog": {
         "title": "Receive goods for {{orderNumber}}",
-        "receiveNow": "Receive now"
+        "receiveNow": "Receive now",
+        "warehouse": "Target warehouse",
+        "warehousePlaceholder": "Select warehouse"
       }
     }
   },
