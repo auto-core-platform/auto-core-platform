@@ -4,6 +4,7 @@ import {
   UI_AUDIT_STAGED_PICKS,
   UI_AUDIT_TOTES_PER_SITE,
   reservableQuantity,
+  shortageQuantity,
   toteCodes,
 } from './ui-audit-picking.js';
 
@@ -19,36 +20,67 @@ describe('ui-audit-picking', () => {
     expect(toteCodes('main')).not.toEqual(toteCodes('graz'));
   });
 
-  it('reserves the whole line when stock covers it', () => {
-    expect(reservableQuantity(d(2), d(0), d(4)).toString()).toBe('2');
+  it.each([
+    {
+      name: 'whole line when stock covers it',
+      line: 2,
+      reserved: 0,
+      free: 4,
+      want: '2',
+    },
+    {
+      name: 'only the free quantity (Fehlmenge remains)',
+      line: 5,
+      reserved: 0,
+      free: 4,
+      want: '4',
+    },
+    {
+      name: 'nothing without free stock',
+      line: 2,
+      reserved: 0,
+      free: 0,
+      want: '0',
+    },
+    {
+      name: 'nothing when the line is covered',
+      line: 2,
+      reserved: 2,
+      free: 4,
+      want: '0',
+    },
+  ])('reserves $name', ({ line, reserved, free, want }) => {
+    expect(reservableQuantity(d(line), d(reserved), d(free)).toString()).toBe(
+      want,
+    );
   });
 
-  it('reserves only the free quantity and leaves a Fehlmenge', () => {
-    expect(reservableQuantity(d(5), d(0), d(4)).toString()).toBe('4');
-  });
+  it.each([
+    { line: 5, free: 10, want: '11' },
+    { line: 5, free: 2, want: '5' },
+    { line: 5, free: 4, want: '5' },
+  ])(
+    'raises a $line line above $free free units: $want',
+    ({ line, free, want }) => {
+      expect(shortageQuantity(d(line), d(free)).toString()).toBe(want);
+    },
+  );
 
-  it('reserves nothing without free stock or when the line is covered', () => {
-    expect(reservableQuantity(d(2), d(0), d(0)).toString()).toBe('0');
-    expect(reservableQuantity(d(2), d(2), d(4)).toString()).toBe('0');
-  });
-
-  it('stages only into Vienna totes and from parts that stock a Vienna bin', () => {
+  it('stages only into Vienna totes', () => {
     const viennaCodes = new Set(toteCodes('main'));
-    const viennaSkus = new Set(
+    for (const pick of UI_AUDIT_STAGED_PICKS) {
+      expect(viennaCodes.has(pick.toteCode)).toBe(true);
+    }
+  });
+
+  it('stocks every staged part on a Vienna bin', () => {
+    const skus = new Set(
       UI_AUDIT_BINS.filter((bin) => bin.site === 'main').flatMap((bin) =>
         bin.stock.map((entry) => entry.sku),
       ),
     );
     for (const pick of UI_AUDIT_STAGED_PICKS) {
-      expect(viennaCodes.has(pick.toteCode)).toBe(true);
-      expect(viennaSkus.has(pick.sku)).toBe(true);
+      expect(skus.has(pick.sku)).toBe(true);
     }
-  });
-
-  it('stocks the workshop parts of WO-03/04 on Vienna bins', () => {
-    const skus = UI_AUDIT_BINS.filter((bin) => bin.site === 'main').flatMap(
-      (bin) => bin.stock.map((entry) => entry.sku),
-    );
-    expect(skus).toEqual(expect.arrayContaining(['BP-1014-ZF', 'OF-1013-CON']));
   });
 });

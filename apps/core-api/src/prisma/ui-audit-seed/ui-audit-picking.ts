@@ -24,6 +24,12 @@ const TOTE_PREFIX: Record<keyof UiAuditSeedContext['sites'], string> = {
   graz: 'GRZ',
 };
 
+/** Warehouse from "prisma db seed" that a site's totes sit in (a tote needs a warehouse as parent). */
+const TOTE_WAREHOUSE: Record<keyof UiAuditSeedContext['sites'], string> = {
+  main: 'WH-VIE-01',
+  graz: 'WH-GRZ-01',
+};
+
 /** Orders whose lines are (partly) staged into a tote by the seed; all other pick lines stay open. */
 export const UI_AUDIT_STAGED_PICKS: {
   orderKey: string;
@@ -64,6 +70,20 @@ export function reservableQuantity(
   return Prisma.Decimal.min(needed, free);
 }
 
+/** The line that gets a Fehlmenge: asks for one unit more than the site's bins hold. */
+export const UI_AUDIT_SHORTAGE_PICK = {
+  orderKey: 'UIA-WO-11',
+  sku: 'WB-1034-BOS',
+};
+
+/** Quantity that exceeds the free stock by exactly one unit, never below what the line already asks for. */
+export function shortageQuantity(
+  lineQuantity: Prisma.Decimal,
+  free: Prisma.Decimal,
+): Prisma.Decimal {
+  return Prisma.Decimal.max(lineQuantity, free.add(1));
+}
+
 /**
  * Creates 5 staging totes per site, books open ON_HAND reservations for the PENDING_PICK lines
  * (a line the stock cannot cover completely keeps a Fehlmenge), stages one order completely and one
@@ -74,6 +94,7 @@ export async function seedUiAuditPicking(
   orderIds: Record<string, string>,
 ): Promise<void> {
   const totes = await seedTotes(ctx);
+  await ensureShortageLine(ctx, orderIds);
   const reservations = await reserveOpenPickLines(ctx);
   const staged = await stagePicks(ctx, orderIds, totes);
   const reconciled = await reconcileReservedOutsideBins(ctx);
@@ -88,6 +109,19 @@ async function seedTotes(ctx: UiAuditSeedContext) {
   for (const site of ['main', 'graz'] as const) {
     const siteId = ctx.sites[site];
     await runAs(ctx, siteId, async () => {
+      const warehouse = await ctx.prisma.storageLocation.findFirst({
+        where: {
+          tenant_id: ctx.tenantId,
+          site_id: siteId,
+          code: TOTE_WAREHOUSE[site],
+        },
+        select: { id: true },
+      });
+      if (!warehouse) {
+        throw new Error(
+          `Warehouse ${TOTE_WAREHOUSE[site]} from "prisma db seed" is missing`,
+        );
+      }
       for (const code of toteCodes(site)) {
         const existing = await ctx.prisma.storageLocation.findFirst({
           where: { tenant_id: ctx.tenantId, site_id: siteId, code },
@@ -101,6 +135,7 @@ async function seedTotes(ctx: UiAuditSeedContext) {
           name: `Bereitstellungsbehälter ${code}`,
           code,
           type: LocationType.staging_tote,
+          parentId: warehouse.id,
         });
         byCode.set(code, tote.id);
         created += 1;
@@ -108,6 +143,36 @@ async function seedTotes(ctx: UiAuditSeedContext) {
     });
   }
   return { byCode, created };
+}
+
+/**
+ * Purchasing and transfers also stock this part at the Vienna bins, so a fixed line quantity may be covered.
+ * Raises the line above the free bin stock (only while it holds no reservation) so it keeps a Fehlmenge.
+ */
+async function ensureShortageLine(
+  ctx: UiAuditSeedContext,
+  orderIds: Record<string, string>,
+): Promise<void> {
+  const orderId = orderIds[UI_AUDIT_SHORTAGE_PICK.orderKey];
+  if (!orderId) return;
+  const line = await ctx.prisma.workshopTaskLineItem.findFirst({
+    where: {
+      tenant_id: ctx.tenantId,
+      part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+      catalog_item: { sku: UI_AUDIT_SHORTAGE_PICK.sku },
+      workshop_task: { workshop_order_id: orderId },
+      parts_reservations: { none: {} },
+    },
+    select: { id: true, quantity: true, catalog_item_id: true },
+  });
+  if (!line) return;
+  const free = await freeQuantity(ctx, ctx.sites.main, line.catalog_item_id);
+  const quantity = shortageQuantity(line.quantity, free);
+  if (quantity.eq(line.quantity)) return;
+  await ctx.prisma.workshopTaskLineItem.updateMany({
+    where: { id: line.id, tenant_id: ctx.tenantId },
+    data: { quantity },
+  });
 }
 
 async function reserveOpenPickLines(ctx: UiAuditSeedContext): Promise<number> {
@@ -196,6 +261,15 @@ async function stagePicks(
           part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
           catalog_item: { sku: pick.sku },
           workshop_task: { workshop_order_id: orderId },
+          // A partly staged line stays PENDING_PICK: a received quantity means an earlier run staged it.
+          parts_reservations: {
+            none: {
+              OR: [
+                { quantity_received: { gt: 0 } },
+                { status: PartsReservationStatus.STAGED },
+              ],
+            },
+          },
         },
         select: { id: true },
       });

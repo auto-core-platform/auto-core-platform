@@ -345,10 +345,15 @@ export type UiAuditWorkshopResult = { orderIds: Record<string, string> };
 export async function seedUiAuditWorkshop(
   ctx: UiAuditSeedContext,
   master: UiAuditMasterData,
+  /** Limits the step to these order keys (e2e suites that need only some orders). */
+  only?: readonly string[],
 ): Promise<UiAuditWorkshopResult> {
   const orderIds: Record<string, string> = {};
   let created = 0;
-  for (const spec of ORDERS) {
+  const specs = only
+    ? ORDERS.filter((spec) => only.includes(spec.key))
+    : ORDERS;
+  for (const spec of specs) {
     const existing = await ctx.prisma.workshopOrder.findFirst({
       where: {
         tenant_id: ctx.tenantId,
@@ -369,7 +374,7 @@ export async function seedUiAuditWorkshop(
     created += 1;
   }
   ctx.log(
-    `workshop: ${created} orders created, ${ORDERS.length - created} already present`,
+    `workshop: ${created} orders created, ${specs.length - created} already present`,
   );
   return { orderIds };
 }
