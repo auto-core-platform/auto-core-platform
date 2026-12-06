@@ -150,6 +150,12 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'GEWAEHRLEISTUNG_SHORTENING_REQUIRES_CONSUMER',
   // A 409 the workshop intake dialog turns into an "Open <order>" link. The filter drops `code` without this entry.
   'VEHICLE_HAS_ACTIVE_ORDER',
+  // Leave booking gates (AUT-1415). The leave dialog shows the message inline.
+  'LEAVE_END_BEFORE_START',
+  'LEAVE_SPANS_TWO_YEARS',
+  'LEAVE_NO_WORKDAYS',
+  'LEAVE_OVERLAP',
+  'LEAVE_INSUFFICIENT_BALANCE',
   'VEHICLE_PHOTO_TOO_LARGE',
   'VEHICLE_PHOTO_TOO_MANY_PIXELS',
   'VEHICLE_PHOTO_TYPE_UNSUPPORTED',
@@ -571,6 +577,8 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   Record<string, readonly string[]>
 > = {
   VEHICLE_HAS_ACTIVE_ORDER: ['orderId', 'orderNumber'],
+  LEAVE_OVERLAP: ['startOn', 'endOn'],
+  LEAVE_INSUFFICIENT_BALANCE: ['requestedHours', 'remainingHours'],
   // A re-apply on a running import tells the client when the live apply lease ends.
   IMPORT_APPLY_IN_PROGRESS: ['leaseExpiresAt'],
   // Tells the client which undo gate refused, using a stable blocked-reason key.

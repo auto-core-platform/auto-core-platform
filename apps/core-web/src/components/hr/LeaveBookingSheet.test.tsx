@@ -154,4 +154,32 @@ describe('LeaveBookingSheet', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(expectedMessage)
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
   })
+
+  it.each([
+    [409, 'LEAVE_OVERLAP', { startOn: '2026-12-21', endOn: '2026-12-31' }, 'Überschneidet sich mit bestehendem Urlaub vom 2026-12-21 bis 2026-12-31.'],
+    [409, 'LEAVE_INSUFFICIENT_BALANCE', { requestedHours: '16', remainingHours: '0' }, 'Nicht genug Resturlaub: 16 Std. beantragt, 0 Std. übrig.'],
+    [400, 'LEAVE_SPANS_TWO_YEARS', {}, 'Urlaub kann nicht über den Jahreswechsel gebucht werden. Bitte in zwei Buchungen teilen.'],
+    [400, 'LEAVE_END_BEFORE_START', {}, 'Das Enddatum liegt vor dem Beginn. Bitte Zeitraum prüfen.'],
+    [400, 'LEAVE_NO_WORKDAYS', {}, 'Der Zeitraum enthält keine Arbeitstage. Bitte anderen Zeitraum wählen.'],
+  ] as const)('shows the domain message for %s %s', async (status, code, params, expectedMessage) => {
+    const failure = Object.assign(new Error('rejected'), { status, data: { statusCode: status, code, params } })
+    apiMocks.useCreateLeave.mockReturnValue({ mutateAsync: vi.fn().mockRejectedValue(failure), isPending: false })
+    apiMocks.useCreateEmployeeLeave.mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+
+    session.role = 'SALES'
+    render(
+      <LeaveBookingSheet
+        open
+        onOpenChange={vi.fn()}
+        employee={employees[0]}
+        employees={employees}
+        initialStartOn='2026-12-28'
+        initialEndOn='2026-12-29'
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.bookLeave }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(expectedMessage)
+  })
 })

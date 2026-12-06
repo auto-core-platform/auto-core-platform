@@ -114,14 +114,22 @@ describe('HrLeaveService', () => {
       mockWorkdayService.countChargeableMinutes.mockResolvedValue(2850);
       mockPrisma.leaveRequest.findFirst.mockResolvedValue({
         id: 'existing-booking',
+        start_on: new Date('2026-08-31T00:00:00.000Z'),
+        end_on: new Date('2026-09-02T00:00:00.000Z'),
       });
 
-      await expect(
-        service.createMyLeave({
-          startOn: '2026-09-01',
-          endOn: '2026-09-05',
-        }),
-      ).rejects.toBeInstanceOf(ConflictException);
+      const rejection = service.createMyLeave({
+        startOn: '2026-09-01',
+        endOn: '2026-09-05',
+      });
+      await expect(rejection).rejects.toBeInstanceOf(ConflictException);
+      await expect(rejection).rejects.toMatchObject({
+        response: {
+          code: 'LEAVE_OVERLAP',
+          startOn: '2026-08-31',
+          endOn: '2026-09-02',
+        },
+      });
     });
 
     it('rejects booking when minutesCharged exceeds remaining leave with 409', async () => {
@@ -384,7 +392,11 @@ describe('HrLeaveService', () => {
     it('throws 409 when updated range overlaps another BOOKED request', async () => {
       mockPrisma.leaveRequest.findFirst
         .mockResolvedValueOnce(baseExisting) // initial lookup
-        .mockResolvedValueOnce({ id: 'other-booking' }); // overlap check
+        .mockResolvedValueOnce({
+          id: 'other-booking',
+          start_on: new Date('2026-09-01T00:00:00.000Z'),
+          end_on: new Date('2026-09-02T00:00:00.000Z'),
+        }); // overlap check
       mockWorkdayService.countChargeableMinutes.mockResolvedValue(2850);
 
       await expect(
