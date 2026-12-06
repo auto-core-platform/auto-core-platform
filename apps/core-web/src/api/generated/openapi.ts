@@ -12444,6 +12444,10 @@ export interface components {
             /** @description Expected site ID for optimistic concurrency checks */
             expectedSiteId?: string;
         };
+        ReceiveVehiclePurchaseDto: {
+            /** @description Confirms that year, make and model of the known vehicle are overwritten by the purchase data. */
+            confirm_stock_data_overwrite?: boolean;
+        };
         CreateVehicleSaleDto: {
             vehicle_id: string;
             customer_id: string;
@@ -24590,7 +24594,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReceiveVehiclePurchaseDto"];
+            };
+        };
         responses: {
             201: {
                 headers: {
