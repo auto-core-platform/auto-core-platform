@@ -254,6 +254,60 @@ test.describe('Blueprint: Vehicles Module', () => {
     expect(postBody?.co2_wltp_g_km).toBe(142);
   });
 
+  test('create vehicle dialog validates the VIN at the field and sends it canonical (AUT-1746)', async ({ page }, testInfo) => {
+    const corePage = new AutoCorePage(page, DE_VEHICLES.list.addVehicle);
+    let postBody: Record<string, unknown> | undefined;
+
+    await page.route(AutoCorePage.apiRouteMatcher('/api/vehicles'), async (route) => {
+      if (route.request().method() === 'POST') {
+        postBody = route.request().postDataJSON() as Record<string, unknown>;
+        return route.fulfill({
+          status: 201,
+          contentType: 'application/json',
+          body: JSON.stringify({ id: 'new-veh-id' }),
+        });
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(createMockListResponse([])),
+      });
+    });
+
+    await corePage.navigate('/vehicles');
+    await corePage.createButton.click();
+
+    const dialog = page.getByRole('dialog', { name: DE_VEHICLES.dialog.addTitle });
+    await dialog.getByLabel(DE_VEHICLES.dialog.make).fill('VW');
+    await dialog.getByLabel(DE_VEHICLES.dialog.model).fill('Golf');
+    await dialog.getByLabel(DE_VEHICLES.dialog.year).fill('2020');
+
+    const vin = dialog.getByLabel(DE_VEHICLES.dialog.vin, { exact: true });
+    await vin.fill('123');
+    await expect(dialog.getByTestId('vehicle-dialog-vin-count')).toHaveText('3/17 Zeichen');
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toBeVisible();
+    await testInfo.attach('aut1746-vin-too-short-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(postBody).toBeUndefined();
+
+    await vin.fill('WVWZZZ1KZIOQ12345');
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toBeVisible();
+    await testInfo.attach('aut1746-vin-ioq-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+    expect(postBody).toBeUndefined();
+
+    await vin.fill('wvw zzz 1kz 8w 123456');
+    await dialog.getByRole('button', { name: DE_VEHICLES.dialog.create }).click();
+    await expect(dialog).not.toBeVisible();
+    await expect.poll(() => postBody?.vin).toBe('WVWZZZ1KZ8W123456');
+  });
+
   test('edit vehicle dialog prefills regulatory values', async ({ page }) => {
     const mockVehicle = {
       ...createMockVehicleListItem({ make: 'VW', model: 'Golf', year: 2021 }),
@@ -291,6 +345,38 @@ test.describe('Blueprint: Vehicles Module', () => {
     await expect(dialog.getByLabel('Typenschein-Nr.')).toHaveValue(
       'TS-PW-1',
     );
+  });
+
+  test('edit dialog saves other fields of a vehicle with a short legacy VIN (AUT-1746)', async ({ page }, testInfo) => {
+    const mockVehicle = {
+      ...createMockVehicleListItem({ make: 'VW', model: 'Käfer', year: 1975, vin: 'OLD-VIN-123' }),
+      sales_orders: [],
+      workshop_orders: [],
+      invoices: [],
+      customer: null,
+    };
+    let patchBody: Record<string, unknown> | undefined;
+
+    await page.route(AutoCorePage.apiRouteMatcher(`/api/vehicles/${mockVehicle.id}`), async (route) => {
+      if (route.request().method() === 'PATCH') {
+        patchBody = route.request().postDataJSON() as Record<string, unknown>;
+      }
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(mockVehicle) });
+    });
+
+    await page.goto(`/vehicles/${mockVehicle.id}`);
+    await page.waitForLoadState('networkidle');
+    await page.getByRole('button', { name: DE_VEHICLES.detail.editVehicle }).click();
+    const dialog = page.getByRole('dialog', { name: DE_VEHICLES.dialog.editTitle });
+    await dialog.getByLabel('Kennzeichen').fill('W-LEGACY-1');
+    await dialog.getByRole('button', { name: /Änderungen speichern/ }).click();
+
+    await expect.poll(() => patchBody?.plate).toBe('W-LEGACY-1');
+    await expect(dialog.getByText(DE_VEHICLES.dialog.vinInvalid)).toHaveCount(0);
+    await testInfo.attach('aut1746-legacy-vin-edit-saved-de-1280', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
   });
 
   test.describe('at 375px', () => {
