@@ -454,6 +454,7 @@ function WorkshopOrderPickDrawerBody({
                           key={location.id}
                           value={`${location.code} ${location.name}`}
                           disabled={occupiedByTote.has(location.id)}
+                          className='max-md:min-h-11'
                           onSelect={() => {
                             setSelectedStagingLocationId(location.id)
                             setIsTotePopoverOpen(false)

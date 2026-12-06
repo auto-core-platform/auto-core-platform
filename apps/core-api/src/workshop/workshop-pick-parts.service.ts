@@ -103,7 +103,8 @@ async function lockEntityRows(
     | 'workshop_tasks'
     | 'workshop_task_line_items'
     | 'parts_reservations'
-    | 'inventory_stocks',
+    | 'inventory_stocks'
+    | 'storage_locations',
   tenantId: string,
   ids: readonly string[],
 ): Promise<void> {
@@ -247,10 +248,16 @@ export class WorkshopPickPartsService {
       siteId,
       orderId,
     );
-    const own = totes.find((tote) => tote.id === order.staging_location_id);
+    // The order's own tote stays usable even when another order also holds it (legacy shared totes).
+    const options = totes.map((tote) =>
+      tote.id === order.staging_location_id
+        ? { ...tote, occupiedByOrderNumber: null }
+        : tote,
+    );
+    const own = options.find((tote) => tote.id === order.staging_location_id);
     return {
-      totes,
-      suggestedLocationId: own?.id ?? suggestFreeTote(totes)?.id ?? null,
+      totes: options,
+      suggestedLocationId: own?.id ?? suggestFreeTote(options)?.id ?? null,
     };
   }
 
@@ -445,13 +452,20 @@ export class WorkshopPickPartsService {
         'Destination location is not a staging tote.',
       );
     }
-    await assertToteNotOccupied(
-      db,
-      tenantId,
-      siteId,
-      orderId,
-      destinationLocationId,
-    );
+    // Only a first assignment needs a free tote; an order keeps the tote it already holds. The row lock
+    // serializes two picks that want the same free tote until the first one has set it on its order.
+    if (!order.staging_location_id) {
+      await lockEntityRows(tx, 'storage_locations', tenantId, [
+        destinationLocationId,
+      ]);
+      await assertToteNotOccupied(
+        db,
+        tenantId,
+        siteId,
+        orderId,
+        destinationLocationId,
+      );
+    }
 
     return { order, destinationLocation };
   }

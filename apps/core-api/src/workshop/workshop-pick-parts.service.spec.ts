@@ -128,7 +128,7 @@ describe('WorkshopPickPartsService', () => {
     });
   });
 
-  it('keeps the own tote as suggestion and reports no free tote as null', async () => {
+  it('keeps the own tote as suggestion', async () => {
     mockPrisma.workshopOrder.findFirst.mockResolvedValue({
       id: 'wo-3',
       staging_location_id: 'tote-1',
@@ -140,11 +140,91 @@ describe('WorkshopPickPartsService', () => {
     await expect(service.getStagingTotes('wo-3')).resolves.toMatchObject({
       suggestedLocationId: 'tote-1',
     });
+  });
 
+  it('reports no free tote as null', async () => {
+    mockPrisma.storageLocation.findMany.mockResolvedValue([
+      { id: 'tote-1', code: 'T1', name: 'Tote 1' },
+    ]);
     mockPrisma.workshopOrder.findMany.mockResolvedValue([
       { staging_location_id: 'tote-1', order_number: 'WO-9' },
     ]);
     await expect(service.findFreeToteId()).resolves.toBeNull();
+  });
+
+  it('keeps an already shared own tote selectable and suggested', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-3',
+      staging_location_id: 'tote-1',
+    });
+    mockPrisma.storageLocation.findMany.mockResolvedValue([
+      { id: 'tote-1', code: 'T1', name: 'Tote 1' },
+      { id: 'tote-2', code: 'T2', name: 'Tote 2' },
+    ]);
+    mockPrisma.workshopOrder.findMany.mockResolvedValue([
+      { staging_location_id: 'tote-1', order_number: 'WO-2026-0004' },
+    ]);
+    const result = await service.getStagingTotes('wo-3');
+    expect(result.suggestedLocationId).toBe('tote-1');
+    expect(result.totes[0].occupiedByOrderNumber).toBeNull();
+  });
+
+  it('lets an order that already holds a shared tote keep picking into it', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-3',
+      site_id: 'site-1',
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      staging_location_id: 'tote-1',
+    });
+    mockPrisma.storageLocation.findFirst.mockResolvedValue({
+      id: 'tote-1',
+      type: 'staging_tote',
+      deletedAt: null,
+      site_id: 'site-1',
+    });
+    mockPrisma.workshopOrder.findMany.mockResolvedValue([
+      { order_number: 'WO-2026-0004' },
+    ]);
+
+    // Whatever fails later in the unmocked pick, it is not the occupancy refusal.
+    await expect(
+      service.pickParts('wo-3', {
+        destinationLocationId: 'tote-1',
+        items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
+      }),
+    ).rejects.not.toMatchObject({
+      response: { code: 'STAGING_TOTE_OCCUPIED' },
+    });
+    expect(mockPrisma.workshopOrder.findMany).not.toHaveBeenCalled();
+    expect(mockPrisma.$queryRaw).not.toHaveBeenCalled();
+  });
+
+  it('locks the destination tote row before it checks the occupancy', async () => {
+    mockPrisma.workshopOrder.findFirst.mockResolvedValue({
+      id: 'wo-3',
+      site_id: 'site-1',
+      status: WorkshopOrderStatus.IN_PROGRESS,
+      staging_location_id: null,
+    });
+    mockPrisma.storageLocation.findFirst.mockResolvedValue({
+      id: 'tote-1',
+      type: 'staging_tote',
+      deletedAt: null,
+      site_id: 'site-1',
+    });
+    mockPrisma.workshopOrder.findMany.mockResolvedValue([
+      { order_number: 'WO-2026-0004' },
+    ]);
+
+    await expect(
+      service.pickParts('wo-3', {
+        destinationLocationId: 'tote-1',
+        items: [{ workshopTaskLineItemId: 'line-1', quantity: 1 }],
+      }),
+    ).rejects.toMatchObject({ response: { code: 'STAGING_TOTE_OCCUPIED' } });
+    expect(mockPrisma.$queryRaw.mock.invocationCallOrder[0]).toBeLessThan(
+      mockPrisma.workshopOrder.findMany.mock.invocationCallOrder[0],
+    );
   });
 
   it('404s staging totes of an unknown order', async () => {
