@@ -1,3 +1,5 @@
+import { can } from '@/access/access'
+import { useAccess } from '@/access/use-access'
 import { CapabilityGate } from '@/components/CapabilityGate'
 import { TyrePrepareDashboardWidget } from '@/components/tyre-storage/TyrePrepareDashboardWidget'
 import { AgedStockDashboardWidget } from '@/components/vehicles/AgedStockDashboardWidget'
@@ -7,13 +9,16 @@ import { WorkshopKpiDashboardWidget } from '@/components/workshop/WorkshopKpiDas
 const PICKERL_DUE_WINDOWS = [30, 60, 90] as const
 
 export function DashboardKpiRow() {
+  const canReadPickerl = can(useAccess(), 'vehicle.pickerl.read')
   return (
     <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3 mb-8">
-      <CapabilityGate capability="pickerl57a">
-        {PICKERL_DUE_WINDOWS.map((windowDays) => (
-          <PickerlDueDashboardWidget key={windowDays} window={windowDays} />
-        ))}
-      </CapabilityGate>
+      {canReadPickerl && (
+        <CapabilityGate capability="pickerl57a">
+          {PICKERL_DUE_WINDOWS.map((windowDays) => (
+            <PickerlDueDashboardWidget key={windowDays} window={windowDays} />
+          ))}
+        </CapabilityGate>
+      )}
       <AgedStockDashboardWidget />
       <TyrePrepareDashboardWidget />
       <WorkshopKpiDashboardWidget />

@@ -978,7 +978,7 @@ describe('workshop-intake.helpers', () => {
             plate: 'OLD',
             identity_resolution_generation: null,
             identity_resolution_token: null,
-          }).mockResolvedValueOnce({
+          }).mockResolvedValueOnce({ customer_id: null }).mockResolvedValueOnce({
             id: 'v-exist',
             plate: 'NEW',
             customer: { id: 'c-1' },

@@ -35,6 +35,7 @@
     "notFound": "Fahrzeug nicht gefunden.",
     "updated": "Fahrzeug aktualisiert",
     "updateFailed": "Fahrzeug konnte nicht aktualisiert werden",
+    "requiredText": "Wert darf nicht leer sein.",
     "invalidYear": "Baujahr muss zwischen 1900 und 2100 liegen.",
     "customerUpdated": "Fahrzeugkunde aktualisiert",
     "customerUpdateFailed": "Fahrzeugkunde konnte nicht aktualisiert werden",
@@ -247,7 +248,11 @@
     "year": "Baujahr",
     "plate": "Kennzeichen",
     "vin": "FIN",
+    "vinInvalid": "Die FIN muss 17 Zeichen haben (ohne I, O, Q).",
+    "vinCount": "{{count}}/{{max}} Zeichen",
     "engineCode": "Motorcode",
+    "makeRequired": "Marke angeben",
+    "modelRequired": "Modell angeben",
     "makePlaceholder": "Toyota",
     "modelPlaceholder": "Corolla",
     "customer": "Kunde",
@@ -300,7 +305,13 @@
     "stationOptional": "Prüfstelle (optional)",
     "notesOptional": "Notiz (optional)",
     "saved": "Pickerl erfasst",
-    "saveFailed": "Pickerl konnte nicht gespeichert werden"
+    "saveFailed": "Pickerl konnte nicht gespeichert werden",
+    "reason": {
+      "toleranceMonthKept": "Innerhalb der Toleranz: Monat bleibt {{month}}",
+      "annualByAge": "Fahrzeug ab {{years}} Jahren: jährlich",
+      "interval_one": "Nächste Begutachtung nach {{count}} Jahr",
+      "interval_other": "Nächste Begutachtung nach {{count}} Jahren"
+    }
   },
   "inspectionImport": {
     "title": "Begutachtung importieren",

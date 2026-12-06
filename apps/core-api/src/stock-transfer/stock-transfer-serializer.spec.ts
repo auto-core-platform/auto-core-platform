@@ -1,0 +1,72 @@
+import { Prisma, StockTransferStatus } from '@prisma/client';
+import { TRANSFER_INCLUDE } from './stock-transfer-include.js';
+import {
+  serializeStockTransfer,
+  type StockTransferWithSitesAndLines,
+} from './stock-transfer-serializer.js';
+
+function buildTransfer(
+  catalogItem: { sku: string; name: string } | undefined,
+): StockTransferWithSitesAndLines {
+  return {
+    id: 'transfer-1',
+    transfer_number: 'TR-2026-0003',
+    from_site_id: 'site-from',
+    to_site_id: 'site-to',
+    status: StockTransferStatus.REQUESTED,
+    version: 1,
+    requested_by_user_id: 'user-1',
+    approved_by_user_id: null,
+    shipped_by_user_id: null,
+    received_by_user_id: null,
+    reject_reason: null,
+    cancel_reason: null,
+    createdAt: new Date('2026-09-17T10:00:00.000Z'),
+    updatedAt: new Date('2026-09-17T10:00:00.000Z'),
+    from_site: { name: 'Wien' },
+    to_site: { name: 'Graz' },
+    lines: [
+      {
+        id: 'line-1',
+        catalog_item_id: 'item-1',
+        ...(catalogItem ? { catalog_item: catalogItem } : {}),
+        source_location_id: null,
+        dest_location_id: null,
+        requested_qty: new Prisma.Decimal('2'),
+        approved_qty: new Prisma.Decimal('0'),
+        shipped_qty: new Prisma.Decimal('0'),
+        received_qty: new Prisma.Decimal('0'),
+        returned_qty: new Prisma.Decimal('0'),
+      },
+    ],
+  };
+}
+
+describe('serializeStockTransfer part labels (AUT-1679)', () => {
+  it('serializes sku and name of the line catalog item', () => {
+    const result = serializeStockTransfer(
+      buildTransfer({ sku: 'OF-1043-VOL', name: 'Oil Filter' }),
+      { includeSourceBin: true },
+    );
+
+    expect(result.lines[0]).toMatchObject({
+      catalogItemId: 'item-1',
+      sku: 'OF-1043-VOL',
+      name: 'Oil Filter',
+    });
+  });
+
+  it('falls back to null when the catalog item is not loaded', () => {
+    const result = serializeStockTransfer(buildTransfer(undefined), {
+      includeSourceBin: false,
+    });
+
+    expect(result.lines[0]).toMatchObject({ sku: null, name: null });
+  });
+
+  it('loads the labels with the transfer query (one join, no per-line reads)', () => {
+    expect(TRANSFER_INCLUDE.lines.include).toEqual({
+      catalog_item: { select: { sku: true, name: true } },
+    });
+  });
+});

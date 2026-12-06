@@ -10,10 +10,14 @@ import {
 } from '../workshop/workshop-customer-name-search.helpers.js';
 import { normalizePlate } from './vehicle-plate.util.js';
 import {
+  addMonths,
   compareUtcDates,
   endOfMonthUtc,
   parseYearMonthString,
+  startOfMonthUtc,
+  toYearMonthFromDate,
 } from './pickerl/pickerl-date.util.js';
+import { PICKERL_RULE_SETS } from './pickerl/pickerl-rule-sets.js';
 
 const MIN_PHONE_SEARCH_DIGITS = 5;
 
@@ -24,6 +28,17 @@ export interface VehiclePickerlDueSummary {
   status: string;
   due_month?: string | null;
 }
+
+/** Shortest / longest first inspection interval across all rule sets. */
+const MIN_FIRST_PICKERL_YEARS = Math.min(
+  ...PICKERL_RULE_SETS.map((set) => set.intervalYears[0]),
+);
+const MAX_FIRST_PICKERL_YEARS = Math.max(
+  ...PICKERL_RULE_SETS.map((set) => set.intervalYears[0]),
+);
+const MAX_TOLERANCE_MONTHS_AFTER = Math.max(
+  ...PICKERL_RULE_SETS.map((set) => set.tolerance.monthsAfter),
+);
 
 export class VehiclePickerlQueryBuilder {
   static readonly DEFAULT_PAGE_SIZE = 25;
@@ -231,6 +246,32 @@ export class VehiclePickerlQueryBuilder {
         },
       },
     ];
+
+    // First Pickerl without any inspection record is derived from the first
+    // registration. Bounded on both sides: vehicles past their tolerance turn
+    // UNKNOWN (own branch below) and must not be loaded for every window.
+    branches.push({
+      inspection_records: { none: {} },
+      first_registration_date: {
+        gte: startOfMonthUtc(
+          addMonths(
+            toYearMonthFromDate(today),
+            -(MAX_FIRST_PICKERL_YEARS * 12 + MAX_TOLERANCE_MONTHS_AFTER),
+          ),
+        ),
+        lte: new Date(
+          Date.UTC(
+            windowEndDate.getUTCFullYear() - MIN_FIRST_PICKERL_YEARS,
+            windowEndDate.getUTCMonth() + 1,
+            0,
+            23,
+            59,
+            59,
+            999,
+          ),
+        ),
+      },
+    });
 
     if (query.status === 'UNKNOWN') {
       branches.push({ inspection_records: { none: {} } });
