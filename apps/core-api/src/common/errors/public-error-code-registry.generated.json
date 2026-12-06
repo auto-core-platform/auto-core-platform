@@ -2526,6 +2526,10 @@
       "public": true,
       "params": []
     },
+    "TENANT_MEMBER_INVITE_NOT_PENDING": {
+      "public": true,
+      "params": []
+    },
     "TENANT_MEMBER_LAST_ADMIN": {
       "public": true,
       "params": []
@@ -2972,6 +2976,14 @@
     "WKO_GUIDANCE_NOT_RIS_VERIFIED": {
       "public": false,
       "params": []
+    },
+    "WORKSHOP_INTAKE_CUSTOMER_EMAIL_MATCH": {
+      "public": true,
+      "params": [
+        "candidateCustomerId",
+        "candidateName",
+        "candidatePhone"
+      ]
     },
     "WORKSHOP_NOTICE_TASK_ALREADY_PLANNED": {
       "public": false,

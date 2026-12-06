@@ -18,6 +18,7 @@ import {
 import {
   InviteTenantMemberDto,
   ListTenantMembersQueryDto,
+  TenantMemberInviteResponseDto,
   TenantMemberResponseDto,
   TenantMembersListResponseDto,
   UpdateTenantMemberDto,
@@ -36,9 +37,15 @@ export class TenantMemberController {
   }
 
   @Post('invite')
-  @ApiCreatedResponse({ type: TenantMemberResponseDto })
+  @ApiCreatedResponse({ type: TenantMemberInviteResponseDto })
   invite(@Body() dto: InviteTenantMemberDto) {
     return this.tenantMemberService.invite(dto);
+  }
+
+  @Post(':id/resend-invite')
+  @ApiCreatedResponse({ type: TenantMemberInviteResponseDto })
+  resendInvite(@Param('id') id: string) {
+    return this.tenantMemberService.resendInvite(id);
   }
 
   @Patch(':id')

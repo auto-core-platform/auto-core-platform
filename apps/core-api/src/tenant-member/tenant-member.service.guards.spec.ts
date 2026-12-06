@@ -4,6 +4,7 @@ import type { TenantContextService } from '../common/services/tenant-context.ser
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import { TENANT_MEMBER_ERROR_CODES } from './tenant-member.guards.js';
+import type { TenantInvitationService } from './tenant-member.invitation.js';
 import { TenantMemberService } from './tenant-member.service.js';
 
 type Role = TenantMemberRole;
@@ -70,6 +71,7 @@ function setup(
     tenantContext as unknown as TenantContextService,
     {} as DashboardRealtimeService,
     prisma as unknown as PrismaService,
+    {} as TenantInvitationService,
   );
   return { service, systemPrisma, prisma, tx, calls };
 }
