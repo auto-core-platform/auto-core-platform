@@ -16,6 +16,7 @@ import {
   loadPurchaseBillsPage,
   loadPurchaseOrderList,
   loadSalesOrderList,
+  loadInventoryCountList,
   loadStockTransferList,
   loadTyreStorageListPage,
   loadVehicleList,
@@ -71,6 +72,7 @@ const INITIAL_URL_ROUTES: readonly MainListRouteEntry[] = [
   { path: APP_ROUTE_PATHS.salesOrders, loadChunk: loadSalesOrderList, namespaces: ['sales'] },
   { path: APP_ROUTE_PATHS.purchaseBills, loadChunk: loadPurchaseBillsPage, namespaces: ['finance'] },
   { path: APP_ROUTE_PATHS.vendors, loadChunk: loadVendorList, namespaces: ['finance'] },
+  { path: APP_ROUTE_PATHS.inventoryCounts, loadChunk: loadInventoryCountList, namespaces: ['inventory'] },
   { path: APP_ROUTE_PATHS.stockTransfers, loadChunk: loadStockTransferList, namespaces: ['inventory'] },
   { path: APP_ROUTE_PATHS.vehicleStock, loadChunk: loadVehicleStockList, namespaces: ['vehicleStock'] },
 ]
