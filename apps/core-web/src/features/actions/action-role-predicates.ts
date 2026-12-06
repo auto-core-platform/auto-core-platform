@@ -218,6 +218,11 @@ export function canWriteTyreSet(access: Access | null | undefined): boolean {
   return can(access, 'tyre.set.update')
 }
 
+/** Creating and storing a tyre set (list button, vehicle and customer cards, Cmd+K). TECH can only measure. */
+export function canCreateTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.create') && can(access, 'tyre.set.check_in')
+}
+
 /** Printing a tyre-set tag is available to any viewer with an active session role. */
 export function canPrintTyreSetTag(access: Access | null | undefined): boolean {
   return isSignedInMember(access)

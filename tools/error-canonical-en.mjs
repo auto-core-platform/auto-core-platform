@@ -327,6 +327,10 @@ export const CANONICAL_EN_MESSAGES = {
     'You can only grant rights you hold yourself at every active site.',
   WEBHOOK_URL_NOT_ALLOWED: 'The webhook URL must be a public HTTPS address.',
   WEBHOOK_ENDPOINT_REVOKED: 'This webhook endpoint has been revoked.',
+  EMPLOYEE_USER_ALREADY_LINKED:
+    'This user account is already linked to another employee.',
+  EMPLOYEE_USER_NOT_TENANT_MEMBER:
+    'This user account is not an active member of this tenant.',
   WEBHOOKS_NOT_CONFIGURED: 'Webhooks are not configured for this environment.',
   PRICE_JUMP_EXCEEDED:
     'The price change exceeds the allowed threshold. Check the new price.',
@@ -356,6 +360,8 @@ export const CANONICAL_EN_MESSAGES = {
   STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
+  MECHANIC_TASK_PARTS_OPEN:
+    'Cannot complete: parts not yet issued ({{parts}}). Inform the parts desk.',
   BRAND_LOGO_TOO_LARGE:
     'The logo is too large. Maximum size: {{maxMiB}} MiB.',
   BRAND_PNG_DIMENSIONS_INVALID:
@@ -418,4 +424,6 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN: 'This notice is already closed.',
   WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE: 'Only campaigns and recalls can become a task.',
   WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH: 'The notice belongs to a different vehicle.',
+  PLATFORM_TENANT_INACTIVE: 'The tenant is inactive. Activate it first.',
+  PLATFORM_TENANT_NOT_FOUND: 'The tenant was not found.',
 }

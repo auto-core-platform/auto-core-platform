@@ -27,9 +27,15 @@ vi.mock('@/lib/download', () => ({ triggerBlobDownload: vi.fn() }))
 vi.mock('@/components/sales/CustomerSearch', () => ({
   CustomerSearch: () => <div data-testid="customer-search" />,
 }))
-vi.mock('@/features/tyre-storage/TyreSetFormDialog', () => ({
-  TyreSetFormDialog: () => null,
+vi.mock('@/features/tyre-storage/TyreSetEinlagernFlow', () => ({
+  TyreSetEinlagernFlow: ({ open, customerId }: { open: boolean; customerId?: string }) =>
+    open ? <div data-testid="einlagern-flow" data-customer-id={customerId ?? ''} /> : null,
 }))
+const access = vi.hoisted(() => ({ role: 'ADMIN' as 'ADMIN' | 'TECH' }))
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole(access.role) }
+})
 
 function renderPage(path = '/workshop/tyre-storage') {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -100,11 +106,28 @@ describe('TyreStorageListPage', () => {
     }
   })
 
-  it('toasts to select a customer when Cmd+K create arrives without one (AUT-706)', async () => {
+  it('opens the Einlagern flow empty when Cmd+K create arrives without a customer filter (AUT-1130)', async () => {
     renderPage('/workshop/tyre-storage?action=tyreSet.create')
-    await waitFor(() => {
-      expect(toast.error).toHaveBeenCalledWith(deInventory.tyreStorage.list.selectCustomerToCreate)
-    })
+    expect(await screen.findByTestId('einlagern-flow')).toHaveAttribute('data-customer-id', '')
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('opens the Einlagern flow from + Reifensatz without a customer filter (AUT-1130)', () => {
+    renderPage()
+    fireEvent.click(screen.getByRole('button', { name: deInventory.actions.tyreSet }))
+    expect(screen.getByTestId('einlagern-flow')).toBeInTheDocument()
+    expect(toast.error).not.toHaveBeenCalled()
+  })
+
+  it('offers TECH neither the create button nor the Cmd+K create action (AUT-1130)', () => {
+    access.role = 'TECH'
+    try {
+      const { container } = renderPage('/workshop/tyre-storage?action=tyreSet.create')
+      expect(container.querySelector('[data-action-id="tyreSet.create"]')).not.toBeInTheDocument()
+      expect(screen.queryByTestId('einlagern-flow')).not.toBeInTheDocument()
+    } finally {
+      access.role = 'ADMIN'
+    }
   })
 
   it('switches to the due list when Cmd+K show-due arrives (AUT-706)', async () => {

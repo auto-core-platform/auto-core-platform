@@ -2070,6 +2070,15 @@
             }
           },
           {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "description": "Contains match (case-insensitive) on bill number, internal number and vendor name.",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
             "name": "sortBy",
             "required": true,
             "in": "query",
@@ -2152,6 +2161,14 @@
       "get": {
         "operationId": "PurchaseInvoiceController_cappedCount",
         "parameters": [
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "name": "status",
             "required": false,
@@ -6262,6 +6279,45 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BankSuggestionsDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "bank-reconciliation"
+        ]
+      }
+    },
+    "/api/bank-reconciliation/transactions/{id}/candidates": {
+      "get": {
+        "operationId": "BankReconciliationController_searchCandidates",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "maxLength": 60,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BankCandidatesDto"
                 }
               }
             }
@@ -19041,6 +19097,46 @@
         ]
       }
     },
+    "/api/platform/tenants/{id}/members/invite": {
+      "post": {
+        "operationId": "PlatformAdminController_inviteAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InvitePlatformTenantAdminDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TenantMemberResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "platform-tenants"
+        ]
+      }
+    },
     "/api/platform/tenants/{id}": {
       "patch": {
         "operationId": "PlatformAdminController_update",
@@ -24701,6 +24797,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ScannerIntegrationResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "tags": [
+          "scanner-integrations"
+        ]
+      }
+    },
+    "/api/scanner-integrations/duplicate-writes": {
+      "get": {
+        "operationId": "ScannerIntegrationController_listDuplicateWrites",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "pageSize",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25,
+              "type": "number"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScannerDuplicateWritePageResponseDto"
                 }
               }
             }
@@ -32847,6 +32986,48 @@
           "data"
         ]
       },
+      "BankCandidateDto": {
+        "type": "object",
+        "properties": {
+          "invoiceId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "invoiceNumber": {
+            "type": "string"
+          },
+          "customerName": {
+            "type": "string"
+          },
+          "outstandingAmount": {
+            "type": "string"
+          },
+          "suggestedAmount": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "invoiceId",
+          "invoiceNumber",
+          "customerName",
+          "outstandingAmount",
+          "suggestedAmount"
+        ]
+      },
+      "BankCandidatesDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BankCandidateDto"
+            }
+          }
+        },
+        "required": [
+          "data"
+        ]
+      },
       "ConfirmBankAllocationDto": {
         "type": "object",
         "properties": {
@@ -35189,6 +35370,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -35604,6 +35786,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -36199,6 +36382,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -39498,7 +39682,8 @@
         "enum": [
           "CUSTOMER_ESTIMATE_DECIDED",
           "WORKSHOP_TASK_WAITING_CUSTOMER",
-          "WORKSHOP_ORDER_READY"
+          "WORKSHOP_ORDER_READY",
+          "WORKSHOP_PART_REQUESTED"
         ],
         "description": "Events this user wants as push. Empty by default."
       },
@@ -41150,6 +41335,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -41323,19 +41509,25 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
               "CANCELLED"
             ],
             "nullable": true
+          },
+          "blocksCompletion": {
+            "type": "boolean",
+            "description": "True while this part line is not yet issued and blocks completing the task."
           }
         },
         "required": [
           "id",
           "type",
           "description",
-          "qty"
+          "qty",
+          "blocksCompletion"
         ]
       },
       "MechanicTaskDetailDto": {
@@ -41398,6 +41590,10 @@
             "type": "string",
             "nullable": true
           },
+          "blockedByParts": {
+            "type": "boolean",
+            "description": "True while open part lines or reservations block completing the task (same gate as the complete endpoint)."
+          },
           "lineItems": {
             "type": "array",
             "items": {
@@ -41423,6 +41619,7 @@
           "odometer",
           "vehicle",
           "sequence",
+          "blockedByParts",
           "lineItems",
           "createdAt",
           "updatedAt"
@@ -41631,6 +41828,7 @@
           "partExecutionStatus": {
             "type": "string",
             "enum": [
+              "REQUESTED",
               "PENDING_PICK",
               "STAGED",
               "CONSUMED",
@@ -49224,6 +49422,88 @@
           "slug"
         ]
       },
+      "PlatformInviteRole": {
+        "type": "string",
+        "enum": [
+          "OWNER",
+          "ADMIN"
+        ]
+      },
+      "InvitePlatformTenantAdminDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string"
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PlatformInviteRole"
+              }
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "role"
+        ]
+      },
+      "TenantMemberResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "tenantId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "userId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "email": {
+            "type": "string"
+          },
+          "firstName": {
+            "type": "string",
+            "nullable": true
+          },
+          "lastName": {
+            "type": "string",
+            "nullable": true
+          },
+          "role": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TenantMemberRole"
+              }
+            ]
+          },
+          "isActive": {
+            "type": "boolean"
+          },
+          "createdAt": {
+            "format": "date-time",
+            "type": "string"
+          },
+          "updatedAt": {
+            "format": "date-time",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "tenantId",
+          "userId",
+          "email",
+          "role",
+          "isActive",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
       "UpdatePlatformTenantDto": {
         "type": "object",
         "properties": {
@@ -49335,62 +49615,6 @@
         },
         "required": [
           "level"
-        ]
-      },
-      "TenantMemberResponseDto": {
-        "type": "object",
-        "properties": {
-          "id": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "tenantId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "userId": {
-            "type": "string",
-            "format": "uuid"
-          },
-          "email": {
-            "type": "string"
-          },
-          "firstName": {
-            "type": "string",
-            "nullable": true
-          },
-          "lastName": {
-            "type": "string",
-            "nullable": true
-          },
-          "role": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/TenantMemberRole"
-              }
-            ]
-          },
-          "isActive": {
-            "type": "boolean"
-          },
-          "createdAt": {
-            "format": "date-time",
-            "type": "string"
-          },
-          "updatedAt": {
-            "format": "date-time",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "tenantId",
-          "userId",
-          "email",
-          "role",
-          "isActive",
-          "createdAt",
-          "updatedAt"
         ]
       },
       "TenantMembersListMetaDto": {
@@ -56339,6 +56563,86 @@
         "required": [
           "scannerUserId",
           "userId"
+        ]
+      },
+      "ScannerDuplicateWriteEntryResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "operation": {
+            "type": "string"
+          },
+          "userEmail": {
+            "type": "string"
+          },
+          "catalogItemId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "articleNumber": {
+            "type": "string"
+          },
+          "articleName": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "committedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "earlierCommittedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "movementGroupId": {
+            "type": "string",
+            "format": "uuid",
+            "nullable": true
+          }
+        },
+        "required": [
+          "id",
+          "operation",
+          "userEmail",
+          "catalogItemId",
+          "articleNumber",
+          "articleName",
+          "quantity",
+          "committedAt",
+          "earlierCommittedAt",
+          "movementGroupId"
+        ]
+      },
+      "ScannerDuplicateWritePageResponseDto": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScannerDuplicateWriteEntryResponseDto"
+            }
+          },
+          "total": {
+            "type": "number"
+          },
+          "page": {
+            "type": "number"
+          },
+          "pageSize": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "data",
+          "total",
+          "page",
+          "pageSize"
         ]
       },
       "ScannerRequestLogEntryResponseDto": {

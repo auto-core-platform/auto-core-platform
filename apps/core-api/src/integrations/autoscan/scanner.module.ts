@@ -1,6 +1,8 @@
 import { MiddlewareConsumer, Module, NestModule } from '@nestjs/common';
 import { createArticleHandlers } from './articles/article-handlers.js';
 import { createTransferHandlers } from './articles/transfer-handlers.js';
+import { ScannerWriteService } from './scanner-write.service.js';
+import { ScannerDuplicateWritesService } from './admin/scanner-duplicate-writes.service.js';
 import { ScannerTransferService } from './articles/scanner-transfer.service.js';
 import { InventoryModule } from '../../inventory/inventory.module.js';
 import { createDepotHandlers } from './depot/depot-handlers.js';
@@ -56,6 +58,8 @@ import { ScannerSiteRunner } from './scanner-site-runner.service.js';
     ScannerLocaleService,
     ScannerArticleReadService,
     ScannerTransferService,
+    ScannerWriteService,
+    ScannerDuplicateWritesService,
     ScannerDepotReadService,
     ScannerDepotWriteService,
     ScannerOrderReadService,

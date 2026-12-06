@@ -28,6 +28,7 @@ import {
 import { getErrorMessage } from '@/lib/error-utils'
 import { toast } from 'sonner'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { formatDate } from '@/lib/format'
 
 type ActionKind = 'check-in' | 'check-out' | 'move' | 'dispose' | 'inspect'
 
@@ -42,6 +43,8 @@ type Props = {
   initialMeasurement?: components['schemas']['TyreMeasurementResponseDto']
   /** Season of the tyre set, inherited by every measured wheel. */
   season?: components['schemas']['TyreSeason']
+  /** Auslagern offers the measurement as an option and shows when the set was last measured. */
+  lastMeasuredAt?: string | null
 }
 
 type ActionTitleKey =
@@ -137,7 +140,7 @@ function HotelEventFields({
   )
 }
 
-function ActionEventSection({ fields, onChange, requiresLocation, storageLocations, vehicleId, customerId, action, pending, supportsMeasurement, includeMeasurement, onIncludeMeasurement }: {
+function ActionEventSection({ fields, onChange, requiresLocation, storageLocations, vehicleId, customerId, action, pending, supportsMeasurement, includeMeasurement, onIncludeMeasurement, lastMeasuredAt }: {
   fields: HotelEventFields
   onChange: (fields: HotelEventFields) => void
   requiresLocation: boolean
@@ -149,13 +152,15 @@ function ActionEventSection({ fields, onChange, requiresLocation, storageLocatio
   supportsMeasurement: boolean
   includeMeasurement: boolean
   onIncludeMeasurement: (include: boolean) => void
+  lastMeasuredAt?: string | null
 }) {
   return (
     <div className="space-y-3">
       <HotelEventFields fields={fields} onChange={onChange} requiresLocation={requiresLocation}
         storageLocations={storageLocations} vehicleId={vehicleId} customerId={customerId}
         preselectToday={action === 'check-in' || action === 'check-out'} disabled={pending} />
-      {supportsMeasurement && <MeasurementToggle checked={includeMeasurement} disabled={pending} onChange={onIncludeMeasurement} />}
+      {supportsMeasurement && <MeasurementToggle checked={includeMeasurement} disabled={pending} onChange={onIncludeMeasurement}
+        lastMeasuredAt={action === 'check-out' ? (lastMeasuredAt ?? null) : undefined} />}
     </div>
   )
 }
@@ -169,13 +174,28 @@ function useStorageLocations(action: ActionKind, currentLocationId?: string | nu
   return { requiresLocation, storageLocations }
 }
 
-function MeasurementToggle({ checked, disabled, onChange }: { checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
-  const { t } = useTranslation('workshop')
+function MeasurementToggle({ checked, disabled, onChange, lastMeasuredAt }: {
+  checked: boolean
+  disabled: boolean
+  onChange: (checked: boolean) => void
+  /** `undefined`: no date line (not an Auslagern); `null`: never measured. */
+  lastMeasuredAt?: string | null
+}) {
+  const { t } = useTranslation(['workshop', 'inventory'])
   return (
-    <div className="flex min-h-11 items-center gap-2">
-      <Checkbox id="tyre-action-measurement" checked={checked} disabled={disabled}
-        onCheckedChange={(next) => onChange(next === true)} />
-      <Label htmlFor="tyre-action-measurement">{t('tyreReport.record')}</Label>
+    <div className="space-y-1">
+      <Label htmlFor="tyre-action-measurement" className="flex min-h-11 items-center gap-2">
+        <Checkbox id="tyre-action-measurement" checked={checked} disabled={disabled}
+          onCheckedChange={(next) => onChange(next === true)} />
+        {t('workshop:tyreReport.record')}
+      </Label>
+      {lastMeasuredAt !== undefined && (
+        <p className="text-sm text-muted-foreground">
+          {lastMeasuredAt
+            ? t('inventory:tyreStorage.einlagern.lastMeasurement', { date: formatDate(lastMeasuredAt) })
+            : t('inventory:tyreStorage.einlagern.noMeasurement')}
+        </p>
+      )}
     </div>
   )
 }
@@ -267,6 +287,7 @@ export function TyreSetActionDialog({
   customerId,
   initialMeasurement,
   season,
+  lastMeasuredAt,
 }: Props) {
   const { t } = useTranslation(['inventory', 'common', 'workshop'])
   useInventoryNamespace()
@@ -293,7 +314,8 @@ export function TyreSetActionDialog({
           <ActionEventSection fields={eventFields} onChange={setEventFields} requiresLocation={requiresLocation}
             storageLocations={storageLocations} vehicleId={vehicleId} customerId={customerId} action={action}
             pending={runAction.isPending} supportsMeasurement={supportsMeasurement}
-            includeMeasurement={includeMeasurement} onIncludeMeasurement={setIncludeMeasurement} />
+            includeMeasurement={includeMeasurement} onIncludeMeasurement={setIncludeMeasurement}
+            lastMeasuredAt={lastMeasuredAt} />
           {tail}
         </form>
       </DialogContent>

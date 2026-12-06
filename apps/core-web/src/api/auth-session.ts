@@ -82,12 +82,14 @@ function getE2EAuthSession(pathname = window.location.pathname): AuthSession {
     window.localStorage.getItem('e2e-tyre-qr-scan-enabled') === 'true'
 
   const platformRole =
-    window.localStorage.getItem('e2e-platform-role') === 'SUPER_ADMIN' ? 'SUPER_ADMIN' : undefined
+    window.localStorage.getItem('e2e-platform-role') === 'SUPER_ADMIN'
+      ? ('SUPER_ADMIN' as const)
+      : undefined
 
   return {
     ...e2eAuthSession,
-    ...(platformRole ? { platformRole } : {}),
     activeRole,
+    platformRole,
     activeSiteId,
     tyreQrScanEnabled,
     bankReconciliationEnabled,

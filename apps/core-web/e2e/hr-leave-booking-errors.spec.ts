@@ -101,6 +101,10 @@ async function mockLeavePage(page: Page, refused: RefusedCase) {
     route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] })),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  // AUT-1420: the sheet looks up holidays of the booking year; one holiday keeps the missing-holidays hint away.
+  await page.route(/\/api\/workshop\/holidays(\?.*)?$/, (route) =>
+    route.fulfill(json({ data: [{ id: 'h-1', name: 'Neujahr', observedOn: '2026-01-01', repeatsAnnually: true, isClosed: true, openTime: null, closeTime: null, source: 'IMPORTED' }] })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
   await page.route(new RegExp(`/api/hr/employees/${EMPLOYEE_ID}/work-schedule`), (route) => route.fulfill(json(schedule)))
   await page.route(LEAVE_URL, (route) => {

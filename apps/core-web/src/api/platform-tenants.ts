@@ -5,6 +5,7 @@ import type { components } from './generated/openapi'
 export type PlatformTenant = components['schemas']['PlatformTenantResponseDto']
 export type PlatformTenantsListResponse = components['schemas']['PlatformTenantListResponseDto']
 export type CreatePlatformTenantPayload = components['schemas']['CreatePlatformTenantDto']
+export type InvitePlatformTenantAdminPayload = components['schemas']['InvitePlatformTenantAdminDto']
 export type UpdatePlatformTenantPayload = components['schemas']['UpdatePlatformTenantDto']
 
 export type ListPlatformTenantsOptions = {
@@ -96,6 +97,34 @@ export function useUpdatePlatformTenant() {
     onSuccess: (tenant) => {
       queryClient.invalidateQueries({ queryKey: platformTenantKeys.all })
       queryClient.invalidateQueries({ queryKey: platformTenantKeys.detail(tenant.id) })
+    },
+  });
+}
+
+export function useInvitePlatformTenantAdmin() {
+  const queryClient = useQueryClient()
+
+  return useMutation({
+    mutationKey: ['platform-tenants', 'invite-admin'],
+    mutationFn: async ({
+      id,
+      data,
+    }: {
+      id: string;
+      data: InvitePlatformTenantAdminPayload;
+    }) => {
+      return fetchJsonWithAuth<components['schemas']['TenantMemberResponseDto']>(
+        `/api/platform/tenants/${id}/members/invite`,
+        "Failed to invite admin",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(data),
+        },
+      );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: platformTenantKeys.all })
     },
   });
 }

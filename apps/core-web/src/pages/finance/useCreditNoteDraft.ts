@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { useUpdateCreditNoteDraft, type CreditNoteResponseDto } from '@/api/useCreditNotes'
 import { useDebouncedAutoSave } from '@/hooks/useDebouncedAutoSave'
+import { toApiDecimalString } from '@/lib/decimal-input'
 import { validateCreditQuantity, type CreditQuantityValidation } from '@/lib/credit-note-quantity'
 
 export type DraftLineState = {
@@ -81,7 +82,7 @@ export function useCreditNoteDraft({
           reason: snapshot.reason,
           lines: snapshot.lines.map((line) => ({
             originalItemId: line.originalItemId,
-            quantity: line.quantity,
+            quantity: toApiDecimalString(line.quantity),
           })),
         },
         signal,

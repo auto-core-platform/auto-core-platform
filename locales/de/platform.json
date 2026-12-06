@@ -15,11 +15,12 @@
       "title": "Mandant anlegen",
       "description": "Legt den Mandanten und die Standard-Finanzeinstellungen an.",
       "slugPlaceholder": "north-branch",
-      "submit": "Mandant anlegen"
+      "submit": "Mandant anlegen",
+      "adminEmail": "Erster Admin (E-Mail, optional)"
     },
     "editSheet": {
       "title": "Mandantendetails",
-      "description": "Name und Slug dieses Mandanten bearbeiten.",
+      "description": "Plattform-Metadaten und Aktivierungsstatus für diesen Mandanten bearbeiten.",
       "currentMembers": "Aktuelle Mitglieder: {{count}}",
       "submit": "Mandant speichern"
     },
@@ -35,8 +36,20 @@
       "updated": "Mandant gespeichert",
       "createFailed": "Mandant konnte nicht angelegt werden.",
       "updateFailed": "Mandant konnte nicht gespeichert werden.",
+      "invited": "Admin eingeladen",
+      "inviteFailed": "Admin konnte nicht eingeladen werden.",
+      "createdInviteFailed": "Mandant angelegt, Einladung fehlgeschlagen.",
       "activated": "Mandant aktiviert",
       "deactivated": "Mandant deaktiviert"
+    },
+    "invite": {
+      "title": "Admin einladen",
+      "emptyHint": "Nächster Schritt: ersten Admin einladen.",
+      "email": "E-Mail",
+      "role": "Rolle",
+      "roleAdmin": "Admin",
+      "roleOwner": "Inhaber",
+      "submit": "Einladen"
     },
     "deactivate": {
       "button": "Mandant deaktivieren…",

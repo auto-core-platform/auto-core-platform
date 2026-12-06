@@ -160,7 +160,8 @@
     "onePoint": "1 Wert",
     "treadHigh": "Über 12 mm: bitte prüfen",
     "unevenWear": "Ungleichmäßiger Verschleiß",
-    "footnote": "Bewertung nach der geringsten gemessenen Profiltiefe je Rad."
+    "footnote": "Bewertung nach der geringsten gemessenen Profiltiefe je Rad.",
+    "changeDetails": "ändern"
   },
   "board": {
     "title": "Werkstattboard",
@@ -260,7 +261,8 @@
         "switchHere": "Hier weitermachen",
         "switchTitle": "Von einer anderen Aufgabe zu dieser wechseln",
         "pause": "Pausieren",
-        "complete": "Abschließen"
+        "complete": "Abschließen",
+        "completeBlocked": "Erst Teile ausgeben lassen"
       },
       "vehicle": {
         "title": "Fahrzeug",
@@ -275,7 +277,17 @@
         "title": "Teile",
         "request": "Teil anfordern",
         "empty": "Noch keine Teile angefordert.",
-        "qty": "Menge {{qty}}"
+        "qty": "Menge {{qty}}",
+        "open": "Offen",
+        "blockedHintLabel": "Hinweis zu offenen Teilen",
+        "blockedHint": "Abschließen erst möglich, wenn alle Teile ausgegeben sind. Teiledienst informieren.",
+        "status": {
+          "REQUESTED": "Angefordert",
+          "PENDING_PICK": "Angefordert",
+          "STAGED": "Bereitgelegt",
+          "CONSUMED": "Verbaut",
+          "CANCELLED": "Storniert"
+        }
       },
       "media": {
         "title": "Medien",

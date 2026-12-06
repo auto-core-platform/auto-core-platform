@@ -551,6 +551,14 @@
       "public": true,
       "params": []
     },
+    "EMPLOYEE_USER_ALREADY_LINKED": {
+      "public": true,
+      "params": []
+    },
+    "EMPLOYEE_USER_NOT_TENANT_MEMBER": {
+      "public": true,
+      "params": []
+    },
     "EQUIPMENT_PORTAL_MAP_UNSUPPORTED": {
       "public": false,
       "params": []
@@ -1733,6 +1741,12 @@
       "public": true,
       "params": []
     },
+    "MECHANIC_TASK_PARTS_OPEN": {
+      "public": true,
+      "params": [
+        "parts"
+      ]
+    },
     "MESSAGE_INCOMPLETE": {
       "public": false,
       "params": []
@@ -1969,6 +1983,14 @@
       "public": true,
       "params": []
     },
+    "PLATFORM_TENANT_INACTIVE": {
+      "public": true,
+      "params": []
+    },
+    "PLATFORM_TENANT_NOT_FOUND": {
+      "public": true,
+      "params": []
+    },
     "PRICE_JUMP_EXCEEDED": {
       "public": true,
       "params": []
@@ -2006,6 +2028,10 @@
       "params": []
     },
     "PUBLIC_API_WRITE_DISABLED": {
+      "public": true,
+      "params": []
+    },
+    "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": {
       "public": true,
       "params": []
     },

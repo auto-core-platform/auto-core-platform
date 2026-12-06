@@ -15,11 +15,12 @@
       "title": "Create tenant",
       "description": "This creates the tenant foundation and its default finance settings.",
       "slugPlaceholder": "north-branch",
-      "submit": "Create tenant"
+      "submit": "Create tenant",
+      "adminEmail": "First admin (email, optional)"
     },
     "editSheet": {
       "title": "Tenant details",
-      "description": "Edit name and slug of this tenant.",
+      "description": "Update platform metadata and activation state for this tenant.",
       "currentMembers": "Current members: {{count}}",
       "submit": "Save tenant"
     },
@@ -35,8 +36,20 @@
       "updated": "Tenant updated",
       "createFailed": "Failed to create tenant.",
       "updateFailed": "Failed to update tenant.",
+      "invited": "Admin invited",
+      "inviteFailed": "Could not invite admin.",
+      "createdInviteFailed": "Tenant created, invitation failed.",
       "activated": "Tenant activated",
       "deactivated": "Tenant deactivated"
+    },
+    "invite": {
+      "title": "Invite admin",
+      "emptyHint": "Next step: invite the first admin.",
+      "email": "Email",
+      "role": "Role",
+      "roleAdmin": "Admin",
+      "roleOwner": "Owner",
+      "submit": "Invite"
     },
     "deactivate": {
       "button": "Deactivate tenant…",

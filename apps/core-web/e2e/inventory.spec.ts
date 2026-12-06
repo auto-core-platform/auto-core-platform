@@ -1270,6 +1270,55 @@ test.describe('Inventory — 403 error state (AUT-1066)', () => {
 });
 
 
+/** AUT-1440: the warehouse filter sends the warehouse id (subtree match happens in the API); the name is display only. */
+test.describe('Inventory — warehouse filter by id (AUT-1440)', () => {
+  const WAREHOUSE_ID = '11111111-1111-4111-8111-111111111111';
+
+  test('WHEN a warehouse is chosen THEN the list is requested by warehouse id and the URL stays shareable', async ({ page }, testInfo) => {
+    const requests = await mockCursorList(page, {
+      path: '/api/inventory',
+      rows: [createMockInventoryItem({ sku: 'AF-1006-BOS', name: 'Luftfilter' })],
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([{ id: WAREHOUSE_ID, name: 'Main Showroom (Vienna)', code: 'WH-VIE-01', type: 'warehouse' }]),
+      });
+    });
+    const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json({ data: [] })));
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/price-operations'), (route) =>
+      route.fulfill(json(priceDiscoveryPage([]))),
+    );
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    const failedResponses: string[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error.message));
+    page.on('console', (message) => {
+      if (message.type() === 'error') consoleErrors.push(message.text());
+    });
+    page.on('response', (response) => {
+      if (response.status() >= 400 && new URL(response.url()).pathname.startsWith('/api/')) {
+        failedResponses.push(`${response.status()} ${response.url()}`);
+      }
+    });
+    await new AutoCorePage(page, 'Artikel').navigate('/inventory');
+
+    await page.getByRole('combobox', { name: DE_INVENTORY.partsList.locationAria }).click();
+    await page.getByRole('option', { name: 'Main Showroom (Vienna)' }).click();
+
+    await expect(page).toHaveURL(new RegExp(WAREHOUSE_ID));
+    await expect
+      .poll(() => requests.list.some((url) => url.searchParams.get('location') === WAREHOUSE_ID))
+      .toBe(true);
+    await expect(page.getByText('AF-1006-BOS')).toBeVisible();
+    expect({ pageErrors, consoleErrors, failedResponses }).toEqual({ pageErrors: [], consoleErrors: [], failedResponses: [] });
+    await testInfo.attach('aut-1440-warehouse-filter-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});
+
 /** AUT-1462: the new article replaces its placeholder in the cursor list without a reload. */
 test.describe('Inventory — create in the cursor list (mocked)', () => {
   test('WHEN an article is created THEN the placeholder becomes the clickable row within 2 s', async ({ page }, testInfo) => {
