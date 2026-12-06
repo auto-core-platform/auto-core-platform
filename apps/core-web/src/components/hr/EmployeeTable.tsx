@@ -159,18 +159,25 @@ function EmployeeNameCell({
   const { t } = useTranslation('hr')
   const [renaming, setRenaming] = React.useState(false)
   const [draft, setDraft] = React.useState(name)
+  const busyRef = React.useRef(false)
 
   if (renaming) {
     const commit = () => {
+      if (busyRef.current) return
       const next = draft.trim()
       if (next === name) {
         setRenaming(false)
         return
       }
-      void onSave(next).then(
-        () => setRenaming(false),
-        () => setDraft(name),
-      )
+      busyRef.current = true
+      void onSave(next)
+        .then(
+          () => setRenaming(false),
+          () => setDraft(name),
+        )
+        .finally(() => {
+          busyRef.current = false
+        })
     }
     return (
       <div
@@ -186,7 +193,10 @@ function EmployeeNameCell({
           onBlur={commit}
           onKeyDown={(event) => {
             if (event.key === 'Enter') commit()
-            if (event.key === 'Escape') setRenaming(false)
+            if (event.key === 'Escape') {
+              busyRef.current = true
+              setRenaming(false)
+            }
           }}
           className='h-11 min-w-[160px]'
         />
@@ -213,6 +223,7 @@ function EmployeeNameCell({
           aria-label={t('employees.rename')}
           onClick={(event) => {
             event.stopPropagation()
+            busyRef.current = false
             setDraft(name)
             setRenaming(true)
           }}

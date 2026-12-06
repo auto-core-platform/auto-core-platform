@@ -193,6 +193,15 @@ describe('EmployeeTable', () => {
     expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeInTheDocument()
   })
 
+  it('the row menu lists Details and opens the detail sheet', async () => {
+    renderEmployeeTable('OWNER')
+
+    fireEvent.contextMenu(screen.getByText('user-uuid-1'))
+    fireEvent.click(await screen.findByRole('button', { name: deHr.employees.details }))
+
+    expect(await screen.findByLabelText(deHr.employees.detailSheet.carryoverAria)).toBeInTheDocument()
+  })
+
   it('OWNER renames via the pencil without opening the detail sheet', async () => {
     renderEmployeeTable('OWNER')
 
