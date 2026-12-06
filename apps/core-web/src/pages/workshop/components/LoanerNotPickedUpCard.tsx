@@ -18,7 +18,7 @@ export function LoanerNotPickedUpCard({
   if (bookings.length === 0) return null
 
   return (
-    <Card className='border-warning/40 bg-warning/5'>
+    <Card>
       <CardHeader>
         <CardTitle>{t('loaner.notPickedUpTitle')}</CardTitle>
       </CardHeader>
