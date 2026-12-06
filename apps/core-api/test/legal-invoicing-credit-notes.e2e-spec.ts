@@ -737,6 +737,36 @@ describe('Legal invoicing credit notes (e2e)', () => {
     );
   });
 
+  it('AUT-1334: malformed credit quantities answer 400 CREDIT_QUANTITY_INVALID on create and patch', async () => {
+    const invoice = await finalizeSalesInvoice();
+    const itemId = invoice.items[0].id;
+    const draft = await createDraftCredit(invoice.id, {
+      date: '2026-09-22',
+      reason: 'Quantity patch target',
+      mode: 'FULL',
+    }).expect(201);
+
+    for (const quantity of ['abc', '0,5', '1e3', '']) {
+      const created = await createDraftCredit(invoice.id, {
+        date: '2026-09-22',
+        reason: 'Invalid qty',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: itemId, quantity }],
+      }).expect(400);
+      expect(created.body.code).toBe('CREDIT_QUANTITY_INVALID');
+
+      const patched = await request(app.getHttpServer())
+        .patch(`/api/credit-notes/${draft.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          expectedVersion: 1,
+          lines: [{ originalItemId: itemId, quantity }],
+        })
+        .expect(400);
+      expect(patched.body.code).toBe('CREDIT_QUANTITY_INVALID');
+    }
+  });
+
   it('AUT-911: a SALES member with site membership reads the credit-note list', async () => {
     const invoice = await finalizeSalesInvoice();
     const draft = await createDraftCredit(invoice.id, {

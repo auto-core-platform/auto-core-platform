@@ -2672,7 +2672,7 @@
             }
           }
         },
-        "summary": "List legal entities (OWNER/ADMIN, includes inactive by default)",
+        "summary": "List legal entities (OWNER/ADMIN/ACCOUNTING, includes inactive by default)",
         "tags": [
           "legal-entities"
         ]
@@ -2803,7 +2803,7 @@
             }
           }
         },
-        "summary": "Get a legal entity (OWNER/ADMIN)",
+        "summary": "Get a legal entity (OWNER/ADMIN/ACCOUNTING)",
         "tags": [
           "legal-entities"
         ]
@@ -7112,6 +7112,47 @@
             "description": ""
           }
         },
+        "tags": [
+          "SalesOrder"
+        ]
+      }
+    },
+    "/api/sales-orders/{id}/release-picks": {
+      "post": {
+        "operationId": "SalesOrderController_releasePicks",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReleaseSalesOrderPicksDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReleaseSalesOrderPicksResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Kommissionierung zurücksetzen (order or line)",
         "tags": [
           "SalesOrder"
         ]
@@ -33311,6 +33352,11 @@
           },
           "tax_rate": {
             "type": "number"
+          },
+          "picked_quantity": {
+            "type": "string",
+            "example": "0.000",
+            "description": "Picked quantity still reserved on the pick location."
           }
         },
         "required": [
@@ -33514,6 +33560,28 @@
             "format": "uuid"
           }
         }
+      },
+      "ReleaseSalesOrderPicksDto": {
+        "type": "object",
+        "properties": {
+          "item_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "Line to reset; without it every line of the order is reset."
+          }
+        }
+      },
+      "ReleaseSalesOrderPicksResponseDto": {
+        "type": "object",
+        "properties": {
+          "released_quantity": {
+            "type": "string",
+            "example": "3.000"
+          }
+        },
+        "required": [
+          "released_quantity"
+        ]
       },
       "PublicEstimateDecision": {
         "type": "string",
@@ -48768,11 +48836,15 @@
             "type": "string"
           },
           "countedByUserId": {
-            "type": "object",
+            "type": "string",
+            "nullable": true
+          },
+          "countedByUserName": {
+            "type": "string",
             "nullable": true
           },
           "installationId": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "ledgerSeqAtCount": {
@@ -48808,15 +48880,20 @@
             "type": "string"
           },
           "expectedQtySnapshot": {
-            "type": "object",
+            "type": "string",
             "nullable": true,
             "description": "Hidden (null) while a blind count is in progress."
+          },
+          "unitCost": {
+            "type": "string",
+            "nullable": true,
+            "description": "Catalog cost price; values the difference."
           },
           "addedOnScanner": {
             "type": "boolean"
           },
           "countedQty": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "entries": {
@@ -48850,7 +48927,7 @@
             "type": "string"
           },
           "description": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "scope": {
@@ -48863,7 +48940,7 @@
             ]
           },
           "rootLocationId": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "itemIds": {
@@ -48899,23 +48976,29 @@
             }
           },
           "openedAt": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "completedAt": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "postedAt": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "cancelledAt": {
-            "type": "object",
+            "type": "string",
             "nullable": true
           },
           "createdAt": {
             "type": "string"
+          },
+          "lineCount": {
+            "type": "number"
+          },
+          "countedLineCount": {
+            "type": "number"
           },
           "lines": {
             "type": "array",
@@ -48936,6 +49019,8 @@
           "version",
           "finishedCounterIds",
           "createdAt",
+          "lineCount",
+          "countedLineCount",
           "lines"
         ]
       },

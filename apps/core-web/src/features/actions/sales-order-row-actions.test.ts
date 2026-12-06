@@ -16,13 +16,15 @@ const draftOrder = {
   id: 'so-1',
   status: 'DRAFT',
   invoice: null,
-} as SalesOrder
+  items: [],
+} as unknown as SalesOrder
 
 const confirmedOrder = {
   id: 'so-2',
   status: 'CONFIRMED',
   invoice: null,
-} as SalesOrder
+  items: [],
+} as unknown as SalesOrder
 
 describe('sales order row actions', () => {
   it('offers invoice creation on a draft with the existing draft confirmation', () => {
@@ -84,5 +86,49 @@ describe('sales order row actions', () => {
     const onDelete = vi.fn()
     del?.run(draftOrder, { navigate: vi.fn(), onDelete, t })
     expect(onDelete).toHaveBeenCalledWith('so-1')
+  })
+
+  describe('Kommissionierung zurücksetzen', () => {
+    const pickedOrder = {
+      ...confirmedOrder,
+      items: [{ id: 'line-1', picked_quantity: '3' }],
+    } as unknown as SalesOrder
+    const releaseId = ENTITY_ACTION_IDS.salesOrderReleasePicks
+
+    it('is offered on an order with picks to back-office roles only', () => {
+      for (const role of ['OWNER', 'ADMIN', 'SALES'] as const) {
+        expect(filterEntityActions(definitions, accessForRole(role), pickedOrder).map(({ id }) => id)).toContain(
+          releaseId,
+        )
+      }
+      for (const role of ['TECH', 'DEMO'] as const) {
+        expect(filterEntityActions(definitions, accessForRole(role), pickedOrder).map(({ id }) => id)).not.toContain(
+          releaseId,
+        )
+      }
+    })
+
+    it('stays hidden without picks and on invoiced orders', () => {
+      const admin = accessForRole('ADMIN')
+      expect(filterEntityActions(definitions, admin, draftOrder).map(({ id }) => id)).not.toContain(releaseId)
+      const invoiced = { ...pickedOrder, status: 'INVOICED' } as SalesOrder
+      expect(filterEntityActions(definitions, admin, invoiced).map(({ id }) => id)).not.toContain(releaseId)
+    })
+
+    it('is reachable from Cmd+K exactly like on the page and runs the handler', () => {
+      for (const role of ['OWNER', 'SALES', 'TECH'] as const) {
+        const access = accessForRole(role)
+        const onPage = filterEntityActions(definitions, access, pickedOrder).map(({ id }) => id)
+        const inPalette = mapRegistryActionsToPalette(definitions, access, pickedOrder, {} as never, () => '')
+          .filter((action) => !action.disabled)
+          .map(({ id }) => id)
+        expect(inPalette, role).toEqual(onPage)
+      }
+      const onReleasePicks = vi.fn()
+      definitions
+        .find((action) => action.id === releaseId)
+        ?.run(pickedOrder, { navigate: vi.fn(), onDelete: vi.fn(), onReleasePicks, t })
+      expect(onReleasePicks).toHaveBeenCalledWith('so-2')
+    })
   })
 })

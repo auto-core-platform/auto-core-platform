@@ -55,7 +55,12 @@ const view: ScannerArticleView = {
     },
   ],
   reservations: [
-    { orderNumber: 'WO-1', customerName: 'Max Mustermann', quantity: D('2') },
+    {
+      kind: 'W',
+      orderNumber: 'WO-1',
+      customerName: 'Max Mustermann',
+      quantity: D('2'),
+    },
   ],
 };
 
@@ -111,6 +116,31 @@ describe('article serializers (WSDL types)', () => {
       article.CustomerOrderReservations.CustomerOrderReservation
         .CustomerOrderNumber,
     ).toBe('W:WO-1');
+  });
+
+  it('GetArticles prefixes sales order picks with S:', () => {
+    const result = resultOf(
+      serializeResult('GetArticles', OK, [
+        serializeGroup('Articles', [
+          serializeArticleWithStock({
+            ...view,
+            reservations: [
+              {
+                kind: 'S',
+                orderNumber: 'SO-2026-1001',
+                customerName: 'Max Mustermann',
+                quantity: D('3'),
+              },
+            ],
+          }),
+        ]),
+      ]),
+      'GetArticles',
+    );
+    expect(
+      result.Articles.Article.CustomerOrderReservations
+        .CustomerOrderReservation.CustomerOrderNumber,
+    ).toBe('S:SO-2026-1001');
   });
 
   it.each([
