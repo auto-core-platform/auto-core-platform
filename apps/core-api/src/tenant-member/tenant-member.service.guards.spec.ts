@@ -201,6 +201,11 @@ describe('TenantMemberService membership guards', () => {
     await service
       .update('m-target', { role: TenantMemberRole.SALES })
       .catch(() => undefined);
-    expect(tx.tenantMember.update).toHaveBeenCalled();
+    expect(tx.tenantMember.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'm-target', tenant_id: 'tenant-a' },
+        data: expect.objectContaining({ role: TenantMemberRole.SALES }),
+      }),
+    );
   });
 });
