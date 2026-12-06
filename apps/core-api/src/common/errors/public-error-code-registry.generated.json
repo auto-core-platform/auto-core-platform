@@ -3014,7 +3014,7 @@
       "params": []
     },
     "WORKSHOP_SCHEDULE_DAY_CLOSED": {
-      "public": false,
+      "public": true,
       "params": []
     },
     "WORKSHOP_TASK_CHANGED": {
