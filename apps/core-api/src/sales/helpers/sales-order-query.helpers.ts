@@ -17,6 +17,8 @@ export const SALES_ORDER_LIST_INCLUDE = {
   customer: true,
   vehicle: true,
   items: true,
+  // List rows and Cmd+K offer "Open invoice" instead of "Create invoice" when one exists.
+  invoice: { select: { id: true, invoice_number: true } },
 } as const;
 
 export function isSalesOrderFindManyArgs(
