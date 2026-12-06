@@ -10,6 +10,7 @@ import {
 import { AutoCorePage } from './pom/AutoCorePage'
 import { expectNoAxeViolationsForRules } from './utils/a11y'
 import { expectNoPageScroll } from './utils/phone-layout'
+import { trackErrors } from './utils/track-errors'
 import {
   createMockEmployee,
   createMockBay,
@@ -846,6 +847,12 @@ test.describe('Blueprint: Workshop Board', () => {
     })
 
     async function openBoardWith(page: import('@playwright/test').Page, orders: unknown[]) {
+      const errors = trackErrors(page)
+      for (const path of ['/api/me/sites', '/api/saved-views']) {
+        await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+          route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+        )
+      }
       await setupBoardRoutes(page)
       await page.route(AutoCorePage.apiRouteMatcher('/api/workshop/board/active'), async (route) => {
         await route.fulfill({
@@ -856,10 +863,11 @@ test.describe('Blueprint: Workshop Board', () => {
       })
       await page.clock.setFixedTime(NOW)
       await new AutoCorePage(page, DE_WORKSHOP.board.title).navigate('/workshop/board')
+      return errors
     }
 
     test('overdue, missed start, tomorrow and unplanned cards sorted by start', async ({ page }, testInfo) => {
-      await openBoardWith(page, [
+      const errors = await openBoardWith(page, [
         scheduled('o-none', 'WO-2026-0010', 'SCHEDULED', null, null),
         scheduled('o-tomorrow', 'WO-2026-0001', 'SCHEDULED', '2026-12-08T07:00:00.000Z', null),
         scheduled('o-missed', 'WO-2026-0004', 'SCHEDULED', '2026-12-07T08:00:00.000Z', '2026-12-07T11:30:00.000Z'),
@@ -888,6 +896,7 @@ test.describe('Blueprint: Workshop Board', () => {
         'workshop-order-card-o-tomorrow',
         'workshop-order-card-o-none',
       ])
+      expect(errors, 'no console or network errors').toEqual([])
       await testInfo.attach('board-schedule-delay-de-desktop', {
         body: await page.screenshot(),
         contentType: 'image/png',

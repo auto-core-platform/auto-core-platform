@@ -49,6 +49,9 @@ describe('workshop-board-schedule', () => {
       formatBoardScheduleWindow({ ...today, scheduledStartAt: '2026-12-08T07:00:00.000Z', scheduledEndAt: null }, NOW),
     ).toBe('08.12. 08:00')
     expect(formatBoardScheduleWindow({ ...today, scheduledStartAt: null }, NOW)).toBeNull()
+    expect(
+      formatBoardScheduleWindow({ ...today, scheduledEndAt: '2026-12-08T08:00:00.000Z' }, NOW),
+    ).toBe('08:00–08.12. 09:00')
   })
 
   it('sorts by start with unplanned orders last', () => {

@@ -54,11 +54,13 @@ export function formatBoardScheduleWindow(order: ScheduledOrder, nowMs: number):
   const startTime = formatTimeInZone(start, DEFAULT_TIME_ZONE)
   if (!startTime) return null
   const endTime = formatTimeInZone(order.scheduledEndAt, DEFAULT_TIME_ZONE)
-  const range = endTime ? `${startTime}–${endTime}` : startTime
   const startDay = formatLocalDateInZone(new Date(start), DEFAULT_TIME_ZONE)
+  const endDay = order.scheduledEndAt ? formatLocalDateInZone(new Date(order.scheduledEndAt), DEFAULT_TIME_ZONE) : startDay
+  const dayPrefix = (day: string) => `${day.slice(8, 10)}.${day.slice(5, 7)}. `
+  const endLabel = endTime ? (endDay === startDay ? endTime : `${dayPrefix(endDay)}${endTime}`) : null
+  const range = endLabel ? `${startTime}–${endLabel}` : startTime
   if (startDay === formatLocalDateInZone(new Date(nowMs), DEFAULT_TIME_ZONE)) return range
-  const [, month, day] = startDay.split('-')
-  return `${day}.${month}. ${range}`
+  return `${dayPrefix(startDay)}${range}`
 }
 
 export type OverdueDuration = { unit: 'minutes' | 'hours' | 'days'; count: number }
