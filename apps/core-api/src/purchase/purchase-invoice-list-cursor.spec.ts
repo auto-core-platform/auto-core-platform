@@ -1,3 +1,4 @@
+import { BadRequestException } from '@nestjs/common';
 import {
   assertValidPurchaseInvoiceStatus,
   buildPurchaseInvoiceListWhere,
@@ -75,6 +76,14 @@ describe('purchase invoice list cursor helpers', () => {
     expect(buildPurchaseInvoiceListWhere('t1', { search: '   ' })).toEqual({
       tenant_id: 't1',
     });
+  });
+
+  it('WHEN the search is repeated (array) THEN it is rejected with 400 instead of crashing', () => {
+    expect(() =>
+      buildPurchaseInvoiceListWhere('t1', {
+        search: ['a', 'b'] as unknown as string,
+      }),
+    ).toThrow(BadRequestException);
   });
 
   it('WHEN the status is unknown THEN cursor mode rejects it', () => {

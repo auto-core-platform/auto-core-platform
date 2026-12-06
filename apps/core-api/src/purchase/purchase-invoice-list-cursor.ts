@@ -124,6 +124,12 @@ export function purchaseInvoiceListFilterContext(
 export function normalizePurchaseInvoiceSearch(
   search?: string,
 ): string | undefined {
+  if (search !== undefined && typeof search !== 'string') {
+    throw new BadRequestException({
+      code: 'LIST_SEARCH_INVALID',
+      message: 'The search value must be a single string.',
+    });
+  }
   const trimmed = search?.trim();
   return trimmed ? trimmed : undefined;
 }

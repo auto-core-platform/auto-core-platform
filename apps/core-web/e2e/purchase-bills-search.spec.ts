@@ -2,6 +2,7 @@ import { test, expect, type Page, type TestInfo } from '@playwright/test'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { e2eCappedCountBody, e2eCursorPageBody, mockCursorList } from './utils/cursor-list-mock'
 import { e2eActiveScopeContextDigest } from './utils/scope-context-handshake'
+import { trackErrors } from './utils/track-errors'
 import { createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
 
 /** AUT-1522: the list search reaches the API (list and capped count) and the table shows the matches only. */
@@ -24,6 +25,11 @@ const rowLocator = (page: Page, width: number) =>
 /** Server stand-in: filters by `search` on bill number and vendor name, like the API, for list and capped count. */
 async function mockSearchingApi(page: Page) {
   const requests = await mockCursorList(page, { path: '/api/purchase-invoices', rows: ROWS })
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+  }
   const matches = (url: URL) => {
     const search = (url.searchParams.get('search') ?? '').toLowerCase()
     return ROWS.filter(
@@ -58,6 +64,7 @@ for (const viewport of [
     test.use({ viewport })
 
     test('bill number search shows only that bill and sends search to list and count', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       const requests = await mockSearchingApi(page)
       await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills?search=UIA-ER-02')
 
@@ -66,29 +73,35 @@ for (const viewport of [
       await expect(page.getByTestId('data-table-count')).toHaveText('1 Treffer')
       expect(requests.list.at(-1)?.searchParams.get('search')).toBe('UIA-ER-02')
       expect(requests.count.at(-1)?.searchParams.get('search')).toBe('UIA-ER-02')
+      expect(errors).toEqual([])
       await attach(testInfo, `purchase-bills-search-number-de-${viewport.width}`, page)
     })
 
     test('vendor search shows only that vendor', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       await mockSearchingApi(page)
       await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills?search=Volkswagen')
 
       await expect(rowLocator(page, viewport.width)).toHaveCount(2)
       await expect(page.getByTestId('data-table-count')).toHaveText('2 Treffer')
+      expect(errors).toEqual([])
       await attach(testInfo, `purchase-bills-search-vendor-de-${viewport.width}`, page)
     })
 
     test('no match shows the empty state and the reset restores the list', async ({ page }, testInfo) => {
+      const errors = trackErrors(page)
       await mockSearchingApi(page)
       await new AutoCorePage(page, 'Eingangsrechnungen').navigate('/purchase-bills?search=gibt-es-nicht')
 
       await expect(page.getByTestId('data-table-count')).toHaveText('0 Treffer')
       await expect(rowLocator(page, viewport.width)).toHaveCount(0)
+      expect(errors).toEqual([])
       await attach(testInfo, `purchase-bills-search-empty-de-${viewport.width}`, page)
 
       await page.getByRole('button', { name: 'Zurücksetzen' }).click()
       await expect(rowLocator(page, viewport.width)).toHaveCount(ROWS.length)
       await expect(page.getByTestId('data-table-count')).toHaveText(`${ROWS.length} Treffer`)
+      expect(errors).toEqual([])
       await attach(testInfo, `purchase-bills-search-reset-de-${viewport.width}`, page)
     })
   })
