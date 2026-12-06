@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { Readable } from 'node:stream';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
-import { TenantMemberRole } from '@prisma/client';
+import { Prisma, TenantMemberRole } from '@prisma/client';
 import { AuthService } from '../src/auth/auth.service.js';
 import { PdfStorage } from '../src/common/pdf/pdf-storage.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
@@ -783,6 +783,36 @@ describe('Legal invoicing credit notes (e2e)', () => {
     );
   });
 
+  it('AUT-1334: malformed credit quantities answer 400 CREDIT_QUANTITY_INVALID on create and patch', async () => {
+    const invoice = await finalizeSalesInvoice();
+    const itemId = invoice.items[0].id;
+    const draft = await createDraftCredit(invoice.id, {
+      date: '2026-09-22',
+      reason: 'Quantity patch target',
+      mode: 'FULL',
+    }).expect(201);
+
+    for (const quantity of ['abc', '0,5', '1e3', '']) {
+      const created = await createDraftCredit(invoice.id, {
+        date: '2026-09-22',
+        reason: 'Invalid qty',
+        mode: 'PARTIAL',
+        lines: [{ originalItemId: itemId, quantity }],
+      }).expect(400);
+      expect(created.body.code).toBe('CREDIT_QUANTITY_INVALID');
+
+      const patched = await request(app.getHttpServer())
+        .patch(`/api/credit-notes/${draft.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          expectedVersion: 1,
+          lines: [{ originalItemId: itemId, quantity }],
+        })
+        .expect(400);
+      expect(patched.body.code).toBe('CREDIT_QUANTITY_INVALID');
+    }
+  });
+
   it('AUT-911: a SALES member with site membership reads the credit-note list', async () => {
     const invoice = await finalizeSalesInvoice();
     const draft = await createDraftCredit(invoice.id, {
@@ -985,6 +1015,81 @@ describe('Legal invoicing credit notes (e2e)', () => {
     });
     expect(unchanged.status).toBe('FINALIZED');
     expect(unchanged.pdf_generated_at).toBeNull();
+  });
+
+  async function setFirstSnapshotItem(
+    invoiceId: string,
+    overrides: Record<string, string>,
+  ) {
+    const invoice = await tenantPrisma.invoice.findFirstOrThrow({
+      where: { id: invoiceId },
+    });
+    const snapshot = invoice.snapshot as Prisma.InputJsonObject;
+    const items = snapshot.items as Prisma.InputJsonObject[];
+    await tenantPrisma.invoice.update({
+      where: { id: invoiceId },
+      data: {
+        snapshot: {
+          ...snapshot,
+          items: [{ ...items[0], ...overrides }, ...items.slice(1)],
+        },
+      },
+    });
+  }
+
+  describe('AUT-1371: invoices with a negative line are refused fail-closed', () => {
+    it.each([
+      ['FULL', { net: '-50.00' }],
+      ['PARTIAL', { net: '-50.00' }],
+      ['FULL', { quantity: '-1.000' }],
+    ] as const)(
+      'rejects creating a %s credit with 422 NEGATIVE_LINE_CREDIT_UNSUPPORTED and no draft (%j)',
+      async (mode, overrides) => {
+        const invoice = await finalizeSalesInvoice();
+        await setFirstSnapshotItem(invoice.id, { ...overrides });
+        const before = await tenantPrisma.creditNote.count();
+
+        const response = await createDraftCredit(invoice.id, {
+          date: '2026-09-22',
+          reason: 'Negative line',
+          mode,
+          ...(mode === 'PARTIAL'
+            ? { lines: [{ originalItemId: invoice.items[0].id, quantity: '1.000' }] }
+            : {}),
+        }).expect(422);
+
+        expect(response.body.code).toBe('NEGATIVE_LINE_CREDIT_UNSUPPORTED');
+        expect(await tenantPrisma.creditNote.count()).toBe(before);
+      },
+    );
+
+    it('rejects update and finalize of a pre-existing draft without consuming a CN number', async () => {
+      const invoice = await finalizeSalesInvoice();
+      const draft = await createDraftCredit(invoice.id, {
+        date: '2026-09-22',
+        reason: 'Draft created before the negative line existed',
+        mode: 'FULL',
+      }).expect(201);
+      await setFirstSnapshotItem(invoice.id, { net: '-50.00' });
+
+      const patched = await request(app.getHttpServer())
+        .patch(`/api/credit-notes/${draft.body.id}`)
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({ expectedVersion: 1, reason: 'Edit' })
+        .expect(422);
+      expect(patched.body.code).toBe('NEGATIVE_LINE_CREDIT_UNSUPPORTED');
+
+      const finalized = await finalizeCredit(draft.body.id, 'aut-1371').expect(
+        422,
+      );
+      expect(finalized.body.code).toBe('NEGATIVE_LINE_CREDIT_UNSUPPORTED');
+
+      const stored = await tenantPrisma.creditNote.findFirstOrThrow({
+        where: { id: draft.body.id },
+      });
+      expect(stored.status).toBe('DRAFT');
+      expect(stored.credit_number).toBeNull();
+    });
   });
 
   it('LI-11: rejects margin partial updates and finalized mutations', async () => {

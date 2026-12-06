@@ -170,6 +170,7 @@ export const CLIENT_SAFE_HTTP_ERROR_CODES = new Set<string>([
   'CUSTOMER_HAS_VEHICLES',
   'CUSTOMER_HAS_VEHICLE_PARTIES',
   'CUSTOMER_IS_BILL_TO',
+  'CUSTOMER_NAME_REQUIRED',
   'CUSTOMER_BILL_TO_SELF',
   'CUSTOMER_BILL_TO_CHAIN',
   'CUSTOMER_BILL_TO_NOT_FOUND',
@@ -582,8 +583,12 @@ export const CLIENT_SAFE_HTTP_ERROR_DETAIL_KEYS: Partial<
   TYRE_TREAD_INVALID: ['position'],
   // The branding logo gate names its MiB limit so the client copy can show it.
   BRAND_LOGO_TOO_LARGE: ['maxMiB'],
-  // Names the first line whose posting would take on-hand below reserved.
-  INVENTORY_COUNT_POSTING_BELOW_RESERVED: ['sku', 'locationCode'],
+  // Names the first line, and all lines (comma-joined), whose posting would take on-hand below reserved.
+  INVENTORY_COUNT_POSTING_BELOW_RESERVED: [
+    'sku',
+    'locationCode',
+    'blockedLines',
+  ],
 };
 
 /** Allowlisted fields that may also report an explicit null, meaning there is nothing to report. */

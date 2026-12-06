@@ -5,10 +5,7 @@ import {
 import type { LegalEntityAccountingProfile } from '@prisma/client';
 import type { TenantContextService } from '../../common/services/tenant-context.service.js';
 import type { PrismaService } from '../../prisma/prisma.service.js';
-import {
-  assertTenantAdmin,
-  requireActiveCurrentUser,
-} from '../../site/site.authorization.js';
+import { requireActiveCurrentUser } from '../../site/site.authorization.js';
 import { allocationRulesForProfile } from './accounting-export-allocation-rules.js';
 import {
   loadAccountingExportCandidates,
@@ -111,7 +108,6 @@ export async function buildValidatedExportContext(
   dto: PreviewAccountingExportDto,
 ) {
   const tenantId = await tenantContext.getTenantId();
-  assertTenantAdmin(tenantContext);
   const currentUser = await requireActiveCurrentUser(
     prisma,
     tenantContext,

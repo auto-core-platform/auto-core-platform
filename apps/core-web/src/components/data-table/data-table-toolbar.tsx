@@ -1,4 +1,3 @@
-import { flexRender } from '@tanstack/react-table'
 import type { LegacyReactTable as Table } from '@tanstack/react-table/legacy'
 import { Download, Loader2, X } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -17,12 +16,14 @@ import { DataTableViewOptions } from "./data-table-view-options"
 import { DataTableColumnFilters } from "./data-table-column-filters"
 import {
   buildDataTableCsv,
-  buildDataTableCsvFromDom,
   fetchRemainingInfinitePages,
   getDataTableCsvFileName,
   getDataTableExportColumns,
   isInfiniteCsvCapped,
 } from "./data-table-csv"
+import { HiddenCsvExportTable, flushHiddenCsvExport } from './data-table-csv-render'
+import { AllPagesCsvButton } from './data-table-export-all'
+import type { DataTableExportAll } from './data-table-props'
 import { DataTableToolbarSearch } from './data-table-toolbar-search'
 import type { DataTableInfiniteView } from './use-data-table-infinite'
 
@@ -36,6 +37,7 @@ interface DataTableToolbarProps<TData extends object> {
   enableCsvExport?: boolean
   csvFileName?: string
   enableMobileCsvExport?: boolean
+  exportAllRows?: DataTableExportAll<TData>
   toolbarFilters?: React.ReactNode
   getRoot?: () => Element | null
   isLoading?: boolean
@@ -45,39 +47,8 @@ interface DataTableToolbarProps<TData extends object> {
 
 type CsvButtonProps<TData extends object> = Pick<
   DataTableToolbarProps<TData>,
-  'table' | 'csvFileName' | 'saveViewTitle' | 'enableMobileCsvExport' | 'getRoot' | 'isLoading' | 'infiniteView'
+  'table' | 'csvFileName' | 'saveViewTitle' | 'enableMobileCsvExport' | 'getRoot' | 'isLoading' | 'infiniteView' | 'exportAllRows'
 >
-
-function HiddenCsvExportTable<TData extends object>({
-  table,
-  tableRef,
-}: {
-  table: Table<TData>
-  tableRef: React.RefObject<HTMLTableElement | null>
-}) {
-  const columns = getDataTableExportColumns(table)
-  const columnIds = new Set(columns.map((column) => column.id))
-  const rows = table.getRowModel().rows.slice(0, INFINITE_LIST_ROW_CAP)
-
-  return (
-    <table ref={tableRef} className="sr-only" aria-hidden="true">
-      <tbody>
-        {rows.map((row) => (
-          <tr key={row.id} data-table-row="true">
-            {row
-              .getVisibleCells()
-              .filter((cell) => columnIds.has(cell.column.id))
-              .map((cell) => (
-                <td key={cell.id} data-column-id={cell.column.id}>
-                  {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                </td>
-              ))}
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )
-}
 
 type ExportRenderState = { capped: boolean; minRows: number } | null
 
@@ -89,28 +60,6 @@ function canUseSyncDomCsvExport(
 ): boolean {
   if (infiniteView || enableMobileCsvExport || !root) return false
   return root.querySelectorAll('tbody tr[data-table-row]').length === modelRowCount
-}
-
-function flushHiddenCsvExport<TData extends object>({
-  table,
-  exportTable,
-  capped,
-  csvFileName,
-  saveViewTitle,
-  capNotice,
-}: {
-  table: Table<TData>
-  exportTable: HTMLTableElement
-  capped: boolean
-  csvFileName: string | undefined
-  saveViewTitle: string | undefined
-  capNotice: string
-}) {
-  const columns = getDataTableExportColumns(table)
-  const renderedRows = Array.from(exportTable.querySelectorAll('tbody tr[data-table-row]'))
-  const csv = buildDataTableCsvFromDom(columns, renderedRows, capped ? capNotice : undefined)
-  if (csv) downloadCsv(csv, getDataTableCsvFileName(csvFileName, saveViewTitle))
-  if (capped) toast.warning(capNotice)
 }
 
 async function fetchAndTriggerCsvExport<TData extends object>({
@@ -287,6 +236,35 @@ function DataTableCsvButton<TData extends object>({
   )
 }
 
+/** Several-page lists that can load every row export all pages (AUT-1303); everything else exports as before. */
+function DataTableCsvExport<TData extends object>({
+  exportAllRows,
+  ...buttonProps
+}: CsvButtonProps<TData> & { exportAllRows?: DataTableExportAll<TData> }) {
+  const { table, csvFileName, saveViewTitle, isLoading } = buttonProps
+  if (!exportAllRows || table.getPageCount() <= 1) return <DataTableCsvButton {...buttonProps} />
+  return (
+    <AllPagesCsvButton
+      table={table}
+      exportAllRows={exportAllRows}
+      csvFileName={csvFileName}
+      saveViewTitle={saveViewTitle}
+      isLoading={Boolean(isLoading)}
+      enableMobileCsvExport={buttonProps.enableMobileCsvExport}
+    />
+  )
+}
+
+function DataTableSavedViews({ title, getLayoutHref }: { title?: string; getLayoutHref?: () => string }) {
+  if (!title) return null
+  return (
+    <>
+      <SavedViewsMenu title={title} />
+      <SaveCurrentViewButton title={title} getHref={getLayoutHref} />
+    </>
+  )
+}
+
 function DataTableFilterReset<TData extends object>({ table }: { table: Table<TData> }) {
   const { t } = useTranslation('common')
   const { columnFilters, globalFilter } = table.getState()
@@ -317,6 +295,7 @@ export function DataTableToolbar<TData extends object>({
   enableCsvExport = true,
   csvFileName,
   enableMobileCsvExport = false,
+  exportAllRows,
   toolbarFilters,
   getRoot,
   isLoading = false,
@@ -337,19 +316,15 @@ export function DataTableToolbar<TData extends object>({
       </div>
       <div className="flex flex-wrap items-center gap-2" data-testid="data-table-toolbar-actions">
         {refreshIndicator}
-        {saveViewTitle && (
-          <>
-            <SavedViewsMenu title={saveViewTitle} />
-            <SaveCurrentViewButton title={saveViewTitle} getHref={getLayoutHref} />
-          </>
-        )}
+        <DataTableSavedViews title={saveViewTitle} getLayoutHref={getLayoutHref} />
         {dashboardSource && <AddToDashboardButton source={dashboardSource} />}
         {enableCsvExport && (
-          <DataTableCsvButton
+          <DataTableCsvExport
             table={table}
             csvFileName={csvFileName}
             saveViewTitle={saveViewTitle}
             enableMobileCsvExport={enableMobileCsvExport}
+            exportAllRows={exportAllRows}
             getRoot={getRoot}
             isLoading={isLoading}
             infiniteView={infiniteView}

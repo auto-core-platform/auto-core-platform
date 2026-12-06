@@ -24,6 +24,24 @@ describe('mapScannerFailure', () => {
     });
   });
 
+  it('maps a refused site change to A20103 with a de and en text', () => {
+    expect(
+      mapScannerFailure(
+        new ScannerError('SCANNER_SITE_CHANGE_REFUSED'),
+        'ARTICLE_STORAGE_INFO',
+      ),
+    ).toMatchObject({
+      statusCode: 'A20103',
+      displayKey: 'scanner.errors.A20103',
+    });
+    expect(createIntegrationsTranslator('de')('scanner.errors.A20103')).toBe(
+      'Standortwechsel nur über Umlagerungsauftrag.',
+    );
+    expect(createIntegrationsTranslator('en')('scanner.errors.A20103')).toBe(
+      'Site change only via transfer order.',
+    );
+  });
+
   it('keeps the own code of a business error and its display key', () => {
     expect(
       mapScannerFailure(

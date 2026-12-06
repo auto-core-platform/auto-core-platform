@@ -1,3 +1,4 @@
+import { PermissionGuard } from '../../permissions/permission.guard.js';
 import {
   Body,
   Controller,
@@ -9,6 +10,7 @@ import {
   Query,
   Res,
   StreamableFile,
+  UseGuards,
 } from '@nestjs/common';
 import type { Response } from 'express';
 import {
@@ -29,6 +31,7 @@ import {
 } from './dto/accounting-export.dto.js';
 import { DryRunRefused } from '../../dry-run/dry-run.decorators.js';
 
+@UseGuards(PermissionGuard)
 @Controller('finance/accounting-exports')
 export class AccountingExportController {
   constructor(
