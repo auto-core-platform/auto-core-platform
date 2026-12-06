@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { describe, expect, it, vi } from 'vitest'
 import { useAuthSession } from '@/api/auth-session'
@@ -152,9 +152,48 @@ describe('PlatformTenantsPage', () => {
       data: {
         name: 'North Branch Updated',
         slug: 'north-branch',
-        isActive: true,
       },
     })
     expect(updateMutateAsync.mock.calls[0][0].data).not.toHaveProperty('plan')
+    expect(updateMutateAsync.mock.calls[0][0].data).not.toHaveProperty('isActive')
+  })
+
+  it('deactivates only after confirming with the tenant name; cancel sends nothing', async () => {
+    vi.mocked(useAuthSession).mockReturnValue({
+      data: { platformRole: 'SUPER_ADMIN' },
+      isLoading: false,
+    } as ReturnType<typeof useAuthSession>)
+    updateMutateAsync.mockClear()
+    updateMutateAsync.mockResolvedValue({ ...platformTenantsResult.data.data[0], isActive: false })
+
+    render(
+      <MemoryRouter initialEntries={['/platform/tenants']}>
+        <Routes>
+          <Route path='/platform/tenants' element={<PlatformTenantsPage />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(screen.getByText('North Branch'))
+    expect(screen.queryByLabelText(dePlatform.tenants.form.status)).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.deactivate.button }))
+    const dialog = screen.getAllByRole('dialog').at(-1) as HTMLElement
+    expect(within(dialog).getByText(/Alle 7 Mitglieder/)).toBeInTheDocument()
+    const confirm = within(dialog).getByRole('button', { name: dePlatform.tenants.deactivate.confirm })
+    expect(confirm).toBeDisabled()
+
+    fireEvent.click(within(dialog).getByRole('button', { name: dePlatform.tenants.statusDialog.cancel }))
+    expect(updateMutateAsync).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: dePlatform.tenants.deactivate.button }))
+    const reopened = screen.getAllByRole('dialog').at(-1) as HTMLElement
+    fireEvent.change(within(reopened).getByRole('textbox'), { target: { value: 'North Branch' } })
+    fireEvent.click(within(reopened).getByRole('button', { name: dePlatform.tenants.deactivate.confirm }))
+
+    await waitFor(() => expect(updateMutateAsync).toHaveBeenCalledWith({
+      id: 'tenant-1',
+      data: { isActive: false },
+    }))
   })
 })

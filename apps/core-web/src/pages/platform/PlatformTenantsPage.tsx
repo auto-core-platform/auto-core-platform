@@ -26,7 +26,6 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import {
   Sheet,
   SheetContent,
@@ -40,17 +39,16 @@ import { useDataTableQuery } from '@/hooks/useDataTableQuery'
 import { getErrorMessage } from '@/lib/error-utils'
 import { ensureNamespaceLoaded, translateEnum } from '@/lib/i18n'
 import { PageHeader } from '@/components/layout/PageHeader'
+import { TenantStatusAction } from './TenantStatusAction'
 
 type TenantFormState = {
   name: string
   slug: string
-  isActive: 'ACTIVE' | 'INACTIVE'
 }
 
 const defaultTenantFormState: TenantFormState = {
   name: '',
   slug: '',
-  isActive: 'ACTIVE',
 }
 
 function normalizeSearch(value: string) {
@@ -104,7 +102,6 @@ function toEditFormState(tenant: PlatformTenant): TenantFormState {
   return {
     name: tenant.name,
     slug: tenant.slug,
-    isActive: tenant.isActive ? 'ACTIVE' : 'INACTIVE',
   }
 }
 
@@ -208,27 +205,36 @@ export default function PlatformTenantsPage() {
     }
   }
 
-  const handleSaveTenant = async (event: React.FormEvent) => {
-    event.preventDefault()
+  const saveTenant = async (
+    data: { name?: string; slug?: string; isActive?: boolean },
+    successMessage: string,
+  ) => {
     if (!selectedTenant) return
 
     try {
-      const updatedTenant = await updateMutation.mutateAsync({
-        id: selectedTenant.id,
-        data: {
-          name: editFormState.name.trim(),
-          slug: editFormState.slug.trim().toLowerCase(),
-          isActive: editFormState.isActive === 'ACTIVE',
-        },
-      })
+      const updatedTenant = await updateMutation.mutateAsync({ id: selectedTenant.id, data })
 
-      toast.success(t('tenants.toast.updated'))
+      toast.success(successMessage)
       setSelectedTenant(updatedTenant)
       setEditFormState(toEditFormState(updatedTenant))
     } catch (updateError: unknown) {
       toast.error(getErrorMessage(updateError, t('tenants.toast.updateFailed')))
     }
   }
+
+  const handleSaveTenant = async (event: React.FormEvent) => {
+    event.preventDefault()
+    await saveTenant(
+      { name: editFormState.name.trim(), slug: editFormState.slug.trim().toLowerCase() },
+      t('tenants.toast.updated'),
+    )
+  }
+
+  const handleStatusChange = (nextIsActive: boolean) =>
+    saveTenant(
+      { isActive: nextIsActive },
+      nextIsActive ? t('tenants.toast.activated') : t('tenants.toast.deactivated'),
+    )
 
   return (
     <div className='space-y-6'>
@@ -353,25 +359,6 @@ export default function PlatformTenantsPage() {
                 />
               </div>
 
-              <div className='space-y-2'>
-                <Label htmlFor='tenant-edit-status'>{t('tenants.form.status')}</Label>
-                <Select
-                  value={editFormState.isActive}
-                  onValueChange={(nextStatus) => setEditFormState((previous) => ({
-                    ...previous,
-                    isActive: nextStatus as 'ACTIVE' | 'INACTIVE',
-                  }))}
-                >
-                  <SelectTrigger id='tenant-edit-status'>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value='ACTIVE'>{t('tenants.form.statusActive')}</SelectItem>
-                    <SelectItem value='INACTIVE'>{t('tenants.form.statusInactive')}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-
               <div className='rounded-md border border-border bg-muted/50 px-3 py-2 text-sm text-muted-foreground'>
                 {t('tenants.editSheet.currentMembers', { count: selectedTenant.memberCount })}
               </div>
@@ -382,6 +369,19 @@ export default function PlatformTenantsPage() {
                 </Button>
               </SheetFooter>
             </form>
+          ) : null}
+
+          {selectedTenant ? (
+            <div className='mt-6 flex items-center justify-between gap-3 border-t border-border pt-4'>
+              <span className='text-sm text-muted-foreground'>
+                {t('tenants.form.status')}: {selectedTenant.isActive ? t('tenants.form.statusActive') : t('tenants.form.statusInactive')}
+              </span>
+              <TenantStatusAction
+                tenant={selectedTenant}
+                isPending={updateMutation.isPending}
+                onConfirm={handleStatusChange}
+              />
+            </div>
           ) : null}
         </SheetContent>
       </Sheet>

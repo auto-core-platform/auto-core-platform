@@ -19,7 +19,7 @@
     },
     "editSheet": {
       "title": "Tenant details",
-      "description": "Update platform metadata and activation state for this tenant.",
+      "description": "Edit name and slug of this tenant.",
       "currentMembers": "Current members: {{count}}",
       "submit": "Save tenant"
     },
@@ -34,7 +34,27 @@
       "created": "Tenant created",
       "updated": "Tenant updated",
       "createFailed": "Failed to create tenant.",
-      "updateFailed": "Failed to update tenant."
+      "updateFailed": "Failed to update tenant.",
+      "activated": "Tenant activated",
+      "deactivated": "Tenant deactivated"
+    },
+    "deactivate": {
+      "button": "Deactivate tenant…",
+      "title": "Deactivate “{{name}}”?",
+      "description_one": "1 member is signed out immediately and can no longer sign in.",
+      "description_other": "All {{count}} members are signed out immediately and can no longer sign in.",
+      "confirmLabel": "Type “{{name}}” to confirm",
+      "confirm": "Deactivate",
+      "descriptionNoMembers": "The tenant has no members. It will be locked."
+    },
+    "activate": {
+      "button": "Activate tenant",
+      "title": "Activate “{{name}}”?",
+      "description": "The tenant is usable again afterwards.",
+      "confirm": "Activate"
+    },
+    "statusDialog": {
+      "cancel": "Cancel"
     }
   }
 }
