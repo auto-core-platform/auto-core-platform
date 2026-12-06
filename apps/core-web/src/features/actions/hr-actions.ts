@@ -42,7 +42,7 @@ type CancelableLeaveBooking = {
   startOn: string
 }
 
-function canCancelLeaveBooking(
+export function canCancelLeaveBooking(
   booking: CancelableLeaveBooking,
   isManager: boolean,
   employeeId: string | undefined,

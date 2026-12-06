@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import deHr from '../../../../../locales/de/hr.json'
@@ -153,5 +153,66 @@ describe('LeaveBookingSheet', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(expectedMessage)
     expect(onOpenChange).not.toHaveBeenCalledWith(false)
+  })
+
+  it('shows the booking detail without actions when no cancel handler is given', () => {
+    setupMutations()
+    session.role = 'SALES'
+    render(
+      <LeaveBookingSheet
+        open
+        onOpenChange={vi.fn()}
+        employee={employees[0]}
+        employees={employees}
+        booking={{
+          id: 'leave-9',
+          employeeId: 'employee-2',
+          startOn: '2026-12-21',
+          endOn: '2026-12-31',
+          status: 'BOOKED',
+          minutesCharged: 5000,
+          note: null,
+          createdAt: '2026-08-01T00:00:00.000Z',
+          updatedAt: '2026-08-01T00:00:00.000Z',
+        }}
+      />,
+    )
+
+    expect(screen.getByTestId('leave-booking-details')).toHaveTextContent('Grace Hopper')
+    expect(screen.queryByRole('button', { name: deHr.leave.cancel })).not.toBeInTheDocument()
+  })
+
+  it('asks for confirmation before cancelling a booking of another employee', () => {
+    setupMutations()
+    session.role = 'ADMIN'
+    const onCancelBooking = vi.fn()
+    render(
+      <LeaveBookingSheet
+        open
+        onOpenChange={vi.fn()}
+        employee={employees[0]}
+        employees={employees}
+        onCancelBooking={onCancelBooking}
+        booking={{
+          id: 'leave-9',
+          employeeId: 'employee-2',
+          startOn: '2026-12-21',
+          endOn: '2026-12-31',
+          status: 'BOOKED',
+          minutesCharged: 5000,
+          note: 'Reise',
+          createdAt: '2026-08-01T00:00:00.000Z',
+          updatedAt: '2026-08-01T00:00:00.000Z',
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: deHr.leave.cancel }))
+    expect(onCancelBooking).not.toHaveBeenCalled()
+    const dialog = screen.getByRole('alertdialog')
+    expect(dialog).toHaveTextContent(deHr.leave.cancelConfirmDescription)
+    fireEvent.click(within(dialog).getByRole('button', { name: deHr.leave.cancel }))
+
+    expect(onCancelBooking).toHaveBeenCalledWith('leave-9')
   })
 })

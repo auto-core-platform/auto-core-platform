@@ -12,6 +12,16 @@ import {
 } from '@/api/hr'
 import { can } from '@/access/access'
 import { useAccess } from '@/access/use-access'
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog'
 import { StatusBadge } from '@/components/status/StatusBadge'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Button } from '@/components/ui/button'
@@ -47,6 +57,8 @@ export type LeaveBookingSheetProps = {
   initialEndOn?: string
   timezone?: string
   booking?: LeaveRequest | null
+  /** Set only when the current role may cancel the shown booking. */
+  onCancelBooking?: (bookingId: string) => void
 }
 
 type LeaveFormState = {
@@ -83,6 +95,58 @@ function getNotePayload(note: string): Pick<CreateLeavePayload, 'note'> {
 
 function getBookingEmployeeName(booking: LeaveRequest, employees: LeaveEmployee[]): string {
   return booking.employee?.name ?? employees.find((employee) => employee.id === booking.employeeId)?.name ?? hrT('leave.bookingSheet.employeeFallback')
+}
+
+function CancelBookingButton({
+  booking,
+  onCancelBooking,
+  t,
+}: {
+  booking?: LeaveRequest | null
+  onCancelBooking?: (bookingId: string) => void
+  t: TFunction<'hr'>
+}) {
+  const [confirmOpen, setConfirmOpen] = useState(false)
+  if (!booking || !onCancelBooking) return null
+
+  return (
+    <>
+      <Button type='button' variant='destructive' className='max-sm:min-h-11' onClick={() => setConfirmOpen(true)}>
+        {t('leave.cancel')}
+      </Button>
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t('leave.cancelConfirmTitle')}</AlertDialogTitle>
+            <AlertDialogDescription>{t('leave.cancelConfirmDescription')}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{i18n.t('common:actions.cancel')}</AlertDialogCancel>
+            <AlertDialogAction onClick={() => onCancelBooking(booking.id)}>{t('leave.cancel')}</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
+  )
+}
+
+function LeaveSheetAction({
+  booking,
+  isPending,
+  onCancelBooking,
+  t,
+}: {
+  booking?: LeaveRequest | null
+  isPending: boolean
+  onCancelBooking?: (bookingId: string) => void
+  t: TFunction<'hr'>
+}) {
+  if (booking) return <CancelBookingButton booking={booking} onCancelBooking={onCancelBooking} t={t} />
+  return (
+    <Button type='submit' form='leave-booking-form' disabled={isPending}>
+      {isPending ? t('leave.bookingSheet.saving') : t('leave.bookLeave')}
+    </Button>
+  )
 }
 
 function LeaveBookingDetails({ booking, employeeName, t }: { booking: LeaveRequest; employeeName: string; t: TFunction<'hr'> }) {
@@ -124,6 +188,7 @@ export function LeaveBookingSheet({
   initialEndOn,
   timezone = DEFAULT_TIMEZONE,
   booking,
+  onCancelBooking,
 }: LeaveBookingSheetProps) {
   const { t } = useTranslation('hr')
   useEffect(() => { void ensureNamespaceLoaded('hr') }, [])
@@ -183,11 +248,7 @@ export function LeaveBookingSheet({
               {booking ? t('leave.bookingSheet.viewDescription') : t('leave.bookingSheet.bookDescription')}
             </SheetDescription>
           </div>
-          {!booking ? (
-            <Button type='submit' form='leave-booking-form' disabled={isPending}>
-              {isPending ? t('leave.bookingSheet.saving') : t('leave.bookLeave')}
-            </Button>
-          ) : null}
+          <LeaveSheetAction booking={booking} isPending={isPending} onCancelBooking={onCancelBooking} t={t} />
         </SheetHeader>
 
         {booking ? (

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { accessForRole } from '@/access/test-access'
@@ -65,13 +65,48 @@ vi.mock('sonner', () => ({
   },
 }))
 vi.mock('@/components/hr/TeamLeaveMonthGrid', () => ({
-  TeamLeaveMonthGrid: ({ canBook }: { canBook: boolean }) => (
-    <div data-testid='team-leave-grid' data-can-book={String(canBook)} />
+  TeamLeaveMonthGrid: ({
+    canBook,
+    leaveRequests,
+    onBookedCellClick,
+  }: {
+    canBook: boolean
+    leaveRequests: Array<{ id: string }>
+    onBookedCellClick: (booking: never) => void
+  }) => (
+    <div data-testid='team-leave-grid' data-can-book={String(canBook)}>
+      {leaveRequests.map((request) => (
+        <button key={request.id} type='button' onClick={() => onBookedCellClick(request as never)}>
+          team-cell-{request.id}
+        </button>
+      ))}
+    </div>
   ),
 }))
 vi.mock('@/components/hr/LeaveBookingSheet', () => ({
-  LeaveBookingSheet: ({ open, timezone }: { open: boolean; timezone?: string }) => (
-    <div data-testid='leave-booking-sheet' data-open={String(open)} data-timezone={timezone ?? ''} />
+  LeaveBookingSheet: ({
+    open,
+    timezone,
+    booking,
+    onCancelBooking,
+  }: {
+    open: boolean
+    timezone?: string
+    booking?: { id: string } | null
+    onCancelBooking?: (id: string) => void
+  }) => (
+    <div
+      data-testid='leave-booking-sheet'
+      data-open={String(open)}
+      data-timezone={timezone ?? ''}
+      data-booking={booking?.id ?? ''}
+    >
+      {onCancelBooking && booking ? (
+        <button type='button' onClick={() => onCancelBooking(booking.id)}>
+          sheet-cancel
+        </button>
+      ) : null}
+    </div>
   ),
 }))
 vi.mock('@/components/data-table/DataTable', () => ({
@@ -361,5 +396,49 @@ describe('HrLeavePage', () => {
     )
 
     expect(screen.getByTestId('team-leave-grid')).toHaveAttribute('data-can-book', 'false')
+  })
+
+  describe('booking of another employee from the team grid', () => {
+    const foreignBooking = { ...booking, id: 'leave-foreign', employeeId: 'employee-2', startOn: '2026-08-10', endOn: '2026-08-12' }
+
+    function renderWithForeignBooking(role: 'OWNER' | 'SALES') {
+      const { cancelLeave } = setupPage(role)
+      apiMocks.useTeamLeave.mockReturnValue({ data: [foreignBooking] })
+      render(
+        <MemoryRouter>
+          <HrLeavePage />
+        </MemoryRouter>,
+      )
+      fireEvent.click(screen.getByRole('button', { name: 'team-cell-leave-foreign' }))
+      return { cancelLeave }
+    }
+
+    it('opens the detail and lets the manager cancel; closes the sheet on success', () => {
+      const { cancelLeave } = renderWithForeignBooking('OWNER')
+
+      expect(screen.getByTestId('leave-booking-sheet')).toHaveAttribute('data-open', 'true')
+      expect(screen.getByTestId('leave-booking-sheet')).toHaveAttribute('data-booking', 'leave-foreign')
+      fireEvent.click(screen.getByRole('button', { name: 'sheet-cancel' }))
+
+      expect(cancelLeave).toHaveBeenCalledWith('leave-foreign', expect.any(Object))
+      act(() => cancelLeave.mock.calls[0][1].onSuccess())
+      expect(screen.getByTestId('leave-booking-sheet')).toHaveAttribute('data-open', 'false')
+    })
+
+    it('shows a toast when cancelling from the detail fails', () => {
+      const { cancelLeave } = renderWithForeignBooking('OWNER')
+
+      fireEvent.click(screen.getByRole('button', { name: 'sheet-cancel' }))
+      cancelLeave.mock.calls[0][1].onError(new Error('boom'))
+
+      expect(toast.error).toHaveBeenCalledWith(deHr.leave.toast.cancelFailed)
+    })
+
+    it('shows the detail without cancel action for roles without the right', () => {
+      renderWithForeignBooking('SALES')
+
+      expect(screen.getByTestId('leave-booking-sheet')).toHaveAttribute('data-booking', 'leave-foreign')
+      expect(screen.queryByRole('button', { name: 'sheet-cancel' })).not.toBeInTheDocument()
+    })
   })
 })
