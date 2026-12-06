@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { BadRequestException, RequestMethod, ValidationPipe } from '@nestjs/common';
+import {
+  BadRequestException,
+  RequestMethod,
+  ValidationPipe,
+} from '@nestjs/common';
 import { METHOD_METADATA, PATH_METADATA } from '@nestjs/common/constants';
 const SWAGGER_API_RESPONSE = 'swagger/apiResponse';
 import { parsePaginationParams } from './workshop-controller.http-helpers.js';
@@ -47,7 +51,10 @@ describe('WorkshopOrdersController', () => {
         { provide: EffectiveCapabilitiesService, useValue: {} },
         { provide: WorkshopOrderListService, useValue: {} },
       ],
-    }).compile();
+    })
+      .overrideGuard(PermissionGuard)
+      .useValue({ canActivate: () => true })
+      .compile();
 
     controller = module.get(WorkshopOrdersController);
     jest.clearAllMocks();
@@ -116,7 +123,6 @@ describe('WorkshopOrdersController', () => {
       ),
     ).rejects.toThrow(BadRequestException);
   });
-
 });
 
 describe('WorkshopOrderPdfController', () => {
@@ -320,7 +326,10 @@ describe('WorkshopHolidayController', () => {
     );
 
     mockHolidayService.createHoliday.mockResolvedValue({ id: 'h-1' });
-    await controller.createHoliday({ name: 'New Year', date: '2026-01-01' } as any);
+    await controller.createHoliday({
+      name: 'New Year',
+      date: '2026-01-01',
+    } as any);
     expect(mockHolidayService.createHoliday).toHaveBeenCalled();
 
     mockHolidayService.importPublicHolidays.mockResolvedValue({ imported: 1 });
@@ -328,7 +337,9 @@ describe('WorkshopHolidayController', () => {
     expect(mockHolidayService.importPublicHolidays).toHaveBeenCalled();
 
     mockHolidayService.updateHoliday.mockResolvedValue({ id: 'h-1' });
-    await controller.updateHoliday('11111111-1111-1111-1111-111111111111', { name: 'Updated' });
+    await controller.updateHoliday('11111111-1111-1111-1111-111111111111', {
+      name: 'Updated',
+    });
     expect(mockHolidayService.updateHoliday).toHaveBeenCalledWith(
       '11111111-1111-1111-1111-111111111111',
       { name: 'Updated' },

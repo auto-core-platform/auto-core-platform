@@ -9,6 +9,7 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiCreatedResponse,
@@ -21,6 +22,7 @@ import { SCOPE_CONTEXT_HEADER } from '../auth/scope-context/scope-context.consta
 import { CappedListCountResponseDto } from '../common/dto/list-cursor-response.dto.js';
 import { DryRunSupported } from '../dry-run/dry-run.decorators.js';
 import { RequireCapability } from '../common/country-pack/effective-capabilities.guard.js';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { CreateDraftInvoiceResponseDto } from '../sales/dto/invoice-response.dto.js';
 import {
   CreateWorkshopOrderDto,
@@ -44,6 +46,7 @@ import {
 
 @ApiTags('Workshop')
 @Controller('workshop')
+@UseGuards(PermissionGuard)
 export class WorkshopOrdersController {
   constructor(
     private readonly intakeService: intake.WorkshopIntakeService,
