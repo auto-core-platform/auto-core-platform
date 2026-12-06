@@ -16,6 +16,7 @@
       "description": "Finalized and draft customer invoices across sales channels.",
       "newInvoice": "Invoice",
       "saveViewTitle": "Invoices",
+      "unknownStatusFilter": "Unknown status filter ignored: {{values}}",
       "searchPlaceholder": "Search invoices...",
       "balanceSummary": "Paid: {{paid}} · Outstanding: {{outstanding}}",
       "columns": {

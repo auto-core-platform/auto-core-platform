@@ -1,7 +1,9 @@
+import { BadRequestException } from '@nestjs/common';
 import { InvoiceStatus, type Prisma } from '@prisma/client';
 import {
   GLOBAL_LIST_LIMIT_MAX,
   LIST_CURSOR_ENDPOINT,
+  LIST_STATUS_INVALID_CODE,
   listCursorSortUnsupportedException,
   type CursorSortConfig,
   type KeysetSortDirection,
@@ -48,6 +50,8 @@ const INVOICE_CURSOR_SORTS: Record<InvoiceCursorSortField, CursorSortConfig> = {
 
 export type InvoiceListQuery = {
   search?: string;
+  /** Comma-separated invoice statuses and/or the derived `OVERDUE`. */
+  status?: string;
   sortField?: string;
   sortDirection?: KeysetSortDirection;
   limit?: string;
@@ -81,8 +85,74 @@ export function resolveInvoiceCursorLimit(limit?: string): number {
   return Math.min(Math.max(1, requested), GLOBAL_LIST_LIMIT_MAX);
 }
 
+/** `OVERDUE` is derived: an issued or finalized invoice whose due date has passed. */
+const INVOICE_OVERDUE_FILTER = 'OVERDUE';
+const OVERDUE_BASE_STATUSES: InvoiceStatus[] = [
+  InvoiceStatus.FINALIZED,
+  InvoiceStatus.ISSUED,
+];
+
+export type InvoiceStatusFilter = {
+  statuses: InvoiceStatus[];
+  overdue: boolean;
+};
+
+/** Parses the `status` query. Unknown values are rejected, never silently ignored. */
+export function parseInvoiceStatusFilter(
+  raw?: string,
+): InvoiceStatusFilter | undefined {
+  const values = (raw ?? '')
+    .split(',')
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (values.length === 0) {
+    return undefined;
+  }
+  const valid = new Set<string>([
+    ...Object.values(InvoiceStatus),
+    INVOICE_OVERDUE_FILTER,
+  ]);
+  if (values.some((value) => !valid.has(value))) {
+    throw new BadRequestException({
+      code: LIST_STATUS_INVALID_CODE,
+      message: 'The status filter value is not a valid invoice status.',
+    });
+  }
+  return {
+    statuses: Object.values(InvoiceStatus).filter((status) =>
+      values.includes(status),
+    ),
+    overdue: values.includes(INVOICE_OVERDUE_FILTER),
+  };
+}
+
 export function invoiceListFilterContext(query: InvoiceListQuery) {
-  return { search: query.search?.trim() ?? '' };
+  const filter = parseInvoiceStatusFilter(query.status);
+  return {
+    search: query.search?.trim() ?? '',
+    status: filter
+      ? [
+          ...filter.statuses,
+          ...(filter.overdue ? [INVOICE_OVERDUE_FILTER] : []),
+        ]
+      : [],
+  };
+}
+
+function statusWhere(
+  filter: InvoiceStatusFilter,
+  now: Date,
+): Prisma.InvoiceWhereInput {
+  return {
+    OR: [
+      ...(filter.statuses.length > 0
+        ? [{ status: { in: filter.statuses } }]
+        : []),
+      ...(filter.overdue
+        ? [{ status: { in: OVERDUE_BASE_STATUSES }, due_date: { lt: now } }]
+        : []),
+    ],
+  };
 }
 
 /** Search words must all hit the first name, last name or company name of the customer. */
@@ -108,6 +178,22 @@ function customerNameMatch(
 
 /** Same fields the list page searched client-side: number, customer name and status. */
 export function buildInvoiceListWhere(
+  tenantId: string,
+  query: InvoiceListQuery,
+  now: Date = new Date(),
+): Prisma.InvoiceWhereInput {
+  const statusFilter = parseInvoiceStatusFilter(query.status);
+  const searchWhere = buildInvoiceSearchWhere(tenantId, query);
+  if (!statusFilter) {
+    return searchWhere;
+  }
+  return {
+    tenant_id: tenantId,
+    AND: [searchWhere, statusWhere(statusFilter, now)],
+  };
+}
+
+function buildInvoiceSearchWhere(
   tenantId: string,
   query: InvoiceListQuery,
 ): Prisma.InvoiceWhereInput {

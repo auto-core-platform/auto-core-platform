@@ -403,6 +403,61 @@ test.describe('Invoice list — infinite mode (AUT-891)', () => {
     await testInfo.attach('aut-1066-invoice-list-empty-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
   });
 
+  test.describe('AUT-1585: filter_status from the URL', () => {
+    const draftRows = [
+      { ...invoiceRows[0], id: 'draft-1', status: 'DRAFT', invoice_number: null, draft_number: 'RE-D-1' },
+      { ...invoiceRows[0], id: 'draft-2', status: 'DRAFT', invoice_number: null, draft_number: 'RE-D-2' },
+    ];
+    const cursorStatuses = (requests: { list: URL[]; count: URL[] }) =>
+      requests.list.filter((url) => url.searchParams.get('pagination') === 'cursor').map((url) => url.searchParams.get('status'));
+
+    test('WHEN ?filter_status=DRAFT is opened THEN the list and count request the status and only drafts show (desktop and 375px)', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const requests = await mockCursorList(page, { path: '/api/sales/invoices', rows: draftRows, unpaged: 'array' });
+      await openList(page, '?filter_status=DRAFT');
+
+      await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('status-filter-chip-DRAFT')).toBeVisible();
+      await expect(page.getByTestId('data-table-count')).toHaveText('2 Treffer');
+      expect(cursorStatuses(requests)).toContain('DRAFT');
+      expect(requests.count.every((url) => url.searchParams.get('status') === 'DRAFT')).toBe(true);
+      await testInfo.attach('aut-1585-status-filter-draft-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
+      expect(await pageOverflow(page)).toBe(0);
+      await testInfo.attach('aut-1585-status-filter-draft-de-375', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
+    test('WHEN ?filter_status=DRAFT,ISSUED is opened and a chip is removed THEN the remaining status stays and the removed one leaves the request', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const requests = await mockCursorList(page, { path: '/api/sales/invoices', rows: draftRows, unpaged: 'array' });
+      await openList(page, '?filter_status=DRAFT,ISSUED');
+
+      await expect(page.getByTestId('status-filter-chip-DRAFT')).toBeVisible();
+      await expect(page.getByTestId('status-filter-chip-ISSUED')).toBeVisible();
+      expect(cursorStatuses(requests)).toContain('DRAFT,ISSUED');
+
+      await page.getByTestId('status-filter-chip-DRAFT').click();
+      await expect(page.getByTestId('status-filter-chip-DRAFT')).toHaveCount(0);
+      await expect(page.getByTestId('status-filter-chip-ISSUED')).toBeVisible();
+      await expect.poll(() => cursorStatuses(requests).at(-1)).toBe('ISSUED');
+      await testInfo.attach('aut-1585-status-filter-chip-removed-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+
+    test('WHEN ?filter_status has an unknown value THEN there is no chip, no status request and a visible hint', async ({ page }, testInfo) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const requests = await mockCursorList(page, { path: '/api/sales/invoices', rows: draftRows, unpaged: 'array' });
+      await openList(page, '?filter_status=BOGUS');
+
+      await expect(page.getByText('RE-D-1', { exact: true })).toBeVisible();
+      await expect(page.getByTestId('status-filter-chip-BOGUS')).toHaveCount(0);
+      await expect(page.getByTestId('invoice-unknown-status-filter')).toHaveText('Unbekannter Statusfilter ignoriert: BOGUS');
+      expect(cursorStatuses(requests).every((status) => status === null)).toBe(true);
+      await testInfo.attach('aut-1585-status-filter-unknown-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+    });
+  });
+
   test('AUT-1062: WHEN /sales/invoices?sortField=number&sortDirection=desc is opened with issued and draft rows THEN it stays in infinite mode without classic page buttons (desktop and 375px)', async ({
     page,
   }, testInfo) => {
