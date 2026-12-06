@@ -56,7 +56,8 @@ test.describe('Full-stack online booking confirmation code (AUT-1876)', () => {
     await page.setViewportSize({ width: 375, height: 800 })
     await page.goto(`/book/${slug}`)
     await page.getByRole('radio').first().check()
-    const slot = page.locator('[data-testid="booking-slots"] button[aria-pressed]').first()
+    // The last listed slot: the earliest ones belong to the Cmd+K command flow, which books the same bay.
+    const slot = page.locator('[data-testid="booking-slots"] button[aria-pressed]').last()
     await expect(slot).toBeVisible()
     await slot.click()
     await page.getByLabel(copy.fields.name, { exact: true }).fill('Erika Otp')
