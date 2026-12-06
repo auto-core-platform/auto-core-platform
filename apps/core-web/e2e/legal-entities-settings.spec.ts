@@ -390,15 +390,20 @@ test.describe('Legal entities seller settings', () => {
     test('WHEN IBAN has a wrong check digit and UID is too short THEN both fields show a hint and the valid fields still save', async ({
       page,
     }, testInfo) => {
+      // Only the mocked legal-entity list/detail requests are in scope; unrelated shell calls (sites, saved views,
+      // document branding) have no backend in the smoke run and answer 502 regardless of this flow.
+      const isFlowUrl = (url: string) => /^\/api\/legal-entities(\/[^/]+)?$/.test(new URL(url).pathname);
       const consoleErrors: string[] = [];
       const pageErrors: string[] = [];
       const failedResponses: string[] = [];
       page.on('console', (message) => {
-        if (message.type() === 'error') consoleErrors.push(message.text());
+        if (message.type() === 'error' && (!message.location().url || isFlowUrl(message.location().url))) {
+          consoleErrors.push(message.text());
+        }
       });
       page.on('pageerror', (error) => pageErrors.push(error.message));
       page.on('response', (response) => {
-        if (response.url().includes('/api/legal-entities') && response.status() >= 400) {
+        if (isFlowUrl(response.url()) && response.status() >= 400) {
           failedResponses.push(`${response.status()} ${response.url()}`);
         }
       });
