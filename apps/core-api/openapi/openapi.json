@@ -28743,6 +28743,18 @@
           "addressCountry": {
             "type": "string"
           },
+          "timezone": {
+            "type": "string",
+            "example": "Europe/Vienna"
+          },
+          "holidayCountryIso": {
+            "type": "string",
+            "example": "AT"
+          },
+          "holidaySubdivisionCode": {
+            "type": "string",
+            "description": "Empty string clears the value."
+          },
           "isActive": {
             "type": "boolean"
           },

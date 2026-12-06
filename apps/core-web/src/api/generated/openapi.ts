@@ -8888,6 +8888,12 @@ export interface components {
             addressCity?: string;
             addressZip?: string;
             addressCountry?: string;
+            /** @example Europe/Vienna */
+            timezone?: string;
+            /** @example AT */
+            holidayCountryIso?: string;
+            /** @description Empty string clears the value. */
+            holidaySubdivisionCode?: string;
             isActive?: boolean;
             fiscalRegister?: components["schemas"]["UpdateSiteFiscalRegisterDto"];
         };
