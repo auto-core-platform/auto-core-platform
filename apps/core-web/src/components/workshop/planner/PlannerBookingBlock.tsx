@@ -40,6 +40,49 @@ function OverlapMarker({ booking }: { booking: PlannerBooking }) {
   )
 }
 
+function WeekTimeRow({
+  booking,
+  timezone,
+  status,
+}: {
+  booking: PlannerBooking
+  timezone: string
+  status: React.ReactNode
+}) {
+  return (
+    <div className="flex w-full items-center justify-between gap-1 whitespace-nowrap tabular-nums text-muted-foreground">
+      <span>{formatTimeInZone(booking.scheduledStartAt, timezone)}–{formatTimeInZone(booking.scheduledEndAt, timezone)}</span>
+      {status}
+    </div>
+  )
+}
+
+function DayDetails({
+  booking,
+  status,
+  chip,
+}: {
+  booking: PlannerBooking
+  status: React.ReactNode
+  chip: React.ReactNode
+}) {
+  return (
+    <>
+      {status}
+      {chip}
+      {!chip && booking.mechanicName && (
+        <p className="max-w-full truncate text-muted-foreground">{booking.mechanicName}</p>
+      )}
+    </>
+  )
+}
+
+function bookingToneClass(booking: PlannerBooking) {
+  if (booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR') return 'border-warning/40 bg-warning/10 text-warning'
+  if (booking.warnings?.length) return 'border-warning/60 bg-card text-foreground'
+  return 'border-border bg-card text-foreground'
+}
+
 function BookingDetails({
   booking,
   isMoving,
@@ -62,18 +105,9 @@ function BookingDetails({
       </div>
       <p className="max-w-full truncate text-muted-foreground">{plate}</p>
       {week ? (
-        <div className="flex w-full items-center justify-between gap-1 whitespace-nowrap tabular-nums text-muted-foreground">
-          <span>{formatTimeInZone(booking.scheduledStartAt, week.timezone)}–{formatTimeInZone(booking.scheduledEndAt, week.timezone)}</span>
-          {status}
-        </div>
+        <WeekTimeRow booking={booking} timezone={week.timezone} status={status} />
       ) : (
-        <>
-          {status}
-          {chip}
-          {!chip && booking.mechanicName && (
-            <p className="max-w-full truncate text-muted-foreground">{booking.mechanicName}</p>
-          )}
-        </>
+        <DayDetails booking={booking} status={status} chip={chip} />
       )}
       {week && chip}
     </>
@@ -117,11 +151,7 @@ export function PlannerBookingBlock({
         isDragging ? 'absolute inset-0 z-20 touch-none opacity-60' : gridPosition,
         !isDragging && 'z-10',
         transform && 'touch-none',
-        booking.occupancyKind === 'UNSCHEDULED_ON_FLOOR'
-          ? 'border-warning/40 bg-warning/10 text-warning'
-          : booking.warnings?.length
-            ? 'border-warning/60 bg-card text-foreground'
-            : 'border-border bg-card text-foreground',
+        bookingToneClass(booking),
         isDraggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer',
       )}
       onClick={openOrder}
