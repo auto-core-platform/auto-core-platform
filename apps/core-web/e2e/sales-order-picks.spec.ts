@@ -96,6 +96,7 @@ for (const { name, width, height } of SIZES) {
       const headerReset = page.getByRole('button', { name: sales.orders.detail.releasePicks })
       if (width < 640) expect((await headerReset.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
 
+      await page.getByTestId('sales-order-picked-line-brake').scrollIntoViewIfNeeded()
       await testInfo.attach(`sales-order-picked-column-${language}-${name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -119,6 +120,7 @@ for (const { name, width, height } of SIZES) {
       await expect(page.getByRole('button', { name: sales.orders.detail.releasePicks })).toHaveCount(0)
       expect(await pageOverflow(page)).toBe(0)
 
+      await page.getByTestId('sales-order-picked-line-brake').scrollIntoViewIfNeeded()
       await testInfo.attach(`sales-order-picking-reset-${language}-${name}`, {
         body: await page.screenshot(),
         contentType: 'image/png',
@@ -142,6 +144,7 @@ test('WHEN one line is reset THEN only that line drops to 0 picked', async ({ pa
   await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('0')
   await expect(page.getByTestId('sales-order-picked-line-wiper')).toHaveText('1')
   expect(releases).toEqual([{ item_id: 'line-brake' }])
+  await page.getByTestId('sales-order-picked-line-brake').scrollIntoViewIfNeeded()
   await testInfo.attach('sales-order-line-picking-reset-de-375', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
@@ -164,14 +167,29 @@ test('WHEN Cmd+K opens on a picked sales order THEN "Kommissionierung zurückset
   await testInfo.attach('sales-order-reset-from-palette-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })
 
-test('WHEN the member is a mechanic THEN no reset action is offered', async ({ page }, testInfo) => {
+test('WHEN the member is a mechanic THEN the office area, and with it the reset, is closed', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 1280, height: 800 })
   await setSession(page, 'de', 'TECH')
   await mockOrder(page, { brake: '2', wiper: '0' })
 
   await page.goto(`/sales-orders/${ORDER_ID}`)
 
+  await expect(page.getByRole('heading', { name: 'Bürozugang eingeschränkt' })).toBeVisible()
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: deSales.orders.detail.releasePicks })).toHaveCount(0)
+  await testInfo.attach('sales-order-no-reset-tech-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+})
+
+test('WHEN the member is in accounting THEN the loaded order offers no reset action', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await setSession(page, 'de', 'ACCOUNTING')
+  await mockOrder(page, { brake: '2', wiper: '0' })
+
+  await page.goto(`/sales-orders/${ORDER_ID}`)
+  // The order is rendered before the absence of the buttons means anything.
+  await expect(page.getByTestId('sales-order-picked-line-brake')).toHaveText('2')
+
   await expect(page.getByRole('button', { name: deSales.orders.detail.releasePicks })).toHaveCount(0)
   await expect(page.getByRole('button', { name: deSales.orders.detail.releaseLinePicks })).toHaveCount(0)
-  await testInfo.attach('sales-order-no-reset-tech-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
+  await testInfo.attach('sales-order-no-reset-accounting-de-1280', { body: await page.screenshot(), contentType: 'image/png' })
 })

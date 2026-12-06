@@ -435,4 +435,104 @@ describe('Sales picks on the KOM pick location (AUT-1203, e2e)', () => {
       });
     },
   );
+
+  describe('orders of another authorized site', () => {
+    let siteBId: string;
+    let bearerActiveOnB: string;
+
+    beforeAll(async () => {
+      const legalEntity = await tenantPrisma().legalEntity.findFirstOrThrow({
+        where: { tenant_id: tenant.tenantId },
+      });
+      siteBId = (
+        await tenantPrisma().site.create({
+          data: {
+            tenant_id: tenant.tenantId,
+            legal_entity_id: legalEntity.id,
+            code: 'SITE-B',
+            name: 'Site B',
+            timezone: 'Europe/Vienna',
+            slot_minutes: 30,
+            holiday_country_iso: 'AT',
+            is_active: true,
+          },
+        })
+      ).id;
+      const mainUser = await prisma.user.findFirstOrThrow({
+        where: { firebaseUid: tenant.firebaseUid },
+      });
+      await tenantPrisma().siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: mainUser.id,
+          site_id: siteBId,
+          is_active: true,
+        },
+      });
+      // A member of both sites whose active site is B, while the orders live on the main site.
+      bearerActiveOnB = await createRoleBearer(
+        app,
+        prisma,
+        tenant,
+        siteBId,
+        TenantMemberRole.OWNER,
+      );
+      const userOnB = await prisma.user.findFirstOrThrow({
+        where: {
+          active_tenant_id: tenant.tenantId,
+          active_site_id: siteBId,
+        },
+      });
+      await tenantPrisma().siteMembership.create({
+        data: {
+          tenant_id: tenant.tenantId,
+          user_id: userOnB.id,
+          site_id: siteId,
+          is_active: true,
+        },
+      });
+    });
+
+    it('resets, edits and deletes a picked order while another authorized site is active', async () => {
+      const { orderId, itemIds } = await createOrder(3);
+      await pick(orderId, itemIds[0], 3);
+
+      const reset = await api(bearerActiveOnB)
+        .post(`/sales-orders/${orderId}/release-picks`)
+        .send({})
+        .expect(201);
+      expect(reset.body.released_quantity).toBe('3');
+      await expectAllBackInR12();
+
+      await pick(orderId, itemIds[0], 3);
+      await api(bearerActiveOnB)
+        .patch(`/sales-orders/${orderId}`)
+        .send({ items: [lineBody(itemIds[0], 1)] })
+        .expect(200);
+      expect(await stockAt(await komId())).toEqual({ onHand: 1, reserved: 1 });
+
+      await api(bearerActiveOnB).del(`/sales-orders/${orderId}`).expect(200);
+      await expectAllBackInR12();
+      expect(await integrity()).toEqual([true, true, true]);
+    });
+
+    it('releases the picks of an order before it is retargeted to another site', async () => {
+      const { orderId, itemIds } = await createOrder(3);
+      await pick(orderId, itemIds[0], 3);
+
+      const res = await api()
+        .patch(`/sales-orders/${orderId}`)
+        .send({ siteId: siteBId, expectedSiteId: siteId })
+        .expect(200);
+
+      expect(res.body.site_id).toBe(siteBId);
+      await expectAllBackInR12();
+      expect(
+        await tenantPrisma().salesOrderItemPick.count({
+          where: { sales_order_item_id: itemIds[0] },
+        }),
+      ).toBe(1);
+      expect(await integrity()).toEqual([true, true, true]);
+    });
+  });
 });

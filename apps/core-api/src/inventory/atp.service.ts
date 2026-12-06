@@ -21,6 +21,8 @@ type AtpTransactionClient = PrismaService | Prisma.TransactionClient;
 export interface AtpMutationParams {
   stockId: string;
   quantity: DecimalQuantity;
+  /** Site of the stock when it is not the active site (pick release of an order from another authorized site). */
+  siteId?: string;
 }
 
 export interface SaleAtpMutationParams extends AtpMutationParams {
@@ -95,7 +97,7 @@ export class AtpService {
     prismaVal?: Prisma.TransactionClient,
   ): Promise<void> {
     const quantity = this.parsePositiveQuantity(params.quantity);
-    const context = await this.getRequestContext();
+    const context = await this.getRequestContext(params.siteId);
     const tx = prismaVal ?? this.prisma;
     const stock = await this.findMutationStock(tx, params.stockId, context);
 
@@ -132,7 +134,7 @@ export class AtpService {
     prismaVal?: Prisma.TransactionClient,
   ): Promise<void> {
     const quantity = this.parsePositiveQuantity(params.quantity);
-    const context = await this.getRequestContext();
+    const context = await this.getRequestContext(params.siteId);
     const tx = prismaVal ?? this.prisma;
     const stock = await this.findMutationStock(tx, params.stockId, context);
 
@@ -207,8 +209,9 @@ export class AtpService {
   async reconcileStock(
     stockId: string,
     prismaVal?: Prisma.TransactionClient,
+    siteId?: string,
   ): Promise<void> {
-    const context = await this.getRequestContext();
+    const context = await this.getRequestContext(siteId);
     const tx = prismaVal ?? this.prisma;
     const stock = await tx.inventoryStock.findFirst({
       where: this.buildStockWhere(stockId, context),
@@ -354,9 +357,11 @@ export class AtpService {
     );
   }
 
-  private async getRequestContext(): Promise<AtpRequestContext> {
+  private async getRequestContext(
+    siteOverride?: string,
+  ): Promise<AtpRequestContext> {
     const tenantId = await this.tenantContext.getTenantId();
-    const siteId = await this.siteContext.getSiteId();
+    const siteId = siteOverride ?? (await this.siteContext.getSiteId());
     return { tenantId, siteId };
   }
 

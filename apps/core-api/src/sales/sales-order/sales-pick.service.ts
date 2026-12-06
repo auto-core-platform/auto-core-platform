@@ -124,7 +124,8 @@ export class SalesPickService {
         );
         const stockId = await this.findPickStockId(
           tx,
-          scope,
+          scope.tenantId,
+          scope.siteId,
           item.catalog_item_id,
           pickLocationId,
         );
@@ -166,12 +167,13 @@ export class SalesPickService {
     itemId?: string,
   ): Promise<ReleaseSalesPicksResult> {
     const scope = await this.getScope();
+    const authorizedSiteIds = await this.siteContext.listAuthorizedSiteIds();
     return this.prisma.$transaction(async (tx) => {
       const order = await tx.salesOrder.findFirst({
         where: {
           id: orderId,
           tenant_id: scope.tenantId,
-          site_id: scope.siteId,
+          site_id: { in: authorizedSiteIds },
         },
         select: { id: true },
       });
@@ -374,14 +376,15 @@ export class SalesPickService {
 
   private async findPickStockId(
     tx: Prisma.TransactionClient,
-    scope: SiteScope,
+    tenantId: string,
+    siteId: string,
     catalogItemId: string,
     locationId: string,
   ): Promise<string> {
     const stock = await tx.inventoryStock.findFirst({
       where: {
-        tenant_id: scope.tenantId,
-        site_id: scope.siteId,
+        tenant_id: tenantId,
+        site_id: siteId,
         catalog_item_id: catalogItemId,
         location_id: locationId,
       },
@@ -429,13 +432,18 @@ export class SalesPickService {
     for (const pick of open) {
       if (remaining.lte(0)) break;
       const quantity = Decimal.min(openPickQuantity(pick), remaining);
+      // The pick's own site, not the active one: orders of any authorized site can be released.
       const stockId = await this.findPickStockId(
         tx,
-        scope,
+        scope.tenantId,
+        pick.site_id,
         pick.catalog_item_id,
         pick.pick_location_id,
       );
-      await this.atp.releaseOnHand({ stockId, quantity }, tx);
+      await this.atp.releaseOnHand(
+        { stockId, quantity, siteId: pick.site_id },
+        tx,
+      );
       await this.stockMove.moveWithinSite(
         {
           itemId: pick.catalog_item_id,
@@ -449,7 +457,7 @@ export class SalesPickService {
         where: { id: pick.id, tenant_id: scope.tenantId },
         data: { released_quantity: { increment: quantity } },
       });
-      await this.atp.reconcileStock(stockId, tx);
+      await this.atp.reconcileStock(stockId, tx, pick.site_id);
       remaining = remaining.sub(quantity);
       released = released.add(quantity);
     }
