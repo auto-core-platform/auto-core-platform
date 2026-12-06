@@ -570,6 +570,7 @@ describe('Workshop Intake Module (e2e)', () => {
     const created = await post({ createNewCustomer: true }).expect(201);
     expect(created.body.customer.first_name).toBe('Susanne');
     expect(created.body.customer.id).not.toBe(owner.id);
+    expect(created.body.customer.email).toBeNull();
   });
 });
 

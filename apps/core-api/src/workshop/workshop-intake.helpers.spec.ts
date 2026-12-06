@@ -822,10 +822,10 @@ describe('workshop-intake.helpers', () => {
       expect(prisma.customer.create).not.toHaveBeenCalled();
     });
 
-    it('createNewCustomer skips the email match and creates a customer', async () => {
+    it('createNewCustomer creates the customer without the taken email', async () => {
       const prisma = {
         customer: {
-          findFirst: jest.fn(),
+          findFirst: jest.fn().mockResolvedValue(emailOwner),
           create: jest.fn().mockResolvedValue({ id: 'c-new' }),
         },
       } as any;
@@ -837,11 +837,38 @@ describe('workshop-intake.helpers', () => {
           email: 'max@example.at',
           firstName: 'Susanne',
           lastName: 'Andere',
+          phone: '0699 1111111',
           createNewCustomer: true,
         }),
       );
       expect(id).toBe('c-new');
-      expect(prisma.customer.findFirst).not.toHaveBeenCalled();
+      const data = prisma.customer.create.mock.calls[0][0].data;
+      expect(data.email).toBeUndefined();
+      expect(data.first_name).toBe('Susanne');
+      expect(data.phone).toBe('0699 1111111');
+    });
+
+    it('createNewCustomer keeps a free email', async () => {
+      const prisma = {
+        customer: {
+          findFirst: jest.fn().mockResolvedValue(null),
+          create: jest.fn().mockResolvedValue({ id: 'c-new' }),
+        },
+      } as any;
+
+      await computeCustomerId(
+        prisma,
+        'tenant-1',
+        asFake<RegisterIntakeDto>({
+          email: 'free@example.at',
+          firstName: 'Susanne',
+          lastName: 'Andere',
+          createNewCustomer: true,
+        }),
+      );
+      expect(prisma.customer.create.mock.calls[0][0].data.email).toBe(
+        'free@example.at',
+      );
     });
 
     it('creates private customer when not found', async () => {

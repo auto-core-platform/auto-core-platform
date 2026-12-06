@@ -248,15 +248,20 @@ export async function computeCustomerId(
     return dto.customerId;
   }
 
-  if (dto.email && !dto.createNewCustomer) {
+  let email = dto.email;
+  if (dto.email) {
     const existingCustomer = await prisma.customer.findFirst({
       where: { tenant_id: tenantId, email: dto.email },
     });
     if (existingCustomer) {
-      if (isSameCustomerName(existingCustomer, dto)) {
+      if (dto.createNewCustomer) {
+        // The email is unique per tenant: the new customer is created without it.
+        email = undefined;
+      } else if (isSameCustomerName(existingCustomer, dto)) {
         return existingCustomer.id;
+      } else {
+        throw emailMatchConflict(existingCustomer);
       }
-      throw emailMatchConflict(existingCustomer);
     }
   }
 
@@ -265,7 +270,7 @@ export async function computeCustomerId(
       tenant_id: tenantId,
       first_name: dto.firstName || '',
       last_name: dto.lastName || '',
-      email: dto.email,
+      email,
       phone: dto.phone,
       type: 'PRIVATE',
     }),
