@@ -242,13 +242,15 @@
       "from": "From",
       "to": "To",
       "submit": "Create series",
-      "created": "{{count}} totes created",
-      "failed": "Series stopped after {{count}} totes",
       "errors": {
         "invalidRange": "Invalid number range",
         "tooMany": "Max. {{max}} per series",
         "missingPrefix": "Enter name and code"
-      }
+      },
+      "created_one": "{{count}} tote created",
+      "created_other": "{{count}} totes created",
+      "failed_one": "{{count}} already created.",
+      "failed_other": "{{count}} already created."
     }
   },
   "marginRules": {

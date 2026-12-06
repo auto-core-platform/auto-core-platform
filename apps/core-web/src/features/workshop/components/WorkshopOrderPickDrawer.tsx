@@ -437,8 +437,8 @@ function WorkshopOrderPickDrawerBody({
                   />
                   <CommandList>
                     <CommandEmpty>
-                    <ToteEmptyState />
-                  </CommandEmpty>
+                      <ToteEmptyState />
+                    </CommandEmpty>
                     <CommandGroup>
                       {stagingTotes.map((location) => (
                         <CommandItem

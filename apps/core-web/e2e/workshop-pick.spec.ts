@@ -2,6 +2,8 @@ import { test, expect, type Page } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import { DE_COMMON } from './helpers/de-common';
 import { DE_WORKSHOP } from './helpers/de-workshop';
+import { DE_SETTINGS } from './helpers/de-settings';
+import { mockSettingsBootstrap } from './helpers/settings-bootstrap';
 
 const PICK = DE_WORKSHOP.pick;
 import {
@@ -394,6 +396,77 @@ test.describe('Parts pick queue — Blueprint Validation (mocked)', () => {
     await expect(toast).toHaveCSS('opacity', '1');
     await expect(page.getByText('Die Anfrage konnte nicht verarbeitet werden.')).toHaveCount(0);
     await testInfo.attach('pick-drawer-shortage-de', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('explains the empty tote picker and links to Lagerorte at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    // Registered last, so it wins over the base mock (no staging totes).
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify([
+          createMockStorageLocation({ id: 'loc-bin-001', code: 'BIN-001', name: 'Primary Bin 001', type: 'bin' }),
+        ]),
+      });
+    });
+
+    await page.goto('/workshop/pick-list');
+    await page.getByText(mockedOrder.order_number).first().click();
+    await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+
+    await expect(page.getByText(PICK.drawer.noTote)).toBeVisible();
+    await expect(page.getByText(PICK.drawer.noToteHint)).toBeVisible();
+    const link = page.getByRole('link', { name: PICK.drawer.createTote });
+    await expect(link).toHaveAttribute('href', '/settings/locations');
+    expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    await testInfo.attach('pick-drawer-no-tote-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+  });
+
+  test('offers a tote created in Einstellungen → Lagerorte in the pick drawer at 375px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    const { mockedOrder } = await mockPickQueueBaseRoutes(page);
+    await mockSettingsBootstrap(page);
+    const locations: Array<Record<string, unknown>> = [
+      createMockStorageLocation({ id: 'loc-bin-001', code: 'BIN-001', name: 'Primary Bin 001', type: 'bin' }),
+    ];
+    // Registered last, so they win over the base mock: in-memory store that POST extends.
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations/tree'), (route) =>
+      route.fulfill({ json: locations }),
+    );
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/locations'), async (route) => {
+      if (route.request().method() === 'POST') {
+        const created = { id: `loc-${locations.length + 1}`, ...(route.request().postDataJSON() as object) };
+        locations.push(created);
+        return route.fulfill({ status: 201, json: created });
+      }
+      return route.fulfill({ json: locations });
+    });
+
+    const form = DE_SETTINGS.storageLocations.form;
+    await page.goto('/settings/locations');
+    await page.getByLabel(form.name, { exact: true }).fill('Behälter');
+    await page.getByLabel(form.code, { exact: true }).fill('TOTE-001');
+    await page.getByRole('combobox', { name: form.type }).click();
+    await page.getByRole('option', { name: DE_SETTINGS.storageLocations.types.staging_tote }).click();
+    await page.getByRole('button', { name: form.submit }).click();
+    await expect(page.getByText('TOTE-001', { exact: true })).toBeVisible();
+
+    await page.goto('/workshop/pick-list');
+    await page.getByText(mockedOrder.order_number).first().click();
+    await page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]').click();
+    const option = page.getByRole('option', { name: /TOTE-001 - Behälter/ });
+    await expect(option).toBeVisible();
+    await option.click();
+    await expect(page.getByRole('dialog', { name: PICK.drawer.title }).locator('[role="combobox"]')).toContainText('TOTE-001');
+    await testInfo.attach('pick-drawer-created-tote-selected-de-375', {
       body: await page.screenshot(),
       contentType: 'image/png',
     });

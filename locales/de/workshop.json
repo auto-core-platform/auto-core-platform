@@ -520,7 +520,7 @@
       "noTote": "Kein Bereitstellungsbehälter gefunden.",
       "noToteHint": "Behälter unter Einstellungen → Lagerorte anlegen.",
       "createTote": "Behälter anlegen",
-      "noToteNoAccess": "Bitte Admin um Behälter bitten.",
+      "noToteNoAccess": "Behälter beim Admin anfragen.",
       "selectedTote": "Gewählter Behälter {{code}}",
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
       "requiredParts": "Benötigte Teile",

@@ -156,8 +156,8 @@ function StorageLocationsTab() {
         const series = buildLocationSeries({
             name: newItem.name,
             code: newItem.code,
-            from: Number(seriesRange.from),
-            to: Number(seriesRange.to),
+            from: seriesRange.from.trim() === '' ? NaN : Number(seriesRange.from),
+            to: seriesRange.to.trim() === '' ? NaN : Number(seriesRange.to),
         })
         if (!series.ok) {
             toast.error(t(`storageLocations.series.errors.${series.error}`, { max: MAX_LOCATION_SERIES }))
@@ -176,10 +176,13 @@ function StorageLocationsTab() {
             }
             toast.success(t('storageLocations.series.created', { count: created }))
             setNewItem({ name: '', code: '', type: 'warehouse', parentId: '' })
+            setSeriesEnabled(false)
+            setSeriesRange({ from: '1', to: '50' })
             refetch()
         } catch (error: unknown) {
             if (created > 0) refetch()
-            toast.error(getErrorMessage(error, t('storageLocations.series.failed', { count: created })))
+            const message = getErrorMessage(error, t('storageLocations.toast.createFailed'))
+            toast.error(created > 0 ? `${message} ${t('storageLocations.series.failed', { count: created })}` : message)
         }
     }
 
