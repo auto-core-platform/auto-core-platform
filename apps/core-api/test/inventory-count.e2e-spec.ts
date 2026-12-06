@@ -343,7 +343,7 @@ describe('Inventory count (e2e)', () => {
     const openedSecond = await act(second.id, 'open', 200);
     await enter(second.id, openedSecond.lines[0].id, 3);
     // Data from before the open guard: both counts are live and completed.
-    await prisma.inventoryCount.updateMany({
+    await createTenantAwarePrisma(prisma, tenantId).inventoryCount.updateMany({
       where: { id: first.id, tenant_id: tenantId },
       data: { status: 'COUNTING' },
     });
@@ -510,6 +510,8 @@ describe('Inventory count (e2e)', () => {
     expect(opened.lines.map((entry) => entry.expectedQtySnapshot)).toEqual([
       '10',
     ]);
+    // Overlapping live counts are refused (AUT-2111), so the next scope starts after this one.
+    await act(subtree.id, 'cancel', 200);
 
     const itemList = await createCount({
       scope: 'ITEM_LIST',
