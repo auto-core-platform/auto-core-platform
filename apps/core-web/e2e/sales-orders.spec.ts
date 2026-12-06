@@ -267,8 +267,8 @@ test.describe('Sales order line validation (AUT-1616)', () => {
   test.use({ viewport: PHONE })
 
   for (const scenario of [
-    { name: 'quantity', value: '-3', error: deSales.orders.create.errors.quantityPositive, shot: 'sales-order-line-quantity-invalid-de-375' },
-    { name: 'price', value: '-10', error: deSales.orders.create.errors.priceNegative, shot: 'sales-order-line-price-invalid-de-375' },
+    { name: 'quantity', value: '-3', error: deSales.orders.create.errors.quantityPositive },
+    { name: 'price', value: '-10', error: deSales.orders.create.errors.priceNegative },
   ]) {
     test(`invalid ${scenario.name} shows a field error and sends no PATCH at 375px`, async ({ page }, testInfo) => {
       const customer = createMockCustomer({ id: 'cust-so-1', first_name: 'Ada', last_name: 'Lovelace' })
@@ -308,7 +308,12 @@ test.describe('Sales order line validation (AUT-1616)', () => {
       await expect(page.getByText(deCommon.documentSave.invalid)).toBeVisible()
       await page.waitForTimeout(1500)
       expect(patchBodies).toHaveLength(0)
-      await testInfo.attach(scenario.shot, { body: await page.screenshot(), contentType: 'image/png' })
+      const body = await page.screenshot()
+      if (scenario.name === 'quantity') {
+        await testInfo.attach('sales-order-line-quantity-invalid-de-375', { body, contentType: 'image/png' })
+      } else {
+        await testInfo.attach('sales-order-line-price-invalid-de-375', { body, contentType: 'image/png' })
+      }
     })
   }
 })
