@@ -7,14 +7,17 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { PermissionGuard } from '../permissions/permission.guard.js';
 import { VehiclePurchaseService } from './vehicle-purchase.service.js';
 import { CreateVehiclePurchaseDto } from './dto/create-vehicle-purchase.dto.js';
 import { ReceiveVehiclePurchaseDto } from './dto/receive-vehicle-purchase.dto.js';
 import { PatchVehiclePurchaseDto } from './dto/patch-vehicle-purchase.dto.js';
 
 @ApiTags('vehicle-purchases')
+@UseGuards(PermissionGuard)
 @Controller('vehicle-purchases')
 export class VehiclePurchaseController {
   constructor(private readonly purchases: VehiclePurchaseService) {}
