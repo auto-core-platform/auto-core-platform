@@ -1,5 +1,5 @@
 import { fetchJsonWithAuth } from "./api-error";
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { components } from './generated/openapi'
 
 const LOANER_VEHICLES_API = '/api/workshop/loaner-vehicles'
@@ -160,22 +160,32 @@ export function useCreateLoanerBooking() {
   });
 }
 
+function postLoanerBookingAction(id: string, action: 'cancel' | 'no-show', errorMessage: string) {
+  return fetchJsonWithAuth<LoanerBooking>(`${LOANER_BOOKINGS_API}/${id}/${action}`, errorMessage, {
+    method: 'POST',
+  })
+}
+
+function fetchLoanerBookingList(path: 'overdue' | 'not-picked-up', errorMessage: string, asOf?: string) {
+  const params = new URLSearchParams()
+  if (asOf) params.set('asOf', asOf)
+  const query = params.toString()
+  return fetchJsonWithAuth<LoanerBookingListResponse>(
+    query ? `${LOANER_BOOKINGS_API}/${path}?${query}` : `${LOANER_BOOKINGS_API}/${path}`,
+    errorMessage,
+  )
+}
+
+function invalidateLoanerBooking(queryClient: QueryClient, booking: LoanerBooking) {
+  queryClient.invalidateQueries({ queryKey: loanerKeys.all })
+  queryClient.invalidateQueries({ queryKey: loanerKeys.booking(booking.id) })
+}
+
 export function useCancelLoanerBooking() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: async (id: string) => {
-      return fetchJsonWithAuth<LoanerBooking>(
-        `${LOANER_BOOKINGS_API}/${id}/cancel`,
-        "Failed to cancel loaner booking",
-        {
-          method: "POST",
-        },
-      );
-    },
-    onSuccess: (booking) => {
-      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
-      queryClient.invalidateQueries({ queryKey: loanerKeys.booking(booking.id) })
-    },
+    mutationFn: (id: string) => postLoanerBookingAction(id, 'cancel', 'Failed to cancel loaner booking'),
+    onSuccess: (booking) => invalidateLoanerBooking(queryClient, booking),
   });
 }
 
@@ -183,19 +193,8 @@ export function useNoShowLoanerBooking() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationKey: ['loaner', 'no-show'],
-    mutationFn: async (id: string) => {
-      return fetchJsonWithAuth<LoanerBooking>(
-        `${LOANER_BOOKINGS_API}/${id}/no-show`,
-        "Failed to record no-show",
-        {
-          method: "POST",
-        },
-      );
-    },
-    onSuccess: (booking) => {
-      queryClient.invalidateQueries({ queryKey: loanerKeys.all })
-      queryClient.invalidateQueries({ queryKey: loanerKeys.booking(booking.id) })
-    },
+    mutationFn: (id: string) => postLoanerBookingAction(id, 'no-show', 'Failed to record no-show'),
+    onSuccess: (booking) => invalidateLoanerBooking(queryClient, booking),
   });
 }
 
@@ -256,34 +255,14 @@ export function useReturnLoanerBooking() {
 export function useOverdueLoanerBookings(asOf?: string) {
   return useQuery<LoanerBookingListResponse>({
     queryKey: loanerKeys.overdue(asOf),
-    queryFn: async () => {
-      const params = new URLSearchParams()
-      if (asOf) params.set('asOf', asOf)
-      const query = params.toString()
-      return fetchJsonWithAuth(
-        query
-          ? `${LOANER_BOOKINGS_API}/overdue?${query}`
-          : `${LOANER_BOOKINGS_API}/overdue`,
-        "Failed to fetch overdue loaner bookings",
-      );
-    },
+    queryFn: () => fetchLoanerBookingList('overdue', 'Failed to fetch overdue loaner bookings', asOf),
   });
 }
 
 export function useNotPickedUpLoanerBookings(asOf?: string) {
   return useQuery<LoanerBookingListResponse>({
     queryKey: loanerKeys.notPickedUp(asOf),
-    queryFn: async () => {
-      const params = new URLSearchParams()
-      if (asOf) params.set('asOf', asOf)
-      const query = params.toString()
-      return fetchJsonWithAuth(
-        query
-          ? `${LOANER_BOOKINGS_API}/not-picked-up?${query}`
-          : `${LOANER_BOOKINGS_API}/not-picked-up`,
-        "Failed to fetch not picked up loaner bookings",
-      );
-    },
+    queryFn: () => fetchLoanerBookingList('not-picked-up', 'Failed to fetch not picked up loaner bookings', asOf),
   });
 }
 

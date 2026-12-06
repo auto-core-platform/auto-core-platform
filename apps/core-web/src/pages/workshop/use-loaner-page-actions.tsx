@@ -36,6 +36,10 @@ function toBookingsRecord(vehicleId: string, bookings: LoanerBooking[]): LoanerB
   }
 }
 
+function collectKnownBookings(...lists: Array<LoanerBookingListResponse | undefined>): LoanerBooking[] {
+  return lists.flatMap((list) => list?.data ?? [])
+}
+
 type UseLoanerPageActionsOptions = {
   /** All bookings and the overdue ones, to find a booking by id. */
   bookingsData: LoanerBookingListResponse | undefined
@@ -79,7 +83,7 @@ export function useLoanerPageActions({
   const fleetActions = useMemo(() => createLoanerFleetActions(t), [t])
   const bookingActions = useMemo(() => createLoanerBookingActions(t), [t])
 
-  const knownBookings = [...(bookingsData?.data ?? []), ...(overdueData?.data ?? []), ...(notPickedUpData?.data ?? [])]
+  const knownBookings = collectKnownBookings(bookingsData, overdueData, notPickedUpData)
   const withBooking = (open: (booking: LoanerBooking) => void) => (bookingId: string) => {
     const booking = knownBookings.find((candidate) => candidate.id === bookingId)
     if (booking) open(booking)

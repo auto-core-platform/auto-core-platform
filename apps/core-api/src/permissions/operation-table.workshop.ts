@@ -425,6 +425,11 @@ export const WORKSHOP_OPERATIONS: OperationTable = {
     EVERY_ROLE,
     'site',
   ),
+  'LoanerBookingsController.notPickedUp': op(
+    'loaner.booking.read',
+    EVERY_ROLE,
+    'site',
+  ),
   'LoanerBookingsController.getOne': op(
     'loaner.booking.read',
     EVERY_ROLE,
