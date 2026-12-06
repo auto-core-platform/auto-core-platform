@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query'
 import type { InventoryItem, InventoryResponse, InventoryTransaction } from './types'
 import { throwApiResponseError } from './api-error'
 import { fetchWithAuth } from './client'
@@ -8,6 +8,7 @@ import { readScopedOffset, scopedOffsetKey } from './offset-scope-gate'
 import { withScopeContextHeader } from '@/auth/scope-context-client'
 import { DETAIL_PREFETCH_GC_MS, DETAIL_PREFETCH_STALE_MS } from '@/lib/intent-prefetch'
 import { parseHttpError } from '@/lib/error-utils'
+import { patchRecordInCache } from '@/lib/optimistic-record-patch'
 
 type InventoryApiResponse = {
     data: InventoryItem[]
@@ -195,6 +196,28 @@ export function useInventoryItemBySku(sku?: string, itemId?: string) {
     })
 }
 
+/**
+ * Cursor lists never refetch on invalidation (ADR-0035, `staleTime: 'static'`), so a stock booking would leave the row
+ * on its old status and location. Reads the item once and patches that row in every cached list (field-only, no
+ * membership change). A failed read leaves the invalidation marker, i.e. "Liste aktualisieren".
+ */
+async function syncInventoryListRow(queryClient: QueryClient, itemId: string) {
+    await queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
+    try {
+        const detail = await queryClient.fetchQuery({ ...inventoryItemDetailQueryOptions(itemId), staleTime: 0 })
+        const row: Record<string, unknown> = { ...detail }
+        delete row.cost_price
+        for (const kind of ['cursor-list', 'list'] as const) {
+            queryClient.setQueriesData(
+                { queryKey: [...inventoryKeys.all, kind] },
+                (cache: unknown) => patchRecordInCache(cache, itemId, row),
+            )
+        }
+    } catch {
+        // The row stays as loaded; the list is already flagged outdated by the invalidation above.
+    }
+}
+
 export function useReceiveInventoryStock(itemId: string) {
     const queryClient = useQueryClient()
     return useMutation({
@@ -209,9 +232,7 @@ export function useReceiveInventoryStock(itemId: string) {
                 throw await parseApiError(response, 'Failed to receive stock')
             }
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
-        },
+        onSuccess: () => syncInventoryListRow(queryClient, itemId),
     })
 }
 
@@ -236,9 +257,7 @@ export function useMoveInventoryStock(itemId: string) {
                 throw await parseApiError(response, 'Failed to move stock')
             }
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
-        },
+        onSuccess: () => syncInventoryListRow(queryClient, itemId),
     })
 }
 
@@ -294,9 +313,7 @@ export function useAdjustInventoryStock(itemId: string) {
                 throw await parseApiError(response, 'Failed to adjust stock')
             }
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
-        },
+        onSuccess: () => syncInventoryListRow(queryClient, itemId),
     })
 }
 
@@ -315,7 +332,7 @@ export function useReverseInventoryTransaction(itemId: string) {
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: inventoryKeys.history(itemId) })
-            queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
+            return syncInventoryListRow(queryClient, itemId)
         },
     })
 }
@@ -341,9 +358,7 @@ export function useUpdateInventoryItem(itemId: string) {
             }
             return response.json()
         },
-        onSuccess: () => {
-            queryClient.invalidateQueries({ queryKey: inventoryKeys.all })
-        },
+        onSuccess: () => syncInventoryListRow(queryClient, itemId),
     })
 }
 

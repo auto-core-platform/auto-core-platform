@@ -131,3 +131,35 @@ test.describe('Umlagern states at 375px', () => {
     await testInfo.attach('umlagern-refused-de-375', { body: await page.screenshot(), contentType: 'image/png' });
   });
 });
+
+test.describe('Umlagern list refresh at 1280px', () => {
+  test.use({ viewport: { width: 1280, height: 800 } });
+
+  test('WHEN a move sets the default bin THEN the row shows the new Standardplatz without a reload', async ({ page }, testInfo) => {
+    const bodies: unknown[] = [];
+    await openParts(page, bodies);
+    let moved = false;
+    page.on('request', (request) => {
+      if (request.method() === 'POST' && request.url().includes('/api/inventory/item-0001/move')) moved = true;
+    });
+    await page.route(AutoCorePage.apiRouteMatcher('/api/inventory/item-0001'), (route) =>
+      route.fulfill({
+        json: { ...items[0], cost_price: 5, default_location: moved ? 'Fach B2' : 'Fach A1', revision: 2 },
+      }),
+    );
+    const firstRow = page.locator('tr[data-table-row="true"]').first();
+    await expect(firstRow).toContainText('Fach A1');
+
+    const dialog = await selectFirstRow(page, false);
+    await pickBin(page, move.from, 'Fach A1');
+    await pickBin(page, move.to, 'Fach B2');
+    await dialog.getByLabel(move.quantity).fill('3');
+    await dialog.getByRole('checkbox', { name: move.setDefault }).click();
+    await dialog.getByRole('button', { name: move.submit }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(firstRow).toContainText('Fach B2');
+    await expect(firstRow).not.toContainText('Fach A1');
+    await testInfo.attach('umlagern-row-default-bin-updated-de-1280', { body: await page.screenshot(), contentType: 'image/png' });
+  });
+});

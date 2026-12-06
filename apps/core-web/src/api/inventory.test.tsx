@@ -2,7 +2,18 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
-import { isInventoryCursorSort, useInventory } from './inventory'
+import { act } from '@testing-library/react'
+import {
+  inventoryKeys,
+  isInventoryCursorSort,
+  useAdjustInventoryStock,
+  useInventory,
+  useMoveInventoryStock,
+  useReceiveInventoryStock,
+  useReverseInventoryTransaction,
+  useUpdateInventoryItem,
+} from './inventory'
+import type { InventoryItem } from './types'
 import { fetchWithAuth } from './client'
 import { SCOPE_CONTEXT_HEADER } from '@/auth/scope-context-client'
 
@@ -75,5 +86,97 @@ describe('isInventoryCursorSort', () => {
     ['warehouse_location', false],
   ])('sortField %s -> cursor mode %s', (sortField, expected) => {
     expect(isInventoryCursorSort(sortField)).toBe(expected)
+  })
+})
+
+describe('inventory list row after a stock booking', () => {
+  afterEach(() => {
+    vi.clearAllMocks()
+  })
+
+  const staleRow: InventoryItem = {
+    id: 'item-1',
+    sku: 'AF-1018-MER',
+    name: 'Luftfilter',
+    brand: 'Mercedes',
+    price: 10,
+    status: 'OUT_OF_STOCK',
+    quantity_available: 0,
+    warehouse_location: '',
+    default_location: null,
+    revision: 1,
+  }
+  const otherRow: InventoryItem = { ...staleRow, id: 'item-2', sku: 'BP-1026-HEL' }
+  const freshDetail = {
+    ...staleRow,
+    status: 'IN_STOCK',
+    quantity_available: 2,
+    warehouse_location: 'Regal A, Fach 01',
+    default_location: 'Regal A, Fach 02',
+    revision: 2,
+    cost_price: 4,
+  }
+
+  function setup() {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    const cursorKey = inventoryKeys.cursorList({ sortField: 'sku', sortDirection: 'asc' })
+    queryClient.setQueryData(cursorKey, {
+      pages: [{ data: [staleRow, otherRow], meta: { nextCursor: null, hasNextPage: false } }],
+      pageParams: [undefined],
+    })
+    // Mounted-list behaviour: the cursor list is static and must not refetch on invalidation.
+    queryClient.setQueryDefaults(cursorKey, { staleTime: 'static' })
+    vi.mocked(fetchWithAuth).mockImplementation(async (url) =>
+      String(url) === '/api/inventory/item-1'
+        ? ({ ok: true, status: 200, json: async () => freshDetail } as Response)
+        : ({ ok: true, status: 201, json: async () => ({}) } as Response),
+    )
+    const wrapper = ({ children }: { children: ReactNode }) => (
+      <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
+    )
+    return { queryClient, cursorKey, wrapper }
+  }
+
+  const bookings = [
+    ['receive', () => useReceiveInventoryStock('item-1'), { locationId: 'l1', quantity: 2 }],
+    ['move', () => useMoveInventoryStock('item-1'), { fromLocationId: 'l1', toLocationId: 'l2', quantity: 1, setAsDefault: true }],
+    ['adjust', () => useAdjustInventoryStock('item-1'), { locationId: 'l1', quantity: 1, reason: 'FOUND' }],
+    ['reverse', () => useReverseInventoryTransaction('item-1'), 'tx-1'],
+    ['item edit', () => useUpdateInventoryItem('item-1'), { sku: 'AF-1018-MER', name: 'Luftfilter', cost_price: 4, retail_price: 10 }],
+  ] as const
+
+  it.each(bookings)('%s patches the row in the cursor list without a list refetch', async (_name, useHook, input) => {
+    const { queryClient, cursorKey, wrapper } = setup()
+    const { result } = renderHook(useHook as () => { mutateAsync: (v: unknown) => Promise<unknown> }, { wrapper })
+    await act(async () => {
+      await result.current.mutateAsync(input)
+    })
+    const data = queryClient.getQueryData<{ pages: Array<{ data: InventoryItem[] }> }>(cursorKey)
+    const [row, other] = data!.pages[0].data
+    expect(row).toMatchObject({
+      status: 'IN_STOCK',
+      quantity_available: 2,
+      warehouse_location: 'Regal A, Fach 01',
+      default_location: 'Regal A, Fach 02',
+    })
+    expect(row).not.toHaveProperty('cost_price')
+    expect(other).toEqual(otherRow)
+    expect(vi.mocked(fetchWithAuth).mock.calls.some(([url]) => String(url).startsWith('/api/inventory?'))).toBe(false)
+  })
+
+  it('keeps the row and flags the list outdated when the item read fails', async () => {
+    const { queryClient, cursorKey, wrapper } = setup()
+    vi.mocked(fetchWithAuth).mockImplementation(async (url) =>
+      String(url) === '/api/inventory/item-1'
+        ? ({ ok: false, status: 500, json: async () => ({}) } as Response)
+        : ({ ok: true, status: 201, json: async () => ({}) } as Response),
+    )
+    const { result } = renderHook(() => useReceiveInventoryStock('item-1'), { wrapper })
+    await act(async () => {
+      await result.current.mutateAsync({ locationId: 'l1', quantity: 2 })
+    })
+    const data = queryClient.getQueryData<{ pages: Array<{ data: InventoryItem[] }> }>(cursorKey)
+    expect(data!.pages[0].data[0]).toEqual(staleRow)
+    expect(queryClient.getQueryState(cursorKey)?.isInvalidated).toBe(true)
   })
 })
