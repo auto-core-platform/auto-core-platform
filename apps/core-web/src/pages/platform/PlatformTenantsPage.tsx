@@ -206,14 +206,24 @@ type PlatformTenantsPageProps = {
   platformSession?: { platformRole: string }
 }
 
+/** Tenant session, or the platform session of the platform-only shell (which has no tenant session to ask for). */
+function usePageSession(platformSession: PlatformTenantsPageProps['platformSession']) {
+  // Asking for a tenant session in the platform-only shell would reset its failed query and unmount the shell.
+  const sessionQuery = useAuthSession(undefined, !platformSession)
+  return {
+    sessionLoading: !platformSession && sessionQuery.isLoading,
+    platformRole: platformSession?.platformRole ?? sessionQuery.data?.platformRole,
+    activeTenantId: sessionQuery.data?.activeTenant?.id,
+  }
+}
+
 export default function PlatformTenantsPage({ platformSession }: PlatformTenantsPageProps = {}) {
   const { t } = useTranslation('platform')
   useEffect(() => {
     void ensureNamespaceLoaded('platform')
   }, [])
 
-  // The platform-only shell has no tenant session; asking for one would reset the failed query and unmount it.
-  const sessionQuery = useAuthSession(undefined, !platformSession)
+  const { sessionLoading, platformRole, activeTenantId } = usePageSession(platformSession)
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { data: responseData, error, isLoading, refetch } = usePlatformTenants({
     includeInactive: true,
@@ -261,11 +271,10 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
     [t],
   )
 
-  if (!platformSession && sessionQuery.isLoading) {
+  if (sessionLoading) {
     return <PageLoader />
   }
 
-  const platformRole = platformSession?.platformRole ?? sessionQuery.data?.platformRole
   if (platformRole !== 'SUPER_ADMIN') {
     return <Navigate to='/dashboard' replace />
   }
@@ -478,7 +487,7 @@ export default function PlatformTenantsPage({ platformSession }: PlatformTenants
             <TenantStatusRow
               tenant={detailTenant ?? selectedTenant}
               isPending={updateMutation.isPending}
-              activeTenantId={sessionQuery.data?.activeTenant?.id}
+              activeTenantId={activeTenantId}
               onConfirm={handleStatusChange}
             />
           ) : null}

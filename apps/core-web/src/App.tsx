@@ -466,14 +466,31 @@ function AuthenticatedShell({
   )
 }
 
+function SignedOutRoute({ location }: { location: Location }) {
+  if (!isKnownAppPath(location.pathname)) {
+    return (
+      <React.Suspense fallback={<PageLoader />}>
+        <NotFoundPage />
+      </React.Suspense>
+    )
+  }
+
+  return <Navigate to={LOGIN_PATH} replace state={{ from: location }} />
+}
+
+function isTenantlessPlatformRequest(
+  sessionQuery: { isError: boolean; error: unknown },
+  pathname: string,
+): boolean {
+  return sessionQuery.isError && getHttpErrorStatus(sessionQuery.error) === 401 && isPlatformPath(pathname)
+}
+
 function AuthenticatedApp() {
   const { user, loading, authInitTimedOut, signOutUser } = useAuth()
   const location = useLocation()
   const sessionQuery = useAuthSession(user?.uid ?? user?.email ?? null, Boolean(user))
 
   useBootstrapPrefetch()
-
-  const isUnknownPath = !isKnownAppPath(location.pathname)
 
   const bootstrapScreen = resolveAuthBootstrapScreen({
     authInitTimedOut,
@@ -485,19 +502,11 @@ function AuthenticatedApp() {
   }
 
   if (!user) {
-    if (isUnknownPath) {
-      return (
-        <React.Suspense fallback={<PageLoader />}>
-          <NotFoundPage />
-        </React.Suspense>
-      )
-    }
-
-    return <Navigate to={LOGIN_PATH} replace state={{ from: location }} />
+    return <SignedOutRoute location={location} />
   }
 
   // A super admin whose tenants are all inactive has no tenant session, but must still reach the platform area.
-  if (sessionQuery.isError && getHttpErrorStatus(sessionQuery.error) === 401 && isPlatformPath(location.pathname)) {
+  if (isTenantlessPlatformRequest(sessionQuery, location.pathname)) {
     return <PlatformOnlyShell signOutUser={signOutUser} />
   }
 

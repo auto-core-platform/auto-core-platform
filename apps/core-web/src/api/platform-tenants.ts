@@ -21,6 +21,7 @@ export type ListPlatformTenantsOptions = {
 export const platformTenantKeys = {
   all: ['platform-tenants'] as const,
   list: (options?: ListPlatformTenantsOptions) => [...platformTenantKeys.all, 'list', options] as const,
+  session: () => [...platformTenantKeys.all, 'session'] as const,
   detail: (id: string) => [...platformTenantKeys.all, 'detail', id] as const,
 }
 
@@ -135,7 +136,7 @@ export function useInvitePlatformTenantAdmin() {
 /** Platform-level session; works without any active tenant membership (AUT-1504). */
 export function usePlatformSession(enabled: boolean) {
   return useQuery<PlatformSession>({
-    queryKey: [...platformTenantKeys.all, 'session'] as const,
+    queryKey: platformTenantKeys.session(),
     enabled,
     retry: false,
     queryFn: async ({ signal }) => {
