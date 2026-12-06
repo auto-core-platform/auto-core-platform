@@ -9,6 +9,7 @@ import { PrismaService } from '../src/prisma/prisma.service.js';
 import { createE2eApp } from './helpers/e2e-suite.js';
 import {
   cleanupTestUsers,
+  createTenantAwarePrisma,
   createTestAuthToken,
   createTestPlatformAdmin,
   createTestTenant,
@@ -38,11 +39,9 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
   });
 
   afterEach(async () => {
+    await cleanupTestUsers(prisma, [platformAdmin.userId]);
     await cleanupE2eTenantGraph(prisma, target.tenantId);
-    await cleanupTestUsers(prisma, [
-      platformAdmin.userId,
-      ...invitedUserIds.splice(0),
-    ]);
+    await prisma.user.deleteMany({ where: { id: { in: invitedUserIds.splice(0) } } });
   });
 
   afterAll(async () => {
@@ -96,7 +95,10 @@ describe('platform tenant first-admin invite (AUT-1502)', () => {
       .expect(201);
     invitedUserIds.push(response.body.userId as string);
 
-    const membership = await prisma.tenantMember.findFirstOrThrow({
+    const membership = await createTenantAwarePrisma(
+      prisma,
+      target.tenantId,
+    ).tenantMember.findFirstOrThrow({
       where: { user_id: response.body.userId as string },
     });
     expect(membership.tenant_id).toBe(target.tenantId);
