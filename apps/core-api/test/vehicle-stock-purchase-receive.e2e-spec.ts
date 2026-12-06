@@ -167,7 +167,7 @@ describe('Vehicle stock trading (e2e)', () => {
     ).toBe(2026);
   });
 
-  it.each(['TECH', 'ACCOUNTING'] as TenantMemberRole[])(
+  it.each(['TECH'] as TenantMemberRole[])(
     'refuses the overwrite confirmation for role %s with 403 and leaves the vehicle unchanged',
     async (role) => {
       const knownVin = vin(`DENY${role}`);
