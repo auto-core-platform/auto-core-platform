@@ -30,9 +30,13 @@ import {
   findFullyStagedLineIds,
   loadAndLockPickContext,
   PICK_ELIGIBLE_ORDER_STATUSES,
+  resolveMissingToTotals,
 } from './workshop-pick-allocation.helpers.js';
 import type {
   LockRowsFn,
+  MovedLineResult,
+  RequestedPick,
+  ResolvePicksFn,
   ReservationSlice,
   SourceStock,
   StagePlan,
@@ -204,6 +208,44 @@ export class WorkshopPickPartsService {
   }
 
   async pickParts(orderId: string, dto: PickWorkshopPartsDto) {
+    return this.executePick(
+      orderId,
+      dto.destinationLocationId,
+      aggregateRequestedPicks(dto.items),
+    );
+  }
+
+  /**
+   * Brings the issued total of each line (staged plus consumed) up to `totals`. The difference is computed
+   * after `pickParts` has locked the lines and reservations, so a pick that commits in between is never issued
+   * twice (ADR-0044 section 10). A line already at or above its total is left alone.
+   */
+  async pickPartsToTotals(
+    orderId: string,
+    destinationLocationId: string,
+    totals: ReadonlyMap<string, Decimal>,
+  ) {
+    const requestedPicks = new Map<string, RequestedPick>(
+      [...totals].map(([lineId, quantity]) => [
+        lineId,
+        { workshopTaskLineItemId: lineId, quantity },
+      ]),
+    );
+    return this.executePick(
+      orderId,
+      destinationLocationId,
+      requestedPicks,
+      resolveMissingToTotals,
+    );
+  }
+
+  private async executePick(
+    orderId: string,
+    destinationLocationId: string,
+    requestedPicks: Map<string, RequestedPick>,
+    resolvePicks: ResolvePicksFn = (_tx, _tenantId, picks) =>
+      Promise.resolve(picks),
+  ) {
     assertWorkshopTaskWriteRole(this.tenantContext, 'Picking workshop parts');
     const tenantId = await this.tenantContext.getTenantId();
     const siteId = await this.siteContext.getSiteId();
@@ -215,9 +257,8 @@ export class WorkshopPickPartsService {
           tenantId,
           siteId,
           orderId,
-          destinationLocationId: dto.destinationLocationId,
+          destinationLocationId,
         });
-      const requestedPicks = aggregateRequestedPicks(dto.items);
       const lockRowsFn: LockRowsFn = lockEntityRows;
 
       const { lines, reservationsByLine } = await loadAndLockPickContext(
@@ -227,6 +268,15 @@ export class WorkshopPickPartsService {
         requestedPicks,
         lockRowsFn,
       );
+      const picks = await resolvePicks(tx, tenantId, requestedPicks);
+      if (picks.size === 0) {
+        return {
+          id: order.id,
+          stagingLocationId: destinationLocation.id,
+          transferGroupId: '',
+          movedLines: [] as MovedLineResult[],
+        };
+      }
       const plans = await buildStagePlans(
         tx,
         tenantId,
@@ -234,7 +284,7 @@ export class WorkshopPickPartsService {
         destinationLocation.id,
         lines,
         reservationsByLine,
-        requestedPicks,
+        picks,
         lockRowsFn,
       );
       const transferGroupId = `WO-PICK-${order.id}-${Date.now()}`;

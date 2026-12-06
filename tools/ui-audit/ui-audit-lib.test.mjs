@@ -7,6 +7,7 @@ import {
   buildDatabaseEnv,
   buildTestTokenClaims,
   commandLineRunsScript,
+  decideSeedAction,
   describeDownResult,
   DEFAULT_API_PORT,
   DEFAULT_DB_NAME,
@@ -38,7 +39,7 @@ describe('parseUpArgv', () => {
       'tech',
       '--reset',
       '--db',
-      'acp_x',
+      'acp_ui_audit_x',
       '--api-port',
       '3403',
       '--web-port',
@@ -47,10 +48,24 @@ describe('parseUpArgv', () => {
     ])
     assert.equal(parsed.role, 'tech')
     assert.equal(parsed.reset, true)
-    assert.equal(parsed.db, 'acp_x')
+    assert.equal(parsed.db, 'acp_ui_audit_x')
     assert.equal(parsed.apiPort, 3403)
     assert.equal(parsed.webPort, 5403)
     assert.equal(parsed.allowPartialSeed, true)
+  })
+
+  it('aborts --reset for a database name without the ui-audit prefix', () => {
+    assert.throws(() => parseUpArgv(['--reset', '--db', 'acp_aut_1234']), /nothing was dropped/)
+    assert.throws(() => parseUpArgv(['--reset', '--db', 'postgres']), /acp_ui_audit/)
+  })
+
+  it('keeps --reset working for the default and prefixed ui-audit databases', () => {
+    assert.equal(parseUpArgv(['--reset', '--db', 'acp_ui_audit']).reset, true)
+    assert.equal(parseUpArgv(['--reset']).db, DEFAULT_DB_NAME)
+  })
+
+  it('still allows other database names without --reset', () => {
+    assert.equal(parseUpArgv(['--db', 'acp_aut_1234']).db, 'acp_aut_1234')
   })
 
   it('rejects unknown flags', () => {
@@ -350,5 +365,28 @@ describe('describeDownResult', () => {
     const { messages } = describeDownResult({ stopped: [], skipped: [], busyPorts: [3385, 5199] })
     assert.match(messages.at(-1).text, /3385, 5199/)
     assert.doesNotMatch(messages.at(-1).text, /ERROR/)
+  })
+})
+
+describe('decideSeedAction', () => {
+  it('does not seed an existing seeded database without a status file', () => {
+    assert.equal(
+      decideSeedAction({ created: false, hasStateFile: false, hasSeedData: true }),
+      'adopt',
+    )
+  })
+
+  it('seeds a new or empty database', () => {
+    assert.equal(decideSeedAction({ created: true, hasStateFile: false, hasSeedData: false }), 'seed')
+    assert.equal(decideSeedAction({ created: false, hasStateFile: false, hasSeedData: false }), 'seed')
+  })
+
+  it('trusts the status file of an existing database', () => {
+    assert.equal(decideSeedAction({ created: false, hasStateFile: true, hasSeedData: true }), 'keep')
+    assert.equal(decideSeedAction({ created: false, hasStateFile: true, hasSeedData: false }), 'keep')
+  })
+
+  it('ignores a stale status file when the database was just created', () => {
+    assert.equal(decideSeedAction({ created: true, hasStateFile: true, hasSeedData: false }), 'seed')
   })
 })

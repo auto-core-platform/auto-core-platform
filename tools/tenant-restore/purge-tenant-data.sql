@@ -99,6 +99,7 @@ VALUES
   ('customer_communication_states'),
   ('customer_consent_unsubscribe_tokens'),
   ('customer_contact_points'),
+  ('customer_dunning_blocks'),
   ('customer_notes'),
   ('document_brand_extractions'),
   ('domain_events'),
@@ -141,6 +142,7 @@ VALUES
   ('stock_transfer_commands'),
   ('stock_transfer_lines'),
   ('vehicles'),
+  ('webhook_deliveries'),
   ('workshop_booking_requests'),
   ('inspection_exchange_imports'),
   ('inspection_report_identities'),
@@ -187,6 +189,7 @@ VALUES
   ('credit_notes'),
   ('inspection_measurements'),
   ('invoice_brand_asset_references'),
+  ('invoice_dunning_states'),
   ('labor_entries'),
   ('payments'),
   ('vehicle_listing_channel_dms_syncs'),
@@ -305,6 +308,8 @@ VALUES
   ('customer_consents', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('customer_contact_points', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_contact_points', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('customer_dunning_blocks', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('customer_dunning_blocks', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('customer_notes', 'customers', 'tenant_id,customer_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('customer_notes', 'tenant_members', 'tenant_id,author_member_id', 'tenant_id,id', 'SET NULL', 'CASCADE'),
   ('customer_notes', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -450,6 +455,8 @@ VALUES
   ('invoice_brand_asset_references', 'invoices', 'tenant_id,legal_entity_id,invoice_id', 'tenant_id,legal_entity_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_brand_asset_references', 'legal_entities', 'tenant_id,legal_entity_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('invoice_brand_asset_references', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('invoice_dunning_states', 'invoices', 'tenant_id,invoice_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('invoice_dunning_states', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('invoice_items', 'catalog_items', 'catalog_item_id', 'id', 'SET NULL', 'CASCADE'),
   ('invoice_items', 'invoices', 'invoice_id', 'id', 'CASCADE', 'CASCADE'),
   ('invoice_items', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
@@ -721,6 +728,9 @@ VALUES
   ('warranty_claim_lines', 'workshop_task_line_items', 'workshop_task_line_item_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claims', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('warranty_claims', 'workshop_orders', 'tenant_id,workshop_order_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('webhook_deliveries', 'domain_events', 'tenant_id,domain_event_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
+  ('webhook_deliveries', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
+  ('webhook_deliveries', 'webhook_endpoints', 'tenant_id,endpoint_id', 'tenant_id,id', 'RESTRICT', 'CASCADE'),
   ('webhook_endpoints', 'tenants', 'tenant_id', 'id', 'RESTRICT', 'CASCADE'),
   ('webhook_endpoints', 'users', 'created_by_user_id', 'id', 'SET NULL', 'CASCADE'),
   ('webhook_endpoints', 'users', 'revoked_by_user_id', 'id', 'SET NULL', 'CASCADE'),
@@ -1041,6 +1051,8 @@ DELETE FROM public."payments"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."labor_entries"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."invoice_dunning_states"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."invoice_brand_asset_references"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."inspection_measurements"
@@ -1133,6 +1145,8 @@ DELETE FROM public."inspection_exchange_imports"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."workshop_booking_requests"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."webhook_deliveries"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."vehicles"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."stock_transfer_lines"
@@ -1216,6 +1230,8 @@ WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."document_brand_extractions"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_notes"
+WHERE "tenant_id" = current_setting('app.target_tenant_id');
+DELETE FROM public."customer_dunning_blocks"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');
 DELETE FROM public."customer_contact_points"
 WHERE "tenant_id" = current_setting('app.target_tenant_id');

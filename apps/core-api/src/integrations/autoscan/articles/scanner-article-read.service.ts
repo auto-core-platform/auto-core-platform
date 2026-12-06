@@ -74,7 +74,7 @@ function toArticle(row: ArticleRow): ScannerArticle {
   };
 }
 
-function customerName(customer: {
+export function customerName(customer: {
   company_name: string | null;
   first_name: string;
   last_name: string;
@@ -110,6 +110,23 @@ export class ScannerArticleReadService {
     }
     const scope = await this.scope(target);
     return this.withStock(articles, target.siteId, scope);
+  }
+
+  /** One article by id with its stock and open reservations in the target's scope (write results). */
+  async viewById(
+    itemId: string,
+    target: ScannerSiteTarget,
+  ): Promise<ScannerArticleView> {
+    const row = await this.prisma.catalogItem.findFirst({
+      where: { id: itemId },
+      select: articleSelect,
+    });
+    if (!row) {
+      throw new NotFoundError('Article not found');
+    }
+    const scope = await this.scope(target);
+    const [view] = await this.withStock([row], target.siteId, scope);
+    return view;
   }
 
   /** Every article with on-hand stock in one storage location of the target's scope. */

@@ -16,6 +16,10 @@ import {
 import { formatDate, formatIsoDateOnly } from '@/lib/format'
 import { formatCurrency } from '@/lib/utils'
 import { LegacyHistoryTabContent } from '@/features/legacy-history/LegacyHistoryTab'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createCustomerPageActions } from '@/features/actions/customer-vehicle-page-actions'
+import { useRecordActionNavigation } from '@/features/actions/use-record-action-navigation'
+import { useAccess } from '@/access/use-access'
 import { CustomerActivityTimeline } from './CustomerActivityTimeline'
 import { CustomerConsentPanel } from './CustomerConsentPanel'
 import { formatVehiclePartyRole } from '@/pages/vehicles/vehicle-party-model'
@@ -199,6 +203,33 @@ function VehiclesMobileList({ rows }: { rows: CustomerVehicleRow[] }) {
   )
 }
 
+function AddVehicleButton({ customerId }: { customerId: string }) {
+  const actionNavigation = useRecordActionNavigation()
+  const access = useAccess()
+  const { addVehicle } = createCustomerPageActions(useTranslation('customers').t)
+  return (
+    <RegistryActionButton
+      variant='outline'
+      className='max-sm:min-h-11'
+      action={addVehicle}
+      record={{ id: customerId }}
+      runContext={actionNavigation}
+      access={access}
+    />
+  )
+}
+
+function VehiclesTab({ customerId, rows }: { customerId: string; rows: CustomerVehicleRow[] }) {
+  return (
+    <div className='space-y-3'>
+      <div className='flex justify-end'>
+        <AddVehicleButton customerId={customerId} />
+      </div>
+      <VehiclesTable rows={rows} />
+    </div>
+  )
+}
+
 function VehiclesTable({ rows }: { rows: CustomerVehicleRow[] }) {
   const { t } = useTranslation('customers')
   const isMobile = useIsMobile()
@@ -308,7 +339,7 @@ export function CustomerDetailTabs({ customer }: { customer: CustomerDetailRespo
       </TabsContent>
 
       <TabsContent value='vehicles' className='mt-4'>
-        <VehiclesTable rows={buildCustomerVehicleRows(customer)} />
+        <VehiclesTab customerId={customer.id} rows={buildCustomerVehicleRows(customer)} />
       </TabsContent>
 
       <TabsContent value='consent' className='mt-4'>

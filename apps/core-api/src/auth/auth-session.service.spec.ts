@@ -1,7 +1,19 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import {
+  ForbiddenException,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 import type { SystemPrismaService } from '../prisma/system-prisma.service.js';
 import type { LandingDemoSignInGrantService } from '../landing-demo-access/landing-demo-sign-in-grant.service.js';
-import { AuthSessionService } from './auth-session.service.js';
+import type { AuthSessionService as AuthSessionServiceType } from './auth-session.service.js';
+
+const getFirebaseAdminAuth = jest.fn<(...args: never[]) => unknown>();
+
+jest.unstable_mockModule('./firebase-admin.js', () => ({
+  getFirebaseAdminAuth: () => getFirebaseAdminAuth(),
+}));
+
+const { AuthSessionService } = await import('./auth-session.service.js');
 
 function asyncMock() {
   return jest.fn<(args: unknown) => Promise<unknown>>();
@@ -397,5 +409,208 @@ describe('AuthSessionService identity resolution and email verification', () => 
       where: { id: 'unbound-user-1' },
       data: { firebaseUid: 'new-uid' },
     });
+  });
+});
+
+describe('AuthSessionService.switchTenant', () => {
+  const TENANT_A = 'tenant-a';
+  const TENANT_B = 'tenant-b';
+  const authUser = {
+    userId: 'firebase-user-1',
+    email: 'user@example.com',
+  } as Parameters<AuthSessionServiceType['switchTenant']>[0];
+
+  function membership(
+    tenantId: string,
+    role: string,
+    overrides: { is_active?: boolean; tenantActive?: boolean } = {},
+  ) {
+    return {
+      tenant_id: tenantId,
+      role,
+      is_active: overrides.is_active ?? true,
+      tenant: {
+        id: tenantId,
+        name: `Name ${tenantId}`,
+        slug: tenantId,
+        is_active: overrides.tenantActive ?? true,
+        default_locale: 'de',
+        format_locale: 'de-AT',
+      },
+    };
+  }
+
+  function setup(
+    options: {
+      activeTenantId?: string;
+      memberships?: ReturnType<typeof membership>[];
+    } = {},
+  ) {
+    const { activeTenantId = TENANT_A } = options;
+    const user = {
+      id: 'user-1',
+      firebaseUid: 'firebase-user-1',
+      email: 'user@example.com',
+      active_tenant_id: activeTenantId,
+      active_site_id: null,
+      locale: null,
+      platformAdmin: null,
+      memberships: options.memberships ?? [
+        membership(TENANT_A, 'ADMIN'),
+        membership(TENANT_B, 'ADMIN'),
+      ],
+    };
+    const update = asyncMock().mockResolvedValue({});
+    const updateMany = asyncMock().mockResolvedValue({ count: 0 });
+    const findUnique = asyncMock().mockResolvedValue(null);
+    const systemPrisma = {
+      user: {
+        findFirst: asyncMock().mockResolvedValue(user),
+        findUnique,
+        update,
+        updateMany,
+      },
+      siteMembership: {
+        findFirst: asyncMock().mockResolvedValue(null),
+        findMany: asyncMock().mockResolvedValue([]),
+      },
+      financeSettings: { findFirst: asyncMock().mockResolvedValue(null) },
+      tenant: { findFirst: asyncMock().mockResolvedValue(null) },
+    };
+    const realtime = {
+      emitSiteContextUpdated: jest.fn(),
+      emitClaimsUpdated: jest.fn(),
+    };
+    const service = new AuthSessionService(
+      systemPrisma as unknown as SystemPrismaService,
+      createLandingDemoGrantMock(),
+      realtime as never,
+    );
+    return { service, update, updateMany, realtime };
+  }
+
+  function mockFirebase(overrides: {
+    getUser?: () => Promise<unknown>;
+    setCustomUserClaims?: () => Promise<unknown>;
+  }) {
+    const auth = {
+      getUser: jest.fn(
+        overrides.getUser ?? (() => Promise.resolve({ customClaims: {} })),
+      ),
+      setCustomUserClaims: jest.fn<
+        (uid: string, claims: unknown) => Promise<unknown>
+      >(overrides.setCustomUserClaims ?? (() => Promise.resolve())),
+    };
+    getFirebaseAdminAuth.mockReturnValue(auth);
+    return auth;
+  }
+
+  beforeEach(() => {
+    getFirebaseAdminAuth.mockReset();
+  });
+
+  it('switches tenant, syncs claims and emits both events on success', async () => {
+    const auth = mockFirebase({});
+    const { service, update, realtime } = setup();
+    const session = await service.switchTenant(authUser, TENANT_B);
+    expect(session.activeTenant.id).toBe(TENANT_B);
+    expect(auth.setCustomUserClaims).toHaveBeenCalledWith(
+      'firebase-user-1',
+      expect.objectContaining({ tenantId: TENANT_B, role: 'ADMIN' }),
+    );
+    expect(update).toHaveBeenCalledWith({
+      where: { id: 'user-1' },
+      data: { active_tenant_id: TENANT_B, active_site_id: null },
+    });
+    expect(realtime.emitSiteContextUpdated).toHaveBeenCalledTimes(1);
+    expect(realtime.emitClaimsUpdated).toHaveBeenCalledWith('firebase-user-1');
+  });
+
+  it.each([
+    [
+      'getUser',
+      {
+        getUser: () => Promise.reject(new Error('firebase down: secret')),
+      },
+    ],
+    [
+      'setCustomUserClaims',
+      {
+        setCustomUserClaims: () => Promise.reject(new Error('quota exceeded')),
+      },
+    ],
+  ])(
+    'throws 503 and leaves DB and events untouched when %s fails',
+    async (_name, overrides) => {
+      mockFirebase(overrides);
+      const { service, update, updateMany, realtime } = setup();
+      const failure = service.switchTenant(authUser, TENANT_B);
+      await expect(failure).rejects.toBeInstanceOf(ServiceUnavailableException);
+      await expect(failure).rejects.toThrow(
+        'Identity provider is unavailable.',
+      );
+      expect(update).not.toHaveBeenCalled();
+      expect(updateMany).not.toHaveBeenCalled();
+      expect(realtime.emitSiteContextUpdated).not.toHaveBeenCalled();
+      expect(realtime.emitClaimsUpdated).not.toHaveBeenCalled();
+    },
+  );
+
+  it('throws 403 for an unknown tenant without touching Firebase or DB', async () => {
+    const auth = mockFirebase({});
+    const { service, update, realtime } = setup();
+    await expect(
+      service.switchTenant(authUser, 'tenant-unknown'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(auth.getUser).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(realtime.emitClaimsUpdated).not.toHaveBeenCalled();
+  });
+
+  it('throws 403 for an inactive requested membership', async () => {
+    const auth = mockFirebase({});
+    const { service, update, updateMany, realtime } = setup({
+      memberships: [
+        membership(TENANT_A, 'ADMIN'),
+        membership(TENANT_B, 'ADMIN', { is_active: false }),
+      ],
+    });
+    await expect(
+      service.switchTenant(authUser, TENANT_B),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(auth.getUser).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(realtime.emitSiteContextUpdated).not.toHaveBeenCalled();
+    expect(realtime.emitClaimsUpdated).not.toHaveBeenCalled();
+  });
+
+  it('throws 403 when a demo-only user requests a non-demo tenant', async () => {
+    const auth = mockFirebase({});
+    const { service, update, updateMany, realtime } = setup({
+      memberships: [membership(TENANT_A, 'DEMO'), membership(TENANT_B, 'DEMO')],
+    });
+    await expect(
+      service.switchTenant(authUser, 'tenant-non-demo'),
+    ).rejects.toBeInstanceOf(ForbiddenException);
+    expect(auth.getUser).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(realtime.emitSiteContextUpdated).not.toHaveBeenCalled();
+    expect(realtime.emitClaimsUpdated).not.toHaveBeenCalled();
+  });
+
+  it('does not write to the DB when the requested tenant is already active', async () => {
+    const auth = mockFirebase({});
+    const { service, update, updateMany, realtime } = setup({
+      activeTenantId: TENANT_B,
+    });
+    const session = await service.switchTenant(authUser, TENANT_B);
+    expect(session.activeTenant.id).toBe(TENANT_B);
+    expect(update).not.toHaveBeenCalled();
+    expect(updateMany).not.toHaveBeenCalled();
+    expect(realtime.emitSiteContextUpdated).not.toHaveBeenCalled();
+    expect(auth.setCustomUserClaims).toHaveBeenCalledTimes(1);
+    expect(realtime.emitClaimsUpdated).toHaveBeenCalledTimes(1);
   });
 });

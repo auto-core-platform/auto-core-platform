@@ -4,7 +4,10 @@ import {
   SCANNER_OPERATION_TABLE,
   type ScannerOperation,
 } from '../../permissions/operation-table.scanner.js';
-import { legacyAccess } from '../../permissions/permission-resolver.js';
+import {
+  legacyAccess,
+  type EffectiveAccess,
+} from '../../permissions/permission-resolver.js';
 import { isScannerOperationAllowed } from '../../permissions/scanner-permission.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import { ScannerError, type ScannerErrorCode } from './scanner-errors.js';
@@ -23,6 +26,8 @@ export type ScannerOperationContext = {
   /** Null only for an anonymous read on an integration that enables `anonymous_reads`. */
   userLinkId: string | null;
   tenantUserId: string | null;
+  /** The linked user's permissions, for operations whose permission depends on the document found. */
+  access: EffectiveAccess | null;
 };
 
 /**
@@ -66,6 +71,7 @@ export class ScannerRequestResolver {
           installationRowId: installation.id,
           userLinkId: null,
           tenantUserId: null,
+          access: null,
         };
       }
       throw refuse(principal, 'SCANNER_USER_NOT_LINKED');
@@ -79,6 +85,7 @@ export class ScannerRequestResolver {
       installationRowId: installation.id,
       userLinkId: user.linkId,
       tenantUserId: user.userId,
+      access: user.access,
     };
   }
 

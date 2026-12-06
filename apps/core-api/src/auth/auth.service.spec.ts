@@ -1,4 +1,8 @@
-import { UnauthorizedException } from '@nestjs/common';
+import {
+  Logger,
+  ServiceUnavailableException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { jest } from '@jest/globals';
 import type { AuthSessionService } from './auth-session.service.js';
@@ -149,7 +153,9 @@ describe('AuthService Firebase verification', () => {
   it('defaults emailVerified to true in createTestToken and allows override', async () => {
     const authService = createAuthService();
     const defaultToken = authService.createTestToken();
-    const unverifiedToken = authService.createTestToken({ emailVerified: false });
+    const unverifiedToken = authService.createTestToken({
+      emailVerified: false,
+    });
 
     authSessionService.resolveTenantUser.mockResolvedValue(null);
 
@@ -276,5 +282,102 @@ describe('AuthService Firebase verification', () => {
       email: 'platform@auto.core.at',
       platformRole: 'SUPER_ADMIN',
     });
+  });
+
+  describe('Firebase verification failures', () => {
+    const SDK_TEXT = 'sdk-internal-detail project=secret-project';
+
+    function mockVerifyRejects(error: unknown) {
+      getFirebaseAdminAuth.mockReturnValue({
+        verifyIdToken: jest
+          .fn<(token: string) => Promise<object>>()
+          .mockRejectedValue(error),
+      });
+    }
+
+    async function authenticate() {
+      return createAuthService()
+        .authenticateBearerToken('Bearer firebase-token')
+        .then(
+          () => {
+            throw new Error('expected rejection');
+          },
+          (error: unknown) => error,
+        );
+    }
+
+    it.each(['auth/id-token-expired', 'auth/argument-error'])(
+      'maps %s to 401 with a fixed message and no SDK text',
+      async (code) => {
+        mockVerifyRejects(Object.assign(new Error(SDK_TEXT), { code }));
+
+        const error = await authenticate();
+
+        expect(error).toBeInstanceOf(UnauthorizedException);
+        expect((error as UnauthorizedException).message).toBe(
+          'Invalid or revoked token.',
+        );
+        expect(
+          JSON.stringify((error as UnauthorizedException).getResponse()),
+        ).not.toContain('sdk-internal-detail');
+      },
+    );
+
+    it('maps a code-less verifyIdToken error to 503 without SDK text and logs it', async () => {
+      const logSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      mockVerifyRejects(new Error('ETIMEDOUT'));
+
+      const error = await authenticate();
+
+      expect(error).toBeInstanceOf(ServiceUnavailableException);
+      expect((error as ServiceUnavailableException).message).toBe(
+        'Identity provider is unavailable.',
+      );
+      expect(logSpy).toHaveBeenCalledWith(expect.stringContaining('ETIMEDOUT'));
+      expect(logSpy).not.toHaveBeenCalledWith(
+        expect.stringContaining('firebase-token'),
+      );
+      logSpy.mockRestore();
+    });
+
+    it('maps a getFirebaseAdminAuth failure to 503 without leaking its message', async () => {
+      const logSpy = jest
+        .spyOn(Logger.prototype, 'error')
+        .mockImplementation(() => undefined);
+      getFirebaseAdminAuth.mockImplementation(() => {
+        throw new SyntaxError('Unexpected token in GCP_CREDENTIALS {"priv');
+      });
+
+      const error = await authenticate();
+
+      expect(error).toBeInstanceOf(ServiceUnavailableException);
+      expect(
+        JSON.stringify((error as ServiceUnavailableException).getResponse()),
+      ).not.toContain('GCP_CREDENTIALS');
+      logSpy.mockRestore();
+    });
+
+    it.each([
+      ['sub', { email: 'a@b.at' }],
+      ['email', { uid: 'uid-1' }],
+    ])(
+      'still returns 401 when the decoded token lacks %s',
+      async (_name, decoded) => {
+        getFirebaseAdminAuth.mockReturnValue({
+          verifyIdToken: jest
+            .fn<(token: string) => Promise<object>>()
+            .mockResolvedValue(decoded),
+        });
+
+        const error = await authenticate();
+
+        expect(error).toBeInstanceOf(UnauthorizedException);
+        expect((error as UnauthorizedException).message).toBe(
+          'Bearer token is missing one or more required claims.',
+        );
+      },
+    );
   });
 });

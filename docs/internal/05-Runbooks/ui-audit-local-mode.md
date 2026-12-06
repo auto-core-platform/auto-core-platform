@@ -23,7 +23,7 @@ A second run without `--reset` reuses the database and the build and is ready in
 | Option | Default | Meaning |
 | --- | --- | --- |
 | `--role admin\|tech\|<email>` | `admin` | `admin` = `testauto@auto.core.at`, `tech` = `tablet-mechanic@auto.core.at` (opens `/mechanic/queue`), or any seeded e-mail |
-| `--reset` | off | Drop and recreate the database, then migrate and seed again |
+| `--reset` | off | Drop and recreate the database, then migrate and seed again; only for `--db` names starting with `acp_ui_audit` |
 | `--db <name>` | `acp_ui_audit` | Database name |
 | `--api-port <port>` | `3385` | core-api port |
 | `--web-port <port>` | `5199` | Vite port |
@@ -42,7 +42,8 @@ If `prisma db seed` or `db:seed:ui-audit` fails, `ui-audit:up` stops with an err
 
 - Local test mode only. The command aborts when `NODE_ENV=production` is set or the database is not on `localhost`/`127.0.0.1`.
 - Secrets, the token, PIDs and logs are stored in `tools/ui-audit/.state/` (gitignored). The console shows the token file path, never the token.
-- `--reset` only drops the ui-audit database, never the database in your `DATABASE_URL`.
+- `--reset` only drops databases named `acp_ui_audit*` and aborts for any other `--db` name; it never drops the database in your `DATABASE_URL`.
+- A database that already holds seed data (users) is not seeded again, even without the local status file.
 
 ## Known limits
 
