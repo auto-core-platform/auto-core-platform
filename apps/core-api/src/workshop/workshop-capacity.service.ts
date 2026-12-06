@@ -11,7 +11,7 @@ import {
   buildCapacityBays,
   buildCapacityDays,
   CAPACITY_DAY_COUNT,
-  toCapacityOrderRow,
+  toCapacityOrderRows,
 } from './workshop-capacity.helpers.js';
 import { effectiveHours } from './workshop-planner.hours.js';
 import {
@@ -88,6 +88,11 @@ export class WorkshopCapacityService {
           bay_id: { not: null },
           OR: [
             { scheduled_start_at: { gte: from, lt: to } },
+            // Multi-day orders that began earlier and still run into the week.
+            {
+              scheduled_start_at: { lt: from },
+              scheduled_end_at: { gt: from },
+            },
             { scheduled_start_at: null, status: { in: ON_FLOOR_STATUSES } },
           ],
         },
@@ -97,6 +102,7 @@ export class WorkshopCapacityService {
           status: true,
           bay_id: true,
           scheduled_start_at: true,
+          scheduled_end_at: true,
           vehicle: { select: { plate: true } },
           tasks: {
             where: { tenant_id: tenantId },
@@ -118,11 +124,16 @@ export class WorkshopCapacityService {
       date,
       hours: effectiveHours(date, holidays, settings.openingHours),
     }));
-    const week = { timezone, today, dates };
-    const orderRows = orders.flatMap((order) => {
-      const row = toCapacityOrderRow(order, week);
-      return row ? [row] : [];
-    });
+    const week = {
+      timezone,
+      today,
+      dates,
+      hoursFor: (date: string) =>
+        effectiveHours(date, holidays, settings.openingHours),
+    };
+    const orderRows = orders.flatMap((order) =>
+      toCapacityOrderRows(order, week),
+    );
 
     return {
       timezone,

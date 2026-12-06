@@ -29,8 +29,13 @@ export function CapacityOrderChip({ order, timezone }: CapacityOrderChipProps) {
           {formatHours(order.plannedLaborHours)}
         </span>
       </span>
-      <span>
+      <span className="flex flex-wrap items-center gap-1">
         <StatusBadge status={order.status} className="whitespace-nowrap" />
+        {order.dayCount > 1 ? (
+          <span className="whitespace-nowrap rounded-full border border-border px-1.5 text-xs tabular-nums text-muted-foreground">
+            {t('capacity.chip.day', { index: order.dayIndex, count: order.dayCount })}
+          </span>
+        ) : null}
       </span>
     </Link>
   )

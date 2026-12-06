@@ -10876,10 +10876,20 @@ export interface components {
             occupancyKind: "BOOKING" | "UNSCHEDULED_ON_FLOOR";
             plate?: string | null;
             /**
-             * @description Sum of LABOR line quantities (hours).
+             * @description This day's share of the order's LABOR hours.
              * @example 2.5
              */
             plannedLaborHours: number;
+            /**
+             * @description 1-based position among the days the order occupies.
+             * @example 2
+             */
+            dayIndex: number;
+            /**
+             * @description Days the order occupies; hours are spread over them.
+             * @example 3
+             */
+            dayCount: number;
             /** Format: date-time */
             scheduledStartAt?: string | null;
         };

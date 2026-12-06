@@ -872,6 +872,7 @@
       "meterValue": "{{booked}} von {{capacity}}"
     },
     "chip": {
+      "day": "Tag {{index}}/{{count}}",
       "starts": "Beginnt {{time}}",
       "onFloor": "Bereits in der Halle",
       "noPlate": "Kein Kennzeichen"

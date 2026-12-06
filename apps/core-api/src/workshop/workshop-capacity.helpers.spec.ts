@@ -3,7 +3,7 @@ import {
   buildCapacityBays,
   buildCapacityDays,
   openWindowHours,
-  toCapacityOrderRow,
+  toCapacityOrderRows,
   type CapacityOrderRow,
   type CapacitySourceOrder,
 } from './workshop-capacity.helpers.js';
@@ -44,6 +44,8 @@ function row(
     status: 'SCHEDULED',
     occupancyKind: 'BOOKING',
     plate: 'W-123AB',
+    dayIndex: 1,
+    dayCount: 1,
     scheduledStartAt: new Date('2026-10-12T06:00:00.000Z'),
     ...overrides,
   };
@@ -229,7 +231,10 @@ describe('workshop-capacity.helpers', () => {
         ],
       });
 
-      expect(bay1.days[0]).toMatchObject({ bookedHours: 1.13, freeHours: 8.38 });
+      expect(bay1.days[0]).toMatchObject({
+        bookedHours: 1.13,
+        freeHours: 8.38,
+      });
     });
 
     it('lists unscheduled work first, then by planned start', () => {
@@ -294,20 +299,33 @@ describe('workshop-capacity.helpers', () => {
     });
   });
 
-  describe('toCapacityOrderRow', () => {
+  describe('toCapacityOrderRows', () => {
+    const dates = [
+      '2026-10-12',
+      '2026-10-13',
+      '2026-10-14',
+      '2026-10-15',
+      '2026-10-16',
+      '2026-10-17',
+    ];
     const week = {
       timezone: 'Europe/Vienna',
       today: '2026-10-14',
-      dates: ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17'],
+      dates,
+      hoursFor: (date: string): EffectiveHours =>
+        date.endsWith('-17') ? saturdayHours : weekdayHours,
     };
 
-    function source(overrides: Partial<CapacitySourceOrder> = {}): CapacitySourceOrder {
+    function source(
+      overrides: Partial<CapacitySourceOrder> = {},
+    ): CapacitySourceOrder {
       return {
         id: 'o-src',
         order_number: 'WO-SRC',
         status: 'SCHEDULED',
         bay_id: 'bay-1',
         scheduled_start_at: new Date('2026-10-12T06:00:00.000Z'),
+        scheduled_end_at: null,
         vehicle: { plate: 'W-SRC' },
         tasks: [
           { line_items: [{ quantity: new Prisma.Decimal('2.5') }] },
@@ -317,31 +335,38 @@ describe('workshop-capacity.helpers', () => {
       };
     }
 
+    const hoursOf = (rows: CapacityOrderRow[]) =>
+      rows.map((r) => [r.localDate, r.plannedLaborHours.toNumber()]);
+
     it('counts a timed order on its local day in the site timezone and sums every task', () => {
       // 22:30Z on Monday is 00:30 on Tuesday in Vienna (CEST).
-      const row = toCapacityOrderRow(
+      const rows = toCapacityOrderRows(
         source({ scheduled_start_at: new Date('2026-10-12T22:30:00.000Z') }),
         week,
       );
 
-      expect(row).toMatchObject({
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
         orderId: 'o-src',
         orderNumber: 'WO-SRC',
         bayId: 'bay-1',
         localDate: '2026-10-13',
         plate: 'W-SRC',
         occupancyKind: 'BOOKING',
+        dayIndex: 1,
+        dayCount: 1,
       });
-      expect(row?.plannedLaborHours.toNumber()).toBe(4);
+      expect(rows[0].plannedLaborHours.toNumber()).toBe(4);
     });
 
     it('counts unscheduled work already on the floor against today', () => {
-      const row = toCapacityOrderRow(
+      const rows = toCapacityOrderRows(
         source({ scheduled_start_at: null, status: 'IN_PROGRESS' }),
         week,
       );
 
-      expect(row).toMatchObject({
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
         localDate: '2026-10-14',
         occupancyKind: 'UNSCHEDULED_ON_FLOOR',
         scheduledStartAt: null,
@@ -350,13 +375,103 @@ describe('workshop-capacity.helpers', () => {
     });
 
     it('drops orders without a bay and orders outside the week', () => {
-      expect(toCapacityOrderRow(source({ bay_id: null }), week)).toBeNull();
+      expect(toCapacityOrderRows(source({ bay_id: null }), week)).toEqual([]);
       expect(
-        toCapacityOrderRow(
+        toCapacityOrderRows(
           source({ scheduled_start_at: new Date('2026-10-18T06:00:00.000Z') }),
           week,
         ),
-      ).toBeNull();
+      ).toEqual([]);
+    });
+
+    it('spreads a multi-day order over every open day with day markers', () => {
+      const rows = toCapacityOrderRows(
+        source({
+          tasks: [{ line_items: [{ quantity: new Prisma.Decimal(14) }] }],
+          scheduled_start_at: new Date('2026-10-12T08:00:00.000Z'),
+          scheduled_end_at: new Date('2026-10-14T10:00:00.000Z'),
+        }),
+        week,
+      );
+
+      expect(rows.map((r) => r.localDate)).toEqual([
+        '2026-10-12',
+        '2026-10-13',
+        '2026-10-14',
+      ]);
+      expect(rows.map((r) => [r.dayIndex, r.dayCount])).toEqual([
+        [1, 3],
+        [2, 3],
+        [3, 3],
+      ]);
+      const total = rows.reduce(
+        (sum, r) => sum.plus(r.plannedLaborHours),
+        new Prisma.Decimal(0),
+      );
+      expect(total.toNumber()).toBeCloseTo(14, 6);
+      expect(rows[1].plannedLaborHours.toNumber()).toBeCloseTo(14 / 3, 6);
+    });
+
+    it('skips closed days and holidays and weights by opening window', () => {
+      const rows = toCapacityOrderRows(
+        source({
+          tasks: [{ line_items: [{ quantity: new Prisma.Decimal(10) }] }],
+          scheduled_start_at: new Date('2026-10-15T08:00:00.000Z'),
+          scheduled_end_at: new Date('2026-10-19T10:00:00.000Z'),
+        }),
+        {
+          ...week,
+          hoursFor: (date) =>
+            date === '2026-10-16' || date === '2026-10-18'
+              ? closedHours
+              : date === '2026-10-17'
+                ? saturdayHours
+                : weekdayHours,
+        },
+      );
+
+      // Thu (9.5 h), Sat (4 h), Mon outside the week; Fri/Sun closed.
+      expect(rows.map((r) => r.localDate)).toEqual([
+        '2026-10-15',
+        '2026-10-17',
+      ]);
+      expect(rows.map((r) => [r.dayIndex, r.dayCount])).toEqual([
+        [1, 3],
+        [2, 3],
+      ]);
+      expect(hoursOf(rows)[0][1]).toBeCloseTo((10 * 9.5) / 23, 6);
+      expect(hoursOf(rows)[1][1]).toBeCloseTo((10 * 4) / 23, 6);
+    });
+
+    it('keeps the in-week days of an order that started before the week', () => {
+      const rows = toCapacityOrderRows(
+        source({
+          tasks: [{ line_items: [{ quantity: new Prisma.Decimal(9) }] }],
+          scheduled_start_at: new Date('2026-10-09T08:00:00.000Z'),
+          scheduled_end_at: new Date('2026-10-13T10:00:00.000Z'),
+        }),
+        week,
+      );
+
+      // Fri 9th to Tue 13th are five open days in this fixture; Monday is the 4th.
+      expect(rows.map((r) => r.localDate)).toEqual([
+        '2026-10-12',
+        '2026-10-13',
+      ]);
+      expect(rows[0].dayIndex).toBe(4);
+      expect(rows[0].dayCount).toBe(5);
+    });
+
+    it('books everything on the start day when every day is closed', () => {
+      const rows = toCapacityOrderRows(
+        source({
+          scheduled_end_at: new Date('2026-10-14T10:00:00.000Z'),
+        }),
+        { ...week, hoursFor: () => closedHours },
+      );
+
+      expect(hoursOf(rows)).toEqual([['2026-10-12', 4]]);
+      expect(rows[0].dayCount).toBe(1);
     });
   });
 });
