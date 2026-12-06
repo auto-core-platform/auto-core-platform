@@ -86,6 +86,10 @@ describe('Purchase invoice permissions (AUT-1520 e2e)', () => {
         where: { firebaseUid: `e2e-${role.toLowerCase()}-${tenant.tenantId}` },
         select: { id: true },
       });
+      await prisma.user.update({
+        where: { id: user.id },
+        data: { active_site_id: site.id },
+      });
       await prisma.siteMembership.create({
         data: {
           tenant_id: tenant.tenantId,
