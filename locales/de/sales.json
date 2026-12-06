@@ -110,6 +110,7 @@
       "emailLabel": "E-Mail: {{email}}",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
+      "dateRequired": "Datum erforderlich",
       "subtotal": "Zwischensumme",
       "taxVat": "USt.",
       "total": "Summe",
@@ -150,6 +151,7 @@
       "breadcrumbFallback": "Kundenauftrag",
       "backAria": "Zurück zu den Kundenaufträgen",
       "createdOn": "Erstellt am {{date}}",
+      "scannerCode": "Scanner-Code",
       "createInvoice": "Rechnung erstellen",
       "createInvoiceTitle": "Rechnungsentwurf erstellen?",
       "createInvoiceDraftConfirm": "Der Kundenauftrag wird bestätigt und ein Rechnungsentwurf angelegt. Prüfen Sie den Entwurf und stellen Sie die Rechnung anschließend aus.",
@@ -212,7 +214,14 @@
       "noItemsAddItem": "Keine Positionen. Mit „Position hinzufügen“ starten.",
       "removeLineAria": "Position {{label}} entfernen",
       "totalAmount": "Gesamtbetrag:",
-      "rowNumber": "#"
+      "rowNumber": "#",
+      "customerRequired": "Bitte Kunde auswählen",
+      "leave": {
+        "title": "Eingaben verwerfen?",
+        "message": "Die erfassten Positionen sind noch nicht gespeichert.",
+        "stay": "Bleiben",
+        "discard": "Verwerfen"
+      }
     }
   },
   "invoiceEditor": {

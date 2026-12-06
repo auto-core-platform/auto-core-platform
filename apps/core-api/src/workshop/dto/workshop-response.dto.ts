@@ -83,6 +83,14 @@ export class WorkshopOrderResponseDto extends DryRunMetaDto {
 
   @ApiProperty({
     required: false,
+    type: () => [WorkshopInvoiceSummaryDto],
+    description:
+      'All invoices of the order (AUT-640): one per cost bearer and payer. `invoice` is the deprecated customer invoice.',
+  })
+  invoices?: WorkshopInvoiceSummaryDto[];
+
+  @ApiProperty({
+    required: false,
     nullable: true,
     type: () => WorkshopOrderLoanerBookingSummaryDto,
   })

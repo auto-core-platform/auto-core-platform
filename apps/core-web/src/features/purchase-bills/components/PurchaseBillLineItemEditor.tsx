@@ -5,13 +5,6 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command'
-import {
   Table,
   TableBody,
   TableCell,
@@ -19,9 +12,12 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { PurchaseBillQuickCostButtons } from './PurchaseBillQuickCostButtons'
+import { PurchaseBillSuggestionList } from './PurchaseBillSuggestionList'
+import { useQuickEntryDismiss } from '../hooks/useQuickEntryDismiss'
 import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { parseNumber, purchaseCostOf } from '../bill-utils'
+import { parseNumber } from '../bill-utils'
 import type { PurchaseBillFormModel } from '../form-model'
 
 export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormModel }) {
@@ -34,24 +30,8 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
   const qtyInputRef = useRef<HTMLInputElement | null>(null)
   const quickEntryRef = useRef<HTMLDivElement | null>(null)
 
-  useEffect(() => {
-    const handlePointerDown = (event: MouseEvent) => {
-      if (!quickEntryRef.current?.contains(event.target as Node)) {
-        form.setShowSuggestions(false)
-      }
-    }
-    const handleEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        form.setShowSuggestions(false)
-      }
-    }
-    document.addEventListener('mousedown', handlePointerDown)
-    document.addEventListener('keydown', handleEscape)
-    return () => {
-      document.removeEventListener('mousedown', handlePointerDown)
-      document.removeEventListener('keydown', handleEscape)
-    }
-  }, [form])
+  const suggestionsOpen = form.showSuggestions && Boolean(form.debouncedSearchQuery)
+  useQuickEntryDismiss(form, quickEntryRef, suggestionsOpen)
 
   return (
     <div className="space-y-3">
@@ -70,6 +50,11 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                 form.setShowSuggestions(true)
               }}
               onFocus={() => form.setShowSuggestions(true)}
+              onKeyDown={(event) => {
+                if (event.key !== 'Enter') return
+                event.preventDefault()
+                if (form.freeTextCandidate) form.addFreeTextLine(form.freeTextCandidate)
+              }}
               placeholder={
                 form.vendorId
                   ? t('purchaseBills.form.searchPartsPlaceholder')
@@ -77,49 +62,16 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               }
               className="h-8 text-xs"
             />
-            {form.showSuggestions && form.debouncedSearchQuery && (
-              <div className="absolute left-0 right-0 top-full z-[5] mt-1 rounded-md border bg-popover shadow-md">
-                <Command shouldFilter={false}>
-                  <CommandList className="max-h-64">
-                    {form.filteredInventory.length === 0 && (
-                      <CommandEmpty>{t('purchaseBills.form.noMatchingItems')}</CommandEmpty>
-                    )}
-                    {form.filteredInventory.length > 0 && (
-                      <CommandGroup heading={t('purchaseOrders.detail.partsGroup')}>
-                        {form.filteredInventory.map((item) => (
-                          <CommandItem
-                            key={item.id}
-                            onSelect={() => {
-                              form.stagePart(item)
-                              requestAnimationFrame(() => {
-                                qtyInputRef.current?.focus()
-                                qtyInputRef.current?.select()
-                              })
-                            }}
-                          >
-                            <div className="flex w-full items-center justify-between gap-2">
-                              <div className="min-w-0">
-                                <div className="text-xs font-medium">{item.sku}</div>
-                                <div className="truncate text-xs text-muted-foreground">{item.name}</div>
-                              </div>
-                              <div className="shrink-0 text-right text-xs text-muted-foreground">
-                                <div>
-                                  {purchaseCostOf(item) > 0
-                                    ? t('purchaseBills.form.suggestionCost', {
-                                        amount: formatCurrency(purchaseCostOf(item)),
-                                      })
-                                    : t('purchaseBills.form.suggestionCostUnknown')}
-                                </div>
-                                <div>{t('shared.stock', { count: item.quantity_available })}</div>
-                              </div>
-                            </div>
-                          </CommandItem>
-                        ))}
-                      </CommandGroup>
-                    )}
-                  </CommandList>
-                </Command>
-              </div>
+            {suggestionsOpen && (
+              <PurchaseBillSuggestionList
+                form={form}
+                onStaged={() => {
+                  requestAnimationFrame(() => {
+                    qtyInputRef.current?.focus()
+                    qtyInputRef.current?.select()
+                  })
+                }}
+              />
             )}
           </div>
           <Input
@@ -146,6 +98,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
             {t('purchaseOrders.detail.addButton')}
           </Button>
         </div>
+        <PurchaseBillQuickCostButtons form={form} />
       </div>
 
       <div className="border rounded-md">

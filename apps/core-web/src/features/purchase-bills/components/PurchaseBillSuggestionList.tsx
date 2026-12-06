@@ -1,0 +1,73 @@
+import { useTranslation } from 'react-i18next'
+import { Command, CommandGroup, CommandItem, CommandList } from '@/components/ui/command'
+import { formatCurrency } from '@/lib/utils'
+import { purchaseCostOf } from '../bill-utils'
+import type { PurchaseBillFormModel } from '../form-model'
+
+function FreeTextOffer({ form }: { form: PurchaseBillFormModel }) {
+  const { t } = useTranslation('finance')
+  const text = form.freeTextCandidate
+  if (!text) return null
+  return (
+    <>
+      <div className="px-2 py-1.5 text-xs text-muted-foreground">{t('purchaseBills.form.noMatchingItems')}</div>
+      <CommandGroup>
+        <CommandItem
+          value="free-text-line"
+          className="max-sm:min-h-11"
+          onSelect={() => form.addFreeTextLine(text)}
+        >
+          {t('purchaseBills.form.addFreeLine', { text })}
+        </CommandItem>
+      </CommandGroup>
+    </>
+  )
+}
+
+/** Article suggestions of the quick entry; opens upward on phones so the fixed bottom nav never covers it. */
+export function PurchaseBillSuggestionList({
+  form,
+  onStaged,
+}: {
+  form: PurchaseBillFormModel
+  onStaged: () => void
+}) {
+  const { t } = useTranslation('finance')
+  return (
+    <div className="absolute left-0 right-0 top-full z-[5] mt-1 rounded-md border bg-popover shadow-md max-sm:bottom-full max-sm:top-auto max-sm:mb-1 max-sm:mt-0">
+      <Command shouldFilter={false}>
+        <CommandList className="max-h-64">
+          <FreeTextOffer form={form} />
+          {form.filteredInventory.length > 0 && (
+            <CommandGroup heading={t('purchaseOrders.detail.partsGroup')}>
+              {form.filteredInventory.map((item) => (
+                <CommandItem
+                  key={item.id}
+                  onSelect={() => {
+                    form.stagePart(item)
+                    onStaged()
+                  }}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="text-xs font-medium">{item.sku}</div>
+                      <div className="truncate text-xs text-muted-foreground">{item.name}</div>
+                    </div>
+                    <div className="shrink-0 text-right text-xs text-muted-foreground">
+                      <div>
+                        {purchaseCostOf(item) > 0
+                          ? t('purchaseBills.form.suggestionCost', { amount: formatCurrency(purchaseCostOf(item)) })
+                          : t('purchaseBills.form.suggestionCostUnknown')}
+                      </div>
+                      <div>{t('shared.stock', { count: item.quantity_available })}</div>
+                    </div>
+                  </div>
+                </CommandItem>
+              ))}
+            </CommandGroup>
+          )}
+        </CommandList>
+      </Command>
+    </div>
+  )
+}

@@ -427,7 +427,8 @@
   "dateField": {
     "placeholder": "TT.MM.JJJJ",
     "openCalendar": "Kalender öffnen",
-    "invalid": "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben."
+    "invalid": "Bitte ein gültiges Datum im Format TT.MM.JJJJ eingeben.",
+    "outOfRange": "Das Datum liegt außerhalb des erlaubten Bereichs."
   },
   "pdf": {
     "generationFailed": "PDF-Erstellung fehlgeschlagen",
@@ -519,6 +520,7 @@
         "saveDiagnosticsFailed": "Diagnose konnte nicht gespeichert werden",
         "submitFindingFailed": "Feststellung konnte nicht gesendet werden",
         "requestPartFailed": "Teileanfrage konnte nicht gesendet werden",
+        "receivePartFailed": "Teile konnten nicht ausgegeben werden",
         "getUploadPolicyFailed": "Upload-Richtlinie konnte nicht geladen werden",
         "saveMediaFailed": "Medien konnten nicht gespeichert werden",
         "uploadVoiceNoteFailed": "Sprachnotiz konnte nicht hochgeladen werden"

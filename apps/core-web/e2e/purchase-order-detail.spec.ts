@@ -726,3 +726,95 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     });
   });
 });
+
+async function setupQuickAdd(
+  page: import("@playwright/test").Page,
+  part: Record<string, unknown>,
+) {
+  const poId = "po-aut-1552";
+  const vendor = createMockVendor({
+    id: "vendor-1552",
+    name: "Nordteile",
+    supportedBrands: [{ id: 1, name: "Bosch" }],
+  });
+  const order = createMockPurchaseOrder({ id: poId, status: "DRAFT", vendor_id: vendor.id, vendor, items: [] });
+  const json = (body: () => unknown) => (route: import("@playwright/test").Route) =>
+    route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body()) });
+  const errors: string[] = [];
+  const posts: { items: { unitCost: number }[] }[] = [];
+  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
+  page.on("console", (m) => {
+    // The unmocked background endpoints answer 502 from the dev proxy; only app errors count.
+    if (m.type() === "error" && !m.text().startsWith("Failed to load resource")) errors.push(`console: ${m.text()}`);
+  });
+  page.on("response", (r) => {
+    if (r.status() >= 400 && (r.url().includes("/api/purchase-orders") || r.url().includes("/api/inventory"))) errors.push(`http ${r.status()}: ${r.url()}`);
+  });
+  page.on("requestfailed", (r) => {
+    if (r.url().includes("/api/purchase-orders") || r.url().includes("/api/inventory")) errors.push(`requestfailed: ${r.url()}`);
+  });
+
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${poId}/items`), async (route) => {
+    const body = JSON.parse(route.request().postData() || "{}");
+    posts.push(body);
+    order.items = [
+      {
+        id: "line-1",
+        catalog_item_id: part.id as string,
+        quantity: 1,
+        quantity_received: 0,
+        unit_cost: body.items[0].unitCost,
+        catalog_item: { sku: part.sku as string, name: part.name as string },
+      },
+    ] as typeof order.items;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(order) });
+  });
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${poId}`), json(() => order));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(() => createMockListResponse([vendor])));
+  await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(() => createMockListResponse([part])));
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${vendor.id}/unbilled-receipts`), json(() => []));
+
+  await new AutoCorePage(page, DE_FINANCE.purchaseOrders.list.create).navigate(`/purchase-orders/${poId}`);
+  const search = page.getByPlaceholder(DE_FINANCE.purchaseOrders.detail.searchPartsPlaceholder);
+  await search.fill("OF-1007");
+  return { vendor, search, errors, posts };
+}
+
+const oilFilter = (overrides: Record<string, unknown>) => ({
+  ...createMockInventoryItem({ id: "cat-oil", sku: "OF-1007-MAH", name: "Ölfilter", price: 67 }),
+  ...overrides,
+});
+
+test("AUT-1552: WHEN a part is quick-added THEN the vendor purchase price (EK) is suggested and the new line shows it, not the retail price", async ({ page }, testInfo) => {
+  const { search, errors, posts } = await setupQuickAdd(
+    page,
+    oilFilter({ cost_price: 25, vendor_costs: [{ vendor_id: "vendor-1552", last_cost: 17 }] }),
+  );
+  await expect(page.getByText(/^EK .*17,00/)).toBeVisible();
+  await expect(page.getByText(/67,00/)).toHaveCount(0);
+  await testInfo.attach("purchase-order-quick-add-ek-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+
+  await search.press("Enter");
+  await page.getByRole("button", { name: DE_FINANCE.purchaseOrders.detail.addButton }).click();
+  const line = page.getByRole("row").filter({ hasText: "OF-1007-MAH" });
+  await expect(line).toContainText(/17,00/);
+  await expect(line).not.toContainText(/67,00|25,00/);
+  expect(posts[0].items[0].unitCost).toBe(17);
+  await testInfo.attach("purchase-order-quick-add-line-ek-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  expect(errors).toEqual([]);
+});
+
+test("AUT-1552: WHEN a part has no purchase price THEN the suggestion says EK fehlt, a toast explains and nothing is added", async ({ page }, testInfo) => {
+  const { search, errors, posts } = await setupQuickAdd(page, oilFilter({ cost_price: null, vendor_costs: [] }));
+  await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.unitCostMissing)).toBeVisible();
+  await testInfo.attach("purchase-order-quick-add-ek-missing-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  await search.press("Enter");
+  await page.getByRole("button", { name: DE_FINANCE.purchaseOrders.detail.addButton }).click();
+  const toast = page.locator("[data-sonner-toast]").filter({ hasText: DE_FINANCE.purchaseOrders.detail.toast.unitCostMissing });
+  await expect(toast).toHaveAttribute("data-mounted", "true");
+  await expect(toast).toBeVisible();
+  await expect.poll(() => toast.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  expect(posts).toEqual([]);
+  await testInfo.attach("purchase-order-quick-add-ek-missing-toast-de-1280", { body: await page.screenshot(), contentType: "image/png" });
+  expect(errors).toEqual([]);
+});

@@ -25,9 +25,13 @@ describe('InvoicesService', () => {
   const tx = {
     $queryRaw: jest.fn().mockResolvedValue([]),
     invoice: {
+      count: jest.fn().mockResolvedValue(0),
       create: jest.fn(),
       findFirst: jest.fn(),
       updateMany: jest.fn(),
+    },
+    financeSettings: {
+      findFirst: jest.fn().mockResolvedValue(null),
     },
     invoiceItem: {
       updateMany: jest.fn(),
@@ -154,7 +158,7 @@ describe('InvoicesService', () => {
       vehicle_id: 'vehicle-1',
       notes: null,
       status: WorkshopOrderStatus.COMPLETED,
-      invoice: null,
+      invoices: [],
       tasks: [
         {
           line_items: [

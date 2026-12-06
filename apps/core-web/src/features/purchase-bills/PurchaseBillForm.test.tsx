@@ -4,7 +4,10 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 registerGermanUiForTests()
+import { useCurrentRecordActions } from '@/features/actions/use-current-record-actions'
+import { MemoryRouter } from 'react-router-dom'
 import { PurchaseBillForm } from './PurchaseBillForm'
+import { getFreeTextCandidate } from './hooks/usePurchaseBillForm'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
 import * as vendorApi from '@/api/vendors'
@@ -12,6 +15,10 @@ import * as inventoryApi from '@/api/inventory'
 import type { PurchaseInvoice } from '@/api/types'
 import { formattedCurrencyPattern } from '@/test/format-assertions'
 
+vi.mock('@/access/use-access', async () => {
+  const { accessForRole } = await import('@/access/test-access')
+  return { useAccess: () => accessForRole('ADMIN') }
+})
 vi.mock('@/api/usePurchaseInvoices')
 vi.mock('@/api/vendors')
 vi.mock('@/api/inventory')
@@ -59,11 +66,13 @@ describe('PurchaseBillForm Characterization', () => {
     asMock(purchaseApi.useDeletePurchaseInvoiceLine).mockReturnValue({ mutateAsync: vi.fn() })
   })
 
-  const renderComponent = () => {
+  const renderComponent = (url = '/purchase-bills/bill-1') => {
     return render(
-      <QueryClientProvider client={queryClient}>
-        <PurchaseBillForm initialData={mockInitialData as unknown as PurchaseInvoice} onSuccess={vi.fn()} onCancel={vi.fn()} />
-      </QueryClientProvider>
+      <MemoryRouter initialEntries={[url]}>
+        <QueryClientProvider client={queryClient}>
+          <PurchaseBillForm initialData={mockInitialData as unknown as PurchaseInvoice} onSuccess={vi.fn()} onCancel={vi.fn()} />
+        </QueryClientProvider>
+      </MemoryRouter>
     )
   }
 
@@ -105,5 +114,99 @@ describe('PurchaseBillForm Characterization', () => {
     expect(within(itemsCard as HTMLElement).getByText(formattedCurrencyPattern(100))).toBeInTheDocument()
     expect(within(taxCard as HTMLElement).getByText(formattedCurrencyPattern(20))).toBeInTheDocument()
     expect(within(totalCard as HTMLElement).getByText(formattedCurrencyPattern(120))).toBeInTheDocument()
+  })
+
+  it('adds no free line when Enter is pressed while the search is still debouncing', async () => {
+    const updateMutation = vi.fn().mockResolvedValue({ id: 'bill-1' })
+    asMock(purchaseApi.useUpdatePurchaseInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
+    renderComponent()
+
+    const search = screen.getByPlaceholderText(deFinance.purchaseBills.form.searchPartsPlaceholder)
+    fireEvent.change(search, { target: { value: 'OF-1234' } })
+    fireEvent.keyDown(search, { key: 'Enter' })
+
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(updateMutation).not.toHaveBeenCalled()
+  })
+
+  it('adds no free line while the article search is loading', async () => {
+    asMock(vendorApi.useVendor).mockReturnValue({
+      data: { id: 'vendor-1', name: 'Vendor One', supportedBrands: [{ id: 1, name: 'Bosch' }] },
+      isLoading: false,
+    })
+    asMock(inventoryApi.useInventory).mockReturnValue({ data: undefined, isFetching: true })
+    renderComponent()
+
+    const search = screen.getByPlaceholderText(deFinance.purchaseBills.form.searchPartsPlaceholder)
+    fireEvent.change(search, { target: { value: 'OF-1234' } })
+    await new Promise((resolve) => setTimeout(resolve, 400))
+    fireEvent.keyDown(search, { key: 'Enter' })
+
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+    expect(screen.queryByText(/als freie Position/)).toBeNull()
+  })
+})
+
+describe('PurchaseBillForm Cmd+K quick cost (AUT-1527)', () => {
+  function Probe() {
+    const items = useCurrentRecordActions({ entity: 'purchase_bill', id: 'bill-1' })
+    return <ul>{items.map((item) => <li key={item.id}>{item.id}</li>)}</ul>
+  }
+
+  function mountForm() {
+    asMock(purchaseApi.useUnbilledReceipts).mockReturnValue({ data: [], isLoading: false })
+    asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [] }, isLoading: false })
+    asMock(vendorApi.useVendor).mockReturnValue({ data: { id: 'vendor-1', name: 'Vendor One' }, isLoading: false })
+    asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [] }, isLoading: false })
+    asMock(purchaseApi.useCreatePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn() })
+    asMock(purchaseApi.useUpdatePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(purchaseApi.usePostPurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn() })
+    asMock(purchaseApi.useDeletePurchaseInvoiceLine).mockReturnValue({ mutateAsync: vi.fn() })
+    const tree = (showForm: boolean) => (
+      <MemoryRouter>
+        <QueryClientProvider client={new QueryClient()}>
+          <Probe />
+          {showForm && (
+            <PurchaseBillForm initialData={mockInitialData as unknown as PurchaseInvoice} onSuccess={vi.fn()} onCancel={vi.fn()} />
+          )}
+        </QueryClientProvider>
+      </MemoryRouter>
+    )
+    return { tree, ...render(tree(true)) }
+  }
+
+  it('publishes the quick costs while the form is mounted and withdraws them when it is gone (booked bill)', async () => {
+    const { tree, rerender } = mountForm()
+    expect(await screen.findByText('purchaseBill.quickCostDeposit')).toBeInTheDocument()
+    expect(screen.getAllByRole('listitem')).toHaveLength(3)
+
+    rerender(tree(false))
+    expect(screen.queryAllByRole('listitem')).toHaveLength(0)
+  })
+})
+
+describe('getFreeTextCandidate', () => {
+  const settled = {
+    searchQuery: ' Fracht ',
+    debouncedSearchQuery: 'Fracht',
+    isInventoryFetching: false,
+    matchCount: 0,
+    hasStagedItem: false,
+  }
+
+  it('returns the trimmed text once the search settled without a match', () => {
+    expect(getFreeTextCandidate(settled)).toBe('Fracht')
+  })
+
+  it.each([
+    ['debouncing', { debouncedSearchQuery: '' }],
+    ['stale debounce', { debouncedSearchQuery: 'Frac' }],
+    ['loading', { isInventoryFetching: true }],
+    ['article matches', { matchCount: 2 }],
+    ['article staged', { hasStagedItem: true }],
+    ['blank text', { searchQuery: '  ', debouncedSearchQuery: '' }],
+  ])('returns null while %s', (_name, override) => {
+    expect(getFreeTextCandidate({ ...settled, ...override })).toBeNull()
   })
 })

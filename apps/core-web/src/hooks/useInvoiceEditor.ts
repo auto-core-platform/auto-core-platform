@@ -16,8 +16,8 @@ export interface InvoiceEditorItem {
 
 export function useInvoiceEditor() {
     const [customer, setCustomer] = useState<Customer | null>(null)
-    const [date, setDate] = useState<Date>(new Date())
-    const [dueDate, setDueDate] = useState<Date>(() => {
+    const [date, setDate] = useState<Date | null>(new Date())
+    const [dueDate, setDueDate] = useState<Date | null>(() => {
         const d = new Date()
         d.setDate(d.getDate() + 14)
         return d
@@ -69,8 +69,8 @@ export function useInvoiceEditor() {
 
     const hydrateFromSnapshot = useCallback((snapshot: {
         customer: Customer | null
-        date: Date
-        dueDate: Date
+        date: Date | null
+        dueDate: Date | null
         items: InvoiceEditorItem[]
     }) => {
         setCustomer(snapshot.customer)
@@ -80,8 +80,8 @@ export function useInvoiceEditor() {
     }, [])
 
     const isValid = useMemo(() => {
-        return !!customer && items.length > 0 && items.every(i => !invoiceLineHasError(i)) && !invoiceTotalIsNegative(items)
-    }, [customer, items])
+        return !!customer && !!date && !!dueDate && items.length > 0 && items.every(i => !invoiceLineHasError(i)) && !invoiceTotalIsNegative(items)
+    }, [customer, date, dueDate, items])
 
     return {
         customer,

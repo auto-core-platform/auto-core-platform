@@ -18,6 +18,7 @@ import {
   type ReservationSliceState,
 } from '../parts-requisition/parts-requisition.helpers.js';
 import type { ReplaceWorkshopTaskLineItemsDto } from './dto/replace-workshop-task-line-items.dto.js';
+import { customerSharePctFor } from './workshop-cost-bearer.helpers.js';
 import {
   partExecutionStatusForNewLine,
   resolveWorkshopLineItemType,
@@ -479,6 +480,11 @@ export function buildNewTaskLineItemRecord(
     standard_aw: isLabor ? toDecimalOrNull(item.standardAw) : null,
     actual_hours: isLabor ? toDecimalOrNull(item.actualHours) : null,
     internal_cost_rate: isLabor ? toDecimalOrNull(item.internalCostRate) : null,
+    cost_bearer: item.costBearer ?? null,
+    customer_share_pct: customerSharePctFor(
+      item.costBearer,
+      item.customerSharePct,
+    ),
   };
 }
 
@@ -580,6 +586,20 @@ export function derivePartExecutionStatusMap(
   return partExecutionStatusById;
 }
 
+function assignCostBearerLineFields(
+  data: Prisma.WorkshopTaskLineItemUncheckedUpdateManyInput,
+  item: ExistingLineItemToUpdate,
+): void {
+  if (item.costBearer === undefined) {
+    return;
+  }
+  data.cost_bearer = item.costBearer;
+  data.customer_share_pct = customerSharePctFor(
+    item.costBearer,
+    item.customerSharePct,
+  );
+}
+
 function assignLaborLineFields(
   data: Prisma.WorkshopTaskLineItemUncheckedUpdateManyInput,
   item: ExistingLineItemToUpdate,
@@ -609,6 +629,7 @@ export function buildExistingLineItemUpdateData(
     ...workshopLinePrice(item, previousPrice),
   };
   assignLaborLineFields(data, item);
+  assignCostBearerLineFields(data, item);
   if (item.type === WorkshopLineItemType.PART && partStatus) {
     data.part_execution_status = partStatus;
   }

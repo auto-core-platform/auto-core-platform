@@ -23,6 +23,7 @@ import {
   findWorkshopOrderForDraftInvoice,
   type WorkshopOrderForDraftInvoice,
 } from './invoice-creation.helpers.js';
+import { hasNonCustomerCostBearer } from './invoice-split.helpers.js';
 import { InvoicesService } from './invoices.service.js';
 import {
   loadShopSuppliesSettings,
@@ -241,6 +242,13 @@ export class InvoiceWorkshopDraftProposeService {
       throw new ConflictException(
         'Stock-prep workshop orders cannot be invoiced to a customer',
       );
+    }
+    if (hasNonCustomerCostBearer(order.tasks ?? [])) {
+      throw new ConflictException({
+        code: 'SPLIT_INVOICING_USE_APP',
+        message:
+          'Order has lines with another cost bearer than CUSTOMER: create the invoices in the app.',
+      });
     }
     const orderSiteId = assertOrderInvoiceable(order);
     const shopSupplies = await loadShopSuppliesSettings(

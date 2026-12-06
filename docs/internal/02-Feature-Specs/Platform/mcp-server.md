@@ -72,7 +72,7 @@ One row per registered tool, checked against the registry by Jest (`mcp-docs-cov
 | `list_price_lists` | AUTO | `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-460 |
 | `list_margin_rules` | AUTO | `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-460 |
 | `get_workshop_kpi_report` | AUTO | `from`, `to`, `site_id?` | KPI totals | AUT-461 |
-| `get_revenue_report` | AUTO | `from`, `to`, `site_id?`, `compare_previous?` | `totals`, `by_source`, `by_revenue_group` | AUT-461 |
+| `get_revenue_report` | AUTO | `from`, `to`, `site_id?`, `compare_previous?` | `totals`, `by_source`, `by_revenue_group`, `by_cost_bearer` | AUT-461 |
 | `list_pickerl_due` | AUTO | `window?`, `pageSize?`, `cursor?` | page: `data`, `meta` | AUT-461 |
 | `get_nova_preview` | AUTO | `vehicle_id`, `net_price_eur` | `nova_eur`, `rate_percent`, `note` | AUT-461 |
 | `check_contact_permission` | AUTO | `customer_id`, `purpose`, `channel`, `controller_legal_entity_id?` | `allowed`, `reason` | AUT-605 |

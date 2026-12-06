@@ -163,6 +163,7 @@ export type PermissionId =
   | 'margin_rule.update'
   | 'mechanic.finding.submit'
   | 'mechanic.media.upload'
+  | 'mechanic.part.receive'
   | 'mechanic.part.request'
   | 'mechanic.queue.read'
   | 'mechanic.task.checklist.read'

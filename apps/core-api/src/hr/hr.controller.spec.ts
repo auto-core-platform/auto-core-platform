@@ -6,6 +6,7 @@ import {
   LeaveRequestStatus,
 } from '@prisma/client';
 import { HrController } from './hr.controller.js';
+import { HrAttendanceCorrectionService } from './hr-attendance-correction.service.js';
 import { HrAttendanceService } from './hr-attendance.service.js';
 import { HrLeaveService } from './hr-leave.service.js';
 import { HrWorkScheduleService } from './hr-work-schedule.service.js';
@@ -20,6 +21,7 @@ describe('HrController', () => {
     getAttendance: jest.Mock;
     punchEmployee: jest.Mock;
   };
+  let correctionService: { cancel: jest.Mock; correct: jest.Mock };
   let leaveService: {
     getMyLeave: jest.Mock;
     createMyLeave: jest.Mock;
@@ -44,6 +46,7 @@ describe('HrController', () => {
       getAttendance: jest.fn(),
       punchEmployee: jest.fn(),
     };
+    correctionService = { cancel: jest.fn(), correct: jest.fn() };
     leaveService = {
       getMyLeave: jest.fn(),
       createMyLeave: jest.fn(),
@@ -63,12 +66,33 @@ describe('HrController', () => {
       controllers: [HrController],
       providers: [
         { provide: HrAttendanceService, useValue: attendanceService },
+        { provide: HrAttendanceCorrectionService, useValue: correctionService },
         { provide: HrLeaveService, useValue: leaveService },
         { provide: HrWorkScheduleService, useValue: workScheduleService },
       ],
     }).compile();
 
     controller = module.get<HrController>(HrController);
+  });
+
+  it('POST /api/hr/attendance/:eventId/cancel and /correct delegate to the correction service', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    correctionService.cancel.mockResolvedValue({ state: 'CLOCKED_OUT' });
+    correctionService.correct.mockResolvedValue({ state: 'CLOCKED_OUT' });
+
+    await controller.cancelAttendance(id, { reason: 'Falsch gestempelt' });
+    await controller.correctAttendance(id, {
+      occurredAt: '2026-08-21T14:30:00Z',
+      reason: 'Vergessen',
+    });
+
+    expect(correctionService.cancel).toHaveBeenCalledWith(id, {
+      reason: 'Falsch gestempelt',
+    });
+    expect(correctionService.correct).toHaveBeenCalledWith(id, {
+      occurredAt: '2026-08-21T14:30:00Z',
+      reason: 'Vergessen',
+    });
   });
 
   it('GET /api/hr/me returns profile and clockState', async () => {

@@ -50,6 +50,21 @@ export class AttendanceEventResponseDto {
 
   @ApiProperty()
   createdAt!: Date;
+
+  @ApiPropertyOptional({ type: String, format: 'uuid', nullable: true })
+  correctsEventId!: string | null;
+
+  @ApiProperty()
+  voided!: boolean;
+
+  @ApiPropertyOptional({ type: String, nullable: true })
+  voidReason!: string | null;
+
+  @ApiPropertyOptional({ type: String, format: 'date-time', nullable: true })
+  voidedAt!: Date | null;
+
+  @ApiProperty()
+  needsReview!: boolean;
 }
 
 export class ClockResponseDto {

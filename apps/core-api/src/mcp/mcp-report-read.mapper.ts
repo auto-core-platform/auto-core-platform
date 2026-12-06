@@ -170,6 +170,10 @@ function toMcpRevenueReportCore(
       name: row.name,
       ...formatRevenueAmounts(row),
     })),
+    by_cost_bearer: report.by_cost_bearer.map((row) => ({
+      cost_bearer: row.cost_bearer,
+      ...formatRevenueAmounts(row),
+    })),
     invoice_count: report.invoice_count,
   };
 }
