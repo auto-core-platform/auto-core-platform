@@ -6,6 +6,7 @@ import { VEHICLE_VIN_INVALID_CODE } from '../src/vehicle/vehicle-identity.util.j
 import { PrismaService } from '../src/prisma/prisma.service.js';
 import {
   cleanupTestTenantGraph,
+  createTenantAwarePrisma,
   createTestAuthToken,
   createTestTenant,
 } from './tenant-test-utils.js';
@@ -14,6 +15,7 @@ import { teardownTestApp } from './test-lifecycle.js';
 describe('Vehicle VIN validation (e2e)', () => {
   let app: INestApplication;
   let basePrisma: PrismaService;
+  let prisma: PrismaService;
   let tenantId: string;
   let authToken: string;
 
@@ -24,6 +26,7 @@ describe('Vehicle VIN validation (e2e)', () => {
     basePrisma = app.get(PrismaService);
     const tenant = await createTestTenant(basePrisma, 'vehicle-vin');
     tenantId = tenant.tenantId;
+    prisma = createTenantAwarePrisma(basePrisma, tenantId);
     authToken = createTestAuthToken(app.get(AuthService), tenant);
   });
 
@@ -49,14 +52,14 @@ describe('Vehicle VIN validation (e2e)', () => {
   });
 
   it('rejects a canonical VIN against a legacy spaced row', async () => {
-    await basePrisma.vehicle.create({
+    await prisma.vehicle.create({
       data: { ...base, tenant_id: tenantId, vin: 'WVW ZZZ 1KZ 8W 777777' },
     });
     await post('WVWZZZ1KZ8W777777').expect(409);
   });
 
   it('allows editing other fields of a vehicle with a short legacy VIN', async () => {
-    const legacy = await basePrisma.vehicle.create({
+    const legacy = await prisma.vehicle.create({
       data: { ...base, tenant_id: tenantId, vin: 'OLD-VIN-123' },
     });
     const res = await request(app.getHttpServer())
