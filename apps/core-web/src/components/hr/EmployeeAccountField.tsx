@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 
 import type { Employee } from '@/api/employees'
 import type { TenantMember } from '@/api/tenant-members'
+import { StatusBadge } from '@/components/status/StatusBadge'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { memberLabel, NO_ACCOUNT_VALUE, selectableMembers } from '@/components/hr/employee-account'
@@ -79,9 +80,9 @@ export function EmployeeAccountField({
         <p className='text-xs text-muted-foreground'>{t('employees.account.empty')}</p>
       ) : null}
       {isMechanicWithoutAccount(employee) ? (
-        <p className='rounded-md border border-warning/30 bg-warning/10 px-2 py-1 text-xs font-medium text-warning' data-testid='employee-account-warning' role='status'>
-          {t('employees.account.mechanicWithoutAccount')}
-        </p>
+        <div data-testid='employee-account-warning' role='status'>
+          <StatusBadge status='PAUSED' label={t('employees.account.mechanicWithoutAccount')} className='h-auto whitespace-normal' />
+        </div>
       ) : null}
     </div>
   )
@@ -96,9 +97,9 @@ export function EmployeeAccountCell({ employee, accountLabels }: { employee: Emp
     <div className='space-y-0.5 text-xs'>
       <span>{text}</span>
       {isMechanicWithoutAccount(employee) ? (
-        <p className='text-warning' data-testid='employee-account-row-warning'>
-          {t('employees.account.mechanicShort')}
-        </p>
+        <div data-testid='employee-account-row-warning'>
+          <StatusBadge status='PAUSED' label={t('employees.account.mechanicShort')} className='whitespace-normal' />
+        </div>
       ) : null}
     </div>
   )
