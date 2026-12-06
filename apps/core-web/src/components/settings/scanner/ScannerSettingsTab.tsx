@@ -28,6 +28,7 @@ import { InfoHint } from '@/components/ui/info-hint'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { getErrorMessage } from '@/lib/error-utils'
+import { ScannerDuplicateWritesSection } from './ScannerDuplicateWritesSection'
 import { ScannerIntegrationCard } from './ScannerIntegrationCard'
 import { ScannerSecretsDialog } from './ScannerSecretsDialog'
 
@@ -141,6 +142,8 @@ export function ScannerSettingsTab() {
           onRevoke={(target) => setConfirm({ kind: 'revoke', integration: target })}
         />
       ))}
+
+      <ScannerDuplicateWritesSection />
 
       <CreateIntegrationDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={setSecrets} />
       <ScannerSecretsDialog secrets={secrets} onClose={() => setSecrets(null)} />

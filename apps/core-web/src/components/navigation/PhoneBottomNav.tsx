@@ -51,20 +51,25 @@ type PhoneBottomNavProps = {
   create: { label: string; onSelect: () => void; disabled?: boolean }
   /** Slots right of the central create button. */
   end: PhoneNavEntry[]
+  /** Keep the bar on tablets too (md and up), for shells without a sidebar. */
+  alwaysVisible?: boolean
 }
 
 /**
- * Fixed bar below md (768px). Pages reserve its height through `--phone-nav-h`, which index.css sets
- * only while a `[data-phone-nav]` element is mounted.
+ * Fixed bar below md (768px), or at every width with `alwaysVisible`. Pages reserve its height through
+ * `--phone-nav-h`, which index.css sets only while a `[data-phone-nav]` element is mounted.
  */
-export function PhoneBottomNav({ start, create, end }: PhoneBottomNavProps) {
+export function PhoneBottomNav({ start, create, end, alwaysVisible = false }: PhoneBottomNavProps) {
   const { t } = useTranslation('nav')
 
   return (
     <nav
       aria-label={t('phoneNav.aria')}
-      data-phone-nav="true"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom,0px)] md:hidden"
+      data-phone-nav={alwaysVisible ? 'always' : 'true'}
+      className={cn(
+        'fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom,0px)]',
+        !alwaysVisible && 'md:hidden',
+      )}
     >
       <div className="flex h-14 items-center px-[env(safe-area-inset-left,0px)]">
         {start.map((entry) => (

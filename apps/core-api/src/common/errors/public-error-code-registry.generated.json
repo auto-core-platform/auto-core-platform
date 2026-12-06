@@ -2021,6 +2021,10 @@
       "public": true,
       "params": []
     },
+    "PURCHASE_INVOICE_QUANTITY_NOT_POSITIVE": {
+      "public": true,
+      "params": []
+    },
     "PUSH_MESSAGE_REJECTED": {
       "public": false,
       "params": []

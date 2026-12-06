@@ -542,11 +542,25 @@
       "navigate": "↑/↓ Umsatz wählen",
       "select": "1–3 Vorschlag",
       "confirm": "Enter Bestätigen",
-      "ignore": "I Ignorieren"
+      "ignore": "I Ignorieren",
+      "search": "/ Rechnung suchen"
     },
     "aria": {
       "transactionsList": "Offene Bankumsätze",
       "uploadInput": "Kontoauszug-Datei auswählen"
+    },
+    "manual": {
+      "heading": "Andere Rechnung suchen",
+      "searchLabel": "Rechnung suchen",
+      "placeholder": "Nummer, Kunde oder Betrag",
+      "searching": "Suche läuft…",
+      "noResults": "Keine offene Rechnung gefunden.",
+      "searchFailed": "Suche fehlgeschlagen.",
+      "selected": "Gewählt: {{number}}",
+      "clear": "Auswahl aufheben",
+      "amountLabel": "Betrag (€)",
+      "amountInvalid": "Gültigen Betrag eingeben.",
+      "amountTooHigh": "Maximal {{max}} (Überweisungsrest oder offener Betrag)."
     }
   },
   "legacyOpenItems": {
