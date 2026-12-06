@@ -37202,6 +37202,16 @@
               "$ref": "#/components/schemas/BoardTaskDto"
             }
           },
+          "scheduledStartAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
+          "scheduledEndAt": {
+            "format": "date-time",
+            "type": "string",
+            "nullable": true
+          },
           "createdAt": {
             "format": "date-time",
             "type": "string"

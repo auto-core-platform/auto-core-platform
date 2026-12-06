@@ -1,7 +1,7 @@
 import { useDraggable } from '@dnd-kit/core'
 import { useTranslation } from 'react-i18next'
 import { GripVertical } from 'lucide-react'
-import type { SyntheticEvent } from 'react'
+import { useEffect, useState, type SyntheticEvent } from 'react'
 import { StatusBadge, formatStatusLabel } from '@/components/status/StatusBadge'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
@@ -13,6 +13,12 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { cn } from '@/lib/utils'
+import {
+  type BoardScheduleDelay,
+  formatBoardScheduleWindow,
+  getBoardScheduleDelay,
+  splitOverdueDuration,
+} from '@/pages/workshop/workshop-board-schedule'
 import type {
   BoardAssignmentTarget,
   BoardOrder,
@@ -53,6 +59,64 @@ function getCustomerName(order: BoardOrder, dealerStockLabel: string): string {
 // trigger and its menu stop those events before they reach the draggable root.
 function stopEventFromStartingDrag(event: SyntheticEvent) {
   event.stopPropagation()
+}
+
+function useNowMinute(): number {
+  const [nowMs, setNowMs] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000)
+    return () => window.clearInterval(timer)
+  }, [])
+  return nowMs
+}
+
+function useDelayLabel(delay: BoardScheduleDelay | null): string | null {
+  const { t } = useTranslation('workshop')
+  if (!delay) return null
+  if (delay.kind === 'startMissed') return t('orderCard.scheduleStartMissed')
+  const { unit, count } = splitOverdueDuration(delay.minutes)
+  if (unit === 'days') return t('orderCard.scheduleOverdueDays', { count })
+  if (unit === 'hours') return t('orderCard.scheduleOverdueHours', { count })
+  return t('orderCard.scheduleOverdueMinutes', { count })
+}
+
+function ScheduleDelayBadge({ delay }: { delay: BoardScheduleDelay }) {
+  const label = useDelayLabel(delay)
+  const tone =
+    delay.kind === 'overdue'
+      ? 'border-destructive/40 bg-destructive/10 text-destructive'
+      : 'border-warning/40 bg-warning/10 text-warning'
+  return (
+    <span
+      data-testid="order-schedule-delay"
+      className={cn('inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium leading-none', tone)}
+    >
+      {label}
+    </span>
+  )
+}
+
+function OrderSchedule({ order }: { order: BoardOrder }) {
+  const { t } = useTranslation('workshop')
+  const nowMs = useNowMinute()
+  const windowLabel = formatBoardScheduleWindow(order, nowMs)
+  const delay = getBoardScheduleDelay(order, nowMs)
+  if (!windowLabel && !delay) return null
+
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-1.5">
+      {windowLabel ? (
+        <span
+          data-testid="order-schedule-window"
+          aria-label={t('orderCard.scheduleWindowAria', { window: windowLabel })}
+          className="text-xs font-medium text-foreground tabular-nums"
+        >
+          {windowLabel}
+        </span>
+      ) : null}
+      {delay ? <ScheduleDelayBadge delay={delay} /> : null}
+    </div>
+  )
 }
 
 export function WorkshopOrderCardContent({
@@ -116,6 +180,8 @@ export function WorkshopOrderCardContent({
           <span className="ml-1 font-medium text-muted-foreground">· {order.vehicle.plate}</span>
         )}
       </p>
+
+      <OrderSchedule order={order} />
 
       {/* Badges and quick assign */}
       <div className="flex items-center gap-1.5 mt-2 flex-wrap">

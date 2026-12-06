@@ -411,7 +411,12 @@
     "assign": "Assign",
     "assignAria": "Assign {{orderNumber}}",
     "assignTo": "Assign to",
-    "dealerStock": "Dealer stock"
+    "dealerStock": "Dealer stock",
+    "scheduleOverdueMinutes": "Overdue by {{count}} min",
+    "scheduleOverdueHours": "Overdue by {{count}} h",
+    "scheduleOverdueDays": "Overdue by {{count}} d",
+    "scheduleStartMissed": "Start missed",
+    "scheduleWindowAria": "Scheduled {{window}}"
   },
   "planner": {
     "viewMode": {

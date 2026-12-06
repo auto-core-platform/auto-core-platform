@@ -1,5 +1,6 @@
 import type { BoardViewMode } from '@/components/workshop/BoardViewToggle'
 import type { BoardAssignmentTarget, BoardOrder, WorkshopResourcesResponse } from '@/api/workshop'
+import { sortOrdersByScheduledStart } from './workshop-board-schedule'
 import { WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID } from './workshop-board-announcements'
 
 export type WorkshopBoardColumnModel = {
@@ -33,8 +34,10 @@ export function buildWorkshopBoardColumns(
   const resourceCols = resourceList.map((resource) => ({
     id: resource.id,
     label: resource.name,
-    orders: orders.filter((order) =>
-      viewMode === 'mechanic' ? order.mechanicId === resource.id : order.bayId === resource.id,
+    orders: sortOrdersByScheduledStart(
+      orders.filter((order) =>
+        viewMode === 'mechanic' ? order.mechanicId === resource.id : order.bayId === resource.id,
+      ),
     ),
   }))
 
@@ -44,6 +47,6 @@ export function buildWorkshopBoardColumns(
 
   return [
     ...resourceCols,
-    { id: WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID, label: unassignedLabel, orders: unassignedOrders },
+    { id: WORKSHOP_BOARD_UNASSIGNED_COLUMN_ID, label: unassignedLabel, orders: sortOrdersByScheduledStart(unassignedOrders) },
   ]
 }
