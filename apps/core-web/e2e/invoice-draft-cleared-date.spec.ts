@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
+import { mockScopeContextHandshake } from './utils/scope-context-handshake'
 import { AutoCorePage } from './pom/AutoCorePage'
 import deSales from '../../../locales/de/sales.json' with { type: 'json' }
 import enSales from '../../../locales/en/sales.json' with { type: 'json' }
@@ -39,14 +40,24 @@ async function mockJson(page: Page, path: string, body: unknown) {
 
 async function openDraft(page: Page, locale: 'de' | 'en') {
   const pageErrors: string[] = []
+  const consoleErrors: string[] = []
+  const failedRequests: string[] = []
+  const httpErrors: string[] = []
   page.on('pageerror', (error) => pageErrors.push(error.message))
+  page.on('console', (message) => message.type() === 'error' && consoleErrors.push(message.text()))
+  page.on('requestfailed', (request) => failedRequests.push(`${request.method()} ${request.url()}`))
+  page.on('response', (response) => response.status() >= 400 && httpErrors.push(`${response.status()} ${response.url()}`))
   await page.addInitScript(([key, lang]) => localStorage.setItem(key, lang), [UI_LANGUAGE_STORAGE_KEY, locale])
+  await mockScopeContextHandshake(page)
+  await mockJson(page, '/api/me/sites', [])
+  await mockJson(page, '/api/saved-views', { data: [] })
+  await mockJson(page, '/api/inventory', { data: [], total: 0 })
   await mockJson(page, `/api/sales/invoices/${INVOICE_ID}`, draft)
   await mockJson(page, '/api/sales-orders/so-1584', { id: 'so-1584', status: 'CONFIRMED', items: [] })
   await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
   const copy = locale === 'de' ? deSales : enSales
   await expect(page.getByRole('heading', { name: copy.invoices.draft.title })).toBeVisible()
-  return { copy, pageErrors }
+  return { copy, pageErrors, consoleErrors, failedRequests, httpErrors }
 }
 
 test.describe('Invoice draft date fields (AUT-1584)', () => {
@@ -54,7 +65,7 @@ test.describe('Invoice draft date fields (AUT-1584)', () => {
     for (const [label, field] of [['due date', 'dueDate'], ['invoice date', 'invoiceDate']] as const) {
       test(`WHEN the ${label} is cleared at ${width}px (${locale}) THEN a field error shows and finalize is disabled`, async ({ page }, testInfo) => {
         await page.setViewportSize({ width, height: 812 })
-        const { copy, pageErrors } = await openDraft(page, locale)
+        const { copy, pageErrors, consoleErrors, failedRequests, httpErrors } = await openDraft(page, locale)
 
         await page.getByLabel(copy.invoices.draft[field], { exact: true }).fill('')
 
@@ -62,6 +73,10 @@ test.describe('Invoice draft date fields (AUT-1584)', () => {
         await expect(page.getByRole('alert').filter({ hasText: copy.invoices.draft.dateRequired })).toBeVisible()
         await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
         expect(pageErrors).toEqual([])
+        expect(httpErrors).toEqual([])
+        expect(consoleErrors).toEqual([])
+        expect(failedRequests).toEqual([])
+        expect(httpErrors).toEqual([])
         if (width < 600) {
           // The header's finalize button overflows on a phone independently of this ticket, so only the date fields are measured.
           for (const name of [copy.invoices.draft.invoiceDate, copy.invoices.draft.dueDate]) {
