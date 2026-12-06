@@ -100,6 +100,8 @@ export function WorkshopOrderIntakeDialog({
   // Counts attempts and resets, so a request that finishes after the dialog was reset cannot store its conflict.
   const attemptRef = useRef(0)
   const initialVehicleQuery = useVehicle<ExistingVehicle>(initialVehicleId ?? '')
+  const [foundVehicleId, setFoundVehicleId] = useState('')
+  const foundVehicleQuery = useVehicle<ExistingVehicle>(foundVehicleId)
 
   useEffect(() => {
     if (!open || workshopNamespaceReady) return
@@ -113,6 +115,14 @@ export function WorkshopOrderIntakeDialog({
     setSearch(initialVehicleQuery.data.plate ?? '')
     setNotes(pickerlMode ? t('orderIntake.pickerlNotesDefault') : '')
   }, [open, initialVehicleQuery.data, pickerlMode, t])
+
+  // A new vehicle's VIN already exists: continue with that vehicle on the existing-vehicle tab.
+  useEffect(() => {
+    if (!open || !foundVehicleQuery.data) return
+    setActiveTab('existing')
+    setSelectedVehicle(foundVehicleQuery.data)
+    setSearch(foundVehicleQuery.data.plate ?? '')
+  }, [open, foundVehicleQuery.data])
 
   useEffect(() => {
     const timer = setTimeout(() => setDebouncedSearch(search), 250)
@@ -204,6 +214,7 @@ export function WorkshopOrderIntakeDialog({
         toastSuccess: (message) => toast.success(message),
         onNavigateCreated: (orderId, message) => openCreatedOrder(orderId, message),
         toastError: (message) => toast.error(message),
+        onVehicleExists: setFoundVehicleId,
         onConflict: setExistingOrderConflict,
         onPendingFailed: (localId, failure) => onPendingOrderFailed?.(localId, failure),
       },

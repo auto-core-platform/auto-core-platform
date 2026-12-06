@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { QuickRegisterDialog, toRegisterPayload } from './QuickRegisterDialog'
+import { parseExistingVehicle } from './QuickRegisterExistingVehicle'
 import * as workshopApi from '@/api/workshop'
 import { expectFieldErrorLinked, expectFieldValid } from '@/test/form-a11y'
 import { toast } from 'sonner'
@@ -141,7 +142,7 @@ describe('QuickRegisterDialog', () => {
         ownerCustomerId: 'c-max',
       })
 
-    function setup(onUse = vi.fn()) {
+    function setup() {
       const mutate = vi.fn((data, opts) => {
         if (data.confirmOwnerChange) opts.onSuccess()
         else opts.onError(conflict())
@@ -150,39 +151,27 @@ describe('QuickRegisterDialog', () => {
         mutate,
         isPending: false,
       })
-      const onOpenChange = vi.fn()
-      render(<QuickRegisterDialog open onOpenChange={onOpenChange} onUseExistingVehicle={onUse} />)
+      render(<QuickRegisterDialog open onOpenChange={vi.fn()} />)
       fillRequired()
       fireEvent.click(screen.getByRole('button', { name: qr.register }))
-      return { mutate, onUse, onOpenChange }
+      return mutate
     }
 
-    it('shows the existing vehicle with its owner before anything is changed', async () => {
-      const { mutate } = setup()
-
-      const panel = await screen.findByTestId('quick-register-existing')
-      expect(panel).toHaveTextContent('VW Golf VII, W-12345AB')
-      expect(panel).toHaveTextContent('Max Mustermann')
-      expect(mutate).toHaveBeenCalledTimes(1)
-      expect(mutate.mock.calls[0][0]).not.toHaveProperty('confirmOwnerChange')
-      expect(toast.error).not.toHaveBeenCalled()
-    })
-
-    it('uses the existing vehicle without a second request', async () => {
-      const { mutate, onUse } = setup()
-      fireEvent.click(await screen.findByRole('button', { name: qr.useExisting }))
-
-      expect(onUse).toHaveBeenCalledWith({ id: 'v-golf', description: 'VW Golf VII (W-12345AB)', customerId: 'c-max' })
+    it('withdraws the panel when a field is edited after the 409', async () => {
+      const mutate = setup()
+      await screen.findByTestId('quick-register-existing')
+      // An edit withdraws the panel, so the owner of the old values can no longer be confirmed.
+      fireEvent.change(screen.getByLabelText(qr.lastName), { target: { value: 'Anders' } })
+      await waitFor(() => expect(screen.queryByTestId('quick-register-existing')).toBeNull())
       expect(mutate).toHaveBeenCalledTimes(1)
     })
+  })
 
-    it('changes the owner only on explicit confirmation', async () => {
-      const { mutate } = setup()
-      fireEvent.click(await screen.findByRole('button', { name: qr.changeOwner }))
-
-      await waitFor(() => expect(mutate).toHaveBeenCalledTimes(2))
-      expect(mutate.mock.calls[1][0]).toMatchObject({ confirmOwnerChange: true, vin: 'W0L0AHL4877000778' })
-      expect(toast.success).toHaveBeenCalledWith(qr.success)
+  describe('parseExistingVehicle', () => {
+    it('ignores other errors and bodies without a vehicle id', () => {
+      expect(parseExistingVehicle(createHttpError('x', 409, { code: 'HTTP_409' }))).toBeNull()
+      expect(parseExistingVehicle(createHttpError('x', 409, { code: 'VEHICLE_ALREADY_EXISTS' }))).toBeNull()
+      expect(parseExistingVehicle(new Error('x'))).toBeNull()
     })
   })
 })

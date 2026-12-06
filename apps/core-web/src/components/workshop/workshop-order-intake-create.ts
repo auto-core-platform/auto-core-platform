@@ -11,6 +11,7 @@ import {
 import { getWorkshopCustomerDisplayName } from '@/features/workshop/pick-utils'
 import { getErrorMessage } from '@/lib/error-utils'
 import { generateId } from '@/lib/id'
+import { parseExistingVehicle } from './QuickRegisterExistingVehicle'
 
 type ExistingVehicle = {
   id: string
@@ -140,6 +141,8 @@ type IntakeCreateDeps = {
     toastSuccess: (message: string) => void
     onNavigateCreated: (orderId: string, message: string) => void
     toastError: (message: string) => void
+    /** The VIN already belongs to this vehicle: the dialog can continue with it instead of registering. */
+    onVehicleExists: (vehicleId: string) => void
     onConflict: (conflict: ExistingOrderConflict) => void
     onPendingFailed: (localId: string, failure: PendingOrderFailure) => void
   }
@@ -151,6 +154,8 @@ export async function submitWorkshopIntakeOrder(deps: IntakeCreateDeps): Promise
     vehicle = await resolveIntakeVehicle(deps)
   } catch (error) {
     // Registering the vehicle failed before any order exists: report it, create nothing, leave the dialog open.
+    const existing = parseExistingVehicle(error)
+    if (existing) deps.notify.onVehicleExists(existing.vehicleId)
     deps.notify.toastError(getErrorMessage(error, deps.messages.createFailed))
     return
   }

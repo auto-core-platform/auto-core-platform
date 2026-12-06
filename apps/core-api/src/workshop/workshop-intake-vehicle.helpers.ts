@@ -1,5 +1,8 @@
 import { withPhoneDigits } from '../customer/customer-phone.util.js';
-import { withPlateNormalized } from '../vehicle/vehicle-plate.util.js';
+import {
+  normalizePlate,
+  withPlateNormalized,
+} from '../vehicle/vehicle-plate.util.js';
 import {
   BadRequestException,
   ConflictException,
@@ -270,6 +273,7 @@ export async function assertIntakeVinFreeOrConfirmed(
       plate: true,
       make: true,
       model: true,
+      customer_id: true,
       customer: {
         select: {
           id: true,
@@ -281,6 +285,14 @@ export async function assertIntakeVinFreeOrConfirmed(
     },
   });
   if (!existing) {
+    return;
+  }
+  // Same owner and same plate: nothing would change, so there is nothing to confirm.
+  if (
+    dto.customerId !== undefined &&
+    dto.customerId === existing.customer_id &&
+    normalizePlate(existing.plate) === normalizePlate(dto.plate)
+  ) {
     return;
   }
   throw new ConflictException({

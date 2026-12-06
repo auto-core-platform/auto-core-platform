@@ -1,3 +1,4 @@
+import { createHttpError } from '@/lib/error-utils'
 import { describe, expect, it, vi } from 'vitest'
 
 import { emptyCustomerForm, emptyVehicleForm } from '@/features/workshop/intake-form'
@@ -32,6 +33,7 @@ function deps(overrides: Partial<Parameters<typeof submitWorkshopIntakeOrder>[0]
       toastSuccess: vi.fn(),
       onNavigateCreated: vi.fn(),
       toastError: vi.fn(),
+      onVehicleExists: vi.fn(),
       onConflict: vi.fn(),
       onPendingFailed: vi.fn(),
     },
@@ -89,6 +91,7 @@ describe('submitWorkshopIntakeOrder', () => {
         toastSuccess: vi.fn(),
         onNavigateCreated: vi.fn(),
         toastError: vi.fn(),
+        onVehicleExists: vi.fn(),
         onConflict: vi.fn(),
         onPendingFailed,
       },
@@ -129,6 +132,35 @@ describe('submitWorkshopIntakeOrder', () => {
     expect(input.pendingCallbacks.closeDialog).not.toHaveBeenCalled()
   })
 
+  it('offers the existing vehicle when the VIN is already registered and creates nothing', async () => {
+    const createOrder = vi.fn()
+    const input = deps({
+      activeTab: 'new-vehicle',
+      customerMode: 'new',
+      registerVehicle: vi.fn().mockRejectedValue(
+        createHttpError('x', 409, { code: 'VEHICLE_ALREADY_EXISTS', vehicleId: 'v-golf', plate: 'W-1', make: 'VW', model: 'Golf' }),
+      ),
+      createOrder,
+    })
+
+    await submitWorkshopIntakeOrder(input)
+
+    expect(input.notify.onVehicleExists).toHaveBeenCalledWith('v-golf')
+    expect(createOrder).not.toHaveBeenCalled()
+  })
+
+  it('does not offer a vehicle for other registration failures', async () => {
+    const input = deps({
+      activeTab: 'new-vehicle',
+      customerMode: 'new',
+      registerVehicle: vi.fn().mockRejectedValue(new Error('register down')),
+    })
+
+    await submitWorkshopIntakeOrder(input)
+
+    expect(input.notify.onVehicleExists).not.toHaveBeenCalled()
+  })
+
   // Regression guard for Retry: a create that succeeded must never be reported as failed because the success handler threw.
   it('does not mark a created order as failed when the success handler throws', async () => {
     const onPendingFailed = vi.fn()
@@ -143,7 +175,7 @@ describe('submitWorkshopIntakeOrder', () => {
         onPendingOrder: vi.fn(),
         onPendingOrderSettled: () => { throw new Error('settle handler broke') },
       },
-      notify: { toastSuccess: vi.fn(), onNavigateCreated: vi.fn(), toastError: vi.fn(), onConflict: vi.fn(), onPendingFailed },
+      notify: { toastSuccess: vi.fn(), onNavigateCreated: vi.fn(), toastError: vi.fn(), onVehicleExists: vi.fn(), onConflict: vi.fn(), onPendingFailed },
     })
 
     await submitWorkshopIntakeOrder(input).catch(() => undefined)

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm, type UseFormRegisterReturn } from 'react-hook-form'
 import type { TFunction } from 'i18next'
 import { useTranslation } from 'react-i18next'
@@ -66,7 +66,7 @@ function reportRegisterError(error: unknown, t: TFunction<'workshop'>, markEmail
 
 export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExistingVehicle }: QuickRegisterDialogProps) {
     const { t } = useTranslation('workshop')
-    const { register, handleSubmit, reset, setError, formState: { errors } } = useForm<RegisterIntakePayload>({
+    const { register, handleSubmit, reset, setError, watch, formState: { errors } } = useForm<RegisterIntakePayload>({
         defaultValues: {
             vin: defaultVin || '',
             year: new Date().getFullYear(),
@@ -75,7 +75,16 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
 
     const mutation = useRegisterIntake()
     const [existing, setExisting] = useState<ExistingVehicle | null>(null)
-    const [pendingPayload, setPendingPayload] = useState<RegisterIntakePayload | null>(null)
+
+    // The panel names the vehicle of the submitted values: any edit (or closing) withdraws it.
+    useEffect(() => {
+        const subscription = watch(() => setExisting(null))
+        return () => subscription.unsubscribe()
+    }, [watch])
+    const handleOpenChange = (next: boolean) => {
+        if (!next) setExisting(null)
+        onOpenChange(next)
+    }
 
     const submit = (payload: RegisterIntakePayload) => {
         mutation.mutate(payload, {
@@ -88,7 +97,6 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
             onError: (error) => {
                 const found = parseExistingVehicle(error)
                 if (found) {
-                    setPendingPayload(payload)
                     setExisting(found)
                     return
                 }
@@ -101,6 +109,7 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
         setExisting(null)
         submit(toRegisterPayload(data))
     }
+    const onConfirmOwnerChange = (data: RegisterIntakePayload) => submit({ ...toRegisterPayload(data), confirmOwnerChange: true })
 
     const useExisting = () => {
         if (!existing) return
@@ -115,11 +124,19 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
     }
 
     return (
-        <Dialog open={open} onOpenChange={onOpenChange}>
+        <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent fullScreenOnPhone className="sm:max-w-[425px]">
                 <DialogHeader>
                     <DialogTitle>{t('quickRegister.title')}</DialogTitle>
                 </DialogHeader>
+                {existing && (
+                    <QuickRegisterExistingVehicle
+                        vehicle={existing}
+                        pending={mutation.isPending}
+                        onUse={useExisting}
+                        onChangeOwner={handleSubmit(onConfirmOwnerChange)}
+                    />
+                )}
                 <form id="quick-register-form" noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
                     <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                         <div className="space-y-2">
@@ -211,14 +228,6 @@ export function QuickRegisterDialog({ open, onOpenChange, defaultVin, onUseExist
                     </div>
 
                 </form>
-                {existing && (
-                    <QuickRegisterExistingVehicle
-                        vehicle={existing}
-                        pending={mutation.isPending}
-                        onUse={useExisting}
-                        onChangeOwner={() => pendingPayload && submit({ ...pendingPayload, confirmOwnerChange: true })}
-                    />
-                )}
                 <DialogFooter>
                     <Button type="submit" form="quick-register-form" disabled={mutation.isPending}>
                         {mutation.isPending ? t('quickRegister.registering') : t('quickRegister.register')}

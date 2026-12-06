@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Button } from '../ui/button'
 import { InfoHint } from '../ui/info-hint'
@@ -41,11 +42,18 @@ interface Props {
 export function QuickRegisterExistingVehicle({ vehicle, pending, onUse, onChangeOwner }: Props) {
     const { t } = useTranslation('workshop')
     const canUse = vehicle.ownerCustomerId !== ''
+    const panelRef = useRef<HTMLElement>(null)
+    // The form is long: bring the panel into view (and to screen readers) when it appears.
+    useEffect(() => {
+        panelRef.current?.focus()
+    }, [])
     return (
         <section
+            ref={panelRef}
+            tabIndex={-1}
             role="alert"
             data-testid="quick-register-existing"
-            className="space-y-3 rounded-md border border-border bg-muted p-3"
+            className="space-y-3 rounded-md outline-none border border-border bg-muted p-3"
         >
             <div className="flex items-center gap-1">
                 <h3 className="text-sm font-semibold">{t('quickRegister.existingTitle')}</h3>
