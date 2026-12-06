@@ -82,16 +82,9 @@ function useDelayLabel(delay: BoardScheduleDelay | null): string | null {
 
 function ScheduleDelayBadge({ delay }: { delay: BoardScheduleDelay }) {
   const label = useDelayLabel(delay)
-  const tone =
-    delay.kind === 'overdue'
-      ? 'border-destructive/40 bg-destructive/10 text-destructive'
-      : 'border-warning/40 bg-warning/10 text-warning'
   return (
-    <span
-      data-testid="order-schedule-delay"
-      className={cn('inline-flex items-center rounded-md border px-2 py-1 text-xs font-medium leading-none', tone)}
-    >
-      {label}
+    <span data-testid="order-schedule-delay">
+      <StatusBadge status={delay.kind === 'overdue' ? 'OVERDUE' : 'START_MISSED'} label={label ?? undefined} />
     </span>
   )
 }
