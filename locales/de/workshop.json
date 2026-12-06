@@ -874,7 +874,9 @@
     "chip": {
       "starts": "Beginnt {{time}}",
       "onFloor": "Bereits in der Halle",
-      "noPlate": "Kein Kennzeichen"
+      "noPlate": "Kein Kennzeichen",
+      "overdueSince": "Überfällig seit {{date}}",
+      "occupiedSince": "Belegt seit {{date}}"
     },
     "page": {
       "title": "Werkstattkapazität",

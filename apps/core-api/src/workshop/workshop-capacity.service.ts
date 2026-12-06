@@ -68,7 +68,6 @@ export class WorkshopCapacityService {
     const dates = Array.from({ length: CAPACITY_DAY_COUNT }, (_, index) =>
       addIsoDays(weekStart, index),
     );
-    const from = localMidnightUtc(timezone, weekStart);
     const to = localMidnightUtc(timezone, addIsoDays(weekStart, 7));
 
     const [bays, holidays, orders] = await Promise.all([
@@ -87,7 +86,8 @@ export class WorkshopCapacityService {
           status: { in: ACTIVE_STATUSES },
           bay_id: { not: null },
           OR: [
-            { scheduled_start_at: { gte: from, lt: to } },
+            // Earlier starts are carried over to today by toCapacityOrderRow.
+            { scheduled_start_at: { lt: to } },
             { scheduled_start_at: null, status: { in: ON_FLOOR_STATUSES } },
           ],
         },

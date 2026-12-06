@@ -45,6 +45,7 @@ function row(
     occupancyKind: 'BOOKING',
     plate: 'W-123AB',
     scheduledStartAt: new Date('2026-10-12T06:00:00.000Z'),
+    carriedOverFrom: null,
     ...overrides,
   };
 }
@@ -229,7 +230,10 @@ describe('workshop-capacity.helpers', () => {
         ],
       });
 
-      expect(bay1.days[0]).toMatchObject({ bookedHours: 1.13, freeHours: 8.38 });
+      expect(bay1.days[0]).toMatchObject({
+        bookedHours: 1.13,
+        freeHours: 8.38,
+      });
     });
 
     it('lists unscheduled work first, then by planned start', () => {
@@ -298,10 +302,19 @@ describe('workshop-capacity.helpers', () => {
     const week = {
       timezone: 'Europe/Vienna',
       today: '2026-10-14',
-      dates: ['2026-10-12', '2026-10-13', '2026-10-14', '2026-10-15', '2026-10-16', '2026-10-17'],
+      dates: [
+        '2026-10-12',
+        '2026-10-13',
+        '2026-10-14',
+        '2026-10-15',
+        '2026-10-16',
+        '2026-10-17',
+      ],
     };
 
-    function source(overrides: Partial<CapacitySourceOrder> = {}): CapacitySourceOrder {
+    function source(
+      overrides: Partial<CapacitySourceOrder> = {},
+    ): CapacitySourceOrder {
       return {
         id: 'o-src',
         order_number: 'WO-SRC',
@@ -321,7 +334,7 @@ describe('workshop-capacity.helpers', () => {
       // 22:30Z on Monday is 00:30 on Tuesday in Vienna (CEST).
       const row = toCapacityOrderRow(
         source({ scheduled_start_at: new Date('2026-10-12T22:30:00.000Z') }),
-        week,
+        { ...week, today: '2026-10-12' },
       );
 
       expect(row).toMatchObject({
@@ -331,6 +344,7 @@ describe('workshop-capacity.helpers', () => {
         localDate: '2026-10-13',
         plate: 'W-SRC',
         occupancyKind: 'BOOKING',
+        carriedOverFrom: null,
       });
       expect(row?.plannedLaborHours.toNumber()).toBe(4);
     });
@@ -346,6 +360,88 @@ describe('workshop-capacity.helpers', () => {
         occupancyKind: 'UNSCHEDULED_ON_FLOOR',
         scheduledStartAt: null,
         status: 'IN_PROGRESS',
+      });
+    });
+
+    it('carries an in-progress order from before the week over to today and keeps its hours', () => {
+      const row = toCapacityOrderRow(
+        source({
+          status: 'IN_PROGRESS',
+          scheduled_start_at: new Date('2026-10-05T06:00:00.000Z'),
+        }),
+        week,
+      );
+
+      expect(row).toMatchObject({
+        localDate: '2026-10-14',
+        carriedOverFrom: '2026-10-05',
+        occupancyKind: 'BOOKING',
+        status: 'IN_PROGRESS',
+      });
+      expect(row?.plannedLaborHours.toNumber()).toBe(4);
+    });
+
+    it('carries an overdue scheduled order from yesterday over to today', () => {
+      const row = toCapacityOrderRow(
+        source({ scheduled_start_at: new Date('2026-10-13T06:00:00.000Z') }),
+        week,
+      );
+
+      expect(row).toMatchObject({
+        status: 'SCHEDULED',
+        localDate: '2026-10-14',
+        carriedOverFrom: '2026-10-13',
+      });
+    });
+
+    it('keeps past orders on their own day when the shown week does not contain today', () => {
+      const row = toCapacityOrderRow(source(), {
+        ...week,
+        today: '2026-10-21',
+      });
+
+      expect(row).toMatchObject({
+        localDate: '2026-10-12',
+        carriedOverFrom: null,
+      });
+    });
+
+    it('leaves orders planned for today or later where they are', () => {
+      expect(
+        toCapacityOrderRow(
+          source({ scheduled_start_at: new Date('2026-10-14T06:00:00.000Z') }),
+          week,
+        ),
+      ).toMatchObject({ localDate: '2026-10-14', carriedOverFrom: null });
+      expect(
+        toCapacityOrderRow(
+          source({ scheduled_start_at: new Date('2026-10-16T06:00:00.000Z') }),
+          week,
+        ),
+      ).toMatchObject({ localDate: '2026-10-16', carriedOverFrom: null });
+    });
+
+    it('counts carried-over hours in the cell load of today', () => {
+      const carried = toCapacityOrderRow(
+        source({
+          status: 'IN_PROGRESS',
+          scheduled_start_at: new Date('2026-10-05T06:00:00.000Z'),
+        }),
+        week,
+      );
+      const [bay] = buildCapacityBays({
+        bays: [bays[0]],
+        days: [{ date: '2026-10-14', hours: weekdayHours }],
+        orders: carried ? [carried] : [],
+      });
+
+      expect(bay.days[0]).toMatchObject({
+        bookedHours: 4,
+        freeHours: 5.5,
+      });
+      expect(bay.days[0].orders[0]).toMatchObject({
+        orderNumber: 'WO-SRC',
+        carriedOverFrom: '2026-10-05',
       });
     });
 
