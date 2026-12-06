@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useCallback, useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -19,17 +19,39 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
-import { createPurchaseBillQuickCostActions } from '@/features/actions/purchase-bill-actions'
+import {
+  createPurchaseBillQuickCostActions,
+  quickCostKeyOf,
+  type PurchaseBillQuickCostKey,
+} from '@/features/actions/purchase-bill-actions'
+import { useActionParamDispatch } from '@/features/actions/use-action-dialog-param'
+import { toast } from 'sonner'
 import { useAccess } from '@/access/use-access'
 import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
-import { parseNumber } from '../bill-utils'
+import { parseNumber, purchaseCostOf } from '../bill-utils'
 import type { PurchaseBillFormModel } from '../form-model'
 
 export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
   const access = useAccess()
   const quickCostActions = useMemo(() => createPurchaseBillQuickCostActions(t), [t])
+  const { addFreeTextLine, vendorId } = form
+  const addQuickCost = useCallback(
+    (key: PurchaseBillQuickCostKey) => addFreeTextLine(t(`purchaseBills.form.quickCost.${key}`)),
+    [addFreeTextLine, t],
+  )
+  const dispatchActionParam = useCallback(
+    (actionId: string) => {
+      const key = quickCostKeyOf(actionId)
+      if (!key) return false
+      if (vendorId) addQuickCost(key)
+      else toast.error(t('purchaseBills.form.selectVendorFirst'))
+      return true
+    },
+    [addQuickCost, t, vendorId],
+  )
+  useActionParamDispatch(dispatchActionParam)
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
   }, [])
@@ -37,6 +59,12 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
   const itemInputRef = useRef<HTMLInputElement | null>(null)
   const qtyInputRef = useRef<HTMLInputElement | null>(null)
   const quickEntryRef = useRef<HTMLDivElement | null>(null)
+
+  const suggestionsOpen = form.showSuggestions && Boolean(form.debouncedSearchQuery)
+  useEffect(() => {
+    // Phones: keep the (upward) list clear of the header and the bottom nav.
+    if (suggestionsOpen) quickEntryRef.current?.scrollIntoView({ block: 'center' })
+  }, [suggestionsOpen])
 
   useEffect(() => {
     const handlePointerDown = (event: MouseEvent) => {
@@ -87,7 +115,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               className="h-8 text-xs"
             />
             {form.showSuggestions && form.debouncedSearchQuery && (
-              <div className="absolute left-0 right-0 top-full z-[5] mt-1 rounded-md border bg-popover shadow-md">
+              <div className="absolute left-0 right-0 top-full z-[5] mt-1 rounded-md border bg-popover shadow-md max-sm:bottom-full max-sm:top-auto max-sm:mb-1 max-sm:mt-0">
                 <Command shouldFilter={false}>
                   <CommandList className="max-h-64">
                     {form.freeTextCandidate && (
@@ -125,7 +153,13 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                                 <div className="truncate text-xs text-muted-foreground">{item.name}</div>
                               </div>
                               <div className="shrink-0 text-right text-xs text-muted-foreground">
-                                <div>{formatCurrency(item.price)}</div>
+                                <div>
+                                  {purchaseCostOf(item) > 0
+                                    ? t('purchaseBills.form.suggestionCost', {
+                                        amount: formatCurrency(purchaseCostOf(item)),
+                                      })
+                                    : t('purchaseBills.form.suggestionCostUnknown')}
+                                </div>
                                 <div>{t('shared.stock', { count: item.quantity_available })}</div>
                               </div>
                             </div>
@@ -168,7 +202,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               key={action.id}
               action={action}
               record={{ hasVendor: Boolean(form.vendorId) }}
-              runContext={{ addFreeTextLine: form.addFreeTextLine }}
+              runContext={{ addQuickCost }}
               access={access}
               showIcon={false}
               className="h-8 text-xs max-sm:min-h-11"
@@ -225,7 +259,11 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                   <TableCell>
                     <Input
                       type="number"
-                      value={line.unitCost}
+                      value={line.unitCost > 0 || line.source !== 'manual' ? line.unitCost : ''}
+                      required={line.source === 'manual'}
+                      aria-invalid={line.source === 'manual' && !(line.unitCost > 0)}
+                      aria-label={t('columns.unitCost')}
+                      className="aria-[invalid=true]:border-destructive aria-[invalid=true]:focus-visible:ring-destructive"
                       onChange={(event) =>
                         form.updateLine(line.tempId, { unitCost: parseNumber(event.target.value) })
                       }

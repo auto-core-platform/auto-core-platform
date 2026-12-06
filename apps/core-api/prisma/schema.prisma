@@ -241,6 +241,7 @@ model Tenant {
   catalogItemDefaultLocations      CatalogItemDefaultLocation[]
   scannerUserLinks                 ScannerUserLink[]
   scannerWrites                    ScannerWrite[]
+  scannerReceipts                  ScannerReceipt[]
   scannerRequestLogs               ScannerRequestLog[]
   pushDevices                      PushDevice[]
   pushPreferences                  PushPreference[]
@@ -383,6 +384,7 @@ model User {
   revokedWebhookEndpoints           WebhookEndpoint[]            @relation("WebhookEndpointRevokedBy")
   scannerUserLinks                  ScannerUserLink[]
   scannerWrites                     ScannerWrite[]
+  scannerReceipts                   ScannerReceipt[]
   revokedTenantApiKeys              TenantApiKey[]               @relation("TenantApiKeyRevokedBy")
   workshopEstimateApprovalsRecorded WorkshopEstimateApproval[]   @relation("WorkshopEstimateApprovalRecordedBy")
   workshopEstimateOverrunsNotified  WorkshopEstimateOverrun[]    @relation("WorkshopEstimateOverrunNotifiedBy")
@@ -2095,6 +2097,31 @@ model ScannerWrite {
   @@map("scanner_writes")
 }
 
+/// One scanner goods receipt on a purchase order line (ADR-0044 section 7). It is the data source for the cap of a
+/// later receipt reversal; the ledger row it refers to is the `PURCHASE_RECEIPT` the receipt posted.
+model ScannerReceipt {
+  id                      String              @id @default(uuid())
+  tenant_id               String
+  tenant                  Tenant              @relation(fields: [tenant_id], references: [id])
+  /// Plain id without a foreign key: receipts outlive the removal of the device (the reversal cap needs them).
+  scanner_installation_id String
+  user_id                 String
+  user                    User                @relation(fields: [user_id], references: [id])
+  purchase_order_item_id  String
+  purchase_order_item     PurchaseOrderItem   @relation(fields: [tenant_id, purchase_order_item_id], references: [tenant_id, id])
+  quantity                Decimal             @db.Decimal(10, 3)
+  /// Where the stock went: the default bin, the General Bin or the job tote of a reserved line.
+  target_location_id      String
+  /// The line's `unit_cost` at receipt time, the value a reversal removes.
+  unit_cost               Decimal             @db.Decimal(10, 2)
+  ledger_transaction_id   String
+  created_at              DateTime            @default(now())
+
+  @@index([tenant_id, purchase_order_item_id])
+  @@index([tenant_id, scanner_installation_id])
+  @@map("scanner_receipts")
+}
+
 model DecisionShadowLog {
   id                  String   @id @default(uuid())
   tenant_id           String
@@ -2204,6 +2231,7 @@ model PurchaseOrderItem {
 
   purchase_invoice_lines PurchaseInvoiceLine[]
   parts_reservation      PartsReservation?
+  scanner_receipts       ScannerReceipt[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -4195,6 +4223,8 @@ model PurchaseInvoice {
   vendor                Vendor                @relation(fields: [vendor_id], references: [id])
   invoice_number        String?
   vendor_invoice_number String
+  /// Lower case, no whitespace: duplicate check per vendor (AUT-1524).
+  vendor_invoice_number_normalized String?
   status                PurchaseInvoiceStatus @default(DRAFT)
   invoice_date          DateTime
   due_date              DateTime
@@ -4208,6 +4238,7 @@ model PurchaseInvoice {
   @@unique([tenant_id, invoice_number]) // tenant-scoped
   @@index([tenant_id])
   @@index([tenant_id, due_date, id])
+  @@index([tenant_id, vendor_id, vendor_invoice_number_normalized])
   @@index([invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_invoice_number_trgm_idx")
   @@index([vendor_invoice_number(ops: raw("gin_trgm_ops"))], type: Gin, map: "purchase_invoices_vendor_invoice_number_trgm_idx")
   @@map("purchase_invoices")

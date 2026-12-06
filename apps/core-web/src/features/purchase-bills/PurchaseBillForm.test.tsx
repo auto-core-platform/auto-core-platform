@@ -4,6 +4,7 @@ import { registerGermanUiForTests } from '@/test/german-ui'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 registerGermanUiForTests()
+import { MemoryRouter } from 'react-router-dom'
 import { PurchaseBillForm } from './PurchaseBillForm'
 import { getFreeTextCandidate } from './hooks/usePurchaseBillForm'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -60,11 +61,13 @@ describe('PurchaseBillForm Characterization', () => {
     asMock(purchaseApi.useDeletePurchaseInvoiceLine).mockReturnValue({ mutateAsync: vi.fn() })
   })
 
-  const renderComponent = () => {
+  const renderComponent = (url = '/purchase-bills/bill-1') => {
     return render(
-      <QueryClientProvider client={queryClient}>
-        <PurchaseBillForm initialData={mockInitialData as unknown as PurchaseInvoice} onSuccess={vi.fn()} onCancel={vi.fn()} />
-      </QueryClientProvider>
+      <MemoryRouter initialEntries={[url]}>
+        <QueryClientProvider client={queryClient}>
+          <PurchaseBillForm initialData={mockInitialData as unknown as PurchaseInvoice} onSuccess={vi.fn()} onCancel={vi.fn()} />
+        </QueryClientProvider>
+      </MemoryRouter>
     )
   }
 
@@ -137,6 +140,28 @@ describe('PurchaseBillForm Characterization', () => {
 
     expect(screen.getAllByRole('row')).toHaveLength(2)
     expect(screen.queryByText(/als freie Position/)).toBeNull()
+  })
+})
+
+describe('PurchaseBillForm Cmd+K quick cost (AUT-1527)', () => {
+  it('adds the quick-cost line when the palette opens the page with ?action=', async () => {
+    const queryClient = new QueryClient()
+    asMock(purchaseApi.useUnbilledReceipts).mockReturnValue({ data: [], isLoading: false })
+    asMock(vendorApi.useVendors).mockReturnValue({ data: { data: [] }, isLoading: false })
+    asMock(vendorApi.useVendor).mockReturnValue({ data: { id: 'vendor-1', name: 'Vendor One' }, isLoading: false })
+    asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: [] }, isLoading: false })
+    asMock(purchaseApi.useCreatePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn() })
+    asMock(purchaseApi.useUpdatePurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn(), isPending: false })
+    asMock(purchaseApi.usePostPurchaseInvoice).mockReturnValue({ mutateAsync: vi.fn() })
+    asMock(purchaseApi.useDeletePurchaseInvoiceLine).mockReturnValue({ mutateAsync: vi.fn() })
+    render(
+      <MemoryRouter initialEntries={['/purchase-bills/bill-1?action=purchaseBill.quickCostDeposit']}>
+        <QueryClientProvider client={queryClient}>
+          <PurchaseBillForm initialData={mockInitialData as unknown as PurchaseInvoice} onSuccess={vi.fn()} onCancel={vi.fn()} />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    )
+    expect(await screen.findByDisplayValue(deFinance.purchaseBills.form.quickCost.deposit)).toBeInTheDocument()
   })
 })
 

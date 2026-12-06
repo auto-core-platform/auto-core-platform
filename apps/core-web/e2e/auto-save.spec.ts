@@ -7,9 +7,9 @@ import {
   createMockSalesOrder,
   createMockVendor,
 } from './utils/mock-factories';
-import { trackFlowErrors } from './utils/flow-errors';
 import { DE_FINANCE } from './helpers/de-finance';
 import { DE_STATUS } from './helpers/de-enums';
+import { trackFlowErrors } from './helpers/flow-errors';
 
 /** Prisma Decimal columns reach the browser as JSON strings. */
 const decimalStringLines = [

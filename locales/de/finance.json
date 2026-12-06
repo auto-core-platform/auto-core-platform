@@ -337,6 +337,8 @@
       "postConfirmDescription": "Nach dem Buchen ist die Rechnung für weitere Bearbeitung gesperrt. Fortfahren?",
       "vendorBillNumber": "Lieferanten-Rechnungsnr.",
       "vendorBillPlaceholder": "VND-2026-…",
+      "duplicateBillNumber": "Zu diesem Lieferanten gibt es diese Nummer schon",
+      "duplicateBillOpen": "Rechnung öffnen",
       "invoiceDate": "Rechnungsdatum",
       "dueDate": "Fällig am",
       "vendorRequired": "Lieferant ist erforderlich",
@@ -353,6 +355,9 @@
       "noMatchingItems": "Keine passenden Artikel.",
       "addFreeLine": "„{{text}}“ als freie Position hinzufügen (Enter)",
       "quickCost": {"freight": "Fracht", "packaging": "Verpackung", "deposit": "Pfand"},
+      "suggestionCost": "EK {{amount}}",
+      "suggestionCostUnknown": "EK unbekannt",
+      "unitCostRequired": "Einkaufspreis für manuell hinzugefügte Positionen angeben",
       "importedFrom": "Importiert aus {{number}}",
       "toast": {
         "billCreated": "Eingangsrechnung angelegt",

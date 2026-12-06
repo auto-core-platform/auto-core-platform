@@ -161,6 +161,7 @@ describe('InventoryService', () => {
           brand: { name: 'Brand 1' },
           brand_id: 1,
           retail_price: 100,
+          cost_price: 40,
           defaultLocations: [],
           stocks: [
             {
@@ -199,6 +200,7 @@ describe('InventoryService', () => {
             brand: 'Brand 1',
             brand_id: 1,
             price: 100,
+            cost_price: 40,
             status: 'IN_STOCK',
             quantity_available: 8,
             warehouse_location: 'Loc 1',
@@ -212,6 +214,7 @@ describe('InventoryService', () => {
             brand: 'Brand 2',
             brand_id: 2,
             price: 200,
+            cost_price: null,
             status: 'SUPERSEDED',
             quantity_available: 0,
             warehouse_location: 'N/A',

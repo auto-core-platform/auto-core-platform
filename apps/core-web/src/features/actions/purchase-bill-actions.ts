@@ -6,30 +6,36 @@ import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type PurchaseBillQuickCostRecord = { hasVendor: boolean }
 
+export type PurchaseBillQuickCostKey = 'freight' | 'packaging' | 'deposit'
+
 export type PurchaseBillQuickCostContext = {
-  addFreeTextLine: (description: string) => void
+  addQuickCost: (key: PurchaseBillQuickCostKey) => void
 }
 
-type QuickCostKey = 'freight' | 'packaging' | 'deposit'
+export const PURCHASE_BILL_QUICK_COST_IDS: Record<PurchaseBillQuickCostKey, string> = {
+  freight: ENTITY_ACTION_IDS.purchaseBillQuickCostFreight,
+  packaging: ENTITY_ACTION_IDS.purchaseBillQuickCostPackaging,
+  deposit: ENTITY_ACTION_IDS.purchaseBillQuickCostDeposit,
+}
+
+export function quickCostKeyOf(actionId: string): PurchaseBillQuickCostKey | null {
+  const entry = Object.entries(PURCHASE_BILL_QUICK_COST_IDS).find(([, id]) => id === actionId)
+  return entry ? (entry[0] as PurchaseBillQuickCostKey) : null
+}
 
 /** Common extra costs on a vendor bill, added as free text lines (no stock article). */
 export function createPurchaseBillQuickCostActions(t: TFunction<'finance'>) {
   const build = (
-    id: string,
-    key: QuickCostKey,
+    key: PurchaseBillQuickCostKey,
   ): EntityActionDefinition<PurchaseBillQuickCostRecord, PurchaseBillQuickCostContext> => ({
-    id,
+    id: PURCHASE_BILL_QUICK_COST_IDS[key],
     kind: 'run',
     label: t(`purchaseBills.form.quickCost.${key}`),
     icon: Plus,
     isAllowed: canManagePurchaseOrders,
     isEnabled: (record) => record.hasVendor,
     whenUnavailable: 'disable',
-    run: (_record, { addFreeTextLine }) => addFreeTextLine(t(`purchaseBills.form.quickCost.${key}`)),
+    run: (_record, { addQuickCost }) => addQuickCost(key),
   })
-  return [
-    build(ENTITY_ACTION_IDS.purchaseBillQuickCostFreight, 'freight'),
-    build(ENTITY_ACTION_IDS.purchaseBillQuickCostPackaging, 'packaging'),
-    build(ENTITY_ACTION_IDS.purchaseBillQuickCostDeposit, 'deposit'),
-  ]
+  return [build('freight'), build('packaging'), build('deposit')]
 }

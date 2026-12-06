@@ -93,6 +93,8 @@ export class SalesPickService {
         });
       }
       await this.lockLines(tx, scope, [item.id]);
+      // An invoice finalized while this pick waited for the line lock closes the order.
+      await this.loadOpenOrder(tx, scope, order.id);
 
       const pickedBefore = await this.openQuantityOfLine(tx, item.id);
       if (pickedBefore.add(quantity).gt(item.quantity)) {

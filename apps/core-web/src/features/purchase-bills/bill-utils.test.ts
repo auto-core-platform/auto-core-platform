@@ -5,6 +5,8 @@ import {
   appendFreeTextLine,
   applyBillLineUpdates,
   buildInvoiceItems,
+  hasMissingUnitCost,
+  purchaseCostOf,
   calculateBillTotals,
   groupReceiptSummaries,
   mapInvoiceLinesToBillLines,
@@ -263,5 +265,25 @@ describe('appendFreeTextLine', () => {
   it('ignores blank text', () => {
     const lines = [manualLine]
     expect(appendFreeTextLine(lines, '   ')).toBe(lines)
+  })
+})
+
+describe('purchaseCostOf', () => {
+  it('uses the purchase cost, never the retail price', () => {
+    expect(purchaseCostOf({ cost_price: 17 })).toBe(17)
+  })
+
+  it('returns 0 when the purchase cost is unknown', () => {
+    expect(purchaseCostOf({ cost_price: null })).toBe(0)
+    expect(purchaseCostOf({})).toBe(0)
+    expect(purchaseCostOf({ cost_price: 0 })).toBe(0)
+  })
+})
+
+describe('hasMissingUnitCost', () => {
+  it('flags manual lines without a purchase cost only', () => {
+    expect(hasMissingUnitCost([{ ...manualLine, unitCost: 0 }])).toBe(true)
+    expect(hasMissingUnitCost([{ ...manualLine, unitCost: 17 }])).toBe(false)
+    expect(hasMissingUnitCost([{ ...manualLine, source: 'receipt', unitCost: 0 }])).toBe(false)
   })
 })

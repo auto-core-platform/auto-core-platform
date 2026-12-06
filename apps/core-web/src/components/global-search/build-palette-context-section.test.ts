@@ -876,3 +876,29 @@ describe('vehicle notices in Cmd+K (AUT-642)', () => {
     expect(build([]).item).toBeUndefined()
   })
 })
+
+describe('purchase bill quick costs in Cmd+K (AUT-1527)', () => {
+  const runContexts = (addQuickCost: (key: string) => void) =>
+    ({ purchaseBill: { addQuickCost } }) as unknown as Parameters<typeof buildPaletteContextSection>[5]
+
+  it('offers freight, packaging and deposit and runs them through the page context', () => {
+    const addQuickCost = vi.fn()
+    const section = buildPaletteContextSection(
+      { entity: 'purchase_bill', id: 'new' }, accessForRole('ADMIN'), '', {}, translations, runContexts(addQuickCost),
+    )
+    expect(section?.items.map((item) => item.id)).toEqual([
+      ENTITY_ACTION_IDS.purchaseBillQuickCostFreight,
+      ENTITY_ACTION_IDS.purchaseBillQuickCostPackaging,
+      ENTITY_ACTION_IDS.purchaseBillQuickCostDeposit,
+    ])
+    section?.items[0]?.onSelect()
+    expect(addQuickCost).toHaveBeenCalledWith('freight')
+  })
+
+  it('withholds them from a mechanic', () => {
+    const section = buildPaletteContextSection(
+      { entity: 'purchase_bill', id: 'new' }, accessForRole('TECH'), '', {}, translations, runContexts(vi.fn()),
+    )
+    expect(section?.items ?? []).toEqual([])
+  })
+})

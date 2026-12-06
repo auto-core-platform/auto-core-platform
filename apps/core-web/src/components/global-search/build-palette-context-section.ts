@@ -39,6 +39,10 @@ import {
   type PurchaseOrderDetailActionRecord,
   type VendorDetailActionContext,
 } from '@/features/actions/purchasing-vendor-actions'
+import {
+  createPurchaseBillQuickCostActions,
+  type PurchaseBillQuickCostContext,
+} from '@/features/actions/purchase-bill-actions'
 import type { VehicleRowActionContext } from '@/features/actions/vehicle-row-actions'
 import { createVehicleRowActions } from '@/features/actions/vehicle-row-actions'
 import { createInvoiceDownloadAction } from '@/features/actions/invoice-actions'
@@ -83,6 +87,7 @@ type PaletteContextRunContexts = {
   salesOrder: SalesOrderRowActionContext
   purchaseOrder?: PurchaseOrderActionContext
   vendor?: VendorDetailActionContext
+  purchaseBill?: PurchaseBillQuickCostContext
   invoice?: { onDownloadPdf: (invoice: Invoice) => Promise<unknown> }
   vehicleStock?: VehicleStockDetailActionContext
 }
@@ -472,6 +477,18 @@ function purchaseOrderItems(input: PaletteSectionInput): PaletteContextAction[] 
   )
 }
 
+function purchaseBillItems(input: PaletteSectionInput): PaletteContextAction[] {
+  const runContext = input.runContexts.purchaseBill
+  if (!runContext) return []
+  return mapRegistryActionsToPalette(
+    createPurchaseBillQuickCostActions(input.translations.finance),
+    input.access,
+    { hasVendor: true },
+    runContext,
+    () => input.translations.nav('globalSearch.contextActions.purchaseBill'),
+  )
+}
+
 function vendorItems(input: PaletteSectionInput): PaletteContextAction[] {
   const vendor = input.records.vendor
   const runContext = input.runContexts.vendor
@@ -506,6 +523,7 @@ const PALETTE_ITEMS: Record<
   sales_order: salesOrderItems,
   purchase_order: purchaseOrderItems,
   vendor: vendorItems,
+  purchase_bill: purchaseBillItems,
   stock_transfer: () => [],
   invoice: ({ records, access, translations, runContexts }) => {
     if (!records.invoice || !runContexts.invoice) return []

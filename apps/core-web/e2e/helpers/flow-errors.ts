@@ -1,6 +1,6 @@
-import type { Page } from '@playwright/test'
+import type { Page } from '@playwright/test';
 
-/** Collects console errors and failing purchase-invoice responses of a flow. */
+/** Collects console errors and failing purchase-invoice/inventory responses of a flow. */
 export function trackFlowErrors(page: Page) {
   const consoleErrors: string[] = [];
   const failedResponses: string[] = [];
@@ -12,7 +12,10 @@ export function trackFlowErrors(page: Page) {
     }
   });
   page.on('response', (res) => {
-    if (res.url().includes('/api/purchase-invoices') && res.status() >= 400) {
+    if (
+      (res.url().includes('/api/purchase-invoices') || res.url().includes('/api/inventory')) &&
+      res.status() >= 400
+    ) {
       failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`);
     }
   });

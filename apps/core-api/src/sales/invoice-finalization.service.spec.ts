@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InvoiceStatus, Prisma, SalesOrderStatus } from '@prisma/client';
+import type { StockMoveService } from '../inventory/stock-move.service.js';
 import type { AtpService } from '../inventory/atp.service.js';
 import type { InvoiceSnapshotCommitService } from '../invoices/invoice-snapshot-commit.service.js';
 import { InvoiceFinalizationService } from './invoice-finalization.service.js';
@@ -24,6 +25,9 @@ describe('InvoiceFinalizationService', () => {
     ),
     deductOnHandForSale: jest.fn(),
   } as unknown as AtpService;
+  const stockMoveService = {
+    moveWithinSite: jest.fn(),
+  } as unknown as StockMoveService;
   const prepareV2Snapshot = jest.fn().mockResolvedValue({
     snapshot: { schema_version: 2 },
     ownership: { siteId: 'site-1', legalEntityId: 'le-1' },
@@ -59,6 +63,14 @@ describe('InvoiceFinalizationService', () => {
       findFirst: jest.fn(),
       updateMany: jest.fn(),
     },
+    salesOrderItem: {
+      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn(),
+    },
+    salesOrderItemPick: {
+      findMany: jest.fn().mockResolvedValue([]),
+      updateMany: jest.fn(),
+    },
   };
 
   const inventoryValuationService = {
@@ -73,6 +85,7 @@ describe('InvoiceFinalizationService', () => {
       atpService,
       snapshotCommit,
       inventoryValuationService,
+      stockMoveService,
     );
     jest.clearAllMocks();
     tx.invoiceSequence.upsert.mockResolvedValue({ current: 1 });
@@ -507,6 +520,7 @@ describe('InvoiceFinalizationService', () => {
         atpService,
         snapshotCommit,
         inventoryValuationService,
+        stockMoveService,
         auditService as never,
       );
 

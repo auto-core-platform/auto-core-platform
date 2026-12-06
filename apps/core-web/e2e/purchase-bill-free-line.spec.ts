@@ -1,8 +1,8 @@
-import { expect, test, type Page, type TestInfo } from '@playwright/test'
+import { expect, test, type Locator, type Page, type TestInfo } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
-import { trackFlowErrors } from './utils/flow-errors'
+import { trackFlowErrors } from './helpers/flow-errors'
 import { DE_FINANCE } from './helpers/de-finance'
 import { DE_STATUS } from './helpers/de-enums'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
@@ -65,6 +65,19 @@ async function openDraft(page: Page) {
   return state
 }
 
+/** True when the element's centre is not covered by anything else (e.g. the fixed bottom nav). */
+async function expectUncovered(locator: Locator) {
+  await expect
+    .poll(() =>
+      locator.evaluate((el) => {
+        const box = el.getBoundingClientRect()
+        const top = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+        return top !== null && el.contains(top)
+      }),
+    )
+    .toBe(true)
+}
+
 async function shot(page: Page, testInfo: TestInfo, name: string, fullPage = false) {
   await testInfo.attach(name, { body: await page.screenshot({ fullPage }), contentType: 'image/png' })
 }
@@ -80,8 +93,7 @@ test.describe('Free text line on purchase bill (AUT-1527)', () => {
 
       const offer = page.getByText('„Fracht“ als freie Position hinzufügen (Enter)')
       await expect(offer).toBeVisible()
-      await offer.scrollIntoViewIfNeeded()
-      await expect(offer).toBeInViewport()
+      await expectUncovered(offer)
       await shot(page, testInfo, `free-line-offer-de-${width}`)
       await search.press('Enter')
 
@@ -95,8 +107,9 @@ test.describe('Free text line on purchase bill (AUT-1527)', () => {
       await expect(page.getByText(/1,98/).first()).toBeVisible()
       await expect(page.getByText(/11,88/).first()).toBeVisible()
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-      await row.scrollIntoViewIfNeeded()
-      await shot(page, testInfo, `free-line-added-de-${width}`, width < 600)
+      await row.evaluate((el) => el.scrollIntoView({ block: 'center' }))
+      await expectUncovered(row.getByRole('spinbutton').nth(1))
+      await shot(page, testInfo, `free-line-added-de-${width}`)
 
       await page.getByRole('button', { name: DE_FINANCE.actions.postBill }).click()
       await page
