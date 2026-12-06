@@ -37642,10 +37642,6 @@
           "scheduledEndAt": {
             "type": "string"
           },
-          "allowPastStart": {
-            "type": "boolean",
-            "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
-          },
           "odometer": {
             "type": "number"
           },
@@ -37664,6 +37660,10 @@
           "blockOverrideReason": {
             "type": "string",
             "maxLength": 500
+          },
+          "allowPastStart": {
+            "type": "boolean",
+            "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
           }
         },
         "required": [
@@ -38376,10 +38376,6 @@
           "scheduledEndAt": {
             "type": "string"
           },
-          "allowPastStart": {
-            "type": "boolean",
-            "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
-          },
           "billToCustomerId": {
             "type": "string",
             "format": "uuid",
@@ -38393,6 +38389,10 @@
           "expectedSiteId": {
             "type": "string",
             "format": "uuid"
+          },
+          "allowPastStart": {
+            "type": "boolean",
+            "description": "Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance."
           }
         }
       },

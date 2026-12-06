@@ -1,7 +1,8 @@
+import { AllowPastStartField } from './allow-past-start.decorator.js';
 import {
+  IsBoolean,
   IsString,
   IsNotEmpty,
-  IsBoolean,
   IsInt,
   Min,
   Max,
@@ -84,14 +85,6 @@ export class CreateWorkshopOrderDto {
   @IsString()
   scheduledEndAt?: string;
 
-  @ApiPropertyOptional({
-    description:
-      'Explicitly allow a scheduled start in the past (retroactive entry). Without it the API rejects starts before now minus tolerance.',
-  })
-  @IsOptional()
-  @IsBoolean()
-  allowPastStart?: boolean;
-
   @ApiPropertyOptional()
   @ValidateIf(
     (dto: CreateWorkshopOrderDto) =>
@@ -130,4 +123,7 @@ export class CreateWorkshopOrderDto {
   @IsOptional()
   @IsString()
   blockOverrideReason?: string;
+
+  @AllowPastStartField()
+  allowPastStart?: boolean;
 }

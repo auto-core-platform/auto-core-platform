@@ -30,6 +30,24 @@ type PlannerWeekGridProps = {
 
 const VISIBLE_BOOKINGS = 2
 
+function weekCellTone(isPast: boolean, isOver: boolean, isClosed: boolean): string {
+  if (isPast) return 'bg-muted/70 text-muted-foreground'
+  if (isOver) return 'bg-muted'
+  return isClosed ? 'bg-muted/50' : 'bg-card hover:bg-muted/50'
+}
+
+function WeekCellNote({ isPast, hours }: { isPast: boolean; hours: EffectiveHours }) {
+  const { t } = useTranslation('workshop')
+  if (!isPast && !hours.isClosed) return null
+  let text = t('planner.grid.past')
+  if (!isPast) {
+    text = hours.holidayName
+      ? t('planner.grid.closedWithHoliday', { name: hours.holidayName })
+      : t('planner.grid.closed')
+  }
+  return <p className="text-xs text-muted-foreground px-1">{text}</p>
+}
+
 function WeekDayCell({
   bayId,
   date,
@@ -64,27 +82,9 @@ function WeekDayCell({
       ref={setNodeRef}
       data-testid={droppableId}
       data-past={isPast ? 'true' : undefined}
-      className={`relative flex min-h-24 flex-col items-start gap-1 border-r border-b border-border p-1 transition-colors ${
-        isPast
-          ? 'bg-muted/70 text-muted-foreground'
-          : isOver
-            ? 'bg-muted'
-            : hours.isClosed
-              ? 'bg-muted/50'
-              : 'bg-card hover:bg-muted/50'
-      }`}
+      className={`relative flex min-h-24 flex-col items-start gap-1 border-r border-b border-border p-1 transition-colors ${weekCellTone(isPast, isOver, hours.isClosed)}`}
     >
-      {isPast ? (
-        <p className="text-xs text-muted-foreground px-1">{t('planner.grid.past')}</p>
-      ) : (
-        hours.isClosed && (
-        <p className="text-xs text-muted-foreground px-1">
-          {hours.holidayName
-            ? t('planner.grid.closedWithHoliday', { name: hours.holidayName })
-            : t('planner.grid.closed')}
-        </p>
-        )
-      )}
+      <WeekCellNote isPast={isPast} hours={hours} />
       <button
         type="button"
         disabled={isPast}
