@@ -1701,7 +1701,6 @@
     "vin": "VIN {{vin}}",
     "freeOfCharge": "This estimate is free of charge.",
     "lineItemsAria": "Line items",
-    "gross": "(gross)",
     "net": "(net)",
     "totalNet": "Net total",
     "tax": "VAT",
