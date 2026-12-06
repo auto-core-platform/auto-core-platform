@@ -307,6 +307,7 @@ describe('workshop-capacity.helpers', () => {
       '2026-10-15',
       '2026-10-16',
       '2026-10-17',
+      '2026-10-18',
     ];
     const week = {
       timezone: 'Europe/Vienna',
@@ -337,6 +338,46 @@ describe('workshop-capacity.helpers', () => {
 
     const hoursOf = (rows: CapacityOrderRow[]) =>
       rows.map((r) => [r.localDate, r.plannedLaborHours.toNumber()]);
+
+    it('keeps a Sunday order in the week and counts every order of the week once', () => {
+      const sunday = toCapacityOrderRows(
+        source({
+          id: 'o-sun',
+          scheduled_start_at: new Date('2026-10-18T08:00:00.000Z'),
+        }),
+        week,
+      );
+      const monday = toCapacityOrderRows(source({ id: 'o-mon' }), week);
+      const rows = [...sunday, ...monday];
+
+      expect(sunday[0]).toMatchObject({
+        orderId: 'o-sun',
+        localDate: '2026-10-18',
+      });
+      expect(rows).toHaveLength(2);
+
+      const closedSunday = {
+        date: '2026-10-18',
+        hours: {
+          isClosed: true,
+          openTime: null,
+          closeTime: null,
+          holidayName: null,
+        },
+      } as unknown as Parameters<typeof buildCapacityBays>[0]['days'][number];
+      const [bay1] = buildCapacityBays({
+        bays: [{ id: 'bay-1', name: 'Bay 1', sortOrder: 1 }],
+        days: [closedSunday],
+        orders: rows,
+      });
+      expect(bay1.days[0].orders.map((order) => order.orderId)).toEqual([
+        'o-sun',
+      ]);
+      expect(bay1.days[0]).toMatchObject({
+        capacityHours: 0,
+        isOverbooked: true,
+      });
+    });
 
     it('counts a timed order on its local day in the site timezone and sums every task', () => {
       // 22:30Z on Monday is 00:30 on Tuesday in Vienna (CEST).
@@ -378,7 +419,7 @@ describe('workshop-capacity.helpers', () => {
       expect(toCapacityOrderRows(source({ bay_id: null }), week)).toEqual([]);
       expect(
         toCapacityOrderRows(
-          source({ scheduled_start_at: new Date('2026-10-18T06:00:00.000Z') }),
+          source({ scheduled_start_at: new Date('2026-10-19T06:00:00.000Z') }),
           week,
         ),
       ).toEqual([]);
@@ -472,7 +513,10 @@ describe('workshop-capacity.helpers', () => {
         week,
       );
 
-      expect(rows.map((r) => r.localDate)).toEqual(['2026-10-12', '2026-10-13']);
+      expect(rows.map((r) => r.localDate)).toEqual([
+        '2026-10-12',
+        '2026-10-13',
+      ]);
     });
 
     it('books everything on the start day when every day is closed', () => {

@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { WorkshopOrderPicker } from '@/components/workshop/WorkshopOrderPicker'
 import { mobileNativeSelectClass } from '@/lib/mobile-field-text'
 import { cn } from '@/lib/utils'
+import { NoRackHint } from './NoRackHint'
 import { seasonLabelKey, type EinlagernDraft, type EinlagernStep } from './tyre-einlagern-model'
 
 type Season = components['schemas']['TyreSeason']
@@ -176,6 +177,7 @@ export function StorageSectionFields({ draft, update, hydrate, locations, vehicl
             {locations.map((location) => <SelectItem key={location.id} value={location.id}>{locationLabel(location)}</SelectItem>)}
           </SelectContent>
         </Select>
+        <NoRackHint show={locations.length === 0} />
       </Field>
       <Field id="einlagern-bin" label={t('tyreStorage.einlagern.bin')} invalid={false}>
         <Input id="einlagern-bin" className="min-h-11" value={draft.binLabel} maxLength={64}

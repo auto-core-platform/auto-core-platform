@@ -15,7 +15,6 @@ import {
 } from './dto/labor-operation.dto.js';
 import {
   buildMakeBrandWhere,
-  buildVehicleFitmentWhere,
   loadFitmentsByOperation,
   loadLaborResolveContext,
   resolveLaborValues,
@@ -98,7 +97,6 @@ export class LaborService {
           },
         },
       ],
-      fitments: { some: buildVehicleFitmentWhere(workshopOrder.vehicle) },
     };
 
     const [laborOperations, total] = await Promise.all([

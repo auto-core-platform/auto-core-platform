@@ -29956,6 +29956,56 @@
           "message"
         ]
       },
+      "PickerlSuggestionReason": {
+        "type": "string",
+        "enum": [
+          "TOLERANCE_MONTH_KEPT",
+          "ANNUAL_BY_VEHICLE_AGE",
+          "INTERVAL_FROM_INSPECTION"
+        ]
+      },
+      "PickerlNextSuggestionDto": {
+        "type": "object",
+        "properties": {
+          "inspected_on": {
+            "type": "string",
+            "example": "2026-12-06",
+            "description": "Inspection date (UTC)"
+          },
+          "year": {
+            "type": "number",
+            "example": 2027
+          },
+          "month": {
+            "type": "number",
+            "example": 8
+          },
+          "reason": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlSuggestionReason"
+              }
+            ]
+          },
+          "interval_years": {
+            "type": "number",
+            "example": 1
+          },
+          "annual_from_age_years": {
+            "type": "number",
+            "nullable": true,
+            "example": 5
+          }
+        },
+        "required": [
+          "inspected_on",
+          "year",
+          "month",
+          "reason",
+          "interval_years",
+          "annual_from_age_years"
+        ]
+      },
       "PickerlDueDto": {
         "type": "object",
         "properties": {
@@ -29986,6 +30036,16 @@
             "nullable": true,
             "description": "Latest recorded inspection date (YYYY-MM-DD)",
             "example": "2024-05-12"
+          },
+          "next_suggestion": {
+            "nullable": true,
+            "description": "Suggested plaque month for an inspection today (rule set, vehicle age, tolerance)",
+            "type": "object",
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/PickerlNextSuggestionDto"
+              }
+            ]
           }
         },
         "required": [
@@ -50544,6 +50604,16 @@
           "catalogItemId": {
             "type": "string"
           },
+          "sku": {
+            "type": "string",
+            "nullable": true,
+            "example": "OF-1043-VOL"
+          },
+          "name": {
+            "type": "string",
+            "nullable": true,
+            "example": "Oil Filter"
+          },
           "requestedQty": {
             "type": "string",
             "example": "5.000"
@@ -50594,6 +50664,8 @@
         "required": [
           "id",
           "catalogItemId",
+          "sku",
+          "name",
           "requestedQty",
           "approvedQty",
           "shippedQty",
@@ -55515,6 +55587,10 @@
           "enabled": {
             "type": "boolean"
           },
+          "openRequestCount": {
+            "type": "number",
+            "description": "Requests in HELD or PENDING_VERIFICATION; switching off closes them"
+          },
           "publicSlug": {
             "type": "string",
             "nullable": true
@@ -55530,6 +55606,7 @@
         },
         "required": [
           "enabled",
+          "openRequestCount",
           "publicSlug",
           "siteId",
           "emailDeliveryAvailable"

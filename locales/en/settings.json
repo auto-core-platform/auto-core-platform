@@ -1046,7 +1046,11 @@
       "roleAria": "Tenant member role",
       "status": "Status",
       "deactivate": "Deactivate Member",
-      "reactivate": "Reactivate Member"
+      "reactivate": "Reactivate Member",
+      "lock": {
+        "self": "Only another admin can change your own role.",
+        "ownerOnly": "Only an owner can change an owner."
+      }
     },
     "toast": {
       "invited": "Member invited",
@@ -1123,6 +1127,7 @@
         "paymentTermsDays": "Payment terms (days)",
         "paymentTermsText": "Payment terms text"
       },
+      "invalidFieldsNotSaved": "Invalid fields are not saved.",
       "errors": {
         "paymentTermsDaysRequired": "Payment terms (days) is required.",
         "paymentTermsDaysRange": "Please enter a whole number between 0 and 365."
@@ -1942,7 +1947,11 @@
       "createTitle": "New appointment type",
       "editTitle": "Edit appointment type",
       "saved": "Appointment type saved"
-    }
+    },
+    "disableTitle": "Turn off online booking?",
+    "disableBody_one": "{{count}} open request will be cancelled and its bay freed.",
+    "disableBody_other": "{{count}} open requests will be cancelled and their bays freed.",
+    "disableConfirm": "Turn off and cancel"
   },
   "tyreStorage": {
     "loadFailed": "Could not load tyre storage settings.",

@@ -29,6 +29,23 @@ const baseEntity = (): LegalEntitySellerRecord => ({
   payment_terms_text: null,
 });
 
+function issuesOf(fn: () => unknown): unknown {
+  try {
+    fn();
+  } catch (error) {
+    if (error instanceof BadRequestException) {
+      const body = error.getResponse() as {
+        code: string;
+        field_issues: unknown;
+      };
+      expect(body.code).toBe('LEGAL_ENTITY_VALIDATION_FAILED');
+      return body.field_issues;
+    }
+    throw error;
+  }
+  throw new Error('expected BadRequestException');
+}
+
 describe('legal-entity-seller.validation', () => {
   describe('normalizeOptionalString', () => {
     it('trims and preserves non-empty values', () => {
@@ -94,22 +111,39 @@ describe('legal-entity-seller.validation', () => {
     );
 
     it.each(['AT', 'DE'] as const)(
-      'keeps %s malformed tax errors',
+      'reports %s malformed tax identifiers with field and code',
       (country) => {
-        expect(() =>
-          buildLegalEntitySellerUpdateData(
-            { ...baseEntity(), country_iso: country },
-            { taxNumber: 'invalid' },
+        expect(
+          issuesOf(() =>
+            buildLegalEntitySellerUpdateData(
+              { ...baseEntity(), country_iso: country },
+              { taxNumber: 'invalid', vatId: 'invalid' },
+            ),
           ),
-        ).toThrow(`taxNumber is not a valid ${country} tax number format`);
-        expect(() =>
-          buildLegalEntitySellerUpdateData(
-            { ...baseEntity(), country_iso: country },
-            { vatId: 'invalid' },
-          ),
-        ).toThrow(`vatId is not a valid ${country} VAT identifier format`);
+        ).toEqual([
+          { field: 'taxNumber', code: 'LEGAL_ENTITY_TAX_NUMBER_INVALID' },
+          { field: 'vatId', code: 'LEGAL_ENTITY_VAT_ID_INVALID' },
+        ]);
       },
     );
+
+    it('reports every invalid field at once, not only the first', () => {
+      expect(
+        issuesOf(() =>
+          buildLegalEntitySellerUpdateData(baseEntity(), {
+            iban: 'AT61 1904 3002 3457 3200',
+            bic: '123',
+            email: 'no-mail',
+            vatId: 'ATU1234',
+          }),
+        ),
+      ).toEqual([
+        { field: 'iban', code: 'LEGAL_ENTITY_IBAN_INVALID' },
+        { field: 'bic', code: 'LEGAL_ENTITY_BIC_INVALID' },
+        { field: 'email', code: 'LEGAL_ENTITY_EMAIL_INVALID' },
+        { field: 'vatId', code: 'LEGAL_ENTITY_VAT_ID_INVALID' },
+      ]);
+    });
 
     it('allows incomplete seller settings', () => {
       const data = buildLegalEntitySellerUpdateData(baseEntity(), {
