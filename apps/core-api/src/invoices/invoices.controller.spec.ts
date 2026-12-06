@@ -72,6 +72,7 @@ describe('InvoicesController', () => {
           provide: TenantContextService,
           useValue: { setTenantIdForWorker: jest.fn() },
         },
+        { provide: PermissionResolver, useValue: {} },
       ],
     }).compile();
 

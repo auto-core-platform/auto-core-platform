@@ -14,7 +14,11 @@ describe('AtpService', () => {
   let prisma: {
     inventoryStock: { findFirst: jest.Mock };
     partsReservation: { findMany: jest.Mock };
-    $executeRaw: jest.Mock<Promise<number>, [TemplateStringsArray, ...unknown[]]>;
+    salesOrderItemPick: { aggregate: jest.Mock };
+    $executeRaw: jest.Mock<
+      Promise<number>,
+      [TemplateStringsArray, ...unknown[]]
+    >;
   };
   let transactionClient: typeof prisma;
 
@@ -27,11 +31,29 @@ describe('AtpService', () => {
     prisma = {
       inventoryStock: { findFirst: jest.fn() },
       partsReservation: { findMany: jest.fn() },
+      salesOrderItemPick: {
+        aggregate: jest.fn().mockResolvedValue({
+          _sum: {
+            quantity: null,
+            released_quantity: null,
+            consumed_quantity: null,
+          },
+        }),
+      },
       $executeRaw: jest.fn(),
     };
     transactionClient = {
       inventoryStock: { findFirst: jest.fn() },
       partsReservation: { findMany: jest.fn() },
+      salesOrderItemPick: {
+        aggregate: jest.fn().mockResolvedValue({
+          _sum: {
+            quantity: null,
+            released_quantity: null,
+            consumed_quantity: null,
+          },
+        }),
+      },
       $executeRaw: jest.fn(),
     };
 
@@ -129,9 +151,7 @@ describe('AtpService', () => {
     expect(Array.from(template).join(' ')).toContain(
       'SET quantity_reserved = quantity_reserved -',
     );
-    expect(Array.from(template).join(' ')).toContain(
-      'quantity_reserved >=',
-    );
+    expect(Array.from(template).join(' ')).toContain('quantity_reserved >=');
     expect(values.some((value) => String(value) === '1.5')).toBe(true);
   });
 
@@ -308,6 +328,69 @@ describe('AtpService', () => {
       },
       select: { quantity: true, quantity_received: true },
     });
+  });
+
+  it('reconciles open workshop reservations plus open sales picks', async () => {
+    prisma.inventoryStock.findFirst.mockResolvedValue({
+      id: STOCK_ID,
+      catalog_item_id: 'item-1',
+      location_id: LOCATION_ID,
+      quantity_on_hand: new Prisma.Decimal('10'),
+      quantity_reserved: new Prisma.Decimal('5'),
+    });
+    prisma.partsReservation.findMany.mockResolvedValue([
+      {
+        quantity: new Prisma.Decimal('2'),
+        quantity_received: new Prisma.Decimal('0'),
+      },
+    ]);
+    prisma.salesOrderItemPick.aggregate.mockResolvedValue({
+      _sum: {
+        quantity: new Prisma.Decimal('4'),
+        released_quantity: new Prisma.Decimal('1'),
+        consumed_quantity: new Prisma.Decimal('0'),
+      },
+    });
+
+    await expect(service.reconcileStock(STOCK_ID)).resolves.toBeUndefined();
+
+    expect(prisma.salesOrderItemPick.aggregate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: TENANT_ID,
+          site_id: SITE_ID,
+          pick_location_id: LOCATION_ID,
+          catalog_item_id: 'item-1',
+        },
+      }),
+    );
+  });
+
+  it('reports an invariant break when a sales pick is not reserved', async () => {
+    prisma.inventoryStock.findFirst.mockResolvedValue({
+      id: STOCK_ID,
+      catalog_item_id: 'item-1',
+      location_id: LOCATION_ID,
+      quantity_on_hand: new Prisma.Decimal('10'),
+      quantity_reserved: new Prisma.Decimal('2'),
+    });
+    prisma.partsReservation.findMany.mockResolvedValue([
+      {
+        quantity: new Prisma.Decimal('2'),
+        quantity_received: new Prisma.Decimal('0'),
+      },
+    ]);
+    prisma.salesOrderItemPick.aggregate.mockResolvedValue({
+      _sum: {
+        quantity: new Prisma.Decimal('3'),
+        released_quantity: new Prisma.Decimal('0'),
+        consumed_quantity: new Prisma.Decimal('0'),
+      },
+    });
+
+    await expect(service.reconcileStock(STOCK_ID)).rejects.toBeInstanceOf(
+      InternalServerErrorException,
+    );
   });
 
   it('throws an invariant error when reconciliation does not match', async () => {

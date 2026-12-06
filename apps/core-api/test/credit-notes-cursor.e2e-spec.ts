@@ -261,10 +261,13 @@ describe('Credit notes cursor list (AUT-960 e2e)', () => {
   });
 
   // Regression: the new count route or cursor mode bypassing `credit_note.read`.
-  // Regression: the cursor path admitting a role the offset list refuses (ACCOUNTING), or bypassing `credit_note.read`.
-  it.each(['TECH', 'ACCOUNTING'] as const)(
-    '403 list and count for %s',
-    async (role) => {
+  // Regression: the cursor path and offset list disagreeing on roles (ACCOUNTING reads per the operation table), or bypassing `credit_note.read`.
+  it.each([
+    ['TECH', 403],
+    ['ACCOUNTING', 200],
+  ] as const)(
+    'list and count for %s answer %i',
+    async (role, status) => {
       // Members hold an active site, so the Scope Context snapshot passes and only the role gate can refuse.
       const firebaseUid = `cn-${role.toLowerCase()}-${tenant.tenantId}`;
       const user = await prisma.user.create({
@@ -310,18 +313,18 @@ describe('Credit notes cursor list (AUT-960 e2e)', () => {
       await request(app.getHttpServer())
         .get(NOTES)
         .set('Authorization', memberBearer)
-        .expect(403);
+        .expect(status);
       await request(app.getHttpServer())
         .get(NOTES)
         .query({ pagination: 'cursor' })
         .set('Authorization', memberBearer)
         .set(SCOPE_CONTEXT_HEADER, memberContext)
-        .expect(403);
+        .expect(status);
       await request(app.getHttpServer())
         .get(COUNT)
         .set('Authorization', memberBearer)
         .set(SCOPE_CONTEXT_HEADER, memberContext)
-        .expect(403);
+        .expect(status);
     },
   );
 

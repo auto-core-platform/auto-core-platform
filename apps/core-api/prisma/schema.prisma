@@ -174,6 +174,8 @@ model Tenant {
   vehicleMakeAliases               VehicleMakeAlias[]
   auditLogs                        AuditLog[]
   customerNotes                    CustomerNote[]
+  invoiceDunningStates             InvoiceDunningState[]
+  customerDunningBlocks            CustomerDunningBlock[]
   agentActionLogs                  AgentActionLog[]
   decisionShadowLogs               DecisionShadowLog[]
   memberships                      TenantMember[]
@@ -233,6 +235,7 @@ model Tenant {
   tenantApiKeys                    TenantApiKey[]
   scannerIntegrations              ScannerIntegration[]
   webhookEndpoints                 WebhookEndpoint[]
+  webhookDeliveries                WebhookDelivery[]
   scannerInstallations             ScannerInstallation[]
   scannerStorageMappings           ScannerStorageMapping[]
   catalogItemDefaultLocations      CatalogItemDefaultLocation[]
@@ -246,6 +249,7 @@ model Tenant {
   savedViewImports                 SavedViewImport[]
   customFieldDefinitions           CustomFieldDefinition[]
   inventoryValuations              InventoryValuation[]
+  salesOrderItemPicks              SalesOrderItemPick[]
 
   @@map("tenants")
 }
@@ -392,6 +396,7 @@ model User {
   inventoryTransactionsCreated      InventoryTransaction[]       @relation("InventoryTransactionCreatedBy")
   createdAt                         DateTime                     @default(now())
   updatedAt                         DateTime                     @updatedAt
+  salesOrderItemPicks               SalesOrderItemPick[]
 
   @@index([active_tenant_id])
   @@index([email(ops: raw("gin_trgm_ops"))], type: Gin, map: "users_email_trgm_idx")
@@ -1165,6 +1170,49 @@ model FinanceSettings {
   @@map("finance_settings")
 }
 
+enum DunningBlockReason {
+  COMPLAINT
+  INSTALMENT_AGREEMENT
+  OTHER
+}
+
+/// AUT-1080: dunning state/level and block per invoice, kept outside the Invoice row so bank undo's revision check
+/// (which includes Invoice.updatedAt) is never disturbed by dunning changes.
+model InvoiceDunningState {
+  id            String              @id @default(uuid())
+  tenant_id     String
+  tenant        Tenant              @relation(fields: [tenant_id], references: [id])
+  invoice_id    String
+  invoice       Invoice             @relation(fields: [tenant_id, invoice_id], references: [tenant_id, id], onDelete: Restrict)
+  current_level Int                 @default(0)
+  blocked       Boolean             @default(false)
+  block_reason  DunningBlockReason?
+  block_until   DateTime?           @db.Date
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, invoice_id])
+  @@map("invoice_dunning_states")
+}
+
+/// AUT-1080: customer-level dunning block; a row exists only while the customer is blocked.
+model CustomerDunningBlock {
+  id          String             @id @default(uuid())
+  tenant_id   String
+  tenant      Tenant             @relation(fields: [tenant_id], references: [id])
+  customer_id String
+  customer    Customer           @relation(fields: [tenant_id, customer_id], references: [tenant_id, id], onDelete: Restrict)
+  reason      DunningBlockReason
+  block_until DateTime?          @db.Date
+  createdAt   DateTime           @default(now())
+  updatedAt   DateTime           @updatedAt
+
+  @@unique([tenant_id, id])
+  @@unique([tenant_id, customer_id])
+  @@map("customer_dunning_blocks")
+}
+
 // AUT-1079: dunning level 0 = payment reminder, 1..5 = reminders. Days are cumulative after the due date.
 // No interest fields (AUT-1073 Vorgabe 4). Fees are nullable; level 0 never carries a fee.
 model DunningLevel {
@@ -1390,7 +1438,8 @@ model CatalogItem {
   createdAt                DateTime                     @default(now())
   updatedAt                DateTime                     @updatedAt
 
-  laborPackageItems LaborPackageItem[]
+  laborPackageItems   LaborPackageItem[]
+  salesOrderItemPicks SalesOrderItemPick[]
 
   @@unique([tenant_id, id])
   @@unique([tenant_id, sku]) // tenant-scoped
@@ -1437,6 +1486,8 @@ model StorageLocation {
   stagingWorkshopOrders    WorkshopOrder[]              @relation("WorkshopOrderStagingLocation")
   parkedVehicles           Vehicle[]                    @relation("VehicleLot")
   partsReservations        PartsReservation[]
+  salesPicksFromHere       SalesOrderItemPick[]         @relation("SalesPickSourceLocation")
+  salesPicksOnHere         SalesOrderItemPick[]         @relation("SalesPickPickLocation")
   tyreSets                 TyreSet[]
   tyreSetEventsFrom        TyreSetEvent[]               @relation("TyreSetEventFromLocation")
   tyreSetEventsTo          TyreSetEvent[]               @relation("TyreSetEventToLocation")
@@ -1811,14 +1862,14 @@ model TenantApiKey {
 /// wrapped by SECRET_ENCRYPTION_KEY), never hashed: Standard Webhooks signing needs the key material back.
 /// Two slots support rotation: the current secret and the previous one until `previous_secret_expires_at`.
 model WebhookEndpoint {
-  id                         String    @id @default(uuid())
+  id                         String            @id @default(uuid())
   tenant_id                  String
-  tenant                     Tenant    @relation(fields: [tenant_id], references: [id])
+  tenant                     Tenant            @relation(fields: [tenant_id], references: [id])
   name                       String
   url                        String
   /// Event type filters. Empty means all events (fan-out itself is N2-3b).
-  event_types                String[]  @default([])
-  enabled                    Boolean   @default(true)
+  event_types                String[]          @default([])
+  enabled                    Boolean           @default(true)
   /// Envelope blob of the current signing secret. Never plaintext.
   secret_current_envelope    String
   /// Envelope blob of the previous secret during rotation, otherwise null.
@@ -1826,15 +1877,58 @@ model WebhookEndpoint {
   previous_secret_expires_at DateTime?
   secret_rotated_at          DateTime?
   created_by_user_id         String?
-  created_by                 User?     @relation("WebhookEndpointCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
+  created_by                 User?             @relation("WebhookEndpointCreatedBy", fields: [created_by_user_id], references: [id], onDelete: SetNull)
   revoked_by_user_id         String?
-  revoked_by                 User?     @relation("WebhookEndpointRevokedBy", fields: [revoked_by_user_id], references: [id], onDelete: SetNull)
-  created_at                 DateTime  @default(now())
+  revoked_by                 User?             @relation("WebhookEndpointRevokedBy", fields: [revoked_by_user_id], references: [id], onDelete: SetNull)
+  created_at                 DateTime          @default(now())
   revoked_at                 DateTime?
+  /// AUT-1157: set when the endpoint was switched off automatically (e.g. AUTH_FAILURES). Null while enabled or manually disabled.
+  disabled_reason            String?
+  disabled_at                DateTime?
+  /// Domain events up to this sequence predate the endpoint and are never fanned out to it (replay can send them).
+  start_sequence             BigInt            @default(0)
+  deliveries                 WebhookDelivery[]
 
   @@unique([tenant_id, id])
   @@index([tenant_id, created_at])
   @@map("webhook_endpoints")
+}
+
+enum WebhookDeliveryStatus {
+  PENDING
+  DELIVERED
+  DEAD
+}
+
+/// AUT-1157: one signed delivery of one domain event to one endpoint. The unique key makes fan-out and replay
+/// idempotent; `event_sequence` keeps per-endpoint delivery in per-tenant event order.
+model WebhookDelivery {
+  id               String                @id @default(uuid())
+  tenant_id        String
+  tenant           Tenant                @relation(fields: [tenant_id], references: [id], onDelete: Restrict)
+  endpoint_id      String
+  endpoint         WebhookEndpoint       @relation(fields: [tenant_id, endpoint_id], references: [tenant_id, id], onDelete: Restrict)
+  domain_event_id  String
+  domain_event     DomainEvent           @relation(fields: [tenant_id, domain_event_id], references: [tenant_id, id], onDelete: Restrict)
+  event_sequence   BigInt
+  event_type       String
+  status           WebhookDeliveryStatus @default(PENDING)
+  attempt_count    Int                   @default(0)
+  /// Start of the 24 h retry window; null until the first attempt and after a replay.
+  first_attempt_at DateTime?
+  next_attempt_at  DateTime
+  last_outcome     String?
+  last_status_code Int?
+  delivered_at     DateTime?
+  dead_at          DateTime?
+  dead_reason      String?
+  created_at       DateTime              @default(now())
+  updated_at       DateTime              @updatedAt
+
+  @@unique([tenant_id, endpoint_id, domain_event_id])
+  @@index([tenant_id, endpoint_id, status, event_sequence], map: "webhook_deliveries_endpoint_status_sequence_idx")
+  @@index([status, next_attempt_at])
+  @@map("webhook_deliveries")
 }
 
 enum ScannerProvider {
@@ -2219,6 +2313,7 @@ model Customer {
   vehicle_parties            VehicleParty[]
   pickerl_contact_logs       PickerlContactLog[]
   customer_notes             CustomerNote[]
+  dunning_block              CustomerDunningBlock?
   custom_fields              Json                              @default("{}")
 
   createdAt DateTime @default(now())
@@ -3774,11 +3869,43 @@ model SalesOrderItem {
   total       Decimal @db.Decimal(10, 2) // quantity * unit_price
   tax_rate    Decimal @default(20) @db.Decimal(5, 2)
 
+  picks SalesOrderItemPick[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([tenant_id, id])
   @@index([tenant_id])
   @@map("sales_order_items")
+}
+
+/// Stock picked for a sales order line (ADR-0044 section 10). The part sits on the site's `KOM` pick location,
+/// where `InventoryStock.quantity_reserved` holds `quantity - released_quantity - consumed_quantity`.
+model SalesOrderItemPick {
+  id                  String          @id @default(uuid())
+  tenant_id           String
+  tenant              Tenant          @relation(fields: [tenant_id], references: [id])
+  site_id             String
+  sales_order_item_id String
+  sales_order_item    SalesOrderItem  @relation(fields: [tenant_id, sales_order_item_id], references: [tenant_id, id], onDelete: Cascade)
+  catalog_item_id     String
+  catalog_item        CatalogItem     @relation(fields: [tenant_id, catalog_item_id], references: [tenant_id, id])
+  source_location_id  String
+  source_location     StorageLocation @relation("SalesPickSourceLocation", fields: [tenant_id, site_id, source_location_id], references: [tenant_id, site_id, id])
+  pick_location_id    String
+  pick_location       StorageLocation @relation("SalesPickPickLocation", fields: [tenant_id, site_id, pick_location_id], references: [tenant_id, site_id, id])
+  quantity            Decimal         @db.Decimal(10, 3)
+  released_quantity   Decimal         @default(0) @db.Decimal(10, 3)
+  consumed_quantity   Decimal         @default(0) @db.Decimal(10, 3)
+  user_id             String?
+  user                User?           @relation(fields: [user_id], references: [id], onDelete: SetNull)
+  createdAt           DateTime        @default(now())
+  updatedAt           DateTime        @updatedAt
+
+  @@index([tenant_id])
+  @@index([sales_order_item_id])
+  @@index([tenant_id, pick_location_id, catalog_item_id])
+  @@map("sales_order_item_picks")
 }
 
 enum InvoiceStatus {
@@ -3857,6 +3984,7 @@ model Invoice {
   credit_notes          CreditNote[]
   payments              Payment[]
   brand_asset_reference InvoiceBrandAssetReference?
+  dunning_state         InvoiceDunningState?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -4384,21 +4512,21 @@ model WorkshopOrder {
   status       WorkshopOrderStatus  @default(INTAKE)
   purpose      WorkshopOrderPurpose @default(CUSTOMER_REPAIR)
 
-  customer_id         String?
-  customer            Customer?        @relation("WorkshopOrderCustomer", fields: [customer_id], references: [id])
-  bill_to_customer_id String?
-  bill_to_customer    Customer?        @relation("WorkshopOrderBillTo", fields: [tenant_id, bill_to_customer_id], references: [tenant_id, id], onDelete: Restrict)
-  vehicle_id          String
-  vehicle             Vehicle          @relation(fields: [vehicle_id], references: [id])
-  staging_location_id String?
-  stagingLocation     StorageLocation? @relation("WorkshopOrderStagingLocation", fields: [staging_location_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  mechanic_id         String?
-  mechanic            Employee?        @relation("WorkshopOrderMechanic", fields: [mechanic_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
-  bay_id              String?
-  bay                 Bay?             @relation(fields: [bay_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  customer_id               String?
+  customer                  Customer?               @relation("WorkshopOrderCustomer", fields: [customer_id], references: [id])
+  bill_to_customer_id       String?
+  bill_to_customer          Customer?               @relation("WorkshopOrderBillTo", fields: [tenant_id, bill_to_customer_id], references: [tenant_id, id], onDelete: Restrict)
+  vehicle_id                String
+  vehicle                   Vehicle                 @relation(fields: [vehicle_id], references: [id])
+  staging_location_id       String?
+  stagingLocation           StorageLocation?        @relation("WorkshopOrderStagingLocation", fields: [staging_location_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  mechanic_id               String?
+  mechanic                  Employee?               @relation("WorkshopOrderMechanic", fields: [mechanic_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
+  bay_id                    String?
+  bay                       Bay?                    @relation(fields: [bay_id], references: [id], onDelete: SetNull, onUpdate: Cascade)
   /// AUT-1153 ADR-0041 §7: the accepted online booking request this order came from.
   online_booking_request_id String?
-  online_booking_request WorkshopBookingRequest? @relation(fields: [tenant_id, online_booking_request_id], references: [tenant_id, id], onDelete: Restrict)
+  online_booking_request    WorkshopBookingRequest? @relation(fields: [tenant_id, online_booking_request_id], references: [tenant_id, id], onDelete: Restrict)
 
   odometer                        Int
   fuel_level                      Int // 0-100
@@ -4805,6 +4933,7 @@ model DomainEvent {
   occurrence_key     String
   payload            Json?
   consumerDeliveries DomainEventConsumerDelivery[]
+  webhookDeliveries  WebhookDelivery[]
 
   @@unique([tenant_id, occurrence_key])
   @@unique([tenant_id, id])

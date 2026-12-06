@@ -83,6 +83,12 @@ export const SALES_OPERATIONS: OperationTable = {
   'SalesOrderController.update': op('sales.order.update', BACK_OFFICE, 'site', [
     'business_state',
   ]),
+  'SalesOrderController.releasePicks': op(
+    'sales.order.update',
+    BACK_OFFICE,
+    'site',
+    ['business_state'],
+  ),
   'SalesOrderController.remove': op('sales.order.delete', BACK_OFFICE, 'site', [
     'business_state',
   ]),
@@ -362,6 +368,30 @@ export const SALES_OPERATIONS: OperationTable = {
     'customer.consent.record',
     BACK_OFFICE,
     'tenant',
+  ),
+  'DunningBlockController.setCustomerBlock': op(
+    'finance.dunning.block.update',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  'DunningBlockController.clearCustomerBlock': op(
+    'finance.dunning.block.update',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  'DunningBlockController.setInvoiceBlock': op(
+    'finance.dunning.block.update',
+    ADMINS,
+    'tenant',
+    ['business_state'],
+  ),
+  'DunningBlockController.clearInvoiceBlock': op(
+    'finance.dunning.block.update',
+    ADMINS,
+    'tenant',
+    ['business_state'],
   ),
   'BankReconciliationController.listSuggestions': op(
     'bank_reconciliation.read',

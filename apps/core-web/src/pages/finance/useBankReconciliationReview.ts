@@ -18,6 +18,7 @@ import {
 } from '@/api/useBankReconciliation'
 import { getClientSessionGeneration } from '@/auth/client-session-reset'
 import type { BankUndoDialogTarget } from '@/components/finance/bank-reconciliation-parts'
+import { assessBankSuggestion, canConfirmWithEnter } from '@/components/finance/bank-suggestion-confidence'
 import { ENTITY_ACTION_IDS } from '@/features/actions/entity-action'
 import { publishSelectionPaletteSection } from '@/features/actions/selection-palette-store'
 import {
@@ -458,6 +459,7 @@ function useBankRowShortcuts(params: {
   selectedTx: BankTransactionItem | null
   suggestionsCount: number
   hasSuggestion: boolean
+  canEnterConfirm: boolean
   isUnmatchedView: boolean
   canManageReconciliation: boolean
   setSelectedTxId: (id: string | null) => void
@@ -470,6 +472,7 @@ function useBankRowShortcuts(params: {
     selectedTx,
     suggestionsCount,
     hasSuggestion,
+    canEnterConfirm,
     isUnmatchedView,
     canManageReconciliation,
     setSelectedTxId,
@@ -477,6 +480,7 @@ function useBankRowShortcuts(params: {
     onConfirm,
     onIgnore,
   } = params
+  const { t } = useTranslation('finance')
 
   const moveSelection = useCallback(
     (delta: -1 | 1) => {
@@ -498,6 +502,10 @@ function useBankRowShortcuts(params: {
       },
       confirmSelected: () => {
         if (!isUnmatchedView || !canManageReconciliation || !selectedTx || !hasSuggestion) return false
+        if (!canEnterConfirm) {
+          toast.info(t('bankReconciliation.weakNeedsSelection'), { id: 'bank-weak-needs-selection' })
+          return true
+        }
         void onConfirm()
         return true
       },
@@ -522,6 +530,11 @@ function useBankTransactionData(
   selectedTxId: string | null,
 ) {
   const [selectedSuggestionIndex, setSelectedSuggestionIndex] = useState(0)
+  const [isSelectionExplicit, setIsSelectionExplicit] = useState(false)
+  const selectSuggestion = useCallback((index: number) => {
+    setSelectedSuggestionIndex(index)
+    setIsSelectionExplicit(true)
+  }, [])
 
   const transactionsQuery = useBankTransactions(statusFilter)
   const transactions = useMemo(
@@ -539,6 +552,7 @@ function useBankTransactionData(
   const activeTxId = selectedTx?.id ?? null
   useEffect(() => {
     setSelectedSuggestionIndex(0)
+    setIsSelectionExplicit(false)
   }, [activeTxId])
 
   const suggestionsQuery = useBankTransactionSuggestions(isUnmatchedView ? activeTxId : null)
@@ -549,6 +563,11 @@ function useBankTransactionData(
   const selectedSuggestion: BankSuggestion | null =
     suggestions[selectedSuggestionIndex] ?? suggestions[0] ?? null
 
+  const canEnterConfirm = canConfirmWithEnter(
+    selectedSuggestion ? assessBankSuggestion(selectedSuggestion, selectedTx?.reference_text) : null,
+    isSelectionExplicit,
+  )
+
   return {
     transactions,
     transactionsQuery,
@@ -556,8 +575,9 @@ function useBankTransactionData(
     suggestions,
     suggestionsQuery,
     selectedSuggestionIndex,
-    setSelectedSuggestionIndex,
+    setSelectedSuggestionIndex: selectSuggestion,
     selectedSuggestion,
+    canEnterConfirm,
   }
 }
 
@@ -606,6 +626,7 @@ export function useBankReconciliationReview(onTriggerUpload: () => void) {
     selectedTx: data.selectedTx,
     suggestionsCount: data.suggestions.length,
     hasSuggestion: Boolean(confirmTarget),
+    canEnterConfirm: manual.pick ? true : data.canEnterConfirm,
     isUnmatchedView,
     canManageReconciliation,
     setSelectedTxId,

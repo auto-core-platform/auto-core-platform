@@ -74,6 +74,16 @@ export function isSalesOrderDraftDeletable(
   return order.status === 'DRAFT' && !order.invoice
 }
 
+/** Mirrors backend `sales.order.update` (OWNER, ADMIN, SALES): resetting picking edits the order's stock. */
+export function canUpdateSalesOrder(access: Access | null | undefined): boolean {
+  return can(access, 'sales.order.update')
+}
+
+/** True while at least one line still holds picked stock on the pick location. */
+export function hasSalesOrderPicks(order: Pick<SalesOrder, 'status' | 'items'>): boolean {
+  return order.status !== 'INVOICED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
+}
+
 /** Mirrors the backend `assertCanMutateInventoryStock`: only OWNER/ADMIN edit catalog items (the server still decides per record). */
 export function canEditInventoryItems(access: Access | null | undefined): boolean {
   return can(access, 'stock.item.update')
@@ -82,6 +92,11 @@ export function canEditInventoryItems(access: Access | null | undefined): boolea
 /** Mirrors the backend `stock.move` permission (OWNER, ADMIN, SALES; the server still decides per request). */
 export function canMoveStock(access: Access | null | undefined): boolean {
   return can(access, 'stock.move')
+}
+
+/** Mirrors the backend `vehicle.create` permission (the server still decides per request). */
+export function canCreateVehicle(access: Access | null | undefined): boolean {
+  return can(access, 'vehicle.create')
 }
 
 export function canOpenVehicle(access: Access | null | undefined): boolean {

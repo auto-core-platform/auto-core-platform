@@ -3,62 +3,24 @@ import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import deNav from '../../../locales/de/nav.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
+import { bankTransaction, mockBankReconciliationApis } from './pom/bank-reconciliation-mocks'
 
-async function mockBankReconciliationApis(page: Page) {
-  await page.route(AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions'), async (route) => {
-    await route.fulfill({
-      status: 200,
-      contentType: 'application/json',
-      body: JSON.stringify({
-        data: [
-          {
-            id: 'tx-flag-1',
-            legal_entity_id: 'le-1',
-            import_id: 'imp-1',
-            receiving_iban: 'AT611904300234573201',
-            booking_date: '2026-11-10',
-            value_date: '2026-11-10',
-            amount: '1250.50',
-            currency: 'EUR',
-            is_credit: true,
-            non_eur: false,
-            remitter_name: 'Max Mustermann',
-            remitter_iban_last4: '4321',
-            reference_text: 'Rechnung RE-2026-0042',
-            bank_ref: 'REF-FLAG-1',
-            status: 'UNMATCHED',
-            version: 1,
-            createdAt: '2026-11-10T10:00:00.000Z',
-          },
-        ],
-        meta: { nextCursor: null, hasNextPage: false },
-      }),
-    })
+async function mockFlagApis(page: Page) {
+  await mockBankReconciliationApis(page, {
+    transaction: bankTransaction({ id: 'tx-flag-1', bank_ref: 'REF-FLAG-1' }),
+    suggestions: [
+      {
+        invoiceId: 'inv-1',
+        invoiceNumber: 'RE-2026-0042',
+        outstandingAmount: '1250.50',
+        suggestedAmount: '1250.50',
+        remainingInvoiceAmount: '0.00',
+        unallocatedTransferAmount: '0.00',
+        score: 100,
+        reasons: [{ code: 'AMOUNT_EXACT', value: '1250.50' }],
+      },
+    ],
   })
-
-  await page.route(
-    AutoCorePage.apiRouteMatcher('/api/bank-reconciliation/transactions/tx-flag-1/suggestions'),
-    async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          data: [
-            {
-              invoiceId: 'inv-1',
-              invoiceNumber: 'RE-2026-0042',
-              outstandingAmount: '1250.50',
-              suggestedAmount: '1250.50',
-              remainingInvoiceAmount: '0.00',
-              unallocatedTransferAmount: '0.00',
-              score: 100,
-              reasons: [{ code: 'AMOUNT_EXACT', value: '1250.50' }],
-            },
-          ],
-        }),
-      })
-    },
-  )
   await mockManualMatchApis(page)
 }
 
@@ -155,7 +117,7 @@ test.describe('Bank reconciliation feature flag (AUT-1004 Scenario 5)', () => {
     await page.addInitScript(() => {
       window.localStorage.setItem('e2e-bank-reconciliation-enabled', 'true')
     })
-    await mockBankReconciliationApis(page)
+    await mockFlagApis(page)
 
     await page.goto('/dashboard')
     await expect(page.locator('a[href="/finance/bank-reconciliation"]')).toBeVisible()
@@ -951,7 +913,7 @@ test.describe('Bank reconciliation manual invoice search (AUT-1314)', () => {
 
   test('picks another invoice despite an existing suggestion, confirms with Enter and undoes it', async ({ page }, testInfo) => {
     const errors = trackBankErrors(page)
-    await mockBankReconciliationApis(page)
+    await mockFlagApis(page)
     await page.goto('/finance/bank-reconciliation')
     await expect(page.getByText('RE-2026-0042').first()).toBeVisible()
 
@@ -1002,7 +964,7 @@ test.describe('Bank reconciliation manual invoice search (AUT-1314)', () => {
 
   test('blocks an amount above the open amount with plain text at 375px', async ({ page }, testInfo) => {
     await page.setViewportSize({ width: 375, height: 812 })
-    await mockBankReconciliationApis(page)
+    await mockFlagApis(page)
     await page.goto('/finance/bank-reconciliation')
     await page.getByRole('searchbox', { name: manual.searchLabel }).fill('Gruber')
     await page.getByRole('button', { name: /RE-2026-0004/ }).click()
@@ -1017,7 +979,7 @@ test.describe('Bank reconciliation manual invoice search (AUT-1314)', () => {
     ['search-error', { status: 500, body: { message: 'boom' } }, manual.searchFailed],
   ] as const) {
     test(`shows the ${name} state of the search`, async ({ page }, testInfo) => {
-      await mockBankReconciliationApis(page)
+      await mockFlagApis(page)
       await mockManualMatchApis(page, candidates)
       await page.goto('/finance/bank-reconciliation')
       await page.getByRole('searchbox', { name: manual.searchLabel }).fill('zzz')

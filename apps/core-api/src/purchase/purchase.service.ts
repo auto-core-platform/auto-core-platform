@@ -80,8 +80,16 @@ export class PurchaseService {
     );
   }
 
-  async receiveItems(orderId: string, receivedItems: ReceivedItemInput[]) {
-    return this.receiptService.receiveItems(orderId, receivedItems);
+  async receiveItems(
+    orderId: string,
+    receivedItems: ReceivedItemInput[],
+    warehouseRootId?: string,
+  ) {
+    return this.receiptService.receiveItems(
+      orderId,
+      receivedItems,
+      warehouseRootId,
+    );
   }
 
   async addItemsToPurchaseOrder(

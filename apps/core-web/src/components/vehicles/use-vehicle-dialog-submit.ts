@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 
 import { useCreateVehicle, useUpdateVehicle } from '@/api/vehicles'
 import type { components } from '@/api/generated/openapi'
+import type { Vehicle } from '@/api/types'
 import { useSubmitOnce } from '@/features/interaction/use-submit-once'
 
 type CreateVehicleDto = components['schemas']['CreateVehicleDto']
@@ -12,12 +13,14 @@ type Options = {
     isOpen: boolean
     /** List create: hands the payload over (once per opening) and the caller shows a pending row. */
     onCreate?: (payload: CreateVehicleDto) => void
+    /** Create that waits for the server: receives the saved vehicle before the dialog closes. */
+    onSaved?: (vehicle: Vehicle) => void
     /** Closes the dialog and clears the form. */
     finish: () => void
 }
 
 /** Submit flow of the vehicle dialog: edit and create wait for the server, list create goes behind a pending row. */
-export function useVehicleDialogSubmit({ vehicleId, isOpen, onCreate, finish }: Options) {
+export function useVehicleDialogSubmit({ vehicleId, isOpen, onCreate, onSaved, finish }: Options) {
     const { t } = useTranslation('vehicles')
     const createMutation = useCreateVehicle()
     const updateMutation = useUpdateVehicle()
@@ -29,8 +32,9 @@ export function useVehicleDialogSubmit({ vehicleId, isOpen, onCreate, finish }: 
             toast.success(t('dialog.updated'))
             return
         }
-        await createMutation.mutateAsync(payload)
+        const created = await createMutation.mutateAsync(payload)
         toast.success(t('dialog.created'))
+        onSaved?.(created as Vehicle)
     }
 
     const submit = async (payload: CreateVehicleDto) => {

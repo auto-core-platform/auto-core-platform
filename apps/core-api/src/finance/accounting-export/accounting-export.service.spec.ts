@@ -8,7 +8,6 @@ const mockFlatten = jest.fn<(candidates: unknown[]) => unknown[]>();
 const mockLoadCandidates = jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
 
 jest.unstable_mockModule('../../site/site.authorization.js', () => ({
-  assertTenantAdmin: () => undefined,
   requireActiveCurrentUser: async () => ({ id: 'user-1' }),
 }));
 jest.unstable_mockModule('./accounting-export-scope.js', () => ({

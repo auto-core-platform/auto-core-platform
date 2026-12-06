@@ -1,10 +1,16 @@
 import type { TFunction } from 'i18next'
 import type { NavigateFunction } from 'react-router-dom'
-import { FileText, Trash2 } from 'lucide-react'
+import { FileText, RotateCcw, Trash2 } from 'lucide-react'
 
 import type { SalesOrder } from '@/api/types'
 import { handOffInvoiceDraft } from '@/pages/sales/useInvoicePendingCreate'
-import { canDeleteSalesOrder, canOpenBackOfficeDetail, isSalesOrderDraftDeletable } from './action-role-predicates'
+import {
+  canDeleteSalesOrder,
+  canOpenBackOfficeDetail,
+  canUpdateSalesOrder,
+  hasSalesOrderPicks,
+  isSalesOrderDraftDeletable,
+} from './action-role-predicates'
 import { ENTITY_ACTION_IDS, type EntityActionDefinition } from './entity-action'
 
 export type SalesOrderRowActionRecord = SalesOrder
@@ -14,6 +20,7 @@ export type SalesOrderRowActionContext = {
   onDelete: (orderId: string) => void | Promise<void>
   t: TFunction<'sales'>
   onCreateInvoice?: (order: SalesOrder) => void
+  onReleasePicks?: (orderId: string) => void | Promise<void>
 }
 
 export function createSalesOrderInvoiceAction(
@@ -42,11 +49,57 @@ export function createSalesOrderInvoiceAction(
   }
 }
 
+export function createSalesOrderReleasePicksAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrderRowActionRecord, Pick<SalesOrderRowActionContext, 'onReleasePicks'>> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderReleasePicks,
+    kind: 'run',
+    label: t('orders.detail.releasePicks'),
+    icon: RotateCcw,
+    isAllowed: canUpdateSalesOrder,
+    isEnabled: hasSalesOrderPicks,
+    confirm: {
+      title: t('orders.detail.releasePicksTitle'),
+      description: t('orders.detail.releasePicksConfirm'),
+      confirmLabel: t('orders.detail.releasePicks'),
+      cancelLabel: t('shared.cancel'),
+    },
+    run: (order, { onReleasePicks }) => {
+      void onReleasePicks?.(order.id)
+    },
+  }
+}
+
+/** Resets the picking of one order line (the record is the line). */
+export function createSalesOrderLineReleasePicksAction(
+  t: TFunction<'sales'>,
+): EntityActionDefinition<SalesOrder['items'][number], { onReleaseLine: (itemId: string) => void | Promise<void> }> {
+  return {
+    id: ENTITY_ACTION_IDS.salesOrderLineReleasePicks,
+    kind: 'run',
+    label: t('orders.detail.releaseLinePicks'),
+    icon: RotateCcw,
+    isAllowed: canUpdateSalesOrder,
+    isEnabled: (item) => Number(item.picked_quantity ?? 0) > 0,
+    confirm: {
+      title: t('orders.detail.releasePicksTitle'),
+      description: t('orders.detail.releasePicksConfirm'),
+      confirmLabel: t('orders.detail.releasePicks'),
+      cancelLabel: t('shared.cancel'),
+    },
+    run: (item, { onReleaseLine }) => {
+      void onReleaseLine(item.id)
+    },
+  }
+}
+
 export function createSalesOrderRowActions(
   t: TFunction<'sales'>,
 ): EntityActionDefinition<SalesOrderRowActionRecord, SalesOrderRowActionContext>[] {
   return [
     createSalesOrderInvoiceAction(t),
+    createSalesOrderReleasePicksAction(t),
     {
       id: ENTITY_ACTION_IDS.salesOrderDelete,
       kind: 'run',

@@ -28,6 +28,7 @@ locals {
     "push-device-cleanup"                     = { schedule = "37 3 * * *" }
     "registration-intake-byte-purge"          = { schedule = var.cron_recovery_schedule }
     "registration-intake-expiry"              = { schedule = "0 * * * *" }
+    "webhook-delivery-runner"                 = { schedule = var.cron_recovery_schedule }
     "workshop-check-in-orphan-upload-cleanup" = { schedule = var.cron_recovery_schedule }
     "workshop-command-session-purge"          = { schedule = "0 * * * *" }
   }

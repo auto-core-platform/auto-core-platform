@@ -26,6 +26,9 @@
     "minSuffix": "{{count}} Min.",
     "searchPlaceholder": "Mitarbeiter suchen…",
     "delete": "Löschen",
+    "details": "Details",
+    "openDetails": "Details öffnen",
+    "rename": "Umbenennen",
     "columns": {
       "name": "Name",
       "role": "Rolle",
@@ -47,9 +50,7 @@
       "motherLanguage": "Muttersprache",
       "hireDate": "Eintrittsdatum",
       "leaveDays": "Urlaub (Tage)",
-      "leaveDaysPlaceholder": "z. B. 25 (Standard-Arbeitstag)",
-      "leaveMin": "Urlaub (Min.)",
-      "leaveMinPlaceholder": "Server-Standard (25 × Ø-Arbeitstag)",
+      "leaveDaysPlaceholder": "z. B. 25",
       "create": "Anlegen",
       "saving": "Speichern…"
     },

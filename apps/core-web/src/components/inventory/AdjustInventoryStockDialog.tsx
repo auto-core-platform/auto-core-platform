@@ -26,7 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import { getErrorMessage } from '@/lib/error-utils'
+import { getErrorCode, getErrorMessage } from '@/lib/error-utils'
 import { formatCurrency, formatNumber } from '@/lib/format'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import {
@@ -271,6 +271,23 @@ function buildAdjustmentPayload(params: {
   }
 }
 
+const QUANTITY_FIELD_ERROR_CODES: ReadonlySet<string> = new Set([
+  'STOCK_ADJUST_INSUFFICIENT_ON_HAND',
+  'STOCK_ADJUST_ZERO_QUANTITY',
+])
+
+/** Splits a failed correction into a message for the quantity field or a generic toast. */
+function resolveAdjustmentFailure(
+  error: unknown,
+  fallback: string,
+): { field: string | null; toast: string | null } {
+  const message = getErrorMessage(error, fallback)
+  const code = getErrorCode(error)
+  return code && QUANTITY_FIELD_ERROR_CODES.has(code)
+    ? { field: message, toast: null }
+    : { field: null, toast: message }
+}
+
 type AdjustInventoryStockDialogProps = {
   itemId: string
   open: boolean
@@ -301,6 +318,7 @@ export function AdjustInventoryStockDialog({
   const [overrideEnabled, setOverrideEnabled] = React.useState(false)
   const [manualUnitCost, setManualUnitCost] = React.useState('')
   const [overrideReason, setOverrideReason] = React.useState('')
+  const [quantityError, setQuantityError] = React.useState<string | null>(null)
 
   const { data: valuation } = useAdjustmentValuation(itemId, locationId, open)
 
@@ -313,6 +331,7 @@ export function AdjustInventoryStockDialog({
       setOverrideEnabled(false)
       setManualUnitCost('')
       setOverrideReason('')
+      setQuantityError(null)
     }
   }, [open])
 
@@ -325,6 +344,7 @@ export function AdjustInventoryStockDialog({
 
   const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
+    setQuantityError(null)
     const result = buildAdjustmentPayload({
       locationId,
       parsedQuantity,
@@ -346,7 +366,9 @@ export function AdjustInventoryStockDialog({
       toast.success(t('dialogs.adjustStock.success'))
       onOpenChange(false)
     } catch (error: unknown) {
-      toast.error(getErrorMessage(error, t('dialogs.adjustStock.failed')))
+      const failure = resolveAdjustmentFailure(error, t('dialogs.adjustStock.failed'))
+      setQuantityError(failure.field)
+      if (failure.toast) toast.error(failure.toast)
     }
   }
 
@@ -382,13 +404,24 @@ export function AdjustInventoryStockDialog({
                 type="number"
                 step="0.001"
                 value={quantityText}
-                onChange={(e) => setQuantityText(e.target.value)}
+                onChange={(e) => {
+                  setQuantityText(e.target.value)
+                  setQuantityError(null)
+                }}
                 className="max-sm:min-h-11"
+                aria-invalid={quantityError ? true : undefined}
+                aria-describedby={quantityError ? 'adjust-quantity-error' : undefined}
                 required
               />
-              <p className="text-xs text-muted-foreground">
-                {t('dialogs.adjustStock.signedQuantityHint')}
-              </p>
+              {quantityError ? (
+                <p id="adjust-quantity-error" role="alert" className="text-xs text-destructive">
+                  {quantityError}
+                </p>
+              ) : (
+                <p className="text-xs text-muted-foreground">
+                  {t('dialogs.adjustStock.signedQuantityHint')}
+                </p>
+              )}
             </div>
 
             <div className="grid gap-2">

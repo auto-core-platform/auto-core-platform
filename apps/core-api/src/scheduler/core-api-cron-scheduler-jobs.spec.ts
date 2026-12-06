@@ -45,7 +45,7 @@ describe('Cloud Scheduler drift guard (AUT-903)', () => {
     expect(findCronSchedulerDrift(names, schedules)).toEqual(expected);
   });
 
-  it('has 18 live QA Scheduler jobs; the pending ones are registry jobs', () => {
+  it('has 19 live QA Scheduler jobs; the pending ones are registry jobs', () => {
     expect(
       CORE_API_CRON_SCHEDULER_PENDING_ON_QA.every((name) =>
         CORE_API_CRON_JOB_NAMES.includes(name),
@@ -54,7 +54,7 @@ describe('Cloud Scheduler drift guard (AUT-903)', () => {
     expect(
       CORE_API_CRON_JOB_NAMES.length -
         CORE_API_CRON_SCHEDULER_PENDING_ON_QA.length,
-    ).toBe(18);
+    ).toBe(19);
   });
 
   it('uses five-field cron expressions', () => {

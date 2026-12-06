@@ -1,5 +1,15 @@
 /** Canonical English UI copy when backend harvest text is not English. */
 export const CANONICAL_EN_MESSAGES = {
+  LEAVE_END_BEFORE_START:
+    "The end is before the start.",
+  LEAVE_SPANS_TWO_YEARS:
+    "Spans two years – please split it.",
+  LEAVE_NO_WORKDAYS:
+    "No working days in this period.",
+  LEAVE_OVERLAP:
+    "Overlaps leave {{startOn}} – {{endOn}}.",
+  LEAVE_INSUFFICIENT_BALANCE:
+    "Not enough leave: {{requestedHours}} h needed, {{remainingHours}} h left.",
   PUBLIC_API_APPOINTMENT_INVALID:
     "The appointment request is invalid (time grid, opening hours, lead time or service duration).",
   PUBLIC_API_SITE_INVALID: "The site is missing or not active.",
@@ -27,6 +37,9 @@ export const CANONICAL_EN_MESSAGES = {
   SITE_MISMATCH: "The specified site is not the active site.",
   RESOURCE_MISSING: "No available resource found at the active site.",
   RESOURCE_AMBIGUOUS: "Multiple resources match. Please choose one.",
+  HR_ATTENDANCE_LATER_EVENT_EXISTS:
+    'A later time entry already exists. Please inform your supervisor.',
+  HR_ATTENDANCE_OCCURRED_AT_IN_FUTURE: 'The time is in the future.',
   HUMAN_ONLY_EXCLUDED: "This action requires manual handling and is not proposed automatically.",
   LOCALE_UNSUPPORTED: "This locale is not supported for workshop commands.",
   TYRE_DOT_FUTURE_DATE:
@@ -79,6 +92,8 @@ export const CANONICAL_EN_MESSAGES = {
     'First registration must be more than one year before handover.',
   CUSTOMER_VAT_ID_INVALID:
     'The VAT ID is invalid. Check the format for Austria or Germany.',
+  CUSTOMER_NAME_REQUIRED:
+    'Enter a name: last or first name, or the company name for companies.',
   FISCAL_LOCK_DATE_CANNOT_REWIND:
     'The fiscal lock date cannot be cleared or moved to an earlier date.',
   IMPORT_AMBIGUOUS_VENDOR:
@@ -335,6 +350,10 @@ export const CANONICAL_EN_MESSAGES = {
     'The uploaded file is no longer available. Please upload it again.',
   INVENTORY_COUNT_INVALID_STATE:
     'The current stocktake status does not allow this action.',
+  STOCK_ADJUST_INSUFFICIENT_ON_HAND:
+    'Only {{available}} pcs at {{locationName}}.',
+  STOCK_ADJUST_ZERO_QUANTITY: 'The correction quantity must not be zero.',
+  STOCK_LOCATION_NOT_STOCKABLE: 'Stock can only be booked to a storage bin.',
   INVENTORY_COUNT_POSTING_BELOW_RESERVED:
     'Cannot post: stock of {{sku}} in {{locationCode}} would fall below the reserved quantity.',
   BRAND_LOGO_TOO_LARGE:
@@ -386,6 +405,8 @@ export const CANONICAL_EN_MESSAGES = {
   SETTLEMENT_NOTHING_OUTSTANDING: 'Nothing is outstanding on this invoice.',
   INVOICE_PAYMENT_TERMS_MISSING:
     'No payment term is set for the customer or the business. Please add a payment term.',
+  RECEIPT_WAREHOUSE_REQUIRED:
+    'This site has several warehouses. Please choose the target warehouse for the goods receipt.',
   ACP_RKSV_UNAVAILABLE:
     'ACP RKSV (fiskaly) is not yet available in this environment.',
   VEHICLE_NOTICE_DISMISS_WITH_ORDER: 'A dismissed notice cannot be linked to a workshop order.',

@@ -81,8 +81,37 @@ export class InventoryCountService {
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: 200,
     });
+    const ids = counts.map((count) => count.id);
+    const [totals, counted] = await Promise.all([
+      this.prisma.inventoryCountLine.groupBy({
+        by: ['count_id'],
+        where: { tenant_id: tenantId, count_id: { in: ids } },
+        _count: { _all: true },
+      }),
+      this.prisma.inventoryCountLine.groupBy({
+        by: ['count_id'],
+        where: {
+          tenant_id: tenantId,
+          count_id: { in: ids },
+          counted_qty: { not: null },
+        },
+        _count: { _all: true },
+      }),
+    ]);
+    const totalById = new Map(
+      totals.map((row) => [row.count_id, row._count._all]),
+    );
+    const countedById = new Map(
+      counted.map((row) => [row.count_id, row._count._all]),
+    );
     return counts.map((count) =>
-      serializeInventoryCount({ ...count, lines: [] }),
+      serializeInventoryCount(
+        { ...count, lines: [] },
+        {
+          lineCount: totalById.get(count.id) ?? 0,
+          countedLineCount: countedById.get(count.id) ?? 0,
+        },
+      ),
     );
   }
 
