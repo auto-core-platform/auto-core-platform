@@ -33,6 +33,8 @@ describe('PurchaseInvoiceService', () => {
         count: jest.fn(),
         updateMany: jest.fn(),
       },
+      user: { findUnique: jest.fn().mockResolvedValue({ id: 'user-1' }) },
+      tenantMember: { findFirst: jest.fn().mockResolvedValue({ id: 'm-1' }) },
       purchaseInvoiceLine: {
         createMany: jest.fn(),
         deleteMany: jest.fn(),

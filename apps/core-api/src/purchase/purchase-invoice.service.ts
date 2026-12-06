@@ -11,6 +11,7 @@ import { chunkedPromiseAll } from '../common/utils/promise.util.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { buildPurchaseInvoiceListWhere } from './purchase-invoice-list-cursor.js';
 import { PurchaseInvoiceLifecycleService } from './purchase-invoice-lifecycle.service.js';
+import { resolveCurrentUser } from '../site/site.authorization.js';
 import { PurchaseInvoicePaymentService } from './purchase-invoice-payment.service.js';
 import {
   toListRowWithPaymentSummary,
@@ -328,14 +329,18 @@ export class PurchaseInvoiceService {
 
   async pay(id: string, dto: RecordPurchaseInvoicePaymentDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = this.tenantContext.getAuthenticatedUser()?.userId;
+    const userId = (
+      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
+    )?.id;
     await this.paymentService.record(tenantId, userId, id, dto);
     return this.afterPaymentChange(tenantId, id);
   }
 
   async cancelPayment(id: string, paymentId: string, reason: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    const userId = this.tenantContext.getAuthenticatedUser()?.userId;
+    const userId = (
+      await resolveCurrentUser(this.prisma, this.tenantContext, tenantId)
+    )?.id;
     await this.paymentService.cancel(tenantId, userId, id, paymentId, reason);
     return this.afterPaymentChange(tenantId, id);
   }

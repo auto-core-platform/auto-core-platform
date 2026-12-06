@@ -10,6 +10,7 @@ import {
     DialogFooter,
     DialogHeader,
     DialogTitle,
+    DialogTrigger,
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -25,23 +26,17 @@ function userName(user: PaymentUser | undefined): string {
     return name || user.email
 }
 
-function CancelPaymentDialog({
-    invoiceId,
-    payment,
-    onClose,
-}: {
-    invoiceId: string
-    payment: PurchaseInvoicePayment | null
-    onClose: () => void
-}) {
+function CancelPaymentDialog({ invoiceId, payment }: { invoiceId: string; payment: PurchaseInvoicePayment }) {
     const { t } = useTranslation('finance')
     const cancelMutation = useCancelPurchaseInvoicePayment()
+    const [open, setOpen] = useState(false)
+    const onClose = () => setOpen(false)
     const [reason, setReason] = useState('')
     const [error, setError] = useState<string | null>(null)
 
     const handleSubmit = async (event: React.FormEvent) => {
         event.preventDefault()
-        if (!payment || cancelMutation.isPending) return
+        if (cancelMutation.isPending) return
         if (!reason.trim()) {
             setError(t('purchaseBills.payment.errors.reasonRequired'))
             return
@@ -58,7 +53,12 @@ function CancelPaymentDialog({
     }
 
     return (
-        <Dialog open={payment !== null} onOpenChange={(open) => !open && onClose()}>
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger asChild>
+                <Button variant="outline" size="sm" className="max-md:min-h-11">
+                    {t('purchaseBills.payment.cancel')}
+                </Button>
+            </DialogTrigger>
             <DialogContent className="sm:max-w-[425px]" aria-describedby={undefined}>
                 <DialogHeader>
                     <DialogTitle>{t('purchaseBills.payment.cancelTitle')}</DialogTitle>
@@ -102,7 +102,6 @@ export function PurchaseBillPaymentsSection({
     payments: PurchaseInvoicePayment[]
 }) {
     const { t } = useTranslation('finance')
-    const [cancelTarget, setCancelTarget] = useState<PurchaseInvoicePayment | null>(null)
 
     if (payments.length === 0) return null
 
@@ -140,20 +139,12 @@ export function PurchaseBillPaymentsSection({
                                     })}
                                 </p>
                             ) : (
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="max-md:min-h-11"
-                                    onClick={() => setCancelTarget(payment)}
-                                >
-                                    {t('purchaseBills.payment.cancel')}
-                                </Button>
+                                <CancelPaymentDialog invoiceId={invoiceId} payment={payment} />
                             )}
                         </li>
                     )
                 })}
             </ul>
-            <CancelPaymentDialog invoiceId={invoiceId} payment={cancelTarget} onClose={() => setCancelTarget(null)} />
         </section>
     )
 }

@@ -25,6 +25,8 @@ export default function PurchaseBillDetailPage() {
     useDocumentTitle(invoice?.vendor_invoice_number)
     const [paymentOpen, setPaymentOpen] = useState(false)
 
+    const handleMarkAsPaid = () => setPaymentOpen(true)
+
     if (isLoading) {
         return <DetailSkeleton label={t('purchaseBills.detail.loading')} />
     }
@@ -65,7 +67,7 @@ export default function PurchaseBillDetailPage() {
                     <Button
                         variant="default"
                         className="bg-success hover:bg-success/90 max-md:min-h-11"
-                        onClick={() => setPaymentOpen(true)}
+                        onClick={handleMarkAsPaid}
                     >
                         <CheckCircle2 className="h-4 w-4 mr-2" />
                         {t('actions.markAsPaid')}
