@@ -23,7 +23,7 @@ test.describe('Full-stack vendor create without brand (AUT-1823)', () => {
       page.getByRole('heading', { level: 1, name: DE_FULLSTACK_FINANCE.vendorsTitle }),
     ).toBeVisible()
 
-    await page.getByRole('button', { name: DE_FULLSTACK_FINANCE.vendorCreate }).click()
+    await page.getByRole('button', { name: DE_FULLSTACK_FINANCE.vendorCreate, exact: true }).click()
     const dialog = page.getByRole('dialog', { name: DE_FULLSTACK_FINANCE.vendorDialogTitle })
     await dialog.getByLabel('Name', { exact: true }).fill(name)
     await dialog.getByLabel('E-Mail', { exact: true }).fill('ohne-marke@example.com')
