@@ -491,6 +491,8 @@
     "PICKERL_57A_PREP": "Pickerl-§57a-Vorbereitung.",
     "PICKERL_NO_CONSENT_REASON_REQUIRED": "Für einen Telefonkontakt ohne Telefon-Einwilligung muss ein Grund angegeben werden.",
     "PLAN_STALE": "Die Vorschau ist veraltet oder wurde noch nicht geprüft. Bitte prüfen Sie den Befehl erneut.",
+    "PLATFORM_TENANT_INACTIVE": "Der Mandant ist deaktiviert. Bitte aktivieren Sie ihn zuerst.",
+    "PLATFORM_TENANT_NOT_FOUND": "Der Mandant wurde nicht gefunden.",
     "PRICE_JUMP_EXCEEDED": "Die Preisänderung überschreitet den erlaubten Schwellenwert. Bitte prüfen Sie den neuen Preis.",
     "PRISMA_P2000": "Ein eingegebener Wert ist zu lang.",
     "PRISMA_P2002": "Ein Eintrag mit diesem Wert existiert bereits.",

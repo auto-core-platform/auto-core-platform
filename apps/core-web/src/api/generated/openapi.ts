@@ -5853,6 +5853,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/platform/tenants/{id}/members/invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["PlatformAdminController_inviteAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/platform/tenants/{id}": {
         parameters: {
             query?: never;
@@ -14641,6 +14657,29 @@ export interface components {
             /** @description Lowercase slug used for tenant routing and lookup */
             slug: string;
         };
+        /** @enum {string} */
+        PlatformInviteRole: "OWNER" | "ADMIN";
+        InvitePlatformTenantAdminDto: {
+            email: string;
+            role: components["schemas"]["PlatformInviteRole"];
+        };
+        TenantMemberResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            firstName?: string | null;
+            lastName?: string | null;
+            role: components["schemas"]["TenantMemberRole"];
+            isActive: boolean;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+        };
         UpdatePlatformTenantDto: {
             name?: string;
             slug?: string;
@@ -14686,23 +14725,6 @@ export interface components {
              * @example 30
              */
             durationMinutes?: number;
-        };
-        TenantMemberResponseDto: {
-            /** Format: uuid */
-            id: string;
-            /** Format: uuid */
-            tenantId: string;
-            /** Format: uuid */
-            userId: string;
-            email: string;
-            firstName?: string | null;
-            lastName?: string | null;
-            role: components["schemas"]["TenantMemberRole"];
-            isActive: boolean;
-            /** Format: date-time */
-            createdAt: string;
-            /** Format: date-time */
-            updatedAt: string;
         };
         TenantMembersListMetaDto: {
             total: number;
@@ -28564,6 +28586,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformTenantResponseDto"];
+                };
+            };
+        };
+    };
+    PlatformAdminController_inviteAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvitePlatformTenantAdminDto"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberResponseDto"];
                 };
             };
         };

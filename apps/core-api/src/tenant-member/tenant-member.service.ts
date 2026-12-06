@@ -40,6 +40,7 @@ import {
   buildMembershipUpdateData,
   isSecuritySensitiveChange,
 } from './tenant-member.update.js';
+import type { AuditActorContext } from '../prisma/prisma-audit.extension.js';
 import { advanceScopeEpoch } from '../auth/scope-epoch.js';
 import { cleanupSavedViewsForRemovedMember } from '../saved-views/saved-views.cleanup.js';
 
@@ -86,6 +87,32 @@ export class TenantMemberService {
     this.assertTenantAdminAccess();
 
     const tenantId = this.tenantContext.getRequiredTenantId();
+    const actor = membershipAuditActor(
+      this.tenantContext.getAuthenticatedUser(),
+    );
+    return this.inviteIntoTenant(tenantId, dto, actor);
+  }
+
+  /**
+   * Platform onboarding: the caller (SUPER_ADMIN) is not a member of the
+   * target tenant, so the tenant id is passed explicitly and the audit row is
+   * written for that tenant. Callers must authorise the caller themselves.
+   */
+  async inviteIntoTenantAsPlatformAdmin(
+    tenantId: string,
+    dto: InviteTenantMemberDto,
+  ) {
+    const actor = membershipAuditActor(
+      this.tenantContext.getAuthenticatedUser(),
+    );
+    return this.inviteIntoTenant(tenantId, dto, { ...actor, tenantId });
+  }
+
+  private async inviteIntoTenant(
+    tenantId: string,
+    dto: InviteTenantMemberDto,
+    actor: AuditActorContext,
+  ) {
     const normalizedEmail = normalizeEmail(dto.email);
     const firebaseUser = await resolveFirebaseUser(
       this.getFirebaseAuth(),
@@ -105,9 +132,6 @@ export class TenantMemberService {
       existingUser,
     });
 
-    const actor = membershipAuditActor(
-      this.tenantContext.getAuthenticatedUser(),
-    );
     const membership = await this.systemPrisma.$transaction(async (tx) => {
       const before = await tx.tenantMember.findFirst({
         where: { tenant_id: tenantId, user_id: userId },
