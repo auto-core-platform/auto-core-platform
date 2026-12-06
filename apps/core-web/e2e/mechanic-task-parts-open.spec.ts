@@ -54,7 +54,7 @@ function collectProblems(page: Page, allowed?: { status: number; urlPart: string
   const problems: string[] = []
   page.on('console', (message) => {
     if (message.type() !== 'error') return
-    if (allowed && message.text().includes(`status of ${allowed.status}`)) return
+    if (allowed && message.text().includes(`status of ${allowed.status}`) && message.location().url.includes(allowed.urlPart)) return
     problems.push(`console: ${message.text()}`)
   })
   page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
@@ -150,10 +150,18 @@ test.describe('Mechanic task completion refused by the server (AUT-1479)', () =>
     await completeButton(page).click()
 
     const expected = deErrors.codes.MECHANIC_TASK_PARTS_OPEN.replace('{{parts}}', 'Oil Filter – Continental ×2')
-    await expect(page.getByText(expected)).toBeVisible()
+    const toast = page.locator('[data-sonner-toast]').filter({ hasText: expected })
+    await expect(toast).toBeVisible()
+    // The toast fades in: capture only once it is fully mounted and opaque.
+    await expect(toast).toHaveAttribute('data-mounted', 'true')
+    await expect(toast).toHaveCSS('opacity', '1')
     await expect(completeButton(page)).toBeDisabled()
     await expect(page.getByText(taskDetailText.parts.open, { exact: true })).toHaveCount(1)
     expect(problems, 'only the intended 409 on complete is allowed').toEqual([])
+    await testInfo.attach('mechanic-parts-open-409-toast-only-de-375', {
+      body: await toast.screenshot(),
+      contentType: 'image/png',
+    })
     await testInfo.attach('mechanic-parts-open-409-toast-de-375', {
       body: await page.screenshot({ fullPage: true }),
       contentType: 'image/png',
