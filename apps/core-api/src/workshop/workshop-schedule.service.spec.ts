@@ -273,6 +273,22 @@ describe('WorkshopScheduleService', () => {
       });
     });
 
+    it('keeps invalid dates a 400, not a closed-day check or 500', async () => {
+      plannerService.effectiveHours.mockClear();
+      await expect(
+        service.rescheduleOrder('order-1', existing, {
+          scheduledStartAt: 'foo',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      await expect(
+        service.rescheduleOrder('order-1', existing, {
+          scheduledStartAt: '2026-12-13T10:00:00.000Z',
+          scheduledEndAt: '2026-12-13T09:00:00.000Z',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(plannerService.effectiveHours).not.toHaveBeenCalled();
+    });
+
     it('does not check the day when the window is unchanged', async () => {
       plannerService.effectiveHours.mockClear();
       await service.rescheduleOrder('order-1', existing, { bayId: 'bay-1' });

@@ -352,6 +352,7 @@ export const CANONICAL_EN_MESSAGES = {
     "The package items are invalid. Check operation, part, quantity and text.",
   LABOR_PACKAGE_FITMENT_INVALID:
     "The validity or vehicle limit of the package version is invalid.",
+  WORKSHOP_SCHEDULE_DAY_CLOSED: 'The workshop is closed on this day.',
   WORKSHOP_PACKAGE_NO_VALID_VERSION:
     "No package version is valid for this vehicle today.",
   LABOR_PRICE_GROUP_UNKNOWN:
@@ -465,7 +466,6 @@ export const CANONICAL_EN_MESSAGES = {
   WORKSHOP_NOTICE_TASK_NOTICE_NOT_OPEN: 'This notice is already closed.',
   WORKSHOP_NOTICE_TASK_NOT_ACTION_NOTICE: 'Only campaigns and recalls can become a task.',
   WORKSHOP_NOTICE_TASK_VEHICLE_MISMATCH: 'The notice belongs to a different vehicle.',
-  WORKSHOP_SCHEDULE_DAY_CLOSED: 'The workshop is closed on this day.',
   PLATFORM_TENANT_INACTIVE: 'The tenant is inactive. Activate it first.',
   PLATFORM_TENANT_NOT_FOUND: 'The tenant was not found.',
 }

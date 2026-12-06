@@ -317,9 +317,8 @@ export class WorkshopScheduleService {
     const mechanicId =
       dto.mechanicId !== undefined ? dto.mechanicId : existing.mechanic_id;
 
-    await this.assertDayOpenIfMoved(existing, { start, end }, tx);
-
-    return this.assertCanBook(
+    // After assertCanBook: it validates start/end first, so invalid dates stay a 400.
+    const booked = await this.assertCanBook(
       {
         status: WorkshopOrderStatus.SCHEDULED,
         vehicleId: existing.vehicle_id,
@@ -331,6 +330,8 @@ export class WorkshopScheduleService {
       orderId,
       tx,
     );
+    await this.assertDayOpenIfMoved(existing, { start, end }, tx);
+    return booked;
   }
 
   /** Rejects a moved window whose local start day is closed (weekday or holiday) at the active site. */
