@@ -8,7 +8,7 @@ export const CANONICAL_EN_MESSAGES = {
     "No working days in this period.",
   SITE_CODE_TAKEN: "This site code is already in use.",
   SITE_DEACTIVATION_BLOCKED:
-    "Cannot deactivate: open stock transfers, stock or parked vehicles remain.",
+    "Cannot deactivate: open orders, transfers, stock or parked vehicles remain.",
   LEAVE_OVERLAP:
     "Overlaps leave {{startOn}} – {{endOn}}.",
   LEAVE_INSUFFICIENT_BALANCE:

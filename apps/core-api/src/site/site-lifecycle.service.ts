@@ -3,6 +3,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
+import { DashboardRealtimeService } from '../dashboard-realtime/dashboard-realtime.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CreateSiteDto, UpdateSiteDto } from './dto/site.dto.js';
@@ -32,6 +33,7 @@ export class SiteLifecycleService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tenantContext: TenantContextService,
+    private readonly dashboardRealtime?: DashboardRealtimeService,
   ) {
     this.deactivationGuard = new SiteDeactivationGuardService(prisma);
   }
@@ -119,12 +121,36 @@ export class SiteLifecycleService {
       tenantId,
     );
     validateSiteUpdateInput(dto, existing, parentLegalEntityActive);
-    if (dto.isActive === false && existing.is_active) {
-      await this.deactivationGuard.guardSiteDeactivation(tenantId, existing.id);
-    }
 
     const updateData = buildSiteUpdateData(dto, existing);
+    const deactivating = dto.isActive === false && existing.is_active;
+    let clearedUsers: { firebaseUid: string | null }[] = [];
     const site = await this.prisma.$transaction(async (tx) => {
+      if (deactivating) {
+        // Ruling 41: lock the site row, recheck, then toggle in one transaction.
+        const locked = await this.deactivationGuard.lockActiveSite(
+          tx,
+          tenantId,
+          existing.id,
+        );
+        if (!locked) {
+          throw new ConflictException('Site was changed concurrently.');
+        }
+        await this.deactivationGuard.guardSiteDeactivation(
+          tenantId,
+          existing.id,
+          tx,
+        );
+        // Users working on this site lose their active site (ruling 38).
+        clearedUsers = await tx.user.findMany({
+          where: { active_site_id: existing.id },
+          select: { firebaseUid: true },
+        });
+        await tx.user.updateMany({
+          where: { active_site_id: existing.id },
+          data: { active_site_id: null },
+        });
+      }
       const row = await tx.site.update({
         where: { id: existing.id },
         data: updateData,
@@ -137,6 +163,12 @@ export class SiteLifecycleService {
       }
       return row;
     });
+
+    for (const user of clearedUsers) {
+      if (!user.firebaseUid) continue;
+      this.dashboardRealtime?.emitSiteContextUpdated(user.firebaseUid, null);
+      this.dashboardRealtime?.emitSiteAccessScopeUpdated(user.firebaseUid);
+    }
 
     await this.syncFiscalRegister(tenantId, id, existing.legal_entity_id, dto);
 

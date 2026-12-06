@@ -4,6 +4,7 @@ import enSettings from '../../../locales/en/settings.json' with { type: 'json' }
 import deErrors from '../../../locales/de/errors.json' with { type: 'json' }
 import { DE_SHELL } from './helpers/de-shell'
 import { AutoCorePage } from './pom/AutoCorePage'
+import { trackFlowErrors } from './helpers/flow-errors'
 import { createMockLegalEntity } from './utils/mock-factories'
 
 const json = (body: unknown, status = 200) => ({
@@ -34,7 +35,7 @@ function siteRow(overrides: Partial<MockSite> = {}): MockSite {
   }
 }
 
-type Requests = { posts: Record<string, unknown>[]; patches: Record<string, unknown>[] }
+type Requests = { posts: Record<string, unknown>[]; patches: Record<string, unknown>[]; mySitesFetches: number; flow: ReturnType<typeof trackFlowErrors> }
 
 async function openSites(
   page: Page,
@@ -46,7 +47,7 @@ async function openSites(
 ): Promise<Requests> {
   const { sites = [siteRow()], role = 'ADMIN', postResponse } = options
   const rows = [...sites]
-  const requests: Requests = { posts: [], patches: [] }
+  const requests: Requests = { posts: [], patches: [], mySitesFetches: 0, flow: { consoleErrors: [], failedResponses: [] } }
   const entities = [
     createMockLegalEntity(),
     createMockLegalEntity({ id: 'legal-entity-2', name: 'Autohaus Zweig Graz GmbH' }),
@@ -87,10 +88,26 @@ async function openSites(
     }
     return route.fulfill(json(rows))
   })
-  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => {
+    requests.mySitesFetches += 1
+    return route.fulfill(json([]))
+  })
   await page.reload()
   await page.waitForLoadState('networkidle')
+  // Tracked from here on: the first load happens before the mocks exist.
+  requests.flow = trackSiteFlowErrors(page)
   return requests
+}
+
+/** Console errors and failing /api/sites calls of the flow (the generic helper only watches invoices and inventory). */
+function trackSiteFlowErrors(page: Page) {
+  const tracker = trackFlowErrors(page)
+  page.on('response', (res) => {
+    if (res.url().includes('/api/sites') && res.status() >= 400) {
+      tracker.failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`)
+    }
+  })
+  return tracker
 }
 
 async function shot(page: Page, testInfo: TestInfo, name: string) {
@@ -109,6 +126,7 @@ test.describe('Sites settings (AUT-1641)', () => {
     await expect(dialog.getByRole('heading', { name: deSettings.sites.dialog.createTitle })).toBeVisible()
     // The most recently added legal entity is preselected.
     await expect(dialog.getByLabel(deSettings.sites.dialog.legalEntity)).toContainText('Autohaus Zweig Graz GmbH')
+    const switcherFetchesBefore = requests.mySitesFetches
     await dialog.getByLabel(deSettings.sites.dialog.code, { exact: true }).fill('GRZ-S')
     await dialog.getByLabel(deSettings.sites.dialog.name, { exact: true }).fill('Graz-Süd')
     await dialog.getByLabel(deSettings.sites.dialog.region).click()
@@ -117,6 +135,8 @@ test.describe('Sites settings (AUT-1641)', () => {
     await dialog.getByRole('button', { name: deSettings.sites.dialog.create }).click()
 
     await expect(page.getByRole('cell', { name: 'Graz-Süd' })).toBeVisible()
+    // The site switcher list (/api/me/sites) is refetched so assigned members see the new site.
+    await expect.poll(() => requests.mySitesFetches).toBeGreaterThan(switcherFetchesBefore)
     expect(requests.posts[0]).toMatchObject({
       legalEntityId: 'legal-entity-2',
       code: 'GRZ-S',
@@ -127,6 +147,8 @@ test.describe('Sites settings (AUT-1641)', () => {
       page.getByRole('heading', { name: deSettings.sites.memberships.title.replace('{{name}}', 'Graz-Süd') }),
     ).toBeVisible()
     await shot(page, testInfo, 'site-created-members-next-de-1280')
+    expect(requests.flow.consoleErrors).toEqual([])
+    expect(requests.flow.failedResponses).toEqual([])
   })
 
   test('WHEN the site code already exists THEN the code field shows the DE message', async ({ page }, testInfo) => {
@@ -158,6 +180,7 @@ test.describe('Sites settings (AUT-1641)', () => {
     await dialog.getByRole('button', { name: deSettings.sites.dialog.create }).click()
     await expect(dialog).toBeVisible()
     await expect(dialog.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByText(deErrors.codes.HTTP_500)).toBeVisible()
     await shot(page, testInfo, 'site-create-failed-de-1280')
   })
 
@@ -173,6 +196,7 @@ test.describe('Sites settings (AUT-1641)', () => {
     const dialog = page.getByRole('dialog')
     await expect(dialog.getByLabel(deSettings.sites.dialog.code, { exact: true })).toBeDisabled()
     await dialog.getByLabel(deSettings.sites.dialog.name, { exact: true }).fill('Wien Mitte')
+    await dialog.getByLabel(deSettings.sites.dialog.street).fill('Ringstraße 1')
     await dialog.getByLabel(deSettings.sites.dialog.region).click()
     await page.getByRole('option', { name: 'Wien' }).click()
     await dialog.getByRole('button', { name: deSettings.sites.dialog.more }).click()
@@ -181,7 +205,14 @@ test.describe('Sites settings (AUT-1641)', () => {
     await dialog.getByRole('button', { name: deSettings.sites.dialog.save }).click()
 
     await expect(page.getByRole('cell', { name: 'Wien Mitte' })).toBeVisible()
-    expect(requests.patches[0]).toMatchObject({ name: 'Wien Mitte', holidaySubdivisionCode: 'AT-9', timezone: 'Europe/Vienna' })
+    expect(requests.patches[0]).toMatchObject({
+      name: 'Wien Mitte',
+      addressStreet: 'Ringstraße 1',
+      holidaySubdivisionCode: 'AT-9',
+      timezone: 'Europe/Vienna',
+    })
+    expect(requests.flow.consoleErrors).toEqual([])
+    expect(requests.flow.failedResponses).toEqual([])
   })
 
   test('WHEN an admin deactivates a site THEN a confirmation is required first', async ({ page }, testInfo) => {
@@ -194,6 +225,8 @@ test.describe('Sites settings (AUT-1641)', () => {
     await confirm.getByRole('button', { name: deSettings.sites.deactivateDialog.confirm }).click()
     await expect(page.getByRole('button', { name: deSettings.sites.reactivate })).toBeVisible()
     expect(requests.patches[0]).toEqual({ isActive: false })
+    expect(requests.flow.consoleErrors).toEqual([])
+    expect(requests.flow.failedResponses).toEqual([])
   })
 
   test('WHEN the UI is English THEN the create dialog is translated', async ({ page }, testInfo) => {

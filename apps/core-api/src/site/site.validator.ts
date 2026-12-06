@@ -109,10 +109,23 @@ export function assertSiteUpdatePayloadValid(dto: UpdateSiteDto): void {
 
 export function validateSiteUpdateInput(
   dto: UpdateSiteDto,
-  existingSite: { id: string; is_active: boolean; legal_entity_id: string },
+  existingSite: {
+    id: string;
+    is_active: boolean;
+    legal_entity_id: string;
+    holiday_country_iso?: string;
+  },
   parentLegalEntityActive?: boolean,
 ): void {
   assertSiteUpdatePayloadValid(dto);
+
+  const region = dto.holidaySubdivisionCode?.trim();
+  const country = dto.holidayCountryIso ?? existingSite.holiday_country_iso;
+  if (region && country && !region.startsWith(`${country}-`)) {
+    throw new BadRequestException(
+      'holidaySubdivisionCode must belong to the holiday country',
+    );
+  }
 
   if (
     dto.isActive === true &&

@@ -543,16 +543,19 @@ describe('Multi-Location guards (e2e)', () => {
     });
   });
 
-  describe('site deactivation runs the serialized guard (P1-3)', () => {
-    it('PATCH updateSite isActive=false deactivates a site without stock', async () => {
+  describe('site deactivation (P1-3)', () => {
+    it('PATCH updateSite isActive=false deactivates a site without open work', async () => {
       const siteA = await mainSite(tenantA.tenantId);
-      const updated = await runWithTenantContext(tenantA.tenantId, () =>
-        siteService.updateSite(siteA.id, { isActive: false }),
-      );
-      expect(updated.is_active).toBe(false);
-      await runWithTenantContext(tenantA.tenantId, () =>
-        siteService.updateSite(siteA.id, { isActive: true }),
-      );
+      try {
+        const updated = await runWithTenantContext(tenantA.tenantId, () =>
+          siteService.updateSite(siteA.id, { isActive: false }),
+        );
+        expect(updated.is_active).toBe(false);
+      } finally {
+        await runWithTenantContext(tenantA.tenantId, () =>
+          siteService.updateSite(siteA.id, { isActive: true }),
+        );
+      }
     });
   });
 

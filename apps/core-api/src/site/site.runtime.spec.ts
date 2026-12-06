@@ -269,6 +269,20 @@ describe('SiteService behavior', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
     });
 
+    it.each(['SALES', 'ACCOUNTING', 'MECHANIC'])(
+      'forbids %s from creating a site',
+      async (role) => {
+        harness.tenantContext.getAuthenticatedUser.mockReturnValue({
+          ...adminUser,
+          role,
+        });
+        await expect(
+          service.createSite({ legalEntityId: 'le-1', code: 'W', name: 'Wien' }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(harness.prisma.site.create).not.toHaveBeenCalled();
+      },
+    );
+
     it('rejects a duplicate code with the SITE_CODE_TAKEN code', async () => {
       harness.prisma.legalEntity.findFirst.mockResolvedValue({
         id: 'le-1',
@@ -486,8 +500,105 @@ describe('SiteService behavior', () => {
         service.updateSite('site-1', { isActive: false }),
       ).rejects.toMatchObject({
         response: { code: 'SITE_DEACTIVATION_BLOCKED' },
+        status: 422,
       });
       expect(harness.prisma.site.update).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['workshopOrder'],
+      ['salesOrder'],
+      ['purchaseOrder'],
+      ['vehiclePurchase'],
+      ['vehicleSale'],
+    ] as const)('blocks deactivation while a %s is not in its terminal state', async (model) => {
+      harness.prisma.site.findFirst.mockResolvedValue({
+        id: 'site-1',
+        tenant_id: TENANT_ID,
+        legal_entity_id: 'le-1',
+        is_active: true,
+      });
+      harness.prisma.inventoryStock.count.mockResolvedValue(0);
+      harness.prisma.vehicle.count.mockResolvedValue(0);
+      harness.prisma.stockTransfer.count.mockResolvedValue(0);
+      harness.prisma[model].count.mockResolvedValue(1);
+
+      await expect(
+        service.updateSite('site-1', { isActive: false }),
+      ).rejects.toMatchObject({
+        response: { code: 'SITE_DEACTIVATION_BLOCKED' },
+        status: 422,
+      });
+      expect(harness.prisma.site.update).not.toHaveBeenCalled();
+    });
+
+    it('locks the site row before rechecking and toggling, inside the transaction', async () => {
+      const order: string[] = [];
+      harness.prisma.site.findFirst.mockResolvedValue({
+        id: 'site-1',
+        tenant_id: TENANT_ID,
+        legal_entity_id: 'le-1',
+        is_active: true,
+        name: 'Graz',
+      });
+      harness.prisma.site.updateMany.mockImplementation(() => {
+        order.push('lock');
+        return Promise.resolve({ count: 1 });
+      });
+      harness.prisma.stockTransfer.count.mockImplementation(() => {
+        order.push('recheck');
+        return Promise.resolve(0);
+      });
+      harness.prisma.inventoryStock.count.mockResolvedValue(0);
+      harness.prisma.vehicle.count.mockResolvedValue(0);
+      harness.prisma.site.update.mockImplementation(() => {
+        order.push('toggle');
+        return Promise.resolve({ id: 'site-1', is_active: false });
+      });
+
+      await service.updateSite('site-1', { isActive: false });
+
+      expect(order).toEqual(['lock', 'recheck', 'toggle']);
+    });
+
+    it('rejects when the site was deactivated concurrently (lock finds no active row)', async () => {
+      harness.prisma.site.findFirst.mockResolvedValue({
+        id: 'site-1',
+        tenant_id: TENANT_ID,
+        legal_entity_id: 'le-1',
+        is_active: true,
+      });
+      harness.prisma.site.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        service.updateSite('site-1', { isActive: false }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(harness.prisma.site.update).not.toHaveBeenCalled();
+    });
+
+    it('clears the active site of users working on the deactivated site', async () => {
+      harness.prisma.site.findFirst.mockResolvedValue({
+        id: 'site-1',
+        tenant_id: TENANT_ID,
+        legal_entity_id: 'le-1',
+        is_active: true,
+      });
+      harness.prisma.inventoryStock.count.mockResolvedValue(0);
+      harness.prisma.vehicle.count.mockResolvedValue(0);
+      harness.prisma.stockTransfer.count.mockResolvedValue(0);
+      harness.prisma.user.findMany.mockResolvedValue([{ firebaseUid: 'uid-1' }]);
+      harness.prisma.site.update.mockResolvedValue({ id: 'site-1' });
+
+      await service.updateSite('site-1', { isActive: false });
+
+      expect(harness.prisma.user.updateMany).toHaveBeenCalledWith({
+        where: { active_site_id: 'site-1' },
+        data: { active_site_id: null },
+      });
+      expect(harness.dashboardRealtime.emitSiteContextUpdated).toHaveBeenCalledWith(
+        'uid-1',
+        null,
+      );
     });
 
     it('deactivates a site once the guard passes', async () => {
@@ -514,6 +625,20 @@ describe('SiteService behavior', () => {
         }),
       );
     });
+
+    it.each(['SALES', 'ACCOUNTING', 'MECHANIC'])(
+      'forbids %s from updating a site',
+      async (role) => {
+        harness.tenantContext.getAuthenticatedUser.mockReturnValue({
+          ...adminUser,
+          role,
+        });
+        await expect(
+          service.updateSite('site-1', { name: 'X', isActive: false }),
+        ).rejects.toBeInstanceOf(ForbiddenException);
+        expect(harness.prisma.site.update).not.toHaveBeenCalled();
+      },
+    );
 
     it('updates time zone and holiday region', async () => {
       harness.prisma.site.findFirst.mockResolvedValue({
@@ -543,6 +668,20 @@ describe('SiteService behavior', () => {
           }),
         }),
       );
+    });
+
+    it('rejects a holiday region that does not belong to the holiday country', async () => {
+      harness.prisma.site.findFirst.mockResolvedValue({
+        id: 'site-1',
+        tenant_id: TENANT_ID,
+        legal_entity_id: 'le-1',
+        is_active: true,
+        holiday_country_iso: 'AT',
+      });
+      await expect(
+        service.updateSite('site-1', { holidaySubdivisionCode: 'DE-BY' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(harness.prisma.site.update).not.toHaveBeenCalled();
     });
 
     it('rejects an unknown time zone', async () => {

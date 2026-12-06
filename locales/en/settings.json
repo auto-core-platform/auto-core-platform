@@ -971,7 +971,7 @@
     "deactivateDialog": {
       "title": "Deactivate {{name}}?",
       "confirm": "Deactivate",
-      "consequence": "Open orders and stock stay as they are. Blocked while transfers, stock or vehicles remain."
+      "consequence": "Not possible while open orders, transfers, stock or vehicles remain at the site."
     }
   },
   "bays": {

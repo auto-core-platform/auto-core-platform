@@ -971,7 +971,7 @@
     "deactivateDialog": {
       "title": "{{name}} deaktivieren?",
       "confirm": "Deaktivieren",
-      "consequence": "Offene Aufträge und Bestand bleiben bestehen. Mit offenen Umlagerungen, Bestand oder Fahrzeugen ist es nicht möglich."
+      "consequence": "Nicht möglich, solange offene Aufträge, Umlagerungen, Bestand oder Fahrzeuge am Standort sind."
     }
   },
   "bays": {
