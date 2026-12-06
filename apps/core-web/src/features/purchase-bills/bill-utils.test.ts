@@ -155,6 +155,23 @@ describe('mapInvoiceLinesToBillLines', () => {
     ])
   })
 
+  it('converts a Decimal string tax rate from the API to a number', () => {
+    const mapped = mapInvoiceLinesToBillLines([
+      {
+        id: 'line-3',
+        purchase_invoice_id: 'bill-1',
+        description: 'Oil filter',
+        quantity: '6.00',
+        unit_price: '18.50',
+        tax_rate: '20' as unknown as number,
+        line_total: '111',
+      },
+    ])
+
+    expect(mapped[0]?.taxRate).toBe(20)
+    expect(typeof mapped[0]?.taxRate).toBe('number')
+  })
+
   it('marks lines without a purchase order item as manual', () => {
     const mapped = mapInvoiceLinesToBillLines([
       {
@@ -192,6 +209,22 @@ describe('buildInvoiceItems', () => {
         taxRate: 20,
       },
     ])
+  })
+})
+
+describe('buildInvoiceItems numeric payload', () => {
+  it('sends only numbers even if a string slipped into the line', () => {
+    const [item] = buildInvoiceItems([
+      {
+        ...manualLine,
+        quantity: '6' as unknown as number,
+        unitCost: '18.5' as unknown as number,
+        taxRate: '20' as unknown as number,
+      },
+    ])
+
+    expect(item).toMatchObject({ quantity: 6, unitPrice: 18.5, taxRate: 20 })
+    expect(typeof item?.taxRate).toBe('number')
   })
 })
 
