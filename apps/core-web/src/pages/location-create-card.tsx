@@ -1,0 +1,129 @@
+import { Loader2 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { useCreateLocation, type LocationType, type StorageLocation } from '@/api/locations'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { LocationSeriesFields } from './location-series-fields'
+import { useLocationCreateForm } from './use-location-create-form'
+
+const LOCATION_TYPES: readonly LocationType[] = ['warehouse', 'aisle', 'shelf', 'bin', 'customer_storage', 'staging_tote']
+
+interface ParentSelectProps {
+    type: LocationType
+    value: string
+    locations: StorageLocation[]
+    onChange: (parentId: string) => void
+}
+
+function ParentSelect({ type, value, locations, onChange }: ParentSelectProps) {
+    const { t } = useTranslation('settings')
+    const isRoot = type === 'warehouse'
+    return (
+        <div className="space-y-2">
+            <label htmlFor="location-parent" className="text-sm font-medium">{t('storageLocations.form.parent')}</label>
+            <Select value={value} onValueChange={val => onChange(val === 'none' ? '' : val)} disabled={isRoot}>
+                <SelectTrigger id="location-parent">
+                    <SelectValue placeholder={isRoot ? t('storageLocations.form.parentNone') : t('storageLocations.form.parentSelect')} />
+                </SelectTrigger>
+                <SelectContent>
+                    <SelectItem value="none">{t('storageLocations.form.parentNone')}</SelectItem>
+                    {locations.map(loc => (
+                        <SelectItem key={loc.id} value={loc.id}>
+                            {loc.name} ({t(`storageLocations.types.${loc.type}`)})
+                        </SelectItem>
+                    ))}
+                </SelectContent>
+            </Select>
+        </div>
+    )
+}
+
+interface LocationCreateCardProps {
+    tree: StorageLocation[] | undefined
+    refetch: () => unknown
+}
+
+/** "Lagerort anlegen" card: single location, or a numbered series for staging totes. */
+export function LocationCreateCard({ tree, refetch }: LocationCreateCardProps) {
+    const { t } = useTranslation('settings')
+    const createMutation = useCreateLocation()
+    const form = useLocationCreateForm({ tree, createMutation, refetch })
+    const { newItem, setNewItem, isTote, seriesEnabled, toteNeedsParent } = form
+
+    return (
+        <div>
+            <Card>
+                <CardHeader>
+                    <CardTitle>{t('storageLocations.add.title')}</CardTitle>
+                    <CardDescription>{t('storageLocations.add.description')}</CardDescription>
+                </CardHeader>
+                <CardContent>
+                    <form onSubmit={form.handleCreate} className="space-y-4">
+                        <div className="space-y-2">
+                            <label htmlFor="location-name" className="text-sm font-medium">{t('storageLocations.form.name')}</label>
+                            <Input
+                                id="location-name"
+                                value={newItem.name}
+                                onChange={e => setNewItem({ ...newItem, name: e.target.value })}
+                                placeholder={t('storageLocations.form.namePlaceholder')}
+                                required
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <label htmlFor="location-code" className="text-sm font-medium">{t('storageLocations.form.code')}</label>
+                            <Input
+                                id="location-code"
+                                value={newItem.code}
+                                onChange={e => setNewItem({ ...newItem, code: e.target.value })}
+                                placeholder={t('storageLocations.form.codePlaceholder')}
+                                required
+                            />
+                        </div>
+
+                        <div className="space-y-2">
+                            <label htmlFor="location-type" className="text-sm font-medium">{t('storageLocations.form.type')}</label>
+                            <Select value={newItem.type} onValueChange={(val: LocationType) => setNewItem({ ...newItem, type: val })}>
+                                <SelectTrigger id="location-type">
+                                    <SelectValue />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {LOCATION_TYPES.map(type => (
+                                        <SelectItem key={type} value={type}>{t(`storageLocations.types.${type}`)}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+
+                        <ParentSelect
+                            type={newItem.type}
+                            value={newItem.parentId}
+                            locations={form.flatLocations}
+                            onChange={parentId => setNewItem({ ...newItem, parentId })}
+                        />
+
+                        {toteNeedsParent && (
+                            <p className="text-sm text-muted-foreground">{t('storageLocations.form.toteParentRequired')}</p>
+                        )}
+
+                        {isTote && (
+                            <LocationSeriesFields
+                                enabled={seriesEnabled}
+                                range={form.seriesRange}
+                                onEnabledChange={form.setSeriesEnabled}
+                                onRangeChange={form.setSeriesRange}
+                            />
+                        )}
+
+                        <Button type="submit" className="w-full max-md:min-h-11" disabled={createMutation.isPending || toteNeedsParent}>
+                            {createMutation.isPending && <Loader2 className="animate-spin mr-2 h-4 w-4" />}
+                            {isTote && seriesEnabled ? t('storageLocations.series.submit') : t('storageLocations.form.submit')}
+                        </Button>
+                    </form>
+                </CardContent>
+            </Card>
+        </div>
+    )
+}

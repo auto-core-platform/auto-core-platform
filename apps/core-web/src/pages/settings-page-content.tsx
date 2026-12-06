@@ -1,7 +1,7 @@
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 import { Link, Navigate, useLocation, useParams, useSearchParams } from "react-router-dom"
-import { ArrowLeft, Box, ChevronDown, ChevronRight, Folder, Loader2, Trash2 } from "lucide-react"
+import { ArrowLeft, Box, ChevronDown, ChevronRight, Folder, Trash2 } from "lucide-react"
 import { toast } from "sonner"
 
 import { can } from "@/access/access"
@@ -9,13 +9,11 @@ import { useAccess } from "@/access/use-access"
 import { useAuthSession } from "@/api/auth-session"
 import { useRevenueGroups } from "@/api/useFinance"
 import { useBrands } from "@/api/brands"
-import { buildLocationSeries, MAX_LOCATION_SERIES } from "@/lib/location-series"
-import { useLocationTree, useCreateLocation, useDeleteLocation, type StorageLocation, type LocationType } from "@/api/locations"
+import { LocationCreateCard } from "./location-create-card"
+import { useLocationTree, useDeleteLocation, type StorageLocation } from "@/api/locations"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { RevenueGroupTable } from "@/components/RevenueGroupTable"
 import { AddRevenueGroupDialog } from "@/components/AddRevenueGroupDialog"
 import { BrandTable } from "@/components/BrandTable"
@@ -139,73 +137,7 @@ const LocationTreeItem = ({
 function StorageLocationsTab() {
     const { t } = useTranslation(['settings', 'common'])
     const { data: tree, isLoading, refetch } = useLocationTree()
-    const createMutation = useCreateLocation()
     const deleteMutation = useDeleteLocation()
-
-    const [newItem, setNewItem] = React.useState({
-        name: '',
-        code: '',
-        type: 'warehouse' as LocationType,
-        parentId: ''
-    })
-    const [seriesEnabled, setSeriesEnabled] = React.useState(false)
-    const [seriesRange, setSeriesRange] = React.useState({ from: '1', to: '50' })
-    const isTote = newItem.type === 'staging_tote'
-
-    const handleCreateSeries = async () => {
-        const series = buildLocationSeries({
-            name: newItem.name,
-            code: newItem.code,
-            from: seriesRange.from.trim() === '' ? NaN : Number(seriesRange.from),
-            to: seriesRange.to.trim() === '' ? NaN : Number(seriesRange.to),
-        })
-        if (!series.ok) {
-            toast.error(t(`storageLocations.series.errors.${series.error}`, { max: MAX_LOCATION_SERIES }))
-            return
-        }
-        let created = 0
-        try {
-            for (const entry of series.entries) {
-                await createMutation.mutateAsync({
-                    name: entry.name,
-                    code: entry.code,
-                    type: newItem.type,
-                    parentId: newItem.parentId || undefined,
-                })
-                created += 1
-            }
-            toast.success(t('storageLocations.series.created', { count: created }))
-            setNewItem({ name: '', code: '', type: 'warehouse', parentId: '' })
-            setSeriesEnabled(false)
-            setSeriesRange({ from: '1', to: '50' })
-            refetch()
-        } catch (error: unknown) {
-            if (created > 0) refetch()
-            const message = getErrorMessage(error, t('storageLocations.toast.createFailed'))
-            toast.error(created > 0 ? `${message}. ${t('storageLocations.series.failed', { count: created })}` : message)
-        }
-    }
-
-    const handleCreate = async (e: React.FormEvent) => {
-        e.preventDefault()
-        if (isTote && seriesEnabled) {
-            await handleCreateSeries()
-            return
-        }
-        try {
-            await createMutation.mutateAsync({
-                name: newItem.name,
-                code: newItem.code,
-                type: newItem.type,
-                parentId: newItem.parentId || undefined
-            })
-            toast.success(t('storageLocations.toast.created'))
-            setNewItem({ name: '', code: '', type: 'warehouse', parentId: '' })
-            refetch()
-        } catch (error: unknown) {
-            toast.error(getErrorMessage(error, t('storageLocations.toast.createFailed')))
-        }
-    }
 
     const handleDelete = async (id: string) => {
         try {
@@ -216,25 +148,6 @@ function StorageLocationsTab() {
             toast.error(getErrorMessage(error, t('storageLocations.toast.deleteFailed')))
         }
     }
-
-    const flatten = (nodes: StorageLocation[], result: StorageLocation[] = []) => {
-        nodes.forEach(node => {
-            result.push(node)
-            if (node.children) flatten(node.children, result)
-        })
-        return result
-    }
-    const flatLocations = tree ? flatten(tree) : []
-    const warehouses = flatLocations.filter(loc => loc.type === 'warehouse')
-    const toteNeedsParent = isTote && !newItem.parentId
-
-    // A staging tote needs a warehouse parent: preselect it when there is exactly one (also once the tree has loaded).
-    const onlyWarehouseId = warehouses.length === 1 ? warehouses[0].id : ''
-    React.useEffect(() => {
-        if (isTote && onlyWarehouseId) {
-            setNewItem(prev => (prev.type === 'staging_tote' && !prev.parentId ? { ...prev, parentId: onlyWarehouseId } : prev))
-        }
-    }, [isTote, onlyWarehouseId])
 
     return (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -258,129 +171,7 @@ function StorageLocationsTab() {
                 </Card>
             </div>
 
-            <div>
-                <Card>
-                    <CardHeader>
-                        <CardTitle>{t('storageLocations.add.title')}</CardTitle>
-                        <CardDescription>{t('storageLocations.add.description')}</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                        <form onSubmit={handleCreate} className="space-y-4">
-                            <div className="space-y-2">
-                                <label htmlFor="location-name" className="text-sm font-medium">{t('storageLocations.form.name')}</label>
-                                <Input
-                                    id="location-name"
-                                    value={newItem.name}
-                                    onChange={e => setNewItem({ ...newItem, name: e.target.value })}
-                                    placeholder={t('storageLocations.form.namePlaceholder')}
-                                    required
-                                />
-                            </div>
-
-                            <div className="space-y-2">
-                                <label htmlFor="location-code" className="text-sm font-medium">{t('storageLocations.form.code')}</label>
-                                <Input
-                                    id="location-code"
-                                    value={newItem.code}
-                                    onChange={e => setNewItem({ ...newItem, code: e.target.value })}
-                                    placeholder={t('storageLocations.form.codePlaceholder')}
-                                    required
-                                />
-                            </div>
-
-                            <div className="space-y-2">
-                                <label htmlFor="location-type" className="text-sm font-medium">{t('storageLocations.form.type')}</label>
-                                <Select
-                                    value={newItem.type}
-                                    onValueChange={(val: LocationType) => setNewItem({ ...newItem, type: val })}
-                                >
-                                    <SelectTrigger id="location-type">
-                                        <SelectValue />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="warehouse">{t('storageLocations.types.warehouse')}</SelectItem>
-                                        <SelectItem value="aisle">{t('storageLocations.types.aisle')}</SelectItem>
-                                        <SelectItem value="shelf">{t('storageLocations.types.shelf')}</SelectItem>
-                                        <SelectItem value="bin">{t('storageLocations.types.bin')}</SelectItem>
-                                        <SelectItem value="customer_storage">{t('storageLocations.types.customer_storage')}</SelectItem>
-                                        <SelectItem value="staging_tote">{t('storageLocations.types.staging_tote')}</SelectItem>
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            <div className="space-y-2">
-                                <label htmlFor="location-parent" className="text-sm font-medium">{t('storageLocations.form.parent')}</label>
-                                <Select
-                                    value={newItem.parentId}
-                                    onValueChange={(val) => setNewItem({ ...newItem, parentId: val === 'none' ? '' : val })}
-                                    disabled={newItem.type === 'warehouse'}
-                                >
-                                    <SelectTrigger id="location-parent">
-                                        <SelectValue placeholder={newItem.type === 'warehouse' ? t('storageLocations.form.parentNone') : t('storageLocations.form.parentSelect')} />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="none">{t('storageLocations.form.parentNone')}</SelectItem>
-                                        {flatLocations.map(loc => (
-                                            <SelectItem key={loc.id} value={loc.id}>
-                                                {loc.name} ({t(`storageLocations.types.${loc.type}`)})
-                                            </SelectItem>
-                                        ))}
-                                    </SelectContent>
-                                </Select>
-                            </div>
-
-                            {toteNeedsParent && (
-                                <p className="text-sm text-muted-foreground">{t('storageLocations.form.toteParentRequired')}</p>
-                            )}
-
-                            {isTote && (
-                                <div className="space-y-2">
-                                    <label className="flex items-center gap-2 text-sm font-medium min-h-11">
-                                        <input
-                                            type="checkbox"
-                                            className="h-4 w-4"
-                                            checked={seriesEnabled}
-                                            onChange={e => setSeriesEnabled(e.target.checked)}
-                                        />
-                                        {t('storageLocations.series.toggle')}
-                                    </label>
-                                    {seriesEnabled && (
-                                        <div className="grid grid-cols-2 gap-2">
-                                            <div className="space-y-1">
-                                                <label htmlFor="location-series-from" className="text-sm font-medium">{t('storageLocations.series.from')}</label>
-                                                <Input
-                                                    id="location-series-from"
-                                                    type="number"
-                                                    min={0}
-                                                    className="min-h-11"
-                                                    value={seriesRange.from}
-                                                    onChange={e => setSeriesRange({ ...seriesRange, from: e.target.value })}
-                                                />
-                                            </div>
-                                            <div className="space-y-1">
-                                                <label htmlFor="location-series-to" className="text-sm font-medium">{t('storageLocations.series.to')}</label>
-                                                <Input
-                                                    id="location-series-to"
-                                                    type="number"
-                                                    min={0}
-                                                    className="min-h-11"
-                                                    value={seriesRange.to}
-                                                    onChange={e => setSeriesRange({ ...seriesRange, to: e.target.value })}
-                                                />
-                                            </div>
-                                        </div>
-                                    )}
-                                </div>
-                            )}
-
-                            <Button type="submit" className="w-full max-md:min-h-11" disabled={createMutation.isPending || toteNeedsParent}>
-                                {createMutation.isPending && <Loader2 className="animate-spin mr-2 h-4 w-4" />}
-                                {isTote && seriesEnabled ? t('storageLocations.series.submit') : t('storageLocations.form.submit')}
-                            </Button>
-                        </form>
-                    </CardContent>
-                </Card>
-            </div>
+            <LocationCreateCard tree={tree} refetch={refetch} />
         </div>
     )
 }
