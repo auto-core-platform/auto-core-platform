@@ -37734,6 +37734,10 @@
           "qty": {
             "type": "number"
           },
+          "pickedQty": {
+            "type": "number",
+            "description": "Quantity already staged or consumed (order detail only); open to pick = qty - pickedQty."
+          },
           "unitPrice": {
             "type": "number"
           },

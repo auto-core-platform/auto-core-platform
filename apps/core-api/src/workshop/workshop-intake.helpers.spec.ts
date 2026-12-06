@@ -579,12 +579,10 @@ describe('workshop-intake.helpers', () => {
               { id: 'target-1', scheduled_start_at: scheduledDate },
             ]),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
-          findFirst: jest
-            .fn()
-            .mockResolvedValue({
-              id: 'target-1',
-              status: WorkshopOrderStatus.INTAKE,
-            }),
+          findFirst: jest.fn().mockResolvedValue({
+            id: 'target-1',
+            status: WorkshopOrderStatus.INTAKE,
+          }),
         },
       } as any;
 
@@ -973,16 +971,20 @@ describe('workshop-intake.helpers', () => {
       const tx = {
         ...ownerSyncMocks(),
         vehicle: {
-          findFirst: jest.fn().mockResolvedValueOnce({
-            id: 'v-exist',
-            plate: 'OLD',
-            identity_resolution_generation: null,
-            identity_resolution_token: null,
-          }).mockResolvedValueOnce({ customer_id: null }).mockResolvedValueOnce({
-            id: 'v-exist',
-            plate: 'NEW',
-            customer: { id: 'c-1' },
-          }),
+          findFirst: jest
+            .fn()
+            .mockResolvedValueOnce({
+              id: 'v-exist',
+              plate: 'OLD',
+              identity_resolution_generation: null,
+              identity_resolution_token: null,
+            })
+            .mockResolvedValueOnce({ customer_id: null })
+            .mockResolvedValueOnce({
+              id: 'v-exist',
+              plate: 'NEW',
+              customer: { id: 'c-1' },
+            }),
           updateMany: jest.fn().mockResolvedValue({ count: 1 }),
         },
       } as any;
@@ -1026,9 +1028,11 @@ describe('workshop-intake.helpers', () => {
     it('executes findAll with pagination and normalization', async () => {
       const prisma = {
         workshopOrder: {
-          findMany: jest.fn().mockResolvedValue([
-            { id: 'wo-1', order_number: 'WO-1', tasks: [] },
-          ]),
+          findMany: jest
+            .fn()
+            .mockResolvedValue([
+              { id: 'wo-1', order_number: 'WO-1', tasks: [] },
+            ]),
           count: jest.fn().mockResolvedValue(1),
         },
       } as any;
@@ -1063,6 +1067,54 @@ describe('workshop-intake.helpers', () => {
       );
 
       expect(result.id).toBe('wo-1');
+    });
+
+    it('findOne scopes line reservations by tenant and exposes pickedQty (staged + consumed)', async () => {
+      const findFirst = jest.fn().mockResolvedValue({
+        id: 'wo-1',
+        order_number: 'WO-1',
+        tasks: [
+          {
+            id: 't-1',
+            status: 'NOT_STARTED',
+            line_items: [
+              {
+                id: 'l-1',
+                type: 'PART',
+                quantity: 3,
+                unit_price: 1,
+                parts_reservations: [
+                  { quantity_staged: 1, quantity_consumed: 1 },
+                  { quantity_staged: 0.5, quantity_consumed: 0 },
+                ],
+              },
+              {
+                id: 'l-2',
+                type: 'PART',
+                quantity: 2,
+                unit_price: 1,
+                parts_reservations: [],
+              },
+            ],
+          },
+        ],
+      });
+      const prisma = { workshopOrder: { findFirst } } as any;
+
+      const result = await executeFindOneWorkshopOrder(
+        prisma,
+        'tenant-1',
+        'site-1',
+        'wo-1',
+      );
+
+      const lines = result.tasks[0].lineItems;
+      expect(lines[0].pickedQty).toBe(2.5);
+      expect(lines[1].pickedQty).toBe(0);
+      expect(
+        findFirst.mock.calls[0][0].include.tasks.include.line_items.include
+          .parts_reservations.where.tenant_id,
+      ).toBe('tenant-1');
     });
 
     it('throws NotFoundException when order not found in findOne', async () => {
