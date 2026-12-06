@@ -449,6 +449,52 @@ describe('CustomerService', () => {
     });
   });
 
+  it('rejects a nameless customer on create with CUSTOMER_NAME_REQUIRED and writes nothing', async () => {
+    await expect(
+      service.create({ first_name: '', last_name: '   ' }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_NAME_REQUIRED', field: 'last_name' },
+    });
+    await expect(
+      service.create({ type: 'COMPANY', first_name: 'Max', last_name: 'M' }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_NAME_REQUIRED', field: 'company_name' },
+    });
+    expect(mockPrisma.customer.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects blanking the last name of a customer without a first name on update', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      type: 'PRIVATE',
+      first_name: '',
+      last_name: 'Muster',
+    });
+
+    await expect(
+      service.update('c-1', { last_name: '  ' }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_NAME_REQUIRED' },
+    });
+    expect(mockPrisma.customer.update).not.toHaveBeenCalled();
+  });
+
+  it('rejects switching to company without a company name on update', async () => {
+    mockPrisma.customer.findFirst.mockResolvedValue({
+      id: 'c-1',
+      type: 'PRIVATE',
+      company_name: null,
+      first_name: 'Max',
+      last_name: 'Muster',
+    });
+
+    await expect(
+      service.update('c-1', { type: 'COMPANY' }),
+    ).rejects.toMatchObject({
+      response: { code: 'CUSTOMER_NAME_REQUIRED', field: 'company_name' },
+    });
+  });
+
   it('rejects invalid customer vat_id on create with stable code', async () => {
     await expect(
       service.create({
