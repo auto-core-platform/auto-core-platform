@@ -122,6 +122,7 @@ export function WorkshopOrderIntakeDialog({
     setActiveTab('existing')
     setSelectedVehicle(foundVehicleQuery.data)
     setSearch(foundVehicleQuery.data.plate ?? '')
+    setFoundVehicleId('')
   }, [open, foundVehicleQuery.data])
 
   useEffect(() => {
@@ -134,6 +135,7 @@ export function WorkshopOrderIntakeDialog({
     setSearch('')
     setDebouncedSearch('')
     setSelectedVehicle(null)
+    setFoundVehicleId('')
     setSelectedCustomer(null)
     setCustomerMode('existing')
     setActiveTab('existing')
