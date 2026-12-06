@@ -2,7 +2,9 @@ import { expect, test, type Page, type TestInfo } from '@playwright/test'
 import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
 import { AutoCorePage } from './pom/AutoCorePage'
 import { createMockListResponse, createMockPurchaseBill, createMockVendor } from './utils/mock-factories'
+import { trackFlowErrors } from './utils/flow-errors'
 import { DE_FINANCE } from './helpers/de-finance'
+import { DE_STATUS } from './helpers/de-enums'
 import deFinance from '../../../locales/de/finance.json' with { type: 'json' }
 import enFinance from '../../../locales/en/finance.json' with { type: 'json' }
 import { pageOverflow } from './utils/phone-layout'
@@ -11,58 +13,102 @@ import { pageOverflow } from './utils/phone-layout'
 const BILL_ID = 'bill-free-line-1527'
 const VENDOR_ID = 'vendor-free-line-1527'
 
+type SentItem = Record<string, unknown>
+
+/** Stateful draft: PATCH stores the sent items, `/post` flips the status (like the real API). */
 async function openDraft(page: Page) {
   const vendor = createMockVendor({ id: VENDOR_ID, name: 'Teile Beispiel GmbH' })
-  const bill = createMockPurchaseBill({ id: BILL_ID, vendor_invoice_number: 'RE-1527', vendor, lines: [] })
-  const patches: Array<{ items: Array<Record<string, unknown>> }> = []
-  const failed: string[] = []
-  page.on('response', (res) => {
-    if (res.url().includes('/api/purchase-invoices') && res.status() >= 400) failed.push(String(res.status()))
+  const state = { items: [] as SentItem[], status: 'DRAFT', posted: 0 }
+  const current = () =>
+    createMockPurchaseBill({
+      id: BILL_ID,
+      vendor_invoice_number: 'RE-1527',
+      vendor,
+      status: state.status,
+      total_amount: state.items
+        .reduce((sum, item) => sum + Number(item.quantity) * Number(item.unitPrice) * (1 + Number(item.taxRate) / 100), 0)
+        .toFixed(2),
+      lines: state.items.map((item, index) => ({
+        id: `line-${index}`,
+        purchase_invoice_id: BILL_ID,
+        purchase_order_item_id: null,
+        description: String(item.description),
+        quantity: String(item.quantity),
+        unit_price: String(item.unitPrice),
+        tax_rate: String(item.taxRate),
+        line_total: String(Number(item.quantity) * Number(item.unitPrice)),
+      })),
+    })
+  const json = (body: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify(body) })
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}/post`), (route) => {
+    state.status = 'POSTED'
+    state.posted += 1
+    return route.fulfill(json(current()))
   })
   await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-invoices/${BILL_ID}`), (route) => {
-    if (route.request().method() === 'PATCH') patches.push(route.request().postDataJSON())
-    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(bill) })
+    if (route.request().method() === 'PATCH') {
+      state.items = (route.request().postDataJSON() as { items: SentItem[] }).items
+    }
+    return route.fulfill(json(current()))
   })
-  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(vendor) }),
-  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}`), (route) => route.fulfill(json(vendor)))
   await page.route(AutoCorePage.apiRouteMatcher('/api/vendors'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([vendor])) }),
+    route.fulfill(json(createMockListResponse([vendor]))),
   )
   await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    route.fulfill(json([])),
   )
   await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
-    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(createMockListResponse([])) }),
+    route.fulfill(json(createMockListResponse([]))),
   )
   await new AutoCorePage(page, DE_FINANCE.purchaseBills.list.create).navigate(`/purchase-bills/${BILL_ID}`)
-  return { patches, failed }
+  return state
 }
 
-async function shot(page: Page, testInfo: TestInfo, name: string) {
-  await testInfo.attach(name, { body: await page.screenshot(), contentType: 'image/png' })
+async function shot(page: Page, testInfo: TestInfo, name: string, fullPage = false) {
+  await testInfo.attach(name, { body: await page.screenshot({ fullPage }), contentType: 'image/png' })
 }
 
 test.describe('Free text line on purchase bill (AUT-1527)', () => {
   for (const width of [375, 1280]) {
-    test(`${width}px DE: Enter adds a free line and it is saved`, async ({ page }, testInfo) => {
+    test(`${width}px DE: Enter adds a free line, it is saved and booked`, async ({ page }, testInfo) => {
       await page.setViewportSize({ width, height: 812 })
-      const { patches, failed } = await openDraft(page)
+      const errors = trackFlowErrors(page)
+      const state = await openDraft(page)
       const search = page.getByPlaceholder(deFinance.purchaseBills.form.searchPartsPlaceholder)
       await search.fill('Fracht')
-      await expect(page.getByText(deFinance.purchaseBills.form.noMatchingItems)).toBeVisible()
+
+      const offer = page.getByText('„Fracht“ als freie Position hinzufügen (Enter)')
+      await expect(offer).toBeVisible()
+      await offer.scrollIntoViewIfNeeded()
+      await expect(offer).toBeInViewport()
       await shot(page, testInfo, `free-line-offer-de-${width}`)
       await search.press('Enter')
 
-      await expect(page.locator('input[value="Fracht"]')).toBeVisible()
-      const price = page.getByRole('row').filter({ has: page.locator('input[value="Fracht"]') }).getByRole('spinbutton').nth(1)
-      await price.fill('9.9')
-      await expect.poll(() => patches.at(-1)?.items?.[0]?.unitPrice).toBe(9.9)
-      expect(patches.at(-1)?.items?.[0]).toMatchObject({ description: 'Fracht', quantity: 1, taxRate: 20 })
-      expect(patches.at(-1)?.items?.[0]?.purchaseOrderItemId).toBeUndefined()
-      expect(failed).toEqual([])
+      const row = page.getByRole('row').filter({ has: page.locator('input[value="Fracht"]') })
+      await expect(row).toBeVisible()
+      await row.getByRole('spinbutton').nth(1).fill('9.9')
+      await expect.poll(() => state.items[0]?.unitPrice).toBe(9.9)
+      expect(state.items[0]).toMatchObject({ description: 'Fracht', quantity: 1, taxRate: 20 })
+      expect(state.items[0]?.purchaseOrderItemId).toBeUndefined()
+      await expect(page.getByText(/9,90/).first()).toBeVisible()
+      await expect(page.getByText(/1,98/).first()).toBeVisible()
+      await expect(page.getByText(/11,88/).first()).toBeVisible()
       if (width < 600) expect(await pageOverflow(page)).toBeLessThanOrEqual(0)
-      await shot(page, testInfo, `free-line-added-de-${width}`)
+      await row.scrollIntoViewIfNeeded()
+      await shot(page, testInfo, `free-line-added-de-${width}`, width < 600)
+
+      await page.getByRole('button', { name: DE_FINANCE.actions.postBill }).click()
+      await page
+        .getByRole('alertdialog')
+        .getByRole('button', { name: DE_FINANCE.actions.postBill })
+        .click()
+      await expect(page.getByText(DE_STATUS.POSTED).first()).toBeVisible()
+      expect(state.posted).toBe(1)
+      await expect(page.getByText(/11,88/).first()).toBeVisible()
+      await shot(page, testInfo, `free-line-booked-de-${width}`, width < 600)
+      expect(errors.failedResponses).toEqual([])
+      expect(errors.consoleErrors).toEqual([])
     })
   }
 
@@ -71,13 +117,17 @@ test.describe('Free text line on purchase bill (AUT-1527)', () => {
       ([key, value]) => window.localStorage.setItem(key, value),
       [UI_LANGUAGE_STORAGE_KEY, 'en'] as const,
     )
-    await openDraft(page)
+    const errors = trackFlowErrors(page)
+    const state = await openDraft(page)
     const search = page.getByPlaceholder(enFinance.purchaseBills.form.searchPartsPlaceholder)
     await search.press('Enter')
     await expect(page.locator('tbody tr')).toHaveCount(0)
     await shot(page, testInfo, 'free-line-empty-enter-en-1280')
     await page.getByRole('button', { name: enFinance.purchaseBills.form.quickCost.freight }).click()
     await expect(page.locator(`input[value="${enFinance.purchaseBills.form.quickCost.freight}"]`)).toBeVisible()
+    await expect.poll(() => state.items[0]?.description).toBe(enFinance.purchaseBills.form.quickCost.freight)
     await shot(page, testInfo, 'free-line-quick-button-en-1280')
+    expect(errors.failedResponses).toEqual([])
+    expect(errors.consoleErrors).toEqual([])
   })
 })

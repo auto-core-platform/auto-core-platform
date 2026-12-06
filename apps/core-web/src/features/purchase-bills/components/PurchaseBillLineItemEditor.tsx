@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -18,15 +18,18 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import { RegistryActionButton } from '@/features/actions/RegistryActionButton'
+import { createPurchaseBillQuickCostActions } from '@/features/actions/purchase-bill-actions'
+import { useAccess } from '@/access/use-access'
 import { formatCurrency } from '@/lib/utils'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
 import { parseNumber } from '../bill-utils'
 import type { PurchaseBillFormModel } from '../form-model'
 
-const QUICK_COSTS = ['freight', 'packaging', 'deposit'] as const
-
 export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormModel }) {
   const { t } = useTranslation('finance')
+  const access = useAccess()
+  const quickCostActions = useMemo(() => createPurchaseBillQuickCostActions(t), [t])
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
   }, [])
@@ -72,15 +75,9 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               }}
               onFocus={() => form.setShowSuggestions(true)}
               onKeyDown={(event) => {
-                if (
-                  event.key === 'Enter' &&
-                  !form.stagedItem &&
-                  form.searchQuery.trim() &&
-                  form.filteredInventory.length === 0
-                ) {
-                  event.preventDefault()
-                  form.addFreeTextLine(form.searchQuery)
-                }
+                if (event.key !== 'Enter') return
+                event.preventDefault()
+                if (form.freeTextCandidate) form.addFreeTextLine(form.freeTextCandidate)
               }}
               placeholder={
                 form.vendorId
@@ -93,7 +90,7 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
               <div className="absolute left-0 right-0 top-full z-[5] mt-1 rounded-md border bg-popover shadow-md">
                 <Command shouldFilter={false}>
                   <CommandList className="max-h-64">
-                    {form.filteredInventory.length === 0 && (
+                    {form.freeTextCandidate && (
                       <>
                         <div className="px-2 py-1.5 text-xs text-muted-foreground">
                           {t('purchaseBills.form.noMatchingItems')}
@@ -101,9 +98,10 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
                         <CommandGroup>
                           <CommandItem
                             value="free-text-line"
-                            onSelect={() => form.addFreeTextLine(form.searchQuery)}
+                            className="max-sm:min-h-11"
+                            onSelect={() => form.addFreeTextLine(form.freeTextCandidate ?? '')}
                           >
-                            {t('purchaseBills.form.addFreeLine', { text: form.debouncedSearchQuery })}
+                            {t('purchaseBills.form.addFreeLine', { text: form.freeTextCandidate })}
                           </CommandItem>
                         </CommandGroup>
                       </>
@@ -165,19 +163,16 @@ export function PurchaseBillLineItemEditor({ form }: { form: PurchaseBillFormMod
           </Button>
         </div>
         <div className="mt-2 flex flex-wrap gap-2">
-          {QUICK_COSTS.map((key) => (
-            <Button
-              key={key}
-              type="button"
-              data-action-id={`purchaseBill.quickCost.${key}`}
-              variant="outline"
-              size="sm"
+          {quickCostActions.map((action) => (
+            <RegistryActionButton
+              key={action.id}
+              action={action}
+              record={{ hasVendor: Boolean(form.vendorId) }}
+              runContext={{ addFreeTextLine: form.addFreeTextLine }}
+              access={access}
+              showIcon={false}
               className="h-8 text-xs max-sm:min-h-11"
-              disabled={!form.vendorId}
-              onClick={() => form.addFreeTextLine(t(`purchaseBills.form.quickCost.${key}`))}
-            >
-              {t(`purchaseBills.form.quickCost.${key}`)}
-            </Button>
+            />
           ))}
         </div>
       </div>

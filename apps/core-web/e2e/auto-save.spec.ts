@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
 import { AutoCorePage } from './pom/AutoCorePage';
 import {
   createMockCustomer,
@@ -7,6 +7,7 @@ import {
   createMockSalesOrder,
   createMockVendor,
 } from './utils/mock-factories';
+import { trackFlowErrors } from './utils/flow-errors';
 import { DE_FINANCE } from './helpers/de-finance';
 import { DE_STATUS } from './helpers/de-enums';
 
@@ -23,25 +24,6 @@ const decimalStringLines = [
     line_total: '111.00',
   },
 ];
-
-/** Collects console errors and failing purchase-invoice responses of a flow. */
-function trackFlowErrors(page: Page) {
-  const consoleErrors: string[] = [];
-  const failedResponses: string[] = [];
-  page.on('console', (msg) => {
-    // Resource-load errors of unmocked endpoints are not part of this flow;
-    // failing purchase-invoice calls are tracked via failedResponses below.
-    if (msg.type() === 'error' && !msg.text().startsWith('Failed to load resource')) {
-      consoleErrors.push(msg.text());
-    }
-  });
-  page.on('response', (res) => {
-    if (res.url().includes('/api/purchase-invoices') && res.status() >= 400) {
-      failedResponses.push(`${res.request().method()} ${res.url()} ${res.status()}`);
-    }
-  });
-  return { consoleErrors, failedResponses };
-}
 
 function expectNumericItems(body: { items: Array<Record<string, unknown>> }) {
   const [item] = body.items;

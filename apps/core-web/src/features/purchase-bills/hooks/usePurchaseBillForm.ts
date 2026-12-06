@@ -162,6 +162,19 @@ export function buildPurchaseInvoiceMutationPayload(
   }
 }
 
+/** The text offered as a free line: only once the search has settled and found no article. */
+export function getFreeTextCandidate(params: {
+  searchQuery: string
+  debouncedSearchQuery: string
+  isInventoryFetching: boolean
+  matchCount: number
+  hasStagedItem: boolean
+}): string | null {
+  const text = params.searchQuery.trim()
+  if (!text || params.hasStagedItem || params.isInventoryFetching || params.matchCount > 0) return null
+  return text === params.debouncedSearchQuery ? text : null
+}
+
 export function usePurchaseBillQuickEntry() {
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('')
@@ -328,7 +341,7 @@ export function usePurchaseBillVendorData(
   )
   const shouldSearchInventory =
     debouncedSearchQuery.length > 0 && vendorBrandNames.length > 0
-  const { data: inventoryResponse } = useInventory(
+  const { data: inventoryResponse, isFetching: isInventoryFetching } = useInventory(
     {
       search: debouncedSearchQuery || undefined,
       pageSize: 100,
@@ -357,6 +370,7 @@ export function usePurchaseBillVendorData(
     receiptSummaries,
     filteredReceiptSummaries,
     filteredInventory,
+    isInventoryFetching: shouldSearchInventory && isInventoryFetching,
   }
 }
 
@@ -585,6 +599,14 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     deleteLineMutation,
   })
 
+  const freeTextCandidate = getFreeTextCandidate({
+    searchQuery: quickEntry.searchQuery,
+    debouncedSearchQuery: quickEntry.debouncedSearchQuery,
+    isInventoryFetching: vendorData.isInventoryFetching,
+    matchCount: vendorData.filteredInventory.length,
+    hasStagedItem: Boolean(quickEntry.stagedItem),
+  })
+
   const totals = useMemo(() => calculateBillTotals(linesManager.lines), [linesManager.lines])
 
   const handleVendorChange = (nextVendorId: string) => {
@@ -669,6 +691,7 @@ export function usePurchaseBillForm({ initialData, onSuccess, onCancel }: Purcha
     filteredReceiptSummaries: vendorData.filteredReceiptSummaries,
     receiptSummaries: vendorData.receiptSummaries,
     selectedReceiptIds: linesManager.selectedReceiptIds,
+    freeTextCandidate,
     totals,
     saveStatus,
     isCreating,

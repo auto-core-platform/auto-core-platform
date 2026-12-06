@@ -5,6 +5,7 @@ import { vi, describe, it, expect, beforeEach } from 'vitest'
 
 registerGermanUiForTests()
 import { PurchaseBillForm } from './PurchaseBillForm'
+import { getFreeTextCandidate } from './hooks/usePurchaseBillForm'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import * as purchaseApi from '@/api/usePurchaseInvoices'
 import * as vendorApi from '@/api/vendors'
@@ -107,35 +108,59 @@ describe('PurchaseBillForm Characterization', () => {
     expect(within(totalCard as HTMLElement).getByText(formattedCurrencyPattern(120))).toBeInTheDocument()
   })
 
-  it('adds a free line on Enter when no article matches and autosaves it', async () => {
+  it('adds no free line when Enter is pressed while the search is still debouncing', async () => {
     const updateMutation = vi.fn().mockResolvedValue({ id: 'bill-1' })
     asMock(purchaseApi.useUpdatePurchaseInvoice).mockReturnValue({ mutateAsync: updateMutation, isPending: false })
     renderComponent()
 
     const search = screen.getByPlaceholderText(deFinance.purchaseBills.form.searchPartsPlaceholder)
-    fireEvent.change(search, { target: { value: 'Fracht' } })
+    fireEvent.change(search, { target: { value: 'OF-1234' } })
     fireEvent.keyDown(search, { key: 'Enter' })
 
-    expect(await screen.findByDisplayValue('Fracht')).toBeInTheDocument()
-    await waitFor(() => {
-      expect(updateMutation).toHaveBeenCalledWith(expect.objectContaining({
-        payload: expect.objectContaining({
-          items: expect.arrayContaining([
-            expect.objectContaining({ description: 'Fracht', quantity: 1, purchaseOrderItemId: undefined }),
-          ]),
-        }),
-      }))
-    }, { timeout: 2000 })
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    expect(updateMutation).not.toHaveBeenCalled()
   })
 
-  it('adds a free line via quick button and ignores Enter on empty text', async () => {
+  it('adds no free line while the article search is loading', async () => {
+    asMock(vendorApi.useVendor).mockReturnValue({
+      data: { id: 'vendor-1', name: 'Vendor One', supportedBrands: [{ id: 1, name: 'Bosch' }] },
+      isLoading: false,
+    })
+    asMock(inventoryApi.useInventory).mockReturnValue({ data: undefined, isFetching: true })
     renderComponent()
 
     const search = screen.getByPlaceholderText(deFinance.purchaseBills.form.searchPartsPlaceholder)
+    fireEvent.change(search, { target: { value: 'OF-1234' } })
+    await new Promise((resolve) => setTimeout(resolve, 400))
     fireEvent.keyDown(search, { key: 'Enter' })
-    expect(screen.queryByDisplayValue(deFinance.purchaseBills.form.quickCost.freight)).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: deFinance.purchaseBills.form.quickCost.freight }))
-    expect(await screen.findByDisplayValue(deFinance.purchaseBills.form.quickCost.freight)).toBeInTheDocument()
+    expect(screen.getAllByRole('row')).toHaveLength(2)
+    expect(screen.queryByText(/als freie Position/)).toBeNull()
+  })
+})
+
+describe('getFreeTextCandidate', () => {
+  const settled = {
+    searchQuery: ' Fracht ',
+    debouncedSearchQuery: 'Fracht',
+    isInventoryFetching: false,
+    matchCount: 0,
+    hasStagedItem: false,
+  }
+
+  it('returns the trimmed text once the search settled without a match', () => {
+    expect(getFreeTextCandidate(settled)).toBe('Fracht')
+  })
+
+  it.each([
+    ['debouncing', { debouncedSearchQuery: '' }],
+    ['stale debounce', { debouncedSearchQuery: 'Frac' }],
+    ['loading', { isInventoryFetching: true }],
+    ['article matches', { matchCount: 2 }],
+    ['article staged', { hasStagedItem: true }],
+    ['blank text', { searchQuery: '  ', debouncedSearchQuery: '' }],
+  ])('returns null while %s', (_name, override) => {
+    expect(getFreeTextCandidate({ ...settled, ...override })).toBeNull()
   })
 })
