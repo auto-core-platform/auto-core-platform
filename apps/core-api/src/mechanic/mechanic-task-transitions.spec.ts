@@ -183,6 +183,63 @@ describe('mechanic-task-transitions', () => {
     });
   });
 
+  describe('completeLaborAndTask open parts', () => {
+    it('throws MECHANIC_TASK_PARTS_OPEN naming the open part and scopes queries by tenant', async () => {
+      const lineFindMany = jest.fn().mockResolvedValue([
+        {
+          id: 'li-1',
+          description: 'Oil Filter – Continental',
+          quantity: '2.000',
+          catalog_item_id: 'cat-1',
+          part_execution_status: 'PENDING_PICK',
+        },
+        {
+          id: 'li-2',
+          description: 'Engine oil',
+          quantity: '1.000',
+          catalog_item_id: 'cat-2',
+          part_execution_status: 'CONSUMED',
+        },
+      ]);
+      const reservationFindMany = jest.fn().mockResolvedValue([]);
+      const mockTx = {
+        $queryRaw: jest.fn().mockResolvedValue([]),
+        workshopTaskLineItem: { findMany: lineFindMany },
+        partsReservation: { findMany: reservationFindMany },
+      } as unknown as Prisma.TransactionClient;
+
+      const attempt = completeLaborAndTask(
+        mockTx,
+        { completeStockPrep: jest.fn() } as unknown as VehicleLedgerService,
+        {
+          tenantId,
+          siteId: 'site-1',
+          taskId,
+          orderId: 'order-1',
+          openEntryId: null,
+          allOtherTasksDone: false,
+        },
+      );
+      await expect(attempt).rejects.toMatchObject({
+        status: 409,
+        response: {
+          code: 'MECHANIC_TASK_PARTS_OPEN',
+          parts: 'Oil Filter – Continental ×2',
+        },
+      });
+      expect(lineFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: tenantId }),
+        }),
+      );
+      expect(reservationFindMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ tenant_id: tenantId }),
+        }),
+      );
+    });
+  });
+
   describe('completeLaborAndTask', () => {
     it('closes labor entry if open and marks task DONE', async () => {
       const mockTx = {

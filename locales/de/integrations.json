@@ -25,7 +25,11 @@
       "A20706": "Für diese Position ist kein Bestand reserviert.",
       "A20707": "Es ist keine freie Werkstattkiste vorhanden.",
       "A20708": "Nicht alle Positionen sind vollständig verfügbar. Es wurde nichts entnommen.",
-      "A10502": "Die Zählmenge ist keine gültige Zahl."
+      "A10502": "Die Zählmenge ist keine gültige Zahl.",
+      "A10302": "Die Menge ist keine gültige Zahl.",
+      "A20302": "Mehr als bestellt kann nicht angenommen werden.",
+      "A20303": "Korrekturen sind am Scanner noch nicht möglich.",
+      "A20304": "Dieser Artikel ist nicht in der Bestellung."
     },
     "orders": {
       "serviceOrder": "Werkstattauftrag",
@@ -33,6 +37,14 @@
       "awaitingTitle": "Noch nicht eingegangen: {{article}}",
       "awaitingDetails": "{{quantity}} {{unit}} bestellt, noch nicht ausgebbar.",
       "awaitingSummary": "Teile noch nicht eingegangen"
+    },
+    "accepting": {
+      "reservedTitle": "Für Werkstattauftrag {{order}} reserviert: {{article}}",
+      "reservedDetails": "Geht direkt in die Auftragskiste.",
+      "duplicateTitle": "Mögliche Doppelbuchung: {{article}}",
+      "duplicateText": "Gleiche Buchung vor {{minutes}} min erfolgreich. Doppelt erfasst?",
+      "summaryReserved": "Teile für Werkstattaufträge",
+      "summaryDuplicate": "Mögliche Doppelbuchung"
     }
   }
 }

@@ -179,6 +179,22 @@ describe('useTaskLifecycle', () => {
       expect(mockNavigate).toHaveBeenCalledWith('/mechanic/queue')
     })
 
+    it('closes the confirmation dialog on success and keeps it open on failure', async () => {
+      mockCompleteMutateAsync.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({})
+      const { result } = setupHook()
+
+      act(() => result.current.setCompleteDialogOpen(true))
+      await act(async () => {
+        await result.current.handleComplete()
+      })
+      expect(result.current.completeDialogOpen).toBe(true)
+
+      await act(async () => {
+        await result.current.handleComplete()
+      })
+      expect(result.current.completeDialogOpen).toBe(false)
+    })
+
     it('drops the unsynced notes draft only once the server confirmed the completion', async () => {
       const onCompleted = vi.fn()
       mockCompleteMutateAsync.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({})
@@ -213,6 +229,36 @@ describe('useTaskLifecycle', () => {
       expect(mockCancelPendingSave).toHaveBeenCalled()
       expect(toast.error).toHaveBeenCalledWith(lifecycleToast.taskCompleteFailed)
       expect(mockNavigate).not.toHaveBeenCalled()
+    })
+
+    it('reloads the task after a refused completion so open parts show up', async () => {
+      mockCompleteMutateAsync.mockRejectedValueOnce(new Error('Completion failed'))
+      mockRefetch.mockClear()
+      const { result } = setupHook()
+
+      await act(async () => {
+        await result.current.handleComplete()
+      })
+
+      expect(mockRefetch).toHaveBeenCalledTimes(1)
+    })
+
+    it('closes the confirm dialog when the server refuses because parts are open', async () => {
+      mockCompleteMutateAsync.mockRejectedValueOnce({
+        response: { status: 409, data: { code: 'MECHANIC_TASK_PARTS_OPEN', parts: 'Oil Filter ×2' } },
+      })
+      const { result } = setupHook()
+
+      await act(async () => {
+        result.current.setCompleteDialogOpen(true)
+      })
+      expect(result.current.completeDialogOpen).toBe(true)
+
+      await act(async () => {
+        await result.current.handleComplete()
+      })
+
+      expect(result.current.completeDialogOpen).toBe(false)
     })
   })
 

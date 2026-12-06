@@ -16,6 +16,7 @@
       "description": "Ausgestellte Rechnungen und Rechnungsentwürfe aus allen Verkaufsbereichen.",
       "newInvoice": "Rechnung",
       "saveViewTitle": "Rechnungen",
+      "unknownStatusFilter": "Unbekannter Statusfilter ignoriert: {{values}}",
       "searchPlaceholder": "Rechnungen durchsuchen…",
       "balanceSummary": "Bezahlt: {{paid}} · Offen: {{outstanding}}",
       "columns": {
@@ -171,8 +172,14 @@
         "description": "Beschreibung",
         "qty": "Menge",
         "price": "Preis",
+        "picked": "Kommissioniert",
         "total": "Summe"
       },
+      "releasePicks": "Kommissionierung zurücksetzen",
+      "releasePicksTitle": "Kommissionierung zurücksetzen?",
+      "releasePicksConfirm": "Die Teile gehen zurück an ihren Lagerplatz.",
+      "releaseLinePicks": "Position zurücksetzen",
+      "picksReleased": "Kommissionierung zurückgesetzt",
       "noItems": "Keine Positionen auf diesem Auftrag.",
       "orderTotal": "Auftragssumme",
       "totalAmount": "Gesamtbetrag:"
@@ -218,6 +225,11 @@
       "descriptionPlaceholder": "Leistung oder Artikel",
       "searchPartAria": "Teil für Position {{index}} suchen",
       "removeLineAria": "Position {{index}} entfernen",
+      "errors": {
+        "description": "Beschreibung fehlt",
+        "quantity": "Menge > 0",
+        "totalNegative": "Summe unter 0. Gutschrift verwenden."
+      },
       "addLine": "Position hinzufügen"
     },
     "finalizeDialog": {

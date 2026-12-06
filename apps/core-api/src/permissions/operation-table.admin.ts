@@ -1,5 +1,6 @@
 import {
   ADMINS,
+  ADMINS_ACCOUNTING,
   BACK_OFFICE,
   BACK_OFFICE_DEMO,
   BACK_OFFICE_TECH,
@@ -101,7 +102,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'LegalEntityController.listLegalEntities': op(
     'legal_entity.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'LegalEntityController.getAccountingProfile': op(
@@ -117,7 +118,7 @@ export const ADMIN_OPERATIONS: OperationTable = {
   ),
   'LegalEntityController.getLegalEntity': op(
     'legal_entity.read',
-    ADMINS,
+    ADMINS_ACCOUNTING,
     'tenant',
   ),
   'LegalEntityController.createLegalEntity': op(
@@ -292,6 +293,11 @@ export const ADMIN_OPERATIONS: OperationTable = {
   'WebhookEndpointController.revoke': op('api_key.revoke', ADMINS, 'tenant'),
   'ScannerIntegrationController.list': op('api_key.read', ADMINS, 'tenant'),
   'ScannerIntegrationController.options': op('api_key.read', ADMINS, 'tenant'),
+  'ScannerIntegrationController.listDuplicateWrites': op(
+    'api_key.read',
+    ADMINS,
+    'tenant',
+  ),
   'ScannerIntegrationController.listRequests': op(
     'api_key.read',
     ADMINS,

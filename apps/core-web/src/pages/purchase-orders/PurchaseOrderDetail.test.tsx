@@ -16,6 +16,7 @@ import PurchaseOrderDetail from './PurchaseOrderDetail'
 registerGermanUiForTests()
 import * as purchaseOrderApi from '@/api/purchase-orders'
 import * as inventoryApi from '@/api/inventory'
+import * as locationsApi from '@/api/locations'
 import * as purchaseInvoiceApi from '@/api/usePurchaseInvoices'
 
 const asMock = <T extends (...args: never[]) => unknown>(fn: T) =>
@@ -26,6 +27,7 @@ const navigateMock = vi.hoisted(() => vi.fn())
 vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('ADMIN') }))
 vi.mock('@/api/purchase-orders')
 vi.mock('@/api/inventory')
+vi.mock('@/api/locations')
 vi.mock('@/api/usePurchaseInvoices')
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>(
@@ -108,6 +110,7 @@ describe('PurchaseOrderDetail autosave', () => {
       data: { data: [] },
       isLoading: false,
     })
+    asMock(locationsApi.useLocations).mockReturnValue({ data: [] })
     asMock(purchaseInvoiceApi.useUnbilledReceipts).mockReturnValue({
       data: [],
       isLoading: false,
@@ -207,6 +210,9 @@ describe('PurchaseOrderDetail behavior', () => {
     })
   const setInventory = (items: unknown[]) =>
     asMock(inventoryApi.useInventory).mockReturnValue({ data: { data: items } })
+  const warehouse = (id: string, code: string, name: string) => ({ id, code, name, type: 'warehouse' })
+  const setLocations = (rows: unknown[]) =>
+    asMock(locationsApi.useLocations).mockReturnValue({ data: rows })
   const setUnbilled = (items: unknown[]) =>
     asMock(purchaseInvoiceApi.useUnbilledReceipts).mockReturnValue({ data: items })
   const succeedWith = (mutate: ReturnType<typeof vi.fn>) =>
@@ -223,6 +229,7 @@ describe('PurchaseOrderDetail behavior', () => {
     receiveMutate = vi.fn()
     markAsSentAsync = vi.fn().mockResolvedValue({})
 
+    setLocations([warehouse('wh-parts', 'WH-VIE-01', 'Teilelager')])
     setPo(draftPurchaseOrder)
     setInventory([])
     setUnbilled([])
@@ -267,6 +274,14 @@ describe('PurchaseOrderDetail behavior', () => {
   const searchInput = () => screen.getByPlaceholderText(detail.searchPartsPlaceholder)
   const qtyInput = () => screen.getByPlaceholderText(detail.qtyPlaceholder)
   const addButton = () => screen.getByRole('button', { name: detail.addButton })
+  const unlockOrder = () => {
+    fireEvent.click(screen.getByRole('button', { name: detail.editOrder }))
+    fireEvent.click(
+      within(screen.getByRole('alertdialog')).getByRole('button', {
+        name: detail.editOrderConfirm.confirm,
+      }),
+    )
+  }
   const openEditor = () => fireEvent.click(screen.getByRole('button', { name: '1' }))
 
   describe('load states', () => {
@@ -559,10 +574,77 @@ describe('PurchaseOrderDetail behavior', () => {
     it('does not autosave on a non-draft order', async () => {
       setPo({ ...draftPurchaseOrder, status: 'SENT' })
       renderPage()
+      unlockOrder()
       openEditor()
       fireEvent.change(screen.getByRole('spinbutton'), { target: { value: '4' } })
       await advance(1000)
       expect(updateMutateAsync).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('locked after sending', () => {
+    it.each(['SENT', 'PARTIAL'])(
+      'WHEN the order is %s THEN quick add and the quantity button are locked behind "Bestellung ändern"',
+      (status) => {
+        setPo({ ...draftPurchaseOrder, status })
+        renderPage()
+
+        expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+        expect(screen.queryByRole('button', { name: '1' })).not.toBeInTheDocument()
+        expect(screen.getByRole('button', { name: detail.editOrder })).toBeInTheDocument()
+      },
+    )
+
+    it('WHEN the user confirms the vendor warning THEN quick add and the quantity button unlock', () => {
+      setPo({ ...draftPurchaseOrder, status: 'SENT' })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: detail.editOrder }))
+      const dialog = within(screen.getByRole('alertdialog'))
+      expect(dialog.getByText(detail.editOrderConfirm.warning)).toBeInTheDocument()
+      expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+      fireEvent.click(dialog.getByRole('button', { name: detail.editOrderConfirm.confirm }))
+
+      expect(screen.getByPlaceholderText(detail.searchPartsPlaceholder)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: '1' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: detail.editOrder })).not.toBeInTheDocument()
+    })
+
+    it('WHEN the user cancels the vendor warning THEN the order stays locked', () => {
+      setPo({ ...draftPurchaseOrder, status: 'SENT' })
+      renderPage()
+
+      fireEvent.click(screen.getByRole('button', { name: detail.editOrder }))
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', { name: deFinance.actions.cancel }),
+      )
+
+      expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+      expect(screen.getByRole('button', { name: detail.editOrder })).toBeInTheDocument()
+    })
+
+    it('WHEN the order is COMPLETED THEN it is read-only without quick add, edit action or quantity button', () => {
+      setPo({
+        ...draftPurchaseOrder,
+        status: 'COMPLETED',
+        items: [{ ...draftPurchaseOrder.items[0], quantity: 12, quantity_received: 12 }],
+      })
+      renderPage()
+
+      expect(screen.getByTestId('po-read-only-note')).toHaveTextContent(detail.readOnlyCompleted)
+      expect(screen.queryByPlaceholderText(detail.searchPartsPlaceholder)).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: detail.editOrder })).not.toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: '12' })).not.toBeInTheDocument()
+      expect(within(rowFor('BRK-001')).getByText('12', { selector: 'span' })).toBeInTheDocument()
+    })
+
+    it('WHEN a sent order is locked THEN the delete button of a line is disabled', () => {
+      setPo({ ...draftPurchaseOrder, status: 'SENT' })
+      renderPage()
+
+      expect(
+        within(rowFor('BRK-001')).getByRole('button', { name: new RegExp(detail.deleteItem) }),
+      ).toBeDisabled()
     })
   })
 
@@ -840,6 +922,55 @@ describe('PurchaseOrderDetail behavior', () => {
       )
       expect(toast.success).toHaveBeenCalledWith(detail.toast.received)
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    })
+
+    it('blocks the receipt while the warehouses are still loading', () => {
+      asMock(locationsApi.useLocations).mockReturnValue({ data: undefined, isLoading: true })
+      const dialog = openDialog()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      expect(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })).toBeDisabled()
+    })
+
+    it('hides the warehouse choice and sends none when the site has one warehouse', () => {
+      succeedWith(receiveMutate)
+      const dialog = openDialog()
+      expect(dialog.queryByLabelText(detail.receiveDialog.warehouse)).not.toBeInTheDocument()
+      fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+      fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+      expect(receiveMutate.mock.calls[0][0]).not.toHaveProperty('warehouseRootId')
+    })
+
+    describe('two warehouses at the site', () => {
+      beforeEach(() =>
+        setLocations([
+          warehouse('wh-tire', 'WH-TIRE-01', 'Reifenhotel'),
+          warehouse('wh-parts', 'WH-VIE-01', 'Teilelager'),
+          { id: 'bin-1', code: 'WH-VIE-01-A01', name: 'Bin', type: 'bin' },
+        ]),
+      )
+
+      it('shows an unselected warehouse picker and blocks the receipt until one is chosen', () => {
+        const dialog = openDialog()
+        expect(dialog.getByText(detail.receiveDialog.warehousePlaceholder)).toBeInTheDocument()
+        fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+        const confirm = dialog.getByRole('button', { name: deFinance.actions.confirmReceipt })
+        expect(confirm).toBeDisabled()
+        fireEvent.click(confirm)
+        expect(receiveMutate).not.toHaveBeenCalled()
+      })
+
+      it('sends the chosen warehouse with the receipt', async () => {
+        succeedWith(receiveMutate)
+        const dialog = openDialog()
+        fireEvent.change(dialog.getByRole('spinbutton'), { target: { value: '1' } })
+        fireEvent.click(dialog.getByRole('combobox'))
+        fireEvent.click(await screen.findByRole('option', { name: /WH-VIE-01/ }))
+        fireEvent.click(dialog.getByRole('button', { name: deFinance.actions.confirmReceipt }))
+        expect(receiveMutate).toHaveBeenCalledWith(
+          { orderId: 'po-1', items: [{ itemId: 'item-1', quantity: 1 }], warehouseRootId: 'wh-parts' },
+          expect.any(Object),
+        )
+      })
     })
 
     it('reports a failed receipt and keeps the dialog open', () => {

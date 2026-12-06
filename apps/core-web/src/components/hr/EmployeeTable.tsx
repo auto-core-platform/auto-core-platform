@@ -16,6 +16,8 @@ import {
 import { usePatchLeaveBalance, useEmployeeWorkSchedule } from '@/api/hr'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
+import { EmployeeAccountCell, EmployeeAccountField } from '@/components/hr/EmployeeAccountField'
+import { useEmployeeAccounts } from '@/components/hr/employee-account'
 import { InspectorEvidenceSection } from '@/components/hr/InspectorEvidenceSection'
 import { WorkScheduleEditor } from '@/components/hr/WorkScheduleEditor'
 import { InlineEdit } from '@/components/inline-edit/InlineEdit'
@@ -94,7 +96,12 @@ function getLanguageLabel(code: string | null | undefined, t: TFunction<'hr'>) {
   return formatSourceLanguage(code)
 }
 
-function matchesEmployeeSearch(employee: Employee, term: string, t: TFunction<'hr'>) {
+function matchesEmployeeSearch(
+  employee: Employee,
+  term: string,
+  t: TFunction<'hr'>,
+  accountLabels: Map<string, string>,
+) {
   if (!term) return true
 
   const haystack = [
@@ -108,8 +115,7 @@ function matchesEmployeeSearch(employee: Employee, term: string, t: TFunction<'h
     employee.hiredOn ?? t('employees.notSet'),
     String(employee.annualLeaveMinutes),
     String(employee.remainingLeaveMinutes),
-    employee.userId ?? '',
-    employee.userId ? t('employees.columns.login') : t('employees.notLinked'),
+    employee.userId ? (accountLabels.get(employee.userId) ?? t('employees.columns.login')) : t('employees.notLinked'),
   ]
 
   return haystack.some((entry) => entry.toLowerCase().includes(term))
@@ -153,6 +159,97 @@ function sortEmployees(
 
     return 0
   })
+}
+
+function EmployeeNameCell({
+  name,
+  canEdit,
+  onOpen,
+  onSave,
+}: {
+  name: string
+  canEdit: boolean
+  onOpen: () => void
+  onSave: (nextName: string) => Promise<void>
+}) {
+  const { t } = useTranslation('hr')
+  const [renaming, setRenaming] = React.useState(false)
+  const [draft, setDraft] = React.useState(name)
+  const busyRef = React.useRef(false)
+
+  if (renaming) {
+    const commit = () => {
+      if (busyRef.current) return
+      const next = draft.trim()
+      if (next === name) {
+        setRenaming(false)
+        return
+      }
+      busyRef.current = true
+      void onSave(next)
+        .then(
+          () => setRenaming(false),
+          () => setDraft(name),
+        )
+        .finally(() => {
+          busyRef.current = false
+        })
+    }
+    return (
+      <div
+        role='presentation'
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        <Input
+          ref={(node) => node?.focus()}
+          value={draft}
+          aria-label={t('employees.rename')}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') commit()
+            if (event.key === 'Escape') {
+              busyRef.current = true
+              setRenaming(false)
+            }
+          }}
+          className='h-11 min-w-[160px]'
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className='flex items-center gap-1'>
+      <button
+        type='button'
+        title={t('employees.openDetails')}
+        onClick={(event) => {
+          event.stopPropagation()
+          onOpen()
+        }}
+        className='min-h-11 min-w-11 rounded-md px-2 text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+      >
+        {name}
+      </button>
+      {canEdit ? (
+        <button
+          type='button'
+          aria-label={t('employees.rename')}
+          onClick={(event) => {
+            event.stopPropagation()
+            busyRef.current = false
+            setDraft(name)
+            setRenaming(true)
+          }}
+          className='flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        >
+          <Pencil className='h-3.5 w-3.5' />
+        </button>
+      ) : null}
+    </div>
+  )
 }
 
 function EditableDateField({ ariaLabel, canEdit, initialValue, onSave }: EditableFieldProps) {
@@ -306,12 +403,14 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
   }, [sheetScheduleQuery.data])
 
   const hasHrEditAccess = canEditHr
+  const accounts = useEmployeeAccounts(canEditHr)
+  const accountLabels = accounts.labels
   const employees = React.useMemo(() => responseData?.data ?? [], [responseData?.data])
 
   const filteredEmployees = React.useMemo(() => {
     const term = normalizeSearch(queryParams.search ?? '')
-    return employees.filter((employee) => matchesEmployeeSearch(employee, term, t))
-  }, [employees, queryParams.search, t])
+    return employees.filter((employee) => matchesEmployeeSearch(employee, term, t, accountLabels))
+  }, [accountLabels, employees, queryParams.search, t])
 
   const sortedEmployees = React.useMemo(
     () => sortEmployees(filteredEmployees, queryParams.sortField, queryParams.sortDirection),
@@ -341,6 +440,8 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     handleDeactivate,
     handleSaveAllowanceDays,
     handleSaveCarryover,
+    handleAccountChange,
+    accountError,
   } = useEmployeeTableActions({
     createMutation,
     updateMutation,
@@ -358,35 +459,41 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     setCarryoverMinutes,
   })
 
+  const openDetails = React.useCallback(
+    (employee: Employee) => {
+      setSelectedEmployee(employee)
+      setCarryoverMinutes(String(employee.carryoverMinutes))
+      setSheetAllowanceDays('')
+      setSheetOpen(true)
+    },
+    [setCarryoverMinutes, setSelectedEmployee],
+  )
+
   const columns = React.useMemo<ColumnDef<Employee>[]>(
     () => [
       {
         accessorKey: 'name',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.name')} />,
         cell: ({ row }) => (
-          <div
-            role='presentation'
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <InlineEdit
-              value={row.original.name}
-              onSave={async (nextName) => {
-                const normalizedName = nextName.trim()
-                if (!normalizedName) {
-                  toast.error(t('employees.validation.nameRequired'))
-                  throw new Error('Employee name is required')
-                }
+          <EmployeeNameCell
+            name={row.original.name}
+            canEdit={hasHrEditAccess}
+            onOpen={() => openDetails(row.original)}
+            onSave={async (nextName) => {
+              const normalizedName = nextName.trim()
+              if (!normalizedName) {
+                toast.error(t('employees.validation.nameRequired'))
+                throw new Error('Employee name is required')
+              }
 
-                await runUpdate(
-                  row.original.id,
-                  { name: normalizedName },
-                  t('employees.toast.updated'),
-                  t('employees.toast.updateNameFailed'),
-                )
-              }}
-            />
-          </div>
+              await runUpdate(
+                row.original.id,
+                { name: normalizedName },
+                t('employees.toast.updated'),
+                t('employees.toast.updateNameFailed'),
+              )
+            }}
+          />
         ),
       },
       {
@@ -557,11 +664,14 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         accessorKey: 'userId',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.login')} />,
         cell: ({ row }) => (
-          <span className='font-mono text-xs'>{row.original.userId ?? t('employees.notLinked')}</span>
+          <EmployeeAccountCell
+            employee={row.original}
+            accountLabels={accountLabels}
+          />
         ),
       },
     ],
-    [hasHrEditAccess, runUpdate, t],
+    [accountLabels, hasHrEditAccess, openDetails, runUpdate, t],
   )
 
   return (
@@ -574,31 +684,24 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         searchPlaceholder={t('employees.searchPlaceholder')}
         setPagination={setPagination}
         rowBehaviour={{
-          onRowClick: (employee) => {
-            setSelectedEmployee(employee)
-            setCarryoverMinutes(String(employee.carryoverMinutes))
-            setSheetAllowanceDays('')
-            setSheetOpen(true)
-          },
-          getRowContextActions: (row) =>
+          onRowClick: openDetails,
+          getRowContextActions: (row) => [
+            { label: t('employees.details'), onClick: () => openDetails(row) },
             row.isActive
-              ? [
-                  {
-                    label: t('employees.deactivate'),
-                    onClick: () => {
-                      void handleDeactivate(row.id)
-                    },
+              ? {
+                  label: t('employees.deactivate'),
+                  onClick: () => {
+                    void handleDeactivate(row.id)
                   },
-                ]
-              : [
-                  {
-                    label: t('employees.deletePermanently'),
-                    destructive: true,
-                    onClick: () => {
-                      setDeleteTarget(row)
-                    },
+                }
+              : {
+                  label: t('employees.deletePermanently'),
+                  destructive: true,
+                  onClick: () => {
+                    setDeleteTarget(row)
                   },
-                ],
+                },
+          ],
         }}
         {...tableState}
       />
@@ -739,25 +842,6 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
               />
             </div>
 
-            <div className='space-y-2'>
-              <Label htmlFor='employee-annual-leave-minutes'>{t('employees.createDialog.leaveMin')}</Label>
-              <Input
-                id='employee-annual-leave-minutes'
-                type='number'
-                min={MIN_LEAVE_MINUTES}
-                step={1}
-                placeholder={t('employees.createDialog.leaveMinPlaceholder')}
-                value={formState.annualLeaveMinutes}
-                disabled={!hasHrEditAccess}
-                onChange={(event) => {
-                  setFormState((previous) => ({
-                    ...previous,
-                    annualLeaveMinutes: event.target.value,
-                  }))
-                }}
-              />
-            </div>
-
             <DialogFooter>
               <Button type='button' variant='outline' onClick={() => onCreateOpenChange(false)}>
                 {t('common:actions.cancel')}
@@ -807,10 +891,17 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
                     />
                   </p>
                 </div>
-                <div className='space-y-1'>
-                  <Label>{t('employees.detailSheet.login')}</Label>
-                  <p className='break-all font-mono text-xs'>{selectedEmployee.userId ?? t('employees.notLinked')}</p>
-                </div>
+                <EmployeeAccountField
+                  employee={selectedEmployee}
+                  members={accounts.members}
+                  membersLoading={accounts.isLoading}
+                  membersFailed={accounts.isError}
+                  accountLabels={accountLabels}
+                  canEdit={hasHrEditAccess}
+                  disabled={updateMutation.isPending}
+                  error={accountError}
+                  onChange={handleAccountChange}
+                />
               </div>
 
               <WorkScheduleEditor

@@ -1,0 +1,127 @@
+import { expect, test, type Page } from '@playwright/test'
+import { UI_LANGUAGE_STORAGE_KEY } from '../src/lib/i18n/constants'
+import { AutoCorePage } from './pom/AutoCorePage'
+import deSales from '../../../locales/de/sales.json' with { type: 'json' }
+import enSales from '../../../locales/en/sales.json' with { type: 'json' }
+
+/** AUT-1583: the draft editor flags invalid lines before saving and keeps "issue" locked. */
+const INVOICE_ID = 'inv-validation-1'
+
+const draft = {
+  id: INVOICE_ID,
+  status: 'DRAFT',
+  sales_order_id: 'so-validation-1',
+  customer_id: 'cust-1',
+  customer: { id: 'cust-1', type: 'PRIVATE', first_name: 'Jane', last_name: 'Doe', email: 'jane@example.com' },
+  date: '2026-09-21T00:00:00.000Z',
+  due_date: '2026-10-05T00:00:00.000Z',
+  total_net: '50.00',
+  total_tax: '10.00',
+  total_gross: '60.00',
+  items: [
+    { id: 'line-1', description: 'Brake pads', quantity: '1', unit_price: '50', tax_rate: '20', line_total: '50' },
+  ],
+}
+
+/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
+function watchForErrors(page: Page) {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+  })
+  return problems
+}
+
+async function openDraft(page: Page, lang: 'de' | 'en', width: number) {
+  const patches: string[] = []
+  const problems = watchForErrors(page)
+  await page.addInitScript(
+    ([key, value]) => window.localStorage.setItem(key, value),
+    [UI_LANGUAGE_STORAGE_KEY, lang] as const,
+  )
+  await page.setViewportSize({ width, height: 900 })
+  // Background shell calls have no backend in this spec.
+  for (const path of ['/api/me/sites', '/api/saved-views']) {
+    await page.route(AutoCorePage.apiRouteMatcher(path), (route) =>
+      route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+    )
+  }
+  await page.route(AutoCorePage.apiRouteMatcher('/api/inventory'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ data: [] }) }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher('/api/auth/scope-context'), (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: '{}' }),
+  )
+  await page.route(AutoCorePage.apiRouteMatcher(`/api/sales/invoices/${INVOICE_ID}`), (route) => {
+    if (route.request().method() === 'PATCH') {
+      patches.push(route.request().postData() ?? '')
+    }
+    return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(draft) })
+  })
+  await page.route(AutoCorePage.apiRouteMatcher('/api/sales-orders/so-validation-1'), (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ id: 'so-validation-1', status: 'CONFIRMED' }),
+    }),
+  )
+  await page.goto(`/sales/invoices/${INVOICE_ID}/edit`)
+  await expect(page.locator('input[type="number"]').first()).toBeVisible()
+  return { patches, problems }
+}
+
+const locales = [
+  { lang: 'de', copy: deSales, width: 375 },
+  { lang: 'en', copy: enSales, width: 1280 },
+] as const
+
+test.describe('Invoice draft editor line validation (AUT-1583)', () => {
+  for (const { lang, copy, width } of locales) {
+    test(`${lang} ${width}px: quantity -2 shows a field error, finalize stays locked, nothing is saved`, async ({ page }, testInfo) => {
+      const { patches, problems } = await openDraft(page, lang, width)
+      await page.locator('input[type="number"]').first().fill('-2')
+
+      await expect(page.getByText(copy.invoiceEditor.lineItemsTable.errors.quantity)).toBeVisible()
+      await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
+      await page.waitForTimeout(1500)
+      expect(patches).toEqual([])
+      expect(problems).toEqual([])
+      await testInfo.attach(`invoice-draft-quantity-error-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+
+    test(`${lang} ${width}px: whitespace description and negative total are flagged`, async ({ page }, testInfo) => {
+      const { patches, problems } = await openDraft(page, lang, width)
+      await page.getByPlaceholder(copy.invoiceEditor.lineItemsTable.descriptionPlaceholder).fill('   ')
+      await expect(page.getByText(copy.invoiceEditor.lineItemsTable.errors.description)).toBeVisible()
+      await testInfo.attach(`invoice-draft-description-error-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+
+      await page.getByPlaceholder(copy.invoiceEditor.lineItemsTable.descriptionPlaceholder).fill('Brake pads')
+      await page.locator('input[step="0.01"]').first().fill('-50')
+      await expect(page.getByText(copy.invoiceEditor.lineItemsTable.errors.totalNegative)).toBeVisible()
+      await expect(page.getByRole('button', { name: copy.invoices.draft.finalize })).toBeDisabled()
+      await page.waitForTimeout(1500)
+      expect(patches).toEqual([])
+      expect(problems).toEqual([])
+      await testInfo.attach(`invoice-draft-negative-total-${lang}-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('a valid draft keeps finalize enabled', async ({ page }) => {
+    await openDraft(page, 'en', 1280)
+    await expect(page.getByRole('button', { name: enSales.invoices.draft.finalize })).toBeEnabled()
+  })
+})

@@ -9,6 +9,7 @@ import {
   deriveRequisitionStatus,
   isCatalogPartLineBlockingCompletion,
   isTaskBlockedByParts,
+  listBlockingPartLineIds,
   recomputeRequisitionStatus,
   type ReservationSliceState,
   type TaskPartsGateLineState,
@@ -253,5 +254,40 @@ describe('recomputeRequisitionStatus', () => {
     await recomputeRequisitionStatus(mockTx, 'tenant-1', 'req-2');
     expect(mockTx.partsReservation.findMany).not.toHaveBeenCalled();
     expect(mockTx.partsRequisition.updateMany).not.toHaveBeenCalled();
+  });
+});
+
+describe('listBlockingPartLineIds', () => {
+  it('names lines waiting for pick and lines with an active reservation, not consumed ones', () => {
+    const ids = listBlockingPartLineIds(
+      [
+        {
+          id: 'pending',
+          catalog_item_id: 'c1',
+          part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+        },
+        {
+          id: 'consumed',
+          catalog_item_id: 'c2',
+          part_execution_status: WorkshopPartLineExecutionStatus.CONSUMED,
+        },
+        {
+          id: 'reserved',
+          catalog_item_id: 'c3',
+          part_execution_status: WorkshopPartLineExecutionStatus.CONSUMED,
+        },
+        {
+          id: 'free-text',
+          catalog_item_id: null,
+          part_execution_status: WorkshopPartLineExecutionStatus.PENDING_PICK,
+        },
+      ],
+      [{ ...slice(), workshop_task_line_item_id: 'reserved' }],
+    );
+    expect([...ids].sort()).toEqual(['pending', 'reserved']);
+  });
+
+  it('is empty when nothing blocks completion', () => {
+    expect(listBlockingPartLineIds([], []).size).toBe(0);
   });
 });

@@ -11,8 +11,9 @@ import {
   useCreateTenantApiKey,
   useRevokeTenantApiKey,
   useTenantApiKeys,
-  visibleApiKeyScopeOptions,
+  grantableApiKeyScopeOptions,
 } from '@/api/api-keys'
+import { useAccess } from '@/access/use-access'
 import { useAuthSession } from '@/api/auth-session'
 import { DataTable } from '@/components/data-table/DataTable'
 import { DataTableColumnHeader } from '@/components/data-table/data-table-column-header'
@@ -90,6 +91,7 @@ export function ApiKeysSettingsTab() {
   const { queryParams, setPagination, ...tableState } = useDataTableQuery({ defaultPageSize: 10 })
   const { data: responseData, error, isLoading, refetch } = useTenantApiKeys()
   const { data: session } = useAuthSession()
+  const access = useAccess()
   const publicApiWriteEnabled = session?.publicApiWriteEnabled === true
   const createMutation = useCreateTenantApiKey()
   const revokeMutation = useRevokeTenantApiKey()
@@ -146,11 +148,13 @@ export function ApiKeysSettingsTab() {
             <div className='text-xs text-muted-foreground'>{row.original.createdByEmail ?? t('apiKeys.unknownCreator')}</div>
           </div>
         ),
+        meta: { mobile: 'title' },
       },
       {
         id: 'keyPrefix',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('apiKeys.columns.keyPrefix')} />,
         cell: ({ row }) => <code className='font-mono text-xs'>{`${row.original.keyPrefix}…`}</code>,
+        meta: { mobile: 'subtitle' },
       },
       {
         id: 'scopes',
@@ -164,21 +168,25 @@ export function ApiKeysSettingsTab() {
             ))}
           </div>
         ),
+        meta: { mobile: 'additional' },
       },
       {
         id: 'status',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('apiKeys.columns.status')} />,
         cell: ({ row }) => <StatusBadge status={row.original.status} />,
+        meta: { mobile: 'status' },
       },
       {
         id: 'lastUsedAt',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('apiKeys.columns.lastUsed')} />,
         cell: ({ row }) => formatDateTimeOrFallback(row.original.lastUsedAt, t('apiKeys.never')),
+        meta: { mobile: 'hidden' },
       },
       {
         id: 'expiresAt',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('apiKeys.columns.expires')} />,
         cell: ({ row }) => formatDateTimeOrFallback(row.original.expiresAt, t('apiKeys.never')),
+        meta: { mobile: 'hidden' },
       },
       {
         id: 'actions',
@@ -306,7 +314,7 @@ export function ApiKeysSettingsTab() {
 
             <fieldset className='space-y-3'>
               <legend className='text-sm font-medium'>{t('apiKeys.createDialog.scopesLegend')}</legend>
-              {visibleApiKeyScopeOptions(publicApiWriteEnabled).map((option) => {
+              {grantableApiKeyScopeOptions(publicApiWriteEnabled, access).map((option) => {
                 const checkboxId = `api-key-scope-${option.value}`
                 return (
                   <div key={option.value} className='flex items-start gap-3'>

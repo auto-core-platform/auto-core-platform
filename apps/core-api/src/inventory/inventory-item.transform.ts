@@ -76,6 +76,7 @@ export function transformInventoryListItem(
     brand: item.brand?.name || '',
     brand_id: item.brand_id,
     price: Number(item.retail_price),
+    cost_price: item.cost_price == null ? null : Number(item.cost_price),
     status,
     quantity_available: available,
     warehouse_location: eligibleStocks[0]?.location?.name || 'N/A',

@@ -1,6 +1,6 @@
-import { ConflictException } from '@nestjs/common';
 import { EmployeeRole, Prisma } from '@prisma/client';
 import { UpdateEmployeeDto } from './dto/employee.dto.js';
+import { employeeUserAlreadyLinked } from './employee-user-link.js';
 
 export type EmployeeLeaveSummary = {
   remainingLeaveMinutes: number;
@@ -37,9 +37,7 @@ export function handleEmployeeConflict(error: unknown): never {
     error instanceof Prisma.PrismaClientKnownRequestError &&
     error.code === 'P2002'
   ) {
-    throw new ConflictException(
-      'This user account is already linked to another employee in this tenant.',
-    );
+    throw employeeUserAlreadyLinked();
   }
   throw error;
 }

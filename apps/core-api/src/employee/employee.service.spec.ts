@@ -1,4 +1,8 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  NotFoundException,
+  UnprocessableEntityException,
+} from '@nestjs/common';
 import { EmployeeRole, Prisma } from '@prisma/client';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -51,6 +55,9 @@ const mockPrisma = {
   workshopOrder: {
     count: jest.fn(),
   },
+  tenantMember: {
+    findFirst: jest.fn(),
+  },
   $transaction: jest.fn(),
 };
 
@@ -88,6 +95,7 @@ describe('EmployeeService', () => {
       role: 'ADMIN',
     });
     mockTenantContext.getTenantId.mockResolvedValue('tenant-1');
+    mockPrisma.tenantMember.findFirst.mockResolvedValue({ id: 'member-1' });
     mockPrisma.$transaction.mockImplementation(
       async (callback: (transaction: typeof mockPrisma) => unknown) =>
         callback(mockPrisma),
@@ -305,6 +313,44 @@ describe('EmployeeService', () => {
     );
   });
 
+  it('converts annualLeaveDays with the average workday of the newly created schedule, scoped to the tenant', async () => {
+    const createdEmployee = {
+      ...baseEmployee,
+      id: 'emp-new',
+      hired_on: new Date('2026-02-03T00:00:00.000Z'),
+      annual_leave_minutes: 0,
+    };
+    mockPrisma.employee.create.mockResolvedValue(createdEmployee);
+    mockPrisma.employee.findFirstOrThrow.mockResolvedValue({
+      ...createdEmployee,
+      annual_leave_minutes: 25 * 570,
+    });
+    mockScheduleService.seedInitialSchedule.mockResolvedValue({
+      id: 'sched-1',
+      days: [1, 2, 3, 4, 5].map((weekday) => ({
+        weekday,
+        is_working: true,
+        start_time: '07:30',
+        end_time: '17:00',
+        break_minutes: 0,
+      })),
+    });
+
+    await service.create({
+      name: 'New Mechanic',
+      role: EmployeeRole.MECHANIC,
+      hiredOn: '2026-02-03',
+      annualLeaveDays: 25,
+    });
+
+    expect(mockPrisma.employee.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'emp-new', tenant_id: 'tenant-1' },
+        data: { annual_leave_minutes: 14250 },
+      }),
+    );
+  });
+
   it('seeds a schedule from the tenant-local current date when hire date is omitted', async () => {
     jest.useFakeTimers().setSystemTime(new Date('2026-01-02T01:00:00.000Z'));
     try {
@@ -372,20 +418,19 @@ describe('EmployeeService', () => {
       role: 'SALES',
     });
 
-    await expect(
-      service.create({
-        name: 'New',
-        role: EmployeeRole.PARTS_CLERK,
-        annualLeaveMinutes: 15450,
-      }),
-    ).rejects.toThrow('Tenant admin access is required.');
-    await expect(
-      service.create({
-        name: 'New',
-        role: EmployeeRole.PARTS_CLERK,
-        hiredOn: '2026-05-01',
-      }),
-    ).rejects.toThrow('Tenant admin access is required.');
+    for (const hrFields of [
+      { annualLeaveMinutes: 15450 },
+      { hiredOn: '2026-05-01' },
+      { annualLeaveDays: 25 },
+    ]) {
+      await expect(
+        service.create({
+          name: 'New',
+          role: EmployeeRole.PARTS_CLERK,
+          ...hrFields,
+        }),
+      ).rejects.toThrow('Tenant admin access is required.');
+    }
   });
 
   it('allows SALES to update roster fields without tenant admin access', async () => {
@@ -407,6 +452,7 @@ describe('EmployeeService', () => {
     };
     mockPrisma.employee.findFirst
       .mockResolvedValueOnce(baseEmployee)
+      .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(updatedEmployee);
 
     const result = await service.update('emp-1', {
@@ -517,9 +563,20 @@ describe('EmployeeService', () => {
     const linkedEmployee = { ...baseEmployee, user_id: 'user-uuid-xyz' };
     mockPrisma.employee.findFirst
       .mockResolvedValueOnce(baseEmployee)
+      .mockResolvedValueOnce(null)
       .mockResolvedValueOnce(linkedEmployee);
 
     const result = await service.update('emp-1', { userId: 'user-uuid-xyz' });
+
+    expect(mockPrisma.tenantMember.findFirst).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          tenant_id: 'tenant-1',
+          user_id: 'user-uuid-xyz',
+          is_active: true,
+        },
+      }),
+    );
 
     expect(mockPrisma.employee.updateMany).toHaveBeenCalledWith({
       where: { id: 'emp-1', tenant_id: 'tenant-1' },
@@ -547,8 +604,10 @@ describe('EmployeeService', () => {
     expect(result.userId).toBeNull();
   });
 
-  it('throws ConflictException when linking a userId already used in update', async () => {
-    mockPrisma.employee.findFirst.mockResolvedValue(baseEmployee);
+  it('maps a P2002 race on update to ConflictException', async () => {
+    mockPrisma.employee.findFirst
+      .mockResolvedValueOnce(baseEmployee)
+      .mockResolvedValueOnce(null);
     const p2002 = Object.assign(
       new Prisma.PrismaClientKnownRequestError('Unique constraint violation', {
         code: 'P2002',
@@ -562,7 +621,42 @@ describe('EmployeeService', () => {
     ).rejects.toThrow(ConflictException);
   });
 
+  it('rejects linking a user who is not an active member of the tenant', async () => {
+    mockPrisma.employee.findFirst.mockResolvedValue(baseEmployee);
+    mockPrisma.tenantMember.findFirst.mockResolvedValue(null);
+
+    await expect(
+      service.update('emp-1', { userId: 'foreign-user' }),
+    ).rejects.toThrow(UnprocessableEntityException);
+    await expect(
+      service.create({
+        name: 'X',
+        role: EmployeeRole.MECHANIC,
+        userId: 'foreign-user',
+      }),
+    ).rejects.toMatchObject({
+      response: { code: 'EMPLOYEE_USER_NOT_TENANT_MEMBER' },
+    });
+    expect(mockPrisma.employee.updateMany).not.toHaveBeenCalled();
+    expect(mockPrisma.employee.create).not.toHaveBeenCalled();
+  });
+
+  it('rejects a user already linked to another employee with a domain code', async () => {
+    mockPrisma.employee.findFirst
+      .mockResolvedValueOnce(baseEmployee)
+      .mockResolvedValueOnce({ id: 'emp-other' });
+
+    await expect(
+      service.update('emp-1', { userId: 'user-uuid-taken' }),
+    ).rejects.toMatchObject({
+      response: { code: 'EMPLOYEE_USER_ALREADY_LINKED' },
+    });
+    expect(mockPrisma.employee.updateMany).not.toHaveBeenCalled();
+  });
+
   it('sets userId when provided in create', async () => {
+    mockPrisma.employee.findFirst.mockReset();
+    mockPrisma.employee.findFirst.mockResolvedValue(null);
     const newEmployee = {
       ...baseEmployee,
       id: 'emp-new',

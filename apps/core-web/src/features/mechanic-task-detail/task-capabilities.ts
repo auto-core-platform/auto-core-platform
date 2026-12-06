@@ -37,6 +37,8 @@ export type TaskHeaderActionState = Pick<
   TaskCapabilities,
   'canStart' | 'canSwitch' | 'canPause' | 'canComplete' | 'isNotStarted'
 > & {
+  /** Open part lines block completing; the button stays visible but disabled. */
+  completeBlocked: boolean
   startPending: boolean
   switchPending: boolean
   pausePending: boolean
@@ -60,6 +62,7 @@ type TaskLifecyclePendingSource = {
 export function buildTaskHeaderActionState(
   capabilities: TaskCapabilities,
   lifecycle: TaskLifecyclePendingSource,
+  completeBlocked = false,
 ): TaskHeaderActionState {
   return {
     canStart: capabilities.canStart,
@@ -67,6 +70,7 @@ export function buildTaskHeaderActionState(
     canPause: capabilities.canPause,
     canComplete: capabilities.canComplete,
     isNotStarted: capabilities.isNotStarted,
+    completeBlocked,
     startPending: lifecycle.startTask.isPending,
     switchPending: lifecycle.switchTask.isPending,
     pausePending: lifecycle.pauseTask.isPending,

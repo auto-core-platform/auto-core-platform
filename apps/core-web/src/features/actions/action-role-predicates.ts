@@ -74,6 +74,16 @@ export function isSalesOrderDraftDeletable(
   return order.status === 'DRAFT' && !order.invoice
 }
 
+/** Mirrors backend `sales.order.update` (OWNER, ADMIN, SALES): resetting picking edits the order's stock. */
+export function canUpdateSalesOrder(access: Access | null | undefined): boolean {
+  return can(access, 'sales.order.update')
+}
+
+/** True while at least one line still holds picked stock on the pick location. */
+export function hasSalesOrderPicks(order: Pick<SalesOrder, 'status' | 'items'>): boolean {
+  return order.status !== 'INVOICED' && order.items.some((item) => Number(item.picked_quantity ?? 0) > 0)
+}
+
 /** Mirrors the backend `assertCanMutateInventoryStock`: only OWNER/ADMIN edit catalog items (the server still decides per record). */
 export function canEditInventoryItems(access: Access | null | undefined): boolean {
   return can(access, 'stock.item.update')
@@ -206,6 +216,11 @@ export function canManageVendors(access: Access | null | undefined): boolean {
 /** Tyre storage hotel write actions (edit, check-in, check-out, move, dispose, create). */
 export function canWriteTyreSet(access: Access | null | undefined): boolean {
   return can(access, 'tyre.set.update')
+}
+
+/** Creating and storing a tyre set (list button, vehicle and customer cards, Cmd+K). TECH can only measure. */
+export function canCreateTyreSet(access: Access | null | undefined): boolean {
+  return can(access, 'tyre.set.create') && can(access, 'tyre.set.check_in')
 }
 
 /** Printing a tyre-set tag is available to any viewer with an active session role. */

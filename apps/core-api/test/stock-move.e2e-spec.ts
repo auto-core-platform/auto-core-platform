@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { createE2eApp } from './helpers/e2e-suite.js';
+import {
+  activateTestSite,
+  createRoleBearer,
+  runInTestSession,
+} from './helpers/role-session.js';
 import { INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { TenantMemberRole, TransactionType } from '@prisma/client';
@@ -38,12 +43,7 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
   let customerId: string;
 
   const tenantPrisma = () => createTenantAwarePrisma(prisma, tenant.tenantId);
-  const inSession = <T>(fn: () => T) =>
-    runWithTenantContext(tenant.tenantId, fn, {
-      userId: tenant.firebaseUid,
-      email: tenant.email,
-      activeSiteId: siteId,
-    });
+  const inSession = <T>(fn: () => T) => runInTestSession(tenant, siteId, fn);
   const move = (body: Record<string, unknown>, bearer = token) =>
     request(app.getHttpServer())
       .post(`/api/inventory/${itemId}/move`)
@@ -63,12 +63,9 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
     tenant = await createTestTenant(prisma, 'aut1187');
     token = createTestAuthToken(app.get(AuthService), tenant);
     siteId = await resolveTestMainSiteId(prisma, tenant.tenantId);
+    await activateTestSite(prisma, tenant, siteId);
     const user = await prisma.user.findFirstOrThrow({
       where: { firebaseUid: tenant.firebaseUid },
-    });
-    await prisma.user.update({
-      where: { id: user.id },
-      data: { active_site_id: siteId },
     });
     const legalEntity = await tenantPrisma().legalEntity.findFirstOrThrow({
       where: { tenant_id: tenant.tenantId },
@@ -321,35 +318,6 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
     await resetStock();
   });
 
-  async function roleBearer(role: TenantMemberRole): Promise<string> {
-    const firebaseUid = `e2e-${role}-${randomUUID()}`;
-    const email = `${role.toLowerCase()}-${randomUUID()}@example.com`;
-    const user = await prisma.user.create({
-      data: {
-        firebaseUid,
-        email,
-        active_tenant_id: tenant.tenantId,
-        active_site_id: siteId,
-        memberships: {
-          create: { tenant_id: tenant.tenantId, role, is_active: true },
-        },
-      },
-    });
-    await tenantPrisma().siteMembership.create({
-      data: {
-        tenant_id: tenant.tenantId,
-        user_id: user.id,
-        site_id: siteId,
-        is_active: true,
-      },
-    });
-    return createTestAuthToken(
-      app.get(AuthService),
-      { ...tenant, firebaseUid, email, role },
-      { role },
-    );
-  }
-
   it.each<{ role: TenantMemberRole; status: number }>([
     { role: 'TECH', status: 403 },
     { role: 'ACCOUNTING', status: 403 },
@@ -360,7 +328,13 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
     'answers the move endpoint with $status for role $role (scenario 7)',
     async ({ role, status }) => {
       await seedStock(2);
-      const roleToken = await roleBearer(role);
+      const roleToken = await createRoleBearer(
+        app,
+        prisma,
+        tenant,
+        siteId,
+        role,
+      );
       await move(
         { fromLocationId: binA, toLocationId: binB, quantity: 1 },
         roleToken,
@@ -372,7 +346,13 @@ describe('Stock move within a site (AUT-1187, e2e)', () => {
   );
 
   it('answers clearing a default bin with 403 for TECH', async () => {
-    const roleToken = await roleBearer('TECH');
+    const roleToken = await createRoleBearer(
+      app,
+      prisma,
+      tenant,
+      siteId,
+      'TECH',
+    );
     await request(app.getHttpServer())
       .delete(`/api/inventory/${itemId}/default-location`)
       .set('Authorization', `Bearer ${roleToken}`)

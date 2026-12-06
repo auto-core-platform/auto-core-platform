@@ -55,6 +55,12 @@ export class MechanicTaskLineItemDto {
     nullable: true,
   })
   partExecutionStatus?: WorkshopPartLineExecutionStatus | null;
+
+  @ApiProperty({
+    description:
+      'True while this part line is not yet issued and blocks completing the task.',
+  })
+  blocksCompletion!: boolean;
 }
 
 export class MechanicTaskDetailDto {
@@ -103,6 +109,12 @@ export class MechanicTaskDetailDto {
 
   @ApiProperty({ type: String, required: false, nullable: true })
   scheduledDate?: string | null;
+
+  @ApiProperty({
+    description:
+      'True while open part lines or reservations block completing the task (same gate as the complete endpoint).',
+  })
+  blockedByParts!: boolean;
 
   @ApiProperty({ type: [MechanicTaskLineItemDto] })
   lineItems!: MechanicTaskLineItemDto[];

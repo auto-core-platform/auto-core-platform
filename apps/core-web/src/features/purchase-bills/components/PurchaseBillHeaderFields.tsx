@@ -1,9 +1,11 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { VendorCombobox } from '@/components/purchase-invoices/VendorCombobox'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
+import { useDuplicateBillNumber } from '@/api/usePurchaseBillDuplicate'
 import type { PurchaseBillFormModel } from '../form-model'
 
 export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel }) {
@@ -11,6 +13,13 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
   useEffect(() => {
     void ensureNamespaceLoaded('finance')
   }, [])
+
+  const [checkedNumber, setCheckedNumber] = useState('')
+  const duplicate = useDuplicateBillNumber(
+    form.vendorId,
+    checkedNumber,
+    form.initialData?.id,
+  ).data
 
   return (
     <>
@@ -28,10 +37,30 @@ export function PurchaseBillHeaderFields({ form }: { form: PurchaseBillFormModel
             value={form.vendorInvoiceNumber}
             onChange={(event) => {
               form.setVendorInvoiceNumber(event.target.value)
+              setCheckedNumber('')
               form.queueSave({ vendorInvoiceNumber: event.target.value })
             }}
+            onBlur={(event) => setCheckedNumber(event.target.value)}
+            aria-invalid={duplicate ? true : undefined}
+            aria-describedby={duplicate ? 'vendorInvoiceNumber-duplicate' : undefined}
             placeholder={t('purchaseBills.form.vendorBillPlaceholder')}
           />
+          {duplicate && (
+            <p
+              id="vendorInvoiceNumber-duplicate"
+              role="alert"
+              className="text-sm text-destructive"
+              data-testid="vendor-bill-duplicate-hint"
+            >
+              {t('purchaseBills.form.duplicateBillNumber')}{' '}
+              <Link
+                to={`/purchase-bills/${duplicate.id}`}
+                className="inline-flex min-h-11 items-center font-medium underline"
+              >
+                {t('purchaseBills.form.duplicateBillOpen')}
+              </Link>
+            </p>
+          )}
         </div>
         <div className="space-y-2">
           <Label htmlFor="invoiceDate">{t('purchaseBills.form.invoiceDate')}</Label>

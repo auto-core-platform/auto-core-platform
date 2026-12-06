@@ -8,10 +8,7 @@ import { AuditActorType, AuditLogAction, Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import { TenantContextService } from '../../common/services/tenant-context.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
-import {
-  assertTenantAdmin,
-  requireActiveCurrentUser,
-} from '../../site/site.authorization.js';
+import { requireActiveCurrentUser } from '../../site/site.authorization.js';
 import { computeSignedTotals } from './accounting-export-candidates.js';
 import { buildValidatedExportContext } from './accounting-export-context.js';
 import { hashAccountingExportRequest } from './accounting-export-hash.js';
@@ -103,7 +100,6 @@ export class AccountingExportService {
 
   async generate(dto: GenerateAccountingExportDto) {
     const tenantId = await this.tenantContext.getTenantId();
-    assertTenantAdmin(this.tenantContext);
     const currentUser = await requireActiveCurrentUser(
       this.prisma,
       this.tenantContext,
@@ -173,7 +169,6 @@ export class AccountingExportService {
 
   async list(query: AccountingExportListQueryDto = {}) {
     const tenantId = await this.tenantContext.getTenantId();
-    assertTenantAdmin(this.tenantContext);
     const currentUser = await requireActiveCurrentUser(
       this.prisma,
       this.tenantContext,
@@ -267,7 +262,6 @@ export class AccountingExportService {
 
   private async loadAuthorizedExport(id: string) {
     const tenantId = await this.tenantContext.getTenantId();
-    assertTenantAdmin(this.tenantContext);
     const currentUser = await requireActiveCurrentUser(
       this.prisma,
       this.tenantContext,

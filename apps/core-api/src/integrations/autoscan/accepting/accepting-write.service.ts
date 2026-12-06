@@ -1,0 +1,203 @@
+import { Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
+import { NotFoundError } from '../../../common/errors/application-errors.js';
+import { TenantContextService } from '../../../common/services/tenant-context.service.js';
+import { CatalogItemDefaultLocationService } from '../../../inventory/catalog-item-default-location.service.js';
+import { PrismaService } from '../../../prisma/prisma.service.js';
+import { PurchaseReceiptService } from '../../../purchase/purchase-receipt.service.js';
+import type { ScannerSiteTarget } from '../scanner-site-runner.service.js';
+import { ScannerWriteService } from '../scanner-write.service.js';
+import { acceptingRefusal } from './accepting-errors.js';
+import {
+  ScannerAcceptingReadService,
+  type ResolvedAcceptance,
+} from './accepting-read.service.js';
+
+export type AcceptRequest = {
+  /** The contract operation, part of the write's fingerprint. */
+  operation: string;
+  order: ResolvedAcceptance;
+  /** The line the scanner names (`ArticleAcceptingLineItemId`), or null when it names an article. */
+  lineId: string | null;
+  articleNumber: string | undefined;
+  /** `ArticleAcceptingLineItemIds`: the lines the scanner offers for the article. */
+  lineIds: readonly string[];
+  /** Signed: positive receives, negative is a correction. */
+  difference: Prisma.Decimal;
+};
+
+export type AcceptActor = {
+  userId: string;
+  installationRowId: string;
+};
+
+/**
+ * Write side of article accepting (ADR-0044 section 7). One positive `QuantityDifference` receives that quantity
+ * on the purchase order line through `PurchaseReceiptService`, in the article's default bin of the request's
+ * site, else the General Bin of the order's site. A line reserved for a workshop order keeps the receipt's own
+ * routing into the job tote. Each receipt is serialised per line, stored as a `ScannerWrite` (duplicate hint) and
+ * as a `ScannerReceipt`, in the transaction of the receipt itself.
+ */
+@Injectable()
+export class ScannerAcceptingWriteService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly tenantContext: TenantContextService,
+    private readonly reader: ScannerAcceptingReadService,
+    private readonly receipts: PurchaseReceiptService,
+    private readonly defaultLocations: CatalogItemDefaultLocationService,
+    private readonly scannerWrites: ScannerWriteService,
+  ) {}
+
+  /** Receives the difference and returns the id of the line it went to. */
+  async accept(
+    request: AcceptRequest,
+    actor: AcceptActor,
+    target: ScannerSiteTarget,
+  ): Promise<string> {
+    if (request.difference.isNegative()) {
+      // Corrections need the receipt reversal of AS-2b.
+      throw acceptingRefusal('NEGATIVE_NOT_SUPPORTED');
+    }
+    const line = await this.pickLine(request, target);
+    const tenantId = await this.tenantContext.getTenantId();
+    await this.scannerWrites.record(
+      {
+        installationRowId: actor.installationRowId,
+        userId: actor.userId,
+        operation: request.operation,
+        catalogItemId: line.catalog_item_id,
+        quantity: request.difference,
+        purchaseOrderItemId: line.id,
+      },
+      async (tx) => {
+        await this.assertWithinOrder(tx, tenantId, line.id, request.difference);
+        const locationId = await this.receiptLocation(
+          tx,
+          tenantId,
+          line.catalog_item_id,
+          target,
+        );
+        const { rows } = await this.receipts.receiveItemsInTransaction(
+          tx,
+          request.order.id,
+          [
+            {
+              itemId: line.id,
+              quantity: request.difference.toNumber(),
+              locationId,
+            },
+          ],
+          target.warehouseLocationId ?? undefined,
+        );
+        const posted = rows.find((row) => row.poItemId === line.id);
+        if (!posted) {
+          throw new NotFoundError('Receipt row not found');
+        }
+        await tx.scannerReceipt.create({
+          data: {
+            tenant_id: tenantId,
+            scanner_installation_id: actor.installationRowId,
+            user_id: actor.userId,
+            purchase_order_item_id: line.id,
+            quantity: request.difference,
+            target_location_id: posted.locationId,
+            unit_cost: line.unit_cost,
+            ledger_transaction_id: posted.ledgerRowId,
+          },
+        });
+        return { movementGroupId: null };
+      },
+    );
+    return line.id;
+  }
+
+  /** The line a request names: by id, else the first line of the article that still has room. */
+  private async pickLine(request: AcceptRequest, target: ScannerSiteTarget) {
+    const candidates = request.lineId
+      ? [request.lineId]
+      : await this.articleCandidates(request);
+    const lines = await this.prisma.purchaseOrderItem.findMany({
+      where: {
+        id: { in: candidates },
+        purchase_order_id: request.order.id,
+        purchase_order: { site_id: target.siteId },
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      select: {
+        id: true,
+        catalog_item_id: true,
+        quantity: true,
+        quantity_received: true,
+        unit_cost: true,
+      },
+    });
+    if (request.lineId && lines.length === 0) {
+      throw new NotFoundError('Purchase order line not found');
+    }
+    const open = lines.find((l) => l.quantity.gt(l.quantity_received));
+    const line = open ?? lines[0];
+    if (!line) {
+      throw acceptingRefusal('NOT_ON_ORDER');
+    }
+    return line;
+  }
+
+  private async articleCandidates(request: AcceptRequest): Promise<string[]> {
+    const number = request.articleNumber?.trim();
+    if (!number) {
+      throw acceptingRefusal('NOT_ON_ORDER');
+    }
+    return this.reader.matchingLineIds(
+      request.order.id,
+      number,
+      request.lineIds,
+    );
+  }
+
+  /** Over-receipt is a type-2 refusal. It reads the totals under the line's lock, so parallel scans add up. */
+  private async assertWithinOrder(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    lineId: string,
+    difference: Prisma.Decimal,
+  ): Promise<void> {
+    const current = await tx.purchaseOrderItem.findFirst({
+      where: { id: lineId, tenant_id: tenantId },
+      select: { quantity: true, quantity_received: true },
+    });
+    if (!current) {
+      throw new NotFoundError('Purchase order line not found');
+    }
+    if (current.quantity_received.add(difference).gt(current.quantity)) {
+      throw acceptingRefusal('OVER_RECEIPT');
+    }
+  }
+
+  /**
+   * The bin free stock lands in: the article's default bin in the request's warehouse, else the site-wide one,
+   * else the General Bin of the order's site. The receipt ignores it for a line reserved for a workshop order.
+   */
+  private async receiptLocation(
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    itemId: string,
+    target: ScannerSiteTarget,
+  ): Promise<string> {
+    const defaultBin = await this.defaultLocations.lookup(
+      { tenantId, siteId: target.siteId, itemId },
+      target.warehouseLocationId,
+      tx,
+    );
+    if (defaultBin) {
+      return defaultBin;
+    }
+    const { generalBin } = await this.receipts.resolveWarehouseAndGeneralBin(
+      tx,
+      tenantId,
+      target.siteId,
+      target.warehouseLocationId ?? undefined,
+    );
+    return generalBin.id;
+  }
+}

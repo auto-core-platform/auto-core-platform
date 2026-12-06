@@ -10,7 +10,7 @@ import type {
 } from '@/api/employees'
 import type { usePatchLeaveBalance } from '@/api/hr'
 import { getErrorMessage } from '@/lib/error-utils'
-import { daysToMinutes, FALLBACK_AVG_WORKDAY_MINUTES } from '@/lib/hr-leave-minutes'
+import { daysToMinutes } from '@/lib/hr-leave-minutes'
 import { i18n } from '@/lib/i18n'
 
 export const MIN_LEAVE_MINUTES = 0
@@ -26,7 +26,6 @@ export type EmployeeFormState = {
   sortOrder: string
   motherLanguageCode: string
   hiredOn: string
-  annualLeaveMinutes: string
   annualLeaveDays: string
 }
 
@@ -36,34 +35,19 @@ export const defaultFormState: EmployeeFormState = {
   sortOrder: '0',
   motherLanguageCode: '',
   hiredOn: '',
-  annualLeaveMinutes: '',
   annualLeaveDays: '',
 }
 
-export function parseAnnualLeaveMinutesFromForm(
-  annualLeaveMinutes: string,
-  annualLeaveDays: string,
-  avgMinutesPerWorkday: number,
-): number | undefined {
+export function parseAnnualLeaveDaysFromForm(annualLeaveDays: string): number | undefined {
   const normalizedDays = annualLeaveDays.trim()
-  if (normalizedDays) {
-    const parsedDays = Number(normalizedDays)
-    if (!Number.isFinite(parsedDays) || parsedDays < 0) {
-      throw new Error(hrT('employees.validation.leaveDaysNonNegative'))
-    }
-    return daysToMinutes(parsedDays, avgMinutesPerWorkday)
-  }
-
-  const normalizedMinutes = annualLeaveMinutes.trim()
-  if (!normalizedMinutes) {
+  if (!normalizedDays) {
     return undefined
   }
-
-  const parsedMinutes = Number(normalizedMinutes)
-  if (!Number.isInteger(parsedMinutes) || parsedMinutes < MIN_LEAVE_MINUTES) {
-    throw new Error(hrT('employees.validation.leaveMinutesNonNegative'))
+  const parsedDays = Number(normalizedDays)
+  if (!Number.isFinite(parsedDays) || parsedDays < 0) {
+    throw new Error(hrT('employees.validation.leaveDaysNonNegative'))
   }
-  return parsedMinutes
+  return parsedDays
 }
 
 export function parseAllowanceDays(allowanceDays: string): number {
@@ -109,14 +93,7 @@ export function validateAndBuildCreatePayload(
     throw new Error(hrT('employees.validation.sortOrderNonNegative'))
   }
 
-  let parsedAnnualLeaveMinutes: number | undefined
-  if (hasHrEditAccess) {
-    parsedAnnualLeaveMinutes = parseAnnualLeaveMinutesFromForm(
-      formState.annualLeaveMinutes,
-      formState.annualLeaveDays,
-      FALLBACK_AVG_WORKDAY_MINUTES,
-    )
-  }
+  const parsedAnnualLeaveDays = hasHrEditAccess ? parseAnnualLeaveDaysFromForm(formState.annualLeaveDays) : undefined
 
   return {
     name: normalizedName,
@@ -127,8 +104,8 @@ export function validateAndBuildCreatePayload(
     ...(hasHrEditAccess
       ? {
           hiredOn: formState.hiredOn || null,
-          ...(parsedAnnualLeaveMinutes !== undefined && {
-            annualLeaveMinutes: parsedAnnualLeaveMinutes,
+          ...(parsedAnnualLeaveDays !== undefined && {
+            annualLeaveDays: parsedAnnualLeaveDays,
           }),
         }
       : {}),
@@ -179,6 +156,7 @@ export function useEmployeeTableActions({
         motherLanguageCode?: string | null
         hiredOn?: string | null
         annualLeaveMinutes?: number
+        userId?: string | null
       },
       successMessage: string,
       fallbackMessage: string,
@@ -337,8 +315,36 @@ export function useEmployeeTableActions({
     setSelectedEmployee,
   ])
 
+  const [accountError, setAccountError] = React.useState<string | null>(null)
+  const selectedId = selectedEmployee?.id
+  React.useEffect(() => {
+    setAccountError(null)
+  }, [selectedId])
+
+  const handleAccountChange = React.useCallback(
+    async (userId: string | null) => {
+      if (!selectedEmployee || !hasHrEditAccess || (selectedEmployee.userId ?? null) === userId) return
+      setAccountError(null)
+      try {
+        await runUpdate(
+          selectedEmployee.id,
+          { userId },
+          hrT(userId ? 'employees.toast.accountLinked' : 'employees.toast.accountUnlinked'),
+          hrT('employees.toast.accountUpdateFailed'),
+        )
+        setSelectedEmployee((current) => (current?.id === selectedEmployee.id ? { ...current, userId } : current))
+      } catch (error: unknown) {
+        // runUpdate already toasted; the message also stays inline, a toast is easy to miss in a side sheet.
+        setAccountError(getErrorMessage(error, hrT('employees.toast.accountUpdateFailed')))
+      }
+    },
+    [hasHrEditAccess, runUpdate, selectedEmployee, setSelectedEmployee],
+  )
+
   return {
     runUpdate,
+    accountError,
+    handleAccountChange,
     handleCreate,
     handleDelete,
     handleDeactivate,
