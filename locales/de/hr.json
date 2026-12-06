@@ -47,7 +47,7 @@
       "motherLanguage": "Muttersprache",
       "hireDate": "Eintrittsdatum",
       "leaveDays": "Urlaub (Tage)",
-      "leaveDaysPlaceholder": "z. B. 25 (Standard-Arbeitstag)",
+      "leaveDaysPlaceholder": "z. B. 25",
       "create": "Anlegen",
       "saving": "Speichern…"
     },

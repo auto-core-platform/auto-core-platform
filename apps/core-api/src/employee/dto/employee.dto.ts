@@ -104,6 +104,7 @@ export class CreateEmployeeDto {
   @IsOptional()
   @IsNumber()
   @Min(0)
+  @Max(366)
   annualLeaveDays?: number;
 }
 

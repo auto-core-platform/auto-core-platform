@@ -410,20 +410,19 @@ describe('EmployeeService', () => {
       role: 'SALES',
     });
 
-    await expect(
-      service.create({
-        name: 'New',
-        role: EmployeeRole.PARTS_CLERK,
-        annualLeaveMinutes: 15450,
-      }),
-    ).rejects.toThrow('Tenant admin access is required.');
-    await expect(
-      service.create({
-        name: 'New',
-        role: EmployeeRole.PARTS_CLERK,
-        hiredOn: '2026-05-01',
-      }),
-    ).rejects.toThrow('Tenant admin access is required.');
+    for (const hrFields of [
+      { annualLeaveMinutes: 15450 },
+      { hiredOn: '2026-05-01' },
+      { annualLeaveDays: 25 },
+    ]) {
+      await expect(
+        service.create({
+          name: 'New',
+          role: EmployeeRole.PARTS_CLERK,
+          ...hrFields,
+        }),
+      ).rejects.toThrow('Tenant admin access is required.');
+    }
   });
 
   it('allows SALES to update roster fields without tenant admin access', async () => {

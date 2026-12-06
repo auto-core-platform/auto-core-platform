@@ -47,7 +47,7 @@
       "motherLanguage": "Mother Language",
       "hireDate": "Hire date",
       "leaveDays": "Leave (days)",
-      "leaveDaysPlaceholder": "e.g. 25 (uses default workday length)",
+      "leaveDaysPlaceholder": "e.g. 25",
       "create": "Create",
       "saving": "Saving..."
     },
