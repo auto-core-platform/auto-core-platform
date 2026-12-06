@@ -1,4 +1,4 @@
-import { test, expect, type Page, type TestInfo } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import workshopDe from '../../../locales/de/workshop.json' with { type: 'json' }
 import reportsDe from '../../../locales/de/reports.json' with { type: 'json' }
 import { AutoCorePage } from './pom/AutoCorePage'
@@ -26,8 +26,6 @@ async function mockApi(page: Page, requests: URLSearchParams[]) {
   })
 }
 
-const attach = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot({ fullPage: true }), contentType: 'image/png' })
 
 test.describe('AUT-1968: workshop KPIs up to today', () => {
   test('WHEN the dashboard opens on 06.12. THEN the card asks 01.-06.12. and compares with 01.-06.11.', async ({ page }, testInfo) => {
@@ -42,7 +40,10 @@ test.describe('AUT-1968: workshop KPIs up to today', () => {
       expect.arrayContaining(['2026-12-01..2026-12-06', '2026-11-01..2026-11-06']),
     )
     await card.scrollIntoViewIfNeeded()
-    await attach(page, testInfo, 'aut1968-dashboard-kpi-card-until-today-de-1280')
+    await testInfo.attach('aut1968-dashboard-kpi-card-until-today-de-1280', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
   })
 
   test('WHEN the report range ends in the future THEN it shows the until-today note (375px)', async ({ page }, testInfo) => {
@@ -53,6 +54,9 @@ test.describe('AUT-1968: workshop KPIs up to today', () => {
     await page.getByLabel(reportsDe.workshopKpi.to).fill('2027-01-31')
 
     await expect(page.getByTestId('kpi-until-today')).toHaveText('Kennzahlen bis heute (06.12.)')
-    await attach(page, testInfo, 'aut1968-report-until-today-de-375')
+    await testInfo.attach('aut1968-report-until-today-de-375', {
+      body: await page.screenshot({ fullPage: true }),
+      contentType: 'image/png',
+    })
   })
 })
