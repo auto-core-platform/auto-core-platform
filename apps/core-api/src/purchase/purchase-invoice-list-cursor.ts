@@ -43,6 +43,7 @@ type PurchaseInvoiceCursorSortField =
 export type PurchaseInvoiceListFilters = {
   vendorId?: string;
   status?: PurchaseInvoiceStatus;
+  search?: string;
 };
 
 /** Cursor mode rejects an unknown status instead of letting the database enum cast fail. */
@@ -112,7 +113,19 @@ export function resolvePurchaseInvoiceCursorLimit(limit?: string): number {
 export function purchaseInvoiceListFilterContext(
   query: PurchaseInvoiceListFilters,
 ) {
-  return { vendorId: query.vendorId ?? '', status: query.status ?? '' };
+  return {
+    vendorId: query.vendorId ?? '',
+    status: query.status ?? '',
+    search: normalizePurchaseInvoiceSearch(query.search) ?? '',
+  };
+}
+
+/** Trimmed search text; blank means no search. */
+export function normalizePurchaseInvoiceSearch(
+  search?: string,
+): string | undefined {
+  const trimmed = search?.trim();
+  return trimmed ? trimmed : undefined;
 }
 
 /** Incoming bills carry no site column: visibility is the tenant, as in the offset list. */
@@ -120,9 +133,17 @@ export function buildPurchaseInvoiceListWhere(
   tenantId: string,
   query: PurchaseInvoiceListFilters,
 ): Prisma.PurchaseInvoiceWhereInput {
+  const search = normalizePurchaseInvoiceSearch(query.search);
   return {
     tenant_id: tenantId,
     ...(query.vendorId && { vendor_id: query.vendorId }),
     ...(query.status && { status: query.status }),
+    ...(search && {
+      OR: [
+        { vendor_invoice_number: { contains: search, mode: 'insensitive' } },
+        { invoice_number: { contains: search, mode: 'insensitive' } },
+        { vendor: { name: { contains: search, mode: 'insensitive' } } },
+      ],
+    }),
   };
 }

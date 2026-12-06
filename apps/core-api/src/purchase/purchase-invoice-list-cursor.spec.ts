@@ -48,6 +48,32 @@ describe('purchase invoice list cursor helpers', () => {
     expect(purchaseInvoiceListFilterContext({ vendorId: 'v1' })).toEqual({
       vendorId: 'v1',
       status: '',
+      search: '',
+    });
+  });
+
+  it('WHEN a search is set THEN the where matches bill number, internal number and vendor name inside the tenant', () => {
+    const where = buildPurchaseInvoiceListWhere('t1', {
+      search: '  UIA-ER-02 ',
+    });
+    expect(where).toEqual({
+      tenant_id: 't1',
+      OR: [
+        {
+          vendor_invoice_number: { contains: 'UIA-ER-02', mode: 'insensitive' },
+        },
+        { invoice_number: { contains: 'UIA-ER-02', mode: 'insensitive' } },
+        { vendor: { name: { contains: 'UIA-ER-02', mode: 'insensitive' } } },
+      ],
+    });
+    expect(purchaseInvoiceListFilterContext({ search: ' x ' })).toMatchObject({
+      search: 'x',
+    });
+  });
+
+  it('WHEN the search is blank THEN no search clause is added', () => {
+    expect(buildPurchaseInvoiceListWhere('t1', { search: '   ' })).toEqual({
+      tenant_id: 't1',
     });
   });
 
