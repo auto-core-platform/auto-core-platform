@@ -300,7 +300,7 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
     expect(receipt.target_location_id).toBe(tote.id);
   });
 
-  it('4: over-receipt, an unordered article and a negative difference are type-2 refusals that post nothing', async () => {
+  it('4: over-receipt, an unordered article and a negative difference on an untouched line are type-2 refusals that post nothing', async () => {
     const part = await seedArticle(world, { defaultBin: 'R-12' });
     const other = await seedArticle(world);
     const order = await seedPurchaseOrder(world, [
@@ -318,7 +318,7 @@ describe('autoscan article accepting on purchase orders (e2e, AUT-1192)', () => 
     expect(unordered['StatusCode']).toBe('A20304');
 
     const negative = await accept(order, order.itemIds[0], '-1');
-    expect(negative['StatusCode']).toBe('A20303');
+    expect(negative['StatusCode']).toBe('A20305');
 
     const invalid = await accept(order, order.itemIds[0], 'abc');
     expect(invalid['StatusCode']).toBe('A10302');

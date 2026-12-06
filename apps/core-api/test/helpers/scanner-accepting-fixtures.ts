@@ -137,7 +137,12 @@ export async function seedArticle(
 /** A purchase order with one line per entry, in the given site and status. */
 export async function seedPurchaseOrder(
   world: AcceptingWorld,
-  lines: Array<{ itemId: string; quantity: number; received?: number }>,
+  lines: Array<{
+    itemId: string;
+    quantity: number;
+    received?: number;
+    unitCost?: number;
+  }>,
   options: {
     siteId?: string;
     status?: PurchaseOrderStatus;
@@ -171,7 +176,7 @@ export async function seedPurchaseOrder(
         catalog_item_id: line.itemId,
         quantity: line.quantity,
         quantity_received: line.received ?? 0,
-        unit_cost: 4.5,
+        unit_cost: line.unitCost ?? 4.5,
       },
     });
     items.push(item.id);
