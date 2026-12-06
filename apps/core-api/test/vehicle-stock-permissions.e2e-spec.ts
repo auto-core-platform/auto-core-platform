@@ -18,6 +18,8 @@ import { teardownTestApp } from './test-lifecycle.js';
 jest.setTimeout(60000);
 
 const STOCK = '/api/vehicle-stock';
+const YEAR = new Date().getUTCFullYear();
+const MARGIN = `${STOCK}/reports/margin?from=${YEAR}-01-01&to=${YEAR}-12-31`;
 const VEHICLE_ID = '00000000-0000-4000-8000-000000000001';
 
 /** AUT-1776: VehicleStockController enforces the operation table (PermissionGuard). */
@@ -74,11 +76,7 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
     ['list', 'get', `${STOCK}?page=1`],
     ['capped count', 'get', `${STOCK}/capped-count`],
     ['stock age report', 'get', `${STOCK}/reports/stock-age`],
-    [
-      'margin report',
-      'get',
-      `${STOCK}/reports/margin?from=2026-01-01&to=2026-12-31`,
-    ],
+    ['margin report', 'get', MARGIN],
     ['gewaehrleistung due', 'get', `${STOCK}/gewaehrleistung-due`],
     ['detail', 'get', `${STOCK}/${VEHICLE_ID}`],
     ['patch', 'patch', `${STOCK}/${VEHICLE_ID}`, {}],
@@ -97,10 +95,6 @@ describe('Vehicle stock permissions (AUT-1776 e2e)', () => {
     await call('get', `${STOCK}/gewaehrleistung-due`, bearers.OWNER).expect(
       200,
     );
-    await call(
-      'get',
-      `${STOCK}/reports/margin?from=2026-01-01&to=2026-12-31`,
-      bearers.OWNER,
-    ).expect(200);
+    await call('get', MARGIN, bearers.OWNER).expect(200);
   });
 });
