@@ -261,4 +261,19 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
       contentType: 'image/png',
     })
   })
+
+  for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]] as const) {
+    test(`AUT-1403: WHEN the name is tapped THEN the employee detail opens at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'OWNER'))
+      await mockHr(page)
+      await new AutoCorePage(page, '').navigate('/hr/employees')
+      await page.getByRole('button', { name: 'Max Mechaniker', exact: true }).click()
+      await expect(page.getByRole('dialog')).toBeVisible()
+      await testInfo.attach(`hr-employee-detail-opened-by-name-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
 })

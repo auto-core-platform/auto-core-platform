@@ -145,6 +145,86 @@ function sortEmployees(
   })
 }
 
+function EmployeeNameCell({
+  name,
+  canEdit,
+  onOpen,
+  onSave,
+}: {
+  name: string
+  canEdit: boolean
+  onOpen: () => void
+  onSave: (nextName: string) => Promise<void>
+}) {
+  const { t } = useTranslation('hr')
+  const [renaming, setRenaming] = React.useState(false)
+  const [draft, setDraft] = React.useState(name)
+
+  if (renaming) {
+    const commit = () => {
+      const next = draft.trim()
+      if (next === name) {
+        setRenaming(false)
+        return
+      }
+      void onSave(next).then(
+        () => setRenaming(false),
+        () => setDraft(name),
+      )
+    }
+    return (
+      <div
+        role='presentation'
+        onClick={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        <Input
+          ref={(node) => node?.focus()}
+          value={draft}
+          aria-label={t('employees.rename')}
+          onChange={(event) => setDraft(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') commit()
+            if (event.key === 'Escape') setRenaming(false)
+          }}
+          className='h-11 min-w-[160px]'
+        />
+      </div>
+    )
+  }
+
+  return (
+    <div className='flex items-center gap-1'>
+      <button
+        type='button'
+        title={t('employees.openDetails')}
+        onClick={(event) => {
+          event.stopPropagation()
+          onOpen()
+        }}
+        className='min-h-11 min-w-11 rounded-md px-2 text-left text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+      >
+        {name}
+      </button>
+      {canEdit ? (
+        <button
+          type='button'
+          aria-label={t('employees.rename')}
+          onClick={(event) => {
+            event.stopPropagation()
+            setDraft(name)
+            setRenaming(true)
+          }}
+          className='flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+        >
+          <Pencil className='h-3.5 w-3.5' />
+        </button>
+      ) : null}
+    </div>
+  )
+}
+
 function EditableDateField({ ariaLabel, canEdit, initialValue, onSave }: EditableFieldProps) {
   const { t } = useTranslation('hr')
   const [value, setValue] = React.useState(initialValue)
@@ -346,35 +426,41 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
     setCarryoverMinutes,
   })
 
+  const openDetails = React.useCallback(
+    (employee: Employee) => {
+      setSelectedEmployee(employee)
+      setCarryoverMinutes(String(employee.carryoverMinutes))
+      setSheetAllowanceDays('')
+      setSheetOpen(true)
+    },
+    [setCarryoverMinutes, setSelectedEmployee],
+  )
+
   const columns = React.useMemo<ColumnDef<Employee>[]>(
     () => [
       {
         accessorKey: 'name',
         header: ({ column }) => <DataTableColumnHeader column={column} title={t('employees.columns.name')} />,
         cell: ({ row }) => (
-          <div
-            role='presentation'
-            onClick={(event) => event.stopPropagation()}
-            onKeyDown={(event) => event.stopPropagation()}
-          >
-            <InlineEdit
-              value={row.original.name}
-              onSave={async (nextName) => {
-                const normalizedName = nextName.trim()
-                if (!normalizedName) {
-                  toast.error(t('employees.validation.nameRequired'))
-                  throw new Error('Employee name is required')
-                }
+          <EmployeeNameCell
+            name={row.original.name}
+            canEdit={hasHrEditAccess}
+            onOpen={() => openDetails(row.original)}
+            onSave={async (nextName) => {
+              const normalizedName = nextName.trim()
+              if (!normalizedName) {
+                toast.error(t('employees.validation.nameRequired'))
+                throw new Error('Employee name is required')
+              }
 
-                await runUpdate(
-                  row.original.id,
-                  { name: normalizedName },
-                  t('employees.toast.updated'),
-                  t('employees.toast.updateNameFailed'),
-                )
-              }}
-            />
-          </div>
+              await runUpdate(
+                row.original.id,
+                { name: normalizedName },
+                t('employees.toast.updated'),
+                t('employees.toast.updateNameFailed'),
+              )
+            }}
+          />
         ),
       },
       {
@@ -549,7 +635,7 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         ),
       },
     ],
-    [hasHrEditAccess, runUpdate, t],
+    [hasHrEditAccess, openDetails, runUpdate, t],
   )
 
   return (
@@ -562,13 +648,9 @@ export function EmployeeTable({ canEditHr, createOpen, onCreateOpenChange }: Emp
         searchPlaceholder={t('employees.searchPlaceholder')}
         setPagination={setPagination}
         rowBehaviour={{
-          onRowClick: (employee) => {
-            setSelectedEmployee(employee)
-            setCarryoverMinutes(String(employee.carryoverMinutes))
-            setSheetAllowanceDays('')
-            setSheetOpen(true)
-          },
+          onRowClick: openDetails,
           getRowContextActions: (row) => [
+            { label: t('employees.details'), onClick: () => openDetails(row) },
             {
               label: t('employees.delete'),
               destructive: true,
