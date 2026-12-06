@@ -154,6 +154,7 @@ test.describe('Workshop capacity week board', () => {
 
     await expect(page.getByRole('link', { name: /WO-DEMO-302/ })).toBeVisible()
     await expect(page.locator('[data-closed-conflict="true"]')).toHaveCount(1)
+    await expect(page.getByText(/–\s+So\.?,\s+18\.\s+Okt\.?\s+2026/)).toBeVisible()
     await expect(page.getByText('Geschlossen, 1 Auftrag eingeplant', { exact: true })).toBeVisible()
 
     await testInfo.attach('workshop-capacity-sunday-conflict-de', {

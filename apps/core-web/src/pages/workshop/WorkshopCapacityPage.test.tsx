@@ -202,19 +202,6 @@ describe('WorkshopCapacityPage', () => {
     expect(screen.getAllByRole('columnheader')).toHaveLength(8)
   })
 
-  it('shows a Sunday order and marks the closed day as a conflict', () => {
-    renderPage()
-
-    expect(screen.getByRole('link', { name: /WO-CAP-SUN/ })).toHaveAttribute(
-      'href',
-      '/workshop/orders/order-4',
-    )
-    const conflict = screen
-      .getByText(cap.cell.closedWithOrdersOne.replace('{{count}}', '1'))
-      .closest('[data-closed-conflict]')
-    expect(conflict).toHaveAttribute('data-closed-conflict', 'true')
-  })
-
   it('shows the free hours per cell and links each order chip to the order', () => {
     renderPage()
 
