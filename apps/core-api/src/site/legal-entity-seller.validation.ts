@@ -2,6 +2,10 @@ import { BadRequestException } from '@nestjs/common';
 import type { LegalEntityCountry } from '@prisma/client';
 import { resolveCountryPack } from '../common/country-pack/country-pack.registry.js';
 import type { UpdateLegalEntityDto } from './dto/site.dto.js';
+import {
+  LEGAL_ENTITY_SELLER_ERROR_CODES,
+  type LegalEntitySellerFieldIssue,
+} from './legal-entity-seller.errors.js';
 
 export type LegalEntitySellerRecord = {
   country_iso: LegalEntityCountry;
@@ -91,27 +95,55 @@ function assertMaxLength(
   }
 }
 
-function validateTaxIdentifiers(
+function collectTaxIdentifierIssues(
   countryIso: LegalEntityCountry,
   taxNumber: string | null,
   vatId: string | null,
-): void {
+): LegalEntitySellerFieldIssue[] {
   const pack = resolveCountryPack(countryIso);
-  if (taxNumber !== null) {
-    if (!pack.validateTaxNumber(taxNumber)) {
-      throw new BadRequestException(
-        `taxNumber is not a valid ${countryIso} tax number format`,
-      );
-    }
+  const issues: LegalEntitySellerFieldIssue[] = [];
+  if (taxNumber !== null && !pack.validateTaxNumber(taxNumber)) {
+    issues.push({
+      field: 'taxNumber',
+      code: LEGAL_ENTITY_SELLER_ERROR_CODES.TAX_NUMBER_INVALID,
+    });
   }
+  if (vatId !== null && !pack.validateVatId(vatId)) {
+    issues.push({
+      field: 'vatId',
+      code: LEGAL_ENTITY_SELLER_ERROR_CODES.VAT_ID_INVALID,
+    });
+  }
+  return issues;
+}
 
-  if (vatId !== null) {
-    if (!pack.validateVatId(vatId)) {
-      throw new BadRequestException(
-        `vatId is not a valid ${countryIso} VAT identifier format`,
-      );
-    }
+function collectSellerFormatIssues(
+  countryIso: LegalEntityCountry,
+  merged: LegalEntitySellerRecord,
+): LegalEntitySellerFieldIssue[] {
+  const issues: LegalEntitySellerFieldIssue[] = [];
+  if (merged.iban !== null && !isValidIban(merged.iban)) {
+    issues.push({
+      field: 'iban',
+      code: LEGAL_ENTITY_SELLER_ERROR_CODES.IBAN_INVALID,
+    });
   }
+  if (merged.bic !== null && !isValidBic(merged.bic)) {
+    issues.push({
+      field: 'bic',
+      code: LEGAL_ENTITY_SELLER_ERROR_CODES.BIC_INVALID,
+    });
+  }
+  if (merged.email !== null && !isValidEmail(merged.email)) {
+    issues.push({
+      field: 'email',
+      code: LEGAL_ENTITY_SELLER_ERROR_CODES.EMAIL_INVALID,
+    });
+  }
+  issues.push(
+    ...collectTaxIdentifierIssues(countryIso, merged.tax_number, merged.vat_id),
+  );
+  return issues;
 }
 
 function assertValidPaymentTermsDays(
@@ -214,21 +246,14 @@ export function buildLegalEntitySellerUpdateData(
 
   assertValidPaymentTermsDays(dto.paymentTermsDays, merged.payment_terms_days);
 
-  if (merged.iban !== null && !isValidIban(merged.iban)) {
-    throw new BadRequestException('iban is not a valid IBAN');
+  const issues = collectSellerFormatIssues(existing.country_iso, merged);
+  if (issues.length > 0) {
+    throw new BadRequestException({
+      code: LEGAL_ENTITY_SELLER_ERROR_CODES.VALIDATION_FAILED,
+      message: 'The legal entity has invalid fields.',
+      field_issues: issues,
+    });
   }
-  if (merged.bic !== null && !isValidBic(merged.bic)) {
-    throw new BadRequestException('bic is not a valid BIC');
-  }
-  if (merged.email !== null && !isValidEmail(merged.email)) {
-    throw new BadRequestException('email is not a valid email address');
-  }
-
-  validateTaxIdentifiers(
-    existing.country_iso,
-    merged.tax_number,
-    merged.vat_id,
-  );
 
   return data;
 }
