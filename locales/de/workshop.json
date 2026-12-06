@@ -416,7 +416,12 @@
     "assign": "Zuweisen",
     "assignAria": "Auftrag {{orderNumber}} zuweisen",
     "assignTo": "Zuweisen an",
-    "dealerStock": "Händlerbestand"
+    "dealerStock": "Händlerbestand",
+    "scheduleOverdueMinutes": "Überfällig seit {{count}} Min.",
+    "scheduleOverdueHours": "Überfällig seit {{count}} Std.",
+    "scheduleOverdueDays": "Überfällig seit {{count}} Tg.",
+    "scheduleStartMissed": "Start verpasst",
+    "scheduleWindowAria": "Termin {{window}}"
   },
   "planner": {
     "viewMode": {
@@ -1704,7 +1709,6 @@
     "vin": "FIN {{vin}}",
     "freeOfCharge": "Dieser Kostenvoranschlag ist kostenlos.",
     "lineItemsAria": "Positionen",
-    "gross": "(brutto)",
     "net": "(netto)",
     "totalNet": "Summe netto",
     "tax": "USt.",

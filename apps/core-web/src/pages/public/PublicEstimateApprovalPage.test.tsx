@@ -138,6 +138,22 @@ describe('PublicEstimateApprovalPage', () => {
     expect(asMock(publicApi.fetchPublicEstimate)).toHaveBeenCalledTimes(1)
   })
 
+  it('shows no net unit price labelled brutto in gross display, and keeps it in net display', async () => {
+    await renderLoaded()
+    expect(screen.queryByText(/50,00/)).toBeNull()
+    expect(screen.queryByText(/\(brutto\)/)).toBeNull()
+    expect(screen.getByText('2')).toBeTruthy()
+    expect(screen.getAllByText(/120,00/).length).toBeGreaterThan(0)
+    cleanup()
+    asMock(publicApi.fetchPublicEstimate).mockResolvedValue({
+      ...VIEW,
+      document: { ...VIEW.document, price_display: 'NET' },
+    })
+    render(<PublicEstimateApprovalPage token='tok-1' />)
+    await screen.findByRole('heading', { name: /Kostenvoranschlag KV-2026-0001/ })
+    expect(screen.getByText(/2 × .*50,00.*\(netto\)/)).toBeTruthy()
+  })
+
   it('sets the title and the noindex and no-referrer meta tags, and removes them on unmount', async () => {
     asMock(publicApi.fetchPublicEstimate).mockResolvedValue(VIEW)
     const view = render(<PublicEstimateApprovalPage token='tok-1' />)

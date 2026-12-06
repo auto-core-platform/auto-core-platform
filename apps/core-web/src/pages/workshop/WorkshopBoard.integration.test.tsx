@@ -4,12 +4,14 @@ import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import WorkshopBoard from './WorkshopBoard'
 import { fetchWithAuth } from '@/api/client'
+import { accessForRole } from '@/access/test-access'
 import { deWorkshop } from '@/test/de-workshop'
 import errorsDe from '../../../../../locales/de/errors.json' with { type: 'json' }
 
 vi.mock('@/api/client', () => ({
   fetchWithAuth: vi.fn(),
 }))
+vi.mock('@/access/use-access', () => ({ useAccess: () => accessForRole('OWNER') }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn(), success: vi.fn() } }))
 
 /** When set, the board/assign request waits for this promise (the test decides when the server answers). */
