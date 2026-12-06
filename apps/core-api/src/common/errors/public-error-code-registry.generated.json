@@ -2066,6 +2066,13 @@
       "public": false,
       "params": []
     },
+    "PICK_STOCK_SHORTAGE": {
+      "public": true,
+      "params": [
+        "missing",
+        "available"
+      ]
+    },
     "PLAN_STALE": {
       "public": true,
       "params": []
