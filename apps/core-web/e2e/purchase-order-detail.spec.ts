@@ -10,6 +10,7 @@ import {
   createMockPurchaseOrder,
   createMockVendor,
   createMockInventoryItem,
+  createMockStorageLocation,
   createMockListResponse,
 } from "./utils/mock-factories";
 
@@ -458,6 +459,79 @@ test.describe("Blueprint: Purchase Order Detail", () => {
     await expect(row.locator("td").nth(3)).toHaveText("10");
     await expect(row.locator("td").nth(4)).toHaveText("0");
   });
+
+  // AUT-1284: a site with several warehouses never guesses the receipt target.
+  for (const viewport of [
+    { name: "1280", width: 1280, height: 900 },
+    { name: "375", width: 375, height: 812 },
+  ]) {
+    test(`AUT-1284: WHEN the site has two warehouses THEN the receipt names the chosen warehouse (de-${viewport.name})`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height });
+      const mockVendor = createMockVendor({ id: VENDOR_ID, name: "Nordstern Ersatzteile GmbH" });
+      const order = createMockPurchaseOrder({
+        id: PO_ID,
+        order_number: "PO-2026-0004",
+        status: "SENT",
+        vendor_id: VENDOR_ID,
+        vendor: mockVendor,
+        items: [
+          {
+            id: "item-1",
+            catalog_item_id: "cat-1",
+            quantity: 10,
+            quantity_received: 0,
+            unit_cost: 15.0,
+            catalog_item: { sku: "TEST-SKU-1", name: "Test Part" },
+          },
+        ],
+      });
+      let receiveBody: { warehouseRootId?: string } | null = null;
+      const json = (body: unknown) => (route: import("@playwright/test").Route) =>
+        route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}`), json(order));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/purchase-orders/${PO_ID}/receive`), async (route) => {
+        receiveBody = route.request().postDataJSON();
+        await json({ ...order, status: "COMPLETED" })(route);
+      });
+      await page.route(AutoCorePage.apiRouteMatcher("/api/vendors"), json(createMockListResponse([mockVendor])));
+      await page.route(AutoCorePage.apiRouteMatcher("/api/inventory"), json(createMockListResponse([])));
+      await page.route(AutoCorePage.apiRouteMatcher(`/api/vendors/${VENDOR_ID}/unbilled-receipts`), json([]));
+      await page.route(
+        AutoCorePage.apiRouteMatcher("/api/inventory/locations"),
+        json([
+          createMockStorageLocation({ id: "wh-tire", code: "WH-TIRE-01", name: "Reifenhotel", type: "warehouse" }),
+          createMockStorageLocation({ id: "wh-parts", code: "WH-VIE-01", name: "Teilelager", type: "warehouse" }),
+        ]),
+      );
+
+      await page.goto(`/purchase-orders/${PO_ID}`);
+      await page.getByRole("button", { name: DE_FINANCE.actions.receiveGoods }).click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("spinbutton").fill("10");
+      const confirm = dialog.getByRole("button", { name: DE_FINANCE.actions.confirmReceipt });
+      await expect(confirm).toBeDisabled();
+      await expect(dialog.getByText(DE_FINANCE.purchaseOrders.detail.receiveDialog.warehousePlaceholder)).toBeVisible();
+      await testInfo.attach(`receipt-warehouse-required-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+
+      await dialog.getByRole("combobox").click();
+      await page.getByRole("option", { name: /WH-VIE-01/ }).click();
+      await expect(confirm).toBeEnabled();
+      const box = await confirm.boundingBox();
+      expect(box?.height ?? 0).toBeGreaterThanOrEqual(viewport.width === 375 ? 44 : 36);
+      await testInfo.attach(`receipt-warehouse-chosen-de-${viewport.name}`, {
+        body: await page.screenshot(),
+        contentType: "image/png",
+      });
+      await confirm.click();
+      await expect(page.getByText(DE_FINANCE.purchaseOrders.detail.toast.received)).toBeVisible();
+      expect(receiveBody).toMatchObject({ warehouseRootId: "wh-parts" });
+    });
+  }
 
   // AUT-707: Cmd+K parity, ?action= dialog handoff, and registry confirm dialog at 1280px and 375px.
   test("AUT-707: purchase order Cmd+K actions, ?action= receive handoff, and delete confirm at 1280 and 375px", async ({

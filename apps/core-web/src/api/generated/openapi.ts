@@ -8150,6 +8150,11 @@ export interface components {
         };
         ReceivePurchaseOrderDto: {
             items: components["schemas"]["ReceiveItemDto"][];
+            /**
+             * Format: uuid
+             * @description Target warehouse of the receipt. Optional when the site has exactly one warehouse; required otherwise (RECEIPT_WAREHOUSE_REQUIRED).
+             */
+            warehouseRootId?: string;
         };
         PurchaseOrderPaginatedResponseDto: {
             data: components["schemas"]["PurchaseOrderResponseDto"][];

@@ -293,7 +293,9 @@
       },
       "receiveDialog": {
         "title": "Wareneingang für {{orderNumber}}",
-        "receiveNow": "Jetzt empfangen"
+        "receiveNow": "Jetzt empfangen",
+        "warehouse": "Ziellager",
+        "warehousePlaceholder": "Lager wählen"
       }
     }
   },

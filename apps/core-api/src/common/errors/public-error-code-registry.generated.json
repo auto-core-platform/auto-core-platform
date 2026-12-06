@@ -1994,6 +1994,10 @@
       "public": false,
       "params": []
     },
+    "RECEIPT_WAREHOUSE_REQUIRED": {
+      "public": true,
+      "params": []
+    },
     "RECIPIENT_INVALID": {
       "public": false,
       "params": []

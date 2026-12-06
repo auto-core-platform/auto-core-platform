@@ -98,6 +98,7 @@ describe('PurchaseService', () => {
     },
     storageLocation: {
       findFirst: jest.fn(),
+      findMany: jest.fn(),
     },
     user: {
       findUnique: jest.fn(),
@@ -273,6 +274,9 @@ describe('PurchaseService', () => {
         ...mockPO,
         items: [{ ...mockPO.items[0], quantity_received: 5 }],
       });
+      mockPrismaService.storageLocation.findMany.mockResolvedValue([
+        { id: 'loc1', type: 'warehouse' },
+      ]);
       mockPrismaService.storageLocation.findFirst.mockResolvedValue({
         id: 'loc1',
         type: 'warehouse',
@@ -328,6 +332,9 @@ describe('PurchaseService', () => {
       };
 
       mockPrismaService.purchaseOrder.findFirst.mockResolvedValue(mockPO);
+      mockPrismaService.storageLocation.findMany.mockResolvedValue([
+        { id: 'loc1', type: 'warehouse' },
+      ]);
       mockPrismaService.storageLocation.findFirst.mockResolvedValue({
         id: 'loc1',
         type: 'warehouse',
