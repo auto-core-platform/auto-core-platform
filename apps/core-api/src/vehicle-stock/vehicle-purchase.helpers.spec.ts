@@ -445,11 +445,15 @@ describe('vehicle-purchase.helpers', () => {
       expect(tx.vehicle.updateMany).not.toHaveBeenCalled();
     });
 
-    it('rejects differing make or model without the flag', () => {
+    it.each([
+      ['year', { year: 2019 }],
+      ['make', { make: 'Audi' }],
+      ['model', { model: 'Passat' }],
+    ])('rejects a differing %s without the flag', (_field, change) => {
       expect(() =>
         assertStockDataOverwriteConfirmed(
           existing,
-          { ...purchase, year: 2018, model: 'Passat' },
+          { ...purchase, year: 2018, ...change },
           false,
         ),
       ).toThrow(ConflictException);

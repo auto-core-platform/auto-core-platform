@@ -1,5 +1,5 @@
 import { PageHeader } from '@/components/layout/PageHeader'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ensureNamespaceLoaded } from '@/lib/i18n'
@@ -12,7 +12,6 @@ import { CustomerSearch } from '@/components/sales/CustomerSearch'
 import { useVendors } from '@/api/vendors'
 import {
   useCreateVehiclePurchase,
-  useReceiveVehiclePurchase,
   useUpdateVehiclePurchase,
   useVehiclePurchase,
   type CreateVehiclePurchaseInput,
@@ -24,7 +23,9 @@ import { useActionAccess } from '@/features/actions/use-action-access'
 import { usePublishCurrentRecordActions } from '@/features/actions/use-current-record-actions'
 import { createVehiclePurchaseActions } from '@/features/actions/vehicle-stock-actions'
 import { getErrorMessage } from '@/lib/error-utils'
-import { StockDataDiffDialog, readStockDataDiffs, type StockDataDiff } from './StockDataDiffDialog'
+import { StockDataDiffDialog } from './StockDataDiffDialog'
+import { PurchaseYearField } from './PurchaseYearField'
+import { useReceiveWithStockDiff } from './useReceiveWithStockDiff'
 
 const AUTO_SAVE_DEBOUNCE_MS = 750
 
@@ -79,12 +80,6 @@ function toPayload(form: PurchaseForm): CreateVehiclePurchaseInput | null {
   }
 }
 
-/** The year has no default: flag it once the user left the field or filled the other required fields. */
-function isYearMissing(form: PurchaseForm, touched: boolean): boolean {
-  if (form.year.trim()) return false
-  return touched || Boolean(form.vin && form.make && form.model && form.purchase_price)
-}
-
 type ExistingVehiclePurchase = NonNullable<ReturnType<typeof useVehiclePurchase>['data']>
 
 function buildPurchaseFormFromExisting(existing: ExistingVehiclePurchase): PurchaseForm {
@@ -127,14 +122,12 @@ export default function VehiclePurchasePage() {
   const { mutateAsync: createPurchase } = useCreateVehiclePurchase()
   const [purchaseId, setPurchaseId] = useState(isNew ? '' : id)
   const { mutateAsync: updatePurchase } = useUpdateVehiclePurchase(purchaseId)
-  const receivePurchase = useReceiveVehiclePurchase()
+  const { receive, stockDiffs, dismissStockDiffs } = useReceiveWithStockDiff(purchaseId)
   const { data: vendorsResponse } = useVendors({ page: 1, pageSize: 50, filters: [] })
   const [form, setForm] = useState<PurchaseForm>(emptyForm)
   const [customer, setCustomer] = useState<Customer | null>(null)
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const lastSavedSerialized = useRef<string | null>(null)
-  const [yearTouched, setYearTouched] = useState(false)
-  const [stockDiffs, setStockDiffs] = useState<StockDataDiff[] | null>(null)
 
   useEffect(() => {
     if (!existing) return
@@ -181,25 +174,6 @@ export default function VehiclePurchasePage() {
   const access = useActionAccess()
   const purchaseActions = useMemo(() => createVehiclePurchaseActions(t), [t])
 
-  const receive = useCallback(async (targetId = purchaseId, confirmStockDataOverwrite = false) => {
-    if (!targetId) return
-    try {
-      const received = await receivePurchase.mutateAsync({ id: targetId, confirmStockDataOverwrite })
-      setStockDiffs(null)
-      toast.success(t('purchase.receivedSuccess'))
-      if (received.vehicle_id) {
-        navigate(`/vehicle-stock/${received.vehicle_id}`)
-      }
-    } catch (error) {
-      const diffs = readStockDataDiffs(error)
-      if (diffs) {
-        setStockDiffs(diffs)
-        return
-      }
-      toast.error(getErrorMessage(error, t('purchase.receiveFailed')))
-    }
-  }, [navigate, purchaseId, receivePurchase, t])
-
   const purchaseRecord = useMemo(() => ({ id: purchaseId, isDraft }), [isDraft, purchaseId])
   const purchaseRunContext = useMemo(() => ({ navigate, receive }), [navigate, receive])
   const publishedActions = useMemo(
@@ -216,7 +190,6 @@ export default function VehiclePurchasePage() {
   )
 
   const vendors = vendorsResponse?.data ?? []
-  const yearMissing = isYearMissing(form, yearTouched)
 
   return (
     <div className="space-y-6">
@@ -334,24 +307,11 @@ export default function VehiclePurchasePage() {
             onChange={(event) => setForm((current) => ({ ...current, model: event.target.value }))}
           />
         </label>
-        <label className="space-y-1 text-sm">
-          <span className="text-muted-foreground">{t('purchase.year')} *</span>
-          <Input
-            disabled={!isDraft}
-            type="number"
-            required
-            aria-invalid={yearMissing}
-            aria-describedby={yearMissing ? 'purchase-year-error' : undefined}
-            value={form.year}
-            onBlur={() => setYearTouched(true)}
-            onChange={(event) => setForm((current) => ({ ...current, year: event.target.value }))}
-          />
-          {yearMissing ? (
-            <span id="purchase-year-error" role="alert" className="block text-sm text-destructive">
-              {t('purchase.yearRequired')}
-            </span>
-          ) : null}
-        </label>
+        <PurchaseYearField
+          form={form}
+          disabled={!isDraft}
+          onChange={(year) => setForm((current) => ({ ...current, year }))}
+        />
         <label className="space-y-1 text-sm">
           <span className="text-muted-foreground">{t('purchase.plate')}</span>
           <Input
@@ -392,7 +352,7 @@ export default function VehiclePurchasePage() {
       <StockDataDiffDialog
         diffs={stockDiffs}
         onConfirm={() => void receive(purchaseId, true)}
-        onCancel={() => setStockDiffs(null)}
+        onCancel={dismissStockDiffs}
       />
     </div>
   )

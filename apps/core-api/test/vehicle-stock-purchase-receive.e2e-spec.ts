@@ -1,7 +1,12 @@
 import { INestApplication } from '@nestjs/common';
+import { TenantMemberRole } from '@prisma/client';
 import request from 'supertest';
+import { AuthService } from '../src/auth/auth.service.js';
 import { PrismaService } from '../src/prisma/prisma.service.js';
-import { createTenantAwarePrisma } from './tenant-test-utils.js';
+import {
+  createMemberBearer,
+  createTenantAwarePrisma,
+} from './tenant-test-utils.js';
 import {
   createVehicleStockSuite,
   disposeVehicleStockSuite,
@@ -161,6 +166,58 @@ describe('Vehicle stock trading (e2e)', () => {
         .year,
     ).toBe(2026);
   });
+
+  it.each(['TECH', 'ACCOUNTING'] as TenantMemberRole[])(
+    'refuses the overwrite confirmation for role %s with 403 and leaves the vehicle unchanged',
+    async (role) => {
+      const knownVin = vin(`DENY${role}`);
+      const existing = await prisma.vehicle.create({
+        data: {
+          tenant_id: tenantId,
+          customer_id: buyerId,
+          make: 'Volkswagen',
+          model: 'Golf',
+          year: 2018,
+          vin: knownVin,
+          inventory_role: 'CUSTOMER',
+        },
+      });
+      const createRes = await request(app.getHttpServer())
+        .post('/api/vehicle-purchases')
+        .set('Authorization', `Bearer ${authToken}`)
+        .send({
+          seller_type: 'VENDOR',
+          vendor_id: vendorId,
+          vin: knownVin,
+          make: 'Volkswagen',
+          model: 'Golf',
+          year: 2026,
+          purchase_price: 9000,
+        })
+        .expect(201);
+      const bearer = await createMemberBearer(
+        basePrisma,
+        app.get(AuthService),
+        {
+          tenantId,
+          firebaseUid: 'unused',
+          email: 'unused@example.com',
+          role: TenantMemberRole.OWNER,
+        },
+        role,
+      );
+
+      await request(app.getHttpServer())
+        .post(`/api/vehicle-purchases/${createRes.body.id}/receive`)
+        .set('Authorization', bearer)
+        .send({ confirm_stock_data_overwrite: true })
+        .expect(403);
+      expect(
+        (await prisma.vehicle.findFirstOrThrow({ where: { id: existing.id } }))
+          .year,
+      ).toBe(2018);
+    },
+  );
 
   it('rejects double-stock of the same VIN while IN_STOCK', async () => {
     const stockVin = vin('DOUBLE01');

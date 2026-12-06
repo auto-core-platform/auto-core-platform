@@ -461,7 +461,7 @@ describe('VehiclePurchaseService', () => {
       });
     });
 
-    it('refuses to receive over a known vehicle with a different year unless confirmed', async () => {
+    it('passes the overwrite confirmation through to the vehicle update', async () => {
       prisma.vehiclePurchase.updateMany.mockResolvedValue({ count: 1 });
       prisma.vehiclePurchase.findFirst.mockResolvedValue({
         ...defaultDraftPurchase,
@@ -482,12 +482,8 @@ describe('VehiclePurchaseService', () => {
         vehicle_id: vehicleId,
       });
 
-      await expect(service.receive(purchaseId)).rejects.toMatchObject({
-        response: { code: 'VEHICLE_PURCHASE_STOCK_DATA_DIFFERS' },
-      });
-      expect(prisma.vehicle.updateMany).not.toHaveBeenCalled();
-
       await service.receive(purchaseId, true);
+
       expect(prisma.vehicle.updateMany).toHaveBeenCalledWith({
         where: expect.objectContaining({ id: vehicleId, tenant_id: tenantId }),
         data: expect.objectContaining({ year: 2026 }),
