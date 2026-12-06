@@ -51,6 +51,11 @@ async function mockHr(page: Page, options: { scheduleDelayMs?: number; meDelayMs
     await route.fulfill(json({ year: 2026, allowanceMinutes: 12875, carryoverMinutes: 0, remainingMinutes: 12875, bookings: [] }))
   })
   await page.route(AutoCorePage.apiRouteMatcher('/api/hr/leave'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/me/sites'), (route) => route.fulfill(json([])))
+  await page.route(AutoCorePage.apiRouteMatcher('/api/saved-views'), (route) => route.fulfill(json([])))
+  await page.route(new RegExp(`/api/employees/${EMPLOYEE_ID}/inspection-evidence`), (route) =>
+    route.fulfill(json({ data: [], meta: { total: 0, page: 1, limit: 50, pageCount: 1 } })),
+  )
   await page.route(AutoCorePage.apiRouteMatcher('/api/employees'), (route) =>
     route.fulfill(json({ data: [{ id: EMPLOYEE_ID, name: 'Max Mechaniker', role: 'MECHANIC', isActive: true }], meta: { total: 1, page: 1, limit: 100, pageCount: 1 } })),
   )
@@ -58,6 +63,20 @@ async function mockHr(page: Page, options: { scheduleDelayMs?: number; meDelayMs
     if (options.scheduleDelayMs) await wait(options.scheduleDelayMs)
     await route.fulfill(json(schedule))
   })
+}
+
+/** Collects console errors, page errors and failed or 4xx/5xx responses of the flow. */
+function watchForErrors(page: Page) {
+  const problems: string[] = []
+  page.on('console', (message) => {
+    if (message.type() === 'error') problems.push(`console: ${message.text()}`)
+  })
+  page.on('pageerror', (error) => problems.push(`pageerror: ${error.message}`))
+  page.on('requestfailed', (request) => problems.push(`requestfailed: ${request.url()}`))
+  page.on('response', (response) => {
+    if (response.status() >= 400) problems.push(`${response.status()}: ${response.url()}`)
+  })
+  return problems
 }
 
 test.describe('Personal pages on a phone (AUT-769)', () => {
@@ -290,6 +309,44 @@ test.describe('Personal pages on a phone (AUT-769)', () => {
     await page.setViewportSize({ width: 375, height: 812 })
     await expect(palette.getByText('+ Mitarbeiter')).toHaveCount(0)
     await testInfo.attach('hr-employees-sales-palette-de-375', {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    })
+  })
+
+  for (const [width, height] of [[1440, 900], [768, 1024], [390, 844]] as const) {
+    test(`AUT-1403: WHEN the name is tapped THEN the employee detail opens at ${width}px`, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height })
+      await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'OWNER'))
+      const problems = watchForErrors(page)
+      await mockHr(page)
+      await new AutoCorePage(page, '').navigate('/hr/employees')
+      const nameButton = page.getByRole('button', { name: 'Max Mechaniker', exact: true })
+      expect(await controlsShorterThan44(nameButton.locator('..'))).toEqual([])
+      await nameButton.click()
+      const dialog = page.getByRole('dialog')
+      await expect(dialog).toBeVisible()
+      await expect(dialog.getByText('Max Mechaniker').first()).toBeVisible()
+      expect(problems).toEqual([])
+      await testInfo.attach(`hr-employee-detail-opened-by-name-de-${width}`, {
+        body: await page.screenshot(),
+        contentType: 'image/png',
+      })
+    })
+  }
+
+  test('AUT-1403: WHEN Details is chosen in the row menu THEN the employee detail opens at 390px', async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.addInitScript(() => window.localStorage.setItem('e2e-active-role', 'OWNER'))
+    const problems = watchForErrors(page)
+    await mockHr(page)
+    await new AutoCorePage(page, '').navigate('/hr/employees')
+    await page.getByRole('button', { name: /Zeilenaktionen|Aktionen für/ }).first().click()
+    await page.getByRole('menuitem', { name: 'Details', exact: true }).click()
+    const dialog = page.getByRole('dialog')
+    await expect(dialog.getByText('Max Mechaniker').first()).toBeVisible()
+    expect(problems).toEqual([])
+    await testInfo.attach('hr-employee-detail-opened-by-menu-de-390', {
       body: await page.screenshot(),
       contentType: 'image/png',
     })
