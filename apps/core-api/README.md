@@ -130,8 +130,8 @@ npm run db:seed:ui-audit --workspace=core-api
 - Log in as `tablet-mechanic@auto.core.at` to see today's tasks in `/mechanic/queue`.
 - Workshop KPIs (`/workshop/reports/kpis`, dashboard card): every active mechanic (Vienna, and
   Stefan Wallner in Graz) gets invoiced `UIA-KPI-` orders from the first day of the previous month
-  up to today, with labor entries over and under the standard time. Their invoices are moved back to
-  the last worked day of each job. Nothing lies after the seed time, so early on a Monday (before
+  up to today, with labor entries over and under the standard time. A job never spans two months, and
+  its invoice is dated 5 minutes after its last labor entry. Nothing lies after the seed time, so early on a Monday (before
   the first task of the day is finished, work starts at 08:00) the current week has no work yet.
 - The admin `testauto@auto.core.at` gets its own employee record (Thomas Brunner, workshop manager,
   booked as service advisor) with a leave entitlement for the current year and a few clock times,

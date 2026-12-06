@@ -132,6 +132,26 @@ describe('ui-audit-labor-plan', () => {
     expect(new Set(jobs.map((job) => job.key)).size).toBe(jobs.length);
   });
 
+  it('dates each invoice after the work it bills and keeps every job inside one month', () => {
+    const viennaMonth = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Europe/Vienna',
+      year: 'numeric',
+      month: '2-digit',
+    });
+    for (const now of [MONDAY_1000, WEDNESDAY_1000]) {
+      for (const job of planUiAuditLaborJobs(MECHANICS, now)) {
+        const entries = job.tasks.flatMap((task) => task.entries);
+        const lastEnd = Math.max(...entries.map((e) => e.endedAt.getTime()));
+        expect(job.invoiceDate.getTime()).toBeGreaterThan(lastEnd);
+        expect(job.invoiceDate.getTime()).toBeLessThanOrEqual(now.getTime());
+        const months = new Set(
+          entries.map((entry) => viennaMonth.format(entry.startedAt)),
+        );
+        expect(months.size).toBe(1);
+      }
+    }
+  });
+
   it('mixes work over and under standard time', () => {
     const jobs = planUiAuditLaborJobs(MECHANICS, WEDNESDAY_1000);
     const ratios = jobs.flatMap((job) =>

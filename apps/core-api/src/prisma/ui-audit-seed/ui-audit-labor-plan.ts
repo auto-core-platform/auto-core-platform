@@ -27,7 +27,7 @@ export type PlannedLaborJob = {
   firstDay: number;
   lastDay: number;
   tasks: PlannedLaborTask[];
-  /** Noon UTC of the last day (the date the invoice service stores), never after `now`. */
+  /** 5 minutes after the last labor entry: after the work it bills, never after `now`. */
   invoiceDate: Date;
 };
 
@@ -92,6 +92,7 @@ const LUNCH_START = 12 * 60;
 const LUNCH_END = 12 * 60 + 30;
 const DAY_END = 16 * 60;
 const FINISHED_BEFORE_NOW_MS = 10 * 60_000;
+const INVOICE_DELAY_MS = 5 * 60_000;
 
 /** Offset from today (Vienna) of the first day of the previous month. */
 export function firstDayOfPreviousMonthOffset(now: Date): number {
@@ -145,12 +146,16 @@ function instant(offset: number, minute: number, now: Date): Date {
   return viennaDateTime(offset, Math.floor(minute / 60), minute % 60, now);
 }
 
-/** Today is its own job (so the current week has an invoice); other days split Mon–Wed / Thu–Fri. */
+/**
+ * Today is its own job (so the current week has an invoice); other days split Mon–Wed / Thu–Fri,
+ * and a month boundary always starts a new job (sold hours stay in the month they were worked).
+ */
 function jobGroup(offset: number, now: Date): string {
   if (offset === 0) return 'today';
   const day = weekday(offset, now);
   const monday = offset - (day - 1);
-  return `${monday}:${day <= 3 ? 'A' : 'B'}`;
+  const month = viennaDate(offset, now).slice(0, 7);
+  return `${month}:${monday}:${day <= 3 ? 'A' : 'B'}`;
 }
 
 export function planUiAuditLaborJobs(
@@ -197,11 +202,10 @@ export function planUiAuditLaborJobs(
       }
       current.lastDay = offset;
       current.tasks.push(...tasks);
+      const lastEntries = tasks[tasks.length - 1].entries;
       current.invoiceDate = new Date(
-        Math.min(
-          new Date(`${viennaDate(offset, now)}T12:00:00.000Z`).getTime(),
-          now.getTime(),
-        ),
+        lastEntries[lastEntries.length - 1].endedAt.getTime() +
+          INVOICE_DELAY_MS,
       );
     }
   }

@@ -48,6 +48,8 @@ type OrderSpec = {
   status: 'SCHEDULED' | 'INTAKE';
   /** Day offset from today and start hour (Vienna time); the order is planned for 2 hours. */
   slot: { day: number; hour: number };
+  /** Exact planned window; overrides `slot`. */
+  scheduledAt?: { start: Date; end: Date };
   bay?: number;
   assignMechanic?: boolean;
   /** Assigns this mechanic instead of the tablet mechanic (`assignMechanic`). */
@@ -341,13 +343,12 @@ export async function createOrder(
       mechanicId:
         spec.mechanicId ??
         (spec.assignMechanic ? master.mechanicEmployeeId : undefined),
-      scheduledStartAt: viennaDateTime(
-        spec.slot.day,
-        spec.slot.hour,
+      scheduledStartAt: (
+        spec.scheduledAt?.start ?? viennaDateTime(spec.slot.day, spec.slot.hour)
       ).toISOString(),
-      scheduledEndAt: viennaDateTime(
-        spec.slot.day,
-        spec.slot.hour + 2,
+      scheduledEndAt: (
+        spec.scheduledAt?.end ??
+        viennaDateTime(spec.slot.day, spec.slot.hour + 2)
       ).toISOString(),
       odometer: spec.odometer,
       fuelLevel: 50,

@@ -28,8 +28,9 @@ const DAY_MS = 86_400_000;
 export async function seedUiAuditLabor(
   ctx: UiAuditSeedContext,
   master: UiAuditMasterData,
+  now = new Date(),
 ): Promise<void> {
-  const mechanics = await ensureMechanicSchedules(ctx);
+  const mechanics = await ensureMechanicSchedules(ctx, now);
   const marked = await ctx.prisma.workshopOrder.count({
     where: {
       tenant_id: ctx.tenantId,
@@ -38,10 +39,11 @@ export async function seedUiAuditLabor(
     },
   });
   if (marked > 0) {
-    ctx.log(`labor: ${marked} KPI orders already present`);
+    ctx.log(
+      `labor: ${marked} KPI orders already present, nothing added (after an aborted run the KPI data may be partial: use --reset)`,
+    );
     return;
   }
-  const now = new Date();
   const jobs = planUiAuditLaborJobs(mechanics, now);
   const vehicles = {
     main: await vehiclesWithoutLiveOrder(ctx, master, ctx.sites.main),
@@ -61,6 +63,7 @@ export async function seedUiAuditLabor(
 /** Adds the Graz mechanic, gives every active mechanic a schedule and returns them with their site. */
 async function ensureMechanicSchedules(
   ctx: UiAuditSeedContext,
+  now: Date,
 ): Promise<LaborPlanMechanic[]> {
   const grazMechanicId = await ensureEmployee(ctx, {
     name: GRAZ_MECHANIC,
@@ -68,7 +71,7 @@ async function ensureMechanicSchedules(
   });
   // A schedule can only be written for the active site.
   await runAs(ctx, ctx.sites.graz, () =>
-    ensureWorkSchedules(ctx, [{ id: grazMechanicId }], ctx.sites.graz),
+    ensureWorkSchedules(ctx, [{ id: grazMechanicId }], ctx.sites.graz, now),
   );
   const mechanics = await ctx.prisma.employee.findMany({
     where: {
@@ -79,7 +82,7 @@ async function ensureMechanicSchedules(
     select: { id: true },
     orderBy: { name: 'asc' },
   });
-  await ensureWorkSchedules(ctx, mechanics);
+  await ensureWorkSchedules(ctx, mechanics, ctx.sites.main, now);
   const schedules = await ctx.prisma.employeeWorkSchedule.findMany({
     where: {
       tenant_id: ctx.tenantId,
@@ -138,6 +141,11 @@ async function createJob(
       vehicle,
       status: 'INTAKE',
       slot: { day: job.firstDay, hour: 8 },
+      // The planned window is the recorded work, so it never ends after now.
+      scheduledAt: {
+        start: job.tasks[0].entries[0].startedAt,
+        end: job.invoiceDate,
+      },
       mechanicId: job.mechanicId,
       odometer: 40_000 + index * 1_375,
       reportedIssue: 'Wartung und Reparatur laut Auftrag.',
@@ -186,11 +194,14 @@ async function backdateInvoice(
   const lastDate = viennaDate(job.lastDay, now);
   const invoice = await ctx.prisma.invoice.findFirst({
     where: { id: invoiceId, tenant_id: ctx.tenantId },
-    select: { due_date: true, snapshot: true },
+    select: { date_day: true, due_date: true, snapshot: true },
   });
   if (!invoice) throw new Error(`labor: invoice ${invoiceId} not found`);
-  // Plan days are offsets from today, so the last day is also the shift in days.
-  const shiftDays = job.lastDay;
+  // date_day is the Vienna day the service issued on; the due date keeps its distance to it.
+  const shiftDays = Math.round(
+    (Date.parse(`${lastDate}T00:00:00.000Z`) - invoice.date_day.getTime()) /
+      DAY_MS,
+  );
   const snapshot = invoice.snapshot as Prisma.JsonObject | null;
   await ctx.prisma.invoice.updateMany({
     where: { id: invoiceId, tenant_id: ctx.tenantId },
