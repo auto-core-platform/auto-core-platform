@@ -2644,6 +2644,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/workshop/orders/{id}/pick-availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["WorkshopController_getPickAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/workshop/orders/{id}/pick-parts": {
         parameters: {
             query?: never;
@@ -6157,6 +6173,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["TenantMemberController_invite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tenant-members/{id}/resend-invite": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["TenantMemberController_resendInvite"];
         delete?: never;
         options?: never;
         head?: never;
@@ -11522,6 +11554,23 @@ export interface components {
             line: components["schemas"]["WorkshopCatalogLineItemResponseDto"];
             lineItemsVersion: number;
         };
+        WorkshopPickAvailabilityLineDto: {
+            /** Format: uuid */
+            workshopTaskLineItemId: string;
+            /**
+             * @description Quantity still to be picked.
+             * @example 2
+             */
+            remaining: string;
+            /**
+             * @description Quantity that neither an open reservation nor free stock at the active site covers (Fehlmenge). 0 when covered.
+             * @example 1
+             */
+            shortage: string;
+        };
+        WorkshopPickAvailabilityResponseDto: {
+            lines: components["schemas"]["WorkshopPickAvailabilityLineDto"][];
+        };
         PickWorkshopPartsLineDto: {
             /** Format: uuid */
             workshopTaskLineItemId: string;
@@ -15308,7 +15357,7 @@ export interface components {
             email: string;
             role: components["schemas"]["PlatformInviteRole"];
         };
-        TenantMemberResponseDto: {
+        TenantMemberInviteResponseDto: {
             /** Format: uuid */
             id: string;
             /** Format: uuid */
@@ -15320,10 +15369,19 @@ export interface components {
             lastName?: string | null;
             role: components["schemas"]["TenantMemberRole"];
             isActive: boolean;
+            /**
+             * @description INVITED until the first sign-in; null when the status is unknown.
+             * @enum {string|null}
+             */
+            invitationStatus: "INVITED" | "ACCEPTED" | null;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             updatedAt: string;
+            /** @description Link to set the password; null when none could be created. */
+            inviteLink: string | null;
+            /** @description True when the invitation e-mail was sent. */
+            emailSent: boolean;
         };
         UpdatePlatformTenantDto: {
             name?: string;
@@ -15376,6 +15434,28 @@ export interface components {
              * @example 30
              */
             durationMinutes?: number;
+        };
+        TenantMemberResponseDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            tenantId: string;
+            /** Format: uuid */
+            userId: string;
+            email: string;
+            firstName?: string | null;
+            lastName?: string | null;
+            role: components["schemas"]["TenantMemberRole"];
+            isActive: boolean;
+            /**
+             * @description INVITED until the first sign-in; null when the status is unknown.
+             * @enum {string|null}
+             */
+            invitationStatus: "INVITED" | "ACCEPTED" | null;
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
         };
         TenantMembersListMetaDto: {
             total: number;
@@ -23014,6 +23094,28 @@ export interface operations {
             };
         };
     };
+    WorkshopController_getPickAvailability: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Shortage (Fehlmenge) per pickable part line at the active site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkshopPickAvailabilityResponseDto"];
+                };
+            };
+        };
+    };
     WorkshopController_pickParts: {
         parameters: {
             query?: never;
@@ -29681,7 +29783,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TenantMemberResponseDto"];
+                    "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
                 };
             };
         };
@@ -29845,7 +29947,28 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["TenantMemberResponseDto"];
+                    "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
+                };
+            };
+        };
+    };
+    TenantMemberController_resendInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TenantMemberInviteResponseDto"];
                 };
             };
         };

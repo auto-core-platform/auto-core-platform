@@ -64,7 +64,12 @@ function version(over: Record<string, unknown> = {}) {
 }
 
 function build(
-  opts: { versions?: unknown[]; role?: string; status?: string } = {},
+  opts: {
+    versions?: unknown[];
+    role?: string;
+    status?: string;
+    freeStock?: number;
+  } = {},
 ) {
   const created: Array<Record<string, unknown>> = [];
   const tx = {
@@ -95,6 +100,28 @@ function build(
         versions: opts.versions ?? [version()],
       }),
     },
+    partsReservation: {
+      findMany: jest.fn().mockResolvedValue([]),
+      create: jest.fn(({ data }: { data: Record<string, unknown> }) =>
+        Promise.resolve({ id: 'reservation-1', ...data }),
+      ),
+    },
+    inventoryStock: {
+      findMany: jest.fn().mockResolvedValue(
+        opts.freeStock
+          ? [
+              {
+                id: 'stock-1',
+                location_id: 'bin-a',
+                quantity_on_hand: dec(opts.freeStock),
+                quantity_reserved: dec(0),
+              },
+            ]
+          : [],
+      ),
+    },
+    catalogItemDefaultLocation: { findMany: jest.fn().mockResolvedValue([]) },
+    $queryRaw: jest.fn().mockResolvedValue([]),
     workshopTaskLineItem: {
       create: jest.fn(({ data }: { data: Record<string, unknown> }) => {
         const row = { id: `line-${created.length + 1}`, ...data };
@@ -113,12 +140,14 @@ function build(
       .mockReturnValue({ userId: 'u', role: opts.role ?? 'OWNER' }),
   };
   const siteContext = { getSiteId: jest.fn().mockResolvedValue('site-1') };
+  const atp = { reserveOnHand: jest.fn().mockResolvedValue(undefined) };
   const service = new WorkshopPackageLineService(
     prisma as never,
     tenantContext as never,
     siteContext as never,
+    atp as never,
   );
-  return { service, tx, created };
+  return { service, tx, created, atp };
 }
 
 const total = (rows: Array<Record<string, unknown>>) =>
@@ -142,6 +171,40 @@ describe('WorkshopPackageLineService', () => {
     expect(new Set(created.map((r) => r.package_group_id)).size).toBe(1);
     expect(result.lineItemsVersion).toBe(4);
     expect(tx.workshopTask.updateMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('reserves the package part line from free stock at the site (AUT-2038)', async () => {
+    const { service, tx, atp } = build({ freeStock: 10 });
+
+    await service.addPackage('order-1', 'task-1', 'pkg-1');
+
+    expect(atp.reserveOnHand).toHaveBeenCalledTimes(1);
+    expect(atp.reserveOnHand).toHaveBeenCalledWith(
+      { stockId: 'stock-1', quantity: dec(4) },
+      tx,
+    );
+    expect(tx.partsReservation.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        tenant_id: 'tenant-1',
+        kind: 'ON_HAND',
+        status: 'OPEN',
+        quantity: dec(4),
+        location_id: 'bin-a',
+      }),
+    });
+    expect(tx.inventoryStock.findMany.mock.calls[0][0].where).toMatchObject({
+      tenant_id: 'tenant-1',
+      site_id: 'site-1',
+    });
+  });
+
+  it('books nothing for a package part line when stock is short (no partial reservation)', async () => {
+    const { service, tx, atp } = build({ freeStock: 3 });
+
+    await service.addPackage('order-1', 'task-1', 'pkg-1');
+
+    expect(atp.reserveOnHand).not.toHaveBeenCalled();
+    expect(tx.partsReservation.create).not.toHaveBeenCalled();
   });
 
   it('prices the lines at the fixed package price', async () => {

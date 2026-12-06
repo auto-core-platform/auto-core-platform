@@ -522,6 +522,7 @@
       "chooseTote": "Einen Bereitstellungsbehälter für diesen Transfer wählen.",
       "requiredParts": "Benötigte Teile",
       "totalQty": "Gesamtmenge {{qty}}",
+      "shortage": "Fehlmenge {{qty}}",
       "pickAll": "Alles kommissionieren",
       "colPart": "Teil",
       "colTask": "Aufgabe",
@@ -770,6 +771,7 @@
     "utilisation": "Auslastung",
     "productivity": "Leistungsgrad",
     "previousMonth": "(Vormonat 1.–{{day}}.: {{value}})",
+    "previousMonthFailed": "Vormonat konnte nicht geladen werden",
     "empty": "Noch keine Workshop-Daten für diesen Monat.",
     "reportLink": "Zum Workshop-Bericht"
   },
