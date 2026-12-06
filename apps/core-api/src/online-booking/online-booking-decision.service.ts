@@ -15,7 +15,10 @@ import {
 import { SiteContextService } from '../common/services/site-context.service.js';
 import { TenantContextService } from '../common/services/tenant-context.service.js';
 import { assertCustomerNotBlocked } from '../customer/customer-block.helpers.js';
-import { withPhoneDigits } from '../customer/customer-phone.util.js';
+import {
+  normalizePhone,
+  withPhoneDigits,
+} from '../customer/customer-phone.util.js';
 import { DomainEventStoreService } from '../domain-event-store/domain-event-store.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { lockSitesAndAssertActive } from '../site/document-retarget.helpers.js';
@@ -42,6 +45,7 @@ import {
   type OnlineBookingEmailResult,
 } from './online-booking-notification.service.js';
 import {
+  ONLINE_BOOKING_CUSTOMER_CANDIDATES_CODE,
   ONLINE_BOOKING_REQUEST_NOT_FOUND_CODE,
   ONLINE_BOOKING_REQUEST_NOT_HELD_CODE,
   ONLINE_BOOKING_SLOT_TAKEN_CODE,
@@ -71,6 +75,30 @@ function slotTaken(): ConflictException {
   return new ConflictException({
     code: ONLINE_BOOKING_SLOT_TAKEN_CODE,
     message: 'The slot is no longer free.',
+  });
+}
+
+function customerCandidates(
+  candidates: Array<{
+    id: string;
+    first_name: string;
+    last_name: string;
+    email: string | null;
+    phone: string | null;
+    block_level: string;
+  }>,
+): ConflictException {
+  return new ConflictException({
+    code: ONLINE_BOOKING_CUSTOMER_CANDIDATES_CODE,
+    message: 'Matching customers already exist.',
+    candidates: candidates.map((c) => ({
+      id: c.id,
+      firstName: c.first_name,
+      lastName: c.last_name,
+      email: c.email,
+      phone: c.phone,
+      blockLevel: c.block_level,
+    })),
   });
 }
 
@@ -334,6 +362,40 @@ export class OnlineBookingDecisionService {
       return existing.id;
     }
     const { first, last } = splitName(request.customer_name);
+    // A different e-mail must not silently create a duplicate: same phone, or same name + plate, means the
+    // customer is probably known (blocked ones included). Staff pick one via `customerId`.
+    const phoneDigits = normalizePhone(request.phone);
+    const candidates = await tx.customer.findMany({
+      where: {
+        tenant_id: tenantId,
+        OR: [
+          ...(phoneDigits ? [{ phone_digits: phoneDigits }] : []),
+          {
+            first_name: { equals: first, mode: 'insensitive' },
+            last_name: { equals: last, mode: 'insensitive' },
+            vehicles: {
+              some: {
+                tenant_id: tenantId,
+                plate_normalized: request.plate_normalized,
+              },
+            },
+          },
+        ],
+      },
+      select: {
+        id: true,
+        first_name: true,
+        last_name: true,
+        email: true,
+        phone: true,
+        block_level: true,
+      },
+      orderBy: { createdAt: 'asc' },
+      take: 10,
+    });
+    if (candidates.length > 0) {
+      throw customerCandidates(candidates);
+    }
     const created = await tx.customer.create({
       data: withPhoneDigits({
         tenant_id: tenantId,

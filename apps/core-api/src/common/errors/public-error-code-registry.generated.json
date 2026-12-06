@@ -1938,6 +1938,10 @@
       "public": true,
       "params": []
     },
+    "ONLINE_BOOKING_CUSTOMER_CANDIDATES": {
+      "public": true,
+      "params": []
+    },
     "ONLINE_BOOKING_DISABLED": {
       "public": true,
       "params": []

@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import request from 'supertest';
+import { withPhoneDigits } from '../src/customer/customer-phone.util.js';
 import { AuthService } from '../src/auth/auth.service.js';
 import { OnlineBookingNotificationService } from '../src/online-booking/online-booking-notification.service.js';
 import { OnlineBookingRequestExpiryService } from '../src/online-booking/online-booking-request-expiry.service.js';
@@ -97,6 +98,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       window?: { start: Date; end: Date };
       holdExpiresInMs?: number;
       status?: 'HELD' | 'ACCEPTED';
+      phone?: string;
     } = {},
   ): Promise<{ id: string; window: { start: Date; end: Date } }> {
     const window = options.window ?? nextWindow();
@@ -113,7 +115,7 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
         email_normalized: `hold-${id}@example.com`,
         plate: 'W 123 AB',
         plate_normalized: `W${id.slice(0, 6).toUpperCase()}`,
-        phone: '+43 660 1234567',
+        phone: options.phone ?? '+43 660 1234567',
         vehicle_label: 'VW Golf',
         message: 'Brake noise',
         locale: 'de',
@@ -396,6 +398,106 @@ describe('Accept or reject booking requests and expiry cron (AUT-1153 e2e)', () 
       where: { id: customer.id },
       data: { block_level: 'NONE', block_reason: null },
     });
+  });
+
+  it('AUT-1880: WHEN the e-mail differs but the phone matches an existing customer THEN accept answers 409 with candidates, creates no customer and keeps the request HELD', async () => {
+    const phone = `+43 676 ${Math.floor(1000000 + Math.random() * 8999999)}`;
+    const { id } = await heldRequest({ phone });
+    const existing = await prisma.customer.create({
+      data: withPhoneDigits({
+        tenant_id: tenantId,
+        first_name: 'Erika',
+        last_name: 'Beispiel',
+        email: `other-${id}@example.com`,
+        phone,
+      }),
+    });
+    const before = await orderCount();
+    const customersBefore = await prisma.customer.count({
+      where: { tenant_id: tenantId },
+    });
+
+    const res = await post(salesToken, `${id}/accept`).expect(409);
+    expect(res.body.code).toBe('ONLINE_BOOKING_CUSTOMER_CANDIDATES');
+    expect(res.body.candidates).toEqual([
+      expect.objectContaining({ id: existing.id, blockLevel: 'NONE' }),
+    ]);
+    expect(await orderCount()).toBe(before);
+    expect(
+      await prisma.customer.count({ where: { tenant_id: tenantId } }),
+    ).toBe(customersBefore);
+    await expectStatus(id, 'HELD');
+
+    await post(salesToken, `${id}/accept`, { customerId: existing.id }).expect(
+      200,
+    );
+    expect(
+      await prisma.customer.count({ where: { tenant_id: tenantId } }),
+    ).toBe(customersBefore);
+  });
+
+  it('AUT-1880: WHEN a blocked customer shares the phone THEN the candidate is listed as blocked and no order is created', async () => {
+    const phone = `+43 676 ${Math.floor(1000000 + Math.random() * 8999999)}`;
+    const { id } = await heldRequest({ phone });
+    const blocked = await prisma.customer.create({
+      data: withPhoneDigits({
+        tenant_id: tenantId,
+        first_name: 'Gesperrt',
+        last_name: 'Kunde',
+        email: `blocked-${id}@example.com`,
+        phone,
+        block_level: 'ALL',
+        block_reason: 'Open debt',
+      }),
+    });
+    const before = await orderCount();
+
+    const res = await post(salesToken, `${id}/accept`).expect(409);
+    expect(res.body.code).toBe('ONLINE_BOOKING_CUSTOMER_CANDIDATES');
+    expect(res.body.candidates).toEqual([
+      expect.objectContaining({ id: blocked.id, blockLevel: 'ALL' }),
+    ]);
+    expect(await orderCount()).toBe(before);
+    await expectStatus(id, 'HELD');
+  });
+
+  it('AUT-1880: WHEN name and plate match a customer without a phone match THEN accept answers 409 with that candidate and creates no customer', async () => {
+    const { id } = await heldRequest({ phone: '+43 664 0000000' });
+    const stored = await prisma.workshopBookingRequest.findFirstOrThrow({
+      where: { id, tenant_id: tenantId },
+    });
+    const existing = await prisma.customer.create({
+      data: {
+        tenant_id: tenantId,
+        first_name: 'erika',
+        last_name: 'BEISPIEL',
+        email: `plate-${id}@example.com`,
+      },
+    });
+    await prisma.vehicle.create({
+      data: {
+        tenant_id: tenantId,
+        customer_id: existing.id,
+        make: 'VW',
+        model: 'Golf',
+        year: 2020,
+        plate: stored.plate,
+        plate_normalized: stored.plate_normalized,
+      },
+    });
+    const customersBefore = await prisma.customer.count({
+      where: { tenant_id: tenantId },
+    });
+
+    const res = await post(salesToken, `${id}/accept`).expect(409);
+    expect(res.body.code).toBe('ONLINE_BOOKING_CUSTOMER_CANDIDATES');
+    expect(res.body.candidates).toEqual([
+      expect.objectContaining({ id: existing.id }),
+    ]);
+    expect(
+      await prisma.customer.count({ where: { tenant_id: tenantId } }),
+    ).toBe(customersBefore);
+    await expectStatus(id, 'HELD');
   });
 
   it('WHEN the customer has a default bill-to THEN the accepted order carries it', async () => {

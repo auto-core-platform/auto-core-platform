@@ -692,6 +692,7 @@
   "ONLINE_BOOKING_OTP_INVALID": "Der Code ist nicht korrekt.",
   "ONLINE_BOOKING_REQUEST_GONE": "Diese Anfrage ist nicht mehr verfügbar.",
   "ONLINE_BOOKING_REQUEST_NOT_FOUND": "Diese Buchungsanfrage wurde nicht gefunden.",
+  "ONLINE_BOOKING_CUSTOMER_CANDIDATES": "Es gibt bereits passende Kunden. Bitte einen Kunden auswählen.",
   "ONLINE_BOOKING_REQUEST_NOT_HELD": "Diese Buchungsanfrage ist nicht mehr offen.",
   "ONLINE_BOOKING_SLOT_TAKEN": "Dieser Termin ist nicht mehr frei. Bitte wählen Sie einen anderen.",
   "PLATFORM_TENANT_INACTIVE": "Der Mandant ist deaktiviert. Bitte aktivieren Sie ihn zuerst.",

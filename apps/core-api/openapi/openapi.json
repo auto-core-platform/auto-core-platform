@@ -55636,7 +55636,7 @@
         "properties": {
           "customerId": {
             "type": "string",
-            "description": "Existing customer; matched by email or created when omitted."
+            "description": "Existing customer; matched by email. Without it, a phone or name + plate match answers 409 with candidates, otherwise a customer is created."
           },
           "vehicleId": {
             "type": "string",
