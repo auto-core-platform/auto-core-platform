@@ -32,6 +32,9 @@ export type DataTableInfiniteProps = {
   retryCount?: () => void
 }
 
+/** Loads every row of a server-paged list for the CSV export, at most `cap` rows. `capped` is true when more matches exist. */
+export type DataTableExportAll<TData extends object> = (cap: number) => Promise<{ rows: TData[]; capped: boolean }>
+
 /** Handed to `bulkActions` so an action that finished can drop the selection it worked on, or keep only what is left to do. */
 export type DataTableBulkControls = { clearSelection: () => void; selectOnly: (ids: string[]) => void }
 
@@ -71,5 +74,7 @@ export type DataTableCoreProps<TData extends object> = {
   enableCsvExport?: boolean
   csvFileName?: string
   enableMobileCsvExport?: boolean
+  /** Offset lists with several pages: CSV export of all matches (up to the row cap) instead of the current page. */
+  exportAllRows?: DataTableExportAll<TData>
   toolbarFilters?: React.ReactNode
 }
