@@ -30,6 +30,70 @@ function accountText(employee: Pick<Employee, 'userId'>, accountLabels: Map<stri
   return accountLabels.get(employee.userId) ?? t('employees.account.linked')
 }
 
+type AccountPickerProps = {
+  userId: string | null | undefined
+  options: TenantMember[]
+  currentText: string
+  disabled: boolean
+  onChange: (userId: string | null) => void
+}
+
+function AccountPicker({ userId, options, currentText, disabled, onChange }: AccountPickerProps) {
+  const { t } = useTranslation('hr')
+  return (
+    <Select
+      value={userId ?? NO_ACCOUNT_VALUE}
+      onValueChange={(value) => onChange(value === NO_ACCOUNT_VALUE ? null : value)}
+      disabled={disabled}
+    >
+      <SelectTrigger id='employee-account-select' className='h-11 w-full' aria-label={t('employees.account.label')}>
+        <SelectValue placeholder={t('employees.account.placeholder')}>{currentText}</SelectValue>
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={NO_ACCOUNT_VALUE} className='min-h-11'>
+          {t('employees.account.none')}
+        </SelectItem>
+        {options.map((member) => (
+          <SelectItem key={member.userId} value={member.userId} className='min-h-11'>
+            {memberLabel(member)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+type AccountMessagesProps = {
+  error: string | null | undefined
+  loadFailed: boolean
+  empty: boolean
+  mechanicWithoutAccount: boolean
+}
+
+function AccountMessages({ error, loadFailed, empty, mechanicWithoutAccount }: AccountMessagesProps) {
+  const { t } = useTranslation('hr')
+  return (
+    <>
+      {error ? (
+        <p className='text-xs text-destructive' role='alert' data-testid='employee-account-error'>
+          {error}
+        </p>
+      ) : null}
+      {loadFailed ? (
+        <p className='text-xs text-destructive' role='alert'>
+          {t('employees.account.loadFailed')}
+        </p>
+      ) : null}
+      {empty ? <p className='text-xs text-muted-foreground'>{t('employees.account.empty')}</p> : null}
+      {mechanicWithoutAccount ? (
+        <div data-testid='employee-account-warning' role='status'>
+          <StatusBadge status='PAUSED' label={t('employees.account.mechanicWithoutAccount')} className='h-auto whitespace-normal' />
+        </div>
+      ) : null}
+    </>
+  )
+}
+
 export function EmployeeAccountField({
   employee,
   members,
@@ -44,53 +108,30 @@ export function EmployeeAccountField({
   const { t } = useTranslation('hr')
   const options = selectableMembers(members, employee.userId)
   const currentText = accountText(employee, accountLabels, t)
+  const showPicker = canEdit && !membersFailed
 
   return (
     <div className='space-y-1 sm:col-span-2' data-testid='employee-account-field'>
       <Label htmlFor='employee-account-select'>{t('employees.account.label')}</Label>
-      {canEdit && !membersFailed ? (
-        <Select
-          value={employee.userId ?? NO_ACCOUNT_VALUE}
-          onValueChange={(value) => onChange(value === NO_ACCOUNT_VALUE ? null : value)}
+      {showPicker ? (
+        <AccountPicker
+          userId={employee.userId}
+          options={options}
+          currentText={currentText}
           disabled={disabled || membersLoading}
-        >
-          <SelectTrigger id='employee-account-select' className='h-11 w-full' aria-label={t('employees.account.label')}>
-            <SelectValue placeholder={t('employees.account.placeholder')}>{currentText}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={NO_ACCOUNT_VALUE} className='min-h-11'>
-              {t('employees.account.none')}
-            </SelectItem>
-            {options.map((member) => (
-              <SelectItem key={member.userId} value={member.userId} className='min-h-11'>
-                {memberLabel(member)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          onChange={onChange}
+        />
       ) : (
         <p className='break-words text-sm' data-testid='employee-account-readonly'>
           {currentText}
         </p>
       )}
-      {error ? (
-        <p className='text-xs text-destructive' role='alert' data-testid='employee-account-error'>
-          {error}
-        </p>
-      ) : null}
-      {canEdit && membersFailed ? (
-        <p className='text-xs text-destructive' role='alert'>
-          {t('employees.account.loadFailed')}
-        </p>
-      ) : null}
-      {canEdit && !membersFailed && !membersLoading && options.length === 0 ? (
-        <p className='text-xs text-muted-foreground'>{t('employees.account.empty')}</p>
-      ) : null}
-      {isMechanicWithoutAccount(employee) ? (
-        <div data-testid='employee-account-warning' role='status'>
-          <StatusBadge status='PAUSED' label={t('employees.account.mechanicWithoutAccount')} className='h-auto whitespace-normal' />
-        </div>
-      ) : null}
+      <AccountMessages
+        error={error}
+        loadFailed={canEdit && membersFailed}
+        empty={showPicker && !membersLoading && options.length === 0}
+        mechanicWithoutAccount={isMechanicWithoutAccount(employee)}
+      />
     </div>
   )
 }
